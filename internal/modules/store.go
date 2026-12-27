@@ -2,6 +2,7 @@ package modules
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -9,6 +10,8 @@ import (
 
 	"github.com/chetto1983/aura/internal/db/sqlc"
 )
+
+var errNoRow = errors.New("modules: the installation has no row")
 
 // Store is aura.installation in Postgres.
 type Store struct{ q *sqlc.Queries }
@@ -30,6 +33,20 @@ func (s *Store) Installation(ctx context.Context) (Row, error) {
 	}, nil
 }
 
+// SetLicence replaces the licence, which the gate has accepted.
+func (s *Store) SetLicence(ctx context.Context, text, by string) error {
+	changed, err := s.q.SetInstallationLicence(ctx, sqlc.SetInstallationLicenceParams{
+		Licence: text, UpdatedBy: pgtype.Text{String: by, Valid: by != ""},
+	})
+	if err != nil {
+		return fmt.Errorf("modules: store the licence: %w", err)
+	}
+	if changed != 1 {
+		return errNoRow
+	}
+	return nil
+}
+
 // SetOff turns one module off or on. It is one UPDATE of that one name, so two administrators
 // switching two modules at once both succeed.
 func (s *Store) SetOff(ctx context.Context, name string, off bool, by string) error {
@@ -43,7 +60,7 @@ func (s *Store) SetOff(ctx context.Context, name string, off bool, by string) er
 		return fmt.Errorf("modules: switch %s: %w", name, err)
 	}
 	if changed != 1 {
-		return fmt.Errorf("modules: switch %s: the installation has no row", name)
+		return errNoRow
 	}
 	return nil
 }

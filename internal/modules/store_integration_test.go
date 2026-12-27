@@ -47,6 +47,13 @@ func TestInstallationRowSurvivesTheSwitch(t *testing.T) {
 			t.Fatalf("the switch changed the installation: %+v, was %+v", row, first)
 		}
 	}
+	t.Cleanup(func() { _ = s.SetLicence(ctx, "", "") })
+	if err := s.SetLicence(ctx, "a licence", "admin"); err != nil {
+		t.Fatal(err)
+	}
+	if row, err := s.Installation(ctx); err != nil || row.Licence != "a licence" || len(row.Off) != 0 {
+		t.Fatalf("after SetLicence: %+v, %v", row, err)
+	}
 	if err := s.SetOff(ctx, "cmms", true, "admin"); !errors.Is(err, ErrUnknown) {
 		t.Fatalf("SetOff of no module = %v, want ErrUnknown", err)
 	}

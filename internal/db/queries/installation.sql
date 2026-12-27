@@ -9,3 +9,8 @@ SET modules_off = CASE WHEN sqlc.arg(is_off)::boolean
     updated_at = clock_timestamp(),
     updated_by = sqlc.narg(updated_by)
 WHERE singleton;
+
+-- name: SetInstallationLicence :execrows
+UPDATE aura.installation
+SET licence = sqlc.arg(licence), updated_at = clock_timestamp(), updated_by = sqlc.narg(updated_by)
+WHERE singleton;

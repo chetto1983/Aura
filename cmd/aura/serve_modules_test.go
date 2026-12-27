@@ -6,6 +6,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/chetto1983/aura/internal/agent/mcptools"
 	"github.com/chetto1983/aura/internal/agent/tools"
@@ -17,18 +18,24 @@ import (
 
 // moduleRow is an installation's row held in memory.
 type moduleRow struct {
-	mu  sync.Mutex
-	off []string
-	err error
+	mu      sync.Mutex
+	off     []string
+	created time.Time
+	licence string
+	err     error
 }
+
+const testInstallation = "3f0c8a52-6a0e-4d61-9d8e-0d6a4f1f7b11"
 
 func (r *moduleRow) Installation(context.Context) (modules.Row, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return modules.Row{Off: slices.Clone(r.off)}, r.err
+	return modules.Row{
+		InstallationID: testInstallation, CreatedAt: r.created, Licence: r.licence, Off: slices.Clone(r.off),
+	}, r.err
 }
 
-func (r *moduleRow) setOff(_ context.Context, name string, off bool, _ string) error {
+func (r *moduleRow) SetOff(_ context.Context, name string, off bool, _ string) error {
 	if _, ok := modules.ByName(name); !ok {
 		return modules.ErrUnknown
 	}
@@ -41,11 +48,24 @@ func (r *moduleRow) setOff(_ context.Context, name string, off bool, _ string) e
 	return nil
 }
 
-// withModulesOff puts a row of the test's own behind the process's gate.
+func (r *moduleRow) SetLicence(_ context.Context, text, _ string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.licence = text
+	return nil
+}
+
+func (r *moduleRow) set(change func(*moduleRow)) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	change(r)
+}
+
+// withModulesOff puts a row of the test's own, on its first day of trial, behind the gate.
 func withModulesOff(t *testing.T, names ...string) *moduleRow {
 	t.Helper()
-	row, prev := &moduleRow{off: names}, moduleGate
-	moduleGate = modules.NewGate(row)
+	row, prev := &moduleRow{off: names, created: time.Now()}, moduleGate
+	moduleGate = modules.NewGate(row, modules.LicenceKey, time.Now)
 	t.Cleanup(func() { moduleGate = prev })
 	return row
 }
@@ -93,7 +113,7 @@ func TestRuntimeSetDropsAModuleThatIsOff(t *testing.T) {
 			if got := crm(); len(got) != 1 {
 				t.Fatalf("while on, crm servers = %v, want one", got)
 			}
-			_ = row.setOff(t.Context(), modules.CRM, true, "")
+			_ = row.SetOff(t.Context(), modules.CRM, true, "")
 			if got := crm(); len(got) != 0 {
 				t.Fatalf("while off, crm servers = %v", got)
 			}
@@ -136,7 +156,7 @@ func TestModuleContainersFollowTheSwitch(t *testing.T) {
 	if got := wanted(t.Context()); !got["crm"] || !got[localsidecars.STT] {
 		t.Fatalf("wanted = %v, want the module and the speech", got)
 	}
-	_ = row.setOff(t.Context(), modules.CRM, true, "")
+	_ = row.SetOff(t.Context(), modules.CRM, true, "")
 	if got := wanted(t.Context()); got["crm"] || !got[localsidecars.STT] {
 		t.Fatalf("with the module off, wanted = %v", got)
 	}
@@ -172,7 +192,7 @@ func TestModuleSwitchFollowsTheRow(t *testing.T) {
 	t.Cleanup(func() { _ = live.Close() })
 	closed := 0
 	live.closers["crm"] = func() error { closed++; return nil }
-	sw := &moduleSwitch{setOff: row.setOff, live: live}
+	sw := newModuleSwitch(t.Context(), row, live, nil)
 
 	if err := sw.Switch(t.Context(), modules.CRM, false, "admin"); err != nil {
 		t.Fatal(err)
@@ -183,9 +203,12 @@ func TestModuleSwitchFollowsTheRow(t *testing.T) {
 	if err := sw.Switch(t.Context(), modules.CRM, true, "admin"); err != nil {
 		t.Fatal(err)
 	}
-	got := sw.Modules(t.Context())
-	if len(got) != 1 || got[0].Name != modules.CRM || !got[0].On || got[0].State != localsidecars.StateUnknown {
-		t.Fatalf("Modules = %+v", got)
+	page, err := sw.Installation(t.Context())
+	if err != nil || page.Installation != testInstallation || len(page.Modules) != 1 {
+		t.Fatalf("Installation = %+v, %v", page, err)
+	}
+	if got := page.Modules[0]; !got.On || got.Reason != string(modules.ReasonTrial) || got.Until == nil || got.State != localsidecars.StateUnknown {
+		t.Fatalf("the module = %+v", got)
 	}
 	if err := sw.Switch(t.Context(), "cmms", true, "admin"); !errors.Is(err, modules.ErrUnknown) {
 		t.Fatalf("switching no module = %v, want ErrUnknown", err)
@@ -201,5 +224,34 @@ func TestModuleServersNamesEveryRowOfTheRecipe(t *testing.T) {
 	slices.Sort(got)
 	if !slices.Equal(got, []string{"clienti", "crm"}) {
 		t.Fatalf("moduleServers = %v", got)
+	}
+}
+
+// Nobody touches anything: the trial ends, and the tools go by themselves.
+func TestModuleGoesWhenTheTrialEnds(t *testing.T) {
+	withMemoryMCPRegistry(t)
+	row := withModulesOff(t)
+	live := newTestLiveMount()
+	t.Cleanup(func() { _ = live.Close() })
+	closed := make(chan struct{})
+	live.closers["crm"] = func() error { close(closed); return nil }
+	sw := newModuleSwitch(t.Context(), row, live, nil)
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() { sw.follow(ctx, time.Millisecond); close(done) }()
+
+	row.set(func(r *moduleRow) { r.created = time.Now().Add(-31 * 24 * time.Hour) })
+	waitDone(t, closed, "the tools outlived the trial")
+	cancel()
+	waitDone(t, done, "follow outlived its context")
+
+	if err := sw.Switch(t.Context(), modules.CRM, true, "admin"); !errors.Is(err, modules.ErrNotAllowed) {
+		t.Fatalf("turning on what is not allowed = %v", err)
+	}
+	if err := sw.Switch(t.Context(), modules.CRM, false, "admin"); err != nil {
+		t.Fatalf("turning off what is not allowed = %v", err)
+	}
+	if err := sw.SetLicence(t.Context(), "ciao", "admin"); !errors.Is(err, modules.ErrMalformed) || row.licence != "" {
+		t.Fatalf("SetLicence of no licence = %v, stored %q", err, row.licence)
 	}
 }

@@ -7,7 +7,9 @@ package main
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"sync"
+	"time"
 
 	"github.com/chetto1983/aura/internal/agui"
 	"github.com/chetto1983/aura/internal/localsidecars"
@@ -18,7 +20,7 @@ import (
 
 // moduleGate is this process's one gate, over the pool the MCP registry reads through. It is a
 // var so a test can put a row of its own behind it.
-var moduleGate = modules.NewGate(processInstallation{})
+var moduleGate = modules.NewGate(processInstallation{}, modules.LicenceKey, time.Now)
 
 type processInstallation struct{}
 
@@ -73,58 +75,135 @@ func withModulesWanted(base localsidecars.WantedFunc) localsidecars.WantedFunc {
 
 // moduleSwitch is agui.ModuleSwitch over the running daemon.
 type moduleSwitch struct {
-	setOff func(ctx context.Context, name string, off bool, by string) error
-	live   *liveMCPMount
+	store moduleStore
+	live  *liveMCPMount
 	// loop is nil in a native process, which leaves the containers alone.
 	loop *localsidecars.Loop
-	// applying makes two switches take turns, so what is mounted ends as the row does.
+	// applying makes two switches take turns, so what is mounted ends as the row does. applied is
+	// what each module was last made to be, and belongs to who holds it.
 	applying sync.Mutex
+	applied  map[string]bool
 }
 
-func wireModules(server *agui.Server, chat *chatEnv, live *liveMCPMount, loop *localsidecars.Loop) {
+// moduleStore is modules.Store's two writes.
+type moduleStore interface {
+	SetOff(ctx context.Context, name string, off bool, by string) error
+	SetLicence(ctx context.Context, text, by string) error
+}
+
+// moduleFollowInterval is how soon a trial or a licence that ends takes its module's tools away.
+const moduleFollowInterval = time.Minute
+
+func wireModules(ctx context.Context, server *agui.Server, chat *chatEnv, live *liveMCPMount, loop *localsidecars.Loop) {
 	if chat.pool == nil {
 		return
 	}
-	server.SetModules(&moduleSwitch{setOff: modules.NewStore(chat.pool).SetOff, live: live, loop: loop})
+	sw := newModuleSwitch(ctx, modules.NewStore(chat.pool), live, loop)
+	server.SetModules(sw)
+	go sw.follow(ctx, moduleFollowInterval)
+}
+
+// newModuleSwitch takes the modules as they are now for applied: the boot mounted them so.
+func newModuleSwitch(ctx context.Context, store moduleStore, live *liveMCPMount, loop *localsidecars.Loop) *moduleSwitch {
+	sw := &moduleSwitch{store: store, live: live, loop: loop, applied: map[string]bool{}}
+	for _, m := range modules.All() {
+		sw.applied[m.Name] = moduleGate.On(ctx, m.Name)
+	}
+	return sw
+}
+
+// follow applies what changes with nobody switching anything: a trial or a licence that ends.
+func (s *moduleSwitch) follow(ctx context.Context, every time.Duration) {
+	ticker := time.NewTicker(every)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			s.applyChanges(ctx)
+		}
+	}
 }
 
 func (s *moduleSwitch) On(ctx context.Context, name string) bool { return moduleGate.On(ctx, name) }
 
 func (s *moduleSwitch) Names(ctx context.Context) []string { return moduleGate.Names(ctx) }
 
-func (s *moduleSwitch) Modules(ctx context.Context) []agui.ModuleStatus {
+func (s *moduleSwitch) Installation(ctx context.Context) (agui.ModulesPage, error) {
+	installation, err := moduleGate.Installation(ctx)
+	if err != nil {
+		return agui.ModulesPage{}, err
+	}
 	states := map[string]string{}
 	for _, st := range s.loop.Snapshot() {
 		states[st.Name] = st.State
 	}
-	out := make([]agui.ModuleStatus, 0, len(modules.All()))
-	for _, m := range modules.All() {
-		state, known := states[m.Containers[0]]
-		if !known {
-			state = localsidecars.StateUnknown
+	page := agui.ModulesPage{Installation: installation.ID, Customer: installation.Customer}
+	for _, st := range installation.Modules {
+		status := agui.ModuleStatus{
+			Name: st.Name, On: st.On, Allowed: st.Allowed, Reason: string(st.Reason), State: localsidecars.StateUnknown,
 		}
-		out = append(out, agui.ModuleStatus{Name: m.Name, On: moduleGate.On(ctx, m.Name), State: state})
+		if !st.Until.IsZero() {
+			status.Until = &st.Until
+		}
+		if m, ok := modules.ByName(st.Name); ok && states[m.Containers[0]] != "" {
+			status.State = states[m.Containers[0]]
+		}
+		page.Modules = append(page.Modules, status)
 	}
-	return out
+	return page, nil
 }
 
 // Switch stores the change, then makes the tools and the containers follow it.
 func (s *moduleSwitch) Switch(ctx context.Context, name string, on bool, by string) error {
-	if err := s.setOff(ctx, name, !on, by); err != nil {
+	if on {
+		installation, err := moduleGate.Installation(ctx)
+		if err != nil {
+			return err
+		}
+		if slices.ContainsFunc(installation.Modules, func(st modules.State) bool { return st.Name == name && !st.Allowed }) {
+			return modules.ErrNotAllowed
+		}
+	}
+	if err := s.store.SetOff(ctx, name, !on, by); err != nil {
 		return err
 	}
 	slog.Info("modules: switched", "module", name, "on", on, "by", by)
 	// The change is stored: a browser that leaves now must not leave half of it applied.
-	s.apply(context.WithoutCancel(ctx), name)
+	s.applyChanges(context.WithoutCancel(ctx))
 	return nil
 }
 
-// apply follows the row as it is now, not the request that led here: of two switches seconds
-// apart, the later one may have been stored while the earlier was being applied.
-func (s *moduleSwitch) apply(ctx context.Context, name string) {
+// SetLicence stores a licence the gate accepts, and turns on what it adds.
+func (s *moduleSwitch) SetLicence(ctx context.Context, text, by string) error {
+	if err := moduleGate.Accept(ctx, text); err != nil {
+		return err
+	}
+	if err := s.store.SetLicence(ctx, text, by); err != nil {
+		return err
+	}
+	slog.Info("modules: licence replaced", "by", by)
+	s.applyChanges(context.WithoutCancel(ctx))
+	return nil
+}
+
+// applyChanges follows the row as it is now, not the request that led here: of two switches
+// seconds apart, the later one may have been stored while the earlier was being applied.
+func (s *moduleSwitch) applyChanges(ctx context.Context) {
 	s.applying.Lock()
 	defer s.applying.Unlock()
-	on := moduleGate.On(ctx, name)
+	for _, m := range modules.All() {
+		if on := moduleGate.On(ctx, m.Name); on != s.applied[m.Name] {
+			s.apply(ctx, m.Name, on)
+			s.applied[m.Name] = on
+		}
+	}
+}
+
+// apply runs with applying held.
+func (s *moduleSwitch) apply(ctx context.Context, name string, on bool) {
+	slog.Info("modules: applying", "module", name, "on", on)
 	servers := moduleServers(ctx, name)
 	if on {
 		// The grant keeper renews only what is mounted, so a module off for longer than a token

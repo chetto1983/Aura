@@ -271,7 +271,7 @@ func wireAGUIServer(ctx context.Context, chat *chatEnv, store *cron.Store, sched
 	// aura-media-index reads, route to them, and a module's containers only while it is on.
 	speech := sidecarsWanted(chat.cfg, chat.settingsBaseline, sqlc.New(chat.pool).ListSettings)
 	sidecars := wireLocalSidecars(ctx, aguiServer, withModulesWanted(speech), managedSidecars())
-	wireModules(aguiServer, chat, live, sidecars)
+	wireModules(ctx, aguiServer, chat, live, sidecars)
 	aguiServer.SetModalityCatalog(newModalityCatalogRoute())
 	aguiServer.SetDecideLocalSidecar(bootDecide().BaseURL != "")
 	// Wire the 37E reasoning-capability source (WEBMODEL-01/D-13): the active model's advertised

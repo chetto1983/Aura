@@ -40,6 +40,7 @@ var deploymentControlRoutes = []struct{ method, path string }{
 	{http.MethodGet, "/api/admin/sidecars"},
 	{http.MethodGet, "/api/admin/modules"},
 	{http.MethodPut, "/api/admin/modules/crm"},
+	{http.MethodPut, "/api/admin/licence"},
 	{http.MethodPost, "/api/admin/restart"},
 	{http.MethodPost, "/api/governance/mcp"},
 	{http.MethodPatch, "/api/governance/mcp/slack/env"},

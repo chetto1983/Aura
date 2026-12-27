@@ -108,7 +108,9 @@ asked.
   terminal.
 
 The operator settled the shape on 2026-12-14 (a switch in the cockpit, a signed offline licence) and
-on 2026-12-27 told Claude to go ahead. A over B and C is Claude's call.
+on 2026-12-27 told Claude to go ahead. A over B and C is Claude's call. The same day the operator
+confirmed the three calls on the licence: the 30-day trial, the 30-day grace and where the private key
+lives. They also asked for the generator to be a page in a private repository.
 
 ## Design
 
@@ -142,7 +144,10 @@ A bought module is therefore on without a second step, and the administrator can
 - **A licence without an expiry** never expires.
 - **"Cannot read" is not "not allowed".** When the database does not answer, the last answer holds.
   Before any answer, modules count as on: a customer's CRM matters more than a minute of deterrence.
-- **A licence that does not verify** is refused when it is pasted, and the stored one stays.
+- **A licence that does not verify,** is for another installation or is past its grace is refused
+  when it is pasted, and the stored one stays.
+- **The end comes by itself.** Every minute the daemon compares what is on with what it last applied,
+  so a trial or a licence that ends takes the tools away with nobody switching anything.
 
 ### 4. The four readers
 
@@ -164,7 +169,10 @@ The MCP board does not list a module that is off: it is turned on from Moduli, n
   the bytes before anything is parsed.
 - **Keys.** Aura carries the public key. The verifier takes it as a parameter, so tests sign with a
   key of their own.
-- **The operator's tool** is `cmd/aura-licence`: `keygen` and `sign`. It ships in no image.
+- **The operator's tool** is a page in the private repository `chetto1983/aura-licence` (operator,
+  2026-12-27). It signs in the browser with WebCrypto, from a file opened on the disk: no server, no
+  build, no request. The key pair was made with `openssl genpkey -algorithm ed25519`. One sample file,
+  `licence.golden`, is in both repositories, so a change of the format on one side turns a test red.
 - **The private key** is made on the operator's machine, in `~/.config/aura/`, readable only by
   them. It never enters the repository, a log or a chat. Losing it means a new public key in a new
   release and a new file for every customer, so the operator keeps a copy elsewhere.

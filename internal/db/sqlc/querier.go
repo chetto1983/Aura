@@ -1003,6 +1003,7 @@ type Querier interface {
 	SetConversationTitleIfNull(ctx context.Context, arg SetConversationTitleIfNullParams) error
 	SetGatewayToolPolicy(ctx context.Context, arg SetGatewayToolPolicyParams) error
 	SetIdentityQuietHours(ctx context.Context, arg SetIdentityQuietHoursParams) error
+	SetInstallationLicence(ctx context.Context, arg SetInstallationLicenceParams) (int64, error)
 	// Creating the person's settings row with its defaults if they never chose.
 	SetMailAlertAccountFailures(ctx context.Context, arg SetMailAlertAccountFailuresParams) error
 	// Whether the document arm searches the person's library for a subject, creating their settings row

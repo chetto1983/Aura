@@ -40,6 +40,7 @@ const (
 	adminSidecarsRoute            = "GET /api/admin/sidecars"
 	adminModulesRoute             = "GET /api/admin/modules"
 	adminModuleSwitchRoute        = "PUT /api/admin/modules/{name}"
+	adminLicenceRoute             = "PUT /api/admin/licence"
 	adminRestartRoute             = "POST /api/admin/restart"
 	adminOpenRouterReconcileRoute = "POST /api/admin/openrouter/reconcile"
 	systemUpdateRoute             = "GET /api/system/update"
@@ -57,7 +58,7 @@ func registerMUSRRoutes(mux *http.ServeMux, aguiHandler http.Handler, auth agui.
 	for _, route := range []string{
 		adminIdentitiesRoute, adminGrantRoute, adminRevokeRoute, adminAuditRoute,
 		adminCreditGetRoute, adminCreditSetRoute, adminOpenRouterReconcileRoute,
-		adminSpendOverviewRoute, adminSidecarsRoute, adminModulesRoute, adminModuleSwitchRoute, adminRestartRoute, systemUpdateApplyRoute, systemUpdateDeferRoute,
+		adminSpendOverviewRoute, adminSidecarsRoute, adminModulesRoute, adminModuleSwitchRoute, adminLicenceRoute, adminRestartRoute, systemUpdateApplyRoute, systemUpdateDeferRoute,
 	} {
 		mux.Handle(route, agui.RequireCapability(aguiHandler, auth, identity.CapIdentityCreate))
 	}

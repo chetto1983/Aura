@@ -7,15 +7,17 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/modules"
 )
 
 type fakeModules struct {
-	off bool
-	by  string
-	err error
+	off     bool
+	by      string
+	licence string
+	err     error
 }
 
 func (f *fakeModules) On(_ context.Context, name string) bool { return name == modules.CRM && !f.off }
@@ -27,8 +29,19 @@ func (f *fakeModules) Names(context.Context) []string {
 	return []string{modules.CRM}
 }
 
-func (f *fakeModules) Modules(context.Context) []ModuleStatus {
-	return []ModuleStatus{{Name: modules.CRM, On: !f.off, State: "running"}}
+func (f *fakeModules) Installation(context.Context) (ModulesPage, error) {
+	until := time.Date(2027, 1, 26, 0, 0, 0, 0, time.UTC)
+	return ModulesPage{Installation: "3f0c", Modules: []ModuleStatus{
+		{Name: modules.CRM, On: !f.off, Allowed: true, Reason: "trial", Until: &until, State: "running"},
+	}}, f.err
+}
+
+func (f *fakeModules) SetLicence(_ context.Context, text, by string) error {
+	if f.err != nil {
+		return f.err
+	}
+	f.licence, f.by = text, by
+	return nil
 }
 
 func (f *fakeModules) Switch(_ context.Context, name string, on bool, by string) error {
@@ -63,7 +76,7 @@ func TestModulesAPISwitches(t *testing.T) {
 		t.Fatalf("after PUT: off=%v by=%q", m.off, m.by)
 	}
 	rec := moduleRequest(t, m, http.MethodGet, "/api/admin/modules", "")
-	if want := `{"modules":[{"name":"crm","on":false,"state":"running"}]}`; strings.TrimSpace(rec.Body.String()) != want {
+	if want := `{"installation":"3f0c","customer":"","modules":[{"name":"crm","on":false,"allowed":true,"reason":"trial","until":"2027-01-26T00:00:00Z","state":"running"}]}`; strings.TrimSpace(rec.Body.String()) != want {
 		t.Fatalf("GET = %s, want %s", rec.Body, want)
 	}
 }
@@ -77,6 +90,14 @@ func TestModulesAPIRefusals(t *testing.T) {
 		{"no such module", "/api/admin/modules/cmms", `{"on":true}`, "module_unknown", &fakeModules{}, http.StatusNotFound},
 		{"no answer to on", "/api/admin/modules/crm", `{}`, "module_invalid", &fakeModules{}, http.StatusBadRequest},
 		{"not a switch", "/api/admin/modules/crm", `{"on":"yes"}`, "module_invalid", &fakeModules{}, http.StatusBadRequest},
+		{"not bought", "/api/admin/modules/crm", `{"on":true}`, "module_not_allowed", &fakeModules{err: modules.ErrNotAllowed}, http.StatusConflict},
+		{"no licence in it", "/api/admin/licence", `{"licence":"ciao"}`, "licence_malformed", &fakeModules{err: modules.ErrMalformed}, http.StatusUnprocessableEntity},
+		{"not ours", "/api/admin/licence", `{"licence":"x"}`, "licence_signature", &fakeModules{err: modules.ErrSignature}, http.StatusUnprocessableEntity},
+		{"another's", "/api/admin/licence", `{"licence":"x"}`, "licence_other_installation", &fakeModules{err: modules.ErrOtherInstallation}, http.StatusUnprocessableEntity},
+		{"expired", "/api/admin/licence", `{"licence":"x"}`, "licence_expired", &fakeModules{err: modules.ErrExpired}, http.StatusUnprocessableEntity},
+		{"not a body", "/api/admin/licence", `[]`, "licence_malformed", &fakeModules{}, http.StatusBadRequest},
+		{"licence, database down", "/api/admin/licence", `{"licence":"x"}`, "modules_unavailable", &fakeModules{err: errors.New("down")}, http.StatusBadGateway},
+		{"licence, no database", "/api/admin/licence", `{"licence":"x"}`, "modules_unavailable", nil, http.StatusServiceUnavailable},
 		{"database down", "/api/admin/modules/crm", `{"on":true}`, "modules_unavailable", &fakeModules{err: errors.New("down")}, http.StatusBadGateway},
 		{"no database", "/api/admin/modules/crm", `{"on":true}`, "modules_unavailable", nil, http.StatusServiceUnavailable},
 	} {
@@ -86,6 +107,17 @@ func TestModulesAPIRefusals(t *testing.T) {
 				t.Fatalf("PUT %s %s = %d %s, want %d %s", tc.target, tc.body, rec.Code, rec.Body, tc.code, tc.want)
 			}
 		})
+	}
+}
+
+func TestModulesAPIStoresALicence(t *testing.T) {
+	m := &fakeModules{}
+	rec := moduleRequest(t, m, http.MethodPut, "/api/admin/licence", `{"licence":"-----BEGIN"}`)
+	if rec.Code != http.StatusNoContent || m.licence != "-----BEGIN" || m.by != "admin-1" {
+		t.Fatalf("PUT = %d %s, licence %q by %q", rec.Code, rec.Body, m.licence, m.by)
+	}
+	if rec := moduleRequest(t, &fakeModules{err: errors.New("down")}, http.MethodGet, "/api/admin/modules", ""); rec.Code != http.StatusBadGateway {
+		t.Fatalf("GET with the database down = %d", rec.Code)
 	}
 }
 

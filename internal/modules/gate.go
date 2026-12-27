@@ -2,6 +2,7 @@ package modules
 
 import (
 	"context"
+	"crypto/ed25519"
 	"errors"
 	"log/slog"
 	"slices"
@@ -10,8 +11,12 @@ import (
 	"time"
 )
 
-// ErrUnknown reports a name that is no module.
-var ErrUnknown = errors.New("modules: no such module")
+var (
+	// ErrUnknown reports a name that is no module.
+	ErrUnknown = errors.New("modules: no such module")
+	// ErrNotAllowed reports a module neither the licence nor the trial lets be on.
+	ErrNotAllowed = errors.New("modules: the module is not allowed here")
+)
 
 // readTimeout bounds one read: a database that hangs must not hold a turn, a page or the
 // container loop, and the last answer is there to use.
@@ -35,14 +40,18 @@ type Reader interface {
 // without a database has nothing to turn off.
 type Gate struct {
 	rows Reader
+	key  ed25519.PublicKey
+	now  func() time.Time
 
 	mu   sync.Mutex
 	last *Row
 	lost bool
 }
 
-// NewGate builds the gate over the installation's row.
-func NewGate(rows Reader) *Gate { return &Gate{rows: rows} }
+// NewGate builds the gate over the installation's row, whose licence key checks.
+func NewGate(rows Reader, key ed25519.PublicKey, now func() time.Time) *Gate {
+	return &Gate{rows: rows, key: key, now: now}
+}
 
 // On reports whether name is a module that is on. When the row cannot be read the last answer
 // holds, and before any answer a module is on: a customer's data must not vanish from the
@@ -55,7 +64,56 @@ func (g *Gate) On(ctx context.Context, name string) bool {
 		return true
 	}
 	row := g.row(ctx)
-	return row == nil || !slices.Contains(row.Off, name)
+	return row == nil || g.state(*row, name).On
+}
+
+// State is one module, with why it may or may not be on.
+type State struct {
+	Name        string
+	On, Allowed bool
+	Reason      Reason
+	// Until is when Reason ends; zero when it does not.
+	Until time.Time
+}
+
+func (g *Gate) state(row Row, name string) State {
+	allowed, reason, until := Allowed(row, g.key, name, g.now())
+	return State{
+		Name: name, On: allowed && !slices.Contains(row.Off, name), Allowed: allowed, Reason: reason, Until: until,
+	}
+}
+
+// Installation is what an administrator sees: the code a licence is made out to, who the one in
+// place was made for, and every module.
+type Installation struct {
+	ID, Customer string
+	Modules      []State
+}
+
+// Installation reads the row and answers for every module. Unlike On it reports a failed read:
+// the page must not show a guess.
+func (g *Gate) Installation(ctx context.Context) (Installation, error) {
+	row, err := g.rows.Installation(ctx)
+	if err != nil {
+		return Installation{}, err
+	}
+	out := Installation{ID: row.InstallationID}
+	if l, err := Parse(row.Licence, g.key); err == nil {
+		out.Customer = l.Customer
+	}
+	for _, m := range all {
+		out.Modules = append(out.Modules, g.state(row, m.Name))
+	}
+	return out, nil
+}
+
+// Accept checks a licence for this installation before it is stored.
+func (g *Gate) Accept(ctx context.Context, text string) error {
+	row, err := g.rows.Installation(ctx)
+	if err != nil {
+		return err
+	}
+	return Accept(text, g.key, row.InstallationID, g.now())
 }
 
 // Names is every module that is on, and never nil.

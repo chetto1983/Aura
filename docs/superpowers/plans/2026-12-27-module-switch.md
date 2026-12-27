@@ -44,7 +44,7 @@
 
 ## File structure
 
-- New, Go: `internal/modules/{modules,gate,store}.go`, `internal/modules/licence.go` (Task 2), `cmd/aura-licence/main.go` (Task 2), `internal/agui/modules_api.go`, `cmd/aura/serve_modules.go`, `internal/db/queries/installation.sql`, `internal/db/migrations/NNNN_installation.{up,down}.sql`.
+- New, Go: `internal/modules/{modules,gate,store}.go`, `internal/modules/{licence.go,licence.pub}` (Task 2), `internal/agui/modules_api.go`, `cmd/aura/serve_modules.go`, `internal/db/queries/installation.sql`, `internal/db/migrations/NNNN_installation.{up,down}.sql`.
 - Changed, Go: `cmd/aura/{mcp_registry,serve_sidecars,serve_agui,serve_webui_musr,skills_roots}.go`, `internal/skills/loader.go`, `internal/agui/{audit_api,crm_api,server,server_routes}.go`, `scripts/coverage_package_policy.json`.
 - Changed, web (Task 1): `shell/modes.ts`, `AppShell.tsx`, `admin/{adminApi,useAdmin}.ts`, the drawer that lists `PHONE_DRAWER_PAGES`.
 - New, web (Task 3): `settings/admin/ModulesPage.tsx`, `settings/modulesApi.ts`; changed: `settings/settingsSections.ts`, `i18n/resources.settings.ts`.
@@ -85,17 +85,17 @@
 
 **Interfaces — Consumes:** `Row`, `Gate`, `Store` from Task 1. **Produces:**
 - `type Licence struct { Customer, Installation string; Modules []string; Issued time.Time; Expires *time.Time }`.
-- `func Sign(l Licence, key ed25519.PrivateKey) (string, error)`; `func Parse(text string, key ed25519.PublicKey) (Licence, error)`; errors `ErrMalformed`, `ErrSignature`.
-- `type Reason string`: `licensed`, `trial`, `grace`, `expired`, `other_installation`, `not_included`, `none`.
+- `func Parse(text string, key ed25519.PublicKey) (Licence, error)`; errors `ErrMalformed`, `ErrSignature`; `Accept` adds `ErrOtherInstallation` and `ErrExpired`.
+- `type Reason string`: `licensed`, `trial`, `grace`, `expired`, `other_installation`, `not_included`, `none`, `invalid` (a stored licence today's key does not verify).
 - `func Allowed(row Row, key ed25519.PublicKey, module string, now time.Time) (bool, Reason, time.Time)`; the time is when it ends, zero for never.
 - `NewGate(r Reader, key ed25519.PublicKey, now func() time.Time)`.
-- `GET /api/admin/modules` gains `reason` and `until` per module, plus `installation` and `customer`. `PUT /api/admin/licence` with `{"licence":string}` → 204, or 422 `licence_malformed`, `licence_signature`, `licence_other_installation`.
+- `GET /api/admin/modules` gains `reason` and `until` per module, plus `installation` and `customer`. `PUT /api/admin/licence` with `{"licence":string}` → 204, or 422 `licence_malformed`, `licence_signature`, `licence_other_installation`, `licence_expired`.
 
-- [ ] **Step 1: failing tests** in `licence_test.go`, with a key pair made in the test: a round trip; one changed byte is `ErrSignature`; text around the block, CRLF and trailing spaces still parse; another installation; a table for `Allowed` at day 29 and day 31 of the trial, at expiry, at 29 and 31 days after it, with no expiry, and with the module missing from the licence during the trial (allowed) and after it (not).
-- [ ] **Step 2: implement**, green. The signature is checked on the bytes before `json.Unmarshal`.
-- [ ] **Step 3: `cmd/aura-licence`**: `keygen --out <dir>` refuses to overwrite and writes the private key with mode 0600; `sign --key --customer --installation --modules --expires` prints the file. Its test runs both in a temporary directory.
-- [ ] **Step 4: the real key.** Run `keygen` into `~/.config/aura/` in WSL, commit only the public key as `internal/modules/licence.pub`, tell the operator where the private one is and that they must keep a copy.
-- [ ] **Step 5: route and gate**, with a test that a refused licence leaves the stored one.
+- [x] **Step 1: failing tests** in `licence_test.go`, with a key pair made in the test: a round trip; one changed byte is `ErrSignature`; text around the block, CRLF and trailing spaces still parse; another installation; a table for `Allowed` at day 29 and day 31 of the trial, at expiry, at 29 and 31 days after it, with no expiry, and with the module missing from the licence during the trial (allowed) and after it (not).
+- [x] **Step 2: implement**, green. The signature is checked on the bytes before `json.Unmarshal`.
+- [x] **Step 3: the page that signs,** in the private repository `chetto1983/aura-licence` (operator, 2026-12-27, in place of a command in this one). `licence.golden` is in both, with a throwaway key.
+- [x] **Step 4: the real key,** made with `openssl` in `~/.config/aura/licence.key` in WSL, mode 0600. Only `internal/modules/licence.pub` is committed. The operator keeps a copy elsewhere.
+- [x] **Step 5: route and gate**, with a test that a refused licence leaves the stored one.
 - [ ] **Step 6: commit, deploy, E2E:** the VM in trial; a licence for another installation refused; the VM's own licence accepted; the row's `created_at` moved back 31 days with no licence, and the CRM goes off by itself. The row is put back afterwards.
 - [ ] **Step 7: review** (`opus`), then stop with the operator.
 

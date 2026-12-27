@@ -30,6 +30,25 @@ func (q *Queries) GetInstallation(ctx context.Context) (AuraInstallation, error)
 	return i, err
 }
 
+const setInstallationLicence = `-- name: SetInstallationLicence :execrows
+UPDATE aura.installation
+SET licence = $1, updated_at = clock_timestamp(), updated_by = $2
+WHERE singleton
+`
+
+type SetInstallationLicenceParams struct {
+	Licence   string      `json:"licence"`
+	UpdatedBy pgtype.Text `json:"updated_by"`
+}
+
+func (q *Queries) SetInstallationLicence(ctx context.Context, arg SetInstallationLicenceParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setInstallationLicence, arg.Licence, arg.UpdatedBy)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const setModuleOff = `-- name: SetModuleOff :execrows
 UPDATE aura.installation
 SET modules_off = CASE WHEN $1::boolean
