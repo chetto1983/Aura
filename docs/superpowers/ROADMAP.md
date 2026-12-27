@@ -55,7 +55,6 @@ strumenti-1, then proposals, both under "Daily use".
 | Plan | What is left |
 |---|---|
 | [workbook-row-passages](plans/2026-10-17-workbook-row-passages.md) | The code-set gate on the full index, and Task 10 on the VM |
-| [card-description-vector](plans/2026-10-16-card-description-vector.md) | Task 10: `.go` and `.tsx` uploads |
 | [embedding-burst](plans/2026-10-17-embedding-burst.md) | Acceptance 4: one catch-up over Aura's own sources |
 | [mcp-elicitation-question-card](plans/2026-09-25-mcp-elicitation-question-card.md) | Steps 8 and 9, the classic path on the VM, the score |
 | [sign-in-browser](plans/2026-11-02-sign-in-browser.md) | S5 (needs an ElevenLabs account), the recorded read-back, the closing gates |
