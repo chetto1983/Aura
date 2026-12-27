@@ -62,12 +62,8 @@ jobs:
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
-          # aura-edge holds these layers from when the aura image compiled them itself, so the
-          # first run here reads them instead of compiling.
-          cache-from: |
-            type=gha,scope=craft-web
-            type=gha,scope=aura-edge
-          cache-to: type=gha,mode=max,scope=craft-web
+          cache-from: type=registry,ref=ghcr.io/${{ github.repository_owner }}/aura-craft-web:buildcache
+          cache-to: type=registry,ref=ghcr.io/${{ github.repository_owner }}/aura-craft-web:buildcache,mode=max,ignore-error=true
 
       - name: Print the reference to pin
         env:

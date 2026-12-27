@@ -75,10 +75,12 @@ dockers_v2:
       # layers of whichever release built them.
       APT_WEEK: "{{ .Env.APT_WEEK }}"
     flags:
-      # GitHub Actions layer cache so the ~45-60min cold image build is reused
-      # across releases (the runner env is exposed by ghaction-github-runtime).
-      - "--cache-from=type=gha"
-      - "--cache-to=type=gha,mode=max"
+      # `buildcache` is the amd64 cache publish-aura-edge.yml writes on every master push;
+      # `buildcache-release` holds both platforms for the next release or a re-run. The Actions
+      # cache could not: what a tag's run writes there, no other tag can read.
+      - "--cache-from=type=registry,ref=ghcr.io/chetto1983/aura:buildcache"
+      - "--cache-from=type=registry,ref=ghcr.io/chetto1983/aura:buildcache-release"
+      - "--cache-to=type=registry,ref=ghcr.io/chetto1983/aura:buildcache-release,mode=max,ignore-error=true"
     # The context is a temporary directory holding only these paths, while
     # publish-aura-edge.yml builds the same Dockerfile from the whole checkout, so a
     # missing one fails only the tagged release: docker/aura on v1.0.2-rc1 (2026-08-30),

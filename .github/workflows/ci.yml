@@ -966,9 +966,9 @@ jobs:
       - name: Build the aura image from this commit over the edge build cache
         # `compose up` below builds aura:local only when it is missing. Left to compose, the
         # build had no cache: on 6fa6995 this step took 22 s against the 35 min 46 s compose
-        # spent on 9e55eb7. publish-aura-edge.yml writes this cache scope on every master push,
+        # spent on 9e55eb7. publish-aura-edge.yml writes this cache tag on every master push,
         # so layers this commit did not change are read; the rest build from this commit.
-        # Read-only: publish-aura-edge stays the one writer of the scope.
+        # Read-only: publish-aura-edge stays the one writer of the tag.
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
@@ -979,7 +979,7 @@ jobs:
           build-args: |
             VCS_REF=${{ github.sha }}
             APT_WEEK=${{ steps.apt.outputs.week }}
-          cache-from: type=gha,scope=aura-edge
+          cache-from: type=registry,ref=ghcr.io/${{ github.repository_owner }}/aura:buildcache
 
       - name: Bring up EmbeddingGemma and the ArcadeDB MCP built from this commit
         run: |

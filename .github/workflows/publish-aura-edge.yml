@@ -69,6 +69,9 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # Each image keeps its layer cache in its own package, under the `buildcache` tag. In the
+      # Actions cache the layers took about 7 of the repository's 10 GB, and Stryker's
+      # incremental report was evicted to make room (2026-12-27).
       - name: Build and push
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
@@ -87,8 +90,8 @@ jobs:
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
-          cache-from: type=gha,scope=aura-edge
-          cache-to: type=gha,mode=max,scope=aura-edge
+          cache-from: type=registry,ref=ghcr.io/${{ github.repository_owner }}/aura:buildcache
+          cache-to: type=registry,ref=ghcr.io/${{ github.repository_owner }}/aura:buildcache,mode=max,ignore-error=true
 
       # Every image built from this repo must be published here. Without a
       # published tag a fresh appliance install tries to `docker build` it and
@@ -110,8 +113,8 @@ jobs:
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
-          cache-from: type=gha,scope=aura-caddy-edge
-          cache-to: type=gha,mode=max,scope=aura-caddy-edge
+          cache-from: type=registry,ref=ghcr.io/${{ github.repository_owner }}/aura-caddy:buildcache
+          cache-to: type=registry,ref=ghcr.io/${{ github.repository_owner }}/aura-caddy:buildcache,mode=max,ignore-error=true
 
       - name: Build cloudflared supervisor for container contract
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
@@ -121,7 +124,7 @@ jobs:
           platforms: linux/amd64
           load: true
           tags: aura-cloudflared:contract
-          cache-from: type=gha,scope=aura-cloudflared-edge
+          cache-from: type=registry,ref=ghcr.io/${{ github.repository_owner }}/aura-cloudflared:buildcache
 
       - name: Verify idle cloudflared image boundary
         env:
@@ -140,8 +143,8 @@ jobs:
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
-          cache-from: type=gha,scope=aura-cloudflared-edge
-          cache-to: type=gha,mode=max,scope=aura-cloudflared-edge
+          cache-from: type=registry,ref=ghcr.io/${{ github.repository_owner }}/aura-cloudflared:buildcache
+          cache-to: type=registry,ref=ghcr.io/${{ github.repository_owner }}/aura-cloudflared:buildcache,mode=max,ignore-error=true
 
       - name: Build and push ingest
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
@@ -157,8 +160,8 @@ jobs:
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
-          cache-from: type=gha,scope=aura-ingest-edge
-          cache-to: type=gha,mode=max,scope=aura-ingest-edge
+          cache-from: type=registry,ref=ghcr.io/${{ github.repository_owner }}/aura-ingest:buildcache
+          cache-to: type=registry,ref=ghcr.io/${{ github.repository_owner }}/aura-ingest:buildcache,mode=max,ignore-error=true
 
       # Relaticle with Aura's overlay (docker/aura-crm): the published upstream image, pinned by
       # digest, so nothing is compiled here and the build takes the upstream's single platform.
@@ -177,8 +180,8 @@ jobs:
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
-          cache-from: type=gha,scope=aura-crm-edge
-          cache-to: type=gha,mode=max,scope=aura-crm-edge
+          cache-from: type=registry,ref=ghcr.io/${{ github.repository_owner }}/aura-crm:buildcache
+          cache-to: type=registry,ref=ghcr.io/${{ github.repository_owner }}/aura-crm:buildcache,mode=max,ignore-error=true
 
       # aura-sandbox is NOT a compose service, and aura-egress was not one until
       # 2026-12-27 — the daemon creates them per identity through usersandbox —
@@ -205,8 +208,8 @@ jobs:
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
-          cache-from: type=gha,scope=aura-sandbox-edge
-          cache-to: type=gha,mode=max,scope=aura-sandbox-edge
+          cache-from: type=registry,ref=ghcr.io/${{ github.repository_owner }}/aura-sandbox:buildcache
+          cache-to: type=registry,ref=ghcr.io/${{ github.repository_owner }}/aura-sandbox:buildcache,mode=max,ignore-error=true
 
       # The egress sidecar rides beside every box (SBX-04). Its image default is
       # deliberately NON-empty in config, so the tenancy floor is on by default
@@ -226,8 +229,8 @@ jobs:
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
-          cache-from: type=gha,scope=aura-egress-edge
-          cache-to: type=gha,mode=max,scope=aura-egress-edge
+          cache-from: type=registry,ref=ghcr.io/${{ github.repository_owner }}/aura-egress:buildcache
+          cache-to: type=registry,ref=ghcr.io/${{ github.repository_owner }}/aura-egress:buildcache,mode=max,ignore-error=true
 
       # The edge tags move only here, together and aura last, once every image of this commit is
       # in the registry. They used to move image by image as each build finished, aura first, so
