@@ -45,11 +45,21 @@ started the version of the day it was turned off.
 | a new image under the CRM's tag, the CRM off | the three containers on the new image, state `created`, none started; the same back to the real image |
 | the three started, then the updater's sidecar step 14 times in a row while the loop stopped them | every step ended well; in the sixth the worker was stopped between the updater's two looks at it |
 
+## With data inside, and on the phone
+
+Later the same day, on `aura:lab-547c2f7a1`, with 220 synthetic records marked `[aura-misura]`.
+
+| What was done | What happened |
+|---|---|
+| off, then on, comparing a digest of every company, person, deal, task and note before and after | stopped after 18 s, answering again 33 s after the switch, the five digests equal |
+| Impostazioni, Moduli in Aura installed on the operator's Android phone | the switch, the licence's holder, the installation's code and the box for a new licence, nothing cut |
+| off and on again by finger | the switch follows, and says "Si sta accendendo: ci vuole un minuto o due" |
+
 ## What this does not prove
 
 - The old updater failing: the fault was read in the code and shown by a test, not waited for on the VM.
 - A whole update from a published image with the CRM off: these are the updater's own functions, not a tick of its timer.
 - A paid licence reaching its last day and its 30 days after: the rules are unit tests.
-- A phone: the page and the line were drawn at 360 px with made-up answers, not opened on one.
+- The line about the trial's end on a real phone: it was drawn at 360 px with made-up answers.
 - A second administrator, and a member who has the CRM open when it goes: tests only.
-- A CRM with data in it: the VM's is empty.
+- A CRM the size of a real team's.

@@ -68,16 +68,16 @@
 - `func Mux(cfg Config, verify auth.TokenVerifier, maxBody int64, server *mcp.Server) *http.ServeMux`: `/mcp`, `/mcp/`, the three metadata addresses, `/health`.
 - `func Serve(ctx context.Context, addr string, handler http.Handler, logger *slog.Logger) error`: 15 s to read headers, 120 s to write, 10 s to stop.
 
-- [ ] **Step 1: failing tests** in `internal/mcpresource/http_test.go`:
+- [x] **Step 1: failing tests** in `internal/mcpresource/http_test.go`:
   - `TestKeysOutOfReachAnswer503`: a JWKS server that refuses connections → 503, `Retry-After: 5`, no `WWW-Authenticate`; the JWKS server comes back → the same token gets 200.
   - `TestMissingRequiredClaimIs401`: `RequiredClaims: ["email", "name"]`, a token with no email, and one with `"  "` → 401.
   - `TestRequiredClaimsReachTheHandler`: `Extra["email"] == "anna@example.test"`.
-- [ ] **Step 2: run them red**, then move the code: `git mv` the three auth tests first so history follows, export what `cmd/arcadedb-mcp` uses, keep every existing assertion. The verifier wraps a failed fetch in `ErrKeysUnavailable`. `Handler` calls the verifier once itself, answers 503 on that error, and hands the result to `auth.RequireBearerToken` otherwise.
-- [ ] **Step 3: `cmd/arcadedb-mcp` uses it.** Its environment names, defaults and log lines stay. The comment in `ci.yml` near line 1008 that says `initialize` answers 500 is corrected to 503.
-- [ ] **Step 4: run** `go test -race -count=1 ./internal/mcpresource/` and, in `cmd/arcadedb-mcp`, the tests whose files changed. Expected: PASS.
-- [ ] **Step 5: the lab can replace a sidecar.** `lab_vm_deploy.sh` gains the target `memory`: it builds `cmd/arcadedb-mcp`, makes a child of the running image and writes `/opt/aura/lab/compose.memory.yaml`. `compose()` adds every `/opt/aura/lab/compose.{memory,crm}.yaml` that exists, so another session's `aura` deploy keeps it. `lab_vm_deploy.sh memory-back` removes the file and brings the published image up.
-- [ ] **Step 6: commit**, then on the VM: `lab_vm_deploy.sh memory`. In the cockpit ask Aura to remember a `[aura-misura]` fact and recall it in a new chat; restart `aura` and recall again. The log of `aura-arcadedb-mcp` shows no error. Delete the fact, then `memory-back`.
-- [ ] **Step 7: write** `docs/superpowers/verification/2026-12-27-crm-go-1-reads.md` and stop with the operator.
+- [x] **Step 2: run them red**, then move the code: `git mv` the three auth tests first so history follows, export what `cmd/arcadedb-mcp` uses, keep every existing assertion. The verifier wraps a failed fetch in `ErrKeysUnavailable`. `Handler` calls the verifier once itself, answers 503 on that error, and hands the result to `auth.RequireBearerToken` otherwise.
+- [x] **Step 3: `cmd/arcadedb-mcp` uses it.** Its environment names, defaults and log lines stay. The comment in `ci.yml` near line 1008 that says `initialize` answers 500 is corrected to 503.
+- [x] **Step 4: run** `go test -race -count=1 ./internal/mcpresource/` and, in `cmd/arcadedb-mcp`, the tests whose files changed. Expected: PASS.
+- [x] **Step 5: the lab can replace a sidecar.** `lab_vm_deploy.sh` gains the target `memory`: it builds `cmd/arcadedb-mcp`, makes a child of the running image and writes `/opt/aura/lab/compose.memory.yaml`. `compose()` adds every `/opt/aura/lab/compose.{memory,crm}.yaml` that exists, so another session's `aura` deploy keeps it. `lab_vm_deploy.sh memory-back` removes the file and brings the published image up.
+- [x] **Step 6: commit**, then on the VM: `lab_vm_deploy.sh memory`. In the cockpit ask Aura to remember a `[aura-misura]` fact and recall it in a new chat; restart `aura` and recall again. The log of `aura-arcadedb-mcp` shows no error. Delete the fact, then `memory-back`.
+- [x] **Step 7: write** `docs/superpowers/verification/2026-12-27-crm-go-1-reads.md` and stop with the operator.
 
 ### Task 2: Relaticle's answers on file, and a person signed in by Go
 

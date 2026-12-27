@@ -39,8 +39,8 @@ The operator put the modules ahead of the week of real use on 2026-12-27.
 
 | Plan | What is left |
 |---|---|
-| [module-switch](plans/2026-12-27-module-switch.md) | Published at `34ab52467`. Left: three checks on the lab VM: off and on with data inside, the page on the real phone, a whole nightly update with the CRM off |
-| [crm-go-1-reads](plans/2026-12-27-crm-go-1-reads.md) | Not started, six tasks: the Go service reads Relaticle's tables in the lab. No installation changes before the fifth plan |
+| [module-switch](plans/2026-12-27-module-switch.md) | Published at `34ab52467`. Left: one check on the lab VM, a whole nightly update with the CRM off, once the published image knows that database |
+| [crm-go-1-reads](plans/2026-12-27-crm-go-1-reads.md) | In progress, six tasks: the Go service reads Relaticle's tables in the lab. Task 1 [run](verification/2026-12-27-crm-go-1-reads.md). No installation changes before the fifth plan |
 
 ### Daily use
 
