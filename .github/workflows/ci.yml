@@ -1599,6 +1599,7 @@ jobs:
     # up aura serve and the memory MCP (both built from this commit, under `env -i` allowlists),
     # the published WhatsApp MCP and the CRM built from docker/aura-crm, then
     # runs the tier and removes all of it; this job provides only the stateless embedding sidecar.
+    # It runs once per CRM server: Relaticle, and the service in Go that will take its place.
     # NO-SKIP-AS-GREEN: the tier t.Fatals under $CI when any env it reads is unset.
     env:
       CI: "true"
@@ -1655,6 +1656,14 @@ jobs:
           fi
 
       - name: Live mcp_live_integration tier
+        run: bash scripts/mcp_live_integration.sh
+
+      # The same tier once more with the CRM service in Go on an empty database: only the CRM's
+      # scenarios that read, about two minutes. A step, not a matrix leg, because the test ledger
+      # knows a job's artifact by the job's name.
+      - name: Live mcp_live_integration tier, CRM in Go
+        env:
+          AURA_CRM_LIVE_SERVER: go
         run: bash scripts/mcp_live_integration.sh
 
       - name: Tear down
