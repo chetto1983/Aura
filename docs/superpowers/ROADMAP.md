@@ -18,7 +18,7 @@ code to write waits only for a run or a measurement.
 
 ### In progress
 
-module-switch, under "Modules", and [main-chat](plans/2026-12-27-main-chat.md): one permanent chat per person, four tasks. It is the first of
+module-switch, under "Modules", and [main-chat](plans/2026-12-27-main-chat.md): one permanent chat per person, six tasks. It is the first of
 the three plans of its [spec](specs/2026-12-27-main-chat-and-call-design.md); background work and the call follow, each once the one before is live.
 
 The operator agreed the order on 2026-12-27: Strumenti and the proposals, both closed that day, then one main chat
@@ -85,9 +85,8 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
    ([spec](specs/2026-12-23-push-notifications-design.md)). Part 1 is live since 2026-12-23; part 2 has its
    plan, [push-notifications-2](plans/2026-12-27-push-notifications-2.md). Until part 3 the mail
    client's own notices come back after a sign-in only once Posta is opened.
-3. **The scheduled task's card in the panel**, for members too: on/off, what it may do, run history,
-   edit in chat, run now. Today the panel's upcoming rows open nothing, and only an admin gets the link
-   to the full board. To spec.
+3. **The rest of the scheduled task's sheet**: what it may do, and "edit in chat". The sheet itself (on/off, run
+   history, run now, delete, for members too) is Task 5 of [main-chat](plans/2026-12-27-main-chat.md). To spec.
 4. **Memoria, Strumenti and one size of icon** ([spec](specs/2026-12-24-memory-tools-icons-design.md)): the
    memory as a page of sentences to read, correct and forget, in place of the map; Governance as Strumenti,
    in the settings' rows; the settings' icons for the whole cockpit; the small faults of every page. Four
