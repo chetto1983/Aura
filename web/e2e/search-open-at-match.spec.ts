@@ -57,6 +57,17 @@ test.describe('a search hit opens its thread on the match', () => {
         body: JSON.stringify({ type: 'MESSAGES_SNAPSHOT', messages: turns }),
       }),
     );
+    // A chat with no stored turn is not listed, and a hit needs its row. The search reads the list
+    // with the archived ones.
+    await page.route(
+      (url) => url.pathname === '/api/conversations' && url.searchParams.has('archived'),
+      (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: created.text.startsWith('{') ? `[${created.text}]` : '[]',
+        }),
+    );
     await page.route('**/api/conversations/search?**', (route) =>
       route.fulfill({
         status: 200,

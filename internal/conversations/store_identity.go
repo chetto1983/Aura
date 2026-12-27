@@ -59,8 +59,9 @@ func (s *Store) GetForIdentity(ctx context.Context, conversationID, identityID s
 	return conv, nil
 }
 
-// ListForIdentity returns the identity's conversations ordered by last_active_at DESC
-// (deleted rows always excluded; includeArchived adds archived rows).
+// ListForIdentity returns the identity's conversations, the main one first and the rest by
+// last_active_at DESC. A chat with no turn is left out unless it is the main one; deleted rows
+// always are; includeArchived adds archived rows.
 func (s *Store) ListForIdentity(ctx context.Context, identityID string, includeArchived bool) ([]Conversation, error) {
 	owner, err := db.ParseUUID("identity_id", identityID)
 	if err != nil {

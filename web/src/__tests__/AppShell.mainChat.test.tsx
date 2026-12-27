@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -158,12 +158,47 @@ describe('AppShell — the main chat', () => {
     expect(posts()).toBe(0);
     const box = await field();
     send(box, 'hello');
-    fireEvent.keyDown(box, { key: 'Enter', code: 'Enter' });
     await screen.findByText('Ciao.', {}, WAIT);
     expect(at(router)).toBe('/c/made');
     expect(screen.getByText('hello')).toBeTruthy();
     expect(await screen.findByRole('button', { name: 'Made' }, WAIT)).toBeTruthy();
     expect(posts()).toBe(1);
+  }, 20_000);
+
+  it('makes one chat when a second message is sent before the first has made it', async () => {
+    let answer: () => void = () => {
+      throw new Error('no chat was asked for');
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const reply = server(input, init);
+        if (init?.method !== 'POST' || input !== '/api/conversations') return reply;
+        return new Promise<Response>((resolve) => {
+          answer = () => {
+            resolve(reply);
+          };
+        });
+      }),
+    );
+    const { router } = cockpit('/new');
+    const box = await field();
+    send(box, 'first');
+    await waitFor(() => {
+      expect(posts()).toBe(1);
+    });
+    send(await field(), 'second');
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(posts()).toBe(1);
+    act(() => {
+      answer();
+    });
+    await waitFor(() => {
+      expect(at(router)).toBe('/c/made');
+    });
+    expect(posts()).toBe(1);
+    // The second is not lost: it is in the box, or refused with its text kept.
+    expect(document.body.textContent + (await field()).value).toContain('second');
   }, 20_000);
 
   it('keeps an empty page, and its text, across a reload', async () => {
