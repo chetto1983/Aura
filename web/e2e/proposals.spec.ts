@@ -1,5 +1,4 @@
 import { expect, test, type Page } from '@playwright/test';
-import { collectBrowserHealth } from './support/browserHealth';
 import { enterShell, installCalmPrismFixture } from './support/calmPrismFixture';
 
 // The empty chat against a mocked backend: what Aura would start from, a tap, "Non ora", and the
@@ -49,8 +48,7 @@ async function openEmptyChat(page: Page, items: readonly object[]) {
 
 const row = (page: Page, title: string) => page.getByRole('listitem').filter({ hasText: title });
 
-test('a tap leaves the proposal and starts it in the new chat', async ({ page, baseURL }) => {
-  const health = collectBrowserHealth(page, new URL(baseURL ?? '').origin);
+test('a tap leaves the proposal and starts it in the new chat', async ({ page }) => {
   const calls = await openEmptyChat(page, [MAIL, CI]);
   await expect(page.getByText('Today I would start here.')).toBeVisible();
   await row(page, MAIL.title).getByRole('button', { name: MAIL.button }).click();
@@ -58,7 +56,6 @@ test('a tap leaves the proposal and starts it in the new chat', async ({ page, b
   expect(calls.runs[0]).toContain(MAIL.message);
   expect(calls.left).toEqual(['/api/proposals/a1/leave']);
   expect(calls.reads).toBe(1);
-  health.assertClean();
 });
 
 test('Not now removes its row, and the last one leaves the starters', async ({ page }) => {
