@@ -41,6 +41,7 @@ The operator put the modules ahead of the week of real use on 2026-12-27.
 | [module-switch](plans/2026-12-27-module-switch.md) | Published at `34ab52467`. Left: one check on the lab VM, a whole nightly update with the CRM off, once the published image knows that database |
 | [crm-go-1-reads](plans/2026-12-27-crm-go-1-reads.md) | In progress, six tasks: the Go service reads Relaticle's tables in the lab. Task 1 [run](verification/2026-12-27-crm-go-1-reads.md). No installation changes before the fifth plan |
 | [crm-go-2-writes](plans/2026-12-27-crm-go-2-writes.md) | Not started, four tasks: the Go service writes, with Relaticle still able to read it all. After part 1 |
+| [crm-go-3-settings-files](plans/2026-12-27-crm-go-3-settings-files.md) | Not started, three tasks: fields, stages and files on the Go service. After part 2 |
 
 ### Daily use
 
@@ -111,7 +112,7 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
    chat, its first part, closed on 2026-12-27 ([run](verification/2026-12-27-proposals.md)).
 8. **Goals, offers and one library** (item 14). To spec with item 13.
 9. **The CRM as a Go sidecar** over Relaticle's tables, which stay as they are
-   ([spec](specs/2026-12-27-crm-go-design.md), approved on 2026-12-27, five plans, the first written). It follows
+   ([spec](specs/2026-12-27-crm-go-design.md), approved on 2026-12-27, five plans, three written). It follows
    [module-switch](plans/2026-12-27-module-switch.md). What the CMMS will share (token check, MCP skeleton,
    sidecar databases) is extracted here, each piece with its first caller. It retires the
    Relaticle image, its patch and the per-recipe CRM risk code. Its run on the lab VM covers what the
