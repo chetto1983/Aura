@@ -21,6 +21,9 @@ const (
 type Sidecar struct {
 	Name    string
 	Backend Backend
+	// After names the sidecar, listed before this one, that must be healthy first: Docker starts a
+	// container without Compose's depends_on.
+	After string
 }
 
 // DefaultSidecars is every model sidecar Aura may start or stop. The names are fixed here, and a

@@ -135,7 +135,7 @@ func (l *Loop) tick(ctx context.Context) time.Duration {
 	for i, sc := range l.sidecars {
 		callCtx, cancel := context.WithTimeout(ctx, callTimeout)
 		// l.status is written only by this goroutine, so it is read here without the lock.
-		st, action, err := l.reconcile(callCtx, sc, wanted[sc.Backend], l.status[i])
+		st, action, err := l.reconcile(callCtx, sc, wanted[sc.Backend], l.status[i], ready(status, sc.After))
 		cancel()
 		l.log(st, action, err)
 		if st.State == StateStarting || st.Health == HealthUnhealthy {
@@ -158,8 +158,9 @@ const (
 // reconcile stops an unwanted running container and starts a wanted stopped one, at most once
 // per process and route: a sidecar that cannot start is reported, never cycled, and a change of
 // route or a restart of Aura tries again. A daemon that does not answer changes nothing. prev is
-// the sidecar's status at the last tick. It returns the action it took.
-func (l *Loop) reconcile(ctx context.Context, sc Sidecar, wanted bool, prev Status) (Status, string, error) {
+// the sidecar's status at the last tick, and ready whether the one it starts after is. It returns
+// the action it took.
+func (l *Loop) reconcile(ctx context.Context, sc Sidecar, wanted bool, prev Status, ready bool) (Status, string, error) {
 	st := Status{Name: sc.Name, Backend: sc.Backend, Wanted: wanted, State: StateUnknown, Health: HealthNone}
 	if wanted != prev.Wanted {
 		delete(l.started, sc.Name)
@@ -185,7 +186,7 @@ func (l *Loop) reconcile(ctx context.Context, sc Sidecar, wanted bool, prev Stat
 		}
 		st.State = StateStopped
 		return st, actionStop, nil
-	case !st.Wanted:
+	case !st.Wanted || !ready:
 		st.State = StateStopped
 		return st, "", nil
 	case l.started[sc.Name]:
@@ -203,6 +204,14 @@ func (l *Loop) reconcile(ctx context.Context, sc Sidecar, wanted bool, prev Stat
 	}
 	st.State = StateStarting
 	return st, actionStart, nil
+}
+
+// ready reports whether the sidecar named after runs and is not unhealthy or starting, by this
+// tick's own statuses; an empty name is always ready.
+func ready(status []Status, after string) bool {
+	return after == "" || slices.ContainsFunc(status, func(st Status) bool {
+		return st.Name == after && st.State == StateRunning && st.Health != HealthUnhealthy
+	})
 }
 
 // running reports a running container with its health. An unhealthy one stays running: a first

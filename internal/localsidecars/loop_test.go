@@ -376,3 +376,29 @@ func TestNilLoopHasNothingToSay(t *testing.T) {
 		t.Fatalf("Snapshot = %v, want none", got)
 	}
 }
+
+// Compose's depends_on does not reach a container Docker starts: the worker waits for the service
+// to be healthy, or it would run on a database not migrated yet.
+func TestLoopStartsASidecarAfterTheOneItNeeds(t *testing.T) {
+	engine := &fakeEngine{observed: map[string]Observed{"app": {Exists: true}, "worker": {Exists: true}}}
+	l := NewLoop(engine, func(context.Context) map[Backend]bool { return map[Backend]bool{"crm": true} },
+		[]Sidecar{{Name: "app", Backend: "crm"}, {Name: "worker", Backend: "crm", After: "app"}})
+	for i, step := range []struct {
+		app    Observed
+		starts int
+	}{
+		{Observed{Exists: true}, 1},
+		{Observed{Exists: true, Running: true, Health: HealthStarting}, 1},
+		{Observed{Exists: true, Running: true, Health: HealthUnhealthy}, 1},
+		{Observed{Exists: true, Running: true, Health: HealthHealthy}, 2},
+	} {
+		engine.observed["app"] = step.app
+		l.tick(t.Context())
+		if len(engine.starts) != step.starts {
+			t.Fatalf("step %d: starts = %v, want %d", i, engine.starts, step.starts)
+		}
+	}
+	if engine.starts[1] != "worker" {
+		t.Fatalf("starts = %v", engine.starts)
+	}
+}

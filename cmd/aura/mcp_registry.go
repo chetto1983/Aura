@@ -194,8 +194,7 @@ func mcpRuntimeSetContext(ctx context.Context) (map[string]mcp.ServerConfig, map
 	if err != nil {
 		return nil, nil, err
 	}
-	for _, name := range dropModulesOff(ctx, policies) {
-		delete(servers, name)
-	}
+	// Only policies: servers holds the stdio ones, and a module's recipe is an HTTP sidecar.
+	dropModulesOff(ctx, policies)
 	return servers, policies, nil
 }

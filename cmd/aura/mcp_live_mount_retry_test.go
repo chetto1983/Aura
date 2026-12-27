@@ -397,3 +397,18 @@ func TestStartReconnectIsMountingUntilItsPassEnds(t *testing.T) {
 	eventually(t, func() bool { return live.Mounted("memory") && !live.Mounting("memory") }, "still mounting after the pass")
 	requireOneLiveMount(t, live, sidecar)
 }
+
+// A module turned on again must not wait for the step of an hour an old failure had reached.
+func TestMountSoonStartsAnOldScheduleOver(t *testing.T) {
+	live, sidecar, clock, _ := lateMountFixture(t, 1)
+	done := runRetryLate(live, "memory")
+	clock.advance(t, lateMountDelay(0))
+	clock.waitAsleep(t, lateMountDelay(1))
+
+	live.mountSoon(t.Context(), "memory")
+	clock.advance(t, lateMountDelay(0))
+	waitDone(t, done, "the woken loop did not mount the server")
+	if got := sidecar.counts(); got.opens != 2 || !live.Mounted("memory") {
+		t.Fatalf("sidecar = %+v, mounted %v, want a second open that mounts", got, live.Mounted("memory"))
+	}
+}

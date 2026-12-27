@@ -65,7 +65,7 @@
   - `TestGateKeepsTheLastAnswerWhenTheReadFails`: off, then an error: still off; on, then an error: still on.
   - `TestGateIsOnBeforeAnyAnswer`, `TestNilGateIsOn`, `TestUnknownModuleIsOff`.
 - [x] **Step 2: run them red**, implement `modules.go` and `gate.go`, run them green.
-- [x] **Step 3: migration, queries, store.** `aura.installation (singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton), id uuid NOT NULL DEFAULT gen_random_uuid(), created_at timestamptz NOT NULL DEFAULT now(), licence text NOT NULL DEFAULT '', modules_off text[] NOT NULL DEFAULT '{}', updated_at timestamptz NOT NULL DEFAULT now(), updated_by uuid)`, the row inserted by the migration, the grants of its neighbours. `db_integration` test: the row exists after the migration, its id survives `SetOff`, turning off twice stores the name once, and two concurrent `SetOff` on two names keep both.
+- [x] **Step 3: migration, queries, store.** `aura.installation (singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton), id uuid NOT NULL DEFAULT gen_random_uuid(), created_at timestamptz NOT NULL DEFAULT now(), licence text NOT NULL DEFAULT '', modules_off text[] NOT NULL DEFAULT '{}', updated_at timestamptz NOT NULL DEFAULT now(), updated_by text)`, the principal as in `aura.settings`, the row inserted by the migration, the grants of its neighbours. `db_integration` test: the row exists after the migration, its id survives `SetOff`, turning off twice stores the name once, and two concurrent `SetOff` on two names keep both.
 - [x] **Step 4: tools.** `mcpRuntimeSetContext` removes, from both maps, every server whose source is the recipe of a module that is off. Tests: `TestRuntimeSetDropsAModuleThatIsOff` with no row, and with an explicit enabled row under the name `crm` and under another name with the same source.
 - [x] **Step 5: containers.** `serve_sidecars.go` appends the modules' containers to `DefaultSidecars()` and merges their wanted state. Test: a failing settings read and a failing installation read leave the modules wanted.
 - [x] **Step 6: skill.** `skills.Config` gains `Hidden func(name string) bool`, applied in `List` and `Get`, not in `scan`, so a switch shows at once. Every loader built in `cmd/aura` passes it. Tests in `internal/skills` for both methods.
@@ -76,8 +76,8 @@
   1. The CRM as it is: containers, tools, page, memory of the three containers.
   2. Off: seconds until the tools go, the containers stop, the page goes. "Quante aziende ho nel CRM?" gets an honest answer with no CRM tool.
   3. `aura mcp enable crm` while off: no tool.
-  4. `docker compose up -d` while off: how long the containers run.
-  5. On: seconds to the first tool, whether the worker and scheduler settle, and the same record as in 1.
+  4. `docker compose up -d` while off: how long the containers run. Then an update that changes the payload, while off: the updater waits on a container the loop stops (review M5), and it skips the images of a stopped module (M6). Fix there what the run shows.
+  5. On: seconds to the first tool, whether the worker and scheduler start after `aura-crm` is healthy, and the same record as in 1.
   6. The nightly backup's `aura_crm` dump while off.
 - [ ] **Step 11: review** (`opus`), then stop and evaluate with the operator.
 

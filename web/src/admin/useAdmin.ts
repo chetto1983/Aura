@@ -45,6 +45,8 @@ export function useCapabilities({ retryEvery }: { readonly retryEvery?: number }
     queryFn: fetchMe,
     retry: false,
     staleTime: 60_000,
+    // A module turned on elsewhere, or a grant, reaches a cockpit left open for days.
+    refetchOnWindowFocus: true,
     // A reader that mounts after a failure must not ask again by itself: with no data that reads
     // as loading, and the gate answered by unmounting the reader, which then mounted and asked.
     retryOnMount: false,

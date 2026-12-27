@@ -72,6 +72,34 @@ func (m *liveMCPMount) scheduleLateMount(ctx context.Context, name string) {
 	}()
 }
 
+// mountSoon is scheduleLateMount for a server whose sidecar has just been told to start. A loop
+// already trying it may be an hour from its next step: it starts over instead.
+func (m *liveMCPMount) mountSoon(ctx context.Context, name string) {
+	m.mu.Lock()
+	wake := m.lateWakes[name]
+	m.mu.Unlock()
+	if wake != nil {
+		wake()
+		return
+	}
+	m.scheduleLateMount(ctx, name)
+}
+
+// sleepLate waits d, less when mountSoon wakes it.
+func (m *liveMCPMount) sleepLate(name string, d time.Duration) error {
+	ctx, wake := context.WithCancel(m.lateCtx)
+	defer wake()
+	m.mu.Lock()
+	m.lateWakes[name] = wake
+	m.mu.Unlock()
+	defer func() {
+		m.mu.Lock()
+		delete(m.lateWakes, name)
+		m.mu.Unlock()
+	}()
+	return m.sleep(ctx, d)
+}
+
 // retryLate tries to mount name on lateMountDelay's schedule until it mounts or nothing is left
 // to wait for: the mounter closed, the server left the runtime set, no identity owns its grant
 // any more (OnAuthorized mounts it when one does), or another mount took it. Each attempt reads
@@ -86,8 +114,12 @@ func (m *liveMCPMount) retryLate(ctx context.Context, name string) {
 	ctx = context.WithoutCancel(ctx)
 	slog.Info("mcp late mount: retrying on a schedule", "server", redact.Line(name), "first_in", lateMountDelay(0).String())
 	for attempt := 0; ; attempt++ {
-		if m.sleep(m.lateCtx, lateMountDelay(attempt)) != nil {
-			return
+		if m.sleepLate(name, lateMountDelay(attempt)) != nil {
+			if m.lateCtx.Err() != nil {
+				return
+			}
+			attempt = -1 // woken by mountSoon: the schedule starts over
+			continue
 		}
 		err := m.lateMountAttempt(ctx, name)
 		if err == nil {

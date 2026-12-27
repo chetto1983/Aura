@@ -21,7 +21,8 @@ type Module struct {
 	Recipe string
 	// Skill is the built-in skill that teaches the agent its tools.
 	Skill string
-	// Containers are its Compose containers, in start order; the first one serves the module.
+	// Containers are its Compose containers. The first one serves the module, and the others start
+	// once it is healthy.
 	Containers []string
 }
 

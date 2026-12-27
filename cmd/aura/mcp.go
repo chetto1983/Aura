@@ -325,6 +325,9 @@ func mcpSetEnabled(ctx context.Context, pool *pgxpool.Pool, args []string, enabl
 	if err := mcpWriteManagedConfig(ctx, pool, doc, action, name, ""); err != nil {
 		return err
 	}
+	if enabled && moduleGate.RecipeOff(ctx, s.Source) {
+		return writef(out, "ok: %s %s, but its module is off: it stays unmounted until the module is on\n", state, name)
+	}
 	return writef(out, "ok: %s %s\n", state, name)
 }
 

@@ -7,6 +7,7 @@ package main
 import (
 	"context"
 	"log/slog"
+	"maps"
 	"slices"
 	"sync"
 	"time"
@@ -34,18 +35,13 @@ func (processInstallation) Installation(ctx context.Context) (modules.Row, error
 	return modules.NewStore(pool).Installation(ctx)
 }
 
-// dropModulesOff removes from servers every one whose recipe belongs to a module that is off, and
-// returns their names. It goes by the recipe and not by the name, so a row an operator added or
-// enabled does not bring a module back.
-func dropModulesOff(ctx context.Context, servers map[string]mcp.ManagedServer) []string {
-	var dropped []string
-	for name, server := range servers {
-		if moduleGate.RecipeOff(ctx, server.Source) {
-			delete(servers, name)
-			dropped = append(dropped, name)
-		}
-	}
-	return dropped
+// dropModulesOff removes from servers every one whose recipe belongs to a module that is off. It
+// goes by the recipe and not by the name, so a row an operator added or enabled does not bring a
+// module back.
+func dropModulesOff(ctx context.Context, servers map[string]mcp.ManagedServer) {
+	maps.DeleteFunc(servers, func(_ string, server mcp.ManagedServer) bool {
+		return moduleGate.RecipeOff(ctx, server.Source)
+	})
 }
 
 // skillHidden is skills.Config.Hidden for every loader this binary builds.
@@ -55,8 +51,12 @@ func skillHidden(name string) bool { return moduleGate.SkillOff(context.Backgrou
 func managedSidecars() []localsidecars.Sidecar {
 	out := localsidecars.DefaultSidecars()
 	for _, m := range modules.All() {
-		for _, container := range m.Containers {
-			out = append(out, localsidecars.Sidecar{Name: container, Backend: localsidecars.Backend(m.Name)})
+		for i, container := range m.Containers {
+			sidecar := localsidecars.Sidecar{Name: container, Backend: localsidecars.Backend(m.Name)}
+			if i > 0 {
+				sidecar.After = m.Containers[0]
+			}
+			out = append(out, sidecar)
 		}
 	}
 	return out
@@ -201,8 +201,14 @@ func (s *moduleSwitch) applyChanges(ctx context.Context) {
 	}
 }
 
+// applyTimeout bounds the reads and the grants of one change: a database that hangs after the
+// switch was stored must not hold the next one.
+const applyTimeout = 30 * time.Second
+
 // apply runs with applying held.
 func (s *moduleSwitch) apply(ctx context.Context, name string, on bool) {
+	ctx, cancel := context.WithTimeout(ctx, applyTimeout)
+	defer cancel()
 	slog.Info("modules: applying", "module", name, "on", on)
 	servers := moduleServers(ctx, name)
 	if on {
@@ -213,7 +219,7 @@ func (s *moduleSwitch) apply(ctx context.Context, name string, on bool) {
 	for _, server := range servers {
 		if on {
 			// The container has just been asked to start: the late mount waits for it.
-			s.live.scheduleLateMount(ctx, server)
+			s.live.mountSoon(ctx, server)
 		} else {
 			s.live.Unmount(server)
 		}

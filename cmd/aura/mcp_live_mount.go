@@ -42,6 +42,8 @@ type liveMCPMount struct {
 	// attempt never open two sessions of it.
 	serverLocks map[string]*sync.Mutex
 	retrying    map[string]struct{}
+	// lateWakes ends the wait of the late mount asleep under each name (mountSoon).
+	lateWakes map[string]context.CancelFunc
 	// inflight cancels the handshake running under each server's lock, so an Unmount does not
 	// wait out a mount of the server it is dropping.
 	inflight map[string]context.CancelFunc
@@ -86,6 +88,7 @@ func newLiveMount(processCtx context.Context, reg *tools.Registry, handles *runt
 		stopLate:     stopLate,
 		serverLocks:  map[string]*sync.Mutex{},
 		retrying:     map[string]struct{}{},
+		lateWakes:    map[string]context.CancelFunc{},
 		inflight:     map[string]context.CancelFunc{},
 		closers:      map[string]func() error{},
 		hosts:        map[string]*mcptools.MountedServer{},

@@ -3,7 +3,9 @@ package main
 import (
 	"context"
 	"errors"
+	"os"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -14,6 +16,7 @@ import (
 	"github.com/chetto1983/aura/internal/mcp"
 	mcpmanager "github.com/chetto1983/aura/internal/mcp/manager"
 	"github.com/chetto1983/aura/internal/modules"
+	"github.com/chetto1983/aura/internal/skills"
 )
 
 // moduleRow is an installation's row held in memory.
@@ -96,7 +99,7 @@ func TestRuntimeSetDropsAModuleThatIsOff(t *testing.T) {
 			seedMCPRegistry(t, mcp.ManagedConfig{Version: mcp.ManagedConfigVersion, MCPServers: rows})
 			row := withModulesOff(t)
 			crm := func() (found []string) {
-				servers, policies, err := mcpRuntimeSet()
+				_, policies, err := mcpRuntimeSet()
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -105,7 +108,7 @@ func TestRuntimeSetDropsAModuleThatIsOff(t *testing.T) {
 						found = append(found, name)
 					}
 				}
-				if _, ok := servers["memory"]; !ok && len(policies) == 0 {
+				if _, ok := policies["memory"]; !ok {
 					t.Fatal("the switch took every server away")
 				}
 				return found
@@ -200,9 +203,16 @@ func TestModuleSwitchFollowsTheRow(t *testing.T) {
 	if closed != 1 || sw.On(t.Context(), modules.CRM) || len(sw.Names(t.Context())) != 0 {
 		t.Fatalf("after turning off: closed=%d, names=%v", closed, sw.Names(t.Context()))
 	}
+	scheduled := make(chan struct{})
+	live.sleep = func(ctx context.Context, _ time.Duration) error {
+		close(scheduled)
+		<-ctx.Done()
+		return ctx.Err()
+	}
 	if err := sw.Switch(t.Context(), modules.CRM, true, "admin"); err != nil {
 		t.Fatal(err)
 	}
+	waitDone(t, scheduled, "turning on scheduled no mount")
 	page, err := sw.Installation(t.Context())
 	if err != nil || page.Installation != testInstallation || len(page.Modules) != 1 {
 		t.Fatalf("Installation = %+v, %v", page, err)
@@ -253,5 +263,86 @@ func TestModuleGoesWhenTheTrialEnds(t *testing.T) {
 	}
 	if err := sw.SetLicence(t.Context(), "ciao", "admin"); !errors.Is(err, modules.ErrMalformed) || row.licence != "" {
 		t.Fatalf("SetLicence of no licence = %v, stored %q", err, row.licence)
+	}
+}
+
+// overtaken is a store in which another administrator's switch lands right after each one.
+type overtaken struct{ *moduleRow }
+
+func (o overtaken) SetOff(ctx context.Context, name string, off bool, by string) error {
+	if err := o.moduleRow.SetOff(ctx, name, off, by); err != nil {
+		return err
+	}
+	return o.moduleRow.SetOff(ctx, name, !off, "someone else")
+}
+
+func TestModuleSwitchAppliesTheRowAndNotTheRequest(t *testing.T) {
+	withMemoryMCPRegistry(t)
+	row := withModulesOff(t)
+	live := newTestLiveMount()
+	t.Cleanup(func() { _ = live.Close() })
+	live.closers["crm"] = func() error { t.Error("the overtaken switch took the tools away"); return nil }
+	sw := newModuleSwitch(t.Context(), overtaken{row}, live, nil)
+	if err := sw.Switch(t.Context(), modules.CRM, false, "admin"); err != nil {
+		t.Fatal(err)
+	}
+	live.closers["crm"] = func() error { return nil }
+}
+
+// A name that is not Compose's own would leave the module running, or never start it.
+func TestManagedSidecarsAreComposeContainers(t *testing.T) {
+	compose, err := os.ReadFile("../../compose.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	for _, sc := range managedSidecars() {
+		if !strings.Contains(string(compose), "container_name: "+sc.Name+"\n") {
+			t.Errorf("compose.yaml has no container %q", sc.Name)
+		}
+		if sc.After != "" && !seen[sc.After] {
+			t.Errorf("%s starts after %q, which is not before it", sc.Name, sc.After)
+		}
+		seen[sc.Name] = true
+	}
+	for _, m := range modules.All() {
+		for _, name := range m.Containers {
+			if !seen[name] {
+				t.Errorf("the loop does not know %q", name)
+			}
+		}
+	}
+}
+
+// Both libraries, the agent's and the CLI's, follow the switch.
+func TestSkillLoadersHideAModuleThatIsOff(t *testing.T) {
+	cfg := rootsConfig(t)
+	seedSkill(t, cfg.SkillsDir, "crm-aura", "THE CRM", false)
+	row := withModulesOff(t)
+	for name, loader := range map[string]*skills.Loader{
+		"agent": newIdentityLoaders(cfg, nil).forIdentity(t.Context(), ""),
+		"cli":   cliSkillLoader(t.Context(), cfg, ""),
+	} {
+		_ = row.SetOff(t.Context(), modules.CRM, false, "")
+		if _, ok := loader.Get("crm-aura"); !ok {
+			t.Fatalf("%s: the skill is missing while the module is on", name)
+		}
+		_ = row.SetOff(t.Context(), modules.CRM, true, "")
+		if _, ok := loader.Get("crm-aura"); ok {
+			t.Errorf("%s: the skill of a module that is off is offered", name)
+		}
+	}
+}
+
+func TestMCPEnableSaysTheModuleIsOff(t *testing.T) {
+	withMemoryMCPRegistry(t)
+	seedMCPRegistry(t, mcp.ManagedConfig{Version: mcp.ManagedConfigVersion, MCPServers: map[string]mcp.ManagedServer{"crm": crmServer(t)}})
+	withModulesOff(t, modules.CRM)
+	var out strings.Builder
+	if err := mcpSetEnabled(t.Context(), nil, []string{"crm"}, true, &out); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "its module is off") {
+		t.Fatalf("aura mcp enable crm said %q", out.String())
 	}
 }

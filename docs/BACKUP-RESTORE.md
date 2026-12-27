@@ -132,16 +132,20 @@ docker compose exec -T -e PGPASSWORD="$POSTGRES_PASSWORD" postgres \
 ## Restore the team CRM
 
 `aura db migrate`, which runs at every `docker compose up`, creates the CRM's role and
-database when they are missing. Stop the CRM, restore the chosen dump as its own role,
-then start it again:
+database when they are missing. Aura starts a stopped container of a module that is on, so
+turn the module off first, and not the containers by hand:
+
+1. In Settings, Modules, turn the CRM off. Wait until this prints nothing:
+   `docker compose ps -q aura-crm aura-crm-worker aura-crm-scheduler`.
+2. Restore the chosen dump as its own role:
 
 ```bash
-docker compose stop aura-crm aura-crm-worker aura-crm-scheduler
 docker compose exec -T -e PGPASSWORD="$AURA_CRM_DB_PASSWORD" postgres \
   pg_restore -h 127.0.0.1 -U aura_crm -d aura_crm \
   --clean --if-exists --no-owner --no-acl /backups/aura_crm-YYYYMMDDTHHMMSSZ.dump
-docker compose start aura-crm aura-crm-worker aura-crm-scheduler
 ```
+
+3. Turn the CRM on again.
 
 Measured on 2026-12-05 in a cloud container, on Postgres 18.7 and Relaticle 3.14.1:
 - the nightly job dumped five records written through MCP;
