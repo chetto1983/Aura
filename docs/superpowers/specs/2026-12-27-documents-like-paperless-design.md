@@ -119,11 +119,14 @@ did as well as Paperless's network and needs no Python service.
 It is the one in Impostazioni → Servizi, "Smistamento dei documenti": the box's own sidecar, or a hosted model the administrator picks. **With a
 hosted one the text of each document's beginning leaves the installation**, and the row says so.
 
-- **When it is off or cannot be reached,** documents are filled by the rest (rules, known names, cue words), the type's name found in the text
-  stands as a guess, and a field may stay empty. Nothing waits for it, and no document is held back from the search. A document it could not read
+- **When neither can be reached,** documents are filled by the rest (rules, known names, cue words), and a field may stay empty. Nothing waits for it, and no document is held back from the search. A document it could not read
   for a fault of the service is tried again; one it was not sure of is not.
-- **It is not in every installation.** The sidecar comes only where it was asked for, and its licence has a limit on revenue, so the installer does
-  not change. Where the model is off, the administrator reads it in one line on "Da controllare", with the way to Servizi.
+- **What it leaves empty is asked once to the chat model** (operator, 2026-12-27: "e se facessimo fallback sull'LLM?"): one call for a paper, only for the fields
+  still empty; the type from the list, the date among those in the paper, the name as the paper writes it, or nothing. In Paperless the language model is off by default and
+  answers a button or a workflow. Measured with a stand-in for the person's chat model: type, correspondent and date all right on 50 papers of 56 instead of 37, none wrong. It stays
+  only if it does better than the pass without it on the lab VM, with the model in use there.
+- **The decision model is not in every installation.** The sidecar comes only where it was asked for, and its licence has a limit on revenue, so the installer does not change. There
+  the chat model fills the three fields by itself: on the same papers it did as well. The tags it would put stand as guesses, because that was not measured.
 - **One set of thresholds for every model** (operator, 2026-12-27: "sono tutti uguali"). They were measured on the local d1-3B; the acceptance run is on the
   hosted model the lab VM uses, and says whether one has to move.
 - **What it costs.** One question for the type, one for a new correspondent, one for a date without a cue word, one for each tag in use, the

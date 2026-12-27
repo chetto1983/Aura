@@ -50,7 +50,7 @@ The operator put the modules ahead of the week of real use on 2026-12-27.
 |---|---|
 | [settings-redesign-2b](plans/2026-12-24-settings-redesign-2b.md) | Not started, three tasks: Persone and Telegram, Accesso remoto, signing out with unsaved text. After the week of use |
 | [daily-briefing](plans/2026-10-30-daily-briefing.md) (item 5) | Five working days against the no-model baseline. One run from chat passed on 2026-12-14 |
-| [documents-1-filled-in](plans/2026-12-27-documents-1-filled-in.md) | In progress, five tasks: a paper loaded gets its type, correspondent, date and tags by itself, and the agent finds it by them. First of the three plans of Next 2, all before the week of use |
+| [documents-1-filled-in](plans/2026-12-27-documents-1-filled-in.md) | In progress, six tasks: a paper loaded gets its type, correspondent, date and tags by itself, and the agent finds it by them. First of the three plans of Next 2, all before the week of use |
 | [remove-mail-alerts](plans/2026-12-27-remove-mail-alerts.md) | In progress. Task 1, the alerts gone, [ran on the lab VM](verification/2026-12-27-remove-mail-alerts.md). Left: a followed mail told on the phone where reminders are, after main-chat's Task 3 |
 | [work-board](plans/2026-10-09-work-board.md) (item 3) | A run on a phone; a week of real use |
 | [anthropic-deferred-tools](plans/2026-11-28-anthropic-deferred-tools.md) | Measured on the wire, not built: loading a tool still rewrites Claude's cached prefix |
