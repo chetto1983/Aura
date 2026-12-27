@@ -9,9 +9,10 @@ function knownSurface(value: unknown): SurfaceIntent | undefined {
   return MODES.find((mode) => mode === value);
 }
 
+// Kept for the tab alone: a reload stays where it was, and Aura opened anew starts from the chat.
 function storedSurface(): SurfaceIntent {
   try {
-    return knownSurface(localStorage.getItem(SURFACE_KEY)) ?? 'chat';
+    return knownSurface(sessionStorage.getItem(SURFACE_KEY)) ?? 'chat';
   } catch {
     return 'chat';
   }
@@ -19,7 +20,9 @@ function storedSurface(): SurfaceIntent {
 
 function storeSurface(surface: SurfaceIntent) {
   try {
-    localStorage.setItem(SURFACE_KEY, surface);
+    sessionStorage.setItem(SURFACE_KEY, surface);
+    // Where it was kept until it outlived the tab.
+    localStorage.removeItem(SURFACE_KEY);
   } catch {
     // Storage is optional; the history entry still names the page.
   }
@@ -82,9 +85,10 @@ export function useRoutedSurface(modes: readonly SurfaceIntent[] = MODES, chatAd
   // For an entry that names no page: the last one an entry named or a person asked for. A cockpit
   // opened on a conversation's address that names none (a tapped notification, a link) starts on
   // the chat.
+  const onChat = location.pathname.startsWith('/c/') || location.pathname === '/new';
   const [memory, setMemory] = useState(() => ({
     stated,
-    page: stated ?? (location.pathname.startsWith('/c/') ? 'chat' : storedSurface()),
+    page: stated ?? (onChat ? 'chat' : storedSurface()),
   }));
   if (stated !== memory.stated) setMemory({ stated, page: stated ?? memory.page });
 

@@ -7,6 +7,7 @@ import { getJSON } from '../api/json';
 import '../i18n/i18n';
 import { fetchOnboardingStatus } from '../onboarding/onboardingApi';
 import { createQueryClient } from '../queryClient';
+import { MAIN_CHAT } from '../test/mainChat';
 
 // An administrator turns the CRM off while someone else is reading it: at their next read of it
 // that person is left on the chat with the CRM gone from the list, not on a page of errors.
@@ -40,7 +41,7 @@ beforeEach(() => {
     skipped: false,
     routeRequired: false,
   });
-  localStorage.setItem('aura.shell.surface', 'crm');
+  sessionStorage.setItem('aura.shell.surface', 'crm');
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL) => {
@@ -55,7 +56,7 @@ beforeEach(() => {
         pathname === '/api/me'
           ? { identity_id: 'member', capabilities: ['agent.run'], modules }
           : pathname === '/api/conversations'
-            ? []
+            ? [MAIN_CHAT]
             : { ok: true, ready: true, deps: {} };
       return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
     }),

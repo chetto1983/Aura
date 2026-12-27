@@ -56,7 +56,7 @@ go test -count=1 ./...                   # the whole unit suite, not just touche
 - PRs merge into `master` as merge commits, except Dependabot's (see below). Bring master in
   with a merge, never a rebase or force-push on a branch someone else may have checked out.
 - Lockfiles and generated code come from tooling, never by hand: `go mod tidy`,
-  `sqlc generate` (v1.31.1), `npm ci` / `npm install` in `web/`.
+  `sqlc generate` (v1.32.0), `npm ci` / `npm install` in `web/`.
 - Migrations: `ls internal/db/migrations/ | tail -1` is the only source of the next number.
 
 ## Dependabot PRs

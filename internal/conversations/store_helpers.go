@@ -31,6 +31,7 @@ func conversationFromRow(r sqlc.AuraConversations) Conversation {
 		TotalCostUSD:      pgnumeric.FloatFromNumeric(r.TotalCostUsd),
 		UnpricedTurns:     int(r.UnpricedTurns),
 		SnapshotVersion:   r.SnapshotVersion,
+		Kind:              r.Kind,
 	}
 	if r.Title.Valid {
 		c.Title = r.Title.String
@@ -38,6 +39,9 @@ func conversationFromRow(r sqlc.AuraConversations) Conversation {
 	}
 	if r.CreatedAt.Valid {
 		c.CreatedAt = r.CreatedAt.Time.UTC().Format("2006-01-02T15:04:05Z")
+	}
+	if r.LastActiveAt.Valid {
+		c.LastActiveAt = r.LastActiveAt.Time.UTC().Format("2006-01-02T15:04:05Z")
 	}
 	c.ReasoningEffort = reasoningEffortFromMetadata(r.Metadata)
 	return c

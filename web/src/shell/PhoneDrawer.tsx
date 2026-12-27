@@ -14,7 +14,6 @@ interface PhoneDrawerProps {
   readonly onSelect: (mode: SurfaceIntent) => void;
   readonly onMore: () => void;
   readonly onNew: () => void;
-  readonly creating: boolean;
   readonly children: ReactNode;
 }
 
@@ -24,7 +23,6 @@ export function PhoneDrawer({
   onSelect,
   onMore,
   onNew,
-  creating,
   children,
 }: PhoneDrawerProps) {
   const { t } = useTranslation();
@@ -57,11 +55,7 @@ export function PhoneDrawer({
     </Button>
   );
   const newChat = (
-    <NewChatButton
-      creating={creating}
-      onNew={onNew}
-      className="min-h-[2.875rem] min-w-0 flex-1 justify-center"
-    />
+    <NewChatButton onNew={onNew} className="min-h-[2.875rem] min-w-0 flex-1 justify-center" />
   );
   return (
     <PhoneDrawerContext.Provider value={{ more, newChat, onSearching: setSearching, escapeRef }}>

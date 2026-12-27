@@ -62,6 +62,25 @@ function renderSection({ withConversations = true } = {}) {
   return { client, wrapper };
 }
 
+describe('PendingSection — the main chat', () => {
+  it('is named as the list names it', async () => {
+    serve(snapshot(), { approvals: [APPROVAL] });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(
+      [CONVERSATIONS_KEY, false],
+      [{ ID: 'conv-a', Title: 'Aura', Kind: 'main' }],
+    );
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <PendingSection />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText('Chat principale')).toBeInTheDocument();
+  });
+});
+
 /** Lets both reads answer, so a section that stays absent is absent for good. */
 async function settle(fetchMock: ReturnType<typeof serve>) {
   await waitFor(() => {

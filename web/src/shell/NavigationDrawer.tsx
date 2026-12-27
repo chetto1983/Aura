@@ -1,6 +1,8 @@
 import { PhoneConversations } from '../conversations/PhoneConversations';
-import type { ConversationSidebarProps } from '../conversations/ConversationSidebar';
-import { ChatNavigation } from './ChatNavigation';
+import {
+  ConversationSidebar,
+  type ConversationSidebarProps,
+} from '../conversations/ConversationSidebar';
 import { Drawer } from './Drawer';
 import { MobileAppSidebar } from './MobileAppSidebar';
 import type { SurfaceIntent } from './modes';
@@ -14,7 +16,6 @@ interface NavigationDrawerProps {
   readonly modes: readonly SurfaceIntent[];
   readonly onSelect: (mode: SurfaceIntent) => void;
   readonly onMore: () => void;
-  readonly creating: boolean;
   readonly onNew: () => void;
   readonly list: ConversationSidebarProps;
 }
@@ -28,7 +29,6 @@ export function NavigationDrawer({
   modes,
   onSelect,
   onMore,
-  creating,
   onNew,
   list,
 }: NavigationDrawerProps) {
@@ -41,14 +41,13 @@ export function NavigationDrawer({
           onSelect={onSelect}
           onMore={onMore}
           onNew={onNew}
-          creating={creating}
         >
           <PhoneConversations {...list} />
         </PhoneDrawer>
       ) : (
         <MobileAppSidebar activeMode={surface} onModeSelect={onSelect} modes={modes}>
           <div className="flex h-full min-h-0 flex-col gap-2">
-            <ChatNavigation creating={creating} onNew={onNew} {...list} />
+            <ConversationSidebar onNew={onNew} {...list} />
           </div>
         </MobileAppSidebar>
       )}

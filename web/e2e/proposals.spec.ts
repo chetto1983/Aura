@@ -41,7 +41,7 @@ async function openEmptyChat(page: Page, items: readonly object[], leaves: numbe
   page.on('request', (request) => {
     if (request.url().endsWith('/agent/run')) calls.runs.push(request.postData() ?? '');
   });
-  await enterShell(page, '/');
+  await enterShell(page, '/new');
   return calls;
 }
 
@@ -102,7 +102,7 @@ test('Not now by keyboard hands the focus on, and by finger opens no keyboard', 
   await expect(notNow).toHaveCount(0);
   await expect(box).toBeFocused();
 
-  await enterShell(page, '/');
+  await enterShell(page, '/new');
   await notNow.first().click();
   await expect(notNow).toHaveCount(1);
   // The second click of a quick double tap is ignored.

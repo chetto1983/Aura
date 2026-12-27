@@ -157,3 +157,7 @@ func (f *fakeConvStore) RenameForIdentity(context.Context, string, string, strin
 func (f *fakeConvStore) UpdateReasoningEffortForIdentity(context.Context, string, string, string) (int64, error) {
 	return 1, nil
 }
+
+func (f *fakeConvStore) EnsureMain(context.Context, string) (conversations.Conversation, error) {
+	return conversations.Conversation{Kind: conversations.KindMain}, nil
+}

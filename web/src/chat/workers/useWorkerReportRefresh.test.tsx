@@ -154,8 +154,27 @@ it('preserves distinct live IDs for repeated prompts while appending a durable r
     'run-b',
     'report-9',
   ]);
-  expect(preserveMessageIDs(before, [...after, user('new-user')])).toBeInstanceOf(Array);
-  expect(preserveMessageIDs(before, [...after, user('new-user')])[0]?.id).toBe('msg-1');
+});
+
+// Measured on the lab VM 2026-12-27: one message stored in other words than the page showed gave every
+// message a new id, and the first one of the chat showed "2 / 2".
+it.each([
+  [
+    'a message written elsewhere follows',
+    ['one', 'two', 'three'],
+    ['live-one', 'live-two', 'msg-three'],
+  ],
+  ['the last one is stored in other words', ['one', 'deux'], ['live-one', 'msg-deux']],
+  ['the first one already differs', ['un', 'two'], ['msg-un', 'msg-two']],
+])('keeps the live ids up to where the history differs: %s', (_, stored, ids) => {
+  const user = (prefix: string, content: string): ThreadMessageLike => ({
+    id: `${prefix}-${content}`,
+    role: 'user',
+    content,
+  });
+  const before = ['one', 'two'].map((text) => user('live', text));
+  const after = stored.map((text) => user('msg', text));
+  expect(preserveMessageIDs(before, after).map((message) => message.id)).toEqual(ids);
 });
 
 // Measured on the lab VM 2026-11-27: after every answer to ask_user the reply showed "2 / 2".

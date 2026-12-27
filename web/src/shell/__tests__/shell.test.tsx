@@ -217,7 +217,7 @@ describe('shell utilities', () => {
   it('useRoutedSurface falls back to chat for a surface that no longer exists', () => {
     // 'displays' was a nav entry once; a browser that stored it must land on chat rather
     // than on a surface with nothing behind it.
-    localStorage.setItem('aura.shell.surface', 'displays');
+    sessionStorage.setItem('aura.shell.surface', 'displays');
     render(
       <MemoryRouter>
         <SurfaceProbe />
@@ -236,7 +236,7 @@ describe('shell utilities', () => {
     fireEvent.click(screen.getByRole('button', { name: 'graph' }));
     // The surface <p> now reads 'graph' (the button shares the text, so query the paragraph).
     expect(screen.getByText('graph', { selector: 'p' })).toBeTruthy();
-    expect(localStorage.getItem('aura.shell.surface')).toBe('graph');
+    expect(sessionStorage.getItem('aura.shell.surface')).toBe('graph');
   });
 
   it('the header and the drawer list the same real surfaces, none of them disabled', () => {

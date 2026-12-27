@@ -3,6 +3,7 @@ import { configure, fireEvent, render, screen, waitFor } from '@testing-library/
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { AppShell } from '../AppShell';
+import { MAIN_CHAT } from '@/test/mainChat';
 
 vi.mock('../activity/ActivityPanel', () => import('@/test/activityPanelStub'));
 
@@ -240,9 +241,10 @@ describe('AppShell conversation binding (CHAT-02 / 25-03 stub resolution)', () =
       const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
       render(
         <QueryClientProvider client={client}>
-          <MemoryRouter initialEntries={['/']}>
+          <MemoryRouter initialEntries={['/new']}>
             <Routes>
               <Route path="/" element={<AppShell />} />
+              <Route path="/new" element={<AppShell />} />
               <Route path="/c/:id" element={<AppShell />} />
             </Routes>
           </MemoryRouter>
@@ -266,23 +268,9 @@ describe('AppShell conversation binding (CHAT-02 / 25-03 stub resolution)', () =
   );
 
   it(
-    'creates and selects a blank conversation from the sidebar New chat action',
+    'opens the empty page from the sidebar New chat action, and makes no chat',
     async () => {
-      const created = {
-        ID: '33333333-3333-3333-3333-333333333333',
-        Title: '',
-        TitleSet: false,
-        IdentityID: 'op',
-        Status: 'active',
-        Model: 'm',
-        TotalInputTokens: 0,
-        TotalOutputTokens: 0,
-        TotalCachedTokens: 0,
-        TotalCostUSD: 0,
-        CreatedAt: '2026-06-17T00:00:00Z',
-      };
       const calls: string[] = [];
-      let createBody: Record<string, unknown> | undefined;
       vi.stubGlobal(
         'fetch',
         vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -290,19 +278,12 @@ describe('AppShell conversation binding (CHAT-02 / 25-03 stub resolution)', () =
             typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
           const method = init?.method ?? 'GET';
           calls.push(`${method} ${url}`);
-          if (url === '/api/conversations' && method === 'POST') {
-            if (typeof init?.body !== 'string') throw new Error('expected JSON request body');
-            createBody = JSON.parse(init.body) as Record<string, unknown>;
-            return Promise.resolve(new Response(JSON.stringify(created), { status: 201 }));
-          }
           if (url.includes('/rot-events')) {
             return Promise.resolve(new Response('[]', { status: 200 }));
           }
-          if (/\/api\/conversations\/[^/?]+$/.test(url)) {
-            return Promise.resolve(new Response(JSON.stringify(created), { status: 200 }));
-          }
           if (url.includes('/api/approvals') || url.includes('/api/conversations')) {
-            return Promise.resolve(new Response('[]', { status: 200 }));
+            const rows = url.includes('/api/approvals') ? [] : [MAIN_CHAT];
+            return Promise.resolve(new Response(JSON.stringify(rows), { status: 200 }));
           }
           return Promise.resolve(
             new Response('{"ok":true,"ready":true,"deps":{}}', { status: 200 }),
@@ -314,8 +295,15 @@ describe('AppShell conversation binding (CHAT-02 / 25-03 stub resolution)', () =
         <QueryClientProvider client={client}>
           <MemoryRouter initialEntries={['/']}>
             <Routes>
-              <Route path="/" element={<AppShell />} />
-              <Route path="/c/:id" element={<AppShell />} />
+              <Route
+                path="*"
+                element={
+                  <>
+                    <AppShell />
+                    <LocationProbe />
+                  </>
+                }
+              />
             </Routes>
           </MemoryRouter>
         </QueryClientProvider>,
@@ -324,9 +312,9 @@ describe('AppShell conversation binding (CHAT-02 / 25-03 stub resolution)', () =
       fireEvent.click(await screen.findByRole('button', { name: 'New chat' }));
 
       await waitFor(() => {
-        expect(createBody).toEqual({});
+        expect(screen.getByTestId('location').textContent).toBe('/new');
       });
-      expect(calls).toContain('POST /api/conversations');
+      expect(calls).not.toContain('POST /api/conversations');
     },
     ASYNC_TIMEOUT_MS,
   );
@@ -516,7 +504,7 @@ describe('AppShell conversation binding (CHAT-02 / 25-03 stub resolution)', () =
           </MemoryRouter>
         </QueryClientProvider>,
       );
-      fireEvent.change(screen.getByPlaceholderText('Search conversations'), {
+      fireEvent.change(screen.getByRole('searchbox', { name: 'Search conversations' }), {
         target: { value: 'meteo' },
       });
       const hit = await screen.findByRole('button', { name: /Pinned run/ });

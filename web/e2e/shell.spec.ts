@@ -17,6 +17,15 @@ const MARKETING_HERO_BLOCKLIST = [
   'the future of',
 ];
 
+const MAIN_CHAT = {
+  ID: 'e2e-main-chat',
+  Title: 'Aura',
+  TitleSet: true,
+  Status: 'active',
+  Kind: 'main',
+  CreatedAt: '2026-07-01T10:00:00Z',
+};
+
 async function installShellUiRoutes(page: import('@playwright/test').Page) {
   await page.route('**/api/conversations*', (route) => {
     if (route.request().url().includes('/rot-events')) {
@@ -45,6 +54,7 @@ async function installShellUiRoutes(page: import('@playwright/test').Page) {
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify([
+        MAIN_CHAT,
         {
           ID: 'e2e-shell-chat',
           Title: 'E2E Shell Chat',
@@ -61,6 +71,17 @@ async function installShellUiRoutes(page: import('@playwright/test').Page) {
       ]),
     });
   });
+  // The main chat is what `/` opens, and its page reads it.
+  await page.route('**/api/conversations/e2e-main-chat', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(MAIN_CHAT),
+    }),
+  );
+  await page.route('**/api/conversations/e2e-main-chat/**', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+  );
   await page.route('**/api/approvals', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
   );
@@ -330,8 +351,10 @@ test.describe('embedded operator shell', () => {
       await openNavigation.click();
       await expect(drawer).toBeVisible();
     }
-    await page
-      .getByRole('button', { name: 'E2E Shell Chat' })
+    const chat = page.getByRole('button', { name: 'E2E Shell Chat' });
+    // Under a pointer the row's "…" has its room only while the row is pointed at.
+    await chat.hover();
+    await chat
       .locator('xpath=ancestor::li[1]')
       .getByRole('button', { name: 'Conversation actions' })
       .click();
@@ -497,6 +520,7 @@ test.describe('embedded operator shell', () => {
     const row = page.getByRole('button', { name: 'E2E Shell Chat' });
     await expect(row).toBeVisible({ timeout: 15000 });
 
+    await row.hover();
     await row
       .locator('xpath=ancestor::li[1]')
       .getByRole('button', { name: 'Conversation actions' })
@@ -535,8 +559,10 @@ test.describe('embedded operator shell', () => {
 
     await openPage(page, 'Graph');
     await expect(page.getByTestId('graph-workspace')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Conversations', exact: true })).toHaveCount(0);
-    await expect(page.getByPlaceholder('Search conversations')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Secondary chats', exact: true })).toHaveCount(
+      0,
+    );
+    await expect(page.getByRole('searchbox', { name: 'Search conversations' })).toHaveCount(0);
     await expect(page.locator('.shell-side-nav')).toHaveCount(0);
   });
 });

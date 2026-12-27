@@ -151,6 +151,8 @@ type Conversation struct {
 	IdentityID string
 	Status     string
 	Model      string
+	// Kind is KindChat or KindMain.
+	Kind string
 	// ReasoningEffort is the per-conversation effort symbol persisted in the metadata
 	// jsonb (Phase 37E / D-06); "" means absent → the frontend hydrates it as auto (the
 	// adaptive policy runs unchanged, D-07). Populated by conversationFromRow.
@@ -178,6 +180,8 @@ type Conversation struct {
 	// leaves out (migration 0162). CostDisplay shows the two together.
 	UnpricedTurns int
 	CreatedAt     string // RFC3339; used by DisplayTitle for the untitled fallback
+	// LastActiveAt is when the chat was last written to, RFC3339.
+	LastActiveAt string `json:",omitempty"`
 }
 
 // Turn is the domain projection of one aura.conversation_turns row, ready to be
@@ -297,10 +301,11 @@ func (s *Store) UpdateStatus(ctx context.Context, conversationID, status string)
 		return fmt.Errorf("update status: %w", err)
 	}
 	return s.scoped(ctx, func(q *sqlc.Queries) error {
-		if uErr := q.UpdateConversationStatus(ctx, sqlc.UpdateConversationStatusParams{ID: id, Status: status}); uErr != nil {
+		n, uErr := q.UpdateConversationStatus(ctx, sqlc.UpdateConversationStatusParams{ID: id, Status: status})
+		if uErr != nil {
 			return fmt.Errorf("update status %s -> %s: %w", conversationID, status, uErr)
 		}
-		return nil
+		return refusedAsMain(ctx, q, id, n)
 	})
 }
 
@@ -329,7 +334,11 @@ func (s *Store) setTitle(
 func (s *Store) Rename(ctx context.Context, conversationID, title string) error {
 	return s.setTitle(ctx, "rename", conversationID, title,
 		func(q *sqlc.Queries, id pgtype.UUID, t pgtype.Text) error {
-			return q.RenameConversation(ctx, sqlc.RenameConversationParams{ID: id, Title: t})
+			n, err := q.RenameConversation(ctx, sqlc.RenameConversationParams{ID: id, Title: t})
+			if err != nil {
+				return err
+			}
+			return refusedAsMain(ctx, q, id, n)
 		})
 }
 
@@ -441,10 +450,11 @@ func (s *Store) Delete(ctx context.Context, conversationID string) error {
 		return fmt.Errorf("delete conversation: %w", err)
 	}
 	if err := s.scoped(ctx, func(q *sqlc.Queries) error {
-		if dErr := q.DeleteConversation(ctx, id); dErr != nil {
+		n, dErr := q.DeleteConversation(ctx, id)
+		if dErr != nil {
 			return fmt.Errorf("delete conversation %s: %w", conversationID, dErr)
 		}
-		return nil
+		return refusedAsMain(ctx, q, id, n)
 	}); err != nil {
 		return err
 	}

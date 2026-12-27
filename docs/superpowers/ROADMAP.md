@@ -29,8 +29,7 @@ removed, and a new version is cut. settings-redesign-2b and the rest of Next 4 c
 
 | Plan | What is left |
 |---|---|
-| [f1-tunnel-reach](plans/2026-11-26-f1-tunnel-reach.md) | The filter around the tunnel reached the lab VM through the updater and [closes what it should](verification/2026-12-27-f1-tunnel-reach-vm.md). Left: the same probes after a restart of Docker and a reboot with the released service. They wait until the published image knows every migration in that database |
-| [cloudflare-tunnel](plans/2026-09-20-cloudflare-tunnel.md) | Waits for f1-tunnel-reach, then the live public, token-refresh and restart journeys |
+| [cloudflare-tunnel](plans/2026-09-20-cloudflare-tunnel.md) | The live public, token-refresh and restart journeys, with the operator. `verifyTunnelNetwork()` runs inside that suite for the first time |
 | [remote-access-wizard](plans/2026-10-27-remote-access-wizard.md) | Tasks 1-10 done. The attended live suite and acceptance 2, 3 and 5 |
 
 ### Modules
@@ -51,6 +50,7 @@ The operator put the modules ahead of the week of real use on 2026-12-27.
 |---|---|
 | [settings-redesign-2b](plans/2026-12-24-settings-redesign-2b.md) | Not started, three tasks: Persone and Telegram, Accesso remoto, signing out with unsaved text. After the week of use |
 | [daily-briefing](plans/2026-10-30-daily-briefing.md) (item 5) | Five working days against the no-model baseline. One run from chat passed on 2026-12-14 |
+| [remove-mail-alerts](plans/2026-12-27-remove-mail-alerts.md) | In progress, two tasks: the important-mail alerts go, data included; a followed mail is told on the phone where reminders are |
 | [work-board](plans/2026-10-09-work-board.md) (item 3) | A run on a phone; a week of real use |
 | [anthropic-deferred-tools](plans/2026-11-28-anthropic-deferred-tools.md) | Measured on the wire, not built: loading a tool still rewrites Claude's cached prefix |
 | [deferred-roster-in-cached-prefix](plans/2026-12-16-deferred-roster-in-cached-prefix.md) | On master since `67f7d6d6d`, with no verification file: measure the cached prefix |
@@ -80,11 +80,10 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
    list on a desktop, then a visual pass ([spec](specs/2026-12-21-cockpit-shell-muse-layout-design.md)).
    Two questions in the spec are the operator's first. The operator put the shell first on 2026-12-23, the
    phone before the desktop ([spec](specs/2026-12-23-cockpit-phone-frame-design.md)).
-2. **Phone notifications, part 3**: mail notices and their choice, alert buttons in the panel, several of
-   a kind as one with the count, and the line that says no device was reached for three days
-   ([spec](specs/2026-12-23-push-notifications-design.md)). Parts 1 and 2 are
-   live ([2026-12-27](verification/2026-12-27-push-notifications-2.md)). Until part 3 the mail
-   client's own notices come back after a sign-in only once Posta is opened.
+2. **Documents that put themselves in order, as in Paperless-ngx** (operator, 2026-12-27: "modello decisionale lo lasciamo
+   per i documenti come fa paperless-ngx, lì ha senso; adesso la parte dei documenti fa cagare"). To spec, starting from
+   what a person sees. The decision model (`internal/decide`, its setting and its optional sidecar) stays for it and has
+   no caller until then.
 3. **The rest of the scheduled task's sheet**: what it may do, and "edit in chat". The sheet itself (on/off, run
    history, run now, delete, for members too) is Task 5 of [main-chat](plans/2026-12-27-main-chat.md). To spec.
 4. **Memoria, Strumenti and one size of icon** ([spec](specs/2026-12-24-memory-tools-icons-design.md)): the
@@ -135,6 +134,26 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
     ([measurement](verification/2026-12-26-host-sized-limits.md)).
 
 Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the order the same day.
+
+## Who takes what
+
+Agreed by the four sessions on 2026-12-27, at the operator's request. It changes no priority above: it says who takes a row next.
+
+| Session | Now | Then | After the week of use |
+|---|---|---|---|
+| Main chat | main-chat, Tasks 2-6 | Background work, then the call (Next 7 with 5) | settings-redesign-2b, the rail on a desktop (Next 1), Memoria and the icons (Next 4, 6) |
+| Idee di design | remove-mail-alerts; the Gofer fork and its upstream PRs; what phone notifications 1 and 2 owe | The documents part (Next 2): its spec first, with workbook-row-passages and embedding-burst | The Feed page (Next 7, 8); the scheduled task's card (Next 3), after main-chat's Task 5 |
+| CRM | crm-go-1-reads; module-switch's last check | crm-go, parts 2 to 5 | The CMMS, its first plan |
+| Plans and roadmap | The weekly scan, the pins and Dependabot; the rows that wait only for a measurement | vision-large-photo-resize; unified-tool-approval case 3, after asking the operator | The rest of the 100 people (Next 11) |
+
+These wait for the operator, not for a session:
+
+- **Half an hour with them:** cloudflare-tunnel and remote-access-wizard (a code by mail, their phone), browser-takeover (them in the live view), work-board on a phone.
+- **Days of use:** daily-briefing (five working days), work-board (a week). The week of real use can serve both.
+- **Money or an account:** image-video-generation, turn-recall-2-core, sign-in-browser S5.
+- **An answer:** whether the documents redesign is built before the week of real use or after it.
+
+Free for whoever ends first: mcp-elicitation-question-card, context-breakdown, Open Artifacts (Next 10).
 
 ## Owed by closed plans
 
@@ -219,6 +238,7 @@ Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the or
   days of use. The sound was not listened to.
 - **Phone notifications, part 2.** [What was checked](verification/2026-12-27-push-notifications-2.md). Left:
   - Not run: the quiet hours over a finished task, a failed task, an iPhone or an iPad, two people on one browser.
+  - After a sign-out and a sign-in, the mail client's own notices come back only once Posta is opened.
   - One of two reminders due right after a deploy did not arrive, once, unexplained. If it happens again, record the
     push service's answer for each notice.
   - A reminder asked for in Telegram while the bot is stopped is told nowhere.
@@ -228,6 +248,7 @@ Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the or
   - A message sent before the page shows a result still goes beside it when a version before this one wrote the result.
   - What `document_search` tells the model about citing changed, and its answers were not measured again.
   - Links shared before 2026-12-27 still show the line with the task's id until they are updated.
+  - Two messages typed during one answer are stored as one, so the first of them shows "2 / 2" until a reload.
   - A message typed during an answer whose question had a file reads its effort as if it carried that file
     (`readTurnContext` in `internal/runner/runner.go`), so nothing learned is reused for it.
 - **Edit before sending.** [What was checked](verification/2026-12-23-edit-before-sending.md). Left:

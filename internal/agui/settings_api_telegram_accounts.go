@@ -22,6 +22,8 @@ type TelegramAccount struct {
 	FirstName      string     `json:"firstName"`
 	AddedAt        time.Time  `json:"addedAt"`
 	LastSeenAt     *time.Time `json:"lastSeenAt"`
+	// ThreadID is the conversation the account's chat with the bot is.
+	ThreadID string `json:"-"`
 }
 
 // TelegramAccountLinks is the store seam: an identity's links, oldest first, and the unlink

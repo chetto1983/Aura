@@ -114,9 +114,14 @@ func parseConvID(w http.ResponseWriter, r *http.Request) (string, bool) {
 	return id, true
 }
 
-// writeStoreErr maps a store error to the wire: ErrConversationNotFound → 404, any
-// other failure → 500 with the message redacted by sanitizeErr.
+// writeStoreErr maps a store error to the wire: ErrConversationNotFound → 404,
+// ErrMainConversation → 409 main_chat, any other failure → 500 with the message redacted by
+// sanitizeErr.
 func writeStoreErr(w http.ResponseWriter, err error) {
+	if errors.Is(err, conversations.ErrMainConversation) {
+		writeJSONStatus(w, http.StatusConflict, map[string]string{"error": "main_chat"})
+		return
+	}
 	if errors.Is(err, conversations.ErrConversationNotFound) {
 		http.Error(w, "conversation not found", http.StatusNotFound)
 		return
@@ -206,6 +211,10 @@ type conversationDTO struct {
 	// LastSeq is the seq of the turn written last: how an open chat learns that a scheduled run
 	// wrote there. Only the single read carries it, since a list would pay one query a row.
 	LastSeq int `json:"last_seq,omitempty"`
+	// Channel is set on the thread of a linked channel account, ChannelAccount is that account's
+	// name. Only the list carries them.
+	Channel        string `json:",omitempty"`
+	ChannelAccount string `json:",omitempty"`
 }
 
 // conversationDTOFor stamps the (identity, thread)'s live run id from the in-memory
@@ -221,19 +230,24 @@ func (s *Server) conversationDTOFor(r *http.Request, conv conversations.Conversa
 	return dto
 }
 
-// handleListConversations returns the authenticated principal's conversations
-// (ListForIdentity — MUSR-01, owner-scoped through WithIdentityTx). ?archived=true adds
+// handleListConversations returns the authenticated principal's conversations, the main one
+// first and made here if it is not there yet (ListForIdentity — MUSR-01, owner-scoped through
+// WithIdentityTx). ?archived=true adds
 // the archived rows (deleted rows are always excluded by the query). The `local` fallback
 // keeps the loopback-dev operator seeing their own threads (no self-lockout).
 func (s *Server) handleListConversations(w http.ResponseWriter, r *http.Request) {
 	includeArchived := r.URL.Query().Get("archived") == "true"
-	rows, err := s.conv.ListForIdentity(r.Context(), scopedIdentityID(r.Context()), includeArchived)
+	owner := scopedIdentityID(r.Context())
+	if _, err := s.conv.EnsureMain(r.Context(), owner); err != nil {
+		http.Error(w, sanitizeErr(err), http.StatusInternalServerError)
+		return
+	}
+	rows, err := s.conv.ListForIdentity(r.Context(), owner, includeArchived)
 	if err != nil {
 		http.Error(w, sanitizeErr(err), http.StatusInternalServerError)
 		return
 	}
-	// nil stays nil (JSON `null`) so the empty-list wire is byte-identical to the
-	// pre-DTO projection.
+	// The store always holds the main chat; a store that answers no rows stays JSON `null`.
 	var dtos []conversationDTO
 	if rows != nil {
 		dtos = make([]conversationDTO, 0, len(rows))
@@ -241,6 +255,7 @@ func (s *Server) handleListConversations(w http.ResponseWriter, r *http.Request)
 			dtos = append(dtos, s.conversationDTOFor(r, row))
 		}
 	}
+	s.markChannels(r.Context(), owner, dtos)
 	writeJSON(w, dtos)
 }
 

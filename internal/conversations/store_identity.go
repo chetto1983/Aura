@@ -59,8 +59,9 @@ func (s *Store) GetForIdentity(ctx context.Context, conversationID, identityID s
 	return conv, nil
 }
 
-// ListForIdentity returns the identity's conversations ordered by last_active_at DESC
-// (deleted rows always excluded; includeArchived adds archived rows).
+// ListForIdentity returns the identity's conversations, the main one first and the rest by
+// last_active_at DESC. A chat with no turn is left out unless it is the main one; deleted rows
+// always are; includeArchived adds archived rows.
 func (s *Store) ListForIdentity(ctx context.Context, identityID string, includeArchived bool) ([]Conversation, error) {
 	owner, err := db.ParseUUID("identity_id", identityID)
 	if err != nil {
@@ -106,7 +107,7 @@ func (s *Store) DeleteForIdentity(ctx context.Context, conversationID, identityI
 			return fmt.Errorf("delete conversation %s: %w", conversationID, dErr)
 		}
 		affected = n
-		return nil
+		return refusedAsMain(ctx, q, id, n)
 	})
 	if txErr != nil {
 		return 0, txErr
@@ -162,7 +163,10 @@ func (s *Store) ReserveDeleteForIdentityIfVersion(ctx context.Context, conversat
 			Reservation: pgtype.Text{String: reservation, Valid: true},
 		})
 		affected = value
-		return reserveErr
+		if reserveErr != nil {
+			return reserveErr
+		}
+		return refusedAsMain(ctx, q, id, value)
 	})
 	return affected, err
 }
@@ -373,7 +377,7 @@ func (s *Store) UpdateStatusForIdentity(ctx context.Context, conversationID, ide
 			return fmt.Errorf("update status %s -> %s: %w", conversationID, status, uErr)
 		}
 		affected = n
-		return nil
+		return refusedAsMain(ctx, q, id, n)
 	})
 	if txErr != nil {
 		return 0, txErr
@@ -403,7 +407,7 @@ func (s *Store) RenameForIdentity(ctx context.Context, conversationID, identityI
 			return fmt.Errorf("rename %s: %w", conversationID, rErr)
 		}
 		affected = n
-		return nil
+		return refusedAsMain(ctx, q, id, n)
 	})
 	if txErr != nil {
 		return 0, txErr

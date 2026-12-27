@@ -46,7 +46,7 @@ func TestServeHandlerGivesAMarkedSessionOnlyTheChangeScreen(t *testing.T) {
 		return rec
 	}
 
-	for _, path := range []string{"/", "/c/some-conversation", "/documents/x"} {
+	for _, path := range []string{"/", "/new", "/c/some-conversation", "/documents/x"} {
 		rec := serve(http.MethodGet, path)
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "<html") {
 			t.Errorf("GET %s = %d, want the SPA shell", path, rec.Code)

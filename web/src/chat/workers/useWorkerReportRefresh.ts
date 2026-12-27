@@ -6,10 +6,10 @@ import { fetchThreadHistory } from '../threadHistory';
 import { useWatchWorker } from './workerWatchControls';
 
 // Live turns have client IDs; snapshots have database IDs. Replacing the IDs of
-// the same turns makes assistant-ui create edit branches. Match the unchanged
-// user sequence by position (including repeated prompts), never by text alone,
-// and every assistant message after it by position: a resumed turn holds two live
-// (the paused call, then the resume), and a snapshot may hold more than the live turn.
+// the same turns makes assistant-ui create edit branches. Match the user messages
+// by position (including repeated prompts), never by text alone, up to the first that
+// differs, and every assistant message after each by position: a resumed turn holds two
+// live (the paused call, then the resume), and a snapshot may hold more than the live turn.
 export function preserveMessageIDs(
   previous: readonly ThreadMessageLike[],
   snapshot: ThreadMessageLike[],
@@ -18,17 +18,15 @@ export function preserveMessageIDs(
     messages.flatMap((message, index) => (message.role === 'user' ? [index] : []));
   const before = users(previous),
     after = users(snapshot);
-  if (
-    before.length !== after.length ||
-    before.some(
-      (index, i) =>
-        JSON.stringify(previous[index]?.content) !==
-        JSON.stringify(snapshot[after[i] ?? -1]?.content),
-    )
-  )
-    return snapshot;
+  const differs = before.findIndex(
+    (index, i) =>
+      JSON.stringify(previous[index]?.content) !==
+      JSON.stringify(snapshot[after[i] ?? -1]?.content),
+  );
+  const same = differs === -1 ? before : before.slice(0, differs);
+  if (same.length === 0 && before.length > 0) return snapshot;
   const aliases = new Map<number, string>();
-  before.forEach((index, i) => {
+  same.forEach((index, i) => {
     const target = after[i];
     if (target === undefined) return;
     const id = previous[index]?.id;

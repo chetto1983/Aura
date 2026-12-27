@@ -7,7 +7,7 @@ import { DocumentsPending } from './documents/DocumentsPhoneBar';
 import { BottomDock } from './shell/BottomDock';
 import { usePhoneShell } from './shell/breakpoints';
 import { useRuntimeLine } from './shell/useRuntimeLine';
-import { ChatNavigation } from './shell/ChatNavigation';
+import { ConversationSidebar } from './conversations/ConversationSidebar';
 import { PhoneShellBar } from './shell/PhoneShellBar';
 import { useShellSheet } from './shell/useShellSheet';
 import { NavigationDrawer } from './shell/NavigationDrawer';
@@ -23,7 +23,8 @@ import { useCapabilities } from './admin/useAdmin';
 import { ShellOnboarding } from './onboarding/ShellOnboarding';
 import { useFirstRunGate } from './onboarding/useFirstRunGate';
 import { useRunUsageOwner } from './chat/useRunUsageOwner';
-import { useCreateConversation } from './conversations/useConversations';
+import { useMainChat } from './conversations/useConversations';
+import { MainChatWait } from './shell/MainChatWait';
 import { SidePanelDrawer } from './shell/ChatSidePanel';
 import { DesktopChatLayout } from './shell/DesktopChatLayout';
 import { WorkerWatchProvider } from './chat/workers/WorkerWatchProvider';
@@ -34,19 +35,14 @@ import { useSidePanel } from './shell/useSidePanel';
 import { useLogoutSession } from './shell/useLogoutSession';
 import { useMailPage } from './shell/useMailPage';
 import { conversationAddress, useOpenConversation } from './shell/useOpenConversation';
+import { useNewChat } from './shell/useNewChat';
 import { useClearNotices } from './shell/clearNotices';
 import { useInUse } from './shell/useInUse';
 import { usePushNotices } from './shell/usePushNotices';
 import { useRunSignals } from './shell/useRunSignals';
 import { useSharePanel } from './shell/useSharePanel';
 import { ShareModal } from './chat/share/ShareModal';
-import {
-  ComposerDraftKeyContext,
-  composerKey,
-  giveBackUnsent,
-  moveUnsent,
-  writeUnsent,
-} from './chat/unsentText';
+import { ComposerDraftKeyContext, composerKey, writeUnsent } from './chat/unsentText';
 import type { ThreadOpenAt } from './chat/ExternalStoreChat_props';
 import { ChatActivityProvider } from './chat/presence/ChatActivityProvider';
 import { ModulesEnding } from './shell/ModulesEnding';
@@ -88,13 +84,18 @@ export function AppShell() {
     acceptUsageBaseline,
     resetUsage,
   } = useRunUsageOwner();
-  const [activeThreadId, setSelectedId] = useOpenConversation(identityId, resetUsage);
-  const chatAddress = conversationAddress(activeThreadId);
+  const mainId = useMainChat()?.ID;
+  const {
+    openId: activeThreadId,
+    awaitingMain,
+    address: chatAddress,
+    open: setSelectedId,
+    openMain,
+  } = useOpenConversation(identityId, mainId, resetUsage);
   const { surface, setSurface: goTo, showAddress } = useRoutedSurface(liveModes, chatAddress);
   const setSurface = useAreaChoice(surface, goTo);
   const openAreaPage = useOpenAreaPage(goTo);
   const showConversationNavigation = surface === 'chat';
-  const createConversation = useCreateConversation();
   const [openAt, setOpenAt] = useState<ThreadOpenAt>();
   const searchHitNonce = useRef(0);
   const selectedIdRef = useRef(activeThreadId);
@@ -196,7 +197,7 @@ export function AppShell() {
     setOpenAt(undefined);
     resetUsage();
     surfaces.closeNav();
-    setSurface('chat', conversationAddress(id));
+    setSurface('chat', conversationAddress(id, mainId));
   }
 
   function openSearchHit(id: string, seq: number) {
@@ -205,39 +206,25 @@ export function AppShell() {
     setOpenAt({ threadId: id, seq, nonce: searchHitNonce.current });
   }
 
-  const newChatKey = composerKey('', identityId);
-  const ensureThread = useCallback(
-    async (text: string) => {
-      if (activeThreadId.length > 0) return activeThreadId;
-      const conv = await createConversation.mutateAsync().catch((err: unknown) => {
-        giveBackUnsent(newChatKey, text);
-        throw err;
-      });
-      moveUnsent(newChatKey, conv.ID);
-      setSelectedId(conv.ID);
-      showAddress(conversationAddress(conv.ID));
-      return conv.ID;
-    },
-    [activeThreadId, createConversation, newChatKey, setSelectedId, showAddress],
-  );
+  const ensureThread = useNewChat({
+    activeThreadId,
+    identityId,
+    setSelectedId,
+    showAddress,
+  });
 
   // Operator report: deleting the ACTIVE conversation left the main pane bound
   // to the dead threadId (messages + composer still live; the next send hit
-  // thread-not-found). On a confirmed delete of the active row, reset to the
-  // pristine new-chat state — cleared selection + route '/' — the exact state a
-  // fresh session starts in: EmptyThreadStarters shows and the NEXT send
-  // creates a conversation via ensureThread. Deliberately NOT the eager
-  // startNewConversation path: after "delete all" it would immediately mint a
-  // fresh empty row, resurrecting the list the operator just emptied.
+  // thread-not-found). A confirmed delete of the open chat goes to the main one.
   const handleConversationDeleted = useCallback(
     (id: string) => {
       writeUnsent(id, '');
       if (id !== selectedIdRef.current) return;
-      setSelectedId('');
+      openMain();
       resetUsage();
       showAddress('/', { replace: true });
     },
-    [resetUsage, setSelectedId, showAddress],
+    [openMain, resetUsage, showAddress],
   );
 
   const openCreateIdentity = useCallback(() => {
@@ -245,59 +232,27 @@ export function AppShell() {
     closeNav();
   }, [closeNav]);
 
-  // Resolves whether a conversation was started, so a caller can put a draft into it. What was typed
-  // in the new chat goes along, unless that draft is to stand alone.
-  const startNewConversation = useCallback(
-    async (keepTyped: boolean): Promise<boolean> => {
-      if (createConversation.isPending) return false;
-      try {
-        const conv = await createConversation.mutateAsync();
-        if (keepTyped) moveUnsent(newChatKey, conv.ID);
-        setSelectedId(conv.ID);
-        resetUsage();
-        closeNav();
-        setSurface('chat', conversationAddress(conv.ID));
-        return true;
-      } catch {
-        // The mutation keeps the failure state; the current thread remains selected.
-        return false;
-      }
-    },
-    [closeNav, createConversation, newChatKey, resetUsage, setSelectedId, setSurface],
-  );
-
-  // A board card's "discuss": its own conversation, or a new one with the card in the composer.
+  // A board card's "discuss": its own conversation, or the empty page with the card in the
+  // composer, ahead of what was typed there.
   function discussCard(conversationId: string, draft: string) {
-    if (conversationId !== '') {
-      selectThread(conversationId);
-      return;
-    }
-    void startNewConversation(false).then((started) => {
-      if (started) requestComposerDraft(draft);
-    });
+    selectThread(conversationId);
+    if (conversationId === '') requestComposerDraft(draft, true);
   }
 
   // A follow-up's reminder, from the Activity panel: the sentence goes ahead of anything already
-  // typed, in the chat the follow-up was asked in or a new one, and the person sends it.
+  // typed, in the chat the follow-up was asked in or the empty page, and the person sends it.
   function prepareReminder(conversationId: string | null, text: string) {
     // Below `lg` the panel is a drawer over the chat.
     if (!sideIsDesktop) closeSidePanel();
-    if (conversationId !== null) {
-      selectThread(conversationId);
-      requestComposerDraft(text, true);
-      return;
-    }
-    void startNewConversation(true).then((started) => {
-      if (started) requestComposerDraft(text, true);
-    });
+    selectThread(conversationId ?? '');
+    requestComposerDraft(text, true);
   }
 
   // No swipe opens the navigation from `lg` up: CSS hides it there.
   const edgeSwipe = useEdgeSwipe(sideIsDesktop ? {} : { onLeftEdge: surfaces.openNav });
 
-  const creating = createConversation.isPending;
   const startChat = () => {
-    void startNewConversation(true);
+    selectThread('');
   };
   const list = {
     activeId: activeThreadId,
@@ -307,7 +262,7 @@ export function AppShell() {
   };
   const navigation = (
     <div className="flex h-full min-h-0 flex-col gap-2 bg-surface px-3 py-3">
-      <ChatNavigation creating={creating} onNew={startChat} {...list} />
+      <ConversationSidebar onNew={startChat} {...list} />
     </div>
   );
 
@@ -371,6 +326,8 @@ export function AppShell() {
             <CRMWorkspace />
           ) : surface === 'settings' ? (
             <SettingsWorkspace onCreateIdentity={openCreateIdentity} />
+          ) : awaitingMain ? (
+            <MainChatWait />
           ) : (
             <ComposerDraftKeyContext.Provider value={composerKey(activeThreadId, identityId)}>
               <ExternalStoreChat
@@ -424,6 +381,7 @@ export function AppShell() {
                     <PhoneShellBar
                       surface={surface}
                       conversationId={activeThreadId}
+                      awaitingMain={awaitingMain}
                       modes={liveModes}
                       sheet={sheet}
                       onSheet={setSheet}
@@ -504,7 +462,6 @@ export function AppShell() {
                     surfaces.closeNav();
                     setSheet('more');
                   }}
-                  creating={creating}
                   onNew={startChat}
                   list={list}
                 />

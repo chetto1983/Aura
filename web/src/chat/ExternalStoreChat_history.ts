@@ -35,6 +35,8 @@ export interface ThreadHistoryArgs {
   /** The runtime's thread, set once the runtime exists (it is created after this hook). */
   readonly runtimeRef: RefObject<{ readonly thread: TreeImporter } | null>;
   readonly usageThreadRef: RefObject<string | null>;
+  /** The chat a send of the empty page has just made. */
+  readonly madeThreadRef: RefObject<string | null>;
   readonly isRunningRef: RefObject<boolean>;
   readonly abortRef: RefObject<AbortController | null>;
   readonly activeRunIdRef: RefObject<string | null>;
@@ -61,6 +63,7 @@ export function useThreadHistory({
   threadId,
   runtimeRef,
   usageThreadRef,
+  madeThreadRef,
   isRunningRef,
   abortRef,
   activeRunIdRef,
@@ -109,9 +112,12 @@ export function useThreadHistory({
     }
     historyRequestRef.current += 1;
     const request = historyRequestRef.current;
-    // A chat that takes its id from its own first run, still streaming, has no history to load.
-    const adoptsLiveRun = isFirstThreadAdoption && isRunningRef.current;
-    const nextHistoryStatus = threadId.length === 0 || adoptsLiveRun ? 'ready' : 'loading';
+    // A chat that takes its id from its own first send has no history to load: what the page
+    // shows is all there is, the reason of a refusal included, even once the run is over.
+    const made = madeThreadRef.current === threadId;
+    madeThreadRef.current = null;
+    const adopts = isFirstThreadAdoption && (made || isRunningRef.current);
+    const nextHistoryStatus = threadId.length === 0 || adopts ? 'ready' : 'loading';
     queueMicrotask(() => {
       if (request !== historyRequestRef.current) return;
       const current = historyReadinessRef.current;
@@ -132,7 +138,7 @@ export function useThreadHistory({
       clearLoadedMessages();
       return;
     }
-    if (adoptsLiveRun) {
+    if (adopts) {
       historyAbortRef.current = null;
       return;
     }
@@ -189,6 +195,7 @@ export function useThreadHistory({
     usageLifecycle,
     runtimeRef,
     usageThreadRef,
+    madeThreadRef,
     isRunningRef,
     abortRef,
     activeRunIdRef,

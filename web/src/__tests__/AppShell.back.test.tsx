@@ -30,7 +30,8 @@ vi.mock('../admin/useAdmin', () => ({
 vi.mock('../onboarding/onboardingApi', () => ({
   fetchOnboardingStatus: () => Promise.resolve({ required: false }),
 }));
-vi.mock('../conversations/useConversations', () => ({
+vi.mock('../conversations/useConversations', async () => ({
+  ...(await import('@/test/mainChat')).mainChatHooks,
   CONVERSATIONS_KEY: 'conversations',
   useCreateConversation: () => ({
     mutateAsync: () => me.create(),
@@ -111,13 +112,16 @@ vi.mock('../conversations/ConversationSidebar', () => ({
     onSelect,
     onOpenHit,
     onDeleted,
+    onNew,
   }: {
+    readonly onNew: () => void;
     readonly activeId: string;
     readonly onSelect: (id: string) => void;
     readonly onOpenHit: (id: string, seq: number) => void;
     readonly onDeleted: (id: string) => void;
   }) => (
     <>
+      <button onClick={onNew}>New chat</button>
       <button
         onClick={() => {
           onSelect('conv-a');
@@ -189,7 +193,7 @@ vi.mock('../chat/ExternalStoreChat', () => ({
 
 function cockpit(entry: string | { pathname: string; state: unknown } = '/', strict = false) {
   const router = createMemoryRouter(
-    ['/', '/c/:id', '/documents/*'].map((path) => ({ path, element: <AppShell /> })),
+    ['/', '/new', '/c/:id', '/documents/*'].map((path) => ({ path, element: <AppShell /> })),
     { initialEntries: [entry] },
   );
   const moves: string[] = [];
@@ -250,7 +254,7 @@ describe('AppShell — Back returns to the page before', () => {
   it.each(['posta', 'documents'])('opens a conversation from %s in one entry', async (from) => {
     for (const [control, path] of [
       ['select conversation', '/c/conv-a'],
-      ['New chat', '/c/conv-new'],
+      ['New chat', '/new'],
       ['open hit', '/c/conv-hit'],
     ] as const) {
       const { router, pushes } = cockpit('/c/before');
@@ -275,13 +279,13 @@ describe('AppShell — Back returns to the page before', () => {
   });
 
   it.each([
-    ['discuss its conversation', 'conv-card', undefined],
-    ['discuss anew', 'conv-new', 'about this card'],
-  ])('%s from the board, in one entry', async (control, id, draft) => {
+    ['discuss its conversation', '/c/conv-card', 'conv-card', undefined],
+    ['discuss anew', '/new', '', 'about this card'],
+  ])('%s from the board, in one entry', async (control, path, id, draft) => {
     const { router, pushes } = cockpit();
     await tap('go board');
     await tap(control);
-    expect(pushes()).toEqual(['PUSH /', `PUSH /c/${id}`]);
+    expect(pushes()).toEqual(['PUSH /', `PUSH ${path}`]);
     expect((await screen.findByTestId('chat')).textContent).toBe(JSON.stringify([id, draft]));
     await back(router);
     expect(page()).toBe('board');
@@ -289,7 +293,7 @@ describe('AppShell — Back returns to the page before', () => {
 
   it.each([
     ['remind there', '/c/conv-follow'],
-    ['remind anew', '/c/conv-new'],
+    ['remind anew', '/new'],
   ])('%s prepares a reminder in one entry', async (control, path) => {
     const { pushes } = cockpit('/c/before');
     await tap(control);
@@ -340,7 +344,7 @@ describe('AppShell — Back returns to the page before', () => {
   });
 
   it('keeps the chat’s page on the first message of a new conversation', async () => {
-    const { router } = cockpit();
+    const { router } = cockpit('/new');
     await tap('send first message');
     expect(router.state.location.pathname).toBe('/c/conv-new');
     expect(router.state.location.state).toEqual({ surface: 'chat' });
@@ -380,7 +384,7 @@ describe('AppShell — Back returns to the page before', () => {
     'leaves the person on %s when their new conversation is made after they left the chat',
     async (other) => {
       const create = holdCreation();
-      const { router } = cockpit();
+      const { router } = cockpit('/new');
       await tap('send first message');
       await tap(`go ${other}`);
       await create();
@@ -406,7 +410,7 @@ describe('AppShell — Back returns to the page before', () => {
 
   it('leaves Documents alone when the conversation made behind it is deleted', async () => {
     const create = holdCreation();
-    const { router, moves } = cockpit();
+    const { router, moves } = cockpit('/new');
     await tap('send first message');
     await tap('go documents');
     await create();
@@ -431,7 +435,7 @@ describe('AppShell — Back returns to the page before', () => {
 
   it('opens no admin page for a member, from the history or from storage', async () => {
     me.isAdmin = false;
-    localStorage.setItem('aura.shell.surface', 'governance');
+    sessionStorage.setItem('aura.shell.surface', 'governance');
     cockpit({ pathname: '/', state: { surface: 'governance' } });
     expect((await screen.findByTestId('chat')).textContent).toBeTruthy();
     expect(page()).toBe('chat');

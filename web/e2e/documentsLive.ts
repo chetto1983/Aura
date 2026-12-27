@@ -14,7 +14,7 @@ export async function openDocuments(page: Page): Promise<void> {
   // Registered before gotoAuthenticated's own script, which only fills an empty language slot.
   await page.addInitScript(() => {
     window.localStorage.setItem('aura.language', 'it');
-    window.localStorage.setItem('aura.shell.surface', 'documents');
+    window.sessionStorage.setItem('aura.shell.surface', 'documents');
   });
   // The Documents surface opens on its overview; the list the specs drive is the library.
   await gotoAuthenticated(page, '/documents/library');

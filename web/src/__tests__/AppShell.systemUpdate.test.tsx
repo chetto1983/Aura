@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { AppShell } from '../AppShell';
+import { MAIN_CHAT } from '@/test/mainChat';
 
 // The update center lives in the authenticated shell: its indicator in the real header, its
 // banner and overlay over the whole shell, and nothing of it over first-run setup. The
@@ -37,7 +38,12 @@ function renderShell() {
 function stubShell(update: Record<string, unknown>) {
   const fetchMock = vi.fn((input: RequestInfo | URL) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-    const body = url === '/api/system/update' ? update : { ok: true, ready: true, deps: {} };
+    const body =
+      url === '/api/system/update'
+        ? update
+        : url.startsWith('/api/conversations')
+          ? [MAIN_CHAT]
+          : { ok: true, ready: true, deps: {} };
     return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
   });
   vi.stubGlobal('fetch', fetchMock);

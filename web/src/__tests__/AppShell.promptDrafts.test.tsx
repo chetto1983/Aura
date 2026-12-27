@@ -154,7 +154,7 @@ function renderShell() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/']}>
+      <MemoryRouter initialEntries={['/new']}>
         <Routes>
           <Route path="*" element={<AppShell />} />
         </Routes>

@@ -3,6 +3,7 @@ import { configure, fireEvent, render, screen, waitFor, within } from '@testing-
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { AppShell } from '../AppShell';
+import { MAIN_CHAT } from '@/test/mainChat';
 
 vi.mock('../activity/ActivityPanel', () => import('@/test/activityPanelStub'));
 
@@ -50,6 +51,11 @@ function shellWithDeletableRows(rows: Row[]) {
       if (index >= 0) rows.splice(index, 1);
       return Promise.resolve(new Response(null, { status: 204 }));
     }
+    if (url === `/threads/${MAIN_CHAT.ID}/messages`) {
+      return Promise.resolve(
+        new Response(JSON.stringify({ type: 'MESSAGES_SNAPSHOT', messages: [] }), { status: 200 }),
+      );
+    }
     if (url.includes('/threads/') && url.endsWith('/messages')) {
       return Promise.resolve(
         new Response(
@@ -77,9 +83,12 @@ function shellWithDeletableRows(rows: Row[]) {
     }
     if (url.includes('/api/conversations')) {
       return Promise.resolve(
-        new Response(JSON.stringify(rows.map((row) => conversationBody(row.ID, row.Title))), {
-          status: 200,
-        }),
+        new Response(
+          JSON.stringify([MAIN_CHAT, ...rows.map((row) => conversationBody(row.ID, row.Title))]),
+          {
+            status: 200,
+          },
+        ),
       );
     }
     if (url.includes('/api/assets')) {
@@ -190,7 +199,7 @@ describe('AppShell — deleting the active conversation resets the main pane', (
       });
       expect(await screen.findByText('Ask Aura', { selector: 'h2' })).toBeTruthy();
       // Sidebar shows its empty state (no rows left).
-      expect(await screen.findByText('Start a run')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Only run' })).toBeNull();
     },
     ASYNC_TIMEOUT_MS,
   );

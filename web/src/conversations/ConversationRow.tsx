@@ -6,6 +6,7 @@ import { ariaInvalid } from '../a11y/aria';
 import { useCloseRequest } from '../shell/useCloseRequest';
 import { exportConversationMarkdown } from './exportConversation';
 import { displayTitle, isArchived, type Conversation } from './useConversations';
+import { RowTime } from './RowTime';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -14,12 +15,17 @@ interface ConversationRowProps {
   readonly conv: Conversation;
   readonly selected: boolean;
   readonly onSelect: (id: string) => void;
-  readonly onRename: (title: string) => void;
+  /** Absent where the title is not what the row shows. */
+  readonly onRename?: ((title: string) => void) | undefined;
   readonly onArchive: () => void;
   readonly onUnarchive: () => void;
   readonly onRequestDelete: () => void;
   /** A search hit's matched text, shown under the title while the list is filtered. */
   readonly snippet?: ReactNode;
+  /** What the row is called when not by its title: a channel's thread. */
+  readonly name?: string | undefined;
+  /** Stands before the name. */
+  readonly icon?: ReactNode;
 }
 
 interface MenuPosition {
@@ -68,9 +74,12 @@ export function ConversationRow({
   onUnarchive,
   onRequestDelete,
   snippet,
+  name,
+  icon,
 }: ConversationRowProps) {
   const { t } = useTranslation();
   const snippetId = useId();
+  const timeId = useId();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
@@ -81,7 +90,8 @@ export function ConversationRow({
   const [menuPosition, setMenuPosition] = useState<MenuPosition | null>(null);
 
   const archived = isArchived(conv);
-  const label = displayTitle(conv, t('conversations.untitled'));
+  const title = displayTitle(conv, t('conversations.untitled'));
+  const label = name ?? title;
   const menuLabel = t('conversations.actions.more');
 
   useEffect(() => {
@@ -145,17 +155,18 @@ export function ConversationRow({
   }, [editing, menuOpen]);
 
   function startEditing() {
+    if (!onRename) return;
     setMenuOpen(false);
     setMenuPosition(null);
-    setDraft(label);
+    setDraft(title);
     setEditing(true);
   }
 
   function commit() {
     const next = draft.trim();
     setEditing(false);
-    if (next.length > 0 && next !== label) {
-      onRename(next);
+    if (next.length > 0 && next !== title) {
+      onRename?.(next);
     }
   }
 
@@ -201,10 +212,10 @@ export function ConversationRow({
               onDoubleClick={startEditing}
               aria-current={selected ? 'true' : undefined}
               aria-label={label}
-              aria-describedby={snippet ? snippetId : undefined}
+              aria-describedby={snippet ? snippetId : conv.LastActiveAt ? timeId : undefined}
               className={`${
-                snippet ? 'h-auto flex-col items-stretch gap-0.5' : 'h-9'
-              } min-h-9 min-w-0 justify-start rounded-md px-2 py-1.5 text-left text-[13px] font-medium text-text hover:bg-transparent`}
+                snippet ? 'h-auto flex-col items-stretch gap-0.5' : 'h-[44px]'
+              } min-h-[44px] min-w-0 justify-start rounded-md px-2 py-1.5 text-left text-[13px] font-medium text-text hover:bg-transparent`}
             >
               <span className="flex min-w-0 flex-1 items-center gap-2">
                 {archived ? (
@@ -212,7 +223,11 @@ export function ConversationRow({
                     {t('conversations.archivedTag')}
                   </Badge>
                 ) : null}
-                <span className="truncate">{label}</span>
+                {icon}
+                <span className="min-w-0 flex-1 truncate">{label}</span>
+                {!snippet && conv.LastActiveAt ? (
+                  <RowTime at={conv.LastActiveAt} id={timeId} />
+                ) : null}
               </span>
               {snippet ? (
                 <span
@@ -239,7 +254,7 @@ export function ConversationRow({
                 );
                 setMenuOpen((open) => !open);
               }}
-              className="h-[32px] min-h-[32px] w-[32px] rounded-md text-text-faint opacity-100 hover:bg-surface-3 hover:text-text focus-visible:opacity-100 data-[open=true]:bg-surface-3 data-[open=true]:text-text md:opacity-0 md:group-hover:opacity-100"
+              className="size-[44px] min-h-[44px] rounded-md text-text-faint opacity-100 hover:bg-surface-3 hover:text-text focus-visible:opacity-100 data-[open=true]:bg-surface-3 data-[open=true]:text-text pointer-fine:w-0 pointer-fine:overflow-hidden pointer-fine:opacity-0 pointer-fine:group-focus-within:w-[44px] pointer-fine:group-focus-within:opacity-100 pointer-fine:group-hover:w-[44px] pointer-fine:group-hover:opacity-100 pointer-fine:data-[open=true]:w-[44px] pointer-fine:data-[open=true]:opacity-100"
             >
               <MoreHorizontal data-icon="icon" aria-hidden="true" focusable="false" />
             </Button>
@@ -260,11 +275,13 @@ export function ConversationRow({
                 }}
                 className="fixed z-[70] flex flex-col gap-1 rounded-xl border border-border bg-surface-2 p-1.5 text-[13px] text-text shadow-[var(--shadow-popover)]"
               >
-                <MenuAction
-                  label={t('conversations.actions.rename')}
-                  icon={<Pencil data-icon aria-hidden="true" className="size-4" />}
-                  onClick={startEditing}
-                />
+                {onRename ? (
+                  <MenuAction
+                    label={t('conversations.actions.rename')}
+                    icon={<Pencil data-icon aria-hidden="true" className="size-4" />}
+                    onClick={startEditing}
+                  />
+                ) : null}
                 {archived ? (
                   <MenuAction
                     label={t('conversations.actions.unarchive')}

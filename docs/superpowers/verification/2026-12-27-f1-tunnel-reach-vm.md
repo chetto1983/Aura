@@ -1,6 +1,6 @@
 # F-1, what the tunnel's network can reach: the lab VM
 
-Plan: `docs/superpowers/plans/2026-11-26-f1-tunnel-reach.md`, Task V1. 2026-12-27, the lab VM, Docker Engine
+Plan: `docs/superpowers/plans/2026-11-26-f1-tunnel-reach.md` (closed 2026-12-27, in git), Tasks V1 and V4. 2026-12-27, the lab VM, Docker Engine
 29.10.2 with the iptables backend and no `daemon.json`. A throwaway container on `aura-tunnel`, the network of
 `aura-cloudflared`, tried one TCP connection to each address and port below. No request was sent.
 
@@ -103,9 +103,24 @@ containers were recreated on the published images, the tunnel in the floor's nam
 of 12 host, router and Caddy addresses answer from the tunnel's network and 0 of 12 behind the filter, 0 of 43 containers' ports, and
 `caddy:8080`, a name and the edge answer.
 
+## The released service, after a restart of Docker and a reboot
+
+The same evening, on the published images of `cca28e1b9`: `systemctl restart docker` at 19:13 UTC, then a reboot at 19:17. Both
+times `aura.service` recreated the whole stack.
+
+| | From the tunnel's network, no filter | Behind the filter | `caddy:8080`, a name, the edge |
+|---|---|---|---|
+| Before | 12 of 12 reached, 0 of 34 containers' ports | 0 of 12, 0 of 34 | yes |
+| Docker restarted | 12 of 12, 0 of 39 | 0 of 12, 0 of 39 | yes |
+| Host rebooted | 12 of 12, 0 of 39 | 0 of 12, 0 of 39 | yes |
+
+- **The order holds.** The floor started 1.2 s before the tunnel after Docker, and 0.9 s before it after the reboot. The tunnel was in the
+  floor's namespace and healthy both times.
+- **Aura was back** 63 s after Docker. After the reboot its container started 55 s into the new boot, and was healthy at the first
+  look, three minutes in.
+
 ## What this does not prove
 
-- The new service through `aura.service`, after a restart of Docker or a reboot. The restarts above used containers outside Compose.
 - Aura's page from outside through the service as built: it was loaded through the trial pair, with the same rules.
 - `verifyTunnelNetwork()` itself, inside the attended suite. Its commands ran, the suite did not.
 - UDP, IPv6, and ports that no image declares.

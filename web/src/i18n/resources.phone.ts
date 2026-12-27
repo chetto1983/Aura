@@ -12,9 +12,6 @@ export const phoneEn = {
       actions: 'Conversation actions',
       busy: 'An agent is working',
     },
-    conversations: {
-      options: 'List options',
-    },
     composer: {
       more: 'Add or adjust',
     },
@@ -31,9 +28,6 @@ export const phoneIt = {
     conversation: {
       actions: 'Azioni della conversazione',
       busy: 'Un agente sta lavorando',
-    },
-    conversations: {
-      options: "Opzioni dell'elenco",
     },
     composer: {
       more: 'Aggiungi o regola',

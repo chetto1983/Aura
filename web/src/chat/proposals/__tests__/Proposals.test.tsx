@@ -243,6 +243,7 @@ describe('the proposals on the empty chat', () => {
     await settle();
     expect(ensureThread).toHaveBeenCalledExactlyOnceWith(
       `«${odd.title}»\n${odd.reason}\n\n${odd.button}`,
+      'auto',
     );
   });
 
@@ -255,7 +256,7 @@ describe('the proposals on the empty chat', () => {
     fireEvent.click(go);
     await settle();
     expect(calls.left).toEqual(['POST /api/proposals/a1/leave']);
-    expect(ensureThread).toHaveBeenCalledExactlyOnceWith(MAIL_TURN);
+    expect(ensureThread).toHaveBeenCalledExactlyOnceWith(MAIL_TURN, 'auto');
   });
 
   it('reads the list again on 404 and sends nothing', async () => {
@@ -294,7 +295,7 @@ describe('the proposals on the empty chat', () => {
     fireEvent.click(button(MAIL.button));
     expect(failure()).toBeNull();
     await settle();
-    expect(ensureThread).toHaveBeenCalledExactlyOnceWith(MAIL_TURN);
+    expect(ensureThread).toHaveBeenCalledExactlyOnceWith(MAIL_TURN, 'auto');
     expect(new Set(calls.keys).size).toBe(2);
   });
 
@@ -316,7 +317,7 @@ describe('the proposals on the empty chat', () => {
     fireEvent.click(button(MAIL.button));
     await settle();
     expect(calls.keys).toEqual([expect.stringMatching(/^[0-9a-f-]{36}$/), calls.keys[0]]);
-    expect(ensureThread).toHaveBeenCalledExactlyOnceWith(MAIL_TURN);
+    expect(ensureThread).toHaveBeenCalledExactlyOnceWith(MAIL_TURN, 'auto');
   });
 
   it('takes no second tap while the first is unanswered, and typing still works', async () => {
@@ -357,7 +358,7 @@ describe('the proposals on the empty chat', () => {
     await settle();
     answer(new Response(null, { status: 204 }));
     await settle();
-    expect(ensureThread).toHaveBeenCalledExactlyOnceWith('Un’altra cosa');
+    expect(ensureThread).toHaveBeenCalledExactlyOnceWith('Un’altra cosa', 'auto');
   });
 
   it('Non ora removes its row only, without reading again or sending', async () => {

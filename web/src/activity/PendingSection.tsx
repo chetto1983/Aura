@@ -7,7 +7,7 @@ import { isWaitingCall, outcomeWords, type AnswerOutcome } from '../approvals/ap
 import { useLostEdit } from '../approvals/messageEdits';
 import type { Approval } from '../approvals/useApprovals';
 import { APPROVALS_PANEL_ATTRIBUTE } from '../chat/useApprovalFocus';
-import { CONVERSATIONS_KEY, type Conversation } from '../conversations/useConversations';
+import { CONVERSATIONS_KEY, isMain, type Conversation } from '../conversations/useConversations';
 import { Entry, Section } from './ActivityParts';
 import { TONE_LED, waitingTitle } from './activityWords';
 import { FollowDecision } from './FollowDecision';
@@ -25,6 +25,7 @@ import { conversationOf, usePendingDecisions, type CardDecision } from './usePen
  * disabled: they never fetch, and re-render the section when a list fills or changes.
  */
 function useCachedConversationTitles(): (conversationId: string) => string | undefined {
+  const { t } = useTranslation();
   const lists = useQueries({
     queries: [false, true].map((archived) => ({
       queryKey: [CONVERSATIONS_KEY, archived],
@@ -34,10 +35,11 @@ function useCachedConversationTitles(): (conversationId: string) => string | und
   });
   return (conversationId) => {
     for (const list of lists) {
-      const title = Array.isArray(list)
-        ? list.find((conversation) => conversation.ID === conversationId)?.Title
+      const found = Array.isArray(list)
+        ? list.find((conversation) => conversation.ID === conversationId)
         : undefined;
-      if (title) return title;
+      if (found && isMain(found)) return t('conversations.main');
+      if (found?.Title) return found.Title;
     }
     return undefined;
   };

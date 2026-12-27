@@ -36,19 +36,17 @@ function mount({
   active = 'chat',
   modes = MODES,
   updateWaiting = false,
-  creating = false,
 }: {
   active?: SurfaceIntent;
   modes?: readonly SurfaceIntent[];
   updateWaiting?: boolean;
-  creating?: boolean;
 } = {}) {
   const calls = { onSelect: vi.fn(), onMore: vi.fn(), onNew: vi.fn() };
   render(
     <UpdateCenterContext.Provider
       value={{ indicatorVisible: updateWaiting } as unknown as UpdateCenter}
     >
-      <PhoneDrawer active={active} modes={modes} creating={creating} {...calls}>
+      <PhoneDrawer active={active} modes={modes} {...calls}>
         <Probe />
       </PhoneDrawer>
     </UpdateCenterContext.Provider>,
@@ -88,14 +86,6 @@ describe('PhoneDrawer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'New chat' }));
     expect(onMore).toHaveBeenCalledOnce();
     expect(onNew).toHaveBeenCalledOnce();
-  });
-
-  it('holds New chat while one is being made', () => {
-    mount({ creating: true });
-    expect(screen.getByRole('button', { name: 'Creating chat...' })).toHaveProperty(
-      'disabled',
-      true,
-    );
   });
 
   it('says on Altro that an update waits', () => {

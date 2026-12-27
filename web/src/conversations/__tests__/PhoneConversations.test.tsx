@@ -91,7 +91,6 @@ function mount() {
         <PhoneDrawer
           active="chat"
           modes={MODES}
-          creating={false}
           onSelect={() => undefined}
           onMore={() => undefined}
           onNew={() => undefined}
@@ -193,7 +192,11 @@ describe('PhoneConversations', () => {
   it('keeps New chat, and nothing to select, with no conversation', async () => {
     server.rows = [];
     mount();
-    expect(await screen.findByText('Start a run')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Secondary chats' })).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.queryByRole('status')).toBeNull();
+    });
+    expect(screen.queryByText('Start a run')).toBeNull();
     expect(button('New chat')).toBeTruthy();
     openOptions();
     expect(
@@ -320,5 +323,20 @@ describe('PhoneConversations', () => {
     expect(screen.queryByRole('menu')).toBeNull();
     expect(screen.getByRole('dialog', { name: 'Aura' })).toBeTruthy();
     expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
+describe('PhoneConversations — the main chat', () => {
+  it('stands first in the drawer, under its name, over the heading, with no menu', async () => {
+    server.rows = [{ ...conv('m', 'Aura'), Kind: 'main' }, ...server.rows];
+    const { onSelect } = mount();
+    const main = await screen.findByRole('button', { name: 'Main chat' });
+    const others = screen.getByRole('heading', { name: 'Secondary chats' });
+    expect(main.compareDocumentPosition(others) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+    expect(screen.getAllByRole('button', { name: 'Conversation actions' })).toHaveLength(2);
+    // The drawer's last row keeps the one way to a new chat: the heading has no +.
+    expect(screen.getAllByRole('button', { name: 'New chat' })).toHaveLength(1);
+    fireEvent.click(main);
+    expect(onSelect).toHaveBeenCalledWith('m');
   });
 });

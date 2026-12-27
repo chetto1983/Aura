@@ -14,6 +14,8 @@ import type { ShellSheet } from './useShellSheet';
 interface PhoneShellBarProps {
   readonly surface: SurfaceIntent;
   readonly conversationId: string;
+  /** The main chat is open and the list has not named it yet. */
+  readonly awaitingMain: boolean;
   readonly modes: readonly SurfaceIntent[];
   readonly sheet: ShellSheet;
   readonly onSheet: (sheet: ShellSheet) => void;
@@ -30,6 +32,7 @@ interface PhoneShellBarProps {
 export function PhoneShellBar({
   surface,
   conversationId,
+  awaitingMain,
   modes,
   sheet,
   onSheet,
@@ -52,11 +55,13 @@ export function PhoneShellBar({
   const page = useAreaBar(surface);
   const title = !chat
     ? page.title
-    : conversationId === ''
-      ? t('conversations.new')
-      : conversation === undefined
-        ? t('shell.modes.chat')
-        : displayTitle(conversation, t('conversations.untitled'));
+    : awaitingMain
+      ? 'Aura'
+      : conversationId === ''
+        ? t('conversations.new')
+        : conversation === undefined
+          ? t('shell.modes.chat')
+          : displayTitle(conversation, t('conversations.untitled'));
 
   return (
     <>

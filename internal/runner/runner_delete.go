@@ -109,11 +109,16 @@ func (r *Runner) deleteConversationLifecycle(ctx context.Context, identityID, co
 	// Owner gate (D-06): resolve the conversation owner-scoped. A foreign/absent id is
 	// ErrConversationNotFound → (0, nil), so the surface's 403/404 split runs and NO teardown
 	// touches another identity's live state.
-	if _, err := r.Conv.GetForIdentity(ctx, convID, owner); err != nil {
+	conv, err := r.Conv.GetForIdentity(ctx, convID, owner)
+	if err != nil {
 		if errors.Is(err, conversations.ErrConversationNotFound) {
 			return 0, nil
 		}
 		return 0, fmt.Errorf("delete lifecycle: owner gate: %w", err)
+	}
+	// Here, not only in the store: the teardown below would run first.
+	if conv.Kind == conversations.KindMain {
+		return 0, conversations.ErrMainConversation
 	}
 	return r.teardownConversation(ctx, owner, convID, func(ctx context.Context) (int64, error) {
 		return r.Conv.DeleteForIdentity(ctx, convID, owner)

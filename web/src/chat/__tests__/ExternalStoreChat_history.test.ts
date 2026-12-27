@@ -7,6 +7,7 @@ function args(): ThreadHistoryArgs {
     threadId: '',
     runtimeRef: { current: null },
     usageThreadRef: { current: null },
+    madeThreadRef: { current: null },
     isRunningRef: { current: false },
     abortRef: { current: null },
     activeRunIdRef: { current: null },

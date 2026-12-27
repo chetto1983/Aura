@@ -176,7 +176,7 @@ describe('useConversations mutations', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
     const { result } = renderHook(() => useCreateConversation(), { wrapper: wrapper() });
-    result.current.mutate();
+    result.current.mutate('');
     await waitFor(() => {
       expect(result.current.isSuccess).toBe(true);
     });
@@ -193,7 +193,7 @@ describe('useConversations mutations', () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const { result } = renderHook(() => useCreateConversation(), { wrapper: wrapper(client) });
 
-    result.current.mutate();
+    result.current.mutate('');
     await waitFor(() => {
       expect(result.current.isSuccess).toBe(true);
     });
