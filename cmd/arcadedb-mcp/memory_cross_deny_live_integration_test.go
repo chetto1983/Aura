@@ -18,7 +18,7 @@
 // builds only what that helper's own oauth fixture cannot prove: a resource server that
 // trusts the PRODUCTION Authula issuer (webauth.NewLiveMCPTokenIssuer), so the token
 // verification path under test is the real one, not the helper's own hand-signed
-// ed25519 test fixture (newArcadeAuthFixture) every other live test in this package uses.
+// ed25519 test fixture (newLiveTokenIssuer) every other live test in this package uses.
 package main
 
 import (
@@ -34,6 +34,7 @@ import (
 
 	"github.com/chetto1983/aura/internal/arcadedb"
 	auramcp "github.com/chetto1983/aura/internal/mcp"
+	"github.com/chetto1983/aura/internal/mcpresource"
 	"github.com/chetto1983/aura/internal/webauth"
 )
 
@@ -80,15 +81,12 @@ func TestMemoryCrossDenyThroughTheMCPBoundary(t *testing.T) {
 
 	httpSrv := httptest.NewUnstartedServer(nil)
 	resource := "http://" + httpSrv.Listener.Addr().String() + "/mcp/"
-	oauthConfig := oauthResourceConfig{
-		Issuers:  []trustedIssuer{newTrustedIssuer(auramcp.AuraAuthorizationServerIssuer, jwks.URL)},
+	oauthConfig := mcpresource.Config{
+		Issuers:  []mcpresource.Issuer{mcpresource.NewIssuer(auramcp.AuraAuthorizationServerIssuer, jwks.URL)},
 		Resource: resource, Scope: defaultOAuthScope,
 	}
-	verifier := newArcadeTokenVerifier(oauthConfig, jwks.Client())
-	mux := http.NewServeMux()
-	mux.Handle("/mcp/", protectedArcadeMCP(oauthConfig, verifier.Verify,
-		memoryMCPHandler(server)))
-	httpSrv.Config.Handler = mux
+	verifier := mcpresource.NewVerifier(oauthConfig, jwks.Client())
+	httpSrv.Config.Handler = mcpresource.Mux(oauthConfig, verifier.Verify, defaultBodyMaxBytes, server)
 	httpSrv.Start()
 	t.Cleanup(httpSrv.Close)
 	t.Cleanup(func() {
@@ -181,7 +179,7 @@ func TestMemoryCrossDenyThroughTheMCPBoundary(t *testing.T) {
 	})
 
 	t.Run("a call with no verified subject is refused", func(t *testing.T) {
-		// No bearer token at all: protectedArcadeMCP wraps the WHOLE /mcp/ handler, so
+		// No bearer token at all: mcpresource.Mux wraps the WHOLE /mcp/ handler, so
 		// this must be refused at the HTTP layer before any tool ever resolves an
 		// identity -- proving a missing subject never falls back to a default or
 		// shared database. Mirrors newAgentMemoryLiveMCPWithOptions's own anonymous-

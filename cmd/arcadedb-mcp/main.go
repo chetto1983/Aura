@@ -6,14 +6,10 @@
 package main
 
 import (
-	"bytes"
 	"context"
-	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"math"
-	"net/http"
 	"os"
 	"os/signal"
 	"strconv"
@@ -24,17 +20,15 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/chetto1983/aura/internal/arcadedb"
+	"github.com/chetto1983/aura/internal/mcpresource"
 )
 
 const (
 	serverName    = "arcadedb-memory"
 	serverVersion = "0.1.0"
 
-	defaultPort            = 8096
-	defaultReadTimeout     = 15 * time.Second
-	defaultWriteTimeout    = 120 * time.Second
-	defaultShutdownTimeout = 10 * time.Second
-	defaultBodyMaxBytes    = 1 << 20
+	defaultPort         = 8096
+	defaultBodyMaxBytes = 1 << 20
 )
 
 func main() {
@@ -113,29 +107,7 @@ func run(logger *slog.Logger) error {
 	server := newServer(newTenants(cfg, admin, embedder, credentials), time.Now,
 		os.Getenv("AURA_MEMORY_OPERATOR_DISPLAY_NAME"))
 	oauth := oauthResourceConfigFromEnv()
-	verifier := newArcadeTokenVerifier(oauth, nil)
-	handler := protectedArcadeMCP(oauth, verifier.Verify, cappedBodyHandler(bodyMaxBytes, memoryMCPHandler(server)))
-	metadata := arcadeProtectedResourceMetadata(oauth)
-
-	mux := http.NewServeMux()
-	mux.Handle("/mcp", handler)
-	mux.Handle("/mcp/", handler)
-	mux.Handle("/.well-known/oauth-protected-resource", metadata)
-	mux.Handle("/.well-known/oauth-protected-resource/mcp", metadata)
-	mux.Handle("/.well-known/oauth-protected-resource/mcp/", metadata)
-	// Liveness must not touch the database: a readiness probe that fails when
-	// ArcadeDB blips would restart this process for someone else's outage.
-	mux.HandleFunc("/health", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"status":"ok"}`))
-	})
-
-	httpServer := &http.Server{
-		Addr:              addr,
-		Handler:           mux,
-		ReadHeaderTimeout: defaultReadTimeout,
-		WriteTimeout:      defaultWriteTimeout,
-	}
+	handler := mcpresource.Mux(oauth, mcpresource.NewVerifier(oauth, nil).Verify, bodyMaxBytes, server)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -145,28 +117,8 @@ func run(logger *slog.Logger) error {
 		routeResolver(os.Getenv("AURA_DB_URL"), os.Getenv("AURA_AUTHULA_SECRET"), openBootSettings, preOverlay),
 		routeWatchInterval, logger)
 
-	errCh := make(chan error, 1)
-	go func() {
-		logger.Info("listening", "addr", addr, "database", cfg.Database, "server", serverName)
-		if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			errCh <- err
-			return
-		}
-		errCh <- nil
-	}()
-
-	select {
-	case err := <-errCh:
-		return err
-	case <-ctx.Done():
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), defaultShutdownTimeout)
-		defer cancel()
-		logger.Info("shutting down")
-		if err := httpServer.Shutdown(shutdownCtx); err != nil {
-			return fmt.Errorf("shutdown: %w", err)
-		}
-		return <-errCh
-	}
+	logger.Info("listening", "addr", addr, "database", cfg.Database, "server", serverName)
+	return mcpresource.Serve(ctx, addr, handler, logger)
 }
 
 // newServer builds the MCP server and registers every tool. One line per tool,
@@ -201,17 +153,6 @@ func newServer(tenants *tenants, now clock, operatorDisplayName string) *mcp.Ser
 	// a second document_search over ArcadeDB would give the model two tools with
 	// one name and a store that holds nothing.
 	return server
-}
-
-// memoryMCPHandler is stateless because go-sdk v1.9.0 serves protocol 2026-07-28 only
-// on a stateless handler (mcp/streamable.go, the stateful branch answers -32022 with
-// the legacy versions). Measured 2026-12-04: the stateful handler left this server the
-// only first-party sidecar on 2025-11-25. Nothing here needs a session: identity and
-// actor come from each request's token and headers, no tool sends a server-to-client
-// request, and the tool set never changes at runtime. Legacy clients still work.
-func memoryMCPHandler(server *mcp.Server) http.Handler {
-	return mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server },
-		&mcp.StreamableHTTPOptions{Stateless: true})
 }
 
 func configFromEnv() (arcadedb.Config, string, error) {
@@ -328,30 +269,6 @@ func positiveFloatEnv(key string) (float64, bool, error) {
 		return 0, false, fmt.Errorf("%s must be finite and positive, got %q", key, raw)
 	}
 	return value, true, nil
-}
-
-func cappedBodyHandler(maxBytes int64, next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
-		if request.Body == nil {
-			next.ServeHTTP(w, request)
-			return
-		}
-		request.Body = http.MaxBytesReader(w, request.Body, maxBytes)
-		body, err := io.ReadAll(request.Body)
-		if closeErr := request.Body.Close(); err == nil {
-			err = closeErr
-		}
-		if err != nil {
-			if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
-				http.Error(w, "request body too large", http.StatusRequestEntityTooLarge)
-				return
-			}
-			http.Error(w, "cannot read request body", http.StatusBadRequest)
-			return
-		}
-		request.Body = io.NopCloser(bytes.NewReader(body))
-		next.ServeHTTP(w, request)
-	})
 }
 
 // adminConfigFromEnv reads the DDL credential. It is deliberately separate from

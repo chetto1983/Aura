@@ -1,9 +1,9 @@
-package main
+package mcpresource
 
 // The set of authorization servers this resource server trusts, and the identity
 // each one's subjects map onto.
 //
-// Split from auth.go because it answers a different question. auth.go asks "is this
+// Split from verifier.go because it answers a different question. verifier.go asks "is this
 // token valid" — signature, audience, expiry. This file asks "whose memory is it",
 // and the answer stopped being obvious the moment more than one issuer was allowed.
 //
@@ -19,13 +19,13 @@ import (
 	"github.com/google/uuid"
 )
 
-// trustedIssuer is one authorization server whose tokens are accepted, paired with
+// Issuer is one authorization server whose tokens are accepted, paired with
 // the JWKS that verifies them. The two are separate values because they are not
 // always the same host: Compose already runs a split horizon where the issuer is
 // advertised as 127.0.0.1:9080 (the name a client on the host can reach) while the
 // keys are fetched from aura:9080 (the name this container can reach).
-type trustedIssuer struct {
-	Issuer  string
+type Issuer struct {
+	Name    string
 	JWKSURL string
 }
 
@@ -34,26 +34,21 @@ type trustedIssuer struct {
 // must be declared with an explicit `issuer=jwks_url` pair.
 const defaultJWKSPath = "/oauth/jwks"
 
-func newTrustedIssuer(issuer, jwksURL string) trustedIssuer {
+// NewIssuer trims both values; a blank jwksURL means the issuer's defaultJWKSPath.
+func NewIssuer(issuer, jwksURL string) Issuer {
 	issuer = strings.TrimRight(strings.TrimSpace(issuer), "/")
 	jwksURL = strings.TrimSpace(jwksURL)
 	if jwksURL == "" {
 		jwksURL = issuer + defaultJWKSPath
 	}
-	return trustedIssuer{Issuer: issuer, JWKSURL: jwksURL}
+	return Issuer{Name: issuer, JWKSURL: jwksURL}
 }
 
-// parseTrustedIssuers reads MCP_OAUTH_TRUSTED_ISSUERS: a comma-separated list of
-// `issuer` or `issuer=jwks_url` entries, naming authorization servers OTHER than the
-// home one. Blank and malformed-empty entries are dropped rather than becoming an
-// issuer named "" that no token can ever match.
-//
-// It is deliberately a second variable rather than a richer syntax on
-// MCP_OAUTH_ISSUER: the home issuer is the one advertised first in the
-// protected-resource metadata and the one whose subjects keep their database name
-// unchanged, so the two lists mean genuinely different things.
-func parseTrustedIssuers(raw string) []trustedIssuer {
-	issuers := make([]trustedIssuer, 0, 2)
+// ParseIssuers reads a comma-separated list of `issuer` or `issuer=jwks_url` entries.
+// Blank and malformed-empty entries are dropped rather than becoming an issuer named ""
+// that no token can ever match.
+func ParseIssuers(raw string) []Issuer {
+	issuers := make([]Issuer, 0, 2)
 	for entry := range strings.SplitSeq(raw, ",") {
 		entry = strings.TrimSpace(entry)
 		if entry == "" {
@@ -63,7 +58,7 @@ func parseTrustedIssuers(raw string) []trustedIssuer {
 		if strings.TrimSpace(issuer) == "" {
 			continue
 		}
-		issuers = append(issuers, newTrustedIssuer(issuer, jwksURL))
+		issuers = append(issuers, NewIssuer(issuer, jwksURL))
 	}
 	return issuers
 }
@@ -71,9 +66,9 @@ func parseTrustedIssuers(raw string) []trustedIssuer {
 // homeIssuer is the first entry: the authorization server this deployment owns.
 // Callers that need a single issuer name — the protected-resource metadata's
 // canonical entry, the identity rule below — mean this one.
-func (c oauthResourceConfig) homeIssuer() trustedIssuer {
+func (c Config) homeIssuer() Issuer {
 	if len(c.Issuers) == 0 {
-		return trustedIssuer{}
+		return Issuer{}
 	}
 	return c.Issuers[0]
 }
@@ -81,20 +76,20 @@ func (c oauthResourceConfig) homeIssuer() trustedIssuer {
 // issuerNamed returns the trusted issuer a token claims to come from. Matching is
 // exact: an issuer is a token's audience-of-audiences, and prefix or suffix
 // tolerance here would let a lookalike host mint identities.
-func (c oauthResourceConfig) issuerNamed(name string) (trustedIssuer, bool) {
+func (c Config) issuerNamed(name string) (Issuer, bool) {
 	name = strings.TrimRight(strings.TrimSpace(name), "/")
 	for _, candidate := range c.Issuers {
-		if candidate.Issuer == name {
+		if candidate.Name == name {
 			return candidate, true
 		}
 	}
-	return trustedIssuer{}, false
+	return Issuer{}, false
 }
 
-func (c oauthResourceConfig) issuerNames() []string {
+func (c Config) issuerNames() []string {
 	names := make([]string, 0, len(c.Issuers))
 	for _, issuer := range c.Issuers {
-		names = append(names, issuer.Issuer)
+		names = append(names, issuer.Name)
 	}
 	return names
 }
@@ -122,12 +117,12 @@ var foreignIdentityNamespace = uuid.NewSHA1(uuid.NameSpaceURL, []byte("https://a
 // TenantUserFor, the derived per-tenant credential — is specified over UUIDs. A name-based
 // UUID is deterministic (the same person returns to the same memory), collision-resistant,
 // and needs no registry to translate it back.
-func (c oauthResourceConfig) tenantIdentity(issuer, subject string) string {
+func (c Config) tenantIdentity(issuer, subject string) string {
 	subject = strings.TrimSpace(subject)
 	if subject == "" {
 		return ""
 	}
-	if home := c.homeIssuer(); home.Issuer != "" && strings.TrimRight(strings.TrimSpace(issuer), "/") == home.Issuer {
+	if home := c.homeIssuer(); home.Name != "" && strings.TrimRight(strings.TrimSpace(issuer), "/") == home.Name {
 		return subject
 	}
 	// The separator is a newline because it cannot appear in either half, so no pair

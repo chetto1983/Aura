@@ -22,6 +22,7 @@ import (
 	"github.com/chetto1983/aura/internal/arcadedb"
 	"github.com/chetto1983/aura/internal/config"
 	auramcp "github.com/chetto1983/aura/internal/mcp"
+	"github.com/chetto1983/aura/internal/mcpresource"
 	"github.com/chetto1983/aura/internal/testenv"
 	"github.com/google/uuid"
 	officialmcp "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -124,19 +125,15 @@ func newAgentMemoryLiveMCPWithOptions(
 	if options.receivingMiddleware != nil {
 		server.AddReceivingMiddleware(options.receivingMiddleware)
 	}
-	authFixture := newArcadeAuthFixture(t)
+	issuer := newLiveTokenIssuer(t)
 	httpServer := httptest.NewUnstartedServer(nil)
 	resource := "http://" + httpServer.Listener.Addr().String() + "/mcp/"
-	oauthConfig := oauthResourceConfig{
-		Issuers:  []trustedIssuer{{Issuer: authFixture.issuer, JWKSURL: authFixture.server.URL}},
+	oauthConfig := mcpresource.Config{
+		Issuers:  []mcpresource.Issuer{{Name: liveTokenIssuerName, JWKSURL: issuer.keys.URL}},
 		Resource: resource, Scope: defaultOAuthScope,
 	}
-	verifier := newArcadeTokenVerifier(oauthConfig, authFixture.server.Client())
-	mux := http.NewServeMux()
-	mux.Handle("/mcp/", protectedArcadeMCP(oauthConfig, verifier.Verify,
-		memoryMCPHandler(server)))
-	mux.Handle("/.well-known/oauth-protected-resource/mcp/", arcadeProtectedResourceMetadata(oauthConfig))
-	httpServer.Config.Handler = mux
+	verifier := mcpresource.NewVerifier(oauthConfig, issuer.keys.Client())
+	httpServer.Config.Handler = mcpresource.Mux(oauthConfig, verifier.Verify, defaultBodyMaxBytes, server)
 	httpServer.Start()
 	t.Cleanup(httpServer.Close)
 	request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, httpServer.URL+"/mcp/", strings.NewReader(`{}`))
@@ -177,10 +174,9 @@ func newAgentMemoryLiveMCPWithOptions(
 	}
 	for _, identity := range identities {
 		managed := auramcp.ManagedServer{
-			Type: auramcp.ServerTypeStreamableHTTP,
-			URL:  httpServer.URL + "/mcp/",
-			Env: []string{"MCP_BEARER_TOKEN=" + authFixture.token(t, resource,
-				identity, defaultOAuthScope, time.Now().Add(time.Hour))},
+			Type:  auramcp.ServerTypeStreamableHTTP,
+			URL:   httpServer.URL + "/mcp/",
+			Env:   []string{"MCP_BEARER_TOKEN=" + issuer.token(t, resource, identity)},
 			Trust: auramcp.ManagedTrust{Class: auramcp.TrustTrustedRecipe},
 		}
 		// D-10: real production traffic carries a host-derived actor on this

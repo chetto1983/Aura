@@ -9,28 +9,41 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/chetto1983/aura/internal/mcpresource"
 )
 
-func memoryHandlerFixture(t *testing.T) *httptest.Server {
+// memoryHandlerFixture serves the memory as run() does and returns its MCP address. The token
+// check has its own tests in internal/mcpresource: here every request carries one it accepts.
+func memoryHandlerFixture(t *testing.T) string {
 	t.Helper()
 	server := newServer(&tenants{resolver: &spyTenantResolver{}}, testClock, "")
-	ts := httptest.NewServer(memoryMCPHandler(server))
+	accept := func(context.Context, string, *http.Request) (*auth.TokenInfo, error) {
+		return &auth.TokenInfo{Expiration: time.Now().Add(time.Hour), Scopes: []string{defaultOAuthScope}}, nil
+	}
+	mux := mcpresource.Mux(mcpresource.Config{Scope: defaultOAuthScope}, accept, defaultBodyMaxBytes, server)
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Header.Set("Authorization", "Bearer accepted")
+		mux.ServeHTTP(w, r)
+	}))
 	t.Cleanup(ts.Close)
-	return ts
+	return ts.URL + "/mcp/"
 }
 
 // The client is built the way internal/mcp.SDKClientOptions builds Aura's: empty
 // capabilities and a tool-list-changed handler, which is what makes the SDK open
 // subscriptions/listen on a 2026-07-28 peer.
 func TestMemoryHandlerNegotiatesProtocol20260728(t *testing.T) {
-	ts := memoryHandlerFixture(t)
+	endpoint := memoryHandlerFixture(t)
 	client := mcp.NewClient(&mcp.Implementation{Name: "handler-test", Version: "1"}, &mcp.ClientOptions{
 		Capabilities:           &mcp.ClientCapabilities{},
 		ToolListChangedHandler: func(context.Context, *mcp.ToolListChangedRequest) {},
 	})
-	session, err := client.Connect(t.Context(), &mcp.StreamableClientTransport{Endpoint: ts.URL}, nil)
+	session, err := client.Connect(t.Context(), &mcp.StreamableClientTransport{Endpoint: endpoint}, nil)
 	if err != nil {
 		t.Fatalf("connect: %v", err)
 	}
@@ -51,15 +64,15 @@ func TestMemoryHandlerNegotiatesProtocol20260728(t *testing.T) {
 // A client still on the initialize handshake keeps working: it names no session the
 // server must remember, and its next request is answered on its own.
 func TestMemoryHandlerStillAnswersALegacyClient(t *testing.T) {
-	ts := memoryHandlerFixture(t)
+	endpoint := memoryHandlerFixture(t)
 
-	initialize := postJSONRPC(t, ts.URL, "", `{"jsonrpc":"2.0","id":1,"method":"initialize","params":`+
+	initialize := postJSONRPC(t, endpoint, "", `{"jsonrpc":"2.0","id":1,"method":"initialize","params":`+
 		`{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"legacy","version":"1"}}}`)
 	if got := initialize.result["protocolVersion"]; got != "2025-11-25" {
 		t.Fatalf("initialize protocolVersion = %v, want 2025-11-25", got)
 	}
-	postJSONRPC(t, ts.URL, initialize.sessionID, `{"jsonrpc":"2.0","method":"notifications/initialized"}`)
-	list := postJSONRPC(t, ts.URL, initialize.sessionID, `{"jsonrpc":"2.0","id":2,"method":"tools/list"}`)
+	postJSONRPC(t, endpoint, initialize.sessionID, `{"jsonrpc":"2.0","method":"notifications/initialized"}`)
+	list := postJSONRPC(t, endpoint, initialize.sessionID, `{"jsonrpc":"2.0","id":2,"method":"tools/list"}`)
 	tools, _ := list.result["tools"].([]any)
 	if len(tools) == 0 {
 		t.Fatalf("legacy tools/list returned no tools: %v", list.result)

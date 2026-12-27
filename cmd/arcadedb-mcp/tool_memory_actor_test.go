@@ -14,6 +14,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/chetto1983/aura/internal/arcadedb"
+	"github.com/chetto1983/aura/internal/mcpresource"
 )
 
 // A request carrying NEITHER the bridge's actor headers NOR a verified OAuth
@@ -60,13 +61,13 @@ func TestUpsertFactDerivesActorFromTheOAuthToken(t *testing.T) {
 // internal/arcadedb/memory.go already names.
 func TestOAuthClientRunIDPrefersTheMostSpecificServerValue(t *testing.T) {
 	withClientID := reqWithIdentity(testIdentity)
-	withClientID.Extra.TokenInfo.Extra = map[string]any{oauthClientIDClaim: "  claude-code  "}
+	withClientID.Extra.TokenInfo.Extra = map[string]any{mcpresource.ClientIDClaim: "  claude-code  "}
 
 	blankClientID := reqWithIdentity(testIdentity)
-	blankClientID.Extra.TokenInfo.Extra = map[string]any{oauthClientIDClaim: "   "}
+	blankClientID.Extra.TokenInfo.Extra = map[string]any{mcpresource.ClientIDClaim: "   "}
 
 	nonStringClientID := reqWithIdentity(testIdentity)
-	nonStringClientID.Extra.TokenInfo.Extra = map[string]any{oauthClientIDClaim: 42}
+	nonStringClientID.Extra.TokenInfo.Extra = map[string]any{mcpresource.ClientIDClaim: 42}
 
 	cases := []struct {
 		name string

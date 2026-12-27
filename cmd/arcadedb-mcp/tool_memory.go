@@ -9,6 +9,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/chetto1983/aura/internal/arcadedb"
+	"github.com/chetto1983/aura/internal/mcpresource"
 )
 
 // clock is injected so a test can assert on the timestamps that were written.
@@ -100,12 +101,12 @@ func hostDerivedActor(req *mcp.CallToolRequest) (arcadedb.Actor, error) {
 // minted by Aura at registration, else the subject. Neither is assertable by the
 // model, which is the whole property D-10 protects -- provenance the writer cannot
 // choose. There is no session id to prefer: the handler is stateless
-// (memoryMCPHandler), so the transport coins none.
+// (mcpresource.Mux), so the transport coins none.
 func oauthClientRunID(req *mcp.CallToolRequest) string {
 	if req.Extra.TokenInfo == nil || strings.TrimSpace(req.Extra.TokenInfo.UserID) == "" {
 		return ""
 	}
-	if clientID, ok := req.Extra.TokenInfo.Extra[oauthClientIDClaim].(string); ok {
+	if clientID, ok := req.Extra.TokenInfo.Extra[mcpresource.ClientIDClaim].(string); ok {
 		if trimmed := strings.TrimSpace(clientID); trimmed != "" {
 			return "mcp-client:" + trimmed
 		}

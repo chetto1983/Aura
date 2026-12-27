@@ -1005,7 +1005,7 @@ jobs:
       - name: Wait until the memory MCP can verify a token (aura serves its JWKS)
         # The sidecar's /health above is liveness-only and `depends_on: aura` only STARTS the
         # daemon, yet every bearer is verified against aura's JWKS: until aura has booted,
-        # `initialize` answers 500 (cmd/arcadedb-mcp/auth.go keySet()). In all three red MRS
+        # `initialize` answers 503 (internal/mcpresource, keySet()). In all three red MRS
         # runs of 2026-09-27/28 the latency tier got there 155-161 s after aura started, while
         # aura was still booting; the green runs got there after 183 s or more. Probed from
         # INSIDE the sidecar at the URL its verifier fetches, and the boot time is printed so a
@@ -1029,7 +1029,7 @@ jobs:
         run: make agent-memory-eval
 
       - name: Dump the memory MCP token path
-        # Whether the sidecar answered 401 or 500 is decided by what aura's JWKS said at that
+        # Whether the sidecar answered 401 or 503 is decided by what aura's JWKS said at that
         # moment, and neither container's log reaches this job any other way.
         if: failure()
         run: docker compose logs --no-color --timestamps arcadedb-mcp aura

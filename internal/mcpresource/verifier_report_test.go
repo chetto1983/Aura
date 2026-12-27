@@ -1,4 +1,4 @@
-package main
+package mcpresource
 
 // auth_jwks_report_test.go covers what the sidecar SAYS when it cannot reach the
 // authorization server's JWKS. Measured 2026-09-06: with Aura running natively rather than
@@ -19,8 +19,8 @@ import (
 
 // unreachableIssuer names a JWKS URL nothing answers, which is what a compose DNS name
 // looks like from outside compose.
-func unreachableIssuer() trustedIssuer {
-	return trustedIssuer{Issuer: "http://aura:9080", JWKSURL: "http://aura:9080/oauth/jwks"}
+func unreachableIssuer() Issuer {
+	return Issuer{Name: "http://aura:9080", JWKSURL: "http://aura:9080/oauth/jwks"}
 }
 
 func captureSlog(t *testing.T) (*bytes.Buffer, func()) {
@@ -39,8 +39,8 @@ func TestUnreachableJWKSIsReportedOnce(t *testing.T) {
 	defer restore()
 
 	issuer := unreachableIssuer()
-	verifier := newArcadeTokenVerifier(
-		oauthResourceConfig{Issuers: []trustedIssuer{issuer}, Resource: "http://memory.example/mcp/"},
+	verifier := NewVerifier(
+		Config{Issuers: []Issuer{issuer}, Resource: "http://memory.example/mcp/"},
 		&http.Client{Timeout: time.Second},
 	)
 	frozen := time.Now()
@@ -72,8 +72,8 @@ func TestJWKSFailureIsRestatedAfterTheQuietWindow(t *testing.T) {
 	defer restore()
 
 	issuer := unreachableIssuer()
-	verifier := newArcadeTokenVerifier(
-		oauthResourceConfig{Issuers: []trustedIssuer{issuer}, Resource: "http://memory.example/mcp/"},
+	verifier := NewVerifier(
+		Config{Issuers: []Issuer{issuer}, Resource: "http://memory.example/mcp/"},
 		&http.Client{Timeout: time.Second},
 	)
 	now := time.Now()

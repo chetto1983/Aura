@@ -1,13 +1,9 @@
 package main
 
 import (
-	"bytes"
 	"io"
 	"log/slog"
 	"maps"
-	"net/http"
-	"net/http/httptest"
-	"strings"
 	"testing"
 	"time"
 )
@@ -163,38 +159,6 @@ func TestPositiveInt64EnvDefaultsAndRejectsInvalidValues(t *testing.T) {
 				t.Fatal("expected error")
 			}
 		})
-	}
-}
-
-func TestCappedBodyHandlerRejectsOversizedBodyBeforeDispatch(t *testing.T) {
-	called := false
-	handler := cappedBodyHandler(4, http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
-		called = true
-	}))
-	request := httptest.NewRequest(http.MethodPost, "/mcp/", strings.NewReader("12345"))
-	response := httptest.NewRecorder()
-	handler.ServeHTTP(response, request)
-	if response.Code != http.StatusRequestEntityTooLarge {
-		t.Fatalf("status = %d, want %d", response.Code, http.StatusRequestEntityTooLarge)
-	}
-	if called {
-		t.Fatal("oversized request reached MCP decoder")
-	}
-}
-
-func TestCappedBodyHandlerRestoresAcceptedBody(t *testing.T) {
-	handler := cappedBodyHandler(4, http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
-		body, err := io.ReadAll(request.Body)
-		if err != nil {
-			t.Fatalf("read restored body: %v", err)
-		}
-		_, _ = w.Write(body)
-	}))
-	request := httptest.NewRequest(http.MethodPost, "/mcp/", bytes.NewBufferString("1234"))
-	response := httptest.NewRecorder()
-	handler.ServeHTTP(response, request)
-	if response.Code != http.StatusOK || response.Body.String() != "1234" {
-		t.Fatalf("response = %d %q", response.Code, response.Body.String())
 	}
 }
 

@@ -1,4 +1,4 @@
-package main
+package mcpresource
 
 // What changes when more than one authorization server is trusted. These tests exist
 // in both directions on purpose: a trusted issuer must get in, and everything that
@@ -8,6 +8,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -21,20 +22,20 @@ const testResource = "http://memory.example/mcp/"
 
 // twoIssuerConfig trusts `home` first and `foreign` second — the order the
 // protected-resource metadata and the identity rule both read.
-func twoIssuerConfig(home, foreign *arcadeAuthFixture) oauthResourceConfig {
-	return oauthResourceConfig{
-		Issuers: []trustedIssuer{
-			{Issuer: home.issuer, JWKSURL: home.server.URL},
-			{Issuer: foreign.issuer, JWKSURL: foreign.server.URL},
+func twoIssuerConfig(home, foreign *authFixture) Config {
+	return Config{
+		Issuers: []Issuer{
+			{Name: home.issuer, JWKSURL: home.server.URL},
+			{Name: foreign.issuer, JWKSURL: foreign.server.URL},
 		},
 		Resource: testResource,
-		Scope:    defaultOAuthScope,
+		Scope:    testScope,
 	}
 }
 
-func verifyToken(t *testing.T, config oauthResourceConfig, raw string) (string, error) {
+func verifyToken(t *testing.T, config Config, raw string) (string, error) {
 	t.Helper()
-	verifier := newArcadeTokenVerifier(config, http.DefaultClient)
+	verifier := NewVerifier(config, http.DefaultClient)
 	info, err := verifier.Verify(context.Background(), raw,
 		httptest.NewRequest(http.MethodPost, testResource, nil))
 	if err != nil {
@@ -49,17 +50,17 @@ func verifyToken(t *testing.T, config oauthResourceConfig, raw string) (string, 
 // account from being named after an Aura one — and keying the tenant on `sub` alone
 // would hand it that person's memory.
 func TestTwoIssuersSharingASubjectReachDifferentMemories(t *testing.T) {
-	home := newArcadeAuthFixtureFor(t, "https://home.example")
-	foreign := newArcadeAuthFixtureFor(t, "https://foreign.example")
+	home := newAuthFixtureFor(t, "https://home.example")
+	foreign := newAuthFixtureFor(t, "https://foreign.example")
 	config := twoIssuerConfig(home, foreign)
 	const subject = "38d43554-e7d7-4ac5-868a-d1efa9299e24"
 
 	expiry := time.Now().Add(time.Hour)
-	fromHome, err := verifyToken(t, config, home.token(t, testResource, subject, defaultOAuthScope, expiry))
+	fromHome, err := verifyToken(t, config, home.token(t, testResource, subject, testScope, expiry))
 	if err != nil {
 		t.Fatalf("home issuer was refused: %v", err)
 	}
-	fromForeign, err := verifyToken(t, config, foreign.token(t, testResource, subject, defaultOAuthScope, expiry))
+	fromForeign, err := verifyToken(t, config, foreign.token(t, testResource, subject, testScope, expiry))
 	if err != nil {
 		t.Fatalf("trusted foreign issuer was refused: %v", err)
 	}
@@ -78,13 +79,13 @@ func TestTwoIssuersSharingASubjectReachDifferentMemories(t *testing.T) {
 // database is named after one. If this ever stops passing through verbatim, widening
 // the trusted set silently orphans every memory already written.
 func TestHomeSubjectsKeepTheDatabaseTheyAlreadyHave(t *testing.T) {
-	home := newArcadeAuthFixtureFor(t, "https://home.example")
-	foreign := newArcadeAuthFixtureFor(t, "https://foreign.example")
+	home := newAuthFixtureFor(t, "https://home.example")
+	foreign := newAuthFixtureFor(t, "https://foreign.example")
 	config := twoIssuerConfig(home, foreign)
 	const identity = "38d43554-e7d7-4ac5-868a-d1efa9299e24"
 
 	got, err := verifyToken(t, config,
-		home.token(t, testResource, identity, defaultOAuthScope, time.Now().Add(time.Hour)))
+		home.token(t, testResource, identity, testScope, time.Now().Add(time.Hour)))
 	if err != nil {
 		t.Fatalf("home issuer was refused: %v", err)
 	}
@@ -103,16 +104,16 @@ func TestHomeSubjectsKeepTheDatabaseTheyAlreadyHave(t *testing.T) {
 // A correctly signed token from an issuer nobody trusts is still a refusal. Its keys
 // are fetchable and its signature is valid; being unlisted is the whole objection.
 func TestAnUnlistedIssuerIsRefusedEvenWhenItsSignatureIsGood(t *testing.T) {
-	home := newArcadeAuthFixtureFor(t, "https://home.example")
-	stranger := newArcadeAuthFixtureFor(t, "https://stranger.example")
-	config := oauthResourceConfig{
-		Issuers:  []trustedIssuer{{Issuer: home.issuer, JWKSURL: home.server.URL}},
+	home := newAuthFixtureFor(t, "https://home.example")
+	stranger := newAuthFixtureFor(t, "https://stranger.example")
+	config := Config{
+		Issuers:  []Issuer{{Name: home.issuer, JWKSURL: home.server.URL}},
 		Resource: testResource,
-		Scope:    defaultOAuthScope,
+		Scope:    testScope,
 	}
 
 	_, err := verifyToken(t, config,
-		stranger.token(t, testResource, "someone", defaultOAuthScope, time.Now().Add(time.Hour)))
+		stranger.token(t, testResource, "someone", testScope, time.Now().Add(time.Hour)))
 	if err == nil {
 		t.Fatal("a token from an unlisted issuer was accepted")
 	}
@@ -129,13 +130,13 @@ func TestAnUnlistedIssuerIsRefusedEvenWhenItsSignatureIsGood(t *testing.T) {
 // a token that CLAIMS the home issuer but was signed by the foreign one has to fail,
 // or the trusted-issuer list is decoration.
 func TestClaimingAnIssuerIsNotBeingOne(t *testing.T) {
-	home := newArcadeAuthFixtureFor(t, "https://home.example")
-	foreign := newArcadeAuthFixtureFor(t, "https://foreign.example")
+	home := newAuthFixtureFor(t, "https://home.example")
+	foreign := newAuthFixtureFor(t, "https://foreign.example")
 	config := twoIssuerConfig(home, foreign)
 
 	// Signed with the foreign key, but its `iss` names the home issuer.
 	forged := foreign.tokenIssuedAs(t, home.issuer, testResource, "someone",
-		defaultOAuthScope, time.Now().Add(time.Hour))
+		testScope, time.Now().Add(time.Hour))
 	if _, err := verifyToken(t, config, forged); err == nil {
 		t.Fatal("a token signed by the wrong issuer's key was accepted")
 	}
@@ -144,7 +145,7 @@ func TestClaimingAnIssuerIsNotBeingOne(t *testing.T) {
 // A foreign identity is a UUID (the tenant machinery is specified over UUIDs) and it
 // is stable: the same person coming back must find the same memory, not a new one.
 func TestForeignIdentitiesAreStableUUIDs(t *testing.T) {
-	config := oauthResourceConfig{Issuers: []trustedIssuer{{Issuer: "https://home.example"}}}
+	config := Config{Issuers: []Issuer{{Name: "https://home.example"}}}
 	first := config.tenantIdentity("https://foreign.example", "1043")
 	second := config.tenantIdentity("https://foreign.example", "1043")
 	if first != second {
@@ -173,49 +174,38 @@ func TestForeignIdentitiesAreStableUUIDs(t *testing.T) {
 	}
 }
 
-func TestTrustedIssuersAreReadFromTheEnvironment(t *testing.T) {
-	t.Setenv("MCP_OAUTH_ISSUER", "https://home.example/")
-	t.Setenv("MCP_OAUTH_JWKS_URL", "http://aura:9080/oauth/jwks")
-	t.Setenv("MCP_OAUTH_TRUSTED_ISSUERS",
-		" https://accounts.google.com=https://www.googleapis.com/oauth2/v3/certs , https://keycloak.example/realms/aura ,, ")
-
-	got := oauthResourceConfigFromEnv()
-	want := []trustedIssuer{
-		// The home issuer keeps the split-horizon JWKS it is configured with: the
-		// issuer is the name a client can reach, the JWKS the name this container can.
-		{Issuer: "https://home.example", JWKSURL: "http://aura:9080/oauth/jwks"},
-		{Issuer: "https://accounts.google.com", JWKSURL: "https://www.googleapis.com/oauth2/v3/certs"},
-		// No `=`, so the default path applies — the same rule the home issuer follows.
-		{Issuer: "https://keycloak.example/realms/aura", JWKSURL: "https://keycloak.example/realms/aura/oauth/jwks"},
-	}
-	if len(got.Issuers) != len(want) {
-		t.Fatalf("issuers = %#v, want %d entries", got.Issuers, len(want))
-	}
-	for i, issuer := range want {
-		if got.Issuers[i] != issuer {
-			t.Fatalf("issuer %d = %#v, want %#v", i, got.Issuers[i], issuer)
-		}
-	}
-}
-
 // Clients discover where to authenticate from this document. Advertising only the home
 // issuer would leave every other trusted account unreachable in practice.
 func TestProtectedResourceMetadataAdvertisesEveryTrustedIssuer(t *testing.T) {
-	config := oauthResourceConfig{
-		Issuers: []trustedIssuer{
-			{Issuer: "https://home.example"},
-			{Issuer: "https://accounts.google.com"},
+	config := Config{
+		Issuers: []Issuer{
+			{Name: "https://home.example"},
+			{Name: "https://accounts.google.com"},
 		},
 		Resource: testResource,
-		Scope:    defaultOAuthScope,
+		Scope:    testScope,
 	}
 	rec := httptest.NewRecorder()
-	arcadeProtectedResourceMetadata(config).ServeHTTP(rec,
+	protectedResourceMetadata(config).ServeHTTP(rec,
 		httptest.NewRequest(http.MethodGet, "http://memory.example/.well-known/oauth-protected-resource/mcp/", nil))
 	body := rec.Body.String()
 	for _, want := range config.issuerNames() {
 		if !strings.Contains(body, want) {
 			t.Fatalf("metadata does not advertise %q: %s", want, body)
 		}
+	}
+}
+
+func TestParseIssuersDropsBlankEntriesAndDefaultsTheKeysAddress(t *testing.T) {
+	got := ParseIssuers(" https://a.example/ , =https://keys.example ,, https://b.example=https://keys.example/b ")
+	want := []Issuer{
+		{Name: "https://a.example", JWKSURL: "https://a.example/oauth/jwks"},
+		{Name: "https://b.example", JWKSURL: "https://keys.example/b"},
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("ParseIssuers = %#v, want %#v", got, want)
+	}
+	if got := ParseIssuers(""); len(got) != 0 {
+		t.Fatalf("ParseIssuers of nothing = %#v, want none", got)
 	}
 }
