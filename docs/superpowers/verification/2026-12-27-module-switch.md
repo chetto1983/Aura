@@ -55,6 +55,13 @@ Later the same day, on `aura:lab-547c2f7a1`, with 220 synthetic records marked `
 | Impostazioni, Moduli in Aura installed on the operator's Android phone | the switch, the licence's holder, the installation's code and the box for a new licence, nothing cut |
 | off and on again by finger | the switch follows, and says "Si sta accendendo: ci vuole un minuto o due" |
 
+## Off through a restart (`aura:lab-cca28e1b9`, the CRM off)
+
+| What was done | What happened |
+|---|---|
+| Docker restarted, then the machine rebooted | Compose starts the three containers, Aura stops them within a minute; the page says off |
+| the updater's first tick after the boot, 20:21 to 20:24, nothing new to install | "the appliance is healthy", the CRM still off |
+
 ## What this does not prove
 
 - The old updater failing: the fault was read in the code and shown by a test, not waited for on the VM.
