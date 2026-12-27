@@ -3,8 +3,10 @@
 package crm_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"slices"
 	"strings"
 	"testing"
@@ -117,8 +119,8 @@ func TestAnOverviewCostsAFewStatements(t *testing.T) {
 	}{
 		{"pipeline", 2, func() error { _, err := store.Aggregate(t.Context(), caller, "stage", nil, nil); return err }},
 		{"summary", 3, func() error { _, err := store.Summary(t.Context(), caller); return err }},
-		{"history", 1, func() error { _, err := store.Activity(t.Context(), caller, crm.ActivityQuery{Days: 30}); return err }},
-		{"a record's history", 2, func() error {
+		{"history", 2, func() error { _, err := store.Activity(t.Context(), caller, crm.ActivityQuery{Days: 30}); return err }},
+		{"a record's history", 3, func() error {
 			_, err := store.Activity(t.Context(), caller, crm.ActivityQuery{RecordType: "company", RecordID: record})
 			return err
 		}},
@@ -141,9 +143,19 @@ func TestAnOverviewCostsAFewStatements(t *testing.T) {
 // Rows no screen could write take nothing down.
 func TestOddRowsStillAnswer(t *testing.T) {
 	store, caller, pool, _ := recorded(t)
+	var log bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
 	caller.Role = crm.RoleAdmin
 	exec(t, pool, `UPDATE custom_field_values v SET float_value = 'NaN' FROM custom_fields f, opportunities o
 		WHERE f.id = v.custom_field_id AND f.code = 'amount' AND o.id = v.entity_id AND o.name = 'Trattativa 03'`)
+	exec(t, pool, `UPDATE custom_field_values v SET float_value = '-Infinity' FROM custom_fields f, opportunities o
+		WHERE f.id = v.custom_field_id AND f.code = 'amount' AND o.id = v.entity_id AND o.name = 'Trattativa 04'`)
+	amountsThatAreNoNumberAreNull(t, store, caller)
+	if said := strings.Count(log.String(), "not a finite number"); said != 1 {
+		t.Errorf("%d warnings of an amount that is no number, want 1: %s", said, &log)
+	}
 	exec(t, pool, `UPDATE activity_log SET properties = '"oops"', attribute_changes = '[1]', batch_uuid = NULL, causer_id = NULL
 		WHERE subject_type = 'opportunity'`)
 	exec(t, pool, `UPDATE custom_field_options SET settings = '[]'`)
@@ -173,6 +185,35 @@ func TestOddRowsStillAnswer(t *testing.T) {
 	}
 	if _, err := store.FieldOptions(t.Context(), caller, kind(t, "company"), "nobody"); err == nil {
 		t.Error("a field nobody has is answered")
+	}
+}
+
+// amountsThatAreNoNumberAreNull lists the deals twice: those two answer null, and are written.
+func amountsThatAreNoNumberAreNull(t *testing.T, store *crm.Store, caller crm.Caller) {
+	t.Helper()
+	for range 2 {
+		unwritable := map[string]bool{"Trattativa 03": true, "Trattativa 04": true}
+		for page := 1; page <= 2; page++ {
+			listed, err := store.List(t.Context(), caller, kind(t, "opportunity"), crm.ListQuery{PerPage: crm.MaxPerPage, Page: page})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := json.Marshal(listed); err != nil {
+				t.Fatalf("the deals are not written: %v", err)
+			}
+			for _, deal := range listed.Items {
+				if name, _ := deal.Attributes["name"].(string); unwritable[name] {
+					delete(unwritable, name)
+					custom, _ := deal.Attributes["custom_fields"].(map[string]any)
+					if amount, there := custom["amount"]; !there || amount != nil {
+						t.Errorf("%s: amount %v, want null", name, amount)
+					}
+				}
+			}
+		}
+		if len(unwritable) != 0 {
+			t.Errorf("not listed: %v", unwritable)
+		}
 	}
 }
 

@@ -91,6 +91,20 @@ func (s *Store) fields(ctx context.Context, workspaceID string) (customFields, e
 	return s.readFields(rows), nil
 }
 
+// encrypted are the fields, hidden ones too, whose values are ciphertext: their ids by the type of
+// their records and their code.
+func (s *Store) encrypted(ctx context.Context, workspaceID string) (map[[2]string]string, error) {
+	rows, err := s.queries.EncryptedFields(ctx, pgtype.Text{String: workspaceID, Valid: true})
+	if err != nil {
+		return nil, fmt.Errorf("read the encrypted fields: %w", err)
+	}
+	ids := make(map[[2]string]string, len(rows))
+	for _, row := range rows {
+		ids[[2]string{row.EntityType, row.Code}] = row.ID
+	}
+	return ids, nil
+}
+
 // readFields folds the rows, one per option, into fields.
 func (s *Store) readFields(rows []sqlc.WorkspaceFieldsRow) customFields {
 	fields := customFields{}

@@ -255,11 +255,21 @@ if [ "$CRM_SERVER" = go ]; then
   ledger=mcp-live-crm-go
   # What the Go service can be asked before it writes: who is refused, one person out of racing first
   # calls, the role, the Italian schema. The other scenarios of TestCRMLive* create, change or delete
-  # records, fields or files, or pin Relaticle's whole list of tools, writes included.
-  tests='^TestCRMLive(SignsEachIdentityIntoTheTeam|SpeaksItalian)$/^(a_token_that_names_nobody_is_refused|racing_first_calls_make_one_person|each_call_seats_the_role_Aura_sends|the_schema_names_fields_and_stages_in_Italian)$'
+  # records, fields or files, or pin Relaticle's whole list of tools, writes included. go test passes
+  # a -run that matches nothing, so each of these is looked for in the output afterwards.
+  scenarios=(
+    TestCRMLiveSignsEachIdentityIntoTheTeam/a_token_that_names_nobody_is_refused
+    TestCRMLiveSignsEachIdentityIntoTheTeam/racing_first_calls_make_one_person
+    TestCRMLiveSignsEachIdentityIntoTheTeam/each_call_seats_the_role_Aura_sends
+    TestCRMLiveSpeaksItalian/the_schema_names_fields_and_stages_in_Italian
+  )
+  parents="$(printf '%s\n' "${scenarios[@]%%/*}" | sort -u | paste -sd'|')"
+  subtests="$(printf '%s\n' "${scenarios[@]#*/}" | paste -sd'|')"
+  tests="^($parents)\$/^($subtests)\$"
   served="CRM $(image_identity "$CRM_IMAGE") (Go),"
 else
   ledger=mcp-live
+  scenarios=()
   tests='TestMCPResourcesLiveCrossSubjectIsolation|TestCRMLive'
   served="WhatsApp $(image_identity "$WHATSAPP_IMAGE"), CRM $(image_identity "$CRM_IMAGE"),"
 fi
@@ -270,5 +280,9 @@ AURA_CRM_LIVE_SERVER="$CRM_SERVER" AURA_AUTHULA_DSN="$AURA_DB_URL" AURA_AUTHULA_
   ARCADEDB_URL="$ARCADEDB_URL" ARCADEDB_ADMIN_USER=root ARCADEDB_ADMIN_PASSWORD="$ARCADE_PASSWORD" \
   AURA_CRM_DB_URL="postgres://aura_crm:$CRM_DB_PASSWORD@127.0.0.1:$PG_PORT/aura_crm?sslmode=disable" \
   bash scripts/go_test_ledger.sh "$ledger" -race -count=1 -tags mcp_live_integration \
-  -run "$tests" -v ./internal/webauth/ \
+  -run "$tests" -v ./internal/webauth/ | tee "$WORK/tests.log" \
   || { dump_logs; exit 1; }
+for scenario in "${scenarios[@]}"; do
+  grep -qF -- "--- PASS: $scenario (" "$WORK/tests.log" \
+    || { echo "FATAL: the scenario $scenario did not run and pass" >&2; exit 1; }
+done

@@ -8,6 +8,12 @@ SELECT f.id, f.entity_type, f.code, f.name, f.type, f.validation_rules, f.settin
  WHERE f.tenant_id = sqlc.arg(workspace_id) AND f.active
  ORDER BY f.sort_order, f.id, o.sort_order, o.id;
 
+-- name: EncryptedFields :many
+-- Hidden ones too: what was saved in them stays in the history.
+SELECT id, entity_type, code
+  FROM custom_fields
+ WHERE tenant_id = sqlc.arg(workspace_id) AND settings ->> 'encrypted' = 'true';
+
 -- name: RecordValues :many
 -- Those of hidden fields too: a record with one still says which fields are empty.
 SELECT entity_type, entity_id, custom_field_id, string_value, text_value, boolean_value,

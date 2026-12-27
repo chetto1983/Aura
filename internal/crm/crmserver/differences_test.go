@@ -31,6 +31,9 @@ var accepted = []difference{
 	{reason: "R13, R16: the explanatory texts of a schema are ours", files: []string{"records/schema-*", "new/schema-*"}, settle: ourSchemaTexts},
 	{reason: "R14: no conditions on a related record's fields", files: []string{"records/schema-*", "new/schema-*"}, settle: noRelatedConditions},
 	{reason: "R14: a condition on a related record's fields is refused", files: []string{"filters/left-out-*"}, settle: relatedConditionRefused},
+	{reason: "spec, anti-goals: an argument nobody declared is refused, not ignored", settle: undeclaredRefused,
+		files: []string{"account/argument-nobody-declared", "filters/search-argument-nobody-declared",
+			"records/get-argument-nobody-declared", "records/schema-argument-nobody-declared", "overview/*-argument-nobody-declared"}},
 	{reason: "R10: a choice sorts in the order of its options", files: []string{"records/sort-choice-that-was-moved"}, settle: anyOrder},
 	{reason: "R11: a search finds what HTML stores escaped", files: []string{"filters/search-apostrophe", "filters/search-apostrophe-of-a-text"}, settle: foundEscaped},
 	{reason: "R23: deals of stages that are gone are one row, with no id in its name", settle: stagesThatAreGone,
@@ -279,6 +282,13 @@ func noRelatedConditions(want, got *answer) {
 // relatedConditionRefused is our refusal of a filter Relaticle takes, when it is that one.
 func relatedConditionRefused(want, got *answer) {
 	if !want.IsError && strings.Contains(refusalText(got), "campi di un record collegato") {
+		*want = *got
+	}
+}
+
+// undeclaredRefused is our refusal of an argument Relaticle ignored, when it is that one.
+func undeclaredRefused(want, got *answer) {
+	if !want.IsError && strings.Contains(refusalText(got), "non è accettato qui") {
 		*want = *got
 	}
 }

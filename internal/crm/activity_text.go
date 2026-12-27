@@ -15,6 +15,7 @@ import (
 
 // loggedChange is a custom field or a link as a row of the history holds it.
 type loggedChange struct {
+	Code  string      `json:"code"`
 	Label string      `json:"label"`
 	Type  string      `json:"type"`
 	Old   loggedValue `json:"old"`

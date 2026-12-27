@@ -11,6 +11,39 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const encryptedFields = `-- name: EncryptedFields :many
+SELECT id, entity_type, code
+  FROM custom_fields
+ WHERE tenant_id = $1 AND settings ->> 'encrypted' = 'true'
+`
+
+type EncryptedFieldsRow struct {
+	ID         string
+	EntityType string
+	Code       string
+}
+
+// Hidden ones too: what was saved in them stays in the history.
+func (q *Queries) EncryptedFields(ctx context.Context, workspaceID pgtype.Text) ([]EncryptedFieldsRow, error) {
+	rows, err := q.db.Query(ctx, encryptedFields, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []EncryptedFieldsRow{}
+	for rows.Next() {
+		var i EncryptedFieldsRow
+		if err := rows.Scan(&i.ID, &i.EntityType, &i.Code); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const fieldSettings = `-- name: FieldSettings :many
 SELECT id, code, name, type, active, system_defined, settings
   FROM custom_fields

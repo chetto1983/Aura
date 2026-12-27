@@ -70,22 +70,39 @@ func TestReadyRefusesAnOlderRelaticleUntouched(t *testing.T) {
 	}
 }
 
-// The service's own start cut short leaves some tables and not others, all of them right: it goes on.
-func TestReadyGoesOnFromSomeTables(t *testing.T) {
-	address := crmtest.EmptyDatabase(t)
-	migrate(t, address)
+// A table that is gone altogether, on a database the service never migrated, is not one to make anew:
+// the records would be there and what was in the table would not.
+func TestReadyRefusesADatabaseWithAWholeTableGone(t *testing.T) {
+	address := crmtest.RecordedDatabase(t)
 	pool := crmtest.Open(t, address)
-	exec(t, pool, "DROP TABLE media")
-	exec(t, pool, "UPDATE aura_crm_migrations SET dirty = true")
+	exec(t, pool, "DROP TABLE aura_crm_migrations")
+	exec(t, pool, "ALTER TABLE custom_fields RENAME TO custom_fields_away")
+	before := relations(t, pool)
+
+	made, err := crmdb.Ready(t.Context(), address)
+	if err == nil {
+		made.Close()
+		t.Fatal("a database with a table missing was taken")
+	}
+	if !strings.Contains(err.Error(), "custom_fields.id is missing") {
+		t.Errorf("Ready = %v, want the table named", err)
+	}
+	if after := relations(t, pool); !maps.Equal(after, before) {
+		t.Errorf("the refused database was changed:\n got %v\nwant %v", after, before)
+	}
+}
+
+// What the cutover finds: every table as Relaticle left it, and no migration of the service's yet.
+func TestReadyTakesARelaticleAsItIs(t *testing.T) {
+	address := crmtest.RecordedDatabase(t)
+	pool := crmtest.Open(t, address)
+	exec(t, pool, "DROP TABLE aura_crm_migrations")
 
 	ready, err := crmdb.Ready(t.Context(), address)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer ready.Close()
-	if len(crmtest.ReadStructure(t, pool)["media"].Columns) == 0 {
-		t.Fatal("the missing table was not made")
-	}
+	ready.Close()
 }
 
 // The first thing asked of the database is now its columns, and a refusal there goes to the log.

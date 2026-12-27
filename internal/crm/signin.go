@@ -11,13 +11,10 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/oklog/ulid/v2"
 
+	"github.com/chetto1983/aura/internal/crm/crmdb"
 	"github.com/chetto1983/aura/internal/crm/crmdb/sqlc"
 )
-
-// workspaceSlug names the one workspace every person of Aura joins.
-const workspaceSlug = "aura"
 
 // nameLength is how many characters users.name holds. A longer name is cut, so that whoever has one
 // still gets in.
@@ -88,7 +85,7 @@ func (s *Store) SignIn(ctx context.Context, claims Claims, role Role) (Caller, e
 }
 
 func findPerson(ctx context.Context, queries *sqlc.Queries, claims Claims) (sqlc.FindPersonRow, error) {
-	person, err := queries.FindPerson(ctx, sqlc.FindPersonParams{Issuer: claims.Issuer, Subject: claims.Subject, Slug: workspaceSlug})
+	person, err := queries.FindPerson(ctx, sqlc.FindPersonParams{Issuer: claims.Issuer, Subject: claims.Subject, Slug: crmdb.WorkspaceSlug})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return person, ErrNoWorkspace
 	}
@@ -170,7 +167,7 @@ func (s *Store) warnEmailHeld(claims Claims) {
 }
 
 func (s *Store) insertPerson(ctx context.Context, queries *sqlc.Queries, claims Claims, person *sqlc.FindPersonRow) error {
-	person.UserID = pgtype.Text{String: strings.ToLower(ulid.Make().String()), Valid: true}
+	person.UserID = pgtype.Text{String: crmdb.NewID(), Valid: true}
 	person.Name.String, person.Email.String = claims.Name, claims.Email
 	if err := queries.InsertUser(ctx, sqlc.InsertUserParams{
 		ID: person.UserID.String, Name: claims.Name, Email: claims.Email,

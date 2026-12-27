@@ -3,7 +3,9 @@ package crm
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -16,6 +18,12 @@ import (
 const momentLayout = "2006-01-02T15:04:05.000000Z"
 
 func moment(t time.Time) string { return t.UTC().Format(momentLayout) }
+
+// Why a value that is there is not answered.
+var (
+	errEncrypted = errors.New("it is encrypted")
+	errNotFinite = errors.New("it is not a finite number")
+)
 
 // choice is a value with what a person reads for it.
 type choice struct {
@@ -50,11 +58,10 @@ func (s *Store) addCustomFields(ctx context.Context, workspaceID string, fields 
 		answered := map[string]any{}
 		if len(has) > 0 {
 			for _, f := range fields[record.entity.Type] {
+				// What cannot be answered comes with what is answered in its place.
 				value, err := f.value(has[f.ID])
 				if err != nil {
-					// Only a list can fail, and a filter takes it as empty too.
 					s.leftOut(f.ID, err)
-					value = []choice{}
 				}
 				answered[f.Code] = value
 			}
@@ -69,6 +76,12 @@ func (s *Store) addCustomFields(ctx context.Context, workspaceID string, fields 
 func (f field) value(stored sqlc.RecordValuesRow) (any, error) {
 	column := fieldKinds[f.Type].column
 	switch {
+	case f.Encrypted:
+		// What is kept is ciphertext, which is for nobody to read.
+		if stored.CustomFieldID == "" {
+			return nil, nil
+		}
+		return nil, errEncrypted
 	case column == jsonColumn:
 		return f.list(stored.JsonValue)
 	case column == stringColumn && stored.StringValue.Valid:
@@ -82,6 +95,10 @@ func (f field) value(stored sqlc.RecordValuesRow) (any, error) {
 	case column == integerColumn && stored.IntegerValue.Valid:
 		return stored.IntegerValue.Int64, nil
 	case column == floatColumn && stored.FloatValue.Valid:
+		// JSON writes neither NaN nor an infinity.
+		if math.IsNaN(stored.FloatValue.Float64) || math.IsInf(stored.FloatValue.Float64, 0) {
+			return nil, errNotFinite
+		}
 		return stored.FloatValue.Float64, nil
 	case column == dateColumn && stored.DateValue.Valid:
 		return moment(stored.DateValue.Time), nil
@@ -95,12 +112,13 @@ func (f field) value(stored sqlc.RecordValuesRow) (any, error) {
 // itself, a hard blank the other way round. The recording shows `&amp;` left as it is.
 var answeredHTML = strings.NewReplacer("&#039;", "'", "\u00a0", "&nbsp;")
 
-// list reads a field of several values; none is an empty list.
+// list reads a field of several values; none is an empty list, and so is one that cannot be read, as
+// a filter takes it.
 func (f field) list(raw []byte) ([]choice, error) {
 	var values []string
 	if len(raw) > 0 {
 		if err := json.Unmarshal(raw, &values); err != nil {
-			return nil, err
+			return []choice{}, err
 		}
 	}
 	choices := make([]choice, len(values))

@@ -7,7 +7,10 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"log/slog"
+	"maps"
+	"slices"
 
+	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -26,9 +29,13 @@ type handler func(ctx context.Context, caller crm.Caller, args arguments) (any, 
 func addReadTool(server *mcp.Server, tool *mcp.Tool, answer handler) {
 	closed := false
 	tool.Annotations = &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true, DestructiveHint: &closed, OpenWorldHint: &closed}
+	declared := slices.Sorted(maps.Keys(tool.InputSchema.(*jsonschema.Schema).Properties))
 	server.AddTool(tool, func(ctx context.Context, request *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		caller, _ := ctx.Value(callerKey{}).(crm.Caller)
 		args, err := readArguments(request.Params.Arguments)
+		if err == nil {
+			err = args.declaredOnly(declared)
+		}
 		if err != nil {
 			return refused(ctx, tool.Name, err), nil
 		}

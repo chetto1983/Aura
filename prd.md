@@ -6223,8 +6223,9 @@ No installation runs it yet: compose, the updater and the image `aura-crm` are s
   Aura's keys that cannot be fetched are a 503, never a 401.
 - **It refuses to start** on tables that are not those it knows, and names the column; an empty database gets the workspace, fields and stages a new
   installation of Relaticle gets, in Italian.
-- **Search is the one slow call at size:** 1.2 to 2.3 s with 50,000 people and 20,000 notes, where every other stays under 50 ms. Trigram indexes did not
-  bring it under 300 ms and made writing notes about ten times slower, so there are none.
+- **Search is the one slow call at size:** 1.2 to 2.3 s with 50,000 people and 20,000 notes, where every other stays under 50 ms in the best run
+  (up to 178 ms, and search up to 3.9 s, over four runs on a machine others were using). Trigram indexes did not bring it under 300 ms and made
+  writing notes about ten times slower, so there are none.
 - **Not proved:** writing, settings and files, which are the next plans; the service under a team's use for days.
 
 ## 14. Skills and sharing

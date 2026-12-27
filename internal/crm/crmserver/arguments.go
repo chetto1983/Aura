@@ -18,13 +18,25 @@ func inputError(format string, values ...any) error {
 	return &crm.InputError{Text: fmt.Sprintf(format, values...)}
 }
 
-// only refuses an argument a list does not know: an ignored condition answers every record, and the
-// agent believes it.
-func (a arguments) only(accepted ...string) error {
-	for _, name := range slices.Sorted(maps.Keys(a)) {
-		if !slices.Contains(accepted, name) {
-			return inputError("%s non è accettato qui. Inserisci le condizioni dentro filter. Accettati: %s.",
-				name, strings.Join(accepted, ", "))
+// declaredOnly refuses an argument the tool does not declare: an ignored condition answers every
+// record, and the agent believes it.
+func (a arguments) declaredOnly(declared []string) error {
+	where := "qui"
+	if slices.Contains(declared, "filter") {
+		where = "qui. Inserisci le condizioni dentro filter"
+	}
+	return only(a, where, declared)
+}
+
+// only refuses a name that is not among the accepted ones.
+func only(values map[string]any, where string, accepted []string) error {
+	for _, name := range slices.Sorted(maps.Keys(values)) {
+		switch {
+		case slices.Contains(accepted, name):
+		case len(accepted) == 0:
+			return inputError("%s non è accettato %s: questo strumento non accetta argomenti.", name, where)
+		default:
+			return inputError("%s non è accettato %s. Accettati: %s.", name, where, strings.Join(accepted, ", "))
 		}
 	}
 	return nil
@@ -110,6 +122,9 @@ func (a arguments) sort() (crm.Sort, error) {
 	if !ok {
 		return crm.Sort{}, inputError("Il campo sort deve essere un oggetto con field e direction.")
 	}
+	if err := only(asked, "in sort", []string{"direction", "field"}); err != nil {
+		return crm.Sort{}, err
+	}
 	field, ok := asked["field"].(string)
 	if !ok || field == "" {
 		return crm.Sort{}, inputError("In sort manca field, il nome del campo per cui ordinare.")
@@ -125,9 +140,6 @@ func (a arguments) sort() (crm.Sort, error) {
 
 // listQuery reads the arguments of a list tool.
 func (a arguments) listQuery() (query crm.ListQuery, err error) {
-	if err = a.only("filter", "sort", "include", "per_page", "page"); err != nil {
-		return query, err
-	}
 	if query.Filter, err = a.filter(); err != nil {
 		return query, err
 	}

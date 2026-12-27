@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"maps"
 	"strings"
+
+	"github.com/chetto1983/aura/internal/crm/crmdb"
 )
 
 // Record is one record as it is answered.
@@ -94,7 +96,7 @@ func (s *Store) answer(ctx context.Context, c Caller, e *Entity, fields customFi
 
 // url is where the record is read on a screen.
 func (s *Store) url(e *Entity, id string) string {
-	base := s.options.BaseURL + "/app/" + workspaceSlug + "/" + e.Table
+	base := s.options.BaseURL + "/app/" + crmdb.WorkspaceSlug + "/" + e.Table
 	switch e.Table {
 	case "tasks":
 		return base + "?task=" + id

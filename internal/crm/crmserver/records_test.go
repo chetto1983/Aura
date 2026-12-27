@@ -113,6 +113,7 @@ func TestRecordToolsRefuseInItalian(t *testing.T) {
 		`{"sort":"-name"}`:                           "oggetto con field e direction",
 		`{"sort":{"direction":"asc"}}`:               "manca field",
 		`{"sort":{"field":"name","direction":"up"}}`: "asc o desc",
+		`{"sort":{"field":"name","order":"desc"}}`:   "order non è accettato in sort. Accettati: direction, field.",
 		`{"filter":"name"}`:                          "oggetto di condizioni",
 		`{"filter":{"nome":{"$eq":"x"}}}`:            "filter.nome: non è un campo",
 		`{"filter":[{"name":{"$eq":"x"}}]}`:          "oggetto di condizioni",
@@ -137,6 +138,11 @@ func TestRecordToolsRefuseInItalian(t *testing.T) {
 		{"get-people-tool", `{}`}:                                              "Il campo id è obbligatorio.",
 		{"get-people-tool", `{"id":"01zzzzzzzzzzzzzzzzzzzzzzzz","include":1}`}: "elenco di nomi",
 		{"get-crm-schema-tool", `{"entity_type":"companies"}`}:                 "Tipo di record sconosciuto",
+		// An empty value is not one left out: it would answer more than was asked.
+		{"list-activity-tool", `{"record_type":"company","record_id":""}`}:      "Il campo record_id è vuoto",
+		{"list-activity-tool", `{"record_type":""}`}:                            "Il campo record_type è vuoto",
+		{"aggregate-opportunities-tool", `{"group_by":"stage","date_from":""}`}: "Il campo date_from è vuoto",
+		{"aggregate-opportunities-tool", `{"group_by":"stage","date_to":""}`}:   "Il campo date_to è vuoto",
 	} {
 		if refused, said := s.call(t, person, call[0], call[1]); !refused || !strings.Contains(said, want) {
 			t.Errorf("%v: refused %t, %q, want %q in it", call, refused, said, want)

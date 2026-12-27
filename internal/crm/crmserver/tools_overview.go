@@ -100,10 +100,14 @@ func addActivityTool(server *mcp.Server, store *crm.Store) {
 	})
 }
 
-// optionalText reads a string that may be left out, which is then empty.
+// optionalText reads a string that may be left out, which is then empty. One sent empty is refused:
+// read as left out it would answer more than was asked.
 func (a arguments) optionalText(name string) (string, error) {
-	if a[name] == nil || a[name] == "" {
+	switch a[name] {
+	case nil:
 		return "", nil
+	case "":
+		return "", inputError("Il campo %s è vuoto: scrivilo, oppure non mandarlo.", name)
 	}
 	return a.text(name)
 }

@@ -14,12 +14,14 @@ import (
 	"github.com/chetto1983/aura/internal/crm/crmdb/sqlc"
 )
 
+// WorkspaceSlug names the one workspace every person of Aura joins.
+const WorkspaceSlug = "aura"
+
 // The owner of the team workspace is an account nobody signs in to.
 const (
 	ownerName     = "Aura"
 	ownerEmail    = "owner@aura-crm.invalid"
 	workspaceName = "Aura"
-	workspaceSlug = "aura"
 )
 
 // seedField is one field of an installation just born. Its choices are in the order people see them.
@@ -85,7 +87,7 @@ func Seed(ctx context.Context, pool *pgxpool.Pool, now time.Time) error {
 }
 
 func seed(ctx context.Context, queries *sqlc.Queries, at pgtype.Timestamp) error {
-	owner, workspace := newID(), newID()
+	owner, workspace := NewID(), NewID()
 	if err := queries.InsertUser(ctx, sqlc.InsertUserParams{
 		ID: owner, Name: ownerName, Email: ownerEmail,
 		CurrentWorkspaceID: pgtype.Text{String: workspace, Valid: true}, Now: at,
@@ -93,7 +95,7 @@ func seed(ctx context.Context, queries *sqlc.Queries, at pgtype.Timestamp) error
 		return err
 	}
 	if err := queries.SeedWorkspace(ctx, sqlc.SeedWorkspaceParams{
-		ID: workspace, UserID: owner, Name: workspaceName, Slug: workspaceSlug, Now: at,
+		ID: workspace, UserID: owner, Name: workspaceName, Slug: WorkspaceSlug, Now: at,
 	}); err != nil {
 		return err
 	}
@@ -101,7 +103,7 @@ func seed(ctx context.Context, queries *sqlc.Queries, at pgtype.Timestamp) error
 	places := map[string]int64{}
 	for _, f := range seedFields {
 		places[f.entity]++
-		id := newID()
+		id := NewID()
 		if err := queries.SeedField(ctx, sqlc.SeedFieldParams{
 			ID: id, TenantID: tenant, Code: f.code, Name: f.name, Type: f.kind, EntityType: f.entity,
 			SortOrder: pgtype.Int8{Int64: places[f.entity], Valid: true}, SystemDefined: f.system,
@@ -111,7 +113,7 @@ func seed(ctx context.Context, queries *sqlc.Queries, at pgtype.Timestamp) error
 		}
 		for i, choice := range f.choices {
 			if err := queries.SeedOption(ctx, sqlc.SeedOptionParams{
-				ID: newID(), TenantID: tenant, CustomFieldID: id,
+				ID: NewID(), TenantID: tenant, CustomFieldID: id,
 				Name:      pgtype.Text{String: choice.name, Valid: true},
 				SortOrder: pgtype.Int8{Int64: int64(i), Valid: true},
 				Settings:  []byte(`{"color":"` + choice.color + `"}`), Now: at,
@@ -134,7 +136,7 @@ func (f seedField) settings() []byte {
 		`"unique_per_entity_type":%t,"additional":[]}`, len(f.choices) > 0, f.many, most, f.many)
 }
 
-// newID is an id as Relaticle writes them. Ids made one after the other sort in that order.
-func newID() string {
+// NewID is an id as Relaticle writes them. Ids made one after the other sort in that order.
+func NewID() string {
 	return strings.ToLower(oklog.Make().String())
 }

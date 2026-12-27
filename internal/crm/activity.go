@@ -86,13 +86,17 @@ func (s *Store) Activity(ctx context.Context, c Caller, q ActivityQuery) (Activi
 	if err != nil {
 		return ActivityPage{}, err
 	}
+	encrypted, err := s.encrypted(ctx, c.WorkspaceID)
+	if err != nil {
+		return ActivityPage{}, err
+	}
 	sql, args := s.historySQL(c.WorkspaceID, q, days, page)
 	read, err := s.query(ctx, sql, args)
 	if err != nil {
 		return ActivityPage{}, fmt.Errorf("read the history: %w", err)
 	}
 	total := takeTotal(read)
-	answered := ActivityPage{Items: s.saves(read, zone), Total: total, Page: page, HasMore: page*activityPerPage < total}
+	answered := ActivityPage{Items: s.saves(read, zone, encrypted), Total: total, Page: page, HasMore: page*activityPerPage < total}
 	if days > 0 {
 		answered.Days = &days
 	}
@@ -184,7 +188,7 @@ func (s *Store) historySQL(workspaceID string, q ActivityQuery, days, page int) 
 }
 
 // saves folds the rows of a page, the last written of each save first, into saves.
-func (s *Store) saves(read []map[string]any, zone *time.Location) []Save {
+func (s *Store) saves(read []map[string]any, zone *time.Location, encrypted map[[2]string]string) []Save {
 	saves := []Save{}
 	var rows []map[string]any
 	for i, row := range read {
@@ -193,7 +197,7 @@ func (s *Store) saves(read []map[string]any, zone *time.Location) []Save {
 		}
 		rows = append(rows, row)
 		if i+1 == len(read) || read[i+1]["newest"] != row["newest"] {
-			saves = append(saves, s.save(rows, zone))
+			saves = append(saves, s.save(rows, zone, encrypted))
 			rows = nil
 		}
 	}
@@ -201,7 +205,7 @@ func (s *Store) saves(read []map[string]any, zone *time.Location) []Save {
 }
 
 // save reads who and when from the last row written, and the changes from all of them.
-func (s *Store) save(rows []map[string]any, zone *time.Location) Save {
+func (s *Store) save(rows []map[string]any, zone *time.Location, encrypted map[[2]string]string) Save {
 	last := rows[0]
 	morph, _ := last["subject_type"].(string)
 	e, _ := EntityOf(morph)
@@ -232,6 +236,12 @@ func (s *Store) save(rows []map[string]any, zone *time.Location) Save {
 			save.Aura = said.Aura
 		}
 		for _, change := range said.Changes {
+			// That it changed is history; what it held is ciphertext.
+			if field, hidden := encrypted[[2]string{morph, change.Code}]; hidden {
+				s.leftOut(field, errEncrypted)
+				fields = append(fields, Change{Field: change.Label})
+				continue
+			}
 			fields = append(fields, change.read())
 		}
 		save.Changes = append(save.Changes, s.columnChanges(id, row["attribute_changes"])...)
