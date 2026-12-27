@@ -97,6 +97,13 @@ const CONNECTOR_TOOLS = {
   ],
 };
 
+/** The three answers, each with a tool that has it. */
+const ANSWERS = [
+  ['Aura asks you first', 'Delete repository and everything in it'],
+  ['Aura does it alone', 'Read a file'],
+  ['Forbidden by you', 'Merge a pull request'],
+] as const;
+
 const SCHED_TASKS = {
   tasks: [
     {
@@ -231,7 +238,7 @@ async function dragHandleBy(page: Page, handle: Locator, deltaX: number) {
 const connector = (page: Page, name: string | RegExp) =>
   region(page, 'Connectors').getByRole('button', { name });
 
-const aloneRow = (page: Page) => page.locator('summary', { hasText: 'Aura does it alone' });
+const answerRow = (page: Page, name: string) => page.locator('summary', { hasText: name });
 const technicalDetails = (page: Page) => page.locator('summary', { hasText: 'Technical details' });
 
 test.describe('Phase 28 — Governance boards (desktop + mobile)', () => {
@@ -406,12 +413,12 @@ test.describe('a connector’s page on a narrow screen', () => {
   test('its rows and controls meet the touch floor, and Back returns', async ({ page }) => {
     await openGovernance(page);
     await connector(page, 'github').click();
-    await expect(
-      region(page, 'Aura asks you first').getByText('Delete repository and everything in it'),
-    ).toBeVisible();
-    await expect(region(page, 'Forbidden by you').getByText('Merge a pull request')).toBeVisible();
-    await expect(page.getByText('Read a file')).toBeHidden();
-    expect((await aloneRow(page).boundingBox())?.height).toBeGreaterThanOrEqual(56);
+    for (const [answer, tool] of ANSWERS) {
+      await expect(page.getByText(tool)).toBeHidden();
+      expect((await answerRow(page, answer).boundingBox())?.height).toBeGreaterThanOrEqual(56);
+      await answerRow(page, answer).click();
+      await expect(page.getByText(tool)).toBeVisible();
+    }
     await technicalDetails(page).click();
     await expect(page.getByText('GITHUB_TOKEN')).toBeVisible();
     for (const control of [
@@ -506,8 +513,10 @@ for (const width of [320, 360, 1280]) {
       for (const name of ['github', /^averyvery/]) {
         await toolsRow(page, 'Connectors').click();
         await connector(page, name).click();
-        await aloneRow(page).click();
-        await expect(page.getByText('Read a file')).toBeVisible();
+        for (const [answer, tool] of ANSWERS) {
+          await answerRow(page, answer).click();
+          await expect(page.getByText(tool)).toBeVisible();
+        }
         await technicalDetails(page).click();
         await page.getByRole('button', { name: 'Edit environment' }).click();
         await expect(page.getByRole('button', { name: 'Save changes' })).toBeVisible();

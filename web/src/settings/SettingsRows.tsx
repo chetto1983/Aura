@@ -37,7 +37,11 @@ export function SettingsCard({ title, hint, cardRef, children }: SettingsCardPro
       ref={cardRef}
       tabIndex={cardRef === undefined ? undefined : -1}
       aria-labelledby={title === undefined ? undefined : titleId}
-      className="flex flex-col gap-2 outline-none"
+      className={cn(
+        'flex flex-col gap-2',
+        cardRef !== undefined &&
+          'rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring',
+      )}
     >
       {title === undefined ? null : (
         <h2 id={titleId} className="px-3 text-[0.9rem] font-medium text-text-faint">

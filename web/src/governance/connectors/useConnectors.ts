@@ -36,15 +36,27 @@ export function useConnectorProbe(name: string, own = false) {
 }
 
 /** What Aura does with a connector's tools. Under the look's key: what changes the one (the switch,
- * an account linked, a key) can change the other, and is already told there. */
-export function useConnectorTools(name: string) {
-  return useQuery({
+ * an account linked, a key) can change the other, and is already told there.
+ *
+ * `answeredAt` is when the last look found the connector working. Its tools can be mounted after
+ * the list was read (they are, after a consent), so an empty list is read once more for that look. */
+export function useConnectorTools(name: string, answeredAt: number | undefined) {
+  const query = useQuery({
     queryKey: ['governance', 'mcp', 'probe', name, 'tools'],
     queryFn: () => fetchConnectorTools(name),
     retry: false,
     refetchOnMount: 'always',
     ...AGAIN,
   });
+  const { data, isFetching, refetch } = query;
+  const empty = data?.length === 0 && !isFetching;
+  const readFor = useRef<number>(undefined);
+  useEffect(() => {
+    if (!empty || answeredAt === undefined || readFor.current === answeredAt) return;
+    readFor.current = answeredAt;
+    void refetch();
+  }, [empty, answeredAt, refetch]);
+  return query;
 }
 
 /** What is known of the person's account on a connector. */

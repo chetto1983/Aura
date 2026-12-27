@@ -118,8 +118,8 @@ func onlyTrue(args map[string]json.RawMessage, name string) bool {
 	return found
 }
 
-// messageNeed is Review's reading off the strict profiles, where Decide lets every call through: a
-// message that leaves is shown to the person first there too, and nothing else is.
+// messageNeed is what Review and Standing read off the strict profiles, where Decide lets every call
+// through: a message that leaves is shown to the person first there too, and nothing else is.
 func messageNeed(ctx context.Context, spec tools.Spec, raw json.RawMessage, key ReservationKey, consented bool) need {
 	if consented || !personPresent(ctx) || MessageFields(spec, raw) == nil {
 		return need{}

@@ -85,7 +85,7 @@ export const governanceEn = {
       },
       tools: {
         asks: 'Aura asks you first',
-        asksNothing: 'Nothing.',
+        asksNothing: 'Nothing',
         alone: 'Aura does it alone',
         forbidden: 'Forbidden by you',
         none: 'The list comes when the connector starts.',
@@ -289,7 +289,7 @@ export const governanceIt = {
       },
       tools: {
         asks: 'Aura ti chiede prima',
-        asksNothing: 'Niente.',
+        asksNothing: 'Niente',
         alone: 'Aura lo fa da sola',
         forbidden: 'Vietato da te',
         none: 'L’elenco arriva quando il connettore si avvia.',

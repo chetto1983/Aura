@@ -15,7 +15,7 @@ import { Item, ItemContent, ItemMedia } from '@/components/ui/item';
 import { cn } from '@/lib/utils';
 
 // The page of one connector: what it is and how it stands, whether Aura can use it, the person's
-// account where it has one, what Aura does alone and asks first, and the technical details, closed.
+// account where it has one, what Aura asks first and does alone, and the technical details, closed.
 
 interface ConnectorPageProps {
   readonly name: string;
@@ -120,6 +120,7 @@ function Connector({
   // lose its part of the page.
   const wanted = probe.data?.state === 'sign_in';
   const refused = !checking && wanted;
+  const working = probe.data?.state === 'ready' || probe.data?.state === 'connected';
   const whatsapp = isWhatsAppServer(server);
   const keyRefused = refused && !whatsapp && account.data?.supported === false;
 
@@ -173,7 +174,10 @@ function Connector({
         </SettingsCard>
       ) : null}
 
-      <ConnectorTools server={server.name} />
+      <ConnectorTools
+        server={server.name}
+        answeredAt={!checking && working ? probe.dataUpdatedAt : undefined}
+      />
 
       <ConnectorDetails
         server={server}

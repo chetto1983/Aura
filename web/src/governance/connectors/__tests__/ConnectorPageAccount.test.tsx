@@ -220,6 +220,7 @@ describe('“Connect an account”, in the details', () => {
       await openPage('linear');
       const part = await press();
       expect(part).toHaveFocus();
+      expect(part.className).toContain('focus-visible:ring-2');
       expect(seen.mock.contexts).toEqual([part]);
       const link = await within(part).findByDisplayValue(pending.authorizationUrl);
       link.focus();
