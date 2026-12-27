@@ -6,8 +6,8 @@ const rows = (isAdmin: boolean, authula: boolean) =>
   visiblePages(isAdmin, authula).filter((page) => page.group !== undefined);
 
 describe('the registry of the settings', () => {
-  it('has thirteen rows for an admin and seven for a member, one fewer without Authula', () => {
-    expect(rows(true, true)).toHaveLength(13);
+  it('has fourteen rows for an admin and seven for a member, one fewer without Authula', () => {
+    expect(rows(true, true)).toHaveLength(14);
     expect(rows(false, true).map((page) => page.id)).toEqual([
       'notifications',
       'appearance',
@@ -17,7 +17,7 @@ describe('the registry of the settings', () => {
       'sharing',
       'security',
     ]);
-    expect(rows(true, false)).toHaveLength(12);
+    expect(rows(true, false)).toHaveLength(13);
     expect(rows(false, false)).toHaveLength(6);
   });
 

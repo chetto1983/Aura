@@ -59,6 +59,7 @@ const ADMINISTRATION = [
   'Telegram',
   'Remote access',
   'Services',
+  'Modules',
 ];
 
 // The first render of the file, on a busy worker pool, outlasts waitFor's default 1 s.
@@ -77,7 +78,7 @@ describe('SettingsList', { timeout: 15_000 }, () => {
     await i18n.changeLanguage('en');
   });
 
-  it('gives an admin thirteen rows in two groups, and says the state of the ones it knows', async () => {
+  it('gives an admin fourteen rows in two groups, and says the state of the ones it knows', async () => {
     draw(ADMIN, ANSWERS);
     await waitFor(() => {
       expect(labels()).toEqual([...PERSONAL, 'Security', ...ADMINISTRATION]);

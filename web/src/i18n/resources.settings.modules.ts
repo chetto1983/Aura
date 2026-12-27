@@ -1,0 +1,86 @@
+// The Modules page: what this installation may use, and its licence.
+
+export const modulesPageEn = {
+  modulesPage: {
+    names: { crm: 'CRM' },
+    about: { crm: 'Companies, people, deals and tasks the team shares.' },
+    keepsData: 'Turning a module off hides it from everyone and deletes nothing.',
+    reason: {
+      licensed: 'Included in the licence.',
+      licensedUntil: 'Included in the licence until {{date}}.',
+      grace: 'The licence has expired. It stays on until {{date}}.',
+      trial: 'On trial until {{date}}.',
+      none: 'The trial is over: it needs a licence.',
+      invalid: 'The stored licence is not valid: it needs a new one.',
+      other_installation: 'The licence is for another installation.',
+      not_included: 'The licence does not include it.',
+      expired: 'The licence has expired.',
+    },
+    starting: 'Starting: it takes a minute or two.',
+    stopping: 'Turning off.',
+    missing: 'It is on, but it is not installed on this computer.',
+    start_failed: "It is on, but it didn't start: restart Aura to try again.",
+    switchError: "Couldn't change it. Try again.",
+    readError: "Couldn't read the modules. Try again in a moment.",
+    licence: 'Licence',
+    customer: 'Made for',
+    code: "This installation's code",
+    copy: 'Copy',
+    paste: 'Paste the licence, or choose its file',
+    replace: 'Paste a new licence, or choose its file',
+    use: 'Use this licence',
+    choose: 'Choose the file',
+    saved: 'The licence is in place.',
+    refusal: {
+      licence_malformed:
+        'This is not a whole licence. Copy it again, from the first line to the last.',
+      licence_signature: 'This licence is not valid: it was changed, or Aura did not issue it.',
+      licence_other_installation: 'This licence is for another installation. Check the code above.',
+      licence_expired: 'This licence has already expired.',
+      other: "Couldn't save the licence. Try again.",
+    },
+  },
+} as const;
+
+export const modulesPageIt = {
+  modulesPage: {
+    names: { crm: 'CRM' },
+    about: { crm: 'Aziende, persone, trattative e attività del team.' },
+    keepsData: 'Spegnere un modulo lo toglie a tutti e non cancella niente.',
+    reason: {
+      licensed: 'Compreso nella licenza.',
+      licensedUntil: 'Compreso nella licenza fino al {{date}}.',
+      grace: 'La licenza è scaduta. Resta acceso fino al {{date}}.',
+      trial: 'In prova fino al {{date}}.',
+      none: 'La prova è finita: serve una licenza.',
+      invalid: 'La licenza salvata non è valida: ne serve una nuova.',
+      other_installation: "La licenza è di un'altra installazione.",
+      not_included: 'La licenza non lo comprende.',
+      expired: 'La licenza è scaduta.',
+    },
+    starting: 'Si sta accendendo: ci vuole un minuto o due.',
+    stopping: 'Si sta spegnendo.',
+    missing: 'È acceso, ma non è installato su questo computer.',
+    start_failed: 'È acceso, ma non è partito: riavvia Aura per riprovare.',
+    switchError: 'Non sono riuscita a cambiarlo. Riprova.',
+    readError: 'Non riesco a leggere i moduli. Riprova tra poco.',
+    licence: 'Licenza',
+    customer: 'Intestata a',
+    code: 'Codice di questa installazione',
+    copy: 'Copia',
+    paste: 'Incolla la licenza o scegli il file',
+    replace: 'Incolla una nuova licenza o scegli il file',
+    use: 'Usa questa licenza',
+    choose: 'Scegli il file',
+    saved: 'La licenza è attiva.',
+    refusal: {
+      licence_malformed:
+        "Questa licenza non è intera. Copiala di nuovo, dalla prima all'ultima riga.",
+      licence_signature: "Questa licenza non è valida: è stata modificata o non l'ha emessa Aura.",
+      licence_other_installation:
+        "Questa licenza è di un'altra installazione. Controlla il codice qui sopra.",
+      licence_expired: 'Questa licenza è già scaduta.',
+      other: 'Non sono riuscita a salvare la licenza. Riprova.',
+    },
+  },
+} as const;

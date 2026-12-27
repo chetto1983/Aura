@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useCapabilities } from '../admin/useAdmin';
 import { AreaWorkspace } from '../shell/area/AreaWorkspace';
 import { ModelsPage } from './admin/ModelsPage';
+import { ModulesPage } from './admin/ModulesPage';
 import { ServicesPage } from './admin/ServicesPage';
 import { SpendingPage } from './admin/SpendingPage';
 import { AppearancePage } from './AppearancePage';
@@ -30,7 +31,12 @@ interface SettingsWorkspaceProps {
 }
 
 /** Administration pages already in rows; the others keep the width of their panels. */
-const DRAWN_IN_ROWS: ReadonlySet<SettingsPageId> = new Set(['model', 'budget', 'backends']);
+const DRAWN_IN_ROWS: ReadonlySet<SettingsPageId> = new Set([
+  'model',
+  'budget',
+  'backends',
+  'modules',
+]);
 
 /** Pages that still mount a panel headed with the page's own name: their title is for a screen
  * reader and the focus, until the panel is redrawn without its heading. */
@@ -124,6 +130,8 @@ function SettingsPageBody({
       return <RemoteAccessPanel />;
     case 'backends':
       return <ServicesPage />;
+    case 'modules':
+      return <ModulesPage />;
   }
 }
 

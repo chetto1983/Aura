@@ -1,6 +1,7 @@
 import {
   Bell,
   BellRing,
+  Blocks,
   CalendarClock,
   Cloud,
   Cpu,
@@ -35,6 +36,7 @@ export type SettingsPageId =
   | 'channels'
   | 'remote-access'
   | 'backends'
+  | 'modules'
   | 'mail-alerts'
   | 'reminders';
 
@@ -79,6 +81,7 @@ export const SETTINGS_PAGES: readonly SettingsPageDef[] = [
   admin('channels', Send),
   admin('remote-access', Cloud),
   admin('backends', Server),
+  admin('modules', Blocks),
   under('notifications', 'mail-alerts', BellRing),
   under('notifications', 'reminders', CalendarClock),
 ];

@@ -4,6 +4,7 @@ import { modelsPageEn, modelsPageIt } from './resources.settings.models';
 import { pushEn, pushIt } from './resources.settings.push';
 import { quietHoursEn, quietHoursIt } from './resources.settings.quietHours';
 import { securityEn, securityIt } from './resources.settings.security';
+import { modulesPageEn, modulesPageIt } from './resources.settings.modules';
 import { servicesPageEn, servicesPageIt } from './resources.settings.services';
 import { spendingEn, spendingIt } from './resources.settings.spending';
 import { claudeEn, claudeIt, providerEn, providerIt } from './resources.settings.providers';
@@ -14,6 +15,7 @@ export const settingsEn = {
     ...spendingEn,
     ...modelsPageEn,
     ...servicesPageEn,
+    ...modulesPageEn,
     loading: 'Loading runtime settings...',
     error: "Couldn't load runtime settings. Check the server and try again.",
     restartRequired:
@@ -250,6 +252,7 @@ export const settingsIt = {
     ...spendingIt,
     ...modelsPageIt,
     ...servicesPageIt,
+    ...modulesPageIt,
     loading: 'Caricamento impostazioni runtime...',
     error: 'Impossibile caricare le impostazioni runtime. Controlla il server e riprova.',
     restartRequired:

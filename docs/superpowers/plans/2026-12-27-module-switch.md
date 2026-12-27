@@ -103,8 +103,8 @@
 
 **Consumes:** the routes of Tasks 1 and 2.
 
-- [ ] **Step 1: failing tests** for `ModulesPage`: one row per module with its switch and reason; the switch reads `starting` until the module runs; a module that is not allowed has its switch disabled with the reason beside it; a refused licence says why and keeps the text; the installation's code copies.
-- [ ] **Step 2: implement** the page as an admin page after `backends`, icon `Blocks`, Italian and English.
+- [x] **Step 1: failing tests** for `ModulesPage`: one row per module with its switch and reason; the switch reads `starting` until the module runs; a module that is not allowed has its switch disabled with the reason beside it; a refused licence says why and keeps the text; the installation's code copies.
+- [x] **Step 2: implement** the page as an admin page after `backends`, icon `Blocks`, Italian and English.
 - [ ] **Step 3: gates:** vitest on the touched files, `npm run typecheck`, `npm run lint`, `npm run deadcode`, then rebuild `internal/webui/dist`.
 - [ ] **Step 4: commit, deploy, E2E** in the operator's Chrome at desktop and phone width: off, on, paste a licence. Pictures in the verification file.
 - [ ] **Step 5: review** (`sonnet`), the final review of the whole plan (`opus`), the PRD amendment that records what was measured, the roadmap, then the push and its CI.
