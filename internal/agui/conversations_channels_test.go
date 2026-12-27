@@ -23,6 +23,13 @@ func TestMarkChannels(t *testing.T) {
 			[]string{"", "telegram:Dana", "", ""}},
 		{"two accounts", &fakeTelegramLinks{accounts: []TelegramAccount{dana, lee}},
 			[]string{"", "telegram:Dana", "telegram:@lee_k", ""}},
+		{"two accounts with one first name", &fakeTelegramLinks{accounts: []TelegramAccount{
+			{FirstName: "Dana", Username: "dana_work", ThreadID: "thread-dana"},
+			{FirstName: "Dana", ThreadID: "thread-lee"},
+		}}, []string{"", "telegram:@dana_work", "telegram:2", ""}},
+		{"two accounts with no name", &fakeTelegramLinks{accounts: []TelegramAccount{
+			{ThreadID: "thread-dana"}, {ThreadID: "thread-lee"},
+		}}, []string{"", "telegram:1", "telegram:2", ""}},
 		{"unlinked", &fakeTelegramLinks{}, []string{"", "", "", ""}},
 		{"the links do not read", &fakeTelegramLinks{accounts: []TelegramAccount{dana}, listErr: errors.New("down")},
 			[]string{"", "", "", ""}},

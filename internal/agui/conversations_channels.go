@@ -3,6 +3,7 @@ package agui
 import (
 	"context"
 	"log/slog"
+	"strconv"
 )
 
 const channelTelegram = "telegram"
@@ -19,17 +20,31 @@ func (s *Server) markChannels(ctx context.Context, owner string, dtos []conversa
 		slog.WarnContext(ctx, "agui: conversation list without its channels", "err", err)
 		return
 	}
-	names := make(map[string]string, len(accounts))
-	for _, account := range accounts {
-		name := account.FirstName
-		if name == "" && account.Username != "" {
-			name = "@" + account.Username
-		}
-		names[account.ThreadID] = name
-	}
+	names := accountNames(accounts)
 	for i := range dtos {
 		if name, ok := names[dtos[i].ID]; ok {
 			dtos[i].Channel, dtos[i].ChannelAccount = channelTelegram, name
 		}
 	}
+}
+
+// accountNames calls each account's thread by its first name or @username, whichever tells it
+// from the others, else by its place among them.
+func accountNames(accounts []TelegramAccount) map[string]string {
+	firstNames := make(map[string]int, len(accounts))
+	for _, account := range accounts {
+		firstNames[account.FirstName]++
+	}
+	names := make(map[string]string, len(accounts))
+	for i, account := range accounts {
+		switch {
+		case account.FirstName != "" && firstNames[account.FirstName] == 1:
+			names[account.ThreadID] = account.FirstName
+		case account.Username != "":
+			names[account.ThreadID] = "@" + account.Username
+		default:
+			names[account.ThreadID] = strconv.Itoa(i + 1)
+		}
+	}
+	return names
 }

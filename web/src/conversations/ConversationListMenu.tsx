@@ -57,7 +57,7 @@ export function ConversationListMenu({
         </DropdownMenuCheckboxItem>
         <DropdownMenuItem
           inset
-          disabled={selection.selecting || list.conversations.length === 0}
+          disabled={selection.selecting || list.selectable.length === 0}
           onSelect={selection.start}
           className="min-h-[2.875rem]"
         >

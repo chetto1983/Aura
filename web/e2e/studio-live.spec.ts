@@ -196,7 +196,7 @@ async function shownEstimateUsd(page: Page): Promise<number> {
 async function openStudio(page: Page, imageModelId: string): Promise<void> {
   await page.addInitScript(
     ({ image, video }) => {
-      window.localStorage.setItem('aura.shell.surface', 'studio');
+      window.sessionStorage.setItem('aura.shell.surface', 'studio');
       window.localStorage.setItem('aura.studio.model.image', image);
       window.localStorage.setItem('aura.studio.model.video', video);
       // The history panel is what step 4 reads back; an operator's stored "closed" must not

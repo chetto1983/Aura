@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18n from '../../i18n/i18n';
 import { ConversationSidebar } from '../ConversationSidebar';
@@ -25,12 +25,12 @@ function conv(ID: string, Title: string, Kind: 'chat' | 'main' = 'chat'): Conver
 const MAIN = conv('c-main', 'Aura', 'main');
 const ROWS = [conv('c-recent', 'Latest run'), conv('c-older', 'Older run')];
 
-function mount(rows: readonly Conversation[] = [MAIN, ...ROWS]) {
+function mount(rows: readonly Conversation[] = [MAIN, ...ROWS], hit = 'c-main') {
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL) => {
       const url = input instanceof Request ? input.url : String(input);
-      const hits = [{ ConversationID: 'c-main', Seq: 3, Content: 'a meteo note', Similarity: 1 }];
+      const hits = [{ ConversationID: hit, Seq: 3, Content: 'a meteo note', Similarity: 1 }];
       return Promise.resolve(
         new Response(JSON.stringify(url.includes('/search') ? hits : rows), { status: 200 }),
       );
@@ -91,6 +91,8 @@ describe('ConversationSidebar — the layout', () => {
     await screen.findByRole('button', { name: 'Main chat' });
     expect(screen.getAllByRole('button', { name: 'Conversation actions' })).toHaveLength(2);
     openMenu();
+    // Without a colour a border is drawn in the text's: white on the dark theme.
+    expect(screen.getByRole('menu').className).toContain('border-border');
     expect(screen.getByRole('menuitemcheckbox', { name: 'Show archived' })).toBeTruthy();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Select conversations' }));
     expect(screen.getAllByRole('checkbox', { name: /run/ })).toHaveLength(2);
@@ -198,6 +200,61 @@ describe('ConversationSidebar — the layout', () => {
       expect(document.getElementById(described)?.textContent).toBe(full);
     }
     expect(screen.getAllByText('1h')).toHaveLength(2);
+  });
+
+  const openActions = (row: string) => {
+    const item = screen.getByRole('button', { name: row }).closest('li');
+    if (item === null) throw new Error(`no row ${row}`);
+    fireEvent.click(within(item).getByRole('button', { name: 'Conversation actions' }));
+    return screen.getByRole('menu');
+  };
+
+  it('offers no rename on the Telegram row, whose title is not shown', async () => {
+    mount([MAIN, TELEGRAM]);
+    fireEvent.doubleClick(await screen.findByRole('button', { name: 'Telegram' }));
+    expect(screen.queryByRole('textbox', { name: 'Conversation title' })).toBeNull();
+    const menu = openActions('Telegram');
+    expect(within(menu).queryByRole('menuitem', { name: 'Rename' })).toBeNull();
+    expect(within(menu).getByRole('menuitem', { name: 'Archive' })).toBeTruthy();
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Delete permanently' }));
+    expect((await screen.findByRole('dialog')).textContent).toContain('"Telegram"');
+  });
+
+  it('selects among the secondary chats alone, under their heading', async () => {
+    mount([MAIN, TELEGRAM, ...ROWS]);
+    await screen.findByRole('button', { name: 'Telegram' });
+    openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Select conversations' }));
+    const all = screen.getByRole('checkbox', { name: 'Select all listed conversations' });
+    const order = [screen.getByRole('heading', { name: 'Secondary chats' }), all];
+    const inOrder = [...document.querySelectorAll('*')].filter((node) =>
+      order.includes(node as HTMLElement),
+    );
+    expect(inOrder).toEqual(order);
+    expect(screen.queryByRole('checkbox', { name: /Telegram|Offerta/ })).toBeNull();
+    expect(button('Telegram')).toBeTruthy();
+    fireEvent.click(all);
+    expect(screen.getByText('2 selected')).toBeTruthy();
+  });
+
+  it('has nothing to select when the only other chat is Telegram’s', async () => {
+    mount([MAIN, TELEGRAM]);
+    await screen.findByRole('button', { name: 'Telegram' });
+    openMenu();
+    expect(
+      screen.getByRole('menuitem', { name: 'Select conversations' }).getAttribute('aria-disabled'),
+    ).toBe('true');
+  });
+
+  it('shows one Telegram hit once, under the channel’s name', async () => {
+    mount([MAIN, { ...TELEGRAM, ID: 'c-main-tg', ChannelAccount: 'Dana' }], 'c-main-tg');
+    await screen.findByRole('button', { name: 'Telegram' });
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search conversations' }), {
+      target: { value: 'meteo' },
+    });
+    await screen.findByText('meteo');
+    expect(screen.getAllByRole('button', { name: /^Telegram/ })).toHaveLength(1);
+    expect(button('Telegram')).toBeTruthy();
   });
 
   it('speaks Italian', async () => {

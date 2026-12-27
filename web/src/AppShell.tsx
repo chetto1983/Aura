@@ -206,13 +206,11 @@ export function AppShell() {
     setOpenAt({ threadId: id, seq, nonce: searchHitNonce.current });
   }
 
-  const { ensureThread, giveBackToNewChat } = useNewChat({
+  const ensureThread = useNewChat({
     activeThreadId,
     identityId,
-    selectedIdRef,
     setSelectedId,
     showAddress,
-    resetUsage,
   });
 
   // Operator report: deleting the ACTIVE conversation left the main pane bound
@@ -335,7 +333,6 @@ export function AppShell() {
               <ExternalStoreChat
                 threadId={activeThreadId}
                 onEnsureThread={ensureThread}
-                onFirstRunNotTaken={giveBackToNewChat}
                 onUsage={acceptUsage}
                 onUsageBaseline={acceptUsageBaseline}
                 allocateUsageRunId={allocateUsageRunId}

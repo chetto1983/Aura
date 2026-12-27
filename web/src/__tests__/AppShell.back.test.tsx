@@ -435,7 +435,7 @@ describe('AppShell — Back returns to the page before', () => {
 
   it('opens no admin page for a member, from the history or from storage', async () => {
     me.isAdmin = false;
-    localStorage.setItem('aura.shell.surface', 'governance');
+    sessionStorage.setItem('aura.shell.surface', 'governance');
     cockpit({ pathname: '/', state: { surface: 'governance' } });
     expect((await screen.findByTestId('chat')).textContent).toBeTruthy();
     expect(page()).toBe('chat');

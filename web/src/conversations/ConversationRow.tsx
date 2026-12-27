@@ -15,7 +15,8 @@ interface ConversationRowProps {
   readonly conv: Conversation;
   readonly selected: boolean;
   readonly onSelect: (id: string) => void;
-  readonly onRename: (title: string) => void;
+  /** Absent where the title is not what the row shows. */
+  readonly onRename?: ((title: string) => void) | undefined;
   readonly onArchive: () => void;
   readonly onUnarchive: () => void;
   readonly onRequestDelete: () => void;
@@ -154,6 +155,7 @@ export function ConversationRow({
   }, [editing, menuOpen]);
 
   function startEditing() {
+    if (!onRename) return;
     setMenuOpen(false);
     setMenuPosition(null);
     setDraft(title);
@@ -164,7 +166,7 @@ export function ConversationRow({
     const next = draft.trim();
     setEditing(false);
     if (next.length > 0 && next !== title) {
-      onRename(next);
+      onRename?.(next);
     }
   }
 
@@ -252,7 +254,7 @@ export function ConversationRow({
                 );
                 setMenuOpen((open) => !open);
               }}
-              className="size-[44px] min-h-[44px] rounded-md text-text-faint opacity-100 hover:bg-surface-3 hover:text-text focus-visible:opacity-100 data-[open=true]:bg-surface-3 data-[open=true]:text-text pointer-fine:opacity-0 pointer-fine:group-focus-within:opacity-100 pointer-fine:group-hover:opacity-100 pointer-fine:data-[open=true]:opacity-100"
+              className="size-[44px] min-h-[44px] rounded-md text-text-faint opacity-100 hover:bg-surface-3 hover:text-text focus-visible:opacity-100 data-[open=true]:bg-surface-3 data-[open=true]:text-text pointer-fine:w-0 pointer-fine:overflow-hidden pointer-fine:opacity-0 pointer-fine:group-focus-within:w-[44px] pointer-fine:group-focus-within:opacity-100 pointer-fine:group-hover:w-[44px] pointer-fine:group-hover:opacity-100 pointer-fine:data-[open=true]:w-[44px] pointer-fine:data-[open=true]:opacity-100"
             >
               <MoreHorizontal data-icon="icon" aria-hidden="true" focusable="false" />
             </Button>
@@ -273,11 +275,13 @@ export function ConversationRow({
                 }}
                 className="fixed z-[70] flex flex-col gap-1 rounded-xl border border-border bg-surface-2 p-1.5 text-[13px] text-text shadow-[var(--shadow-popover)]"
               >
-                <MenuAction
-                  label={t('conversations.actions.rename')}
-                  icon={<Pencil data-icon aria-hidden="true" className="size-4" />}
-                  onClick={startEditing}
-                />
+                {onRename ? (
+                  <MenuAction
+                    label={t('conversations.actions.rename')}
+                    icon={<Pencil data-icon aria-hidden="true" className="size-4" />}
+                    onClick={startEditing}
+                  />
+                ) : null}
                 {archived ? (
                   <MenuAction
                     label={t('conversations.actions.unarchive')}

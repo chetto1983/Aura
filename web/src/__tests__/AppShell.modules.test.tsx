@@ -41,7 +41,7 @@ beforeEach(() => {
     skipped: false,
     routeRequired: false,
   });
-  localStorage.setItem('aura.shell.surface', 'crm');
+  sessionStorage.setItem('aura.shell.surface', 'crm');
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL) => {

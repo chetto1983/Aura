@@ -35,7 +35,9 @@ export function useConversationList(onDeleted?: (id: string) => void) {
   const conversations = (searching ? matches.map((match) => match.conv) : (data ?? [])).filter(
     (conv) => !isMain(conv),
   );
-  const selection = useConversationSelection(conversations, onDeleted);
+  // A channel's chat is not one to select among the others.
+  const selectable = conversations.filter((conv) => !conv.Channel);
+  const selection = useConversationSelection(selectable, onDeleted);
 
   return {
     includeArchived,
@@ -53,6 +55,7 @@ export function useConversationList(onDeleted?: (id: string) => void) {
     matches,
     main,
     conversations,
+    selectable,
     selection,
     rename,
     archive,

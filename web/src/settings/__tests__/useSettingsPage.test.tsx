@@ -255,7 +255,7 @@ describe('the page of the settings', () => {
   });
 
   it('drops a topic from an entry that names no surface', async () => {
-    localStorage.setItem('aura.shell.surface', 'board');
+    sessionStorage.setItem('aura.shell.surface', 'board');
     const { router } = await cockpit([{ pathname: '/', state: { page: 'profile' } }]);
     expect(router.state.location.state).toEqual({ surface: 'board' });
   });
@@ -383,7 +383,7 @@ describe('the page of the settings', () => {
     });
 
     it('opens nothing for an id nobody has, and leaves the address clean', async () => {
-      localStorage.setItem('aura.shell.surface', 'board');
+      sessionStorage.setItem('aura.shell.surface', 'board');
       const { pushes } = await cockpit(['/c/abc?settings=nowhere&x=1'], { strict: true });
       expect(shown()).toBe('chat/list');
       expect(screen.getByTestId('where')).toHaveTextContent(/^\/c\/abc\?x=1$/);

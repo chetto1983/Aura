@@ -201,7 +201,7 @@ describe('AppShell — a member in Settings', { timeout: 15_000 }, () => {
     });
 
     it('follows a link to Security when the last page was Documents', async () => {
-      localStorage.setItem('aura.shell.surface', 'documents');
+      sessionStorage.setItem('aura.shell.surface', 'documents');
       stubServer({ '/api/auth/config': { provider: 'authula' } });
       const router = renderShellAt('/?settings=security');
       await waitFor(() => {

@@ -74,7 +74,7 @@ export function PhoneConversations({
         <div
           className={`flex min-h-0 flex-1 flex-col gap-2 overflow-hidden px-3 pb-2 ${THUMB_ROWS}`}
         >
-          <div data-chat-list className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
+          <div className="flex min-h-0 flex-1 flex-col gap-1">
             <ConversationList
               list={list}
               activeId={activeId}
@@ -94,7 +94,7 @@ export function PhoneConversations({
         {searchOpen ? (
           <SearchPanel query={list.query} onQueryChange={changeQuery} inputRef={focusOnMount} />
         ) : null}
-        <ConversationBulkActions selection={selection} total={list.conversations.length} />
+        <ConversationBulkActions selection={selection} total={list.selectable.length} />
         {selection.selecting ? null : (
           <div className="flex items-center gap-2">
             {more}

@@ -60,6 +60,7 @@ import { StopNotice } from './StopNotice';
 import { NotifyOffer } from './NotifyOffer';
 import { createFirstSend } from './firstSend';
 import { sendOrGiveBack } from './sendOrGiveBack';
+import { giveBackUnsent } from './unsentText';
 import { useRunUsageLifecycle } from './runUsage';
 import { useRunUsageBaseline } from './useRunUsageBaseline';
 import type { ExternalStoreChatProps } from './ExternalStoreChat_props';
@@ -75,7 +76,6 @@ const ignoreDraftPrompt = () => undefined;
 export function ExternalStoreChat({
   threadId,
   onEnsureThread,
-  onFirstRunNotTaken,
   onUsage,
   onUsageBaseline,
   allocateUsageRunId,
@@ -261,11 +261,7 @@ export function ExternalStoreChat({
         assistantIndex = prev.length + 1;
         return [...prev, user];
       });
-      const first = createFirstSend(
-        threadId.length === 0 && !isRunningRef.current,
-        queryClient,
-        onFirstRunNotTaken,
-      );
+      const first = createFirstSend(threadId.length === 0, queryClient);
       isRunningRef.current = true;
       runGenerationRef.current += 1;
       setIsRunning(true);
@@ -289,10 +285,10 @@ export function ExternalStoreChat({
         }
         const { signal } = controller;
         if (signal.aborted || !(await prepareUsageBaseline(runThreadId, usageRunId, signal))) {
-          first.giveBack(runThreadId, text);
+          giveBackUnsent(runThreadId, text);
           return;
         }
-        const run: Parameters<typeof sendOrGiveBack>[0] = {
+        await sendOrGiveBack({
           threadId: runThreadId,
           userText: text,
           attachmentIds: readyAttachmentIds,
@@ -317,11 +313,6 @@ export function ExternalStoreChat({
             usageLifecycle.update(usageRunId, usage);
             setMessages((prev) => placeTurn(prev, assistantIndex, assistant, true));
           },
-        };
-        await sendOrGiveBack(run, () => {
-          // The empty page this goes back to shows nothing of the refused run.
-          if (threadId.length === 0 && !signal.aborted) setMessages([]);
-          first.giveBack(runThreadId, text);
         });
       } catch (err) {
         if (!isAbortError(err)) {
@@ -344,7 +335,6 @@ export function ExternalStoreChat({
       threadId,
       queryClient,
       onEnsureThread,
-      onFirstRunNotTaken,
       usageLifecycle,
       onArtifact,
       invalidateRuntimeReads,

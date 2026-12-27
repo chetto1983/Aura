@@ -171,7 +171,7 @@ it('walks back and forward through the pages, one entry each', async () => {
   expect(shown()).toBe('chat');
   await go(router, 1);
   expect(shown()).toBe('posta');
-  expect(localStorage.getItem('aura.shell.surface')).toBe('posta');
+  expect(sessionStorage.getItem('aura.shell.surface')).toBe('posta');
 });
 
 it.each(['documents', 'board'])('returns from Settings to %s', async (page) => {
@@ -215,7 +215,7 @@ it('adds nothing for the page and address already shown', async () => {
 });
 
 it('opens the stored page on a first load without growing the history', async () => {
-  localStorage.setItem('aura.shell.surface', 'crm');
+  sessionStorage.setItem('aura.shell.surface', 'crm');
   window.history.replaceState(null, '', '/');
   const before = window.history.length;
   const router = createBrowserRouter([{ path: '*', element: <Cockpit modes={MODES} /> }]);
@@ -232,7 +232,7 @@ it('opens the stored page on a first load without growing the history', async ()
 it.each([{ surface: 5 }, { surface: 'displays' }, null, 'board', { other: 1 }])(
   'falls back to the stored page for the state %j',
   (state) => {
-    localStorage.setItem('aura.shell.surface', 'crm');
+    sessionStorage.setItem('aura.shell.surface', 'crm');
     cockpit([{ pathname: '/', state }]);
     expect(shown()).toBe('crm');
   },
@@ -250,7 +250,7 @@ it('keeps the other keys of the state, stamping an entry once', async () => {
 });
 
 it('shows the last page on an entry that names none, as a hash link makes', async () => {
-  localStorage.setItem('aura.shell.surface', 'crm');
+  sessionStorage.setItem('aura.shell.surface', 'crm');
   const { router } = cockpit(['/']);
   await tap('posta');
   await act(() => router.navigate('#note'));
@@ -258,7 +258,7 @@ it('shows the last page on an entry that names none, as a hash link makes', asyn
 });
 
 it('restores the documents page on a first load of the home address', async () => {
-  localStorage.setItem('aura.shell.surface', 'documents');
+  sessionStorage.setItem('aura.shell.surface', 'documents');
   const { pushes } = cockpit(['/'], { strict: true });
   await act(() => Promise.resolve());
   expect(where()).toBe('/documents');
@@ -266,11 +266,22 @@ it('restores the documents page on a first load of the home address', async () =
   expect(pushes).toEqual([]);
 });
 
+it('opens anew on the chat, whatever an earlier opening left behind', async () => {
+  localStorage.setItem('aura.shell.surface', 'crm');
+  cockpit(['/']);
+  await act(() => Promise.resolve());
+  expect(shown()).toBe('chat');
+  expect(localStorage.getItem('aura.shell.surface')).toBeNull();
+});
+
 it('works with no storage', async () => {
   vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
     throw new Error('blocked');
   });
   vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new Error('blocked');
+  });
+  vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
     throw new Error('blocked');
   });
   const { router } = cockpit(['/']);
@@ -301,7 +312,7 @@ it('takes the second of two taps while the first page is still loading', async (
 });
 
 it('keeps the document as the stored page while a dirty document refuses to be left', async () => {
-  localStorage.setItem('aura.shell.surface', 'documents');
+  sessionStorage.setItem('aura.shell.surface', 'documents');
   const router = createMemoryRouter([{ path: '/*', element: <Shell /> }], {
     initialEntries: ['/documents/document/d1'],
   });
@@ -310,7 +321,7 @@ it('keeps the document as the stored page while a dirty document refuses to be l
   await tap('Keep editing');
   expect(router.state.location.pathname).toBe('/documents/document/d1');
   expect(screen.getByLabelText('Document draft')).toBeTruthy();
-  expect(localStorage.getItem('aura.shell.surface')).toBe('documents');
+  expect(sessionStorage.getItem('aura.shell.surface')).toBe('documents');
 });
 
 it.each([
@@ -318,7 +329,7 @@ it.each([
   ['a reload of a conversation', { pathname: '/c/abc', state: { surface: 'posta' } }, 'posta'],
   ['a cold open of the home address', '/', 'posta'],
 ])('takes %s for the right page', async (_case, entry, page) => {
-  localStorage.setItem('aura.shell.surface', 'posta');
+  sessionStorage.setItem('aura.shell.surface', 'posta');
   cockpit([entry]);
   await act(() => Promise.resolve());
   expect(shown()).toBe(page);

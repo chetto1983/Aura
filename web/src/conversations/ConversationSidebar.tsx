@@ -63,14 +63,13 @@ export function ConversationSidebar({
             />
           </ul>
         ) : null}
-        <ConversationBulkActions selection={selection} total={list.conversations.length} />
-
-        <div data-chat-list className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
+        <div className="flex min-h-0 flex-1 flex-col gap-1">
           <ConversationList
             list={list}
             activeId={activeId}
             onSelect={onSelect}
             onOpenHit={onOpenHit}
+            panel={<ConversationBulkActions selection={selection} total={list.selectable.length} />}
             action={
               list.searching ? null : (
                 <Button

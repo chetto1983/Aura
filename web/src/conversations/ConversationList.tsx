@@ -14,6 +14,8 @@ import { SkeletonBlock } from '@/components/skeleton';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Card } from '@/components/ui/card';
 
+const SCROLLS = 'flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto';
+
 interface ConversationListProps {
   readonly list: ReturnType<typeof useConversationList>;
   readonly activeId: string;
@@ -21,6 +23,8 @@ interface ConversationListProps {
   readonly onOpenHit: (id: string, seq: number) => void;
   /** What stands beside the secondary chats' heading. */
   readonly action?: ReactNode;
+  /** What a selection of them does, under that heading. */
+  readonly panel?: ReactNode;
 }
 
 /**
@@ -33,6 +37,7 @@ export function ConversationList({
   onSelect,
   onOpenHit,
   action,
+  panel,
 }: ConversationListProps) {
   const { t } = useTranslation();
   const {
@@ -54,8 +59,13 @@ export function ConversationList({
   const [othersFolded, foldOthers] = useFolded('secondary');
   const channels = conversations.filter((conv) => conv.Channel);
   const others = conversations.filter((conv) => !conv.Channel);
-  // Two accounts of one channel are told apart by their names.
-  const severalChannels = channels.length + matches.filter(({ conv }) => conv.Channel).length > 1;
+  // Its title is not shown: the row is the channel's, told from another by the account's name.
+  const channelName = (conv: Conversation) => {
+    if (!conv.Channel) return undefined;
+    return channels.length > 1 && conv.ChannelAccount
+      ? `Telegram · ${conv.ChannelAccount}`
+      : 'Telegram';
+  };
 
   function renderRow(conv: Conversation, hit?: SearchResult) {
     if (isMain(conv)) {
@@ -75,7 +85,7 @@ export function ConversationList({
         />
       );
     }
-    if (selection.selecting) {
+    if (selection.selecting && !conv.Channel) {
       return (
         <ConversationSelectionRow
           key={conv.ID}
@@ -92,13 +102,7 @@ export function ConversationList({
       <ConversationRow
         key={conv.ID}
         conv={conv}
-        name={
-          conv.Channel
-            ? severalChannels && conv.ChannelAccount
-              ? `Telegram · ${conv.ChannelAccount}`
-              : 'Telegram'
-            : undefined
-        }
+        name={channelName(conv)}
         icon={conv.Channel ? <Send aria-hidden="true" /> : undefined}
         selected={conv.ID === activeId}
         onSelect={
@@ -108,9 +112,13 @@ export function ConversationList({
               }
             : onSelect
         }
-        onRename={(title) => {
-          rename.mutate({ id: conv.ID, title });
-        }}
+        onRename={
+          conv.Channel
+            ? undefined
+            : (title) => {
+                rename.mutate({ id: conv.ID, title });
+              }
+        }
         onArchive={() => {
           archive.mutate(conv.ID);
         }}
@@ -129,7 +137,7 @@ export function ConversationList({
     if (isError) return <ListError message={t('conversations.loadError')} />;
     if (matches.length > 0) {
       return (
-        <ul className="flex flex-col gap-1">
+        <ul data-chat-list className={SCROLLS}>
           {matches.map(({ conv, hit }) => renderRow(conv, hit))}
         </ul>
       );
@@ -141,14 +149,19 @@ export function ConversationList({
   }
 
   function renderRows(rows: readonly Conversation[]) {
-    if (rows.length === 0) return null;
-    return <ul className="flex flex-col gap-1">{rows.map((conv) => renderRow(conv))}</ul>;
+    return rows.map((conv) => renderRow(conv));
   }
 
   function renderOthers() {
     if (isError) return <ListError message={t('conversations.loadError')} />;
     if (isPending) return <ConversationListSkeleton label={t('conversations.loading')} />;
-    return othersFolded && !selection.selecting ? null : renderRows(others);
+    if (others.length === 0 || (othersFolded && !selection.selecting)) return null;
+    // The secondary chats alone scroll: their heading stays in view.
+    return (
+      <ul data-chat-list className={SCROLLS}>
+        {renderRows(others)}
+      </ul>
+    );
   }
 
   return (
@@ -160,7 +173,7 @@ export function ConversationList({
             folded={channelsFolded}
             onToggle={foldChannels}
           />
-          {channelsFolded && !selection.selecting ? null : renderRows(channels)}
+          {channelsFolded ? null : <ul className="flex flex-col gap-1">{renderRows(channels)}</ul>}
         </>
       ) : null}
       {!searching || action ? (
@@ -175,10 +188,16 @@ export function ConversationList({
           <div className="ml-auto">{action}</div>
         </div>
       ) : null}
+      {panel}
       {searching ? renderSearch() : renderOthers()}
       <DeleteConfirmDialog
         open={pendingDelete !== null}
-        title={pendingDelete ? displayTitle(pendingDelete, t('conversations.untitled')) : ''}
+        title={
+          pendingDelete
+            ? (channelName(pendingDelete) ??
+              displayTitle(pendingDelete, t('conversations.untitled')))
+            : ''
+        }
         onConfirm={list.confirmDelete}
         onCancel={() => {
           setPendingDelete(null);

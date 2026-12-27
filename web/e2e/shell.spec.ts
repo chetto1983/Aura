@@ -351,8 +351,10 @@ test.describe('embedded operator shell', () => {
       await openNavigation.click();
       await expect(drawer).toBeVisible();
     }
-    await page
-      .getByRole('button', { name: 'E2E Shell Chat' })
+    const chat = page.getByRole('button', { name: 'E2E Shell Chat' });
+    // Under a pointer the row's "…" has its room only while the row is pointed at.
+    await chat.hover();
+    await chat
       .locator('xpath=ancestor::li[1]')
       .getByRole('button', { name: 'Conversation actions' })
       .click();
@@ -518,6 +520,7 @@ test.describe('embedded operator shell', () => {
     const row = page.getByRole('button', { name: 'E2E Shell Chat' });
     await expect(row).toBeVisible({ timeout: 15000 });
 
+    await row.hover();
     await row
       .locator('xpath=ancestor::li[1]')
       .getByRole('button', { name: 'Conversation actions' })
