@@ -1,6 +1,6 @@
 # Documents that arrive filled in, as in Paperless-ngx: design (2026-12-27)
 
-Status: drawing approved by the operator on 2026-12-27 ("perfetto"). Text to approve.
+Status: approved by the operator on 2026-12-27, the drawing first ("perfetto"), then the whole: "va bene fallo pure tutto con le prove E2E".
 Drawing: six frames, phone and desktop, kept outside the repository. It covers ROADMAP Next 2.
 
 ## What it is, and why
@@ -136,7 +136,8 @@ hosted one the text of each document's beginning leaves the installation**, and 
 
 - `document_search` keeps its arguments. Its filters now find the documents, because the fields are full from the first minute.
 - The person can say it in chat: "questa è una polizza, mettila con il furgone". It sets the fields as their own hand would.
-- Documents that arrive by chat, or that the agent files, are filled in the same way.
+- Documents that arrive by chat are filled in the same way. A file Aura delivers is not (section 2, point 10): its record does not say whether she
+  wrote it or took it from a mail.
 
 ## 6. Photographs
 

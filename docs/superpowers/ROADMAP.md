@@ -50,6 +50,7 @@ The operator put the modules ahead of the week of real use on 2026-12-27.
 |---|---|
 | [settings-redesign-2b](plans/2026-12-24-settings-redesign-2b.md) | Not started, three tasks: Persone and Telegram, Accesso remoto, signing out with unsaved text. After the week of use |
 | [daily-briefing](plans/2026-10-30-daily-briefing.md) (item 5) | Five working days against the no-model baseline. One run from chat passed on 2026-12-14 |
+| [documents-1-filled-in](plans/2026-12-27-documents-1-filled-in.md) | In progress, five tasks: a paper loaded gets its type, correspondent, date and tags by itself, and the agent finds it by them. First of the three plans of Next 2, all before the week of use |
 | [remove-mail-alerts](plans/2026-12-27-remove-mail-alerts.md) | In progress. Task 1, the alerts gone, [ran on the lab VM](verification/2026-12-27-remove-mail-alerts.md). Left: a followed mail told on the phone where reminders are, after main-chat's Task 3 |
 | [work-board](plans/2026-10-09-work-board.md) (item 3) | A run on a phone; a week of real use |
 | [anthropic-deferred-tools](plans/2026-11-28-anthropic-deferred-tools.md) | Measured on the wire, not built: loading a tool still rewrites Claude's cached prefix |
@@ -81,8 +82,8 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
    Two questions in the spec are the operator's first. The operator put the shell first on 2026-12-23, the
    phone before the desktop ([spec](specs/2026-12-23-cockpit-phone-frame-design.md)).
 2. **Documents that arrive filled in, as in Paperless-ngx** ([spec](specs/2026-12-27-documents-like-paperless-design.md), measured in
-   `spikes/documents-fill/`). The operator chose to do in Aura what Paperless does, with the decision model for the labels, and approved the drawing on
-   2026-12-27; the text waits for them. Three plans: the fields filled in, the page, the rest. Proposed before the week of real use.
+   `spikes/documents-fill/`). The operator chose to do in Aura what Paperless does, with the decision model for the labels, and approved all of it on
+   2026-12-27. Three plans, each live before the next: the fields filled in ([in progress](plans/2026-12-27-documents-1-filled-in.md)), the page, the rest.
 3. **The rest of the scheduled task's sheet**: what it may do, and "edit in chat". The sheet itself (on/off, run
    history, run now, delete, for members too) is Task 5 of [main-chat](plans/2026-12-27-main-chat.md). To spec.
 4. **Memoria, Strumenti and one size of icon** ([spec](specs/2026-12-24-memory-tools-icons-design.md)): the
@@ -141,7 +142,7 @@ Agreed by the four sessions on 2026-12-27, at the operator's request. It changes
 | Session | Now | Then | After the week of use |
 |---|---|---|---|
 | Main chat | main-chat, Tasks 2-6 | Background work, then the call (Next 7 with 5) | settings-redesign-2b, the rail on a desktop (Next 1), Memoria and the icons (Next 4, 6) |
-| Idee di design | remove-mail-alerts; the Gofer fork and its upstream PRs; what phone notifications 1 and 2 owe | The documents part (Next 2): its spec first, with workbook-row-passages and embedding-burst | The Feed page (Next 7, 8); the scheduled task's card (Next 3), after main-chat's Task 5 |
+| Idee di design | documents-1-filled-in, with what workbook-row-passages owes on the VM; remove-mail-alerts; the Gofer fork and its upstream PRs; what phone notifications 1 and 2 owe | The documents part's other two plans (Next 2); embedding-burst | The Feed page (Next 7, 8); the scheduled task's card (Next 3), after main-chat's Task 5 |
 | CRM | crm-go-1-reads; module-switch's last check | crm-go, parts 2 to 5 | The CMMS, its first plan |
 | Plans and roadmap | The weekly scan, the pins and Dependabot; the rows that wait only for a measurement | vision-large-photo-resize; unified-tool-approval case 3, after asking the operator | The rest of the 100 people (Next 11) |
 
@@ -150,7 +151,6 @@ These wait for the operator, not for a session:
 - **Half an hour with them:** cloudflare-tunnel and remote-access-wizard (a code by mail, their phone), browser-takeover (them in the live view), work-board on a phone.
 - **Days of use:** daily-briefing (five working days), work-board (a week). The week of real use can serve both.
 - **Money or an account:** image-video-generation, turn-recall-2-core, sign-in-browser S5.
-- **An answer:** whether the documents redesign is built before the week of real use or after it.
 
 Free for whoever ends first: mcp-elicitation-question-card, context-breakdown, Open Artifacts (Next 10).
 
