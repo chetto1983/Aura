@@ -34,6 +34,8 @@ var accepted = []difference{
 	{reason: "R11: a search finds what HTML stores escaped", files: []string{"filters/search-apostrophe", "filters/search-apostrophe-of-a-text"}, settle: foundEscaped},
 	{reason: "R23: deals of stages that are gone are one row, with no id in its name", settle: stagesThatAreGone,
 		files: []string{"overview/pipeline-*", "overview/summary-*"}},
+	{reason: "R23: a choice whose option is gone is not called by its id", settle: goneOptionsNamed,
+		files: []string{"records/*", "filters/*"}},
 	{reason: "R7: sums are exact to the cent", files: []string{"overview/pipeline-*"}, settle: toTheCent},
 	{reason: "R8: pipeline rows of one count have an order of ours", files: []string{"overview/pipeline-*"}, settle: rowsInOurOrder},
 	{reason: "R9: the pipeline's days are the person's", settle: ourAnswer,
@@ -108,6 +110,30 @@ func stagesThatAreGone(want, _ *answer) {
 			}
 		}
 	}
+}
+
+// goneOptionsNamed gives our words to a recorded stage that is called by its id, its option being
+// gone: the one choice of the recording that was deleted under a record.
+func goneOptionsNamed(want, _ *answer) {
+	var named func(any)
+	named = func(value any) {
+		switch value := value.(type) {
+		case map[string]any:
+			custom, _ := value["custom_fields"].(map[string]any)
+			stage, _ := custom["stage"].(map[string]any)
+			if id, ok := stage["id"].(string); ok && stage["label"] == id {
+				stage["label"] = "Opzione eliminata"
+			}
+			for _, member := range value {
+				named(member)
+			}
+		case []any:
+			for _, entry := range value {
+				named(entry)
+			}
+		}
+	}
+	named(want.Value)
 }
 
 // toTheCent rounds Relaticle's sums of floating-point numbers, 4273.299999999999, to the cent.

@@ -58,6 +58,9 @@ func TestAChangeIsReadAsAPersonDoes(t *testing.T) {
 		{"textarea", `{"new":{"value":"a\nb","label":"a\nb"}}`, "a b"},
 		{"number", `{"new":{"value":1,"label":1}}`, "<nil>"},
 		{"text", `{}`, "<nil>"},
+		{"select", `{"new":{"value":"01zzzzzzzzzzzzzzzzzzzzzzzz","label":"01zzzzzzzzzzzzzzzzzzzzzzzz"}}`, "Opzione eliminata"},
+		{"multi-select", `{"new":{"value":[],"label":"Nord, 01zzzzzzzzzzzzzzzzzzzzzzzz"}}`, "Nord, Opzione eliminata"},
+		{"text", `{"new":{"value":"01zzzzzzzzzzzzzzzzzzzzzzzz","label":"01zzzzzzzzzzzzzzzzzzzzzzzz"}}`, "01zzzzzzzzzzzzzzzzzzzzzzzz"},
 	} {
 		got := "<nil>"
 		if value := said(c.kind, c.logged); value != nil {

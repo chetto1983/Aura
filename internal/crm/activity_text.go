@@ -49,8 +49,23 @@ func (c loggedChange) said(v loggedValue) *string {
 			text = word
 		}
 	}
+	if fieldKinds[c.Type].choice {
+		text = withoutGoneIDs(text)
+	}
 	text = shortened(strings.Join(strings.Fields(text), " "))
 	return &text
+}
+
+// withoutGoneIDs names the choices the history holds as ids: a save that found an option already
+// deleted wrote its id where the name goes, among the other names of a field of several.
+func withoutGoneIDs(label string) string {
+	chosen := strings.Split(label, ", ")
+	for i, one := range chosen {
+		if isID(one) {
+			chosen[i] = goneOption
+		}
+	}
+	return strings.Join(chosen, ", ")
 }
 
 // columnChanges are the changes to the record's own columns, by name: new in `attributes`, old in

@@ -145,12 +145,20 @@ func (of customFields) coded(entity, code string) field {
 	return of[entity][i]
 }
 
-// label is what an option is called. A value whose option was deleted by hand is called by itself.
+// goneOption is what a choice whose option was deleted is called: its id is for no person to read.
+const goneOption = "Opzione eliminata"
+
+// label is what a value of the field is called: an option by its name, a value of a list of words,
+// addresses or numbers by itself.
 func (f field) label(value string) string {
 	for _, o := range f.Options {
 		if o.ID == value {
 			return o.Name
 		}
+	}
+	// A choice emptied by hand holds "", which is no option's id and is answered as it is.
+	if fieldKinds[f.Type].choice && isID(value) {
+		return goneOption
 	}
 	return value
 }

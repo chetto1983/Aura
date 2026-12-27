@@ -152,13 +152,44 @@ func TestHiddenFieldAndLostOptionStillRead(t *testing.T) {
 			}
 			if stage := read.Attributes.CustomFields.Stage; stage != nil {
 				lost++
-				if stage.Label != stage.ID {
-					t.Fatalf("the stage of a deleted option is called %q, want its id %q", stage.Label, stage.ID)
+				if stage.Label != "Opzione eliminata" || stage.ID == "" {
+					t.Fatalf("the stage of a deleted option is %q, called %q", stage.ID, stage.Label)
 				}
 			}
 		}
 		if lost == 0 || deals.Total != 30 {
 			t.Fatalf("%d deals carry a stage, %d in all: the deals on a lost stage are not all there", lost, deals.Total)
+		}
+	}
+}
+
+// A value whose option is gone keeps the id in `id` and no person reads it as a name: of a single
+// choice and of one of several. A tag, which is its own name, is left as it is.
+func TestAGoneOptionIsNotCalledByItsID(t *testing.T) {
+	store, caller, pool, _ := recorded(t)
+	var company, zone, lights string
+	if err := pool.QueryRow(t.Context(), `SELECT c.id, z.id, l.id FROM companies c, custom_field_options z, custom_field_options l
+		WHERE c.name = 'Società Àgorà & Figli' AND z.name = 'Centro' AND l.name = 'Luci'`).Scan(&company, &zone, &lights); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(t.Context(), "DELETE FROM custom_field_options WHERE id IN ('"+zone+"', '"+lights+"')"); err != nil {
+		t.Fatal(err)
+	}
+	record, err := store.Get(t.Context(), caller, kind(t, "company"), company, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	written, err := json.Marshal(record.Attributes["custom_fields"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`"zona":{"id":"` + zone + `","label":"Opzione eliminata"}`,
+		`"interessi":[{"id":"` + lights + `","label":"Opzione eliminata"}]`,
+		`{"id":"vip","label":"vip"}`,
+	} {
+		if !strings.Contains(string(written), want) {
+			t.Errorf("no %s in %s", want, written)
 		}
 	}
 }
