@@ -55,6 +55,36 @@ FROM aura.conversation_turns
 WHERE conversation_id = $1
 ORDER BY seq ASC;
 
+-- name: LastTurnNotAResultBefore :one
+-- The last turn before a seq that is not a tool's result, 0 when there is none: a part of the history
+-- never begins between a call and its result (store_display_part.go).
+SELECT COALESCE(MAX(seq), 0)::int AS seq
+FROM aura.conversation_turns
+WHERE conversation_id = $1
+  AND seq < sqlc.arg(before_seq)
+  AND role <> 'tool';
+
+-- name: LastCallsBefore :many
+-- The last turn before a seq that made calls, or no row: a result written later may answer it.
+SELECT seq, tool_calls
+FROM aura.conversation_turns
+WHERE conversation_id = $1
+  AND seq < sqlc.arg(before_seq)
+  AND role = 'assistant'
+  AND COALESCE(tool_calls, 'null') NOT IN ('[]', 'null')
+ORDER BY seq DESC
+LIMIT 1;
+
+-- name: ListTurnsBetween :many
+-- One part of ListTurnsBySeq, which its column list mirrors: from_seq is in it, before_seq is not.
+SELECT conversation_id, seq, role, content, content_sidecar_path,
+       tool_call_id, tool_calls, created_at, input_tokens, output_tokens, cached_tokens,
+       parent_seq
+FROM aura.conversation_turns
+WHERE conversation_id = $1
+  AND seq >= sqlc.arg(from_seq) AND seq < sqlc.arg(before_seq)
+ORDER BY seq ASC;
+
 -- name: ListManagedHistoryHead :many
 -- The protected system root is fetched once, independently of body pagination. :many
 -- deliberately represents an empty conversation without pgx.ErrNoRows. The column list
@@ -83,6 +113,7 @@ WHERE conversation_id = $1;
 SELECT seq, reasoning, reasoning_duration_ms, delivery_key
 FROM aura.conversation_turns
 WHERE conversation_id = $1
+  AND seq >= sqlc.arg(from_seq) AND seq < sqlc.arg(before_seq)
   AND role = 'assistant'
   AND (tool_calls IS NULL OR tool_calls = '[]'::jsonb OR tool_calls = 'null'::jsonb)
 ORDER BY seq ASC;
@@ -95,6 +126,7 @@ ORDER BY seq ASC;
 SELECT seq, attachment_ids
 FROM aura.conversation_turns
 WHERE conversation_id = $1
+  AND seq >= sqlc.arg(from_seq) AND seq < sqlc.arg(before_seq)
   AND role = 'user'
   AND attachment_ids IS NOT NULL
   AND cardinality(attachment_ids) > 0
@@ -107,6 +139,7 @@ ORDER BY seq ASC;
 SELECT seq
 FROM aura.conversation_turns
 WHERE conversation_id = $1
+  AND seq >= sqlc.arg(from_seq) AND seq < sqlc.arg(before_seq)
   AND held
 ORDER BY seq ASC;
 
@@ -118,6 +151,7 @@ ORDER BY seq ASC;
 SELECT seq, interrupted_reason::text AS interrupted_reason
 FROM aura.conversation_turns
 WHERE conversation_id = $1
+  AND seq >= sqlc.arg(from_seq) AND seq < sqlc.arg(before_seq)
   AND interrupted_reason IS NOT NULL
 ORDER BY seq ASC;
 

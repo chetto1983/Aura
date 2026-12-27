@@ -109,6 +109,7 @@ func turnFromRow(r sqlc.ListTurnsBySeqRow) Turn {
 		InputTokens:        int(r.InputTokens),
 		OutputTokens:       int(r.OutputTokens),
 		CachedTokens:       int(r.CachedTokens),
+		CreatedAt:          r.CreatedAt.Time,
 	}
 }
 

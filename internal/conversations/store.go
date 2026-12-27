@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/db/sqlc"
@@ -198,6 +199,7 @@ type Turn struct {
 	InputTokens        int
 	OutputTokens       int
 	CachedTokens       int
+	CreatedAt          time.Time
 }
 
 // CreateParams carries the inputs for a new conversation.
@@ -420,16 +422,10 @@ func (s *Store) loadTurns(ctx context.Context, conversationID string) ([]Turn, e
 	}
 	out := make([]Turn, 0, len(rows))
 	for _, r := range rows {
-		t := turnFromRow(r)
-		if t.ContentSidecarPath != "" {
-			data, rerr := s.readTurnSidecar(conversationID, t.Seq)
-			if rerr != nil {
-				return nil, fmt.Errorf("load turns %s seq %d: read sidecar: %w",
-					conversationID, t.Seq, rerr)
-			}
-			t.Content = string(data)
-		}
-		out = append(out, t)
+		out = append(out, turnFromRow(r))
+	}
+	if err := s.readSidecars(conversationID, out); err != nil {
+		return nil, fmt.Errorf("load turns %w", err)
 	}
 	return out, nil
 }

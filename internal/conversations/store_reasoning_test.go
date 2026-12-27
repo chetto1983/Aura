@@ -69,7 +69,7 @@ func TestTurnReasoning_PersistedForDisplayNeverInHistory(t *testing.T) {
 
 	// (a) Display-only read: one row per answer-shaped assistant turn, seq order,
 	// reasoning + duration on the bearing row, empty on the NULL row.
-	rows, err := s.ListTurnReasoning(ctx, convID)
+	rows, err := s.ListTurnReasoning(ctx, convID, SeqSpan{})
 	if err != nil {
 		t.Fatalf("ListTurnReasoning: %v", err)
 	}

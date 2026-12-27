@@ -44,15 +44,19 @@ func (e *errConvStore) LoadDisplayTurns(context.Context, string) ([]conversation
 	return nil, e.err
 }
 
-func (e *errConvStore) ListHeldToolTurns(context.Context, string) ([]int, error) {
+func (e *errConvStore) LoadDisplayPart(context.Context, string, conversations.DisplayCut) (conversations.DisplayPart, error) {
+	return conversations.DisplayPart{}, e.err
+}
+
+func (e *errConvStore) ListHeldToolTurns(context.Context, string, conversations.SeqSpan) ([]int, error) {
 	return nil, e.err
 }
 
-func (e *errConvStore) ListInterruptedTurns(context.Context, string) ([]conversations.InterruptedTurn, error) {
+func (e *errConvStore) ListInterruptedTurns(context.Context, string, conversations.SeqSpan) ([]conversations.InterruptedTurn, error) {
 	return nil, e.err
 }
 
-func (e *errConvStore) ListTurnAttachments(context.Context, string) ([]conversations.TurnAttachments, error) {
+func (e *errConvStore) ListTurnAttachments(context.Context, string, conversations.SeqSpan) ([]conversations.TurnAttachments, error) {
 	return nil, e.err
 }
 
@@ -60,7 +64,7 @@ func (e *errConvStore) LoadDump(context.Context, string) (conversations.Dump, er
 	return conversations.Dump{}, e.err
 }
 
-func (e *errConvStore) ListTurnReasoning(context.Context, string) ([]conversations.TurnReasoning, error) {
+func (e *errConvStore) ListTurnReasoning(context.Context, string, conversations.SeqSpan) ([]conversations.TurnReasoning, error) {
 	return nil, e.err
 }
 

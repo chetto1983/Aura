@@ -81,7 +81,7 @@ func TestExpireDue(t *testing.T) {
 	if leaf, err := conv.LeafAfterRecords(owner, convID, 1); err != nil || leaf != 2 {
 		t.Errorf("a message from the card continues turn %d, %v, want the trace, 2", leaf, err)
 	}
-	turns, err := conv.ListTurnReasoning(owner, convID)
+	turns, err := conv.ListTurnReasoning(owner, convID, conversations.SeqSpan{})
 	if err != nil || len(turns) != 2 || !turns[0].WorkerReport || turns[1].WorkerReport {
 		t.Errorf("turns = %+v, %v; want the card alone taken for a worker's report", turns, err)
 	}

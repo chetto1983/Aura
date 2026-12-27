@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -217,6 +218,10 @@ type ledgerRows []toolinvocations.Event
 
 func (l ledgerRows) ListByConversation(context.Context, string) ([]toolinvocations.Event, error) {
 	return l, nil
+}
+
+func (l ledgerRows) ListByCalls(_ context.Context, _ string, callIDs []string) ([]toolinvocations.Event, error) {
+	return slices.DeleteFunc(slices.Clone(l), func(e toolinvocations.Event) bool { return !slices.Contains(callIDs, e.ToolCallID) }), nil
 }
 
 // servedSnapshot is GET /threads/{id}/messages through the real handler, as the cockpit

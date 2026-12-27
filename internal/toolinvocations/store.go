@@ -92,11 +92,29 @@ func (s *Store) ListByConversation(ctx context.Context, conversationID string) (
 	if err != nil {
 		return nil, fmt.Errorf("list tool invocations %s: %w", conversationID, err)
 	}
+	return eventsFromRows(rows), nil
+}
+
+// ListByCalls returns the events of some calls of one conversation. An id repeats across turns, so it
+// can name more than one call.
+func (s *Store) ListByCalls(ctx context.Context, conversationID string, callIDs []string) ([]Event, error) {
+	u, err := uuidParam("conversation_id", conversationID)
+	if err != nil {
+		return nil, fmt.Errorf("list tool invocations: %w", err)
+	}
+	rows, err := s.q.ListToolInvocationsByCalls(ctx, sqlc.ListToolInvocationsByCallsParams{ConversationID: u, ToolCallIds: callIDs})
+	if err != nil {
+		return nil, fmt.Errorf("list tool invocations %s of %d calls: %w", conversationID, len(callIDs), err)
+	}
+	return eventsFromRows(rows), nil
+}
+
+func eventsFromRows(rows []sqlc.AuraToolInvocations) []Event {
 	out := make([]Event, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, eventFromRow(r))
 	}
-	return out, nil
+	return out
 }
 
 func (e Event) toParams() (sqlc.InsertToolInvocationParams, error) {

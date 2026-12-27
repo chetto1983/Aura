@@ -12,13 +12,18 @@ import (
 // projects the seeded turns, and any other id maps to ErrConversationNotFound (the 404
 // chokepoint). loadErr injects a history read failure for the error-body test.
 type fakeConvStore struct {
-	known   map[string]bool
+	known map[string]bool
+	// main names the threads that are somebody's main chat.
+	main    map[string]bool
 	titles  map[string]string
 	history map[string][]llm.Message
 	// turns seeds LoadDisplayTurns with a tree; a thread without it draws its history as
 	// one linear branch.
 	turns   map[string][]conversations.DisplayTurn
 	loadErr error
+	// parts seeds LoadDisplayPart; cuts are the parts it was asked for.
+	parts map[string]conversations.DisplayPart
+	cuts  []conversations.DisplayCut
 	// latestSeq is what LatestTurnSeq reports: the turn written last. latestErr fails it.
 	latestSeq int
 	latestErr error
@@ -42,11 +47,11 @@ type fakeConvStore struct {
 	attachments map[string][]conversations.TurnAttachments
 }
 
-func (f *fakeConvStore) ListHeldToolTurns(_ context.Context, id string) ([]int, error) {
+func (f *fakeConvStore) ListHeldToolTurns(_ context.Context, id string, _ conversations.SeqSpan) ([]int, error) {
 	return f.held[id], nil
 }
 
-func (f *fakeConvStore) ListInterruptedTurns(_ context.Context, id string) ([]conversations.InterruptedTurn, error) {
+func (f *fakeConvStore) ListInterruptedTurns(_ context.Context, id string, _ conversations.SeqSpan) ([]conversations.InterruptedTurn, error) {
 	return f.interrupted[id], f.interruptedErr
 }
 
@@ -57,7 +62,11 @@ func (f *fakeConvStore) Get(_ context.Context, id string) (conversations.Convers
 		if f.titles != nil {
 			title, titleSet = f.titles[id]
 		}
-		return conversations.Conversation{ID: id, Title: title, TitleSet: titleSet}, nil
+		kind := conversations.KindChat
+		if f.main[id] {
+			kind = conversations.KindMain
+		}
+		return conversations.Conversation{ID: id, Title: title, TitleSet: titleSet, Kind: kind}, nil
 	}
 	return conversations.Conversation{}, conversations.ErrConversationNotFound
 }
@@ -79,7 +88,12 @@ func (f *fakeConvStore) LoadDisplayTurns(_ context.Context, id string) ([]conver
 	return linearTurns(f.history[id]), nil
 }
 
-func (f *fakeConvStore) ListTurnAttachments(_ context.Context, id string) ([]conversations.TurnAttachments, error) {
+func (f *fakeConvStore) LoadDisplayPart(_ context.Context, id string, cut conversations.DisplayCut) (conversations.DisplayPart, error) {
+	f.cuts = append(f.cuts, cut)
+	return f.parts[id], f.loadErr
+}
+
+func (f *fakeConvStore) ListTurnAttachments(_ context.Context, id string, _ conversations.SeqSpan) ([]conversations.TurnAttachments, error) {
 	return f.attachments[id], nil
 }
 
@@ -87,7 +101,7 @@ func (f *fakeConvStore) LoadDump(context.Context, string) (conversations.Dump, e
 	return conversations.Dump{}, nil
 }
 
-func (f *fakeConvStore) ListTurnReasoning(_ context.Context, id string) ([]conversations.TurnReasoning, error) {
+func (f *fakeConvStore) ListTurnReasoning(_ context.Context, id string, _ conversations.SeqSpan) ([]conversations.TurnReasoning, error) {
 	if f.reasoningErr != nil {
 		return nil, f.reasoningErr
 	}

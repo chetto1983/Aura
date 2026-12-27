@@ -468,6 +468,11 @@ type Querier interface {
 	//   so "was this workspace edited after its last passing verification" is one column.
 	InsertVerificationEvent(ctx context.Context, arg InsertVerificationEventParams) (InsertVerificationEventRow, error)
 	IsMainConversation(ctx context.Context, id pgtype.UUID) (bool, error)
+	// The last turn before a seq that made calls, or no row: a result written later may answer it.
+	LastCallsBefore(ctx context.Context, arg LastCallsBeforeParams) ([]LastCallsBeforeRow, error)
+	// The last turn before a seq that is not a tool's result, 0 when there is none: a part of the history
+	// never begins between a call and its result (store_display_part.go).
+	LastTurnNotAResultBefore(ctx context.Context, arg LastTurnNotAResultBeforeParams) (int32, error)
 	// The per-identity half, run inside WithIdentityTx: conversations are owner-only (migration
 	// 0089), so a table-wide max from the daemon pool reads NULL. last_active_at moves with every
 	// turn (equal to the newest conversation_turns.created_at on the lab VM, 2026-09-24), so a
@@ -520,7 +525,7 @@ type Querier interface {
 	// filter); the snapshot merge pairs each row with the message of the same seq.
 	// The tool_calls filter mirrors turnToMessage's Go semantics: rows whose tool_calls
 	// decode to zero calls ('[]'/'null') count as answer-shaped there too.
-	ListAssistantTurnReasoning(ctx context.Context, conversationID pgtype.UUID) ([]ListAssistantTurnReasoningRow, error)
+	ListAssistantTurnReasoning(ctx context.Context, arg ListAssistantTurnReasoningParams) ([]ListAssistantTurnReasoningRow, error)
 	ListBoardCards(ctx context.Context, boardID pgtype.UUID) ([]AuraBoardCards, error)
 	ListBoardColumnCards(ctx context.Context, arg ListBoardColumnCardsParams) ([]AuraBoardCards, error)
 	ListBoardViews(ctx context.Context, identityID pgtype.UUID) ([]AuraBoardViews, error)
@@ -582,7 +587,7 @@ type Querier interface {
 	// Display-only read, separate from ListTurnsBySeq like the two above: the tool turns that
 	// answer a call held behind a parked one (migration 0163), which the snapshot shows as not
 	// run. Sparse: a thread with no held call costs no row.
-	ListHeldToolTurns(ctx context.Context, conversationID pgtype.UUID) ([]int32, error)
+	ListHeldToolTurns(ctx context.Context, arg ListHeldToolTurnsParams) ([]int32, error)
 	ListIdentities(ctx context.Context) ([]AuraIdentities, error)
 	ListIdentityAudit(ctx context.Context, arg ListIdentityAuditParams) ([]AuraIdentityAudit, error)
 	// The names an identity has authorized, for `aura mcp login --status` and the cockpit's
@@ -594,7 +599,7 @@ type Querier interface {
 	// no answer, with the reason code the cockpit translates (migration 0164). The model reads the
 	// English content of the same rows through ListTurnsBySeq, which never selects the code. Sparse:
 	// a thread with no interrupted round costs no row.
-	ListInterruptedTurns(ctx context.Context, conversationID pgtype.UUID) ([]ListInterruptedTurnsRow, error)
+	ListInterruptedTurns(ctx context.Context, arg ListInterruptedTurnsParams) ([]ListInterruptedTurnsRow, error)
 	ListLLMProviderRoutes(ctx context.Context) ([]AuraLlmProviderRoutes, error)
 	// A one-shot whose time passed while it waited for approval (spec 2026-11-05 Part 3, items 5-6).
 	// No age floor: a task stuck before this existed is taken on the first pass.
@@ -683,12 +688,16 @@ type Querier interface {
 	// leave the 120 the line shows after its spaces are folded, and "…" says more was cut.
 	ListToolApprovalTitles(ctx context.Context, arg ListToolApprovalTitlesParams) ([]ListToolApprovalTitlesRow, error)
 	ListToolApprovalsOfTurn(ctx context.Context, arg ListToolApprovalsOfTurnParams) ([]AuraToolApprovals, error)
+	// The rows of ListToolInvocationsByConversation, which its column list mirrors, for some of its calls.
+	ListToolInvocationsByCalls(ctx context.Context, arg ListToolInvocationsByCallsParams) ([]AuraToolInvocations, error)
 	ListToolInvocationsByConversation(ctx context.Context, conversationID pgtype.UUID) ([]AuraToolInvocations, error)
 	// The owner's raw export (prd.md §7): every persisted column of every turn, all branches,
 	// in seq order. Separate from ListTurnsBySeq because that one feeds the llm.Message
 	// rebuild, which must never select reasoning; and never pair-repaired, because the orphaned
 	// tool result of an interrupted run is exactly what a debugging owner needs to see.
 	ListTurnDump(ctx context.Context, conversationID pgtype.UUID) ([]ListTurnDumpRow, error)
+	// One part of ListTurnsBySeq, which its column list mirrors: from_seq is in it, before_seq is not.
+	ListTurnsBetween(ctx context.Context, arg ListTurnsBetweenParams) ([]ListTurnsBetweenRow, error)
 	// D-09 (CHAT-05): the deterministic leaf->root path walk. Given a selected leaf seq,
 	// follow parent_seq up to the root, then return the turns in root->leaf (seq ASC) order
 	// so the head (system seq=1 + the always-block) is byte-identical to the linear case —
@@ -714,7 +723,7 @@ type Querier interface {
 	// ListAssistantTurnReasoning is: the llm.Message history rebuild must never select it.
 	// Sparse: a long conversation with one attachment costs one row, which the snapshot puts on
 	// the message of the same seq.
-	ListUserTurnAttachments(ctx context.Context, conversationID pgtype.UUID) ([]ListUserTurnAttachmentsRow, error)
+	ListUserTurnAttachments(ctx context.Context, arg ListUserTurnAttachmentsParams) ([]ListUserTurnAttachmentsRow, error)
 	ListWorkerSteers(ctx context.Context, arg ListWorkerSteersParams) ([]AuraSteerQueue, error)
 	LockConversationForTurnAppend(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error)
 	// The person's notices held by quiet hours, locked in one order so two saves of the window take
