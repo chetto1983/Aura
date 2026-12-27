@@ -128,7 +128,7 @@ child of Aura in its container. They now take `identity.create`:
   key configures the deployment, `TELEGRAM_BOT_TOKEN` included. The per-key admin list
   goes: every key is the admin's.
 
-The cockpit needed no change: it already sends a non-admin away from Governance and Settings,
+The cockpit needed no change: it already sends a non-admin away from Strumenti (Governance until 2026-12-27) and Settings,
 deep links included (`AppShell`, `ADMIN_MODES`). A member keeps `governance.write` for what is
 theirs: their skills, their MCP authorizations, their ChatGPT plan and calendar accounts.
 
@@ -1807,7 +1807,7 @@ bridge's own header function. `aura memory forget --run cli-<day>` then finds th
 again. Not shown: that this undo is used.
 
 **A weekly tidy that speaks only when it has something to say, measured 2026-12-12.** A person turns it
-on in Governance → Pianificazione; it is off by default and runs on Sunday at 03:00 in their zone. On
+on in Strumenti → Attività programmate; it is off by default and runs on Sunday at 03:00 in their zone. On
 the lab VM, on the operator's real memory with planted defects
 (`docs/superpowers/verification/2026-12-12-memory-tidy-switch.md`), one run folded a duplicate, moved
 a predicate onto the one in use, dated a relative day and asked which of two addresses is current, in
@@ -4795,6 +4795,26 @@ refused permission "Riprova" asks for the microphone again. *Not proven:* a nois
 *Not proven:* an iPhone, a member on a real server, a new embedding route applied from the page, a local speech service
 starting (`docs/superpowers/verification/2026-12-24-settings-redesign-2a.md`).
 
+**2026-12-27, Governance is Strumenti, measured.** Administrators find connectors, skills, packages, scheduled tasks
+and the log in one area shaped like Impostazioni. A connector says in plain words what it is, how it stands and
+what Aura does with it, alone or asking first
+(`docs/superpowers/verification/2026-12-24-strumenti-1.md`).
+- **The state** is one rule for every server, first match wins: off, needs an account, sleeping box, starting,
+  answered, error. A look at a stopped box starts nothing: after four minutes with the page open it was still stopped.
+  A probe that wakes a box took 0.9 to 6.6 s against a 15 s deadline.
+- **Alone or asking** is the gateway's own reading of a call with no arguments by the person who is signed in. It
+  writes nothing: the ledgers had the same rows before and after ten looks. For Posta's 71 tools it takes 104-130 ms.
+- **It is not a permission.** The gateway decides again at every call.
+- **The person chooses per tool:** ask first, alone, never (operator, 2026-12-27; Muse does the same per action). The
+  first and the last are the identity's rules that existed. "Alone" clears the rule and, where the tool would still
+  ask, records the "always" an approval card records, behind the same `agent.run`. "Never" drops an old "always". A
+  scheduled job keeps to what its own card approved.
+- **A remote connector that needs no account** mounts again after a restart, in the name of the first active person and
+  with no token. Before, its page said "Pronto" while Aura had none of its tools.
+
+What this does not establish: what a server that annotates its tools wrongly will do (the page repeats it), the
+`server_production` profile, where "Vietato da te" also covers the profile's own refusals, or a box created from nothing.
+
 **2026-12-24: a page of the mail client opens inside Aura, never on its own.** The operator tapped a mail notification
 and met Gofer as a whole page, with no way back: the notification is Gofer's own, and the installed app shows any address
 of its origin. The cockpit has an address for a mail page, `/mail/...`, which shows Posta with the frame on that page.
@@ -6101,7 +6121,7 @@ never across the registry, so a stale row cannot block an unrelated write.
 Since the same day, the cockpit and the CLI name a header as the vendor does
 (`aura mcp add --header "X-Goog-Api-Key: …"`), stored as `MCP_HEADER_<name>` with the name
 verbatim; a header name is an HTTP field name, with no `_`. A refusal the model reads names the
-server's place in Governance, and the cockpit's 400 carries `code: remote_env_ignored` and `key`.
+server's place in Strumenti, and the cockpit's 400 carries `code: remote_env_ignored` and `key`.
 
 The same afternoon showed that an env or trust edit never reached the mounted server: it kept the
 declaration it was mounted with until a disable/enable. Both edits now remount a server the runtime
@@ -6119,7 +6139,7 @@ and no server measured needs one.
 (`internal/agent/tools/mcp_server*.go`) is the first model-facing path to the cockpit's MCP write
 provider. It searches the official registry, lists, adds and removes, for the `identity.create`
 operator only. A secret never passes through the model: it passes header and variable NAMES,
-stored as empty rows the operator fills in Governance → Server MCP. Add asks nothing; remove
+stored as empty rows the operator fills in Strumenti → Connettori. Add asks nothing; remove
 asks on its own card; both refuse in a run nobody watches. A remote add must be `https`; a stdio
 add is an `npx`/`uvx` package run in the box. `aura mcp add --url` stopped storing the server
 `blocked` the same day (`docs/superpowers/specs/2026-12-13-mcp-server-agent-tool-design.md`).

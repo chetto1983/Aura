@@ -177,6 +177,11 @@ they are listed under "Aura ti chiede prima", because the page gives the most ca
 asks is in view; what runs alone is a number that opens (mail has 70 tools). A server that is asleep shows its last
 known list, or says that the list comes when it starts.
 
+**The person chooses, per tool** (operator, 2026-12-27, on the live page; Muse does the same per action). Each row has
+"Chiede prima", "Fa da sola" or "Mai", for the signed-in person alone. The first and the last are the rules of "Permessi
+di Aura"; "Fa da sola" clears the rule and, where the tool would still ask, records the "always" of an approval card.
+What asks is folded too, with its number: 19 open rows hid the rest of the page.
+
 **Faults fixed on the way:** errors of archive, delete, pause, resume and run are shown, today they are silent; the last
 error of a run is shown; the log's `share` and `capability` events get a name; everyone's log in one request.
 

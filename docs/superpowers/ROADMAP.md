@@ -18,7 +18,11 @@ code to write waits only for a run or a measurement.
 
 ### In progress
 
-strumenti-1, then proposals, both under "Daily use". Beside them, module-switch, under "Modules".
+proposals, under "Daily use". Beside it, module-switch, under "Modules".
+
+The operator agreed the order on 2026-12-27: proposals, then one main chat (Next, 7),
+then a week of real use with no new page, by the operator and one more person. What nobody touched in that week is
+removed, and a new version is cut. settings-redesign-2b and the rest of Next 4 come after that week.
 
 ### Security and continuity
 
@@ -43,9 +47,8 @@ The operator put the modules ahead of the week of real use on 2026-12-27.
 
 | Plan | What is left |
 |---|---|
-| [strumenti-1](plans/2026-12-24-strumenti-1.md) | Tasks 1-3 done and seen live on a branch. Task 4, what Aura does alone and what it asks, then the landing. Before settings-redesign-2b |
 | [proposals](plans/2026-12-27-proposals.md) (item 13) | Not started, two tasks: Aura looks three times a day, and the empty chat shows what she would start from |
-| [settings-redesign-2b](plans/2026-12-24-settings-redesign-2b.md) | Not started, three tasks: Persone and Telegram, Accesso remoto, signing out with unsaved text. After strumenti-1 |
+| [settings-redesign-2b](plans/2026-12-24-settings-redesign-2b.md) | Not started, three tasks: Persone and Telegram, Accesso remoto, signing out with unsaved text. After the week of use |
 | [push-notifications-2](plans/2026-12-27-push-notifications-2.md) | Not started, three tasks: the devices that get notifications and how to remove one, a notice for reminders and finished work, no stale notice. Next for the session that closes Gofer's deletions |
 | [daily-briefing](plans/2026-10-30-daily-briefing.md) (item 5) | Five working days against the no-model baseline. One run from chat passed on 2026-12-14 |
 | [work-board](plans/2026-10-09-work-board.md) (item 3) | A run on a phone; a week of real use |
@@ -87,8 +90,9 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
 4. **Memoria, Strumenti and one size of icon** ([spec](specs/2026-12-24-memory-tools-icons-design.md)): the
    memory as a page of sentences to read, correct and forget, in place of the map; Governance as Strumenti,
    in the settings' rows; the settings' icons for the whole cockpit; the small faults of every page. Four
-   small plans. The first, [strumenti-1](plans/2026-12-24-strumenti-1.md), goes before settings-redesign-2b;
-   the other three have no plan yet. Approved by the operator on 2026-12-24, drawing and text.
+   small plans. The first, Strumenti's area and its connectors, closed on 2026-12-27
+   ([run](verification/2026-12-24-strumenti-1.md)); the other three have no plan yet and wait for the
+   week of use. Approved by the operator on 2026-12-24, drawing and text.
 5. **The end of a spoken turn.** The voice mode does not close when the operator has
    finished. It waits for 1.1 s under a fixed level (`web/src/chat/voice/silenceGate.ts`). Measured on
    their phone on 2026-12-24 ([numbers](verification/2026-12-24-voice-microphone.md)): in a quiet room the
@@ -109,7 +113,7 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
    home and feed, then a drawing for them to choose.
    Seen in Muse's app on their phone the same day: one main chat, permanent, where its own messages arrive,
    and secondary chats for one subject each, which can be renamed, pinned and archived; one memory for all;
-   the result of a job goes back to the chat it started from. To decide with them whether Aura gets a main chat.
+   the result of a job goes back to the chat it started from. They chose one main chat the same evening. To draw first.
 8. **Goals, offers and one library** (item 14). To spec with item 13.
 9. **The CRM as a Go sidecar** over Relaticle's tables, which stay as they are. To spec, right after
    [module-switch](plans/2026-12-27-module-switch.md). What the CMMS will share (token check, MCP skeleton,
@@ -141,6 +145,17 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
 Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the order the same day.
 
 ## Owed by closed plans
+
+- **Strumenti, part 1** (closed 2026-12-27, [run](verification/2026-12-24-strumenti-1.md)). Left:
+  - A real consent on a connector's page, and a shell box created from nothing.
+  - Small faults, for the plan of the small faults: the tool chooser in "Permessi di Aura" does not put an exact name
+    first; the focus ring on a list's first row is square over the card's round corners; a failed name lookup of the
+    model's address ends the turn as "Un errore interno"; the approval card's "Approva sempre, anche nei task" promises
+    too much, because a scheduled job keeps to its own consent; after a refusal by the person's own rule
+    Aura speaks of a "policy" instead of naming Strumenti; every "Nuova chat" opened and left empty stays in the list as
+    "Senza titolo". Seen once and not reproduced: a click lost on a connector's row, and a tab that answered nothing for
+    a minute after a new chat's first message.
+  - The tools' titles are in English: the servers declare them, and MCP gives a title no language.
 
 - **Idle cost** (closed 2026-12-26, [measurement](verification/2026-12-26-idle-cost.md)). Idle CPU of
   Aura, ArcadeDB and Postgres went from 137 % of a core to 12.5 %, and a reply reaches the graph in
