@@ -77,19 +77,26 @@ func (m *liveMCPMount) scheduleLateMount(ctx context.Context, name string) {
 func (m *liveMCPMount) mountSoon(ctx context.Context, name string) {
 	m.mu.Lock()
 	wake := m.lateWakes[name]
-	m.mu.Unlock()
-	if wake != nil {
-		wake()
-		return
+	_, trying := m.retrying[name]
+	if trying {
+		m.retrying[name] = true // for a loop inside an attempt, which has no sleep to end yet
 	}
-	m.scheduleLateMount(ctx, name)
+	m.mu.Unlock()
+	switch {
+	case wake != nil:
+		wake()
+	case !trying:
+		m.scheduleLateMount(ctx, name)
+	}
 }
 
-// sleepLate waits d, less when mountSoon wakes it.
+// sleepLate waits d, less when mountSoon asks: during the wait, or during the attempt before it.
 func (m *liveMCPMount) sleepLate(name string, d time.Duration) error {
 	ctx, wake := context.WithCancel(m.lateCtx)
 	defer wake()
 	m.mu.Lock()
+	asked := m.retrying[name]
+	m.retrying[name] = false
 	m.lateWakes[name] = wake
 	m.mu.Unlock()
 	defer func() {
@@ -97,6 +104,9 @@ func (m *liveMCPMount) sleepLate(name string, d time.Duration) error {
 		delete(m.lateWakes, name)
 		m.mu.Unlock()
 	}()
+	if asked {
+		return context.Canceled
+	}
 	return m.sleep(ctx, d)
 }
 
@@ -109,7 +119,11 @@ func (m *liveMCPMount) retryLate(ctx context.Context, name string) {
 	if !m.claimLateMount(name) {
 		return
 	}
-	defer m.releaseLateMount(name)
+	defer func() {
+		if m.releaseLateMount(name) {
+			m.scheduleLateMount(ctx, name)
+		}
+	}()
 	// The caller's values stay, the identity among them; lateCtx alone ends the loop.
 	ctx = context.WithoutCancel(ctx)
 	slog.Info("mcp late mount: retrying on a schedule", "server", redact.Line(name), "first_in", lateMountDelay(0).String())
@@ -204,14 +218,17 @@ func (m *liveMCPMount) claimLateMount(name string) bool {
 	if _, running := m.retrying[name]; running || m.closed {
 		return false
 	}
-	m.retrying[name] = struct{}{}
+	m.retrying[name] = false
 	return true
 }
 
-func (m *liveMCPMount) releaseLateMount(name string) {
+// releaseLateMount reports whether mountSoon asked again while the last attempt ran.
+func (m *liveMCPMount) releaseLateMount(name string) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	again := m.retrying[name]
 	delete(m.retrying, name)
+	return again
 }
 
 // sleepContext waits d, or returns ctx's error as soon as ctx ends.

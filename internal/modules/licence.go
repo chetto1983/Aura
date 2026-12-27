@@ -4,6 +4,7 @@ import (
 	"crypto/ed25519"
 	"crypto/x509"
 	_ "embed" // licence.pub
+	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
@@ -21,7 +22,8 @@ import (
 // check is allowed.
 
 const (
-	licencePEMType = "AURA LICENCE"
+	licenceBegin = "-----BEGIN AURA LICENCE-----"
+	licenceEnd   = "-----END AURA LICENCE-----"
 	// trialPeriod is how long every module works with no licence, from the installation's first
 	// day, which for one that already had the CRM is the day of the update.
 	trialPeriod = 30 * 24 * time.Hour
@@ -32,10 +34,16 @@ const (
 var (
 	// ErrMalformed reports a text that holds no whole licence.
 	ErrMalformed = errors.New("modules: not a licence")
+	// ErrSeveral reports a text that holds more than one licence, as a reply that quotes the last
+	// one does: which of them is meant is the person's to say.
+	ErrSeveral = errors.New("modules: more than one licence")
 	// ErrSignature reports a licence the operator's key did not sign, or one changed afterwards.
 	ErrSignature = errors.New("modules: the licence's signature does not match")
 	// ErrOtherInstallation reports a licence made out to another installation.
 	ErrOtherInstallation = errors.New("modules: the licence is for another installation")
+	// ErrOlder reports a licence issued before the one in place, which would take back what the
+	// later one gave.
+	ErrOlder = errors.New("modules: the licence is older than the one in place")
 	// ErrExpired reports a licence past its grace, which would allow nothing.
 	ErrExpired = errors.New("modules: the licence has expired")
 )
@@ -72,14 +80,20 @@ type Licence struct {
 	Expires *time.Time `json:"expires,omitempty"`
 }
 
-// Parse reads a licence out of text, which may be a mail around it, quoted or indented. The
-// signature is checked before anything it covers is read.
+// Parse reads a licence out of text, which may be a mail around it, quoted, indented or rewrapped:
+// of what stands between the two marks only the base64 counts. The signature is checked before
+// anything it covers is read.
 func Parse(text string, key ed25519.PublicKey) (Licence, error) {
-	block, _ := pem.Decode([]byte(unquote(text)))
-	if block == nil || block.Type != licencePEMType || len(block.Bytes) <= ed25519.SignatureSize {
+	_, rest, found := strings.Cut(text, licenceBegin)
+	if strings.Contains(rest, licenceBegin) {
+		return Licence{}, ErrSeveral
+	}
+	body, _, ended := strings.Cut(rest, licenceEnd)
+	signed, err := base64.StdEncoding.DecodeString(strings.Map(onlyBase64, body))
+	if !found || !ended || err != nil || len(signed) <= ed25519.SignatureSize {
 		return Licence{}, ErrMalformed
 	}
-	sig, msg := block.Bytes[:ed25519.SignatureSize], block.Bytes[ed25519.SignatureSize:]
+	sig, msg := signed[:ed25519.SignatureSize], signed[ed25519.SignatureSize:]
 	if !ed25519.Verify(key, msg, sig) {
 		return Licence{}, ErrSignature
 	}
@@ -90,13 +104,13 @@ func Parse(text string, key ed25519.PublicKey) (Licence, error) {
 	return l, nil
 }
 
-// unquote strips from every line the marks and spaces a mail client puts before it.
-func unquote(text string) string {
-	lines := strings.Split(text, "\n")
-	for i, line := range lines {
-		lines[i] = strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(line), "> \t"))
+// onlyBase64 drops what a mail client or a chat puts between the lines.
+func onlyBase64(r rune) rune {
+	switch {
+	case 'A' <= r && r <= 'Z', 'a' <= r && r <= 'z', '0' <= r && r <= '9', r == '+', r == '/', r == '=':
+		return r
 	}
-	return strings.Join(lines, "\n") + "\n"
+	return -1
 }
 
 // Reason says why a module may or may not be on.
@@ -149,16 +163,19 @@ func licensed(row Row, key ed25519.PublicKey, module string, now time.Time) (Rea
 	return ReasonExpired, time.Time{}
 }
 
-// Accept checks a licence before it replaces the stored one.
-func Accept(text string, key ed25519.PublicKey, installation string, now time.Time) error {
+// Accept checks a licence before it replaces the one in row.
+func Accept(text string, key ed25519.PublicKey, row Row, now time.Time) error {
 	l, err := Parse(text, key)
 	switch {
 	case err != nil:
 		return err
-	case !strings.EqualFold(l.Installation, installation):
+	case !strings.EqualFold(l.Installation, row.InstallationID):
 		return ErrOtherInstallation
 	case l.Expires != nil && !now.Before(l.Expires.Add(gracePeriod)):
 		return ErrExpired
+	}
+	if stored, err := Parse(row.Licence, key); err == nil && l.Issued.Before(stored.Issued) {
+		return ErrOlder
 	}
 	return nil
 }

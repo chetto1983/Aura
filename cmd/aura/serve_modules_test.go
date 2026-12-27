@@ -225,6 +225,35 @@ func TestModuleSwitchFollowsTheRow(t *testing.T) {
 	}
 }
 
+// stoppedByHand is a Docker daemon in which somebody stopped every container.
+type stoppedByHand struct{ started chan string }
+
+func (stoppedByHand) Observe(context.Context, string) (localsidecars.Observed, error) {
+	return localsidecars.Observed{Exists: true}, nil
+}
+func (e stoppedByHand) Start(_ context.Context, name string) error { e.started <- name; return nil }
+func (stoppedByHand) Stop(context.Context, string) error           { return nil }
+
+// A container the loop started once and that stopped again is not "starting" for ever.
+func TestModuleWhoseContainerStoppedAgainDidNotStart(t *testing.T) {
+	row := withModulesOff(t)
+	engine := stoppedByHand{started: make(chan string, 8)}
+	loop := localsidecars.NewLoop(engine, withModulesWanted(func(context.Context) map[localsidecars.Backend]bool {
+		return map[localsidecars.Backend]bool{}
+	}), managedSidecars())
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() { loop.Run(ctx); close(done) }()
+	t.Cleanup(func() { cancel(); <-done })
+	sw := newModuleSwitch(t.Context(), row, newTestLiveMount(), loop)
+	<-engine.started
+	eventually(t, func() bool {
+		loop.Nudge()
+		page, err := sw.Installation(t.Context())
+		return err == nil && page.Modules[0].State == localsidecars.StateStartFailed
+	}, "a container stopped again never read as not started")
+}
+
 func TestModuleServersNamesEveryRowOfTheRecipe(t *testing.T) {
 	withMemoryMCPRegistry(t)
 	seedMCPRegistry(t, mcp.ManagedConfig{Version: mcp.ManagedConfigVersion, MCPServers: map[string]mcp.ManagedServer{

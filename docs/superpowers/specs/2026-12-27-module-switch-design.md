@@ -173,7 +173,7 @@ The MCP board does not list a module that is off: it is turned on from Moduli, n
   2026-12-27). It signs in the browser with WebCrypto, from a file opened on the disk: no server, no
   build, no request. The key pair was made with `openssl genpkey -algorithm ed25519`. One sample file,
   `licence.golden`, is in both repositories, so a change of the format on one side turns a test red.
-- **The private key** is made on the operator's machine, in `~/.config/aura/`, readable only by
+- **The private key** is made on the operator's machine, readable only by
   them. It never enters the repository, a log or a chat. Losing it means a new public key in a new
   release and a new file for every customer, so the operator keeps a copy elsewhere.
 

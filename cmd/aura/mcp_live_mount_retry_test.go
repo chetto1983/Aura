@@ -399,6 +399,25 @@ func TestStartReconnectIsMountingUntilItsPassEnds(t *testing.T) {
 }
 
 // A module turned on again must not wait for the step of an hour an old failure had reached.
+// Asked while an attempt is running, there is no sleep to end: the loop starts over after it.
+func TestMountSoonDuringAnAttemptIsNotLost(t *testing.T) {
+	live, sidecar, clock, _ := lateMountFixture(t, 2)
+	done := runRetryLate(live, "memory")
+	clock.advance(t, lateMountDelay(0))
+	clock.waitAsleep(t, lateMountDelay(1))
+	entered, release := sidecar.blockNextOpen()
+	clock.wake(t)
+	waitDone(t, entered, "the second attempt never began")
+
+	live.mountSoon(t.Context(), "memory")
+	release()
+	clock.advance(t, lateMountDelay(0))
+	waitDone(t, done, "the loop did not mount the server")
+	if got := sidecar.counts(); got.opens != 3 || !live.Mounted("memory") {
+		t.Fatalf("sidecar = %+v, mounted %v, want a third open that mounts", got, live.Mounted("memory"))
+	}
+}
+
 func TestMountSoonStartsAnOldScheduleOver(t *testing.T) {
 	live, sidecar, clock, _ := lateMountFixture(t, 1)
 	done := runRetryLate(live, "memory")

@@ -35,7 +35,7 @@ func encode(t *testing.T, key ed25519.PrivateKey, l Licence) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return string(pem.EncodeToMemory(&pem.Block{Type: licencePEMType, Bytes: append(ed25519.Sign(key, msg), msg...)}))
+	return string(pem.EncodeToMemory(&pem.Block{Type: "AURA LICENCE", Bytes: append(ed25519.Sign(key, msg), msg...)}))
 }
 
 func sign(t *testing.T, key ed25519.PrivateKey, installation string, expires *time.Time, modules ...string) string {
@@ -72,6 +72,11 @@ func TestLicenceIsReadOutOfAMail(t *testing.T) {
 		"indented":          "   " + strings.ReplaceAll(text, "\n", "  \n   "),
 		"quoted in a reply": "Buongiorno,\r\necco la licenza:\r\n" + quoted + "\r\nSaluti",
 		"no last line end":  strings.TrimSpace(text),
+		"after a word":      "Licenza: " + text,
+		"on one line":       strings.ReplaceAll(text, "\n", " "),
+		"zero-width spaces": strings.ReplaceAll(text, "\n", "\u200b\n\ufeff"),
+		"a signed mail":     strings.ReplaceAll(text, "-----BEGIN", "- -----BEGIN"),
+		"after a key":       string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: []byte("x")})) + text,
 	} {
 		if _, err := Parse(pasted, public); err != nil {
 			t.Errorf("%s: %v", name, err)
@@ -94,8 +99,9 @@ func TestLicenceRefusals(t *testing.T) {
 		"empty":              {"", ErrMalformed},
 		"cut in half":        {text[:len(text)/2], ErrMalformed},
 		"another PEM file":   {string(other), ErrMalformed},
-		"signature alone":    {string(pem.EncodeToMemory(&pem.Block{Type: licencePEMType, Bytes: block.Bytes[:64]})), ErrMalformed},
-		"one byte changed":   {string(pem.EncodeToMemory(&pem.Block{Type: licencePEMType, Bytes: changed})), ErrSignature},
+		"signature alone":    {string(pem.EncodeToMemory(&pem.Block{Type: "AURA LICENCE", Bytes: block.Bytes[:64]})), ErrMalformed},
+		"two of them":        {text + "\n> " + strings.ReplaceAll(text, "\n", "\n> "), ErrSeveral},
+		"one byte changed":   {string(pem.EncodeToMemory(&pem.Block{Type: "AURA LICENCE", Bytes: changed})), ErrSignature},
 		"signed by a friend": {sign(t, stranger, thisInstallation, nil, CRM), ErrSignature},
 		"no customer":        {encode(t, private, Licence{Installation: thisInstallation}), ErrMalformed},
 	} {
@@ -140,6 +146,10 @@ func TestAllowed(t *testing.T) {
 
 func TestAccept(t *testing.T) {
 	public, private := keyPair(t)
+	issued := func(at time.Time) string {
+		return encode(t, private, Licence{Customer: "Officina Prova", Installation: thisInstallation, Modules: []string{CRM}, Issued: at})
+	}
+	row := Row{InstallationID: thisInstallation, Licence: issued(now.Add(-day))}
 	for name, tc := range map[string]struct {
 		text string
 		want error
@@ -149,8 +159,10 @@ func TestAccept(t *testing.T) {
 		"another's":           {sign(t, private, otherInstallation, nil, CRM), ErrOtherInstallation},
 		"expired for good":    {sign(t, private, thisInstallation, in(-31*day), CRM), ErrExpired},
 		"not a licence":       {"ciao", ErrMalformed},
+		"the one in place":    {row.Licence, nil},
+		"an older one":        {issued(now.Add(-2 * day)), ErrOlder},
 	} {
-		if err := Accept(tc.text, public, thisInstallation, now); !errors.Is(err, tc.want) {
+		if err := Accept(tc.text, public, row, now); !errors.Is(err, tc.want) {
 			t.Errorf("%s: %v, want %v", name, err, tc.want)
 		}
 	}

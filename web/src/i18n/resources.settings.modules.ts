@@ -8,7 +8,7 @@ export const modulesPageEn = {
     reason: {
       licensed: 'Included in the licence.',
       licensedUntil: 'Included in the licence until {{date}}.',
-      grace: 'The licence has expired. It stays on until {{date}}.',
+      grace: 'The licence has expired. It still works until {{date}}.',
       trial: 'On trial until {{date}}.',
       none: 'The trial is over: it needs a licence.',
       invalid: 'The stored licence is not valid: it needs a new one.',
@@ -25,6 +25,7 @@ export const modulesPageEn = {
     licence: 'Licence',
     customer: 'Made for',
     code: "This installation's code",
+    codeUse: 'To get a licence, send this code to whoever supplied Aura to you.',
     copy: 'Copy',
     paste: 'Paste the licence, or choose its file',
     replace: 'Paste a new licence, or choose its file',
@@ -34,9 +35,11 @@ export const modulesPageEn = {
     refusal: {
       licence_malformed:
         'This is not a whole licence. Copy it again, from the first line to the last.',
+      licence_several: 'There is more than one licence here. Paste only the new one.',
       licence_signature: 'This licence is not valid: it was changed, or Aura did not issue it.',
       licence_other_installation: 'This licence is for another installation. Check the code above.',
       licence_expired: 'This licence has already expired.',
+      licence_older: 'This licence is older than the one in place, which stays.',
       other: "Couldn't save the licence. Try again.",
     },
   },
@@ -50,7 +53,7 @@ export const modulesPageIt = {
     reason: {
       licensed: 'Compreso nella licenza.',
       licensedUntil: 'Compreso nella licenza fino al {{date}}.',
-      grace: 'La licenza è scaduta. Resta acceso fino al {{date}}.',
+      grace: 'La licenza è scaduta. Vale ancora fino al {{date}}.',
       trial: 'In prova fino al {{date}}.',
       none: 'La prova è finita: serve una licenza.',
       invalid: 'La licenza salvata non è valida: ne serve una nuova.',
@@ -67,6 +70,7 @@ export const modulesPageIt = {
     licence: 'Licenza',
     customer: 'Intestata a',
     code: 'Codice di questa installazione',
+    codeUse: 'Per avere una licenza manda questo codice a chi ti ha fornito Aura.',
     copy: 'Copia',
     paste: 'Incolla la licenza o scegli il file',
     replace: 'Incolla una nuova licenza o scegli il file',
@@ -76,10 +80,12 @@ export const modulesPageIt = {
     refusal: {
       licence_malformed:
         "Questa licenza non è intera. Copiala di nuovo, dalla prima all'ultima riga.",
+      licence_several: 'Qui c’è più di una licenza. Incolla solo quella nuova.',
       licence_signature: "Questa licenza non è valida: è stata modificata o non l'ha emessa Aura.",
       licence_other_installation:
         "Questa licenza è di un'altra installazione. Controlla il codice qui sopra.",
       licence_expired: 'Questa licenza è già scaduta.',
+      licence_older: 'Questa licenza è più vecchia di quella attiva, che resta al suo posto.',
       other: 'Non sono riuscita a salvare la licenza. Riprova.',
     },
   },

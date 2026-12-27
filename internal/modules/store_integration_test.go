@@ -60,7 +60,7 @@ func TestInstallationRowSurvivesTheSwitch(t *testing.T) {
 }
 
 // The switch writes one name into the stored list, so a module it does not know keeps its state:
-// an older Aura never turns a newer module back on, and two switches at once do not overwrite.
+// an older Aura never turns a newer module back on.
 func TestInstallationSwitchLeavesTheOtherModules(t *testing.T) {
 	ctx := context.Background()
 	pool := pgtest.MigratedPool(t)

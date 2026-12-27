@@ -41,7 +41,7 @@ type liveMCPMount struct {
 	// serverLocks serialize the mounts of one server, so an operator's mount and a late
 	// attempt never open two sessions of it.
 	serverLocks map[string]*sync.Mutex
-	retrying    map[string]struct{}
+	retrying    map[string]bool
 	// lateWakes ends the wait of the late mount asleep under each name (mountSoon).
 	lateWakes map[string]context.CancelFunc
 	// inflight cancels the handshake running under each server's lock, so an Unmount does not
@@ -87,7 +87,7 @@ func newLiveMount(processCtx context.Context, reg *tools.Registry, handles *runt
 		lateCtx:      lateCtx,
 		stopLate:     stopLate,
 		serverLocks:  map[string]*sync.Mutex{},
-		retrying:     map[string]struct{}{},
+		retrying:     map[string]bool{},
 		lateWakes:    map[string]context.CancelFunc{},
 		inflight:     map[string]context.CancelFunc{},
 		closers:      map[string]func() error{},

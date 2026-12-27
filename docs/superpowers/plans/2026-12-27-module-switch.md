@@ -39,6 +39,7 @@
 - **The module's containers reuse `localsidecars`' loop** with the module's name as the `Backend`. The loop, its settling and its status stay as they are.
 - **A module turned on mounts through `scheduleLateMount`.** Its first attempt comes after 30 s, about what the container needs. Task 1 measures it.
 - **Task 3 builds on the settings' list of `strumenti-1`,** on master since the afternoon of 2026-12-27.
+- **Two findings of the final review are left as they are.** A colleague writing a CRM note when an administrator turns the CRM off lands on the chat with no word about it: turning it off is rare and announced by who does it. `aura mcp disable crm` with the module on leaves the page saying "on": it is an operator's explicit command.
 - **The work is in a worktree,** `D:/tmp/aura-module` on the branch `module-switch`: two other sessions land from `D:/Aura` the same day. The migration is 0202 there, after the proposals' 0199 and the notifications' 0200 and 0201, and takes the next free number at landing.
 - **The lab VM is shared by those sessions:** its database is already at 0200, so this branch is deployed there only once both are on master and in it.
 
@@ -94,7 +95,7 @@
 - [x] **Step 1: failing tests** in `licence_test.go`, with a key pair made in the test: a round trip; one changed byte is `ErrSignature`; text around the block, CRLF and trailing spaces still parse; another installation; a table for `Allowed` at day 29 and day 31 of the trial, at expiry, at 29 and 31 days after it, with no expiry, and with the module missing from the licence during the trial (allowed) and after it (not).
 - [x] **Step 2: implement**, green. The signature is checked on the bytes before `json.Unmarshal`.
 - [x] **Step 3: the page that signs,** in the private repository `chetto1983/aura-licence` (operator, 2026-12-27, in place of a command in this one). `licence.golden` is in both, with a throwaway key.
-- [x] **Step 4: the real key,** made with `openssl` in `~/.config/aura/licence.key` in WSL, mode 0600. Only `internal/modules/licence.pub` is committed. The operator keeps a copy elsewhere.
+- [x] **Step 4: the real key,** made with `openssl` on the operator's machine. Only `internal/modules/licence.pub` is committed. The operator keeps a protected copy elsewhere.
 - [x] **Step 5: route and gate**, with a test that a refused licence leaves the stored one.
 - [ ] **Step 6: commit, deploy, E2E:** the VM in trial; a licence for another installation refused; the VM's own licence accepted; the row's `created_at` moved back 31 days with no licence, and the CRM goes off by itself. The row is put back afterwards.
 - [ ] **Step 7: review** (`opus`), then stop with the operator.

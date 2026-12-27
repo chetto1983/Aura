@@ -33,6 +33,7 @@ export function ModulesPage() {
     queryKey: MODULES_QUERY_KEY,
     queryFn: fetchModules,
     retry: false,
+    refetchOnWindowFocus: true, // another administrator may have switched one meanwhile
     refetchInterval: (q) => modulesRefetchInterval(q.state.data),
   });
   const { data } = query;
@@ -56,7 +57,10 @@ export function ModulesPage() {
           <ModuleRow key={module.name} module={module} />
         ))}
       </SettingsCard>
-      <SettingsCard title={t('settings.modulesPage.licence')}>
+      <SettingsCard
+        title={t('settings.modulesPage.licence')}
+        hint={t('settings.modulesPage.codeUse')}
+      >
         {data.customer === '' ? null : (
           <ValueRow label={t('settings.modulesPage.customer')} value={data.customer} />
         )}
@@ -79,6 +83,12 @@ function useReadAgain() {
     ]);
 }
 
+/** The last day that is whole before `until`: a trial ends at the hour it began, a licence at
+ * 23:59:59 of its last day. */
+function lastWholeDay(until: string): Date {
+  return new Date(Date.parse(until) - (24 * 60 * 60 - 1) * 1000);
+}
+
 /** One sentence: where the module is going, what keeps it from running, or why it may be on. */
 function useModuleSentence(module: ModuleStatus): string {
   const { t, i18n } = useTranslation();
@@ -90,7 +100,7 @@ function useModuleSentence(module: ModuleStatus): string {
   }
   if (module.until === undefined) return t(`settings.modulesPage.reason.${module.reason}`);
   const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'long' }).format(
-    new Date(module.until),
+    lastWholeDay(module.until),
   );
   const reason = module.reason === 'licensed' ? 'licensedUntil' : module.reason;
   return t(`settings.modulesPage.reason.${reason}`, { date });
@@ -122,9 +132,11 @@ function ModuleRow({ module }: { readonly module: ModuleStatus }) {
 
 const REFUSALS = [
   'licence_malformed',
+  'licence_several',
   'licence_signature',
   'licence_other_installation',
   'licence_expired',
+  'licence_older',
 ] as const;
 
 function refusal(error: unknown) {

@@ -54,7 +54,7 @@ export function saveLicence(licence: string): Promise<void> {
 
 /** Its container is on its way to where the switch is. */
 export function isSettling({ on, state }: ModuleStatus): boolean {
-  return on ? state === 'starting' || state === 'stopped' : state === 'running';
+  return state === 'starting' || state === (on ? 'stopped' : 'running');
 }
 
 const SETTLE_POLL_MS = 5000;

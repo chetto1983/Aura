@@ -132,9 +132,11 @@ var licenceRefusals = []struct {
 	word string
 }{
 	{modules.ErrMalformed, "licence_malformed"},
+	{modules.ErrSeveral, "licence_several"},
 	{modules.ErrSignature, "licence_signature"},
 	{modules.ErrOtherInstallation, "licence_other_installation"},
 	{modules.ErrExpired, "licence_expired"},
+	{modules.ErrOlder, "licence_older"},
 }
 
 func (s *Server) handleSetLicence(w http.ResponseWriter, r *http.Request) {

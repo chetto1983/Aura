@@ -66,7 +66,7 @@ describe('a module’s row', () => {
     const own = await toggle();
     expect(own).toBeChecked();
     expect(own).toHaveAccessibleDescription(
-      'Aziende, persone, trattative e attività del team. In prova fino al 26 gennaio 2027.',
+      'Aziende, persone, trattative e attività del team. In prova fino al 25 gennaio 2027.',
     );
   });
 
@@ -89,8 +89,13 @@ describe('a module’s row', () => {
     [{ state: 'missing' }, /non è installato/],
     [{ state: 'start_failed' }, /non è partito/],
     [{ state: 'unknown' }, /In prova fino al/],
-    [{ reason: 'grace' }, /scaduta\. Resta acceso fino al 26 gennaio 2027/],
-    [{ reason: 'licensed' }, /nella licenza fino al 26 gennaio 2027/],
+    [{ reason: 'grace' }, /scaduta\. Vale ancora fino al 25 gennaio 2027/],
+    [{ reason: 'licensed' }, /nella licenza fino al 25 gennaio 2027/],
+    [
+      { reason: 'licensed', until: new Date(2027, 11, 31, 23, 59, 59).toISOString() },
+      /nella licenza fino al 31 dicembre 2027/,
+    ],
+    [{ on: false, state: 'starting' }, /Si sta spegnendo/],
   ] as const)('with %j says %s', async (change, sentence) => {
     crm(change);
     draw();
@@ -154,9 +159,11 @@ describe('the licence', () => {
 
   it.each([
     ['licence_malformed', 422, /non è intera/],
+    ['licence_several', 422, /più di una licenza/],
     ['licence_signature', 422, /non è valida/],
     ['licence_other_installation', 422, /un'altra installazione/],
     ['licence_expired', 422, /già scaduta/],
+    ['licence_older', 422, /più vecchia/],
     ['modules_unavailable', 502, /Riprova/],
   ])('refused with %s says why and keeps the text', async (error, status, sentence) => {
     refuse = new Response(JSON.stringify({ error }), { status });

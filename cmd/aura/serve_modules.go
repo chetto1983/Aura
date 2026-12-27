@@ -138,6 +138,10 @@ func (s *moduleSwitch) Installation(ctx context.Context) (agui.ModulesPage, erro
 	states := map[string]string{}
 	for _, st := range s.loop.Snapshot() {
 		states[st.Name] = st.State
+		if st.Wanted && st.State == localsidecars.StateStopped {
+			// The loop started it once and it stopped again: nothing starts it before Aura restarts.
+			states[st.Name] = localsidecars.StateStartFailed
+		}
 	}
 	page := agui.ModulesPage{Installation: installation.ID, Customer: installation.Customer}
 	for _, st := range installation.Modules {

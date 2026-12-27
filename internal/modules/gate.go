@@ -113,7 +113,7 @@ func (g *Gate) Accept(ctx context.Context, text string) error {
 	if err != nil {
 		return err
 	}
-	return Accept(text, g.key, row.InstallationID, g.now())
+	return Accept(text, g.key, row, g.now())
 }
 
 // Names is every module that is on, and never nil.
