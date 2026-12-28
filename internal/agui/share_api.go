@@ -21,6 +21,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/chetto1983/aura/internal/conversations"
 	"github.com/chetto1983/aura/internal/identity"
 	"github.com/chetto1983/aura/internal/share"
 )
@@ -158,6 +159,8 @@ func (s *Server) handleShareCreate(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case errors.Is(err, share.ErrShareNotFound):
 			http.Error(w, sanitizeErr(err), http.StatusNotFound)
+		case errors.Is(err, share.ErrMainConversation):
+			writeStoreErr(w, conversations.ErrMainConversation)
 		case errors.Is(err, share.ErrSharePublicDisabled):
 			http.Error(w, sanitizeErr(err), http.StatusForbidden)
 		case errors.Is(err, share.ErrNonPositiveCustomExpiry):
@@ -211,7 +214,8 @@ func (s *Server) handleShareList(w http.ResponseWriter, r *http.Request) {
 
 // handleShareUpdateSnapshot re-snapshots an owner-scoped share, keeping the same token
 // (D-06). ANY error — foreign id, absent id, store failure — is 404, never 403 (SC4 row 6): a
-// foreign share id must be indistinguishable from a missing one.
+// foreign share id must be indistinguishable from a missing one. The owner's own link to the main
+// chat is 409 main_chat.
 func (s *Server) handleShareUpdateSnapshot(w http.ResponseWriter, r *http.Request) {
 	if s.share == nil {
 		http.Error(w, "share service unavailable", http.StatusServiceUnavailable)
@@ -223,6 +227,10 @@ func (s *Server) handleShareUpdateSnapshot(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	link, err := s.share.UpdateSnapshot(r.Context(), r.PathValue("id"), identityID)
+	if errors.Is(err, share.ErrMainConversation) {
+		writeStoreErr(w, conversations.ErrMainConversation)
+		return
+	}
 	if err != nil {
 		http.Error(w, sanitizeErr(err), http.StatusNotFound)
 		return

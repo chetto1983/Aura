@@ -46,7 +46,7 @@ vi.mock('../graph/GraphExplorer', () => ({ default: () => <div>graph page</div> 
 vi.mock('../governance/GovernanceWorkspace', () => ({ default: () => <div>governance page</div> }));
 vi.mock('../settings/SettingsWorkspace', () => ({ default: () => <div>settings page</div> }));
 
-const server = { liveRunId: '', approvals: 0, asking: 'c1' };
+const server = { liveRunId: '', approvals: 0, asking: 'c1', kind: 'chat' };
 let media: ReturnType<typeof switchableMatchMedia>;
 
 const conversation = () => ({
@@ -54,6 +54,7 @@ const conversation = () => ({
   Title: 'Offerta quadri',
   TitleSet: true,
   Status: 'active',
+  Kind: server.kind,
   CreatedAt: '2026-12-23T00:00:00Z',
   TotalInputTokens: 0,
   TotalOutputTokens: 0,
@@ -67,6 +68,7 @@ beforeEach(() => {
   server.liveRunId = '';
   server.approvals = 0;
   server.asking = 'c1';
+  server.kind = 'chat';
   media = switchableMatchMedia(true, PHONE_QUERY);
   vi.stubGlobal('matchMedia', media.matchMedia);
   vi.stubGlobal(
@@ -262,6 +264,15 @@ describe('AppShell on a phone', () => {
     fireEvent.click(within(sheet).getByRole('button', { name: 'Share conversation' }));
     expect(screen.queryByRole('dialog', { name: 'Conversation actions' })).toBeNull();
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
+  });
+
+  it('has no Share in the main chat’s sheet', async () => {
+    server.kind = 'main';
+    open();
+    fireEvent.click(await titleButton());
+    const sheet = screen.getByRole('dialog', { name: 'Conversation actions' });
+    expect(await within(sheet).findByRole('button', { name: 'Artifacts' })).toBeTruthy();
+    expect(within(sheet).queryByRole('button', { name: 'Share conversation' })).toBeNull();
   });
 
   it('leaves Back with Share alone once it has taken the sheet’s place', async () => {

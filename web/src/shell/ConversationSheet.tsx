@@ -9,7 +9,8 @@ import { Button } from '@/components/ui/button';
 interface ConversationSheetProps {
   readonly open: boolean;
   readonly onClose: () => void;
-  readonly onShareOpen: () => void;
+  /** Undefined where the chat is not shared whole: the main one, which never ends. */
+  readonly onShareOpen: (() => void) | undefined;
   readonly onShowList: () => void;
 }
 
@@ -46,10 +47,12 @@ export function ConversationSheet({
             {t(voiceMode ? 'chat.voiceMode.on' : 'chat.voiceMode.off')}
           </Button>
         ) : null}
-        <Button type="button" variant="ghost" onClick={choose(onShareOpen)} className={SHEET_ROW}>
-          <Share2 aria-hidden="true" />
-          {t('share.toggle.label')}
-        </Button>
+        {onShareOpen === undefined ? null : (
+          <Button type="button" variant="ghost" onClick={choose(onShareOpen)} className={SHEET_ROW}>
+            <Share2 aria-hidden="true" />
+            {t('share.toggle.label')}
+          </Button>
+        )}
         <Button type="button" variant="ghost" onClick={choose(onShowList)} className={SHEET_ROW}>
           <FileText aria-hidden="true" />
           {t('artifacts.title')}

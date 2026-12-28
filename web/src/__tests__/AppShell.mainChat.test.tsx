@@ -149,6 +149,23 @@ describe('AppShell — the main chat', () => {
     );
   }, 20_000);
 
+  it('is not shared whole, and the other chats are', async () => {
+    const { router } = cockpit('/');
+    await screen.findByText('main history', {}, WAIT);
+    const share = () => screen.queryByRole('button', { name: 'Share conversation' });
+    expect(share()).toBeNull();
+    expect(screen.getByRole('button', { name: 'Toggle the artifacts panel' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Offer' }));
+    await waitFor(() => {
+      expect(share()).not.toBeNull();
+    });
+    expect(at(router)).toBe('/c/one');
+    fireEvent.click(screen.getByRole('button', { name: 'Main chat' }));
+    await waitFor(() => {
+      expect(share()).toBeNull();
+    });
+  }, 20_000);
+
   it('gives an empty page at /new, which becomes a chat with its first message', async () => {
     const { router } = cockpit('/');
     await field();

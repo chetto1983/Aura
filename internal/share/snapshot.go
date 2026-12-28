@@ -69,11 +69,14 @@ type SnapshotArtifact struct {
 // conversations.Conversation. Conversation carries the owner's identity
 // UUID; accepting it here would put that leak back within reach and would
 // pull a conversations import into this package for no benefit. ConvMeta
-// carries only what a Snapshot needs: title, model, and creation time.
+// carries what a Snapshot needs, title, model, and creation time, and what
+// decides whether there is one.
 type ConvMeta struct {
 	Title     string
 	Model     string
 	CreatedAt time.Time
+	// Main is the owner's main chat. It never reaches a Snapshot: Create and Update refuse it.
+	Main bool
 }
 
 // Branch is the shared branch as BuildSnapshot reads it: the owner-trusted message history, and

@@ -76,6 +76,27 @@ describe('ChatWorkspaceControls', () => {
     expect(onShareOpen).toHaveBeenCalledTimes(1);
   });
 
+  it('has no ShareToggle where the chat cannot be shared, and keeps the other two', () => {
+    render(
+      <ChatActivityProvider>
+        <VoiceModeContext.Provider value={VOICE_ENABLED}>
+          <ChatWorkspaceControls
+            artifactsActive={false}
+            onArtifactsToggle={vi.fn()}
+            activityActive={false}
+            onActivityToggle={vi.fn()}
+            onShareOpen={undefined}
+          />
+        </VoiceModeContext.Provider>
+      </ChatActivityProvider>,
+    );
+    expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Activity',
+      'Voice mode off',
+      'Toggle the artifacts panel',
+    ]);
+  });
+
   it('renders ShareToggle neutral (no share-list data source wired yet)', () => {
     renderControls();
     const button = screen.getByRole('button', { name: 'Share conversation' });

@@ -88,6 +88,7 @@ export function AppShell() {
   const setSurface = useAreaChoice(surface, goTo);
   const openAreaPage = useOpenAreaPage(goTo);
   const showConversationNavigation = surface === 'chat';
+  const mainChat = mainId === undefined && !main.failed ? 'unknown' : activeThreadId === mainId;
   const [openAt, setOpenAt] = useState<ThreadOpenAt>();
   const searchHitNonce = useRef(0);
   const selectedIdRef = useRef(activeThreadId);
@@ -323,9 +324,7 @@ export function AppShell() {
             <ComposerDraftKeyContext.Provider value={composerKey(activeThreadId, identityId)}>
               <ExternalStoreChat
                 threadId={activeThreadId}
-                mainChat={
-                  mainId === undefined && !main.failed ? 'unknown' : activeThreadId === mainId
-                }
+                mainChat={mainChat}
                 onEnsureThread={ensureThread}
                 onArtifact={handleArtifact}
                 draftPrompt={composerDraftPrompt}
@@ -411,7 +410,7 @@ export function AppShell() {
                         conversationId={activeThreadId}
                         navigation={navigation}
                         workspace={workspace}
-                        onShareOpen={openShare}
+                        onShareOpen={mainChat === false ? openShare : undefined}
                         onClosePanel={closeSide}
                         onOpenBoard={openScheduledTasks}
                         onShowList={showList}
@@ -472,7 +471,7 @@ export function AppShell() {
                   {/* 37F plan 15: the conditional-mount idiom of the onboarding overlays — mounted
           only while open, so ShareModal's internal state resets to 'idle' fresh every time
           (D-01: never resumes a stale tier selection or a previous mint's state). */}
-                  {shareModalState === 'open' ? (
+                  {shareModalState === 'open' && mainChat === false ? (
                     <ShareModal threadId={activeThreadId} onClose={closeShare} />
                   ) : null}
                   <SystemUpdateLayer suppressed={onboardingOpen || firstRun.open} />
