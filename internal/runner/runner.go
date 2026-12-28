@@ -414,6 +414,9 @@ func (r *Runner) scopeContextToConversation(ctx context.Context, convID string) 
 	if err != nil {
 		return nil, fmt.Errorf("scope conversation identity: %w", err)
 	}
+	if conv.Kind == conversations.KindMain {
+		ctx = gateway.WithoutSessionScope(ctx)
+	}
 	if current := identityctx.IdentityID(ctx); current != "" {
 		if current != conv.IdentityID {
 			return nil, fmt.Errorf("conversation identity mismatch: context %s does not own conversation %s", current, convID)

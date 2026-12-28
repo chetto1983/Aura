@@ -10,8 +10,8 @@ import (
 var ErrCardWaiting = errors.New("a request of this conversation waits for an answer")
 
 // ClearConversation makes the next turn of the conversation start afresh (conversations.Store.Clear) and
-// returns the turn it does so after. A card that waits refuses it: the answer would be read without the
-// call it answers. The caller holds the thread lock.
+// returns the turn it does so after. What was approved "for this conversation" ends with it. A card that
+// waits refuses it: the answer would be read without the call it answers. The caller holds the thread lock.
 func (r *Runner) ClearConversation(ctx context.Context, convID string) (int, error) {
 	if !threadLockHeld(ctx) {
 		return 0, errors.New("clear: conversation lock is required")
@@ -36,5 +36,10 @@ func (r *Runner) ClearConversation(ctx context.Context, convID string) (int, err
 	} else if open {
 		return 0, ErrThreadBusy
 	}
-	return r.Conv.Clear(ctx, convID)
+	seq, err := r.Conv.Clear(ctx, convID)
+	if err != nil {
+		return 0, err
+	}
+	r.gateway.ForgetSessionGrants(convID)
+	return seq, nil
 }
