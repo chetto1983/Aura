@@ -3,11 +3,13 @@
 package crmserver_test
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -407,5 +409,54 @@ func TestUpdatesOfOneEmailAtOnce(t *testing.T) {
 		if refused[0] == refused[1] {
 			t.Errorf("round %d: %.200s / %.200s", round, said[0], said[1])
 		}
+	}
+}
+
+// A change waits for whoever holds the record, and then reads what they left: the line of the history shows
+// their value before ours, and a record they deleted takes nothing more.
+func TestAChangeWaitsForTheRecord(t *testing.T) {
+	c := newChanging(t)
+	while := func(t *testing.T, theirs, tool, arguments string) (bool, string) {
+		t.Helper()
+		held, err := c.pool.Begin(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = held.Rollback(context.Background()) }()
+		if _, err := held.Exec(t.Context(), theirs); err != nil {
+			t.Fatalf("%s: %v", theirs, err)
+		}
+		var refused bool
+		var said string
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			refused, said = c.call(t, c.person, tool, arguments)
+		}()
+		for c.one("SELECT count(*)::text FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'") == "0" {
+			select {
+			case <-done:
+				t.Fatalf("%s did not wait: %.200s", tool, said)
+			case <-time.After(10 * time.Millisecond):
+			}
+		}
+		if err := held.Commit(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		<-done
+		return refused, said
+	}
+	id := c.made("create-company-tool", `{"name":"Tenuta","custom_fields":{"settore":"mia"}}`)
+	hold := "SELECT id FROM companies WHERE id = '" + id + "' FOR NO KEY UPDATE;"
+	refused, said := while(t, hold+` UPDATE custom_field_values SET text_value = 'loro' WHERE entity_id = '`+id+`' AND text_value = 'mia'`,
+		"update-company-tool", `{"id":"`+id+`","custom_fields":{"settore":"nostra"}}`)
+	if old := c.one(`SELECT properties::jsonb->'custom_field_changes'->0->'old'->>'value' FROM activity_log
+		WHERE subject_id = $1 ORDER BY id DESC LIMIT 1`, id); refused || old != "loro" {
+		t.Errorf("the line says %q was there; %.200s", old, said)
+	}
+	refused, said = while(t, "UPDATE companies SET deleted_at = now() WHERE id = '"+id+"'",
+		"update-company-tool", `{"id":"`+id+`","name":"Tardi"}`)
+	if !refused || !strings.Contains(said, "non trovata") {
+		t.Errorf("after the delete: refused %t, %.200s", refused, said)
 	}
 }
