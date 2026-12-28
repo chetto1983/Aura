@@ -30,6 +30,10 @@ type Write struct {
 	// custom_fields at all, which for a new record is not the same as empty ones.
 	Custom map[string]json.RawMessage
 
+	// fields and formatted are read and converted by prepare, before the transaction.
+	fields    []field
+	formatted map[string]formatted
+
 	// wrong is what could not be read. It is said with whatever else is found wrong once the fields
 	// are known, so that a person corrects everything at once.
 	wrong refusals

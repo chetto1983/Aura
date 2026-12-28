@@ -1,0 +1,69 @@
+package crm
+
+// The formatted texts of a write are converted before its transaction begins: converting a large one waits
+// for its turn (W44), and nobody waits for that with a row or a connection held (W47).
+
+import (
+	"context"
+
+	"github.com/chetto1983/aura/internal/crm/crmdb/sqlc"
+)
+
+// formatted is a rich text of a write as it is to be kept, or why it cannot be.
+type formatted struct {
+	kept string
+	err  error
+	// stored is what the record held before the transaction, and again what would be kept of that. They are
+	// set for a change that brings another text than the one stored, which may still say the same: one that
+	// another writer kept in its own form.
+	stored, again string
+}
+
+// restates tells whether brought is the text now stored in another form. A text stored since it was
+// converted is not that one, and what is brought changes it.
+func (f formatted) restates(stored, brought string) bool {
+	return f.stored != "" && f.stored == stored && f.again == brought
+}
+
+// prepare reads what a write needs before its transaction: the fields of the kind, and the formatted texts
+// converted. id is the record being changed, empty for a new one.
+func (s *Store) prepare(ctx context.Context, c Caller, e Entity, id string, w Write) (Write, error) {
+	fields, err := s.fields(ctx, c.WorkspaceID)
+	if err != nil {
+		return Write{}, err
+	}
+	w.fields, w.formatted = fields[e.Type], map[string]formatted{}
+	var held map[string]sqlc.RecordValuesRow
+	checklists := e.Type == "task"
+	for _, f := range w.fields {
+		raw, named := w.Custom[f.Code]
+		if !named || f.Type != richType || f.Encrypted {
+			continue
+		}
+		// What is no text is nothing, or is refused with the other fields.
+		text, isText := scalarText(opened(raw))
+		if !isText {
+			continue
+		}
+		var done formatted
+		done.kept, done.err = readRichText(ctx, text, checklists)
+		if done.err == nil && isID(id) {
+			if held == nil {
+				if held, err = s.valuesOf(ctx, c, e, id); err != nil {
+					return Write{}, err
+				}
+			}
+			if stored := held[f.ID].TextValue; stored.Valid && stored.String != done.kept {
+				if again, err := readRichText(ctx, stored.String, checklists); err == nil {
+					done.stored, done.again = stored.String, again
+				}
+			}
+		}
+		// A caller who gave up while waiting is not told that the text is wrong.
+		if ctx.Err() != nil {
+			return Write{}, ctx.Err()
+		}
+		w.formatted[f.Code] = done
+	}
+	return w, nil
+}

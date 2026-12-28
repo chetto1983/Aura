@@ -2,7 +2,6 @@ package crm
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -72,6 +71,10 @@ func (s *Store) lock(ctx context.Context, c Caller, e Entity, id string) (locked
 // Update changes what the write brings of a record that is there, and answers it as Get does. What it
 // brings as it already is changes nothing: a call sent again leaves no second line in the history.
 func (s *Store) Update(ctx context.Context, c Caller, o Origin, e Entity, id string, w Write) (Record, error) {
+	w, err := s.prepare(ctx, c, e, id, w)
+	if err != nil {
+		return Record{}, err
+	}
 	return s.onRecord(ctx, c, e, id, nil, func(inside *Store, own locked) error {
 		return inside.update(ctx, c, o, e, own, w)
 	})
@@ -107,7 +110,7 @@ func (s *Store) update(ctx context.Context, c Caller, o Origin, e Entity, own lo
 	if err := s.changedRefs(ctx, c, e, own, w, checked, &found, &saved); err != nil {
 		return err
 	}
-	changedValues(e, w, held, checked.values, &found, &saved)
+	changedValues(w, held, checked.values, &found, &saved)
 	if len(w.Links) > 0 {
 		current, err := s.linksOf(ctx, e, own.id)
 		if err != nil {
@@ -164,13 +167,13 @@ func (s *Store) changedRefs(ctx context.Context, c Caller, e Entity, own locked,
 
 // changedValues notes the custom fields the write brings otherwise than they are kept. A field whose row
 // changes from nothing to nothing, as an empty text to none, has no line.
-func changedValues(e Entity, w Write, held holding, values []value, found *changes, saved *save) {
+func changedValues(w Write, held holding, values []value, found *changes, saved *save) {
 	for _, v := range values {
 		if _, sent := w.Custom[v.field.Code]; !sent {
 			continue
 		}
 		before := held.value(v.field)
-		if before.same(v, e.Type == "task") {
+		if before.same(v, w.formatted[v.field.Code]) {
 			continue
 		}
 		found.altered = append(found.altered, v)
@@ -273,8 +276,9 @@ func (s *Store) valuesOf(ctx context.Context, c Caller, e Entity, id string) (ma
 }
 
 // same tells whether what a write brings, other, is what is kept already: another order or other letters
-// are not. A rich text kept by another writer is the same when it would be kept as ours is.
-func (v value) same(other value, checklists bool) bool {
+// are not. A rich text kept by another writer is the same when text, converted before the transaction,
+// says that ours would keep it so.
+func (v value) same(other value, text formatted) bool {
 	a, b := v.kept, other.kept
 	switch fieldKinds[v.field.Type].column {
 	case stringColumn:
@@ -283,11 +287,7 @@ func (v value) same(other value, checklists bool) bool {
 		if a.TextValue == b.TextValue {
 			return true
 		}
-		if v.field.Type != richType || !a.TextValue.Valid || !b.TextValue.Valid {
-			return false
-		}
-		again, err := storedRichText(a.TextValue.String, checklists)
-		return err == nil && again == b.TextValue.String
+		return v.field.Type == richType && a.TextValue.Valid && b.TextValue.Valid && text.restates(a.TextValue.String, b.TextValue.String)
 	case booleanColumn:
 		return a.BooleanValue == b.BooleanValue
 	case integerColumn:
@@ -302,8 +302,9 @@ func (v value) same(other value, checklists bool) bool {
 		if a.JsonValue == nil || b.JsonValue == nil {
 			return a.JsonValue == nil && b.JsonValue == nil
 		}
-		var kept, brought []string
-		return json.Unmarshal(a.JsonValue, &kept) == nil && json.Unmarshal(b.JsonValue, &brought) == nil && slices.Equal(kept, brought)
+		kept, unread := listed(a.JsonValue)
+		brought, err := listed(b.JsonValue)
+		return unread == nil && err == nil && slices.Equal(kept, brought)
 	}
 	return true // a field of a kind that cannot be written
 }

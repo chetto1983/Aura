@@ -81,7 +81,13 @@ func (w Write) values(e Entity, fields []field, held holding, wrong *refusals) [
 		if !named {
 			continue
 		}
-		kept, err := f.keep(raw, e.Type == "task", len(held.value(f).list()))
+		var kept sqlc.RecordValuesRow
+		var err error
+		if text, converted := w.formatted[f.Code]; converted {
+			kept.TextValue.String, kept.TextValue.Valid, err = text.kept, text.err == nil, text.err
+		} else {
+			kept, err = f.keep(raw, e.Type == "task", len(held.value(f).list()))
+		}
 		if err != nil {
 			wrong.add(customFieldsArgument+"."+f.Code, f.Name, "%s.", err)
 			continue
@@ -143,20 +149,25 @@ func (f field) keep(raw json.RawMessage, checklists bool, had int) (kept sqlc.Re
 
 var colour = regexp.MustCompile(`^#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$`)
 
-// text keeps a text as it was written. A number or a yes is the text of it.
-func (f field) text(sent any, checklists bool) (string, error) {
-	var text string
+// scalarText is a value as a text: a number or a yes is the text of it.
+func scalarText(sent any) (string, bool) {
 	switch sent := sent.(type) {
 	case string:
-		text = sent
+		return sent, true
 	case json.Number:
-		text = sent.String()
+		return sent.String(), true
 	case bool:
-		text = map[bool]string{true: "1", false: "0"}[sent]
-	default:
-		return "", errNotText
+		return map[bool]string{true: "1", false: "0"}[sent], true
 	}
+	return "", false
+}
+
+// text keeps a text as it was written.
+func (f field) text(sent any, checklists bool) (string, error) {
+	text, isText := scalarText(sent)
 	switch {
+	case !isText:
+		return "", errNotText
 	case !storable(text):
 		return "", errNotStorable
 	case f.Type == "color-picker" && text != "" && !colour.MatchString(text):
@@ -416,11 +427,8 @@ func (v value) empty() bool {
 		!k.FloatValue.Valid && !k.DateValue.Valid && !k.DatetimeValue.Valid && len(v.list()) == 0
 }
 
-// list are the values of a field that holds several.
+// list are the values of a field that holds several, as they are read.
 func (v value) list() []string {
-	var list []string
-	if len(v.kept.JsonValue) > 0 {
-		_ = json.Unmarshal(v.kept.JsonValue, &list) // written by keep
-	}
+	list, _ := listed(v.kept.JsonValue) // what cannot be read is no value to compare or to write again
 	return list
 }

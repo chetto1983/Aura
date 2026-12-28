@@ -16,8 +16,12 @@ import (
 // Create saves a new record with its custom fields, its links and its history, all of them or nothing, and
 // answers it as Get does. Everything wrong with the write is refused at once.
 func (s *Store) Create(ctx context.Context, c Caller, o Origin, e Entity, w Write) (Record, error) {
+	w, err := s.prepare(ctx, c, e, "", w)
+	if err != nil {
+		return Record{}, err
+	}
 	var made Record
-	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) (err error) {
+	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) (err error) {
 		made, err = s.in(tx).create(ctx, c, o, e, w)
 		return err
 	})
@@ -85,10 +89,7 @@ type checkedWrite struct {
 // of one record only or a new tag, is locked until the transaction ends. held is the record being changed.
 func (s *Store) check(ctx context.Context, c Caller, e Entity, w Write, held holding) (checkedWrite, error) {
 	wrong := w.wrong.clone()
-	fields, err := s.fields(ctx, c.WorkspaceID)
-	if err != nil {
-		return checkedWrite{}, err
-	}
+	var err error
 	checked := checkedWrite{}
 	if checked.names, err = s.named(ctx, c, w.points(e), false); err != nil {
 		return checkedWrite{}, err
@@ -101,7 +102,7 @@ func (s *Store) check(ctx context.Context, c Caller, e Entity, w Write, held hol
 	for _, link := range e.links {
 		checked.demand(&wrong, link, w.Links[link.argument]...)
 	}
-	checked.values = w.values(e, fields[e.Type], held, &wrong)
+	checked.values = w.values(e, w.fields, held, &wrong)
 	if err := s.claim(ctx, c, e, checked.values, held, &wrong); err != nil {
 		return checkedWrite{}, err
 	}
