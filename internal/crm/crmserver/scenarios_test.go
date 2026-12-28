@@ -8,6 +8,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -20,18 +21,18 @@ import (
 )
 
 // scenariosReplayed are the beginnings of the scenarios' names that a test here replays.
-var scenariosReplayed = []string{"create-"}
+var scenariosReplayed = []string{"create-", "update-", "link-", "delete-"}
 
 // scenariosNotYet are the recorded scenarios the service cannot play, with who is to. It only shrinks.
 var scenariosNotYet = map[string]string{
-	"update-*":   "part 2, Task 2",
-	"link-*":     "part 2, Task 2",
-	"delete-*":   "part 2, Task 2",
 	"upsert-*":   "part 2, Task 3",
 	"settings-*": "part 3",
 }
 
 func TestReplayCreates(t *testing.T) { replayScenarios(t, "create-") }
+func TestReplayUpdates(t *testing.T) { replayScenarios(t, "update-") }
+func TestReplayLinks(t *testing.T)   { replayScenarios(t, "link-") }
+func TestReplayDeletes(t *testing.T) { replayScenarios(t, "delete-") }
 
 // A recorded scenario must not go unplayed without anybody noticing.
 func TestEveryScenarioIsAccountedFor(t *testing.T) {
@@ -57,6 +58,26 @@ func TestEveryScenarioIsAccountedFor(t *testing.T) {
 		if !awaited[pattern] {
 			t.Errorf("no scenario is %s, which %s is to answer", pattern, by)
 		}
+	}
+	// ofScenarios leaves to each replay its own differences: one of no replayed prefix nobody would check.
+	for _, one := range accepted {
+		for _, pattern := range one.files {
+			rest, ofScenario := strings.CutPrefix(pattern, "scenarios/")
+			if ofScenario && !slices.ContainsFunc(scenariosReplayed, func(prefix string) bool { return strings.HasPrefix(rest, prefix) }) {
+				t.Errorf("the accepted difference %q is for %s, which no replay compares", one.reason, pattern)
+			}
+		}
+	}
+}
+
+// An entry is called unused only by the replay of its own scenarios, and there it still is.
+func TestAReplayAsksOnlyItsOwnDifferencesToBeUsed(t *testing.T) {
+	list := []difference{{reason: "r", files: []string{"scenarios/create-a#01", "scenarios/update-b#01"}, settle: ourRefusal}}
+	one := map[string]question{"scenarios/update-b#01": {Call: "t", Answer: map[string]any{}}}
+	same := func(question) (answer, error) { return answer{Value: map[string]any{}}, nil }
+	problems := compareAll(one, ofScenarios(list, "update-"), same)
+	if len(problems) != 1 || !strings.Contains(problems[0], "explains nothing in scenarios/update-b#01") {
+		t.Errorf("problems: %v", problems)
 	}
 }
 
@@ -122,11 +143,28 @@ func replayScenarios(t *testing.T, prefix string) {
 	if t.Failed() {
 		return
 	}
-	problems := compareAll(steps, accepted, func(step question) (answer, error) { return answers[step.name], nil })
+	problems := compareAll(steps, ofScenarios(accepted, prefix), func(step question) (answer, error) { return answers[step.name], nil })
 	for _, problem := range problems {
 		t.Error(problem)
 	}
 	t.Logf("%s: %d recorded steps compared, %d problems", prefix, len(steps), len(problems))
+}
+
+// ofScenarios are the differences without the patterns of the other scenarios, which have nothing to
+// explain among these.
+func ofScenarios(all []difference, prefix string) []difference {
+	kept := make([]difference, 0, len(all))
+	for _, one := range all {
+		var files []string
+		for _, pattern := range one.files {
+			if !strings.HasPrefix(pattern, "scenarios/") || strings.HasPrefix(pattern, "scenarios/"+prefix) {
+				files = append(files, pattern)
+			}
+		}
+		one.files = files
+		kept = append(kept, one)
+	}
+	return kept
 }
 
 // play makes the calls of a scenario to a service of its own on the pool's database, which holds the

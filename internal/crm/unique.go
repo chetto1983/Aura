@@ -16,6 +16,12 @@ type claim struct {
 	shown string
 }
 
+// unique tells a field whose values belong to one record only. The mark means nothing for a yes or for
+// formatted text.
+func (f field) unique() bool {
+	return f.Unique && f.Type != richType && fieldKinds[f.Type].column != booleanColumn
+}
+
 // claims are the values that no other record may have: each of a list, or the one there is. A text of
 // blanks alone says nothing.
 func (v value) claims() []claim {
@@ -44,7 +50,7 @@ func unedged(value string) string {
 var sameKept = "CASE a.kept" +
 	" WHEN '" + jsonColumn + "' THEN EXISTS (SELECT 1 FROM json_array_elements_text(" + asList("v."+jsonColumn) + ") x (value) WHERE " + unedged("x.value") + " = " + unedged("a.value") + ")" +
 	" WHEN '" + textColumn + "' THEN " + unedged("v."+textColumn) + " = " + unedged("a.value") +
-	sameTyped(stringColumn, "text") + sameTyped(booleanColumn, "boolean") + sameTyped(integerColumn, "bigint") +
+	sameTyped(stringColumn, "text") + sameTyped(integerColumn, "bigint") +
 	sameTyped(floatColumn, "float8") + sameTyped(dateColumn, "date") + sameTyped(datetimeColumn, "timestamp") + " END"
 
 func sameTyped(column, kind string) string {
@@ -53,12 +59,19 @@ func sameTyped(column, kind string) string {
 
 // claim locks the values of the write that belong to one record only and its new tags, then refuses the
 // first that a live record has, and takes for a new tag the one somebody made meanwhile. A lock before the
-// look is what keeps two writes at once from both finding nothing.
-func (s *Store) claim(ctx context.Context, c Caller, e Entity, values []value, wrong *refusals) error {
+// look is what keeps two writes at once from both finding nothing. What the record holds already is not
+// looked at: a pair that is there stays until somebody touches it.
+func (s *Store) claim(ctx context.Context, c Caller, e Entity, values []value, held holding, wrong *refusals) error {
 	var claims []claim
 	for _, v := range values {
-		if v.field.Unique {
-			claims = append(claims, v.claims()...)
+		if !v.field.unique() {
+			continue
+		}
+		had := held.value(v.field).claims()
+		for _, one := range v.claims() {
+			if !slices.ContainsFunc(had, func(kept claim) bool { return kept.value == one.value }) {
+				claims = append(claims, one)
+			}
 		}
 	}
 	tags := newTags(values)
@@ -68,7 +81,7 @@ func (s *Store) claim(ctx context.Context, c Caller, e Entity, values []value, w
 	if err := s.lockValues(ctx, e, append(slices.Clone(claims), tags...)); err != nil {
 		return err
 	}
-	if err := s.refuseTaken(ctx, c, e, claims, wrong); err != nil {
+	if err := s.refuseTaken(ctx, c, e, claims, held.id, wrong); err != nil {
 		return err
 	}
 	if len(tags) == 0 {
@@ -111,8 +124,8 @@ func (s *Store) lockValues(ctx context.Context, e Entity, claims []claim) error 
 	return nil
 }
 
-// refuseTaken refuses the values that a live record has, and says which record by its name.
-func (s *Store) refuseTaken(ctx context.Context, c Caller, e Entity, claims []claim, wrong *refusals) error {
+// refuseTaken refuses the values that a live record has, own aside, and says which record by its name.
+func (s *Store) refuseTaken(ctx context.Context, c Caller, e Entity, claims []claim, own string, wrong *refusals) error {
 	if len(claims) == 0 {
 		return nil
 	}
@@ -123,7 +136,7 @@ func (s *Store) refuseTaken(ctx context.Context, c Caller, e Entity, claims []cl
 	}
 	q := &statement{}
 	read, err := s.query(ctx, "SELECT DISTINCT ON (a.place) a.place, r."+e.name+" AS holder FROM custom_field_values v JOIN "+e.Table+
-		" r ON r.id = v.entity_id AND "+q.live("r", e.Table, c.WorkspaceID)+
+		" r ON r.id = v.entity_id AND r.id <> "+q.arg(own)+" AND "+q.live("r", e.Table, c.WorkspaceID)+
 		" JOIN unnest("+q.arg(fields)+"::text[], "+q.arg(values)+"::text[], "+q.arg(columns)+"::text[]) WITH ORDINALITY a (field, value, kept, place)"+
 		" ON a.field = v.custom_field_id AND "+sameKept+
 		" WHERE v.tenant_id = "+q.arg(c.WorkspaceID)+" AND v.entity_type = "+q.arg(e.Type)+

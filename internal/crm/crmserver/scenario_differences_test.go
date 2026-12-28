@@ -4,6 +4,7 @@ package crmserver_test
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 )
 
@@ -69,24 +70,94 @@ func eachText(value any, rewrite func(string) string) any {
 	return value
 }
 
-// switchesInItalian is how the history of ours writes a yes.
-func switchesInItalian(want, _ *answer) {
-	for _, row := range want.Rows {
+// goneStageInHistory gives our words to a line of the history that calls by its id the stage that was
+// deleted under a deal.
+func goneStageInHistory(want, _ *answer) {
+	eachChange(want, func(change map[string]any) {
+		if old, _ := change["old"].(map[string]any); old != nil && old["label"] == old["value"] && change["code"] == "stage" {
+			old["label"] = "Opzione eliminata"
+		}
+	})
+}
+
+// eachChange visits the changes of fields and links in the history lines a step wrote.
+func eachChange(a *answer, visit func(change map[string]any)) {
+	for _, row := range a.Rows {
 		after, _ := row.(map[string]any)["after"].(map[string]any)
 		properties, _ := after["properties"].(map[string]any)
 		changes, _ := properties["custom_field_changes"].([]any)
 		for _, change := range changes {
-			change := change.(map[string]any)
-			if change["type"] != "toggle" && change["type"] != "checkbox" {
-				continue
-			}
-			for _, side := range []string{"old", "new"} {
-				if held := change[side].(map[string]any); held["label"] == "Yes" {
-					held["label"] = "Sì"
-				}
+			visit(change.(map[string]any))
+		}
+	}
+}
+
+// removedLinksInAnyOrder puts the history lines of both sides in the order of what they say, without the
+// numbers they were given: the recorded order is only that the rows were loaded in.
+func removedLinksInAnyOrder(want, got *answer) {
+	for _, side := range []*answer{want, got} {
+		slices.SortStableFunc(side.Rows, func(a, b any) int { return strings.Compare(historyContent(a), historyContent(b)) })
+		for _, row := range side.Rows {
+			if row := row.(map[string]any); row["table"] == "activity_log" {
+				delete(row, "id")
 			}
 		}
 	}
+}
+
+// historyContent is what a history row says, empty for another row, which so stays where it is, first.
+func historyContent(row any) string {
+	held := row.(map[string]any)
+	if held["table"] != "activity_log" {
+		return ""
+	}
+	after, _ := held["after"].(map[string]any)
+	written, _ := json.Marshal(after["properties"])
+	return string(written)
+}
+
+// nothingSaved is our answer that changes no row, to a call that changed rows in Relaticle. The answers
+// are still compared.
+func nothingSaved(want, got *answer) {
+	if !got.IsError && len(got.Rows) == 0 {
+		want.Rows = got.Rows
+	}
+}
+
+// savedNothingInstead is our answer that changes no row, to a call Relaticle failed on.
+func savedNothingInstead(want, got *answer) {
+	if want.IsError && !got.IsError && len(got.Rows) == 0 {
+		*want = *got
+	}
+}
+
+// unlinkedInstead is our removal of one link, which Relaticle refused: that row of the table goes, with its
+// line in the history, and nothing else changes.
+func unlinkedInstead(table string) func(want, got *answer) {
+	return func(want, got *answer) {
+		if !want.IsError || got.IsError || len(got.Rows) != 2 {
+			return
+		}
+		link, _ := got.Rows[0].(map[string]any)
+		line, _ := got.Rows[1].(map[string]any)
+		if link["table"] == table && link["change"] == "deleted" && line["table"] == "activity_log" && line["change"] == "created" {
+			*want = *got
+		}
+	}
+}
+
+// switchesInItalian is how the history of ours writes a yes.
+func switchesInItalian(want, _ *answer) {
+	eachChange(want, func(change map[string]any) {
+		if change["type"] != "toggle" && change["type"] != "checkbox" {
+			return
+		}
+		for _, side := range []string{"old", "new"} {
+			if held := change[side].(map[string]any); held["label"] == "Yes" {
+				held["label"] = "Sì"
+			}
+		}
+	})
 }
 
 // foundNow is the one record of that name, which Relaticle did not find.

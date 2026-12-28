@@ -29,14 +29,21 @@ var RequiredClaims = []string{emailClaim, nameClaim}
 
 // New answers for store at /mcp and under /api/v1/ to whoever verify accepts, once signed in to the CRM.
 func New(store *crm.Store, cfg mcpresource.Config, verify auth.TokenVerifier) http.Handler {
+	server := NewMCP(store)
+	mux := mcpresource.Mux(cfg, verify, maxBodyBytes, server, signedIn(store))
+	mux.Handle("/api/v1/", mcpresource.Handler(cfg, verify, maxBodyBytes, signedIn(store)(restRoutes(store))))
+	return mux
+}
+
+// NewMCP is the server of the CRM's tools. A call reaches it with the person New has signed in.
+func NewMCP(store *crm.Store) *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{Name: "aura-crm", Title: "CRM", Version: "1.0.0"}, nil)
 	addOverviewTools(server, store)
 	addRecordTools(server, store)
 	addSearchTool(server, store)
 	addCreateTools(server, store)
-	mux := mcpresource.Mux(cfg, verify, maxBodyBytes, server, signedIn(store))
-	mux.Handle("/api/v1/", mcpresource.Handler(cfg, verify, maxBodyBytes, signedIn(store)(restRoutes(store))))
-	return mux
+	addChangeTools(server, store)
+	return server
 }
 
 type callerKey struct{}

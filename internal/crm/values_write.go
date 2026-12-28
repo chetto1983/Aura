@@ -52,8 +52,8 @@ type value struct {
 }
 
 // values reads the custom fields of a write, one value for each field in use, and refuses each that
-// cannot be kept. Without custom_fields there are none.
-func (w Write) values(e Entity, fields []field, wrong *refusals) []value {
+// cannot be kept. Without custom_fields there are none. held is the record being changed.
+func (w Write) values(e Entity, fields []field, held holding, wrong *refusals) []value {
 	if w.Custom == nil {
 		return nil
 	}
@@ -78,7 +78,7 @@ func (w Write) values(e Entity, fields []field, wrong *refusals) []value {
 		if !named {
 			continue
 		}
-		kept, err := f.keep(raw, e.Type == "task")
+		kept, err := f.keep(raw, e.Type == "task", len(held.value(f).list()))
 		if err != nil {
 			wrong.add(customFieldsArgument+"."+f.Code, f.Name, "%s.", err)
 			continue
@@ -89,8 +89,8 @@ func (w Write) values(e Entity, fields []field, wrong *refusals) []value {
 }
 
 // keep turns what was sent into the column of the field's type. Nothing sent is nothing kept, and so is
-// an empty text but where a text is kept.
-func (f field) keep(raw json.RawMessage, checklists bool) (kept sqlc.RecordValuesRow, err error) {
+// an empty text but where a text is kept. had is how many values the record holds in the field.
+func (f field) keep(raw json.RawMessage, checklists bool, had int) (kept sqlc.RecordValuesRow, err error) {
 	sent := opened(raw)
 	column := fieldKinds[f.Type].column
 	switch {
@@ -131,7 +131,7 @@ func (f field) keep(raw json.RawMessage, checklists bool) (kept sqlc.RecordValue
 		kept.DatetimeValue = pgtype.Timestamp{Time: at, Valid: true}
 	case jsonColumn:
 		var list []string
-		if list, err = f.several(sent); err == nil {
+		if list, err = f.several(sent, had); err == nil {
 			kept.JsonValue, err = json.Marshal(list)
 		}
 	}
@@ -286,8 +286,9 @@ func (f field) called(named string) option {
 // folded is a text as it is compared with another written in other letters.
 func folded(text string) string { return strings.ToLower(strings.TrimSpace(text)) }
 
-// several reads a list, each entry as the field's type keeps it and once. The empty ones are dropped.
-func (f field) several(sent any) ([]string, error) {
+// several reads a list, each entry as the field's type keeps it and once. The empty ones are dropped. A
+// list that is longer than the limit already, as a merge leaves one, may be saved again if it does not grow.
+func (f field) several(sent any, had int) ([]string, error) {
 	entries, isList := entriesOf(sent)
 	if !isList {
 		return nil, errNotList
@@ -304,8 +305,8 @@ func (f field) several(sent any) ([]string, error) {
 			list = append(list, kept)
 		}
 	}
-	if most := f.limit(); most > 0 && len(list) > most {
-		return nil, fmt.Errorf("prende al massimo %d valori, non %d", most, len(list))
+	if most := f.limit(); most > 0 && len(list) > max(most, had) {
+		return nil, fmt.Errorf("prende al massimo %d valori, non %d", max(most, had), len(list))
 	}
 	return list, nil
 }
@@ -404,7 +405,7 @@ func storedDomain(text string) string {
 // empty tells a value that says nothing, which the history of a new record leaves out.
 func (v value) empty() bool {
 	k := v.kept
-	return !k.StringValue.Valid && k.TextValue.String == "" && !k.BooleanValue.Valid && !k.IntegerValue.Valid &&
+	return k.StringValue.String == "" && k.TextValue.String == "" && !k.BooleanValue.Valid && !k.IntegerValue.Valid &&
 		!k.FloatValue.Valid && !k.DateValue.Valid && !k.DatetimeValue.Valid && len(v.list()) == 0
 }
 

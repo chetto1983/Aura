@@ -58,6 +58,14 @@ var refTargets = map[string]target{
 	"contact_id":       {"contact_id", "Contatto", "people"},
 }
 
+// told is how a history line reads the column, where it is not the argument's own label.
+func (t target) told() string {
+	if t.argument == "contact_id" {
+		return "Referente"
+	}
+	return t.label
+}
+
 // recordLinks are the records a task or a note is linked to, in the order the history tells them.
 var recordLinks = []target{
 	{"company_ids", "Aziende", "companies"},

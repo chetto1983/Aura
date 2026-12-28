@@ -225,19 +225,29 @@ func TestToolsDeclareWhatTheyDo(t *testing.T) {
 	if err != nil || len(listed.Tools) == 0 {
 		t.Fatalf("tools: %v, %v", listed, err)
 	}
-	creates := 0
+	// Reads, creates, changes (updates, attaches, detaches) and deletes declare themselves each their way.
+	kinds := map[string]int{}
 	for _, tool := range listed.Tools {
-		hints := tool.Annotations
-		reads := !strings.HasPrefix(tool.Name, "create-")
-		if !reads {
-			creates++
+		verb, _, _ := strings.Cut(tool.Name, "-")
+		var reads, idempotent, destructive bool
+		switch verb {
+		case "create":
+		case "update", "attach", "detach":
+			verb, idempotent = "change", true
+		case "delete":
+			destructive = true
+		default:
+			verb, reads, idempotent = "read", true, true
 		}
-		if hints.ReadOnlyHint != reads || hints.IdempotentHint != reads || hints.DestructiveHint == nil || *hints.DestructiveHint || hints.OpenWorldHint == nil || *hints.OpenWorldHint {
+		kinds[verb]++
+		hints := tool.Annotations
+		if hints.ReadOnlyHint != reads || hints.IdempotentHint != idempotent || hints.DestructiveHint == nil || *hints.DestructiveHint != destructive ||
+			hints.OpenWorldHint == nil || *hints.OpenWorldHint {
 			t.Errorf("%s declares %+v", tool.Name, hints)
 		}
 	}
-	if creates != 5 {
-		t.Errorf("%d tools create, want 5", creates)
+	if kinds["create"] != 5 || kinds["change"] != 9 || kinds["delete"] != 5 {
+		t.Errorf("the tools by what they do: %v", kinds)
 	}
 }
 

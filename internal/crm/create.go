@@ -3,6 +3,8 @@ package crm
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -30,7 +32,7 @@ func (s *Store) create(ctx context.Context, c Caller, o Origin, e Entity, w Writ
 		w.wrong = w.wrong.clone()
 		w.wrong.add(e.name, e.nameLabel(), "è obbligatorio.")
 	}
-	checked, err := s.check(ctx, c, e, w)
+	checked, err := s.check(ctx, c, e, w, holding{})
 	if err != nil {
 		return Record{}, err
 	}
@@ -51,7 +53,7 @@ func (s *Store) create(ctx context.Context, c Caller, o Origin, e Entity, w Writ
 		return Record{}, err
 	}
 	saved := save{caller: c, origin: o, entity: e, id: id, at: now}
-	saved.add("created", map[string]any{e.name: *w.Name})
+	saved.add("created", map[string]any{"attributes": map[string]any{e.name: *w.Name}})
 	for _, v := range checked.values {
 		if !v.empty() {
 			saved.change(v.field.Code, v.field.Name, v.field.Type, none, v.logged())
@@ -80,15 +82,15 @@ type checkedWrite struct {
 }
 
 // check refuses at once everything that is wrong with a write. What nobody else may write meanwhile, a value
-// of one record only or a new tag, is locked until the transaction ends.
-func (s *Store) check(ctx context.Context, c Caller, e Entity, w Write) (checkedWrite, error) {
+// of one record only or a new tag, is locked until the transaction ends. held is the record being changed.
+func (s *Store) check(ctx context.Context, c Caller, e Entity, w Write, held holding) (checkedWrite, error) {
 	wrong := w.wrong.clone()
 	fields, err := s.fields(ctx, c.WorkspaceID)
 	if err != nil {
 		return checkedWrite{}, err
 	}
 	checked := checkedWrite{}
-	if checked.names, err = s.named(ctx, c, e, w); err != nil {
+	if checked.names, err = s.named(ctx, c, w.points(e), false); err != nil {
 		return checkedWrite{}, err
 	}
 	for _, column := range e.refs {
@@ -99,8 +101,8 @@ func (s *Store) check(ctx context.Context, c Caller, e Entity, w Write) (checked
 	for _, link := range e.links {
 		checked.demand(&wrong, link, w.Links[link.argument]...)
 	}
-	checked.values = w.values(e, fields[e.Type], &wrong)
-	if err := s.claim(ctx, c, e, checked.values, &wrong); err != nil {
+	checked.values = w.values(e, fields[e.Type], held, &wrong)
+	if err := s.claim(ctx, c, e, checked.values, held, &wrong); err != nil {
 		return checkedWrite{}, err
 	}
 	return checked, wrong.err()
@@ -119,43 +121,52 @@ func (w checkedWrite) demand(wrong *refusals, to target, ids ...string) {
 	}
 }
 
-// named reads the names of all the rows a write points at or links to, those that are there: the live
-// records of the workspace, and its people with the account that owns it.
-func (s *Store) named(ctx context.Context, c Caller, e Entity, w Write) (map[string]map[string]string, error) {
-	asked := map[string][]string{}
-	ask := func(to target, ids ...string) {
-		for _, id := range ids {
-			// Anything else would be cut to the length of an id.
-			if isID(id) {
-				asked[to.table] = append(asked[to.table], id)
-			}
-		}
-	}
+// points are the ids a write names, by the table they are in.
+func (w Write) points(e Entity) map[string][]string {
+	points := map[string][]string{}
 	for _, column := range e.refs {
 		if id := w.Refs[column]; id != nil {
-			ask(refTargets[column], *id)
+			points[refTargets[column].table] = append(points[refTargets[column].table], *id)
 		}
 	}
 	for _, link := range e.links {
-		ask(link, w.Links[link.argument]...)
+		points[link.table] = append(points[link.table], w.Links[link.argument]...)
 	}
+	return points
+}
+
+// named reads the names of rows by their ids: the live records of the workspace, and its people with the
+// account that owns it. With gone, for what a history says was there, the deleted records and whoever has
+// left are read too.
+func (s *Store) named(ctx context.Context, c Caller, points map[string][]string, gone bool) (map[string]map[string]string, error) {
 	names := map[string]map[string]string{}
-	if len(asked) == 0 {
-		return names, nil
-	}
 	q := &statement{}
 	var parts []string
-	for table, ids := range asked {
+	for _, table := range slices.Sorted(maps.Keys(points)) {
+		// Anything else would be cut to the length of an id.
+		ids := slices.DeleteFunc(slices.Clone(points[table]), func(id string) bool { return !isID(id) })
+		if len(ids) == 0 {
+			continue
+		}
 		names[table] = map[string]string{}
-		column, there := "name", q.live("r", table, c.WorkspaceID)
-		if table == usersTable {
-			workspace := q.arg(c.WorkspaceID)
-			there = "(EXISTS (SELECT 1 FROM workspace_user m WHERE m.user_id = r.id AND m.workspace_id = " + workspace +
-				") OR EXISTS (SELECT 1 FROM workspaces w WHERE w.user_id = r.id AND w.id = " + workspace + "))"
-		} else {
+		column, there := "name", ""
+		if table != usersTable {
 			column = entityOfTable(table).name
 		}
-		parts = append(parts, "SELECT '"+table+"' AS of, r.id::text AS id, r."+column+" AS name FROM "+table+" r WHERE r.id = ANY ("+q.arg(ids)+"::char(26)[]) AND "+there)
+		switch {
+		case table == usersTable && !gone:
+			workspace := q.arg(c.WorkspaceID)
+			there = " AND (EXISTS (SELECT 1 FROM workspace_user m WHERE m.user_id = r.id AND m.workspace_id = " + workspace +
+				") OR EXISTS (SELECT 1 FROM workspaces w WHERE w.user_id = r.id AND w.id = " + workspace + "))"
+		case table != usersTable && gone:
+			there = " AND r.workspace_id = " + q.arg(c.WorkspaceID)
+		case table != usersTable:
+			there = " AND " + q.live("r", table, c.WorkspaceID)
+		}
+		parts = append(parts, "SELECT '"+table+"' AS of, r.id::text AS id, r."+column+" AS name FROM "+table+" r WHERE r.id = ANY ("+q.arg(ids)+"::char(26)[])"+there)
+	}
+	if len(parts) == 0 {
+		return names, nil
 	}
 	read, err := s.query(ctx, strings.Join(parts, " UNION ALL "), q.args)
 	if err != nil {

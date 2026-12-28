@@ -77,11 +77,11 @@ func TestEveryTypeOfFieldCanBeUnique(t *testing.T) {
 // A choice is taken by its name: its id is for no person to read.
 func TestAUniqueChoiceIsSaidByItsName(t *testing.T) {
 	store, caller, pool, _ := writing(t)
-	makeUnique(t, pool, "zona", "certificazioni", "icp")
-	for code, sent := range map[string]string{"zona": `"Sud"`, "certificazioni": `["ISO 14001"]`, "icp": `true`} {
+	makeUnique(t, pool, "zona", "certificazioni")
+	for code, sent := range map[string]string{"zona": `"Sud"`, "certificazioni": `["ISO 14001"]`} {
 		_ = createCompany(t, store, caller, "Prima", code, sent) // one of the recorded companies may have it already
 		err := createCompany(t, store, caller, "Seconda", code, sent)
-		want := map[string]string{"zona": "Zona: Sud è già di ", "certificazioni": "Certificazioni: ISO 14001 è già di ", "icp": "ICP: Sì è già di "}[code]
+		want := map[string]string{"zona": "Zona: Sud è già di ", "certificazioni": "Certificazioni: ISO 14001 è già di "}[code]
 		if err == nil || !strings.HasPrefix(err.Error(), want) {
 			t.Errorf("%s: %v, want %q", code, err, want)
 		}

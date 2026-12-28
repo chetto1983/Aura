@@ -27,14 +27,15 @@ type save struct {
 
 type historyRow struct {
 	event string
-	// attributes are the record's own columns that changed.
-	attributes map[string]any
-	changes    []loggedChange
+	// record is what changed in the record's own columns: under `attributes` what they hold now, under
+	// `old` what they held.
+	record  map[string]any
+	changes []loggedChange
 }
 
 // add tells what happened to the record itself.
-func (s *save) add(event string, attributes map[string]any) {
-	s.rows = append(s.rows, historyRow{event: event, attributes: attributes})
+func (s *save) add(event string, record map[string]any) {
+	s.rows = append(s.rows, historyRow{event: event, record: record})
 }
 
 // change tells one custom field or link before and after.
@@ -100,6 +101,9 @@ type historyProperties struct {
 
 // addHistory writes the rows of a save in their order, as one.
 func (s *Store) addHistory(ctx context.Context, saved save) error {
+	if len(saved.rows) == 0 {
+		return nil
+	}
 	batch := uuid.New()
 	properties := historyProperties{Source: saved.origin.Source}
 	if saved.origin.RunID != "" {
@@ -110,8 +114,8 @@ func (s *Store) addHistory(ctx context.Context, saved save) error {
 		// PHP writes an object with nothing in it as [].
 		attributes := []byte("[]")
 		var err error
-		if len(row.attributes) > 0 {
-			if attributes, err = json.Marshal(map[string]any{"attributes": row.attributes}); err != nil {
+		if len(row.record) > 0 {
+			if attributes, err = json.Marshal(row.record); err != nil {
 				return err
 			}
 		}

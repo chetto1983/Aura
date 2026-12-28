@@ -35,7 +35,7 @@ func refusal(t *testing.T, code, sent string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.values(e, oneOfEach(), &w.wrong)
+	w.values(e, oneOfEach(), holding{}, &w.wrong)
 	if err := w.wrong.err(); err != nil {
 		return err.Error()
 	}
