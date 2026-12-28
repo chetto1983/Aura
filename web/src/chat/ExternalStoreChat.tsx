@@ -24,7 +24,7 @@ import { useThreadElicitations } from '../questions/useThreadElicitations';
 import { Composer } from './Composer';
 import { MomentLine } from './MomentLine';
 import { MoreMessages } from './MoreMessages';
-import { EmptyChat } from './proposals/Proposals';
+import { Offers } from './proposals/Offers';
 import { createAuraAttachmentAdapter } from './attachments/auraAttachmentAdapter';
 import { useComposerSkills } from './composer/useComposerSkills';
 import { CompactionMarker } from './compaction/CompactionMarker';
@@ -402,22 +402,11 @@ export function ExternalStoreChat({
                 onToEnd={parts.toEnd}
                 onBackToLatest={atEnd ? undefined : parts.backToLatest}
               >
-                <AuiIf condition={(s) => s.thread.isEmpty}>
-                  {oneLine && !historySettled ? (
+                {oneLine && !historySettled ? (
+                  <AuiIf condition={(s) => s.thread.isEmpty}>
                     <ChatWait />
-                  ) : (
-                    <EmptyChat
-                      threadId={threadId}
-                      // The runtime's isEmpty lags the history by a commit, and a mount counts.
-                      historyReady={historyReady && messages.length === 0}
-                      onStart={(words) => {
-                        runtime.thread.append(words);
-                      }}
-                      onRequestDraftPrompt={onRequestDraftPrompt}
-                      onNoneLeft={() => composerInputRef.current?.focus()}
-                    />
-                  )}
-                </AuiIf>
+                  </AuiIf>
+                ) : null}
 
                 <MoreMessages side="earlier" {...parts.earlier} />
 
@@ -465,6 +454,17 @@ export function ExternalStoreChat({
                     isStreaming={isRunning}
                     stop={stop.state.request}
                     {...answers}
+                  />
+                ) : null}
+
+                {mainChat === true ? (
+                  <Offers
+                    threadId={threadId}
+                    shown={historySettled && atEnd}
+                    messages={messages}
+                    locked={approvalPending || stopping || holdsAnswer}
+                    onRequestDraftPrompt={onRequestDraftPrompt}
+                    onFocusBox={() => composerInputRef.current?.focus()}
                   />
                 ) : null}
               </ThreadViewport>

@@ -68,18 +68,18 @@ func mayRunAura(pool *pgxpool.Pool) func(ctx context.Context, identityID string)
 
 // Read notes the opening before it schedules the first look, which skips a page nobody has opened.
 // Who may not run Aura is offered nothing they could not start, and no look is made for them.
-func (p *proposalsPage) Read(ctx context.Context, identityID string) ([]proposals.Item, error) {
+func (p *proposalsPage) Read(ctx context.Context, identityID string) (proposals.Page, error) {
 	if allowed, err := p.mayRun(ctx, identityID); err != nil || !allowed {
-		return nil, err
+		return proposals.Page{}, err
 	}
 	page, err := p.store.Read(ctx, identityID, time.Now())
 	if err != nil {
-		return nil, err
+		return proposals.Page{}, err
 	}
 	if err := p.ensureTask(ctx, identityID); err != nil {
 		slog.Warn("proposals: the looks could not be scheduled", "identity_id", identityID, "err", err)
 	}
-	return page.Items, nil
+	return page, nil
 }
 
 func (p *proposalsPage) Leave(ctx context.Context, identityID, id string) (bool, error) {

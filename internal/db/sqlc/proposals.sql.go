@@ -42,6 +42,7 @@ LEFT JOIN LATERAL (
     SELECT left(t.content, 400) AS content
     FROM aura.conversation_turns t
     WHERE t.conversation_id = c.id AND t.role = 'assistant' AND t.tool_calls IS NULL AND t.content <> ''
+      AND COALESCE(t.delivery_key, '') NOT LIKE 'run:%'
     ORDER BY t.seq DESC LIMIT 1
 ) answered ON true
 WHERE c.identity_id = $2 AND c.status = 'active' AND c.last_active_at > $1::timestamptz
@@ -61,7 +62,8 @@ type ListRecentChatsRow struct {
 }
 
 // The chats the person wrote in since then, with their last words and the last answer. A conversation
-// a scheduled task opened holds no turn of theirs.
+// a scheduled task opened holds no turn of theirs. A run's record (delivery_key 'run:…') is no answer
+// to them, and may carry a stranger's words.
 func (q *Queries) ListRecentChats(ctx context.Context, arg ListRecentChatsParams) ([]ListRecentChatsRow, error) {
 	rows, err := q.db.Query(ctx, listRecentChats, arg.Since, arg.IdentityID)
 	if err != nil {

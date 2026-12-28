@@ -85,13 +85,14 @@ describe('ExternalStoreChat (CHAT-01)', () => {
     localStorage.removeItem('aura.chat.reasoning.shown');
   });
 
-  it('renders the empty-thread state before any turn', () => {
+  it('shows an empty chat as the composer alone', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(() => Promise.resolve(messagesSnapshotResponse([]))),
     );
     renderChat(<ExternalStoreChat threadId="conv-1" />);
-    expect(screen.getByText('Write below, or start from an idea.')).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'Suggestions' })).toBeNull();
+    expect(screen.queryByRole('heading')).toBeNull();
     expect(screen.getByPlaceholderText('Ask Aura')).toBeTruthy();
   });
 

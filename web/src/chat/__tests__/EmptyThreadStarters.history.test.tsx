@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n/i18n';
@@ -75,13 +75,13 @@ describe('empty-thread starter history readiness', () => {
       'fetch',
       vi.fn((input: RequestInfo | URL) => {
         const url = requestURL(input);
-        if (url === '/threads/conv-1/messages?from=1') return history.promise;
+        if (url === '/threads/conv-1/messages?turns=60') return history.promise;
         if (url.startsWith('/api/assets')) return Promise.resolve(json([]));
         return Promise.resolve(json({}));
       }),
     );
 
-    renderChat(<ExternalStoreChat threadId="conv-1" />);
+    renderChat(<ExternalStoreChat threadId="conv-1" mainChat />);
     expect(starter()).toBeNull();
 
     await act(async () => {
@@ -98,13 +98,13 @@ describe('empty-thread starter history readiness', () => {
       'fetch',
       vi.fn((input: RequestInfo | URL) => {
         const url = requestURL(input);
-        if (url === '/threads/conv-1/messages?from=1') return history.promise;
+        if (url === '/threads/conv-1/messages?turns=60') return history.promise;
         if (url.startsWith('/api/assets')) return Promise.resolve(json([]));
         return Promise.resolve(json({}));
       }),
     );
 
-    renderChat(<ExternalStoreChat threadId="conv-1" />);
+    renderChat(<ExternalStoreChat threadId="conv-1" mainChat />);
     expect(starter()).toBeNull();
 
     await act(async () => {
@@ -116,19 +116,28 @@ describe('empty-thread starter history readiness', () => {
     expect(starter()).toBeNull();
   });
 
-  it('never counts an opening for a chat that has messages', async () => {
+  // Asking counts as an opening, and the answer of an empty chat is not waited for as long.
+  it('asks for no offers before the history is in', async () => {
+    const history = deferred<Response>();
     const fetcher = vi.fn((input: RequestInfo | URL) => {
       const url = requestURL(input);
-      if (url === '/threads/conv-1/messages?from=1') return Promise.resolve(populatedSnapshot());
+      if (url === '/threads/conv-1/messages?turns=60') return history.promise;
       if (url.startsWith('/api/assets')) return Promise.resolve(json([]));
       return Promise.resolve(json({}));
     });
     vi.stubGlobal('fetch', fetcher);
+    const asked = () => fetcher.mock.calls.map(([input]) => requestURL(input));
 
-    renderChat(<ExternalStoreChat threadId="conv-1" />);
-    await screen.findByText('Persisted question');
+    renderChat(<ExternalStoreChat threadId="conv-1" mainChat />);
+    expect(asked()).not.toContain('/api/proposals');
 
-    expect(fetcher.mock.calls.map(([input]) => requestURL(input))).not.toContain('/api/proposals');
+    await act(async () => {
+      history.resolve(populatedSnapshot());
+      await history.promise;
+    });
+    await waitFor(() => {
+      expect(asked()).toContain('/api/proposals');
+    });
   });
 
   it('keeps starters absent after history rejects', async () => {
@@ -136,12 +145,12 @@ describe('empty-thread starter history readiness', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL) => {
-        if (requestURL(input) === '/threads/conv-1/messages?from=1') return history.promise;
+        if (requestURL(input) === '/threads/conv-1/messages?turns=60') return history.promise;
         return Promise.resolve(json({}));
       }),
     );
 
-    renderChat(<ExternalStoreChat threadId="conv-1" />);
+    renderChat(<ExternalStoreChat threadId="conv-1" mainChat />);
     expect(starter()).toBeNull();
 
     await act(async () => {
@@ -155,15 +164,19 @@ describe('empty-thread starter history readiness', () => {
     expect(starter()).toBeNull();
   });
 
-  it('shows starters for the intentional no-thread state without loading history', async () => {
+  it('shows no starters on a new chat, and reads no history for it', async () => {
     const fetchSpy = vi
       .fn<(input: RequestInfo | URL) => Promise<Response>>()
       .mockImplementation(() => Promise.resolve(json({})));
     vi.stubGlobal('fetch', fetchSpy);
 
     renderChat(<ExternalStoreChat threadId="" />);
+    await act(async () => {
+      await Promise.resolve();
+    });
 
-    expect(await screen.findByRole('group', { name: 'Suggestions' })).toBeTruthy();
+    expect(starter()).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Suggestions' })).toBeNull();
     expect(fetchSpy.mock.calls.some(([input]) => requestURL(input).includes('/messages'))).toBe(
       false,
     );
@@ -176,17 +189,17 @@ describe('empty-thread starter history readiness', () => {
       'fetch',
       vi.fn((input: RequestInfo | URL) => {
         const url = requestURL(input);
-        if (url === '/threads/conv-a/messages?from=1') return first.promise;
-        if (url === '/threads/conv-b/messages?from=1') return second.promise;
+        if (url === '/threads/conv-a/messages?turns=60') return first.promise;
+        if (url === '/threads/conv-b/messages?turns=60') return second.promise;
         if (url.startsWith('/api/assets')) return Promise.resolve(json([]));
         return Promise.resolve(json({}));
       }),
     );
 
-    const { rerenderChat } = renderChat(<ExternalStoreChat threadId="conv-a" />);
+    const { rerenderChat } = renderChat(<ExternalStoreChat threadId="conv-a" mainChat />);
     expect(starter()).toBeNull();
 
-    rerenderChat(<ExternalStoreChat threadId="conv-b" />);
+    rerenderChat(<ExternalStoreChat threadId="conv-b" mainChat />);
     expect(starter()).toBeNull();
 
     await act(async () => {

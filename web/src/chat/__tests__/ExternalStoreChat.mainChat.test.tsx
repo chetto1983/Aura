@@ -279,7 +279,9 @@ describe('the main chat, in parts', () => {
       server.turns = [];
       server.runs = [answering('turn 2', 1, 2)];
       open();
-      await screen.findByRole('heading', { name: i18n.t('chat.empty.thread.heading') });
+      await screen.findByRole('button', {
+        name: i18n.t('chat.empty.thread.starters.research.label'),
+      });
       sendPrompt('turn 1');
       await screen.findByText('turn 2');
       server.turns = talk(2);

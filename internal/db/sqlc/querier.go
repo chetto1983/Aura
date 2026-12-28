@@ -647,7 +647,8 @@ type Querier interface {
 	// compares as NULL and yields an empty page.
 	ListRecentAssets(ctx context.Context, arg ListRecentAssetsParams) ([]AuraAssets, error)
 	// The chats the person wrote in since then, with their last words and the last answer. A conversation
-	// a scheduled task opened holds no turn of theirs.
+	// a scheduled task opened holds no turn of theirs. A run's record (delivery_key 'run:…') is no answer
+	// to them, and may carry a stranger's words.
 	ListRecentChats(ctx context.Context, arg ListRecentChatsParams) ([]ListRecentChatsRow, error)
 	ListRecentPausedStates(ctx context.Context, limit int32) ([]AuraPausedStates, error)
 	// A completed, undelivered job is recoverable only while BindMediaJobAssetDelivery could still

@@ -42,8 +42,8 @@ func TestTwoFirstOpeningsScheduleOneTask(t *testing.T) {
 	var wg sync.WaitGroup
 	for range 8 {
 		wg.Go(func() {
-			if items, err := page.Read(ctx, owner); err != nil || len(items) != 0 {
-				t.Errorf("items = %+v, %v", items, err)
+			if got, err := page.Read(ctx, owner); err != nil || len(got.Items) != 0 {
+				t.Errorf("items = %+v, %v", got, err)
 			}
 		})
 	}

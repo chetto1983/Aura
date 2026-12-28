@@ -4,17 +4,18 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/chetto1983/aura/internal/proposals"
 )
 
-// proposals_api.go serves what Aura would start from today to the empty chat
+// proposals_api.go serves what Aura would start from today to the main chat
 // (docs/superpowers/specs/2026-12-27-proposals-design.md). They are the authenticated principal's
 // own, so the routes take no identity.
 
 // proposalsService is the seam over one identity's proposals. Read is an opening of the page.
 type proposalsService interface {
-	Read(ctx context.Context, identityID string) ([]proposals.Item, error)
+	Read(ctx context.Context, identityID string) (proposals.Page, error)
 	Leave(ctx context.Context, identityID, id string) (bool, error)
 }
 
@@ -36,13 +37,16 @@ type proposalWire struct {
 
 type proposalsWire struct {
 	Items []proposalWire `json:"items"`
+	// LookedAt is when the look that left them ended: the page folds them once the person has
+	// written after it.
+	LookedAt time.Time `json:"lookedAt,omitzero"`
 }
 
 func (s *Server) handleListProposals(w http.ResponseWriter, r *http.Request) {
 	answerService(w, "proposals", s.proposals, func(service proposalsService) (proposalsWire, error) {
-		items, err := service.Read(r.Context(), scopedIdentityID(r.Context()))
-		out := proposalsWire{Items: make([]proposalWire, 0, len(items))}
-		for _, i := range items {
+		page, err := service.Read(r.Context(), scopedIdentityID(r.Context()))
+		out := proposalsWire{Items: make([]proposalWire, 0, len(page.Items)), LookedAt: page.LookedAt}
+		for _, i := range page.Items {
 			out.Items = append(out.Items, proposalWire{
 				ID: i.ID, Icon: i.Icon, Title: SanitizeString(i.Title), Reason: SanitizeString(i.Reason),
 				Button: SanitizeString(i.Button),

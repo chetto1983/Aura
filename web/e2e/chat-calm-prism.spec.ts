@@ -10,6 +10,7 @@ import {
 } from './support/calmPrismGeometry';
 import { collectBrowserHealth } from './support/browserHealth';
 import {
+  EMPTY_CONV_ID,
   ERROR_TOKEN,
   installCalmPrismFixture,
   openCalmPrism,
@@ -169,10 +170,21 @@ test.describe('Calm Prism Chrome contracts', () => {
     health.assertClean();
   });
 
-  test('empty thread exposes all localized starters', async ({ page, baseURL }) => {
+  test('an empty main chat exposes all localized starters', async ({ page, baseURL }) => {
     await page.setViewportSize({ width: 1440, height: 1000 });
     const health = collectBrowserHealth(page, origin(baseURL));
     await installCalmPrismFixture(page, 'dark', true);
+    const main = {
+      ID: EMPTY_CONV_ID,
+      Title: 'Aura',
+      TitleSet: true,
+      Status: 'active',
+      Kind: 'main',
+    };
+    await page.route('**/api/conversations*', (route) => route.fulfill({ json: [main] }));
+    await page.route(`**/api/conversations/${EMPTY_CONV_ID}`, (route) =>
+      route.fulfill({ json: main }),
+    );
     await openCalmPrism(page, true);
     const starters = page.getByRole('group', { name: 'Suggestions' });
     for (const label of [

@@ -11,11 +11,13 @@ vi.mock('../activity/ActivityPanel', () => import('@/test/activityPanelStub'));
 // MAIN pane bound to the dead threadId — messages + composer stayed live and
 // the next send hit thread-not-found. On a confirmed delete of the active row
 // the pane must reset to the pristine new-chat state (cleared selection +
-// route '/': EmptyThreadStarters, next send creates via ensureThread). A
+// route '/', the main chat). A
 // non-active delete must NOT touch the pane. Mirrors the heavy AppShell
 // harness (AppShell.conversation.test.tsx) incl. its widened async timeout.
 
 const ASYNC_TIMEOUT_MS = 120000;
+// The empty main chat is the one that offers them.
+const STARTER = { name: 'Research a topic' };
 
 interface Row {
   ID: string;
@@ -150,7 +152,7 @@ describe('AppShell — deleting the active conversation resets the main pane', (
       await waitFor(() => {
         expect(screen.queryByText('Saved answer body.')).toBeNull();
       });
-      expect(await screen.findByText('Ask Aura', { selector: 'h2' })).toBeTruthy();
+      expect(await screen.findByRole('button', STARTER)).toBeTruthy();
       // The surviving row is not silently promoted to active (reset-to-new-chat
       // convention, least surprising after an explicit delete).
       await waitFor(() => {
@@ -181,7 +183,7 @@ describe('AppShell — deleting the active conversation resets the main pane', (
       expect(screen.getByRole('button', { name: 'Active run' }).getAttribute('aria-current')).toBe(
         'true',
       );
-      expect(screen.queryByText('Ask Aura', { selector: 'h2' })).toBeNull();
+      expect(screen.queryByRole('button', STARTER)).toBeNull();
     },
     ASYNC_TIMEOUT_MS,
   );
@@ -197,7 +199,7 @@ describe('AppShell — deleting the active conversation resets the main pane', (
       await waitFor(() => {
         expect(screen.queryByText('Saved answer body.')).toBeNull();
       });
-      expect(await screen.findByText('Ask Aura', { selector: 'h2' })).toBeTruthy();
+      expect(await screen.findByRole('button', STARTER)).toBeTruthy();
       // Sidebar shows its empty state (no rows left).
       expect(screen.queryByRole('button', { name: 'Only run' })).toBeNull();
     },

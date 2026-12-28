@@ -1,11 +1,10 @@
 export const chatEmptyEn = {
   thread: {
-    heading: 'Ask Aura',
-    body: 'Write below, or start from an idea.',
     proposals: {
       today: 'Today I would start here.',
-      none: 'Nothing is waiting for you right now.',
       notNow: 'Not now',
+      folded_one: '1 suggestion for today',
+      folded_other: '{{count}} suggestions for today',
     },
     starters: {
       research: {
@@ -31,12 +30,11 @@ export const chatEmptyEn = {
 
 export const chatEmptyIt = {
   thread: {
-    heading: 'Chiedi ad Aura',
-    body: "Scrivi qui sotto, o parti da un'idea.",
     proposals: {
       today: 'Oggi partirei da qui.',
-      none: "Per ora non c'è niente che ti aspetti.",
       notNow: 'Non ora',
+      folded_one: '1 proposta per oggi',
+      folded_other: '{{count}} proposte per oggi',
     },
     starters: {
       research: {

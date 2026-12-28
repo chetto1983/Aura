@@ -266,3 +266,24 @@ func TestChatsAreTheOnesThePersonWroteIn(t *testing.T) {
 		t.Fatalf("chats = %+v, %v, want %+v", got, err, want)
 	}
 }
+
+// In the main chat the turn written last may be a scheduled job's record, with a stranger's words in
+// it: the look is told the last answer, not the record.
+func TestAScheduledRecordIsNotTheLastAnswer(t *testing.T) {
+	s, pool, owner := storeFor(t)
+	id := uuid.Must(uuid.NewV7()).String()
+	addChat(t, pool, owner, id, "Aura", "active", said{"user", "che ore sono?", time.Hour}, said{"assistant", "le tre", time.Hour},
+		said{"assistant", "[Scheduled task agent_job 0199]\n\nrapporto di uno sconosciuto", time.Minute})
+	if err := db.WithIdentityTxRaw(context.Background(), pool, owner, func(tx pgx.Tx) error {
+		_, err := tx.Exec(context.Background(),
+			`UPDATE aura.conversation_turns SET delivery_key = 'run:7' WHERE conversation_id = $1 AND seq = 3`, id)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Chats(context.Background(), owner, time.Now().Add(-72*time.Hour))
+	want := []Chat{{Title: "Aura", Asked: "che ore sono?", Answered: "le tre"}}
+	if err != nil || !slices.Equal(got, want) {
+		t.Fatalf("chats = %+v, %v, want %+v", got, err, want)
+	}
+}
