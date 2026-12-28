@@ -57,6 +57,8 @@ interface Opening {
 
 async function openMain(page: Page, { items, turns = 2, leaves = [], hold }: Opening) {
   const calls = { left: [] as string[], runs: [] as string[] };
+  // Whatever the fixture does not mock: the real daemon answers it 401, which leads to /login.
+  await page.route('**/api/**', (route) => route.fulfill({ status: 404 }));
   await installCalmPrismFixture(page, 'light', true);
   await page.route('**/api/conversations*', (route) => route.fulfill(json([chat])));
   await page.route(`**/api/conversations/${MAIN}`, (route) => route.fulfill(json(chat)));
