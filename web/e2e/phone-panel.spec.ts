@@ -88,7 +88,7 @@ test.describe('Aura’s panel on a phone', () => {
     ['at 360', PHONE],
     ['at 320', NARROW],
   ] as const) {
-    test(`puts what waits first and the cost line last (${posture})`, async ({
+    test(`puts what waits first, with nothing under the rows (${posture})`, async ({
       page,
     }, testInfo) => {
       const subject =

@@ -474,9 +474,9 @@ test.describe('embedded operator shell', () => {
     }
   });
 
-  // With no page bar under it, a page ends at the bottom of the screen: the cost line's row is the
-  // chat's alone, and Documenti's own button is the way out of it.
-  test('a page without a cost line reaches the bottom of the screen', async ({ page }) => {
+  // With no page bar under it, a page ends at the bottom of the screen, and Documenti's own button
+  // is the way out of it.
+  test('a module page reaches the bottom of the screen', async ({ page }) => {
     await installShellUiRoutes(page);
     await page.route('**/MailClient/', (route) =>
       route.fulfill({ status: 200, contentType: 'text/html', body: '<title>mail</title>' }),

@@ -106,21 +106,24 @@ export function UserMessage({ oneLine, onAssetRetry, onAssetPromote }: UserMessa
 
       {/* Normal view: the rendered user turn + the action bar. */}
       <AuiIf condition={({ composer }) => !composer.isEditing}>
-        <div className="aura-bubble">
-          {changes === null ? (
-            <MessagePrimitive.Parts
-              components={{
-                Text: () => (
-                  <div className="whitespace-pre-wrap [overflow-wrap:anywhere] text-base leading-relaxed">
-                    <MarkdownText />
-                  </div>
-                ),
-              }}
-            />
-          ) : (
-            <PageChangesMessage {...changes} />
-          )}
-        </div>
+        {/* A file sent with no words has no bubble to stand in. */}
+        {changes !== null || hasAnswerText(message) ? (
+          <div className="aura-bubble">
+            {changes === null ? (
+              <MessagePrimitive.Parts
+                components={{
+                  Text: () => (
+                    <div className="whitespace-pre-wrap [overflow-wrap:anywhere] text-base leading-relaxed">
+                      <MarkdownText />
+                    </div>
+                  ),
+                }}
+              />
+            ) : (
+              <PageChangesMessage {...changes} />
+            )}
+          </div>
+        ) : null}
         {/* Edit a user turn → onEdit forks a branch + re-runs. Copy is the minimum verb. */}
         {attachments.length > 0 ? (
           <div className="flex min-w-0 max-w-[80%] flex-col items-end gap-2">

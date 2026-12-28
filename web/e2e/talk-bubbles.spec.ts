@@ -22,18 +22,24 @@ const MESSAGES = [
   { id: 'msg-8', role: 'assistant', content: `Di nulla. ${'Parole in fila. '.repeat(20)}` },
 ];
 
-async function openTalk(page: Page) {
+async function openTalk(
+  page: Page,
+  messages: readonly Record<string, unknown>[] = MESSAGES,
+  last = 'Di nulla.',
+  kind: 'chat' | 'main' = 'chat',
+) {
   await installCalmPrismFixture(page, 'light', false, false);
+  // Which chat is the main one is read from the list.
+  const record = { ID: CONV_ID, Kind: kind, Title: 'Talk', TitleSet: true };
+  await page.route('**/api/conversations*', (route) => route.fulfill({ json: [record] }));
   await page.route(`**/api/conversations/${CONV_ID}`, (route) =>
-    route.fulfill({
-      json: { ID: CONV_ID, Title: 'Talk', TitleSet: true, last_seq: MESSAGES.length },
-    }),
+    route.fulfill({ json: { ...record, last_seq: messages.length } }),
   );
   await page.route('**/threads/*/messages*', (route) =>
-    route.fulfill({ json: { type: 'MESSAGES_SNAPSHOT', messages: MESSAGES } }),
+    route.fulfill({ json: { type: 'MESSAGES_SNAPSHOT', messages } }),
   );
   await openCalmPrism(page, false, false);
-  await expect(page.getByText('Di nulla.')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(last)).toBeVisible({ timeout: 15_000 });
 }
 
 const message = (page: Page, seq: number) => page.locator(`[data-message-id="msg-${String(seq)}"]`);
@@ -115,5 +121,35 @@ test('on a phone the last message has its actions, another one when touched', as
   const copy = await box(actions(page, 2).getByRole('button', { name: 'Copy' }));
   expect(copy.height).toBeGreaterThanOrEqual(44);
   expect(copy.y).toBeGreaterThanOrEqual((await box(bubble(page, 2))).y);
+  await expectNoHorizontalOverflow(page);
+});
+
+for (const kind of ['chat', 'main'] as const) {
+  test(`a stopped answer does not stand glued to what follows it (${kind})`, async ({ page }) => {
+    const messages = [
+      { id: 'msg-1', role: 'user', content: 'Riassumi' },
+      { id: 'msg-2', role: 'assistant', content: '', interrupted: 'stopped' },
+      { id: 'msg-3', role: 'assistant', content: 'Annaffia il basilico.', record: true },
+    ];
+    await openTalk(page, messages, 'Annaffia il basilico.', kind);
+    const stopped = await box(page.locator('[data-interrupted-reason="stopped"]'));
+    const next = await box(bubble(page, 3));
+    // The main chat asks nothing again, so the space is all there is between the two.
+    await expect(actions(page, 2)).toHaveCount(kind === 'main' ? 0 : 1);
+    expect(next.y - (stopped.y + stopped.height)).toBeGreaterThanOrEqual(15);
+  });
+}
+
+test('an answer of code only and a file sent with no words get no bubble', async ({ page }) => {
+  const messages = [
+    { id: 'msg-1', role: 'user', content: '', attachmentIds: ['artifact-1'] },
+    { id: 'msg-2', role: 'assistant', content: '```js\nconst uno = 1;\n```' },
+    { id: 'msg-3', role: 'user', content: 'Grazie' },
+  ];
+  await openTalk(page, messages, 'Grazie');
+  await expect(bubble(page, 1)).toHaveCount(0);
+  await expect(bubble(page, 2)).toHaveCount(0);
+  const column = (await box(message(page, 3))).width;
+  expect((await box(message(page, 2).locator('pre'))).width).toBeGreaterThan(column * 0.9);
   await expectNoHorizontalOverflow(page);
 });
