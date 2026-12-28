@@ -200,14 +200,22 @@ func savedNothingInstead(want, got *answer) {
 	}
 }
 
-// foundInstead is our save in the one record that has the value, where Relaticle had let a second one take it
-// and asked which of the two.
+// foundInstead is our save in the one record that has the value, and in no other, where Relaticle had let a
+// second one take it and asked which of the two.
 func foundInstead(want, got *answer) {
 	asked, _ := routeBody(want)["matches"].([]any)
 	found, _ := routeBody(got)["data"].(map[string]any)
-	if want.IsError && !got.IsError && len(asked) == 2 && found != nil && found["id"] == asked[0] {
-		*want = *got
+	if !want.IsError || got.IsError || len(asked) != 2 || found == nil || found["id"] != asked[0] {
+		return
 	}
+	for _, row := range got.Rows {
+		row := row.(map[string]any)
+		after, _ := row["after"].(map[string]any)
+		if row["id"] != asked[0] && after["entity_id"] != asked[0] && after["subject_id"] != asked[0] {
+			return
+		}
+	}
+	*want = *got
 }
 
 // unlinkedInstead is our removal of one link, which Relaticle refused: that row of the table goes, with its

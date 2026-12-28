@@ -58,7 +58,8 @@ func sameTyped(column, kind string) string {
 }
 
 // mostClaims is how many values one write may lock. Postgres keeps the locks of everybody in one table of a
-// few thousand, and a write that filled it would stop the others.
+// few thousand, and a write that filled it would stop the others. Values the record holds already count too:
+// they are locked with the rest.
 const mostClaims = 200
 
 // bring locks, to the end of the transaction, what the write brings that no other may bring meanwhile: the
