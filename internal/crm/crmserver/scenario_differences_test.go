@@ -140,26 +140,47 @@ func eachChange(a *answer, visit func(change map[string]any)) {
 	}
 }
 
-// removedLinksInAnyOrder puts the history lines of both sides in the order of what they say, without the
-// numbers they were given: the recorded order is only that the rows were loaded in.
+// removedLinksInAnyOrder puts each run of lines that take away links of one kind in the order of what they
+// say, without the numbers they were given: the recorded order within a run is only that the rows were
+// loaded in. Every other row stays where it is.
 func removedLinksInAnyOrder(want, got *answer) {
 	for _, side := range []*answer{want, got} {
-		slices.SortStableFunc(side.Rows, func(a, b any) int { return strings.Compare(historyContent(a), historyContent(b)) })
-		for _, row := range side.Rows {
-			if row := row.(map[string]any); row["table"] == "activity_log" {
-				delete(row, "id")
+		for start := 0; start < len(side.Rows); {
+			kind, end := removedKind(side.Rows[start]), start+1
+			for kind != "" && end < len(side.Rows) && removedKind(side.Rows[end]) == kind {
+				end++
 			}
+			if run := side.Rows[start:end]; len(run) > 1 {
+				slices.SortStableFunc(run, func(a, b any) int { return strings.Compare(historyContent(a), historyContent(b)) })
+				for _, row := range run {
+					delete(row.(map[string]any), "id")
+				}
+			}
+			start = end
 		}
 	}
 }
 
-// historyContent is what a history row says, empty for another row, which so stays where it is, first.
-func historyContent(row any) string {
+// removedKind is the code of the link a history line takes away, empty for any other row.
+func removedKind(row any) string {
 	held := row.(map[string]any)
-	if held["table"] != "activity_log" {
+	after, _ := held["after"].(map[string]any)
+	properties, _ := after["properties"].(map[string]any)
+	changes, _ := properties["custom_field_changes"].([]any)
+	if held["table"] != "activity_log" || len(changes) != 1 {
 		return ""
 	}
-	after, _ := held["after"].(map[string]any)
+	change, _ := changes[0].(map[string]any)
+	if now, _ := change["new"].(map[string]any); now == nil || now["value"] != nil || change["type"] != "relation" {
+		return ""
+	}
+	code, _ := change["code"].(string)
+	return code
+}
+
+// historyContent is what a history row says.
+func historyContent(row any) string {
+	after, _ := row.(map[string]any)["after"].(map[string]any)
 	written, _ := json.Marshal(after["properties"])
 	return string(written)
 }
