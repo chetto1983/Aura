@@ -38,6 +38,10 @@ export const server = {
   /** The turn the last /clear stands after, and what the next one answers. */
   cleared: 0,
   clearStatus: 200,
+  compactStatus: 200,
+  /** The tokens of the last request and what could not be shortened, until a summary or a /clear. */
+  fill: 0,
+  rot: [] as Record<string, unknown>[],
   /** Has a summary of the first two turns, until a /clear stands after it. */
   compacted: false,
   approvals: [] as Approval[],
@@ -54,6 +58,9 @@ export function reset() {
     live: undefined,
     cleared: 0,
     clearStatus: 200,
+    compactStatus: 200,
+    fill: 0,
+    rot: [],
     compacted: false,
     approvals: [],
     runs: [],
@@ -123,7 +130,14 @@ function respond(url: string, init?: RequestInit): Promise<Response> {
       if (server.clearStatus !== 200)
         return Promise.resolve(new Response('no', { status: server.clearStatus }));
       server.cleared = server.turns.length;
+      Object.assign(server, { fill: 0, rot: [] });
       return Promise.resolve(jsonResponse({ cleared_seq: server.cleared }));
+    }
+    if (pathname.endsWith('/compact')) {
+      if (server.compactStatus !== 200)
+        return Promise.resolve(new Response('no', { status: server.compactStatus }));
+      Object.assign(server, { fill: 0, rot: [] });
+      return Promise.resolve(jsonResponse({ source_turns: 2, made_at_seq: 2, summary: 's' }));
     }
     if (pathname.endsWith('/steer')) {
       const text = 'text' in body && typeof body.text === 'string' ? body.text : '';
@@ -136,11 +150,13 @@ function respond(url: string, init?: RequestInit): Promise<Response> {
   }
   if (pathname.endsWith('/compaction') && server.compacted && server.cleared === 0)
     return Promise.resolve(jsonResponse({ source_turns: 2, made_at_seq: 2, summary: 's' }));
+  if (pathname.endsWith('/rot-events')) return Promise.resolve(jsonResponse(server.rot));
   if (/^\/api\/conversations\/[^/]+$/.test(pathname)) {
     return Promise.resolve(
       jsonResponse({
         ID: pathname.split('/').at(-1),
         TitleSet: true,
+        LastInputTokens: server.fill,
         ...(server.cleared > 0 ? { ClearedSeq: server.cleared } : {}),
         ...(server.turns.length > 0 ? { last_seq: server.turns.length } : {}),
         ...(server.live !== undefined ? { live_run_id: server.live } : {}),

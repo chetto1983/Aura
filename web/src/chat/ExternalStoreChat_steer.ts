@@ -138,6 +138,7 @@ export function useSteerSend({
         return true;
       }
       setRefusal(undefined);
+      setNotice(undefined);
       const optimistic = userMessage(text);
       setMessages((prev) => [...prev, optimistic]);
       pendingTextRef.current = text;
@@ -160,8 +161,10 @@ export function useSteerSend({
     [activeRunIdRef, isRunningRef, resolveRunId, setMessages, t],
   );
 
+  // At the end of an answer. The notice of a message sent on by itself stays until the next send:
+  // the answer it started can end before the words are read.
   const dismissNotice = useCallback(() => {
-    setNotice(undefined);
+    setNotice((now) => (now?.kind === 'redirected' ? undefined : now));
   }, []);
 
   return { trySend, onFrame, notice, refusal, dismissNotice };

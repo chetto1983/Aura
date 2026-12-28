@@ -1,7 +1,8 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n/i18n';
 import { ExternalStoreChat } from '../ExternalStoreChat';
+import { InterruptedRoundNotice } from '../InterruptedRoundNotice';
 import {
   jsonResponse,
   messagesSnapshotResponse,
@@ -13,7 +14,7 @@ import {
 
 type Rows = readonly Record<string, unknown>[];
 
-const conversation = (more: Record<string, unknown> = {}) => ({
+const conversation = (more: Record<string, unknown> = {}): Record<string, unknown> => ({
   ID: 'conv-1',
   Title: 'T',
   TitleSet: true,
@@ -36,6 +37,11 @@ function heldStream() {
   let id = 0;
   return {
     response,
+    close: () =>
+      act(async () => {
+        writer?.close();
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }),
     send: async (...frames: Rows) => {
       await act(async () => {
         for (const frame of frames) {
@@ -65,13 +71,9 @@ function serve(messages: Rows, record = conversation(), run?: Response) {
 const show = () => renderChatWithClient(<ExternalStoreChat threadId="conv-1" />);
 
 /** A chat whose run the page attached to, as after a reload or from the other device. */
-async function attached() {
+async function attached(record = conversation({ live_run_id: 'run-7' })) {
   const run = heldStream();
-  serve(
-    [{ id: 'msg-1', role: 'user', content: 'first question' }],
-    conversation({ live_run_id: 'run-7' }),
-    run.response,
-  );
+  serve([{ id: 'msg-1', role: 'user', content: 'first question' }], record, run.response);
   show();
   await screen.findByText('first question');
   await run.send(
@@ -98,12 +100,27 @@ describe('a message that joins the running answer', () => {
     expect(screen.getAllByText(/Working on it/)).toHaveLength(1);
   });
 
-  it('says so to a screen reader only', async () => {
+  it('says so to a screen reader only, into a region that was there before the words', async () => {
     await attached();
+    const regions = screen.getAllByRole('status');
     sendPrompt('and the basil');
     const said = await screen.findByText('Message sent — the turn was redirected.');
-    expect(said).toHaveClass('sr-only');
-    expect(said).toHaveAttribute('role', 'status');
+    const region = said.closest('[role="status"]');
+    expect(region).toHaveClass('sr-only');
+    expect(regions).toContain(region);
+  });
+
+  it('stops saying so when the answer ends', async () => {
+    const record = conversation({ live_run_id: 'run-7' });
+    const run = await attached(record);
+    sendPrompt('and the basil');
+    await screen.findByText('Message sent — the turn was redirected.');
+    delete record.live_run_id;
+    await run.send({ type: 'RUN_FINISHED', threadId: 'conv-1', runId: 'run-7' });
+    await run.close();
+    await waitFor(() => {
+      expect(screen.queryByText('Message sent — the turn was redirected.')).toBeNull();
+    });
   });
 
   it('writes no line about the run that goes on: Stop says it', async () => {
@@ -175,6 +192,13 @@ describe('the first message of a chat', () => {
 });
 
 describe('a stopped answer', () => {
+  it('speaks with one voice when part of the work is done', () => {
+    render(<InterruptedRoundNotice reason="stopped" worked />);
+    expect(screen.getByRole('status').textContent).toBe(
+      'I stopped before answering. Part of the work is already done: check it before you send the question again.',
+    );
+  });
+
   it('says so in plain words', async () => {
     serve([
       { id: 'msg-1', role: 'user', content: 'ciao' },

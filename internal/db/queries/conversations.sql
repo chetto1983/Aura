@@ -27,12 +27,16 @@ WHERE id = $1;
 --
 -- Rows written before 0115 have context_tokens = 0, so they fall back to input_tokens:
 -- the upper bound the gauge has always shown, rather than a sudden zero. COALESCE => 0
--- when the conversation has no request-bearing turn yet, or none since the last /clear.
+-- when the conversation has no request-bearing turn yet, or none since the last /clear or summary:
+-- the next request is not the one those turns measured.
 SELECT COALESCE((
     SELECT CASE WHEN context_tokens > 0 THEN context_tokens ELSE input_tokens END
-    FROM aura.conversation_turns
-    WHERE conversation_id = sqlc.arg(conversation_id) AND (context_tokens > 0 OR input_tokens > 0)
+    FROM aura.conversation_turns turns
+    WHERE turns.conversation_id = sqlc.arg(conversation_id) AND (context_tokens > 0 OR input_tokens > 0)
       AND seq > sqlc.arg(cleared_seq)::int
+      AND created_at > COALESCE((
+          SELECT MAX(c.updated_at) FROM aura.conversation_compactions c
+          WHERE c.conversation_id = turns.conversation_id), '-infinity')
     ORDER BY seq DESC
     LIMIT 1
 ), 0)::int AS last_input_tokens;

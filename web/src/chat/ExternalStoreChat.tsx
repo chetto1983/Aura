@@ -30,6 +30,7 @@ import { createAuraAttachmentAdapter } from './attachments/auraAttachmentAdapter
 import { ClearLine } from './clear/ClearLine';
 import { ClearStatus } from './clear/ClearStatus';
 import { useThreadClear } from './clear/useThreadClear';
+import { useWhenOver } from './useWhenOver';
 import { CLEAR_COMMAND } from './composer/commands';
 import { resolveSlashSubmission } from './composer/skillTrigger';
 import { useComposerSkills } from './composer/useComposerSkills';
@@ -59,7 +60,7 @@ import { ThreadViewport } from './ExternalStoreChat_viewport';
 import { SteerNotice } from './SteerNotice';
 import { StopNotice } from './StopNotice';
 import { NotifyOffer } from './NotifyOffer';
-import { clearAnchorId } from './messageSeq';
+import { clearAnchorId, compactionAnchorId } from './messageSeq';
 import type { ExternalStoreChatProps } from './ExternalStoreChat_props';
 export type { ExternalStoreChatProps } from './ExternalStoreChat_props';
 import { AutoSpeak } from './voice/AutoSpeak';
@@ -112,14 +113,20 @@ export function ExternalStoreChat({
   const skills = useComposerSkills();
   const compaction = useThreadCompaction(threadId, messages);
   const clear = useThreadClear(threadId);
-  const { run: runClear } = clear;
-  const { runCommand: runCompaction } = compaction;
+  const { run: runClear, dismiss: dismissClear } = clear;
+  const { runCommand: runCompaction, dismissFailure: dismissCompaction } = compaction;
+  /** Why the last command did not happen is old news once the person does something else. */
+  const forgetRefusals = useCallback(() => {
+    dismissClear();
+    dismissCompaction();
+  }, [dismissClear, dismissCompaction]);
   const runCommand = useCallback(
     (name: string) => {
+      forgetRefusals();
       if (name === CLEAR_COMMAND) runClear();
       else runCompaction(name);
     },
-    [runClear, runCompaction],
+    [forgetRefusals, runClear, runCompaction],
   );
   const reasoningCaps = useReasoningCapabilities();
   const conversation = useConversation(threadId).data;
@@ -250,6 +257,7 @@ export function ExternalStoreChat({
     attachments,
     skills,
     runCommand,
+    forgetRefusals,
     steer,
     forgetStop: stop.dismiss,
     streamErrorText: t('chat.error.stream'),
@@ -294,6 +302,17 @@ export function ExternalStoreChat({
     composerInput,
     stop,
   });
+  const { failure: refused } = clear;
+  const { dismissNotice } = steer;
+  const onAnswerEnd = useCallback(() => {
+    if (refused === 'busy') dismissClear();
+    dismissNotice();
+  }, [refused, dismissClear, dismissNotice]);
+  useWhenOver(isRunning || liveRunId !== undefined, onAnswerEnd);
+  const onCardAnswered = useCallback(() => {
+    if (refused === 'card') dismissClear();
+  }, [refused, dismissClear]);
+  useWhenOver(approvalPending || questionPending, onCardAnswered);
   const hit = openAt?.threadId === threadId ? openAt : undefined;
   const parts = useHistoryParts({
     threadId,
@@ -312,6 +331,11 @@ export function ExternalStoreChat({
   const clearAnchor = useMemo(
     () => clearAnchorId(onScreen, clear.clearedSeq, atEnd),
     [onScreen, clear.clearedSeq, atEnd],
+  );
+  // The summary's line goes by what is on screen, as the clear's does.
+  const summaryAnchor = useMemo(
+    () => compactionAnchorId(onScreen, compaction.state.made_at_seq, atEnd),
+    [onScreen, compaction.state.made_at_seq, atEnd],
   );
   // Which detached video jobs this thread has collected: a job's "arriving" frame is dropped
   // once its clip has been fetched, so the clip below it is the only copy on screen.
@@ -442,7 +466,7 @@ export function ExternalStoreChat({
                       message the summary speaks for rather than as a message of its own —
                       a synthetic entry in the list would be one the runtime could branch
                       from, edit, or hand to a re-run. */}
-                      {message.id === compaction.anchorId ? (
+                      {message.id === summaryAnchor ? (
                         <CompactionMarker
                           state={compaction.state}
                           reveal={compaction.reveal}
@@ -518,6 +542,7 @@ export function ExternalStoreChat({
                   }
                   onSteerSubmit={(steerText) => {
                     parts.toEnd();
+                    forgetRefusals();
                     const { command } = resolveSlashSubmission(steerText, skills);
                     if (command !== null) {
                       runCommand(command);

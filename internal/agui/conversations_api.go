@@ -308,10 +308,8 @@ func (s *Server) handleSearchConversations(w http.ResponseWriter, r *http.Reques
 	writeJSON(w, hits)
 }
 
-// handleConversationRotEvents returns the microcompact ladder events (pairs_dropped)
-// for the conversation via the thin ListContextRotEvents wrapper — the D-11
-// context-budget gauge markers (plan 25-04 Task 2 is the sole consumer). The
-// underlying sqlc query already exists; this adds only the JSON projection.
+// handleConversationRotEvents answers whether the chat could not be shortened, and still cannot
+// be said to have been since: the newest such event, or none. The cockpit's nearly-full line reads it.
 func (s *Server) handleConversationRotEvents(w http.ResponseWriter, r *http.Request) {
 	// Owner gate (MUSR-01 / D-06): a foreign/absent id 404s before the unscoped read.
 	id, ok := s.ownedConversation(w, r)

@@ -90,6 +90,14 @@ describe('turnSeqsFromDelta', () => {
 });
 
 describe('compactionAnchorId', () => {
+  it('marks nothing under a stretch of the past that ends before the summary', () => {
+    const stretch: ThreadMessageLike[] = [
+      { id: 'msg-1', role: 'user', content: 'a', metadata: { custom: { backendSeq: 1 } } },
+    ];
+    expect(compactionAnchorId(stretch, 9, false)).toBeUndefined();
+    expect(compactionAnchorId(stretch, 9, true)).toBe('msg-1');
+  });
+
   const thread = [persisted(1), persisted(2), persisted(3), persisted(4)];
 
   it('anchors on the last message that existed when the compaction was made', () => {

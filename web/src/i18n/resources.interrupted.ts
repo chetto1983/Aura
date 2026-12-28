@@ -15,6 +15,8 @@ export const chatInterruptedEn = {
   },
   retry: 'The question above is unanswered: send it again to retry.',
   retryStopped: 'Send the question again when you like.',
+  stoppedWorked:
+    'I stopped before answering. Part of the work is already done: check it before you send the question again.',
   done: 'Aura did part of the work but could not finish the answer: the steps above show what was done.',
 };
 
@@ -35,6 +37,8 @@ export const chatInterruptedIt = {
   },
   retry: 'La domanda qui sopra è rimasta senza risposta: rimandala per riprovare.',
   retryStopped: 'Rimanda la domanda quando vuoi.',
+  stoppedWorked:
+    'Mi sono fermata prima di rispondere. Una parte del lavoro è già fatta: controlla prima di rimandare la domanda.',
   done: 'Aura ha fatto parte del lavoro ma non ha potuto finire la risposta: i passi qui sopra mostrano che cosa è stato fatto.',
 };
 

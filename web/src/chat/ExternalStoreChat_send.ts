@@ -60,6 +60,7 @@ interface SendArgs extends Shared {
   readonly attachments: AuraAttachmentAdapter;
   readonly skills: Parameters<typeof resolveSlashSubmission>[1];
   readonly runCommand: (command: string) => void;
+  readonly forgetRefusals: () => void;
   readonly steer: Pick<UseSteerSendResult, 'trySend' | 'onFrame'>;
   readonly forgetStop: () => void;
   readonly createErrorText: string;
@@ -102,6 +103,7 @@ export function useSend({
   attachments,
   skills,
   runCommand,
+  forgetRefusals,
   steer,
   forgetStop,
   streamErrorText,
@@ -113,6 +115,7 @@ export function useSend({
       historyRequestRef.current += 1;
       historyAbortRef.current?.abort();
       historyAbortRef.current = null;
+      forgetRefusals();
       // The '/'-command is part of the message the operator typed, so the skill is read
       // back out of it here rather than held in a separate pinned-chip state.
       const { skill, command, text } = resolveSlashSubmission(appendMessageText(message), skills);
@@ -251,6 +254,7 @@ export function useSend({
       attachments,
       skills,
       runCommand,
+      forgetRefusals,
       steer,
       forgetStop,
       streamErrorText,

@@ -315,7 +315,8 @@ type Querier interface {
 	//
 	// Rows written before 0115 have context_tokens = 0, so they fall back to input_tokens:
 	// the upper bound the gauge has always shown, rather than a sudden zero. COALESCE => 0
-	// when the conversation has no request-bearing turn yet, or none since the last /clear.
+	// when the conversation has no request-bearing turn yet, or none since the last /clear or summary:
+	// the next request is not the one those turns measured.
 	GetConversationLastInputTokens(ctx context.Context, arg GetConversationLastInputTokensParams) (int32, error)
 	GetConversationVersionForIdentity(ctx context.Context, arg GetConversationVersionForIdentityParams) (int64, error)
 	GetGatewayToolPolicy(ctx context.Context, arg GetGatewayToolPolicyParams) (string, error)
@@ -557,6 +558,8 @@ type Querier interface {
 	// the 'local' sentinel owns has no upgraded_paused event (0166), so it is left out here; so is
 	// one whose owner was deactivated, who can no longer ask Aura in chat as the notice says.
 	ListConsentPausedAgentJobs(ctx context.Context) ([]AuraSchedulerTasks, error)
+	// The newest summary that failed and still counts, which is all the cockpit asks: nothing from before the
+	// chat's last summary or its last /clear, which put what failed then behind the chat.
 	ListContextRotEvents(ctx context.Context, conversationID pgtype.UUID) ([]AuraContextRotEvents, error)
 	// Every branch's durable summary, for the raw export alongside ListTurnDump.
 	ListConversationCompactions(ctx context.Context, conversationID pgtype.UUID) ([]ListConversationCompactionsRow, error)

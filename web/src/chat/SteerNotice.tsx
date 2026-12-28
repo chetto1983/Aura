@@ -22,14 +22,19 @@ export function SteerNotice({ notice, refusal }: SteerNoticeProps) {
       </p>
     );
   }
-  if (notice === undefined) return null;
 
+  // The region stays: one that arrives with its words is often not read. Each notice is a node of
+  // its own, so a second one is read too.
   return (
-    <p key={notice.id} role="status" className="sr-only">
-      {t(
-        notice.kind === 'autoDelivered'
-          ? 'chat.steer.notice.autoDelivered'
-          : 'chat.steer.notice.redirected',
+    <p role="status" className="sr-only">
+      {notice === undefined ? null : (
+        <span key={notice.id}>
+          {t(
+            notice.kind === 'autoDelivered'
+              ? 'chat.steer.notice.autoDelivered'
+              : 'chat.steer.notice.redirected',
+          )}
+        </span>
       )}
     </p>
   );

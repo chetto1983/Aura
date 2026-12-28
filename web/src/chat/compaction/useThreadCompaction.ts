@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import type { ThreadMessageLike } from '@assistant-ui/react';
 import { COMPACT_COMMAND } from '../composer/commands';
-import { compactionAnchorId, leafSeqOf, showsSeq } from '../messageSeq';
+import { leafSeqOf, showsSeq } from '../messageSeq';
 import { useCompaction } from './useCompaction';
 import type { CompactionFailure, CompactionState } from './api';
 
@@ -21,8 +21,6 @@ export interface ThreadCompaction {
   readonly reveal: boolean;
   readonly revealed: () => void;
   readonly dismissFailure: () => void;
-  /** The id of the message the marker sits under; undefined ⇒ no marker. */
-  readonly anchorId: string | undefined;
   /** Runs a '/' command by name. Unknown names are ignored rather than guessed at. */
   readonly runCommand: (name: string) => void;
 }
@@ -50,11 +48,6 @@ export function useThreadCompaction(
     [run],
   );
 
-  const anchorId = useMemo(
-    () => compactionAnchorId(messages, state.made_at_seq),
-    [messages, state.made_at_seq],
-  );
-
   return {
     state,
     running: compaction.running,
@@ -62,7 +55,6 @@ export function useThreadCompaction(
     reveal: compaction.reveal,
     revealed: compaction.revealed,
     dismissFailure: compaction.dismissFailure,
-    anchorId,
     runCommand,
   };
 }

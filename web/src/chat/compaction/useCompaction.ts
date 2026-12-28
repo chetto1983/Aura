@@ -8,6 +8,10 @@ import {
   type CompactionFailure,
   type CompactionState,
 } from './api';
+import {
+  CONVERSATION_KEY,
+  CONVERSATION_ROT_EVENTS_KEY,
+} from '../../conversations/useConversations';
 
 // useCompaction — the `/compact` command's state, in the one place both surfaces read it:
 // the composer (which runs it and reports the outcome) and the transcript (which draws the
@@ -89,6 +93,9 @@ export function useCompaction(threadId: string, branch: BranchOnScreen): Compact
   const mutation = useMutation({
     mutationFn: (request: CompactionRequest) => compactConversation(request.threadId, request.leaf),
     onSuccess: (result, request) => {
+      // The summary puts the chat's fill and its failures behind it.
+      for (const key of [CONVERSATION_KEY, CONVERSATION_ROT_EVENTS_KEY])
+        void queryClient.invalidateQueries({ queryKey: [key, request.threadId] });
       const queryKey = [COMPACTION_KEY, request.threadId, request.leaf ?? null];
       if (result.made_at_seq <= 0) {
         // The server could not place this summary (a concurrent compaction won, or the

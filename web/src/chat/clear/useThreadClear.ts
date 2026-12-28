@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { HttpError, postJSON } from '../../api/json';
 import {
   CONVERSATION_KEY,
+  CONVERSATION_ROT_EVENTS_KEY,
   useConversation,
   type Conversation,
 } from '../../conversations/useConversations';
@@ -42,6 +43,7 @@ export function useThreadClear(threadId: string): ThreadClear {
     if (before.threadId !== threadId || before.clearedSeq === undefined) return;
     if (clearedSeq === undefined || clearedSeq === before.clearedSeq) return;
     void queryClient.invalidateQueries({ queryKey: [COMPACTION_KEY, threadId] });
+    void queryClient.invalidateQueries({ queryKey: [CONVERSATION_ROT_EVENTS_KEY, threadId] });
   }, [clearedSeq, queryClient, threadId]);
 
   const { mutate, reset, variables, data, error } = useMutation({
@@ -76,11 +78,16 @@ export function useThreadClear(threadId: string): ThreadClear {
     };
   }, [done, reset]);
 
+  // Only a refusal: reset while a `/clear` is on its way would lose how it ends.
+  const dismiss = useCallback(() => {
+    if (error !== null) reset();
+  }, [error, reset]);
+
   return {
     clearedSeq: clearedSeq ?? 0,
     done,
     failure: here && error !== null ? failureOf(error) : undefined,
-    dismiss: reset,
+    dismiss,
     run,
     onLook,
   };
