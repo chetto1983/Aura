@@ -24,6 +24,10 @@ const crmTargetNameRunes = 105
 // crmAddedLayout writes when a record was added. "aggiunta" agrees with every CRMEntity.Label.
 const crmAddedLayout = ", aggiunta il 02/01/2006 alle 15:04"
 
+// crmQuotes keeps the quotes of the card for the card: a name that closed them could go on as Aura's
+// own words, with a date of its own.
+var crmQuotes = strings.NewReplacer("«", "'", "»", "'")
+
 // crmDescribeTimeout bounds the read the card waits on. A delete on a slower CRM is refused.
 const crmDescribeTimeout = 5 * time.Second
 
@@ -32,9 +36,9 @@ var errCRMDeleteNoID = errors.New(`a CRM delete needs the id of the record, as t
 // DescribeForApproval names the record a CRM delete removes, for the operator asked to approve
 // it (tools.ApprovalDescriber): "azienda «Rossi Srl», aggiunta il 27/12/2026 alle 14:20", never the
 // id, which the card then leaves out of the arguments too. The moment, on the clock of who reads the
-// card, tells two records of one name apart. The id is read as Execute sends it, by its exact key: a struct would also
-// take "ID", and name a record other than the one deleted. The record is read with the same identity's
-// session, through the matching show tool. With no id to use, or when the record cannot be read, there
+// card, tells two records of one name apart. The id is read as Execute sends it, by its exact key: a
+// struct would also take "ID", and name a record other than the one deleted. The record is read with
+// the same identity's session, through the matching show tool. With no id to use, or when the record cannot be read, there
 // is no card: it would ask for the delete of a record nobody can tell, so the call is refused and the
 // model reads why, in Aura's words and none of the CRM's. A record that was read and has no name to
 // show keeps its card, "trattativa senza nome". Every other bridged tool has nothing to add.
@@ -61,6 +65,7 @@ func (b *bridgedTool) DescribeForApproval(ctx context.Context, raw json.RawMessa
 	if name = approvaltext.LineText(name); name == "" {
 		return target.Label + " senza nome" + added, nil
 	}
+	name = crmQuotes.Replace(name)
 	return target.Label + " «" + utf8cut.EllipsizeRunes(name, crmTargetNameRunes-utf8.RuneCountInString(added)) + "»" + added, nil
 }
 

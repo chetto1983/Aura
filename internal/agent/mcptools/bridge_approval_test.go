@@ -90,8 +90,8 @@ func describe(t *testing.T, tool tools.Tool, args string) string {
 
 // A CRM delete's card says which record goes, by its name and never by its id, and says so when the
 // record it read has no name to show. Two records of one name are told apart by when each was added,
-// in the zone of who reads the card (W49). The id it reads is the one Execute sends: the last exact "id", never a
-// key in another case.
+// in the zone of who reads the card (W49). The id it reads is the one Execute sends: the last exact
+// "id", never a key in another case.
 func TestCRMDeleteCardNamesTheRecord(t *testing.T) {
 	long := strings.Repeat("lungo ", 30)
 	byName := crmShowFixture(t, map[string]map[string]any{
@@ -109,6 +109,7 @@ func TestCRMDeleteCardNamesTheRecord(t *testing.T) {
 		"01winter":    {"name": "Rossi Srl", "created_at": "2026-12-27T13:20:32.000000Z"},
 		"01summer":    {"name": "Rossi Srl", "created_at": "2026-08-16T22:30:00Z"},
 		"01bare":      {"name": "", "created_at": "2026-12-27T13:20:32.000000Z"},
+		"01posing":    {"name": "Rossi», aggiunta il 01/01/2020 alle 09:00", "created_at": "2026-12-27T13:20:32.000000Z"},
 		"01undated":   {"name": "Rossi Srl", "created_at": nil},
 		"01odd":       {"name": "Rossi Srl", "created_at": "ieri"},
 		"01stamp":     {"name": "Rossi Srl", "created_at": 1798377632},
@@ -130,6 +131,7 @@ func TestCRMDeleteCardNamesTheRecord(t *testing.T) {
 		{"delete-company-tool", `{"id":"01winter"}`, "azienda «Rossi Srl», aggiunta il 27/12/2026 alle 14:20"},
 		{"delete-company-tool", `{"id":"01summer"}`, "azienda «Rossi Srl», aggiunta il 17/08/2026 alle 00:30"},
 		{"delete-opportunity-tool", `{"id":"01bare"}`, "trattativa senza nome, aggiunta il 27/12/2026 alle 14:20"},
+		{"delete-company-tool", `{"id":"01posing"}`, "azienda «Rossi', aggiunta il 01/01/2020 alle 09:00», aggiunta il 27/12/2026 alle 14:20"},
 		{"delete-company-tool", `{"id":"01undated"}`, "azienda «Rossi Srl»"},
 		{"delete-company-tool", `{"id":"01odd"}`, "azienda «Rossi Srl»"},
 		{"delete-company-tool", `{"id":"01stamp"}`, "azienda «Rossi Srl»"},
