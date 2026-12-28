@@ -5166,7 +5166,10 @@ before creating. Measured in Claude's cloud container with this session as the m
 - **Writes.** A company, a person and a deal were created with no card. A delete stopped on a
   card and ran after an "Approve once". The card names the record it removes, read with the show
   tool on the same identity's session: "azienda «Bianchi Impianti Srl [aura-misura]» · <id>". When
-  the read fails it names only the kind and the id.
+  the read fails it names only the kind and the id. **Since 2026-12-28 no id is shown:** the card says
+  the name and when the record was added ("azienda «…», aggiunta il 28/12/2026 alle 04:13:21"), and a
+  record that cannot be read raises no card and is not deleted (seen live without the seconds,
+  `docs/superpowers/verification/2026-12-28-crm-go-2-writes.md`).
 - **Duplicates.** Relaticle refuses only an email typed identically and a domain already used.
   Two companies with the same name are both created, and an email in different letter case makes a
   second person. The lookups the skill asks for, `$has_any` on emails and domains, ignore letter

@@ -71,5 +71,8 @@ With a lab build of Aura of the same commit, plus the main chat's migration 0206
 Relaticle's writes through the cockpit, five each: create 237 to 503 ms, update 209 to 242, a new row of an import 243 to 346, the same row again
 231 to 286. Go's are measured with Task 4.
 
+**Changed since:** a formatted text is at most 200 KB (W55), so the note of 1,000,000 bytes is refused now; the card writes the seconds; the service
+answers in JSON.
+
 **It does not prove:** two records of one name added in the same minute, whose cards read alike (these two were 21 seconds apart, and it was the model that told them apart); a
 name read when the card was raised and changed before the answer; an import of thousands of rows.

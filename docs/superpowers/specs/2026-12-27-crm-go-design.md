@@ -413,6 +413,8 @@ is not a CI gate.
 
 ## Rules for every part
 
+The decisions the code cites as R and W are in `2026-12-27-crm-go-rulings.md`.
+
 The plans refer here, because a plan is deleted when it closes.
 
 - **Until the cutover no installation runs the Go image.** `compose.yaml`, the updater, the module's row and Aura's CRM code do not change; only the lab VM swaps, and goes back to Relaticle.

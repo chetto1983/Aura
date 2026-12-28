@@ -88,7 +88,7 @@ were done by hand once, and changed none of the 18 tables.
 ## Where the Go service is to differ on purpose
 
 The one list is `accepted` in `internal/crm/crmserver/differences_test.go`, each entry with its reason:
-a ruling of the plan (R) or a row of the spec's section 8.
+a decision (R and W, `docs/superpowers/specs/2026-12-27-crm-go-rulings.md`) or a row of the spec's section 8.
 
 | Answers | What differs |
 |---|---|
@@ -105,7 +105,7 @@ a ruling of the plan (R) or a row of the spec's section 8.
 | `overview/pipeline-of-a-day-in-rome`, `overview/pipeline-of-the-next-day-in-rome` | The days are the person's (R9); `TestPipelineDaysAreThePersons` says what Go answers |
 | `overview/history-of-thirty-one-days` | The history goes further back than 30 days (spec 8) |
 
-Of a scenario the entry names the step (`scenarios/create-tags#07`). The rulings (W) are of the plan of the writes.
+Of a scenario the entry names the step (`scenarios/create-tags#07`).
 
 | Steps | What differs |
 |---|---|
