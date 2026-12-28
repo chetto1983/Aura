@@ -45,6 +45,9 @@ export function serveScheduler(tasks: SchedulerTask[] = [REMINDER], runs: Schedu
     refuse: 0,
     /** Holds the next verb until the test lets it go. */
     hold: undefined as Promise<void> | undefined,
+    /** Holds the reads of the runs, and fails them. */
+    holdRuns: undefined as Promise<void> | undefined,
+    failRuns: false,
   };
   const change = (id: string, over: Partial<SchedulerTask>) => {
     server.tasks = server.tasks.map((task) => (task.ID === id ? { ...task, ...over } : task));
@@ -62,6 +65,8 @@ export function serveScheduler(tasks: SchedulerTask[] = [REMINDER], runs: Schedu
           const listed = ['reminder', 'agent_job', 'message'];
           return json({ tasks: server.tasks.filter((task) => listed.includes(task.Kind)) });
         }
+        await server.holdRuns;
+        if (server.failRuns) return json({ error: 'boom' }, 502);
         const limit = Number(searchParams.get('limit'));
         return json({ runs: server.runs.slice(0, limit) });
       }

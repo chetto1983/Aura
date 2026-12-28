@@ -6,8 +6,8 @@ import type { OpenedTask } from './scheduledTaskSheetContext';
 // task as it is, so no control on it is there to be refused.
 
 /** What the person asked for, as the card says it; empty for a task with no words of its own.
- *  A message is named by its title alone: its stored words are the ones first asked, which the
- *  person may have corrected on its card. */
+ *  A message's row is named by its title alone: its stored words are the ones first asked, which
+ *  the person may have corrected on its card. */
 export function askedName(task: Pick<SchedulerTask, 'Kind' | 'Payload'>): string {
   const words = task.Kind === 'message' ? '' : payloadText(task.Kind, task.Payload);
   return payloadTitle(task.Payload) || words;

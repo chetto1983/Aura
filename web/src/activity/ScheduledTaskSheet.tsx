@@ -38,7 +38,8 @@ export function ScheduledTaskSheet({
     refetchOnWindowFocus: 'always',
   });
   const row = list.data?.find((candidate) => candidate.ID === task.taskId) ?? task.row;
-  const asked = row === undefined ? task.name : askedName(row);
+  // A message's row is named by its title only: the opener knows whether its words still hold.
+  const asked = (row === undefined ? '' : askedName(row)) || task.name;
   const name = asked || kindLabel(row?.Kind ?? task.kind, t);
   // A list kept from before may not hold a task made since.
   const gone = row === undefined && list.isFetchedAfterMount && !list.isError;

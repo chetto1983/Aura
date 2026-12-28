@@ -72,6 +72,12 @@ func TestAScheduleThatMadeATaskHasItsCard(t *testing.T) {
 			want:   ScheduledTask{TaskID: cardTaskID, Kind: "message", Name: "A Marco"},
 		},
 		{
+			name:   "a message whose answer does not open with its yes",
+			args:   `{"action":"schedule","kind":"message","payload":{"text":"arrivo"}}`,
+			result: "You changed the message before approving it.\n\n" + messageApproved(),
+			want:   ScheduledTask{TaskID: cardTaskID, Kind: "message"},
+		},
+		{
 			name:   "a message approved as it was",
 			args:   `{"action":"schedule","kind":"message","payload":{"text":"arrivo"}}`,
 			result: messageApproved(),

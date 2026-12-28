@@ -7,9 +7,9 @@ import type { SchedulerRun } from '../governance/schedulerApi';
 /** The longest the button waits: a tick comes well within it. */
 const WAIT_MS = 45_000;
 
-/** `runs` are the newest first; `failed` says the press was refused. */
-export function useStarting(runs: readonly SchedulerRun[] | undefined, failed: boolean) {
-  // The newest run at the press: '' for none, undefined while the runs were not read yet.
+/** `runs` are the newest first; `end` is for a refused press, after which nothing will run. */
+export function useStarting(runs: readonly SchedulerRun[] | undefined) {
+  // The newest run at the press: '' for none, undefined when the runs could not be read.
   const [asked, setAsked] = useState<{ readonly newest: string | undefined } | null>(null);
   const shown =
     asked !== null &&
@@ -28,9 +28,12 @@ export function useStarting(runs: readonly SchedulerRun[] | undefined, failed: b
   }, [asked]);
 
   return {
-    on: asked !== null && !shown && !failed,
+    on: asked !== null && !shown,
     begin: () => {
       setAsked({ newest: runs === undefined ? undefined : (runs[0]?.ID ?? '') });
+    },
+    end: () => {
+      setAsked(null);
     },
   };
 }

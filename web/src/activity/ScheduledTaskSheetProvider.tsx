@@ -25,11 +25,10 @@ export function ScheduledTaskSheetProvider({ children }: { readonly children: Re
     setTask(null);
     // After the sheet has let the focus go. A card drawn anew meanwhile has a new button.
     requestAnimationFrame(() => {
-      const target = from?.isConnected
-        ? from
-        : document.querySelector<HTMLElement>(`[${TASK_OPENER_ATTRIBUTE}="${CSS.escape(id)}"]`);
       // A deleted or paused task leaves the panel's list, and its row with it.
-      (target ?? panel.current)?.focus();
+      const kept = [from, panel.current].find((element) => element?.isConnected);
+      const card = `[${TASK_OPENER_ATTRIBUTE}="${CSS.escape(id)}"]`;
+      (kept ?? document.querySelector<HTMLElement>(card))?.focus();
     });
   };
   return (

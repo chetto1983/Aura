@@ -20,9 +20,9 @@ type ScheduledTask struct {
 
 const maxTaskNameRunes = 200
 
-// editedMessage opens the answer of a message the operator corrected on its card
-// (messagedrafts.Draft.OperatorEdits): the words the call asked for are not the ones it will send.
-const editedMessage = "The operator edited your message before approving it."
+// approvedPrefix opens the answer of a message approved as it was asked. Anything before it, such
+// as the note of what the operator corrected, means the call's words may not be the ones sent.
+const approvedPrefix = "scheduled message approved:"
 
 const taskIDPattern = `([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})`
 
@@ -33,7 +33,7 @@ const taskIDPattern = `([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]
 var (
 	madeTask = regexp.MustCompile(`\A(?:\[Aura ran it [^\n]*\]\n)?scheduled task ` + taskIDPattern +
 		` \(kind=(reminder|agent_job), `)
-	approvedMessage = regexp.MustCompile(`scheduled message approved: it will be sent at \S+, and its outcome reported on the task's notify route \(task ` +
+	approvedMessage = regexp.MustCompile(approvedPrefix + ` it will be sent at \S+, and its outcome reported on the task's notify route \(task ` +
 		taskIDPattern + `\)\z`)
 )
 
@@ -61,7 +61,7 @@ func normalizeScheduledTask(in PreviewInput) (Payload, bool) {
 		return Payload{}, false
 	}
 	words := cmp.Or(strings.TrimSpace(args.Payload.Title), strings.TrimSpace(args.Payload.Text), args.Payload.Goal)
-	if card.Kind == "message" && strings.HasPrefix(in.ResultPreview, editedMessage) {
+	if card.Kind == "message" && !strings.HasPrefix(in.ResultPreview, approvedPrefix) {
 		words = args.Payload.Title
 	}
 	name := []rune(strings.Join(strings.Fields(words), " "))

@@ -48,7 +48,10 @@ describe('the activity panel’s upcoming rows', () => {
     expect(await screen.findByRole('switch', { name: 'Attiva' })).toBeChecked();
   });
 
-  it('take the focus back into the panel when the row is gone', async () => {
+  it.each([
+    ['', false],
+    [', not to a card of it in the thread', true],
+  ])('take the focus back into the panel when the row is gone%s', async (_, carded) => {
     const server = serveScheduler();
     const scheduler = vi.mocked(fetch).getMockImplementation();
     vi.stubGlobal(
@@ -63,6 +66,7 @@ describe('the activity panel’s upcoming rows', () => {
       <QueryClientProvider client={new QueryClient()}>
         <MemoryRouter>
           <ScheduledTaskSheetProvider>
+            {carded ? <button type="button" data-task-opener={REMINDER.ID} /> : null}
             <ActivityPanel onClose={vi.fn()} onOpenBoard={vi.fn()} />
           </ScheduledTaskSheetProvider>
         </MemoryRouter>

@@ -85,7 +85,10 @@ export function ScheduledTaskDetails({
     for (const verb of [run, pause, resume, cancel]) if (verb.isError) verb.reset();
     start();
   };
-  const starting = useStarting(runs.data, run.isError);
+  const starting = useStarting(runs.data);
+  // A press before the first read could not tell its own run from an old one. A failed read is
+  // not waited for: isError would clear while it is tried again.
+  const unread = runs.data === undefined && !runs.isFetched;
   const switching = pause.isPending || resume.isPending;
   const when =
     row === undefined || schedule === undefined
@@ -182,11 +185,11 @@ export function ScheduledTaskDetails({
         <Button
           type="button"
           variant="secondary"
-          disabled={run.isPending || starting.on}
+          disabled={run.isPending || starting.on || unread}
           onClick={() => {
             starting.begin();
             act(() => {
-              run.mutate(task.taskId);
+              run.mutate(task.taskId, { onError: starting.end });
             });
           }}
           className="min-h-[44px] w-full"
@@ -213,7 +216,12 @@ export function ScheduledTaskDetails({
       <ConfirmDialog
         open={asking}
         onOpenChange={setAsking}
-        title={named ? t('activity.task.deleteAsk', { name }) : t('activity.task.deleteAskUnnamed')}
+        title={
+          // A name can be a whole message, or an address with no place to break.
+          <span className="line-clamp-3 wrap-anywhere">
+            {named ? t('activity.task.deleteAsk', { name }) : t('activity.task.deleteAskUnnamed')}
+          </span>
+        }
         description={t('activity.task.deleteBody')}
         cancelLabel={t('activity.task.keep')}
         confirmLabel={t('activity.task.delete')}

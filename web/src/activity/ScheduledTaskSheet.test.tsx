@@ -150,7 +150,8 @@ describe('the sheet of a scheduled task', () => {
     try {
       serveScheduler();
       open();
-      fireEvent.click(await screen.findByRole('button', { name: 'Esegui ora' }));
+      await screen.findByText('Niente');
+      fireEvent.click(screen.getByRole('button', { name: 'Esegui ora' }));
       await act(() => vi.advanceTimersByTimeAsync(40_000));
       expect(starting()).toBeDisabled();
       await act(() => vi.advanceTimersByTimeAsync(6_000));
@@ -163,9 +164,64 @@ describe('the sheet of a scheduled task', () => {
   it('gives the button back at once when the run was refused', async () => {
     serveScheduler().refuse = 409;
     open();
-    fireEvent.click(await screen.findByRole('button', { name: 'Esegui ora' }));
+    await screen.findByText('Niente');
+    fireEvent.click(screen.getByRole('button', { name: 'Esegui ora' }));
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(button('Esegui ora')).toBeEnabled();
+  });
+
+  it('does not wait again for a refused run when the next verb fails too', async () => {
+    const server = serveScheduler();
+    server.refuse = 409;
+    open();
+    await screen.findByText('Niente');
+    fireEvent.click(screen.getByRole('button', { name: 'Esegui ora' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('switch'));
+    await waitFor(() => {
+      expect(server.calls).toEqual(['POST run', 'POST pause']);
+    });
+    expect(starting()).toBeNull();
+    expect(button('Esegui ora')).toBeEnabled();
+  });
+
+  it('takes no run before the past runs are read', async () => {
+    const server = serveScheduler([REMINDER], [run({})]);
+    let release: () => void = () => undefined;
+    server.holdRuns = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    open();
+    await screen.findByText('Ogni giorno alle 09:30');
+    expect(button('Esegui ora')).toBeDisabled();
+    release();
+    await waitFor(() => {
+      expect(button('Esegui ora')).toBeEnabled();
+    });
+  });
+
+  it('runs it when the past runs cannot be read, and waits for one that is running', async () => {
+    const server = serveScheduler([REMINDER], [run({})]);
+    server.failRuns = true;
+    const { client } = open();
+    await screen.findByRole('alert');
+    let release: () => void = () => undefined;
+    server.holdRuns = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    void client.invalidateQueries();
+    await act(() => new Promise((done) => setTimeout(done, 0)));
+    expect(button('Esegui ora')).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Esegui ora' }));
+    server.failRuns = false;
+    release();
+    await screen.findByText('Riuscita');
+    expect(starting()).toBeDisabled();
+    server.runs = [run({ ID: 'r2', Status: 'running' }), run({})];
+    await client.invalidateQueries();
+    await waitFor(() => {
+      expect(button('Esegui ora')).toBeEnabled();
+    });
   });
 
   it('asks once before deleting, then says it is deleted and offers nothing', async () => {
@@ -204,7 +260,8 @@ describe('the sheet of a scheduled task', () => {
       row({ ScheduleKind: 'at', CronExpr: '', RunAt: FUTURE, NextRunAt: FUTURE }),
     ]);
     const { client } = open({ ...STORED, at: FUTURE });
-    fireEvent.click(await screen.findByRole('button', { name: 'Esegui ora' }));
+    await screen.findByText('Niente');
+    fireEvent.click(screen.getByRole('button', { name: 'Esegui ora' }));
     await waitFor(() => {
       expect(server.calls).toEqual(['POST run']);
     });
@@ -292,6 +349,24 @@ describe('the sheet of a scheduled task', () => {
     await screen.findByRole('heading', { name: 'Ultime volte' });
     expect(screen.getByRole('dialog', { name: 'Messaggio' })).toBeInTheDocument();
     expect(document.body.textContent).not.toContain('ci vediamo alle 8');
+  });
+
+  it('keeps the words of a message approved as it was, loading, loaded and gone', async () => {
+    const words = 'ci vediamo alle 8';
+    serveScheduler([row({ Kind: 'message', Payload: { text: words } })]);
+    open({ taskId: ID, name: words, kind: 'message' });
+    const named = () => screen.queryByRole('dialog', { name: words });
+    expect(named()).not.toBeNull();
+    await screen.findByRole('heading', { name: 'Ultime volte' });
+    expect(named()).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Elimina' }));
+    const ask = screen.getByRole('dialog', { name: `Eliminare «${words}»?` });
+    fireEvent.click(within(ask).getByRole('button', { name: 'Elimina' }));
+    expect(await screen.findByText('Eliminata')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: 'Ultime volte' })).toBeNull();
+    });
+    expect(named()).not.toBeNull();
   });
 
   it('asks about a task with no name without inventing one', async () => {
