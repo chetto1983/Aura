@@ -2616,7 +2616,7 @@ jobs:
   # unconditional `go test`.
 
   race-db-integration-gates:
-    name: Race + leak DB tier (runner/conversations/assets/agui/cmd, -race + goleak)
+    name: Race + leak DB tier (runner/conversations/assets/agui/cmd/crm, -race + goleak)
     runs-on: ubuntu-latest
     env:
       POSTGRES_USER: aura
@@ -2661,6 +2661,10 @@ jobs:
         # Verbose so the asset lifecycle's Postgres tests are named in the log as passing, not
         # only counted in one `ok` line.
         run: bash scripts/go_test_ledger.sh assets -race -tags=db_integration -count=1 -v ./internal/assets/...
+
+      - name: DB tier — the CRM service (-race, no skip)
+        # -p 1: its packages share one server, and each runs as many tests at once as there are CPUs.
+        run: bash scripts/go_test_ledger.sh crm -race -tags=db_integration -count=1 -p 1 ./internal/crm/...
 
       - name: Tear down
         if: always()
