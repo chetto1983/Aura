@@ -21,8 +21,9 @@ import (
 // the record was added takes its room from the name.
 const crmTargetNameRunes = 105
 
-// crmAddedLayout writes when a record was added. "aggiunta" agrees with every CRMEntity.Label.
-const crmAddedLayout = ", aggiunta il 02/01/2006 alle 15:04"
+// crmAddedLayout writes when a record was added, to the second: two of one name can be added seconds
+// apart. "aggiunta" agrees with every CRMEntity.Label.
+const crmAddedLayout = ", aggiunta il 02/01/2006 alle 15:04:05"
 
 // crmQuotes keeps the quotes of the card for the card: a name that closed them could go on as Aura's
 // own words, with a date of its own.
@@ -34,7 +35,7 @@ const crmDescribeTimeout = 5 * time.Second
 var errCRMDeleteNoID = errors.New(`a CRM delete needs the id of the record, as text in the argument "id", so nobody was asked`)
 
 // DescribeForApproval names the record a CRM delete removes, for the operator asked to approve
-// it (tools.ApprovalDescriber): "azienda «Rossi Srl», aggiunta il 27/12/2026 alle 14:20", never the
+// it (tools.ApprovalDescriber): "azienda «Rossi Srl», aggiunta il 27/12/2026 alle 14:20:32", never the
 // id, which the card then leaves out of the arguments too. The moment, on the clock of who reads the
 // card, tells two records of one name apart. The id is read as Execute sends it, by its exact key: a
 // struct would also take "ID", and name a record other than the one deleted. The record is read with

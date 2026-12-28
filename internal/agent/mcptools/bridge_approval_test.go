@@ -128,10 +128,10 @@ func TestCRMDeleteCardNamesTheRecord(t *testing.T) {
 		{"delete-opportunity-tool", `{"id":"01opp","ID":"01other"}`, "trattativa «Impianto fotovoltaico [aura-misura]»"},
 		{"delete-opportunity-tool", `{"id":"01other","id":"01opp"}`, "trattativa «Impianto fotovoltaico [aura-misura]»"},
 		{"delete-company-tool", `{"id":"01wide"}`, "azienda senza nome"},
-		{"delete-company-tool", `{"id":"01winter"}`, "azienda «Rossi Srl», aggiunta il 27/12/2026 alle 14:20"},
-		{"delete-company-tool", `{"id":"01summer"}`, "azienda «Rossi Srl», aggiunta il 17/08/2026 alle 00:30"},
-		{"delete-opportunity-tool", `{"id":"01bare"}`, "trattativa senza nome, aggiunta il 27/12/2026 alle 14:20"},
-		{"delete-company-tool", `{"id":"01posing"}`, "azienda «Rossi', aggiunta il 01/01/2020 alle 09:00», aggiunta il 27/12/2026 alle 14:20"},
+		{"delete-company-tool", `{"id":"01winter"}`, "azienda «Rossi Srl», aggiunta il 27/12/2026 alle 14:20:32"},
+		{"delete-company-tool", `{"id":"01summer"}`, "azienda «Rossi Srl», aggiunta il 17/08/2026 alle 00:30:00"},
+		{"delete-opportunity-tool", `{"id":"01bare"}`, "trattativa senza nome, aggiunta il 27/12/2026 alle 14:20:32"},
+		{"delete-company-tool", `{"id":"01posing"}`, "azienda «Rossi', aggiunta il 01/01/2020 alle 09:00», aggiunta il 27/12/2026 alle 14:20:32"},
 		{"delete-company-tool", `{"id":"01undated"}`, "azienda «Rossi Srl»"},
 		{"delete-company-tool", `{"id":"01odd"}`, "azienda «Rossi Srl»"},
 		{"delete-company-tool", `{"id":"01stamp"}`, "azienda «Rossi Srl»"},
@@ -148,8 +148,8 @@ func TestCRMDeleteCardNamesTheRecord(t *testing.T) {
 	for _, c := range []struct{ tool, id, end string }{
 		{"delete-company-tool", "01co", "…»"},
 		{"delete-opportunity-tool", "01deal", "…»"},
-		{"delete-opportunity-tool", "01longdated", "…», aggiunta il 27/12/2026 alle 14:20"},
-		{"delete-opportunity-tool", "01ligature", "…», aggiunta il 27/12/2026 alle 14:20"},
+		{"delete-opportunity-tool", "01longdated", "…», aggiunta il 27/12/2026 alle 14:20:32"},
+		{"delete-opportunity-tool", "01ligature", "…», aggiunta il 27/12/2026 alle 14:20:32"},
 	} {
 		got := describe(t, byName[c.tool], `{"id":"`+c.id+`"}`)
 		if n := len([]rune(norm.NFKC.String(got))); !strings.HasSuffix(got, c.end) || n > 120 || n < 110 {
@@ -258,8 +258,8 @@ func TestACRMCardIsWrittenOnTheClockOfWhoReadsIt(t *testing.T) {
 		"01co": {"name": "Rossi Srl", "created_at": "2026-12-27T02:20:32.000000Z"},
 	}, bridgePolicy{recipeSource: mcp.SourceRecipeCRM})
 	for identityID, want := range map[string]string{
-		"11111111-1111-4111-8111-111111111111": "azienda «Rossi Srl», aggiunta il 27/12/2026 alle 03:20",
-		newYorker:                              "azienda «Rossi Srl», aggiunta il 26/12/2026 alle 21:20",
+		"11111111-1111-4111-8111-111111111111": "azienda «Rossi Srl», aggiunta il 27/12/2026 alle 03:20:32",
+		newYorker:                              "azienda «Rossi Srl», aggiunta il 26/12/2026 alle 21:20:32",
 	} {
 		ctx := identityctx.WithIdentityID(t.Context(), identityID)
 		got, err := byName["delete-company-tool"].(tools.ApprovalDescriber).DescribeForApproval(ctx, json.RawMessage(`{"id":"01co"}`))
