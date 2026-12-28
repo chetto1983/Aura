@@ -111,7 +111,7 @@ export function ExternalStoreChat({
   const attachments = useMemo(() => createAuraAttachmentAdapter({ threadId }), [threadId]);
   const skills = useComposerSkills();
   const compaction = useThreadCompaction(threadId, messages);
-  const clear = useThreadClear({ threadId, isRunningRef, usageLifecycle });
+  const clear = useThreadClear(threadId);
   const { run: runClear } = clear;
   const { runCommand: runCompaction } = compaction;
   const runCommand = useCallback(

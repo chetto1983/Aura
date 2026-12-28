@@ -224,19 +224,4 @@ describe('/clear', () => {
     expect(theLine()).toBeNull();
     expect(spoken()).toBe(0);
   });
-
-  it('tells the footer that what the model reads begins again', async () => {
-    const onUsage = vi.fn();
-    const page = open({ mainChat: true, onUsage });
-    await screen.findByText('turn 4');
-    await settle();
-    onUsage.mockClear();
-    page.send('/clear');
-    await line();
-    await waitFor(() => {
-      expect(onUsage).toHaveBeenCalledWith(
-        expect.objectContaining({ phase: 'idle', usage: undefined }),
-      );
-    });
-  });
 });

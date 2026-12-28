@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type RefObject } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { HttpError, postJSON } from '../../api/json';
 import {
@@ -28,23 +28,13 @@ export interface ThreadClear {
   readonly onLook: (conversation: Conversation) => void;
 }
 
-interface ThreadClearArgs {
-  readonly threadId: string;
-  readonly isRunningRef: RefObject<boolean>;
-  readonly usageLifecycle: { readonly clear: () => void };
-}
-
 /** `/clear`: from the next message the model reads nothing of what the chat holds. */
-export function useThreadClear({
-  threadId,
-  isRunningRef,
-  usageLifecycle,
-}: ThreadClearArgs): ThreadClear {
+export function useThreadClear(threadId: string): ThreadClear {
   const queryClient = useQueryClient();
   const conversation = useConversation(threadId).data;
   const clearedSeq = conversation === undefined ? undefined : (conversation.ClearedSeq ?? 0);
 
-  // Whoever cleared it, an earlier summary and the fill of the last answer are no longer true.
+  // Whoever cleared it, an earlier summary is no longer true.
   const known = useRef({ threadId, clearedSeq });
   useEffect(() => {
     const before = known.current;
@@ -52,8 +42,7 @@ export function useThreadClear({
     if (before.threadId !== threadId || before.clearedSeq === undefined) return;
     if (clearedSeq === undefined || clearedSeq === before.clearedSeq) return;
     void queryClient.invalidateQueries({ queryKey: [COMPACTION_KEY, threadId] });
-    if (!isRunningRef.current) usageLifecycle.clear();
-  }, [clearedSeq, isRunningRef, queryClient, threadId, usageLifecycle]);
+  }, [clearedSeq, queryClient, threadId]);
 
   const { mutate, reset, variables, data, error } = useMutation({
     mutationFn: (id: string) =>
