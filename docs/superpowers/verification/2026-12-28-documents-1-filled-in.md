@@ -3,7 +3,7 @@
 Plan: [documents-1-filled-in](../plans/2026-12-27-documents-1-filled-in.md). The runs use the operator's own account, with their word, whose library held one
 file. The papers are the invented ones of the study, loaded from the cockpit in the operator's Chrome. No approval card was raised.
 
-**Status: Tasks 1 and 2 of six passed.**
+**Status: Tasks 1, 2 and 3 of six passed.**
 
 ## Task 1: type and date (2026-12-27 23:43 to 2026-12-28 00:21)
 
@@ -39,3 +39,24 @@ Builds `a0c858d3f` and, after the review's fixes, `a78e57756`. "Azienda" in the 
 
 **Not seen here:** a spreadsheet's header, the same name in two spellings, a refused name on a file loaded again. They are covered by tests on a real ArcadeDB.
 **Found, repaired in Task 4:** typing a name in the picker and pressing Enter takes "non assegnato" instead of the match.
+
+## Task 3: the chat model for what stays empty (2026-12-28 03:51 to 04:00)
+
+Build `3a34e40ef`. The chat model is the one that installation uses, `claude-sonnet-5-6` at low effort; the decision model is the same as above. The fields were compared with the
+corpus's own list of right answers.
+
+| What | Result |
+|---|---|
+| 36 papers loaded at once, decision model on, before the chat model | 103 of 108 fields filled, 1 of them wrong |
+| The chat model, asked on the 5 papers with an empty field | 1 field filled, right (a scan's correspondent); 4 dates left empty |
+| Those 4 dates | Three payslips and a policy, whose only date is a payment day or a start of cover: the measurement leaves them empty too |
+| The decision model turned off in Servizi, ten papers loaded again as copies | Type 10 right of 10, date 8 right and 2 empty as above, correspondent 9 right of 10. 0.9 to 2.9 s for each call |
+| The decision model turned on again | The setting reads `typesafe/jev-1.16`, as before the test |
+
+**Kept, by the gate of the plan:** it brings back more than it gets wrong, and gets at most one wrong in a field. With a decision model it has little to do (one field in 36 papers);
+without one it does the whole work.
+
+**The wrong value,** in both runs: a scanned payslip whose correspondent became the employee, from the line "Dipendente: …". The words before the name are left out in Task 4.
+
+**What it does not prove.** A small local chat model. Many papers with an empty field: these had five. The papers of Tasks 1 and 2 were read before the chat model existed and
+were not asked again; Task 4's looking again reaches them.
