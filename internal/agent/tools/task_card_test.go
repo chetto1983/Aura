@@ -17,7 +17,7 @@ func TestTheSchedulersAnswerIsReadAsACard(t *testing.T) {
 		{ScheduleKind: "every", EveryMinutes: 15},
 		{ScheduleKind: "cron", CronExpr: "30 9 * * 1-5", TZ: "Europe/Rome"},
 	} {
-		for _, kind := range []string{"reminder", "agent_job", "backup_postgres"} {
+		for _, kind := range []string{"reminder", "agent_job"} {
 			res := scheduledResult(id, kind, spec, scoring.ComputeTaskTier(scoring.TaskArgs{Kind: kind}), time.Time{}, "a note on delivery")
 			p, ok := display.NormalizeToolPreview(display.PreviewInput{
 				ToolCallID: "c1", ToolName: "task", Arguments: `{"action":"schedule"}`, ResultPreview: res.Preview,

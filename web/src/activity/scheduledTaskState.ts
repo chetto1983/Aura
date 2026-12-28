@@ -10,8 +10,16 @@ export function askedName(task: Pick<SchedulerTask, 'Kind' | 'Payload'>): string
   return payloadTitle(task.Payload) || payloadText(task.Kind, task.Payload);
 }
 
-export function openedFrom(task: SchedulerTask): OpenedTask {
+/** What the list route holds: what a person schedules and can cancel. */
+const LISTED = ['reminder', 'agent_job', 'message'];
+
+/** The panel's row as its sheet takes it, undefined for a kind that has no sheet. The memory
+ *  tidy is not listed, so its sheet shows the row the panel holds. */
+export function openedFrom(task: SchedulerTask): OpenedTask | undefined {
+  const tidy = task.Kind === 'memory_tidy';
+  if (!tidy && !LISTED.includes(task.Kind)) return undefined;
   return {
+    ...(tidy ? { row: task } : {}),
     taskId: task.ID,
     name: askedName(task),
     kind: task.Kind,
@@ -39,9 +47,6 @@ export function controlsOf(
   if (oneShot && task.Status === 'active' && !(Date.parse(task.NextRunAt) > 0)) {
     const ran = runs?.length && !runs.some((run) => run.Status === 'running');
     return { ...NOTHING, finished: Boolean(ran) };
-  }
-  if (task.Kind === 'backup_postgres' || task.Kind === 'backup_objects') {
-    return { ...NOTHING, run: task.Status === 'active' };
   }
   if (task.Kind === 'message') return { ...NOTHING, remove: true };
   if (task.Kind !== 'reminder' && task.Kind !== 'agent_job') return NOTHING;

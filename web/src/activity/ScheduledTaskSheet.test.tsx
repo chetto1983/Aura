@@ -6,6 +6,7 @@ import type { SchedulerTask } from '../governance/schedulerApi';
 import { ID, REMINDER, run, serveScheduler } from '../test/schedulerServer';
 import { ScheduledTaskSheet } from './ScheduledTaskSheet';
 import type { OpenedTask } from './scheduledTaskSheetContext';
+import { openedFrom } from './scheduledTaskState';
 
 beforeEach(async () => {
   await i18n.changeLanguage('it');
@@ -206,7 +207,6 @@ describe('the sheet of a scheduled task', () => {
   });
 
   it.each<[string, Partial<SchedulerTask>, boolean, boolean, boolean]>([
-    ['a backup', { Kind: 'backup_postgres', Payload: undefined }, false, true, false],
     ['a scheduled message', { Kind: 'message' }, false, false, true],
     ['a task waiting for approval', { Status: 'pending_approval' }, false, false, true],
     [
@@ -223,8 +223,6 @@ describe('the sheet of a scheduled task', () => {
       false,
       true,
     ],
-    ['the memory tidy', { Kind: 'memory_tidy', Payload: {} }, false, false, false],
-    ['the offers', { Kind: 'proposals', Payload: {} }, false, false, false],
   ])('offers for %s only what the server allows', async (_, over, switched, runs, deletes) => {
     serveScheduler([row(over)]);
     open({ taskId: ID, name: '', kind: over.Kind ?? 'reminder' });
@@ -233,6 +231,18 @@ describe('the sheet of a scheduled task', () => {
     expect(button('Esegui ora') !== null).toBe(runs);
     expect(button('Elimina') !== null).toBe(deletes);
     expect(screen.getByRole('dialog').textContent).not.toMatch(/_/);
+  });
+
+  // The list route holds only what a person can cancel: reminders, jobs and messages.
+  it('shows the memory tidy from the panel’s own row, and offers nothing', async () => {
+    serveScheduler([], [run({})]);
+    const tidy = row({ Kind: 'memory_tidy', CronExpr: '0 3 * * 0', Payload: {} });
+    open(openedFrom(tidy));
+    expect(await screen.findByText('Ogni domenica alle 03:00')).toBeInTheDocument();
+    expect(await screen.findByText('Riuscita')).toBeInTheDocument();
+    expect(screen.queryByText(/Eliminata|Finita/)).toBeNull();
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Esegui|Elimina/ })).toBeNull();
   });
 
   it('shows a failed read in plain words', async () => {

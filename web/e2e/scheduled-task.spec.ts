@@ -84,6 +84,16 @@ async function open(page: Page) {
 const opener = (page: Page) => page.getByRole('button', { name: 'View scheduled task' });
 const sheet = (page: Page) => page.getByRole('dialog', { name: NAME });
 
+// The dialog under a new one lets go of Escape a moment after the new one has the focus: two
+// frames, which no hand is faster than.
+const twoFrames = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise((done) => {
+        requestAnimationFrame(() => requestAnimationFrame(done));
+      }),
+  );
+
 const overflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 
@@ -113,6 +123,8 @@ test('the card opens the task, which is paused, run and deleted', async ({ page,
 
   await sheet(page).getByRole('button', { name: 'Delete' }).click();
   const ask = page.getByRole('dialog', { name: 'Cancel scheduled task?' });
+  await expect(ask.getByRole('button', { name: 'Keep it' })).toBeFocused();
+  await twoFrames(page);
   await page.keyboard.press('Escape');
   await expect(ask).toHaveCount(0);
   await expect(sheet(page)).toBeVisible();
@@ -151,7 +163,10 @@ test('a panel row opens the task, and closing it leaves the panel', async ({ pag
   await expect(sheet(page).getByRole('switch')).toBeVisible();
 
   await sheet(page).getByRole('button', { name: 'Delete' }).click();
+  await expect(page.getByRole('button', { name: 'Keep it' })).toBeFocused();
+  await twoFrames(page);
   await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Keep it' })).toHaveCount(0);
   await expect(sheet(page)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(sheet(page)).toHaveCount(0);

@@ -76,3 +76,25 @@ func TestSchedulerLetsAMemberRunTheirOwnTask(t *testing.T) {
 		t.Fatalf("own run = %d (ran %q), want 200 and the run queued", rec.Code, board.ranID)
 	}
 }
+
+func TestSchedulerLetsAMemberReadAndChangeTheirOwnTask(t *testing.T) {
+	const id = "22222222-2222-2222-2222-222222222222"
+	const target = "/api/governance/scheduler/" + id
+	for _, tc := range []struct {
+		method, path string
+		reached      func(*scriptedSchedulerBoard) bool
+	}{
+		{http.MethodGet, target + "/runs", func(b *scriptedSchedulerBoard) bool { return b.runsReached }},
+		{http.MethodPost, target + "/pause", func(b *scriptedSchedulerBoard) bool { return b.pausedID == id }},
+		{http.MethodPost, target + "/resume", func(b *scriptedSchedulerBoard) bool { return b.resumedID == id }},
+		{http.MethodDelete, target, func(b *scriptedSchedulerBoard) bool { return b.cancelledID == id }},
+	} {
+		board := &scriptedSchedulerBoard{getTask: cron.Task{
+			ID: id, Kind: cron.KindReminder, Status: "active", IdentityID: schedulerMember,
+		}}
+		rec := doSchedulerAsMember(t, govServer(GovernanceProviders{Scheduler: board}), tc.method, tc.path, "")
+		if rec.Code != http.StatusOK || !tc.reached(board) {
+			t.Errorf("%s %s = %d %s, want 200 and the store reached", tc.method, tc.path, rec.Code, rec.Body)
+		}
+	}
+}

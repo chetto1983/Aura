@@ -7,7 +7,8 @@ import (
 	"strings"
 )
 
-// ScheduledTask is the card of a task a call made. Name is what the person asked for, empty for a
+// ScheduledTask is the card of a task a call made: a reminder, a job or a message, never the
+// installation's own work. Name is what the person asked for, empty for a
 // task with no words of its own; At is the instant of a one-shot, which tells a task that ran and
 // was deleted from one the person deleted.
 type ScheduledTask struct {
@@ -27,7 +28,7 @@ const taskIDPattern = `([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]
 // the end, so words quoted inside a result name no task.
 var (
 	madeTask = regexp.MustCompile(`\A(?:\[Aura ran it [^\n]*\]\n)?scheduled task ` + taskIDPattern +
-		` \(kind=(reminder|agent_job|backup_postgres), `)
+		` \(kind=(reminder|agent_job), `)
 	approvedMessage = regexp.MustCompile(`scheduled message approved: it will be sent at \S+, and its outcome reported on the task's notify route \(task ` +
 		taskIDPattern + `\)\z`)
 )

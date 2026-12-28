@@ -37,7 +37,7 @@ export function ScheduledTaskSheet({
     refetchInterval: REFRESH_MS,
     refetchOnWindowFocus: 'always',
   });
-  const row = list.data?.find((candidate) => candidate.ID === task.taskId);
+  const row = list.data?.find((candidate) => candidate.ID === task.taskId) ?? task.row;
   const name =
     (row === undefined ? task.name : askedName(row)) || kindLabel(row?.Kind ?? task.kind, t);
   // A list kept from before may not hold a task made since.

@@ -59,12 +59,6 @@ func TestAScheduleThatMadeATaskHasItsCard(t *testing.T) {
 			want:   ScheduledTask{TaskID: cardTaskID, Kind: "agent_job", Name: "calcola 17 per 23"},
 		},
 		{
-			name:   "a backup has no words of its own",
-			args:   `{"action":"schedule","schedule_kind":"cron","cron":"0 3 * * *","kind":"backup_postgres"}`,
-			result: scheduled("backup_postgres", `cron "0 3 * * *" tz=UTC`),
-			want:   ScheduledTask{TaskID: cardTaskID, Kind: "backup_postgres"},
-		},
-		{
 			name:   "a message, after its yes, edited",
 			args:   `{"action":"schedule","schedule_kind":"at","at":"2030-01-01T09:30:00Z","kind":"message","payload":{"channel":"whatsapp","recipient":"39333","text":"arrivo"}}`,
 			result: editsNote + messageApproved(),
@@ -99,6 +93,7 @@ func TestACallThatMadeNoTaskHasNoCard(t *testing.T) {
 		},
 		"words quoting a task": {reminder, "I read: " + scheduled("reminder", "every 15m")},
 		"a system kind":        {reminder, scheduled("memory_tidy", "every 15m")},
+		"a backup":             {`{"action":"schedule","kind":"backup_postgres"}`, scheduled("backup_postgres", "every 15m")},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {

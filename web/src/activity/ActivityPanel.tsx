@@ -59,18 +59,23 @@ function UpcomingEntry({
 }) {
   const { t } = useTranslation();
   const open = useOpenScheduledTask();
+  const opened = openedFrom(task);
   return (
     <Entry
       led={ledClass(task.Status)}
       title={taskName(task, t)}
       meta={runWords(task.NextRunAt, task.TZ, language)}
       line={task.Status === 'pending_approval' ? t('governance.scheduler.awaiting') : ''}
-      opens={{
-        taskId: task.ID,
-        onOpen: () => {
-          open(openedFrom(task));
-        },
-      }}
+      {...(opened === undefined
+        ? {}
+        : {
+            opens: {
+              taskId: task.ID,
+              onOpen: () => {
+                open(opened);
+              },
+            },
+          })}
     />
   );
 }

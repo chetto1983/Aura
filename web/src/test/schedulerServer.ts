@@ -57,7 +57,11 @@ export function serveScheduler(tasks: SchedulerTask[] = [REMINDER], runs: Schedu
       if (!pathname.startsWith('/api/governance/scheduler')) return json({});
       const [, , , , id = '', verb = ''] = pathname.split('/');
       if (method === 'GET') {
-        if (id === '') return json({ tasks: server.tasks });
+        if (id === '') {
+          // The real list holds only what a person can cancel.
+          const listed = ['reminder', 'agent_job', 'message'];
+          return json({ tasks: server.tasks.filter((task) => listed.includes(task.Kind)) });
+        }
         const limit = Number(searchParams.get('limit'));
         return json({ runs: server.runs.slice(0, limit) });
       }

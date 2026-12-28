@@ -47,4 +47,24 @@ describe('the activity panel’s upcoming rows', () => {
     ).toBeInTheDocument();
     expect(await screen.findByRole('switch', { name: 'Attiva' })).toBeChecked();
   });
+
+  it('open nothing for the installation’s own work', async () => {
+    const backup = { ...REMINDER, Kind: 'backup_postgres', Payload: { title: 'Copia' } };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        const body = url.startsWith('/api/activity') ? snapshot({ upcoming: [backup] }) : [];
+        return Promise.resolve(new Response(JSON.stringify(body)));
+      }),
+    );
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <ActivityPanel onClose={vi.fn()} onOpenBoard={vi.fn()} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText('Copia')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Copia' })).toBeNull();
+  });
 });
