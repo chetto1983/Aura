@@ -25,7 +25,7 @@ export interface ActivityRow {
   readonly scope?: string;
   /** An approval's masked arguments, written for the model: shown on expand when details is absent. */
   readonly brief?: string;
-  /** The arguments the card showed, one `key: value` per line, writeOnly values masked. */
+  /** The target the card named, then its arguments, one `key: value` per line, writeOnly ones masked. */
   readonly details?: string;
   /** What the card's length limit cut from details: characters and whole arguments. */
   readonly omittedChars?: number;

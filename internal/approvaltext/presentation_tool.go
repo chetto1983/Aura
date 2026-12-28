@@ -41,17 +41,22 @@ func IsToolApproval(raw json.RawMessage) bool {
 	return RootString(fields, "type") == ToolApprovalType
 }
 
-// CardArgs is the arguments a gateway card showed, one "name: value" per line, writeOnly values
-// already masked, and the counts of what its fitting cut, read from the tool_approval context the
-// runner stored. The counts stay numbers so each reader says them in its own language. It is empty
-// for a call with no arguments, one whose target stands for the only one, any other card, or a
-// context that is not the runner's.
-func CardArgs(raw json.RawMessage) FittedArgs {
+// CardDetails is what a gateway card showed, read from the tool_approval context the runner stored:
+// its target on a first line, which no label has to translate, then the arguments, one "name: value"
+// per line, writeOnly values already masked, and the counts of what its fitting cut. The counts stay
+// numbers so each reader says them in its own language. It is empty for a card with neither, any
+// other card, or a context that is not the runner's.
+func CardDetails(raw json.RawMessage) FittedArgs {
 	p, ok := FromContext(raw)
-	if !ok || p.Key != GatewayKey || p.Params["args"] == noArgs {
+	if !ok || p.Key != GatewayKey {
 		return FittedArgs{}
 	}
-	return FittedArgs{Text: p.Params["args"], OmittedChars: paramCount(p.Params["omitted"]), OmittedArgs: paramCount(p.Params["omitted_args"])}
+	args := p.Params["args"]
+	if args == noArgs {
+		args = ""
+	}
+	text := strings.Trim(p.Params["target"]+"\n"+args, "\n")
+	return FittedArgs{Text: text, OmittedChars: paramCount(p.Params["omitted"]), OmittedArgs: paramCount(p.Params["omitted_args"])}
 }
 
 // paramCount reads a card's stored count; a missing or malformed one is no count.
