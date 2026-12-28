@@ -112,7 +112,7 @@ Of a scenario the entry names the step (`scenarios/create-tags#07`). The rulings
 | `create-date`, `create-date-time#08` | A day is written year first, `2026-12-31`, and no other way (W7) |
 | `create-name-kept`, `create-title-kept#02`, `create-name-with-blanks-then-found` | A name has no blanks at its edges, so it is found, and one of blanks alone is refused (W8) |
 | `create-phones-refused#01`, `#13` | Two numbers written with a zero in brackets are read (W9) |
-| `create-note-from-*`, `create-task-from-text` | Rich text is Go's own: the attributes in another order, loose text in a paragraph, a `div` as a paragraph (W28), no style on an image, an address with its scheme in small letters (W10); a number or a yes becomes its text (W25) |
+| `create-note-from-*`, `create-task-from-text` | Rich text is Go's own: the attributes in another order, loose text in a paragraph, a `div` and what else a browser puts on a line of its own as a paragraph (W28, W38), `noopener` on a link that opens another window, no style on an image, an address with its scheme in small letters (W10); a number or a yes becomes its text (W25) |
 | `create-company-owner#04`, `create-person-company#03` | An empty reference is none (W14) |
 | `create-tags` | Tags are trimmed, are texts, and one written in other letters is the same tag (W15) |
 | `create-with-fields-that-are-not-there`, `create-task-assignees#10` | An argument or a field that is not there is refused, not ignored (W17) |
@@ -122,10 +122,21 @@ Of a scenario the entry names the step (`scenarios/create-tags#07`). The rulings
 | `create-emails-twice-in-one-list#02` | An email twice in one list, in other letters, is kept once, the first as written (W32) |
 | `create-toggle`, `create-checkbox`, `create-company-every-field` | A yes in the history is written "Sì" (W22) |
 | `create-currency` | An amount in the history is written in full, not as `1.0E+15` |
+| `update-arguments-nobody-declared`, `delete-with-arguments-nobody-declared` | An argument the tool does not declare is refused, not ignored (W17) |
+| `update-a-name-to-empty` | A name or a title is never emptied (W8) |
+| `update-with-the-same-values#02` and after | A name is trimmed, so it is the one there is and nothing is saved; the steps after it show that name and, until something else changes, the old moment (W8). A tag keeps the option's own name (W15) |
+| `update-a-task-to-done#02` | A day without an hour is midnight UTC (W6) |
+| `update-company-of-a-person#07`, `update-company-owner#04` | An empty reference is none (W14) |
+| `update-emails#05` | An email in other letters is the same email (W20) |
+| `update-a-deal-through-the-stages#04`, `#06` | A stage that is gone is not called by its id (R23) |
+| `update-every-field-of-a-company`, `update-every-field-to-null` | A yes in the history is written "Sì" (W22) |
+| `update-links-of-a-note#01`, `#02`, `update-links-of-a-task#01` | Links removed at once are written by the name of what was linked (W24) |
+| `update-then-its-history#05` | Not a difference of the service: the mark of a recorded moment lost its offset |
+| `link-removed-from-a-deleted-record#01` | A link to a deleted record can be detached (W16) |
 
 ## How a replay compares a scenario
 
-The replay (`TestReplayCreates`) starts each scenario from its own copy of `rows.sql`, sets the clock one second later
+The replay (`TestReplayCreates`, `-Updates`, `-Links`, `-Deletes`) starts each scenario from its own copy of `rows.sql`, sets the clock one second later
 at each step, and puts its own marks. Marks are compared by pairs: what matters is that the id in one place is the id in the
 other place, not the number it got. A scenario of a task still to be written stands in `scenariosNotYet`, by name and task.
 
