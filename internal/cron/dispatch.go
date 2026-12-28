@@ -128,6 +128,7 @@ type Dispatch struct {
 	// of the start's pass repeats neither (upgrade_notice.go).
 	upgradeSettled sync.Map
 	upgradeCopied  sync.Map
+	waiting        *waitingRecords
 }
 
 var _ Dispatcher = (*Dispatch)(nil)
@@ -186,7 +187,7 @@ func NewDispatch(handlers map[TaskKind]Handler, deps DispatchDeps) *Dispatch {
 			deps.UpgradeNotices = store
 		}
 	}
-	return &Dispatch{deps: deps, handlers: handlers}
+	return &Dispatch{deps: deps, handlers: handlers, waiting: newWaitingRecords()}
 }
 
 // Dispatch runs the handler for task.Kind, writes the terminal run state, and

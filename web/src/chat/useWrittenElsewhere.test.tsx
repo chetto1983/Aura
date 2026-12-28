@@ -378,6 +378,23 @@ describe('a result and a turn of the page', () => {
     expect(screen.queryByText(/^\d \/ \d$/)).toBeNull();
   });
 
+  // A result waits for the answer that runs, and its notice does not (internal/cron/record_wait.go).
+  it('shows a second after the answer it waited for', async () => {
+    await opened();
+    const stream = held();
+    run = stream.answer;
+    sendPrompt('and now?');
+    await screen.findByText('and now?');
+    await pass(50);
+    threads['c-1'] = [...opening, row(3, 'user', 'and now?'), row(4, 'assistant', 'done')];
+    stream.give(turn('done', 3, 4));
+    await screen.findByText('done');
+    threads['c-1'].push(row(5, 'assistant', 'Call the dentist'));
+    await pass(1100);
+    expect(screen.getByText('Call the dentist')).toBeTruthy();
+    expect(histories).toEqual(['c-1', 'c-1']);
+  });
+
   // The server puts the message after the result (internal/agui/server_run_branch.go).
   it('shows a result before a message sent without having seen it', async () => {
     await opened();

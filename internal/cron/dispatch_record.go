@@ -25,7 +25,8 @@ type RunNotifier interface {
 //
 // The record names its author: measured 2026-11-28, a turn did not recognise as a job's the
 // report it found as plain assistant text. A turn that is running there is left alone: the
-// report neither enters its answer nor starts another (operator, 2026-12-27).
+// report neither enters its answer nor starts another (operator, 2026-12-27), and stands after it
+// (record_wait.go). The devices are told meanwhile: a reminder is on time.
 //
 // Best-effort. The work already happened and is already on the run ledger, so a
 // failed write or push is a WARN and never a run failure.
@@ -41,17 +42,20 @@ func (d *Dispatch) recordToOrigin(ctx context.Context, task Task, runID, summary
 		return
 	}
 	note := undeliveredNote(task, undelivered)
-	err := d.record(ctx, task, runID, text, note)
-	if err != nil {
-		slog.Warn("cron: could not record the run outcome in its conversation",
-			"kind", task.Kind, "conversation", task.OriginConversationID, "err", err)
-	}
+	err := d.whenAnswered(ctx, task, runID, func(ctx context.Context, task Task) error {
+		err := d.record(ctx, task, runID, text, note)
+		if err != nil {
+			slog.Warn("cron: could not record the run outcome in its conversation",
+				"kind", task.Kind, "conversation", task.OriginConversationID, "err", err)
+		}
+		return err
+	})
 	if err == nil {
 		d.queueForDevices(ctx, task, runID)
 	}
 }
 
-// queueForDevices has the person's devices told of a result they can now read in its conversation.
+// queueForDevices has the person's devices told of a result in its conversation.
 // A route that reaches a channel has told them there. A message sent, a mail sweep and the system's own
 // work are not told: only what the person waits for is. Best-effort, as the record is.
 func (d *Dispatch) queueForDevices(ctx context.Context, task Task, runID string) {

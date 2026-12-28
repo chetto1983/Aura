@@ -40,6 +40,9 @@ type DispatchDeps struct {
 	// deleted or absent.
 	TaskConversations TaskConversations
 	TaskOrigins       TaskOriginSetter
+	// Turns has a result wait for the answer that runs in its chat (record_wait.go). Nil → it is
+	// written as soon as its job ends.
+	Turns ConversationTurns
 	// OutcomeRecorder counts failed runs and pauses a task after
 	// AURA_SCHEDULER_PAUSE_AFTER_FAILURES of them. Nil → defaulted from Store in NewDispatch
 	// when the concrete *Store is supplied; still nil means no counting and no auto-pause.

@@ -152,6 +152,7 @@ type Runner struct {
 	// ctx-cancel so the delete lifecycle can abort exactly the owner's in-flight turn.
 	threadLocks sync.Map       // sessionKey -> *sync.Mutex
 	sessions    sync.Map       // sessionKey -> context.CancelFunc (in-flight turn)
+	deleting    sync.Map       // sessionKey of a conversation whose teardown runs: LockThread waits for its end
 	wg          sync.WaitGroup // tracks the auto-title and teacher workers (D-A5-01); Stop joins it (goleak-clean)
 	// stopMu guards (re)arming the SINGLE wg-drain waiter that closes stopDone. While a
 	// worker runs, stopDone stays non-nil so repeated Stop reuses ONE waiter — a hung

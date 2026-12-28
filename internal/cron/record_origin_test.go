@@ -3,6 +3,7 @@ package cron
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 )
 
@@ -12,6 +13,7 @@ const reminderPrefix = "[Scheduled task reminder task-1]\n\n"
 // fakeConversationRecorder captures what a finished run wrote back to the
 // conversation it was scheduled from.
 type fakeConversationRecorder struct {
+	mu       sync.Mutex
 	appended []recordedTurn
 	err      error
 }
@@ -27,6 +29,8 @@ type recordedTurn struct {
 }
 
 func (f *fakeConversationRecorder) AppendAssistantTurn(_ context.Context, conversationID, deliveryKey, text string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	if f.err != nil {
 		return f.err
 	}
@@ -35,6 +39,8 @@ func (f *fakeConversationRecorder) AppendAssistantTurn(_ context.Context, conver
 }
 
 func (f *fakeConversationRecorder) AppendReportTurn(_ context.Context, conversationID, deliveryKey, author, report, note string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	if f.err != nil {
 		return f.err
 	}

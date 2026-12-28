@@ -142,6 +142,8 @@ func buildDispatch(chat *chatEnv, store *cron.Store, reg *channels.Registry, run
 		// chats. Both are wanted — measured 2026-08-26, a reminder scheduled in the cockpit
 		// was delivered to Telegram while the cockpit never learned the outcome.
 		ConversationRecorder: conversationRecorder{store: chat.conv},
+		// After the answer that runs there, if one does.
+		Turns: chat.run,
 		// What was written there is told to the person's devices, when they are not at the cockpit.
 		RunNotices: runNotices,
 		// Which chat that is: the one it was asked for in, or the person's main one.

@@ -177,6 +177,11 @@ func (r *Runner) resumeReservedConversationDelete(ctx context.Context, owner, co
 }
 
 func (r *Runner) teardownConversation(ctx context.Context, owner, convID string, finalize func(context.Context) (int64, error)) (int64, error) {
+	// The canceled turn lets the conversation go at once, and who waits for it would write in a
+	// conversation about to go.
+	key := keyForIdentity(owner, convID)
+	r.deleting.Store(key, struct{}{})
+	defer r.deleting.Delete(key)
 
 	// 1. Cancel active work: abort the owner's in-flight turn for this session (a no-op when
 	// idle). Its ctx cancels, so the round unwinds before the row it appends to is deleted.

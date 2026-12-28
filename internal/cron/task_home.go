@@ -44,12 +44,32 @@ func (d *Dispatch) homeTask(ctx context.Context, task Task, runID string) (told 
 	task = d.quietWorkplace(ctx, task)
 	told, _ = d.resolveTaskHome(ctx, task)
 	if told.OriginConversationID != task.OriginConversationID {
-		if err := d.deps.TaskOrigins.SetRunConversation(ctx, runID, told.OriginConversationID); err != nil {
-			slog.Warn("cron: the run does not say which conversation it is told in", "task", task.ID, "run", runID,
-				"conversation", told.OriginConversationID, "err", err)
-		}
+		d.tellRunIn(ctx, told, runID)
 	}
 	return told, task.OriginConversationID
+}
+
+// tellRunIn has the run say which conversation it is told in.
+func (d *Dispatch) tellRunIn(ctx context.Context, told Task, runID string) {
+	if err := d.deps.TaskOrigins.SetRunConversation(ctx, runID, told.OriginConversationID); err != nil {
+		slog.Warn("cron: the run does not say which conversation it is told in", "task", told.ID, "run", runID,
+			"conversation", told.OriginConversationID, "err", err)
+	}
+}
+
+// moveTold gives a result that is about to be written the conversation its task answers in now. The
+// run is over by then, so a move of its task leaves it behind. A quiet job keeps the chat it works in.
+func (d *Dispatch) moveTold(ctx context.Context, task Task, runID string) Task {
+	var home Task
+	if isQuietJob(task.Kind) {
+		home, _ = d.resolveTaskHome(ctx, task)
+	} else {
+		home = d.moveHome(ctx, task)
+	}
+	if home.OriginConversationID != task.OriginConversationID && runID != "" {
+		d.tellRunIn(ctx, home, runID)
+	}
+	return home
 }
 
 // moveHome gives a task the conversation it answers in, and records a move: the job's own cancel, one

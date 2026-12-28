@@ -69,6 +69,13 @@ func scheduleTask(t *testing.T, pool *pgxpool.Pool, owner, origin string, kind c
 // runTaskOnce runs a task on the real stores and returns it with its run.
 func runTaskOnce(t *testing.T, homes conversationRecorder, pool *pgxpool.Pool, task cron.Task, handler cron.Handler) (cron.Task, cron.IdentityRun, error) {
 	t.Helper()
+	dispatch := cron.NewDispatch(map[cron.TaskKind]cron.Handler{task.Kind: handler},
+		cron.DispatchDeps{Store: cron.New(pool), ConversationRecorder: homes, TaskConversations: homes})
+	return runTaskOn(t, dispatch, pool, task)
+}
+
+func runTaskOn(t *testing.T, dispatch *cron.Dispatch, pool *pgxpool.Pool, task cron.Task) (cron.Task, cron.IdentityRun, error) {
+	t.Helper()
 	ctx, tasks := t.Context(), cron.New(pool)
 	run := uuid.New()
 	var taskID pgtype.UUID
@@ -78,8 +85,6 @@ func runTaskOnce(t *testing.T, homes conversationRecorder, pool *pgxpool.Pool, t
 	if _, err := sqlc.New(pool).InsertRun(ctx, sqlc.InsertRunParams{ID: pgtype.UUID{Bytes: run, Valid: true}, TaskID: taskID}); err != nil {
 		t.Fatal(err)
 	}
-	dispatch := cron.NewDispatch(map[cron.TaskKind]cron.Handler{task.Kind: handler},
-		cron.DispatchDeps{Store: tasks, ConversationRecorder: homes, TaskConversations: homes})
 	ran := dispatch.Dispatch(ctx, task, &cron.Claim{RunID: run.String()})
 	after, err := tasks.GetTask(ctx, task.ID)
 	if err != nil {
