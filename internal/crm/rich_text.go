@@ -95,7 +95,8 @@ func (k richText) settled(text string) (string, error) {
 			return "", errTangled
 		}
 		sanitised := k.policy.Sanitize(text)
-		if nodesIn(sanitised) > k.most {
+		// What is stored may be smaller than what was sent, and has to pass again by itself (W42).
+		if nodesIn(sanitised) > min(k.most, nodesFor(len(text))) {
 			return "", errTangled
 		}
 		read, err := arranged(sanitised)

@@ -21,15 +21,21 @@ var (
 	international = regexp.MustCompile(`(?i)^(?:tel:)?[ (]*(\+[^\pL]+?)(?:[ ,;(-]*(?:;ext=|(?:ext|est|interno|int)[.:]?|x) *(\d{1,7}) *\)?)?$`)
 	// afterNumber is what may be a second number, or an extension nobody named: "/8", " - 12", "(12)".
 	afterNumber = regexp.MustCompile(`(?:/ *\d{1,2}|(?: [\p{Pd}−] *|[\p{Pd}−] +)\d{1,3}|\( *\d{1,3} *\)) *$`)
+	digits      = regexp.MustCompile(`\d+`)
 )
 
 // storedPhone writes a number as it is kept, valid for its country: +3902123456, an extension after
 // it as ;ext=12.
 func storedPhone(entry string) (string, error) {
 	number, abroad, err := readPhone(entry)
-	switch {
-	case err != nil:
+	if err != nil {
 		return "", err
+	}
+	return validPhone(number, abroad)
+}
+
+func validPhone(number, abroad *phonenumbers.PhoneNumber) (string, error) {
+	switch {
 	// +39 (0)331 1234567 is also a number of Gallarate, but who writes the zero in brackets means it goes.
 	case isItalianMobile(abroad):
 		return writePhone(abroad), nil
@@ -51,15 +57,16 @@ func readPhone(entry string) (number, abroad *phonenumbers.PhoneNumber, err erro
 		return nil, nil, errNotAPhone
 	}
 	written, extension := parts[1], ""
-	if last := afterNumber.FindStringIndex(written); last != nil {
-		// In "+33 1/42/68/53/00" it is a part of the number, which is none without it (W45).
-		if _, err := storedPhone(written[:last[0]]); err == nil || errors.Is(err, errTwoPhones) {
-			return nil, nil, errTwoPhones
-		}
+	if last := afterNumber.FindStringIndex(written); last != nil && isAnother(written, last[0]) {
+		return nil, nil, errTwoPhones
 	}
 	if parts[2] != "" {
 		extension = phonenumbers.RFC3966_EXTN_PREFIX + parts[2]
 	}
+	return parsePhone(written, extension)
+}
+
+func parsePhone(written, extension string) (number, abroad *phonenumbers.PhoneNumber, err error) {
 	number, err = phonenumbers.Parse(written+extension, phonenumbers.UNKNOWN_REGION)
 	if err != nil {
 		return nil, nil, errNotAPhone
@@ -69,6 +76,40 @@ func readPhone(entry string) (number, abroad *phonenumbers.PhoneNumber, err erro
 		abroad, _ = phonenumbers.Parse(shorter+extension, phonenumbers.UNKNOWN_REGION)
 	}
 	return number, abroad, nil
+}
+
+// isAnother tells whether what begins at last is a second number. It is a part of the first in
+// "+33 1/42/68/53/00", which is no number without it (W45), and in "+39 02/765/43/21", where the same
+// separator stands inside the number too, and not only after the area code as in "+39 02/1234567/8"
+// (W51). One digit alone never is: "/8/9" are two extensions.
+func isAnother(written string, last int) bool {
+	if _, err := storedPhone(written[:last]); errors.Is(err, errNotAPhone) {
+		return false
+	}
+	groups := digits.FindAllStringIndex(written, -1)
+	end := len(groups) - 1
+	number, abroad, err := parsePhone(written, "")
+	if err != nil || groups[end][1]-groups[end][0] == 1 {
+		return true
+	}
+	whole, err := validPhone(number, abroad)
+	if err != nil {
+		return true
+	}
+	if number, err = phonenumbers.Parse(whole, phonenumbers.UNKNOWN_REGION); err != nil {
+		return true
+	}
+	subscriber := len(phonenumbers.GetNationalSignificantNumber(number)) - phonenumbers.GetLengthOfNationalDestinationCode(number)
+	separator := func(i int) string { return written[groups[i-1][1]:groups[i][0]] }
+	for i, after := end, 0; i > 0; i-- {
+		if after += groups[i][1] - groups[i][0]; after >= subscriber {
+			break // what stands here comes after the area code
+		}
+		if i < end && separator(i) == separator(end) {
+			return false
+		}
+	}
+	return true
 }
 
 // seen drops the marks that come with a number copied from another program, which nobody sees, and

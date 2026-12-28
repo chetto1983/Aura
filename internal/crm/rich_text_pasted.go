@@ -161,12 +161,17 @@ func (p *paragraph) next(name string, isEnd bool) (before string, isGone bool) {
 		}
 	case slices.Contains(partsOfBlocks, name):
 		*p = paragraph{}
-	case p.isCut:
+	case p.isCut && (name == "" || slices.Contains(opening, name)):
 		*p = paragraph{isOpen: true}
 		return "<p>", false
 	}
 	return "", isGone
 }
+
+// opening are the elements that begin a paragraph: those kept inside one, and those dropped with all they
+// hold, a <p> too. Of any other, as <o:p>, only the text is kept, and that begins it.
+var opening = strings.Fields(`a b br code del em i img mark s small strike strong sub sup u
+	frame frameset iframe noembed noframes nostyle object script style svg title`)
 
 // partsOfBlocks begin a part of what holds the paragraph.
 var partsOfBlocks = []string{"li", "summary", "td", "th", "tr", entry}

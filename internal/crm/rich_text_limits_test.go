@@ -254,7 +254,7 @@ func FuzzRichTextNodes(f *testing.F) {
 
 // W50: a text that does not wait is read into what the densest one people write needs, and no more.
 func TestSmallRichText(t *testing.T) {
-	const size = 8 << 10
+	const size, tenOpen = 8 << 10, "<b><i><u><s><em><strong><small><strike><code><a href=x>"
 	fill := func(head, line string) string { return head + strings.Repeat(line, (size-len(head))/len(line)) }
 	for name, given := range map[string]string{
 		"a table of letters":  fill("a|b|c\n-|-|-\n", "a|b|c\n"),
@@ -271,7 +271,9 @@ func TestSmallRichText(t *testing.T) {
 	for name, given := range map[string]string{
 		"a table of nothing":       fill("|a|b|c|d|e|f|\n|-|-|-|-|-|-|\n", "||||||\n"),
 		"rows shorter than twelve": fill(strings.Repeat("a|", 12)+"\n"+strings.Repeat("-|", 12)+"\n", "b\n"),
-		"ten left open":            fill("<p><b><i><u><s><em><strong><small><strike><code><a href=x>", "<p>a"),
+		// It loses a class, and what is left is small.
+		"ten open, small when stored": `<p class="` + strings.Repeat("x", 700) + `">` + tenOpen + strings.Repeat("a<br>", 1590) + "</a></code></strike></small></strong></em></s></u></i></b></p>",
+		"ten left open":               fill("<p>"+tenOpen, "<p>a"),
 	} {
 		if stored, err := storedRichText(given, true); stored != "" || !errors.Is(err, errTangled) {
 			t.Errorf("%s: %.60q is kept, %v", name, stored, err)
