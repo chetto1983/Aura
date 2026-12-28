@@ -31,7 +31,7 @@ import { InterruptedRoundNotice } from './InterruptedRoundNotice';
 import { GenerationToolDisplay } from './generation/GenerationToolDisplay';
 import { AnswerText } from './AnswerText';
 import { MarkdownText } from './MarkdownText';
-import { INLINE_DISPLAY_TYPES, isSilentMessage, type WorkMessage } from './toolGrouping';
+import { INLINE_DISPLAY_TYPES, isRecord, isSilentMessage, type WorkMessage } from './toolGrouping';
 import { WorkParts } from './WorkParts';
 import { turnWorked } from './workSummary';
 import { backendSeqOf } from './messageSeq';
@@ -267,7 +267,7 @@ export function AssistantMessage({
             </ActionBarPrimitive.Copy>
           ) : null}
           {/* A regenerate forks at this turn's seq too, and without one it does nothing (D15). */}
-          {!oneLine && backendSeqOf(message) !== undefined ? (
+          {!oneLine && !isRecord(message) && backendSeqOf(message) !== undefined ? (
             <ActionBarPrimitive.Reload
               aria-label={t('chat.action.reload')}
               data-required-touch-target

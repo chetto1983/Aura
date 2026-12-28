@@ -26,6 +26,14 @@ function callIds(message: ThreadMessageLike | undefined): string[] {
 }
 
 describe('withoutRowsReplayedByRun', () => {
+  // A message sent while the page follows a run stands after the run's turn.
+  it('finds the run’s turn when a message joined after it, and keeps that message', () => {
+    const persisted: ThreadMessageLike = { role: 'assistant', content: [call('T', 'found')] };
+    const replay: ThreadMessageLike = { role: 'assistant', content: [call('T', 'found')] };
+    const joined: ThreadMessageLike = { role: 'user', content: 'and the basil' };
+    expect(withoutRowsReplayedByRun([persisted, replay, joined])).toEqual([replay, joined]);
+  });
+
   // The parked turn made S (a sibling that ran), G (accepted) and D (declined). The continuation
   // runs G as its first step and replays it under its own id: only G leaves the snapshot's turn.
   it('continuation replays the accepted call under its id without dropping a declined sibling or a sibling result', () => {

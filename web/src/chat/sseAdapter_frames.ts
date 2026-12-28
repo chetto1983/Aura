@@ -235,6 +235,8 @@ export interface SnapshotMessage {
   /** Migration 0116: the asset ids this USER turn was sent with. Absent on turns that
    *  predate the column, which is the only case the positional fold still covers. */
   readonly attachmentIds?: unknown;
+  /** Aura wrote this message by herself (a run's result, a notice): no run can write it again. */
+  readonly record?: unknown;
   /** When the turn was stored, RFC 3339. Only on a read that names its part. */
   readonly createdAt?: unknown;
 }

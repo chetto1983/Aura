@@ -10,7 +10,7 @@ import {
 // workOpen — which work lines and rows the person opened. It lives outside the parts that draw
 // them: those change place while a run arrives (the runtime adds a reasoning part ahead of a call
 // once it has text) and when history redraws the stream. Keys name a turn and a call, never a
-// message or a part index; a regenerate, an edit, a branch switch or another thread reuses them,
+// message or a part index; a regenerate, a branch switch or another thread reuses them,
 // so each of those clears the store.
 
 export interface WorkOpenStore {

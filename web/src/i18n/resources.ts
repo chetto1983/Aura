@@ -101,9 +101,6 @@ export const resources = {
         empty: chatEmptyEn,
         scrollToEnd: 'Go to the last message',
         nearlyFull: 'This chat is nearly full',
-        liveRun: {
-          hint: 'A run is still in progress. Type to redirect it, or tap Stop.',
-        },
         ...chatTurnNoticesEn,
         error: {
           stream:
@@ -342,9 +339,6 @@ export const resources = {
         empty: chatEmptyIt,
         scrollToEnd: 'Vai all’ultimo messaggio',
         nearlyFull: 'Questa chat è quasi piena',
-        liveRun: {
-          hint: "Un'esecuzione è ancora in corso. Scrivi per reindirizzarla, oppure premi Ferma.",
-        },
         ...chatTurnNoticesIt,
         error: {
           stream:

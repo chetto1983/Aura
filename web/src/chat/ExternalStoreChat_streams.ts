@@ -53,10 +53,17 @@ export interface StreamFoldDeps {
 /** How long a cut run waits for the history that says how it went. */
 const HISTORY_READ_MS = 10_000;
 
-const replaceLast = (messages: ThreadMessageLike[], message: ThreadMessageLike) => [
-  ...messages.slice(0, -1),
-  message,
-];
+/** Puts `turn` where the run's turn `id` stands: a message that joined the run comes after it. A
+ *  turn the list does not hold replaces a last reply, never a message of the person. */
+const putTurn = (
+  messages: ThreadMessageLike[],
+  turn: ThreadMessageLike,
+  id: string | undefined = turn.id,
+) => {
+  const held = messages.findIndex((message) => message.id === id);
+  if (held >= 0) return messages.with(held, turn);
+  return [...(messages.at(-1)?.role === 'assistant' ? messages.slice(0, -1) : messages), turn];
+};
 
 export interface StreamFolds {
   /** Re-run from a point: the whole visible list is replaced by `base` + the fresh turn.
@@ -194,14 +201,14 @@ export function useStreamFolds(deps: StreamFoldDeps): StreamFolds {
         await run(controller, (assistant) => {
           const first = turn === undefined;
           turn = assistant;
-          setMessages((prev) => (first ? [...prev, assistant] : replaceLast(prev, assistant)));
+          setMessages((prev) => (first ? [...prev, assistant] : putTurn(prev, assistant)));
         });
       } catch (error) {
         if (!isAbortError(error)) {
           const cut = turn === undefined ? undefined : cutTurn(turn, connectionLostText);
           const message = cut ?? assistantErrorMessage(streamErrorText);
           setMessages((prev) =>
-            turn === undefined ? [...prev, message] : replaceLast(prev, message),
+            turn === undefined ? [...prev, message] : putTurn(prev, message, turn.id),
           );
           // Before the run is let go: a live one is attached again on top of what is read.
           const late = setTimeout(() => {

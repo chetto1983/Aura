@@ -61,11 +61,13 @@ type displaySnapshotMessage struct {
 	// Interrupted is the reason code of an assistant turn written for a round that ended with no
 	// answer (migration 0164). Content still carries the English the model reads, the fallback
 	// for a cockpit that does not know the code.
-	Interrupted         conversations.InterruptedReason `json:"interrupted,omitempty"`
-	WorkerReport        bool                            `json:"workerReport,omitempty"`
-	ToolCalls           []displaySnapshotToolCall       `json:"toolCalls,omitempty"`
-	Reasoning           string                          `json:"reasoning,omitempty"`
-	ReasoningDurationMs int64                           `json:"reasoningDurationMs,omitempty"`
+	Interrupted  conversations.InterruptedReason `json:"interrupted,omitempty"`
+	WorkerReport bool                            `json:"workerReport,omitempty"`
+	// Record marks a message Aura wrote by herself: the cockpit offers no Regenerate under it.
+	Record              bool                      `json:"record,omitempty"`
+	ToolCalls           []displaySnapshotToolCall `json:"toolCalls,omitempty"`
+	Reasoning           string                    `json:"reasoning,omitempty"`
+	ReasoningDurationMs int64                     `json:"reasoningDurationMs,omitempty"`
 	// AttachmentIDs are the assets this user turn was sent with (migration 0116). Absent
 	// on every other role, and on user turns that predate the column — which is what
 	// lets the cockpit keep its old positional fold as the fallback for those alone.

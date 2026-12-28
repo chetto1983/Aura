@@ -171,13 +171,6 @@ describe('ExternalStoreChat — RS-07 live-run attach + Stop→cancel', () => {
 
     renderChat(<ExternalStoreChat threadId="conv-1" />);
 
-    // The run-in-progress hint renders while live_run_id is set (§4.2 step 3). A phone shows the
-    // buttons it names, so there it is only read out.
-    const hint = await screen.findByText(
-      'A run is still in progress. Type to redirect it, or tap Stop.',
-    );
-    expect(hint.className).toContain('max-md:sr-only');
-
     // The snapshot renders first, then the attach folds the replayed turn.
     expect(await screen.findByText('earlier prompt')).toBeTruthy();
     await waitFor(() => {
@@ -195,9 +188,6 @@ describe('ExternalStoreChat — RS-07 live-run attach + Stop→cancel', () => {
         false,
       );
     });
-    expect(
-      screen.queryByText('A run is still in progress. Type to redirect it, or tap Stop.'),
-    ).toBeNull();
 
     // The attach GET is the read-only resume endpoint with NO Last-Event-ID
     // (full-buffer replay rebuilds the in-flight partial turn).

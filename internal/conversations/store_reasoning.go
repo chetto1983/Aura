@@ -20,6 +20,9 @@ type TurnReasoning struct {
 	Reasoning    string
 	DurationMS   int64
 	WorkerReport bool
+	// Record says Aura wrote the turn by herself (a run's result, a notice, a worker's report):
+	// only those carry a delivery key, and no run can write one of them again.
+	Record bool
 }
 
 // ListTurnReasoning returns one row per answer-shaped assistant turn of the span (role
@@ -42,6 +45,7 @@ func (s *Store) ListTurnReasoning(ctx context.Context, conversationID string, sp
 			Reasoning:    r.Reasoning.String,
 			DurationMS:   r.ReasoningDurationMs.Int64,
 			WorkerReport: isWorkerReportDeliveryKey(r.DeliveryKey.String),
+			Record:       r.DeliveryKey.String != "",
 		})
 	}
 	return out, nil

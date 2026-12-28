@@ -26,6 +26,7 @@ func attachTurnReasoning(snap *displaySnapshotEvent, rows []conversations.TurnRe
 			continue
 		}
 		m.WorkerReport = row.WorkerReport
+		m.Record = row.Record
 		if row.Reasoning == "" {
 			continue
 		}

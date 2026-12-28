@@ -34,8 +34,13 @@ describe('momentAbove', () => {
     expect(above({ at: at(26, 23, 59) }, at(27, 0, 1))).toBe(at(27, 0, 1));
   });
 
-  it('writes none above the first message, nor beside one whose time is not known', () => {
+  it('writes it above the first message of the chat, not above the first of a part of it', () => {
+    expect(momentAbove([dated({ at: at(27, 9) })], 0, true)).toBe(at(27, 9));
     expect(momentAbove([dated({ at: at(27, 9) })], 0)).toBeUndefined();
+  });
+
+  it('writes none beside a message whose time is not known', () => {
+    expect(momentAbove([dated({})], 0, true)).toBeUndefined();
     expect(momentAbove([dated({}), dated({ at: at(27, 9) })], 1)).toBeUndefined();
     expect(momentAbove([dated({ at: at(26, 9) }), dated({})], 1)).toBeUndefined();
   });
@@ -119,8 +124,13 @@ describe('the time between moments, in a chat', () => {
     );
     renderChat(<ExternalStoreChat threadId="c-1" />);
     await screen.findByText('sei');
-    expect(lines()).toMatchObject([{ short: '26 dic, 8:56' }, { short: '9:30' }]);
+    expect(lines()).toMatchObject([
+      { short: '25 dic, 21:00' },
+      { short: '26 dic, 8:56' },
+      { short: '9:30' },
+    ]);
     expect(lines().map(({ above }) => above)).toEqual([
+      expect.stringContaining('uno'),
       expect.stringContaining('tre'),
       expect.stringContaining('cinque'),
     ]);
@@ -129,7 +139,12 @@ describe('the time between moments, in a chat', () => {
     fireEvent.change(field, { target: { value: 'sette' } });
     fireEvent.keyDown(field, { key: 'Enter', code: 'Enter' });
     await screen.findByText('otto');
-    expect(lines().map(({ short }) => short)).toEqual(['26 dic, 8:56', '9:30', '18:00']);
+    expect(lines().map(({ short }) => short)).toEqual([
+      '25 dic, 21:00',
+      '26 dic, 8:56',
+      '9:30',
+      '18:00',
+    ]);
     expect(lines().at(-1)?.above).toContain('sette');
   });
 });

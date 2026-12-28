@@ -84,7 +84,7 @@ describe('SharePage: an interrupted round', () => {
     serveShare(snapshotWith('stopped'));
     const turn = await answerTurn();
     expect(turn.querySelector('[data-interrupted-reason="stopped"]')?.textContent).toBe(
-      'The run was stopped before it produced an answer.',
+      'I stopped before answering.',
     );
   });
 

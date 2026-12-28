@@ -3,9 +3,9 @@ import { useAuiState } from '@assistant-ui/react';
 import { momentAbove, momentText } from './moments';
 
 /** The time between two moments of a chat, above the message that begins the second. */
-export function MomentLine() {
+export function MomentLine({ first }: { readonly first: boolean }) {
   const { i18n } = useTranslation();
-  const at = useAuiState((s) => momentAbove(s.thread.messages, s.message.index));
+  const at = useAuiState((s) => momentAbove(s.thread.messages, s.message.index, first));
   if (at === undefined) return null;
   const { short, full } = momentText(at, i18n.language);
   return (

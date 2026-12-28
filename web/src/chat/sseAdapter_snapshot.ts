@@ -339,7 +339,13 @@ function drawnFromSnapshot(
     ...toolCallsFromSnapshot(raw.toolCalls),
   ];
   if (text.length > 0 || content.length === 0) content.push({ type: 'text', text });
-  return { id, role: 'assistant', content, status: { type: 'complete', reason: 'stop' } };
+  return {
+    id,
+    role: 'assistant',
+    content,
+    status: { type: 'complete', reason: 'stop' },
+    ...(raw.record === true ? { metadata: { custom: { record: true } } } : {}),
+  };
 }
 
 /**

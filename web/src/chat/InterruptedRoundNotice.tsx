@@ -19,6 +19,7 @@ export function InterruptedRoundNotice({
 }) {
   const { t } = useTranslation();
   if (reason === undefined) return null;
+  const unanswered = reason === 'stopped' ? 'retryStopped' : 'retry';
   return (
     <p
       role="status"
@@ -26,7 +27,7 @@ export function InterruptedRoundNotice({
       className="rounded-md border border-warning/60 bg-warning/10 px-3 py-2 text-[0.8rem] leading-snug text-warning"
     >
       {t(`chat.interrupted.reason.${reason}`)}
-      {retry ? ` ${t(worked ? 'chat.interrupted.done' : 'chat.interrupted.retry')}` : null}
+      {retry ? ` ${t(`chat.interrupted.${worked ? 'done' : unanswered}`)}` : null}
     </p>
   );
 }

@@ -13,7 +13,7 @@ const NOTICE =
   '[run interrupted before it produced an answer: the run was stopped; the question above is unanswered — send it again to retry]';
 
 const ITALIAN: Record<string, string> = {
-  stopped: 'L’esecuzione è stata fermata',
+  stopped: 'Mi sono fermata prima di rispondere',
   timeout: 'Il modello non ha risposto in tempo',
   unavailable: 'Il fornitore del modello non era disponibile o era sovraccarico',
   permission: 'Il fornitore del modello ha rifiutato la richiesta',
@@ -91,7 +91,9 @@ describe('an interrupted round in the transcript', () => {
       if (notice === null) throw new Error('the notice is not marked with its reason');
       expect(notice.getAttribute('role')).toBe('status');
       expect(notice.getAttribute('data-interrupted-reason')).toBe(code);
-      expect(notice.textContent).toContain('rimandala per riprovare');
+      expect(notice.textContent).toContain(
+        code === 'stopped' ? 'Rimanda la domanda quando vuoi.' : 'rimandala per riprovare',
+      );
       expect(screen.queryByText(/run interrupted/)).toBeNull();
       const turn = turnOf(notice);
       expect(turn.querySelector('[aria-label="Rigenera"]')).not.toBeNull();

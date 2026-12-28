@@ -235,11 +235,13 @@ export function useLiveRunAttach({
  * siblings stay where the snapshot drew them. Returns the same array when nothing changes.
  */
 export function withoutRowsReplayedByRun(messages: ThreadMessageLike[]): ThreadMessageLike[] {
-  const replayed = messages.at(-1);
+  // Not always the last: a message that joined the run stands after its turn.
+  const at = messages.findLastIndex(({ role }) => role === 'assistant');
+  const replayed = messages[at];
   if (replayed === undefined) return messages;
   const replayedIds = toolCallIds(replayed);
   if (replayedIds.size === 0) return messages;
-  const earlier = messages.slice(0, -1);
+  const earlier = messages.slice(0, at);
   const isReplayed = (part: MessagePart) =>
     part.type === 'tool-call' &&
     typeof part.toolCallId === 'string' &&
@@ -251,7 +253,7 @@ export function withoutRowsReplayedByRun(messages: ThreadMessageLike[]): ThreadM
     return content.length === 0 ? [] : [{ ...message, content }];
   });
   const unchanged = kept.length === earlier.length && kept.every((m, i) => m === earlier[i]);
-  return unchanged ? messages : [...kept, replayed];
+  return unchanged ? messages : [...kept, ...messages.slice(at)];
 }
 
 type MessagePart = Exclude<ThreadMessageLike['content'], string>[number];

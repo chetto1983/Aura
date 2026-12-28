@@ -117,6 +117,11 @@ function awaits(part: WorkPart): boolean {
   return part.type === 'tool-call' && part.awaitingInput === true && part.result === undefined;
 }
 
+/** A message Aura wrote by herself, as the server marks it. */
+export function isRecord({ metadata }: Pick<WorkMessage, 'metadata'>): boolean {
+  return (metadata?.custom as { record?: unknown } | undefined)?.record === true;
+}
+
 function isPaused(message: WorkMessage): boolean {
   return message.status?.type === 'requires-action' || message.parts.some(awaits);
 }
@@ -217,7 +222,9 @@ function layOut(messages: readonly WorkMessage[]): Layout {
   // Not always the last message: one sent while a run streams comes after the reply that still
   // streams, and the runtime then adds an empty running one of its own.
   const streaming = messages.findIndex(({ status }) => status?.type === 'running');
-  const endAt = streaming < 0 ? messages.findLastIndex(({ role }) => role !== 'user') : streaming;
+  // A result Aura wrote by herself ends no turn: under a waiting card the call still waits.
+  const lastReply = messages.findLastIndex((m) => m.role !== 'user' && !isRecord(m));
+  const endAt = streaming < 0 ? lastReply : streaming;
   const end = messages[endAt];
   const running = end?.status?.type === 'running';
   const paused = end !== undefined && !running && isPaused(end);
