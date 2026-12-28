@@ -40,7 +40,7 @@ func TestLargeNotesWaitWithNothingHeld(t *testing.T) {
 	}
 	large := write(t, note, `{"title":"Lunga","custom_fields":{"body":`+string(body)+`}}`)
 
-	release := crm.HoldLargeTexts()
+	release, readBefore := crm.HoldLargeTexts(), pool.Stat().AcquireCount()
 	saved := make(chan error, 8)
 	for i := range 8 {
 		go func() {
@@ -53,7 +53,17 @@ func TestLargeNotesWaitWithNothingHeld(t *testing.T) {
 			saved <- err
 		}()
 	}
-	time.Sleep(500 * time.Millisecond)
+	// Each reads the fields first. After the eight readings no connection is held, and stays so.
+	deadline := time.Now().Add(20 * time.Second)
+	for free := 0; free < 30; time.Sleep(10 * time.Millisecond) {
+		free++
+		if now := pool.Stat(); now.AcquiredConns() != 0 || now.AcquireCount() < readBefore+8 {
+			free = 0
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("%d connections are held by saves that wait", pool.Stat().AcquiredConns())
+		}
+	}
 	if done := len(saved); done != 0 {
 		t.Errorf("%d saves did not wait for their turn", done)
 	}
@@ -61,9 +71,6 @@ func TestLargeNotesWaitWithNothingHeld(t *testing.T) {
 	defer cancel()
 	if _, err := store.Get(reading, caller, note, held.ID, nil); err != nil {
 		t.Errorf("a read while eight saves wait: %v", err)
-	}
-	if busy := pool.Stat().AcquiredConns(); busy != 0 {
-		t.Errorf("%d connections are held by saves that wait", busy)
 	}
 	release()
 	for range 8 {
