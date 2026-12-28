@@ -10,18 +10,26 @@ import (
 	"github.com/chetto1983/aura/internal/utf8cut"
 )
 
-// crmTargetNameRunes leaves room on the gateway's 120-rune line for the label and the 26-rune id.
-const crmTargetNameRunes = 70
+// crmTargetNameRunes leaves room on the gateway's 120-rune line for the longest label ("trattativa"),
+// a space and the quotes, and for the "…" of a cut name, which the gateway's NFKC spells "...".
+const crmTargetNameRunes = 105
 
-// crmDescribeTimeout bounds the read the card waits on. A slower CRM gets a card with the id only.
+// unshownMarks are the characters the gateway drops from the line (its approvalStripped): a name of
+// nothing else would leave empty quotes.
+const unshownMarks = "<>&\"`"
+
+// crmDescribeTimeout bounds the read the card waits on. A slower CRM gets a card that says the name
+// was not readable.
 const crmDescribeTimeout = 5 * time.Second
 
 // DescribeForApproval names the record a CRM delete removes, for the operator asked to approve
-// it (tools.ApprovalDescriber): "trattativa «Impianto fotovoltaico» · <id>". The card's arguments
-// otherwise show only the id. The record is read with the same identity's session, through
-// the matching show tool. When it cannot be read the card still names the kind and the id: the
-// delete fails on its own if the record is gone, and a failed read must not stop a delete the
-// operator may still approve. Every other bridged tool has nothing to add.
+// it (tools.ApprovalDescriber): "trattativa «Impianto fotovoltaico»", never the id, which the card
+// then leaves out of the arguments too. The id is read as Execute sends it, by its exact key: a
+// struct would also take "ID", and name a record other than the one deleted. The record is read
+// with the same identity's session, through the matching show tool. When its name cannot be read
+// the card names the kind and says so: the delete fails on its own if the record is gone, and a
+// failed read must not stop a delete the operator may still approve. Every other bridged tool has
+// nothing to add.
 func (b *bridgedTool) DescribeForApproval(ctx context.Context, raw json.RawMessage) (string, error) {
 	if b.policy.recipeSource != mcp.SourceRecipeCRM {
 		return "", nil
@@ -30,17 +38,19 @@ func (b *bridgedTool) DescribeForApproval(ctx context.Context, raw json.RawMessa
 	if !ok {
 		return "", nil
 	}
-	var args struct {
-		ID string `json:"id"`
-	}
-	if err := json.Unmarshal(raw, &args); err != nil || strings.TrimSpace(args.ID) == "" {
+	var args map[string]any
+	if err := json.Unmarshal(raw, &args); err != nil {
 		return "", nil
 	}
-	described := target.Label + " · " + args.ID
-	if name := b.crmRecordName(ctx, target, args.ID); name != "" {
-		described = target.Label + " «" + utf8cut.EllipsizeRunes(name, crmTargetNameRunes) + "» · " + args.ID
+	id, _ := args["id"].(string)
+	if strings.TrimSpace(id) == "" {
+		return "", nil
 	}
-	return described, nil
+	name := utf8cut.OneLine(b.crmRecordName(ctx, target, id))
+	if strings.Trim(name, unshownMarks+" ") == "" {
+		return target.Label + ", nome non leggibile", nil
+	}
+	return target.Label + " «" + utf8cut.EllipsizeRunes(name, crmTargetNameRunes) + "»", nil
 }
 
 func (b *bridgedTool) crmRecordName(ctx context.Context, target CRMEntity, id string) string {
@@ -63,5 +73,5 @@ func (b *bridgedTool) crmRecordName(ctx context.Context, target CRMEntity, id st
 		return ""
 	}
 	name, _ := shown.Data.Attributes[target.NameField].(string)
-	return strings.TrimSpace(name)
+	return name
 }

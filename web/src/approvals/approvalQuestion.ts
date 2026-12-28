@@ -73,7 +73,8 @@ function pluginParams(params: Readonly<Record<string, string>>, t: TFunction) {
 /** The gateway card's question in three parts: the lines before its arguments, the arguments,
  * and the lines after them; null for any other card. The arguments are the call's values, one
  * "name: value" per line, a value's later lines indented, writeOnly ones masked; omitted and
- * omitted_args count what the card's limit left out (internal/gateway/approve_args.go). */
+ * omitted_args count what the card's limit left out (internal/gateway/approve_args.go). They are
+ * empty when the target stands for the only one. */
 function gatewayQuestionParts(
   approval: Approval,
   t: TFunction,
@@ -84,7 +85,7 @@ function gatewayQuestionParts(
   }
   const { args, omitted, omitted_args: omittedArgs, target } = presentation.params;
   return {
-    head: t('approval.question.gateway', { ...presentation.params, args: '' }),
+    head: t('approval.question.gateway', presentation.params),
     args: args === '(none)' ? t('approval.question.none') : (args ?? ''),
     tail: [
       omitted && t('approval.question.omitted', { count: Number(omitted) }),
@@ -104,7 +105,8 @@ export function approvalPairs(
 ): { pairs: readonly ArgPair[]; tail: string } | null {
   if (approval.presentation?.key === SHELL_KEY) return shellPairs(approval.presentation, t);
   const parts = gatewayQuestionParts(approval, t);
-  return parts === null ? null : { pairs: argPairs(parts.args), tail: parts.tail };
+  if (parts === null) return null;
+  return { pairs: parts.args === '' ? [] : argPairs(parts.args), tail: parts.tail };
 }
 
 // From the call's own values, never by splitting its text: a command may hold any line.
@@ -162,7 +164,8 @@ export function approvalQuestion(approval: Approval, t: TFunction): string {
     case GATEWAY_KEY: {
       const parts = gatewayQuestionParts(approval, t);
       if (!parts) return approval.question;
-      return [parts.head + parts.args, parts.tail].filter(Boolean).join('\n');
+      const args = parts.args && `${t('approval.question.args')}: ${parts.args}`;
+      return [parts.head, args, parts.tail].filter(Boolean).join('\n');
     }
     case SHELL_KEY: {
       if (!hasParams(presentation, 'cwd', 'command', 'digest')) return approval.question;

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -28,8 +29,10 @@ type member struct {
 // before anything is cut (approvaltext.FitGatewayArgs). A name is the model's text, cut to one
 // line by cardName; a value keeps its line breaks. Arguments that are JSON but not an object
 // show as one value: the agent refuses to park them with its own reason (unparkableReason).
-// Arguments that are not JSON have nothing the card can show.
-func renderCardArgs(schema, raw json.RawMessage) (approvaltext.FittedArgs, error) {
+// Arguments that are not JSON have nothing the card can show. named says the card names the call's
+// target, which then stands for its id (withoutNamedID); when that was the only argument the text is
+// empty, not "(none)", since the call has one.
+func renderCardArgs(schema, raw json.RawMessage, named bool) (approvaltext.FittedArgs, error) {
 	raw = bytes.TrimSpace(raw)
 	if len(raw) == 0 || bytes.Equal(raw, []byte("null")) {
 		return approvaltext.FittedArgs{Text: "(none)"}, nil
@@ -49,6 +52,9 @@ func renderCardArgs(schema, raw json.RawMessage) (approvaltext.FittedArgs, error
 	if len(members) == 0 {
 		return approvaltext.FittedArgs{Text: "(none)"}, nil
 	}
+	if named {
+		members = withoutNamedID(members)
+	}
 	args := make([]approvaltext.GatewayArg, 0, len(members))
 	for _, m := range members {
 		value, err := cardValue(m.value, root.property(m.key))
@@ -58,6 +64,27 @@ func renderCardArgs(schema, raw json.RawMessage) (approvaltext.FittedArgs, error
 		args = append(args, approvaltext.GatewayArg{Name: cardName(m.key), Value: approvaltext.VisibleText(value)})
 	}
 	return fitCardArgs(args), nil
+}
+
+// withoutNamedID drops the call's "id": a person reads what the call acts on by its name, never by
+// an internal id (operator, 2026-12-27). It drops nothing it cannot tell the name stands for: when
+// another key reads as "id" on the card or to a server that matches keys in any case, only one of
+// them runs, and a value that is not a string can say more than which record.
+func withoutNamedID(members []member) []member {
+	at := -1
+	for i, m := range members {
+		if !strings.EqualFold(cardName(m.key), "id") {
+			continue
+		}
+		if at >= 0 || m.key != "id" || m.value[0] != '"' {
+			return members
+		}
+		at = i
+	}
+	if at < 0 {
+		return members
+	}
+	return slices.Delete(members, at, at+1)
 }
 
 func fitCardArgs(args []approvaltext.GatewayArg) approvaltext.FittedArgs {

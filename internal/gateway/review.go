@@ -164,8 +164,9 @@ var errInvalidCard = errors.New("gateway: the approval card for this call is not
 // It reserves nothing and records nothing; the call's dispatch decides again after the
 // accept. A message that repeats an unconfirmed one is denied with no card. On a profile that is
 // not Strict only a message needs one (messageNeed). The card shows every argument's value, a
-// writeOnly one masked (renderCardArgs); what runs is pinned by the stored fingerprint. The
-// describer is asked only for a call that needs the operator. Its error, like
+// writeOnly one masked, except the id of a target it names (renderCardArgs); what runs is pinned by
+// the stored fingerprint of the whole call. The describer is asked only for a call that needs the
+// operator. Its error, like
 // errInvalidCard for a call whose card would not be valid, parks nothing: the caller refuses the
 // call with the error's text, and the call is never dispatched.
 func (g *Gateway) Review(ctx context.Context, spec tools.Spec, raw json.RawMessage, key ReservationKey, describer tools.ApprovalDescriber) (Review, error) {
@@ -181,13 +182,13 @@ func (g *Gateway) Review(ctx context.Context, spec tools.Spec, raw json.RawMessa
 	if n.kind != needApproval {
 		return Review{Tier: n.tier, Denied: n.kind.refused()}, nil
 	}
-	args, err := renderCardArgs(n.spec.Parameters, raw)
-	if err != nil {
-		return Review{Tier: n.tier}, errInvalidCard
-	}
 	target, err := describeTarget(ctx, describer, raw)
 	if err != nil {
 		return Review{Tier: n.tier}, err
+	}
+	args, err := renderCardArgs(n.spec.Parameters, raw, target != "")
+	if err != nil {
+		return Review{Tier: n.tier}, errInvalidCard
 	}
 	card := approvaltext.Presentation{Key: approvaltext.GatewayKey, Params: map[string]string{
 		"tool": n.spec.Name, "risk": string(n.tier), "args": args.Text,

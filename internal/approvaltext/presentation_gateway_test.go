@@ -167,6 +167,15 @@ func TestRenderItalianShowsAShortCardWhole(t *testing.T) {
 	}
 }
 
+// A card whose only argument was the id its target stands for has no arguments line at all.
+func TestRenderItalianShowsATargetWithNoArguments(t *testing.T) {
+	t.Parallel()
+	want := strings.TrimSuffix(italianHeader, "\nargomenti: ") + "\noggetto: Posta di Davide"
+	if got, whole := RenderItalian(mailCard(""), "fallback"); got != want || !whole {
+		t.Fatalf("RenderItalian = %q, %v; want %q whole", got, whole, want)
+	}
+}
+
 // The card travels inside the pause's resume context: line breaks, masks, emoji, quotes and
 // markup come back as the gateway wrote them.
 func TestGatewayCardWithValuesRoundTrips(t *testing.T) {

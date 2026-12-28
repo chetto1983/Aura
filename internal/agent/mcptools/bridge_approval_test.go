@@ -8,6 +8,7 @@ import (
 	"time"
 
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
+	"golang.org/x/text/unicode/norm"
 
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/mcp"
@@ -56,19 +57,39 @@ func describe(t *testing.T, tool tools.Tool, args string) string {
 	return got
 }
 
-// A CRM delete's card says which record goes, not only that an "id" was passed.
+// A CRM delete's card says which record goes, by its name and never by its id, and says so when
+// the name shows nothing. The id it reads is the one Execute sends: the last exact "id", never a
+// key in another case. A call it cannot read an id from is not described, so its card keeps the
+// arguments.
 func TestCRMDeleteCardNamesTheRecord(t *testing.T) {
 	long := strings.Repeat("lungo ", 30)
 	byName := crmShowFixture(t, map[string]map[string]any{
-		"01opp": {"name": "Impianto fotovoltaico [aura-misura]"},
-		"01tsk": {"title": "Richiamare Laura"},
-		"01co":  {"name": long},
+		"01opp":   {"name": "Impianto fotovoltaico [aura-misura]"},
+		"01tsk":   {"title": "Richiamare Laura"},
+		"01co":    {"name": long},
+		"01deal":  {"name": long},
+		"01blank": {"name": "\u200b \u202e\n"},
+		"01marks": {"name": "<\"&>"},
+		"01num":   {"name": 7},
+		"01lines": {"name": " Rossi\n\u200bSpa "},
+		"01other": {"name": "Un'altra"},
 	}, bridgePolicy{recipeSource: mcp.SourceRecipeCRM})
 
 	cases := []struct{ tool, args, want string }{
-		{"delete-opportunity-tool", `{"id":"01opp"}`, "trattativa «Impianto fotovoltaico [aura-misura]» · 01opp"},
-		{"delete-task-tool", `{"id":"01tsk"}`, "attività «Richiamare Laura» · 01tsk"},
-		{"delete-people-tool", `{"id":"01gone"}`, "persona · 01gone"},
+		{"delete-opportunity-tool", `{"id":"01opp"}`, "trattativa «Impianto fotovoltaico [aura-misura]»"},
+		{"delete-task-tool", `{"id":"01tsk"}`, "attività «Richiamare Laura»"},
+		{"delete-people-tool", `{"id":"01gone"}`, "persona, nome non leggibile"},
+		{"delete-company-tool", `{"id":"01blank"}`, "azienda, nome non leggibile"},
+		{"delete-company-tool", `{"id":"01marks"}`, "azienda, nome non leggibile"},
+		{"delete-company-tool", `{"id":"01num"}`, "azienda, nome non leggibile"},
+		{"delete-company-tool", `{"id":"01lines"}`, "azienda «Rossi Spa»"},
+		{"delete-opportunity-tool", `{"id":"01opp","ID":"01other"}`, "trattativa «Impianto fotovoltaico [aura-misura]»"},
+		{"delete-opportunity-tool", `{"id":"01other","id":"01opp"}`, "trattativa «Impianto fotovoltaico [aura-misura]»"},
+		{"delete-opportunity-tool", `{"ID":"01opp"}`, ""},
+		{"delete-opportunity-tool", `{"id":""}`, ""},
+		{"delete-opportunity-tool", `{"id":"  "}`, ""},
+		{"delete-opportunity-tool", `{"id":7}`, ""},
+		{"delete-opportunity-tool", `{"id":{"x":"01opp"}}`, ""},
 		{"delete-note-tool", `{}`, ""},
 		{"delete-note-tool", `not json`, ""},
 		{"update-opportunity-tool", `{"id":"01opp"}`, ""},
@@ -79,9 +100,12 @@ func TestCRMDeleteCardNamesTheRecord(t *testing.T) {
 		}
 	}
 
-	got := describe(t, byName["delete-company-tool"], `{"id":"01co"}`)
-	if !strings.HasPrefix(got, "azienda «lungo") || !strings.HasSuffix(got, "…» · 01co") || len([]rune(got)) > 120 {
-		t.Fatalf("a long name is cut so the id still fits the card's 120 runes: %q (%d runes)", got, len([]rune(got)))
+	// The gateway's line is 120 runes after NFKC, which spells "…" as three dots.
+	for tool, args := range map[string]string{"delete-company-tool": `{"id":"01co"}`, "delete-opportunity-tool": `{"id":"01deal"}`} {
+		got := describe(t, byName[tool], args)
+		if n := len([]rune(norm.NFKC.String(got))); !strings.Contains(got, " «lungo") || !strings.HasSuffix(got, "…»") || n > 120 || n < 110 {
+			t.Errorf("a long name fills the card's 120 runes and still closes: %q (%d runes)", got, n)
+		}
 	}
 }
 

@@ -44,7 +44,8 @@ func IsToolApproval(raw json.RawMessage) bool {
 // CardArgs is the arguments a gateway card showed, one "name: value" per line, writeOnly values
 // already masked, and the counts of what its fitting cut, read from the tool_approval context the
 // runner stored. The counts stay numbers so each reader says them in its own language. It is empty
-// for a call with no arguments, any other card, or a context that is not the runner's.
+// for a call with no arguments, one whose target stands for the only one, any other card, or a
+// context that is not the runner's.
 func CardArgs(raw json.RawMessage) FittedArgs {
 	p, ok := FromContext(raw)
 	if !ok || p.Key != GatewayKey || p.Params["args"] == noArgs {
@@ -71,10 +72,13 @@ func Brief(p Presentation) string {
 	var brief string
 	switch p.Key {
 	case GatewayKey:
-		brief = "(args: " + strings.NewReplacer("\n"+continuationIndent, " ", "\n", "; ").Replace(p.Params["args"]) + ")"
-		if target := p.Params["target"]; target != "" {
-			brief += " on " + target
+		if args := p.Params["args"]; args != "" {
+			brief = "(args: " + strings.NewReplacer("\n"+continuationIndent, " ", "\n", "; ").Replace(args) + ") "
 		}
+		if target := p.Params["target"]; target != "" {
+			brief += "on " + target
+		}
+		brief = strings.TrimSpace(brief)
 	case ShellKey:
 		first, _, _ := strings.Cut(p.Params["command"], "\n")
 		brief = "`" + first + "` in " + p.Params["cwd"]
