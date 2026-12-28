@@ -91,15 +91,18 @@ func Open(t testing.TB, address string) *pgxpool.Pool {
 	return pool
 }
 
-// Rows sums up the rows of each table. A row written again counts as changed even with the same
-// values, because its transaction (xmin) is part of the sum.
+// Rows sums up the rows of each table: how many there are, and the sum of the transactions that last
+// wrote them (xmin). A row written again, even with the same values, gets a later transaction and a row
+// taken away lowers the count, so any write that began after the first of two readings makes them differ.
 func Rows(t testing.TB, db DB) map[string]string {
 	t.Helper()
+	each := make([]string, len(Tables))
+	for i, table := range Tables {
+		each[i] = "SELECT '" + table + "', count(*) || ' rows, xmin ' || coalesce(sum(xmin::text::bigint), 0) FROM " + table
+	}
 	sums := make(map[string]string, len(Tables))
-	for _, table := range Tables {
-		found := query[struct{ Sum string }](t, db,
-			`SELECT count(*) || ' rows ' || coalesce(md5(string_agg(r.xmin || r::text, '|' ORDER BY r.id)), '') FROM `+table+` r`)
-		sums[table] = found[0].Sum
+	for _, found := range query[struct{ Table, Sum string }](t, db, strings.Join(each, " UNION ALL ")) {
+		sums[found.Table] = found.Sum
 	}
 	return sums
 }

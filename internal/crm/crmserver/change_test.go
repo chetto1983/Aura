@@ -234,15 +234,17 @@ func TestChangesTakeAnyShape(t *testing.T) {
 		`[]`, `[null]`, `[""]`, `[1]`, `["x"]`, `["\u0000"]`, `["01zzzzzzzzzzzzzzzzzzzzzzzz"]`, `[[]]`, `{}`, `{"a":{"b":[]}}`,
 		`"` + strings.Repeat("a", 100_000) + `"`,
 	}
+	before := crmtest.Rows(t, c.pool)
 	try := func(tool, arguments string) {
 		t.Helper()
-		before := crmtest.Rows(t, c.pool)
 		refused, said := c.call(t, c.person, tool, arguments)
 		if said == saveFailureText || said == failureText {
 			t.Errorf("%s %.200s: %.300s", tool, arguments, said)
 		}
 		if refused {
 			c.untouched(before, tool+" "+arguments+" is refused")
+		} else {
+			before = crmtest.Rows(t, c.pool)
 		}
 	}
 	for _, entity := range crm.Entities() {
