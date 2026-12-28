@@ -35,6 +35,8 @@ import { INLINE_DISPLAY_TYPES, isSilentMessage, type WorkMessage } from './toolG
 import { WorkParts } from './WorkParts';
 import { turnWorked } from './workSummary';
 import { backendSeqOf } from './messageSeq';
+import { ScheduledTaskCard } from './displays/ScheduledTaskCard';
+import { useScheduledCards } from './useScheduledCards';
 
 // ExternalStoreChat_messages — the presentational message-render components split
 // out of ExternalStoreChat.tsx (refactor-on-touch, CLAUDE.md 600-LOC cap). These
@@ -193,6 +195,7 @@ export function AssistantMessage({
     isSilentMessage(s.thread.messages as unknown as readonly WorkMessage[], s.message.index),
   );
   const answered = hasAnswerText(message);
+  const scheduled = useScheduledCards();
   const interrupted = messageInterruptedReason(message);
   const worked = useAuiState(
     (s) =>
@@ -202,12 +205,17 @@ export function AssistantMessage({
   return (
     <MessagePrimitive.Root
       data-message-role="assistant"
-      className={silent && browser === null ? 'hidden' : 'w-full min-w-0 space-y-2'}
+      className={
+        silent && browser === null && scheduled.length === 0 ? 'hidden' : 'w-full min-w-0 space-y-2'
+      }
     >
       {/* §4 spacing rhythm: machinery parts within one turn stack with 8px. */}
       <div data-message-content className="w-full min-w-0 space-y-2 overflow-x-auto">
         <WorkParts components={ANSWER_PARTS} />
       </div>
+      {scheduled.map((task) => (
+        <ScheduledTaskCard key={task.taskId} task={task} />
+      ))}
       {browser !== null ? (
         <BrowserTurnCard browser={browser} conversationId={conversationId} />
       ) : null}

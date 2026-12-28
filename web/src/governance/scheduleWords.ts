@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next';
 import { cronWords } from '../approvals/cadence';
 import { cronOf, type ScheduleForm } from './scheduleForm';
+import type { SchedulerTask } from './schedulerApi';
 import { zoneIsValid } from './zonedTime';
 
 // scheduleWords.ts says a schedule in the operator's language: the board's row and the edit dialog
@@ -44,10 +45,37 @@ export function runWords(instant: string | Date, timeZone: string, language: str
   }).format(date);
 }
 
-const NAMED_KINDS = ['agent_job', 'reminder', 'message', 'memory_tidy'] as const;
+const NAMED_KINDS = [
+  'agent_job',
+  'reminder',
+  'message',
+  'memory_tidy',
+  'mail_follow',
+  'proposals',
+  'backup_postgres',
+  'backup_objects',
+] as const;
 
 /** A task's kind in words; a kind this build does not know shows as the server wrote it. */
 export function kindLabel(kind: string, t: TFunction): string {
   const named = NAMED_KINDS.find((known) => known === kind);
   return named === undefined ? kind : t(`governance.scheduler.kind.${named}`);
+}
+
+// statusLabel names a task's state; a task the scheduler paused says how many failed runs
+// stopped it, so the operator knows to look at the run history before resuming.
+export function statusLabel(task: SchedulerTask, t: TFunction): string {
+  if (task.Status === 'pending_approval') return t('governance.scheduler.awaiting');
+  if (task.Status === 'active') return t('governance.scheduler.active');
+  if (task.Status !== 'paused') return task.Status;
+  if (task.PausedReason === 'failures') {
+    return t('governance.scheduler.pausedAfterFailures', { count: task.ConsecutiveFailures });
+  }
+  if (task.PausedReason === 'identity_deactivated') {
+    return t('governance.scheduler.pausedIdentityDeactivated');
+  }
+  if (task.PausedReason === 'consent') {
+    return t('governance.scheduler.pausedForConsent');
+  }
+  return t('governance.scheduler.paused');
 }

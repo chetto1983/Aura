@@ -12,6 +12,8 @@ import { rowLine, rowTitle, rowTone, timeOf, TONE_LED } from './activityWords';
 import { ApprovalsTab, DecidedDays, GrantsSection } from './ApprovalsTab';
 import { PanelHead } from './PanelHead';
 import { PendingSection } from './PendingSection';
+import { useOpenScheduledTask } from './scheduledTaskSheetContext';
+import { openedFrom } from './scheduledTaskState';
 import { useActivity } from './useActivity';
 import { usePendingDecisions } from './usePendingDecisions';
 import { WaitingSection } from './WaitingSection';
@@ -30,6 +32,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 const TOUCH_ROWS = [
   '[&_[data-row]]:relative [&_[data-row]]:min-h-[2.875rem]',
   '[&_[data-row]_a]:after:absolute [&_[data-row]_a]:after:inset-0',
+  '[&_[data-row]_[data-task-opener]]:static',
+  '[&_[data-row]_[data-task-opener]]:after:absolute [&_[data-row]_[data-task-opener]]:after:inset-0',
   '[&_[data-row]_button]:relative [&_[data-row]_button]:z-10',
   '[&_[data-row]_button~p]:relative [&_[data-row]_button~p]:z-10',
   '[&_[data-row-actions]]:relative [&_[data-row-actions]]:z-10',
@@ -54,12 +58,19 @@ function UpcomingEntry({
   readonly language: string;
 }) {
   const { t } = useTranslation();
+  const open = useOpenScheduledTask();
   return (
     <Entry
       led={ledClass(task.Status)}
       title={taskName(task, t)}
       meta={runWords(task.NextRunAt, task.TZ, language)}
       line={task.Status === 'pending_approval' ? t('governance.scheduler.awaiting') : ''}
+      opens={{
+        taskId: task.ID,
+        onOpen: () => {
+          open(openedFrom(task));
+        },
+      }}
     />
   );
 }

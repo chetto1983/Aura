@@ -10,6 +10,7 @@ import { useRuntimeLine } from './shell/useRuntimeLine';
 import { ConversationSidebar } from './conversations/ConversationSidebar';
 import { PhoneShellBar } from './shell/PhoneShellBar';
 import { useShellSheet } from './shell/useShellSheet';
+import { ScheduledTaskSheetProvider } from './activity/ScheduledTaskSheetProvider';
 import { NavigationDrawer } from './shell/NavigationDrawer';
 import { ShellHeader } from './shell/ShellHeader';
 import type { SurfaceIntent } from './shell/modes';
@@ -361,146 +362,148 @@ export function AppShell() {
     windowTokens: contextWindow,
   });
   return (
-    <SystemUpdateProvider>
-      <SidePanelContext.Provider value={side.slot}>
-        <PrepareReminderContext.Provider value={prepareReminder}>
-          <WorkerWatchProvider
-            conversationId={activeThreadId}
-            onWatchWorker={watchWorker}
-            onViewReport={showList}
-          >
-            <ChatActivityProvider>
-              {/* `relative` is load-bearing, not cosmetic: it makes the shell the containing
+    <ScheduledTaskSheetProvider>
+      <SystemUpdateProvider>
+        <SidePanelContext.Provider value={side.slot}>
+          <PrepareReminderContext.Provider value={prepareReminder}>
+            <WorkerWatchProvider
+              conversationId={activeThreadId}
+              onWatchWorker={watchWorker}
+              onViewReport={showList}
+            >
+              <ChatActivityProvider>
+                {/* `relative` is load-bearing, not cosmetic: it makes the shell the containing
           block for stray position:absolute descendants (sr-only status spans in the
           chat/tool cards) that would otherwise resolve to the ICB at their deep static
           Y in a long chat, escape every overflow-y-auto clip, and extend the document
           height — the "empty band below the footer" over-scroll. With the shell as
           their containing block, its overflow-hidden clips them at 100dvh. */}
-              <div
-                className="aura-shell relative grid h-[100dvh] min-h-0 overflow-hidden bg-bg text-text [grid-template-rows:auto_minmax(0,1fr)_auto]"
-                data-surface={surface}
-                {...edgeSwipe}
-              >
-                <div className="min-w-0">
-                  {phone ? (
-                    <PhoneShellBar
-                      surface={surface}
-                      conversationId={activeThreadId}
-                      awaitingMain={awaitingMain}
-                      modes={liveModes}
-                      sheet={sheet}
-                      onSheet={setSheet}
-                      onSelect={setSurface}
-                      onMenu={surfaces.openNav}
-                      onAura={() => {
-                        openSide({ kind: 'activity' });
-                      }}
-                      panelOpen={side.activityShown}
-                      logoutPending={logoutPending}
-                      onLogout={() => {
-                        void logout();
-                      }}
-                    />
-                  ) : (
-                    <ShellHeader
-                      activeMode={surface}
-                      modes={liveModes}
-                      onModeSelect={(next) => {
-                        setSurface(next);
-                        if (next !== 'chat') surfaces.closeNav();
-                      }}
-                      onNavigationOpen={surfaces.openNav}
-                      navigationAvailable
-                      logoutPending={logoutPending}
-                      onLogout={() => {
-                        void logout();
-                      }}
-                    />
-                  )}
-                  {surface === 'settings' ? null : <ModulesEnding />}
-                </div>
+                <div
+                  className="aura-shell relative grid h-[100dvh] min-h-0 overflow-hidden bg-bg text-text [grid-template-rows:auto_minmax(0,1fr)_auto]"
+                  data-surface={surface}
+                  {...edgeSwipe}
+                >
+                  <div className="min-w-0">
+                    {phone ? (
+                      <PhoneShellBar
+                        surface={surface}
+                        conversationId={activeThreadId}
+                        awaitingMain={awaitingMain}
+                        modes={liveModes}
+                        sheet={sheet}
+                        onSheet={setSheet}
+                        onSelect={setSurface}
+                        onMenu={surfaces.openNav}
+                        onAura={() => {
+                          openSide({ kind: 'activity' });
+                        }}
+                        panelOpen={side.activityShown}
+                        logoutPending={logoutPending}
+                        onLogout={() => {
+                          void logout();
+                        }}
+                      />
+                    ) : (
+                      <ShellHeader
+                        activeMode={surface}
+                        modes={liveModes}
+                        onModeSelect={(next) => {
+                          setSurface(next);
+                          if (next !== 'chat') surfaces.closeNav();
+                        }}
+                        onNavigationOpen={surfaces.openNav}
+                        navigationAvailable
+                        logoutPending={logoutPending}
+                        onLogout={() => {
+                          void logout();
+                        }}
+                      />
+                    )}
+                    {surface === 'settings' ? null : <ModulesEnding />}
+                  </div>
 
-                {/* Chat keeps the resizable conversation rail while the workspace gets the
+                  {/* Chat keeps the resizable conversation rail while the workspace gets the
           remaining row width; runtime readiness is summarized in the header. */}
-                {showConversationNavigation ? (
-                  <main className="shell-main grid min-h-0 grid-cols-1">
-                    {posta}
-                    <DesktopChatLayout
-                      side={side}
-                      conversationId={activeThreadId}
-                      navigation={navigation}
-                      workspace={workspace}
-                      onShareOpen={openShare}
-                      onClosePanel={closeSide}
-                      onOpenBoard={openScheduledTasks}
-                      onShowList={showList}
-                      conversationSheet={
-                        phone
-                          ? {
-                              open: sheet === 'conversation',
-                              onClose: () => {
-                                setSheet(null);
-                              },
-                            }
-                          : undefined
-                      }
-                    />
-                  </main>
-                ) : (
-                  <main className="shell-main grid min-h-0 grid-cols-1 lg:grid-cols-[minmax(0,1fr)]">
-                    {posta}
-                    {surface === 'posta' ? null : workspace}
-                  </main>
-                )}
+                  {showConversationNavigation ? (
+                    <main className="shell-main grid min-h-0 grid-cols-1">
+                      {posta}
+                      <DesktopChatLayout
+                        side={side}
+                        conversationId={activeThreadId}
+                        navigation={navigation}
+                        workspace={workspace}
+                        onShareOpen={openShare}
+                        onClosePanel={closeSide}
+                        onOpenBoard={openScheduledTasks}
+                        onShowList={showList}
+                        conversationSheet={
+                          phone
+                            ? {
+                                open: sheet === 'conversation',
+                                onClose: () => {
+                                  setSheet(null);
+                                },
+                              }
+                            : undefined
+                        }
+                      />
+                    </main>
+                  ) : (
+                    <main className="shell-main grid min-h-0 grid-cols-1 lg:grid-cols-[minmax(0,1fr)]">
+                      {posta}
+                      {surface === 'posta' ? null : workspace}
+                    </main>
+                  )}
 
-                <BottomDock>{runtime.dock}</BottomDock>
-                {runtime.mounted}
+                  <BottomDock>{runtime.dock}</BottomDock>
+                  {runtime.mounted}
 
-                <NavigationDrawer
-                  open={surfaces.navOpen}
-                  onClose={surfaces.closeNav}
-                  phone={phone}
-                  surface={surface}
-                  modes={liveModes}
-                  onSelect={selectMobileMode}
-                  onMore={() => {
-                    surfaces.closeNav();
-                    setSheet('more');
-                  }}
-                  onNew={startChat}
-                  list={list}
-                />
+                  <NavigationDrawer
+                    open={surfaces.navOpen}
+                    onClose={surfaces.closeNav}
+                    phone={phone}
+                    surface={surface}
+                    modes={liveModes}
+                    onSelect={selectMobileMode}
+                    onMore={() => {
+                      surfaces.closeNav();
+                      setSheet('more');
+                    }}
+                    onNew={startChat}
+                    list={list}
+                  />
 
-                {/* D-04: below `lg` the slot is a Drawer: one heavy overlay at a time with the nav's. */}
-                <SidePanelDrawer
-                  open={!side.isDesktop && side.active}
-                  tenant={side.tenant}
-                  conversationId={activeThreadId}
-                  onClose={closeSidePanel}
-                  onOpenBoard={openScheduledTasks}
-                  onShowList={showList}
-                  phone={runtime.phone}
-                />
+                  {/* D-04: below `lg` the slot is a Drawer: one heavy overlay at a time with the nav's. */}
+                  <SidePanelDrawer
+                    open={!side.isDesktop && side.active}
+                    tenant={side.tenant}
+                    conversationId={activeThreadId}
+                    onClose={closeSidePanel}
+                    onOpenBoard={openScheduledTasks}
+                    onShowList={showList}
+                    phone={runtime.phone}
+                  />
 
-                <ShellOnboarding
-                  wizardOpen={onboardingOpen}
-                  onWizardClose={() => {
-                    setOnboardingOpen(false);
-                  }}
-                  firstRun={firstRun}
-                />
-                {/* 37F plan 15: the conditional-mount idiom of the onboarding overlays — mounted
+                  <ShellOnboarding
+                    wizardOpen={onboardingOpen}
+                    onWizardClose={() => {
+                      setOnboardingOpen(false);
+                    }}
+                    firstRun={firstRun}
+                  />
+                  {/* 37F plan 15: the conditional-mount idiom of the onboarding overlays — mounted
           only while open, so ShareModal's internal state resets to 'idle' fresh every time
           (D-01: never resumes a stale tier selection or a previous mint's state). */}
-                {shareModalState === 'open' ? (
-                  <ShareModal threadId={activeThreadId} onClose={closeShare} />
-                ) : null}
-                <SystemUpdateLayer suppressed={onboardingOpen || firstRun.open} />
-              </div>
-            </ChatActivityProvider>
-          </WorkerWatchProvider>
-        </PrepareReminderContext.Provider>
-      </SidePanelContext.Provider>
-    </SystemUpdateProvider>
+                  {shareModalState === 'open' ? (
+                    <ShareModal threadId={activeThreadId} onClose={closeShare} />
+                  ) : null}
+                  <SystemUpdateLayer suppressed={onboardingOpen || firstRun.open} />
+                </div>
+              </ChatActivityProvider>
+            </WorkerWatchProvider>
+          </PrepareReminderContext.Provider>
+        </SidePanelContext.Provider>
+      </SystemUpdateProvider>
+    </ScheduledTaskSheetProvider>
   );
 }

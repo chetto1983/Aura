@@ -1,0 +1,67 @@
+import { payloadText, payloadTitle } from '../governance/schedulerPayload';
+import type { SchedulerRun, SchedulerTask } from '../governance/schedulerApi';
+import type { OpenedTask } from './scheduledTaskSheetContext';
+
+// What a task's sheet shows of its state, and what it offers: only what the routes allow of the
+// task as it is, so no control on it is there to be refused.
+
+/** What the person asked for, as the card says it; empty for a task with no words of its own. */
+export function askedName(task: Pick<SchedulerTask, 'Kind' | 'Payload'>): string {
+  return payloadTitle(task.Payload) || payloadText(task.Kind, task.Payload);
+}
+
+export function openedFrom(task: SchedulerTask): OpenedTask {
+  return {
+    taskId: task.ID,
+    name: askedName(task),
+    kind: task.Kind,
+    ...(task.ScheduleKind === 'at' ? { at: task.RunAt } : {}),
+  };
+}
+
+export interface TaskControls {
+  readonly finished: boolean;
+  /** The switch's position, undefined where there is no switch. */
+  readonly on?: boolean;
+  readonly run: boolean;
+  readonly remove: boolean;
+}
+
+const NOTHING: TaskControls = { finished: false, run: false, remove: false };
+
+export function controlsOf(
+  task: SchedulerTask,
+  runs: readonly SchedulerRun[] | undefined,
+  now: number,
+): TaskControls {
+  const oneShot = task.ScheduleKind === 'at';
+  // A one-shot that fired stays listed, with no next run, until the scheduler deletes it.
+  if (oneShot && task.Status === 'active' && !(Date.parse(task.NextRunAt) > 0)) {
+    const ran = runs?.length && !runs.some((run) => run.Status === 'running');
+    return { ...NOTHING, finished: Boolean(ran) };
+  }
+  if (task.Kind === 'backup_postgres' || task.Kind === 'backup_objects') {
+    return { ...NOTHING, run: task.Status === 'active' };
+  }
+  if (task.Kind === 'message') return { ...NOTHING, remove: true };
+  if (task.Kind !== 'reminder' && task.Kind !== 'agent_job') return NOTHING;
+  if (task.Status === 'active') return { finished: false, on: true, run: true, remove: true };
+  // The server resumes neither a task paused for its consent nor a one-shot whose time passed.
+  const resumable =
+    task.Status === 'paused' &&
+    task.PausedReason !== 'consent' &&
+    !(oneShot && Date.parse(task.RunAt) <= now);
+  return { ...NOTHING, ...(resumable ? { on: false } : {}), remove: true };
+}
+
+/** What became of a task that is no longer listed. A one-shot is deleted by the scheduler once it
+ *  ran, so one whose time has passed, or that was just asked to run, ran; any other was deleted. */
+export function goneWord(
+  task: OpenedTask,
+  askedToRun: boolean,
+  now: number,
+): 'finished' | 'deleted' {
+  return task.at !== undefined && (askedToRun || Date.parse(task.at) <= now)
+    ? 'finished'
+    : 'deleted';
+}

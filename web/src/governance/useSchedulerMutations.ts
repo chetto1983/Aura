@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { ACTIVITY_KEY } from '../activity/activityApi';
 import {
   cancelSchedulerTask,
   editSchedulerTask,
@@ -8,52 +9,48 @@ import {
   type SchedulerEditRequest,
 } from './schedulerApi';
 
-// useSchedulerMutations holds the GOV-03 write hooks (run / pause / resume / cancel / edit).
-// Each mirrors the conversations-store mutation shape: a single fetch mutationFn that THROWS
-// `Error("HTTP <n>")` on a non-200 (so the row surfaces a visible error, never a silent
-// no-op), and an onSuccess that invalidates the board query so the list re-reads. The
-// queryKey MUST match SchedulerBoard's useQuery key so a run/cancel re-renders it.
+// useSchedulerMutations holds the GOV-03 write hooks (run / pause / resume / cancel / edit), for
+// the board and for a task's sheet. Each is a single fetch mutationFn that THROWS
+// `Error("HTTP <n>")` on a non-200. However it ends, what is read of the tasks is read again, and
+// the mutation stays pending until it is, so a control never shows the old state in between. With
+// no network it fails at once, instead of waiting to be sent later.
 
 export const SCHEDULER_QUERY_KEY = ['governance', 'scheduler', 'tasks'] as const;
+/** Every read of the tasks, their runs included. */
+const SCHEDULER_READS = ['governance', 'scheduler'] as const;
 
-function useInvalidateScheduler(): () => void {
+function useSchedulerMutation<T>(mutationFn: (input: T) => Promise<void>) {
   const queryClient = useQueryClient();
-  return () => {
-    void queryClient.invalidateQueries({ queryKey: SCHEDULER_QUERY_KEY });
-  };
+  return useMutation({
+    mutationFn,
+    networkMode: 'always',
+    onSettled: () =>
+      Promise.all(
+        [SCHEDULER_READS, [ACTIVITY_KEY]].map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey }),
+        ),
+      ),
+  });
 }
 
 export function useRunTask() {
-  const invalidate = useInvalidateScheduler();
-  return useMutation({ mutationFn: (id: string) => runSchedulerTask(id), onSuccess: invalidate });
+  return useSchedulerMutation(runSchedulerTask);
 }
 
 export function usePauseTask() {
-  const invalidate = useInvalidateScheduler();
-  return useMutation({ mutationFn: (id: string) => pauseSchedulerTask(id), onSuccess: invalidate });
+  return useSchedulerMutation(pauseSchedulerTask);
 }
 
 export function useResumeTask() {
-  const invalidate = useInvalidateScheduler();
-  return useMutation({
-    mutationFn: (id: string) => resumeSchedulerTask(id),
-    onSuccess: invalidate,
-  });
+  return useSchedulerMutation(resumeSchedulerTask);
 }
 
 export function useCancelTask() {
-  const invalidate = useInvalidateScheduler();
-  return useMutation({
-    mutationFn: (id: string) => cancelSchedulerTask(id),
-    onSuccess: invalidate,
-  });
+  return useSchedulerMutation(cancelSchedulerTask);
 }
 
 export function useEditTask() {
-  const invalidate = useInvalidateScheduler();
-  return useMutation({
-    mutationFn: ({ id, req }: { id: string; req: SchedulerEditRequest }) =>
-      editSchedulerTask(id, req),
-    onSuccess: invalidate,
-  });
+  return useSchedulerMutation(({ id, req }: { id: string; req: SchedulerEditRequest }) =>
+    editSchedulerTask(id, req),
+  );
 }

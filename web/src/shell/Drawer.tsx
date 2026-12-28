@@ -33,6 +33,9 @@ export interface DrawerProps {
   readonly children: ReactNode;
 }
 
+// The open drawers, the last on top: a drawer opened over another takes the keys until it closes.
+const layers: symbol[] = [];
+
 export function Drawer({
   open,
   title,
@@ -89,8 +92,11 @@ export function Drawer({
       stopWaiting = focusFirstWhenLost(panel);
     }
 
+    const layer = Symbol();
+    layers.push(layer);
+
     function onKeyDown(event: KeyboardEvent) {
-      if (event.defaultPrevented) return;
+      if (event.defaultPrevented || layers.at(-1) !== layer) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         onCloseRef.current('explicit');
@@ -102,6 +108,7 @@ export function Drawer({
     document.addEventListener('keydown', onKeyDown);
     return () => {
       document.removeEventListener('keydown', onKeyDown);
+      layers.splice(layers.indexOf(layer), 1);
       stopWaiting?.();
       returnFocus?.focus();
     };

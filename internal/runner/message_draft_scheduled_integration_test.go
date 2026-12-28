@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/chetto1983/aura/internal/agent/agenttest"
+	"github.com/chetto1983/aura/internal/agent/display"
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/askuser"
 	"github.com/chetto1983/aura/internal/cron"
@@ -140,6 +141,14 @@ func TestApprovingAScheduledDraftActivatesItsTaskAndSendsNothing(t *testing.T) {
 	edited := "The operator edited your message before approving it. These fields differ from your call: message = \"Edited\".\n\n"
 	if got := s.answer(t); !strings.HasPrefix(got, edited+"scheduled message approved: it will be sent at ") {
 		t.Fatalf("answer = %q", got)
+	}
+	// The cockpit reads the task's card from this answer.
+	card, ok := display.NormalizeToolPreview(display.PreviewInput{
+		ToolCallID: "call-scheduled", ToolName: "task", ResultPreview: s.answer(t),
+		Arguments: `{"action":"schedule","kind":"message"}`,
+	}, display.NewRegistry())
+	if !ok || card.ScheduledTask == nil || card.ScheduledTask.TaskID != s.taskID {
+		t.Fatalf("no card for the approved message: %+v", card)
 	}
 }
 

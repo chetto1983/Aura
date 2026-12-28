@@ -24,6 +24,10 @@ export const schedulerEn = {
     reminder: 'Reminder',
     message: 'Message',
     memory_tidy: 'Memory tidy',
+    mail_follow: 'Followed mail',
+    proposals: 'Suggestions',
+    backup_postgres: 'Database backup',
+    backup_objects: 'File backup',
   },
   cadence: {
     once: 'Once',
@@ -118,6 +122,10 @@ export const schedulerIt = {
     reminder: 'Promemoria',
     message: 'Messaggio',
     memory_tidy: 'Riordino memoria',
+    mail_follow: 'Mail seguita',
+    proposals: 'Proposte',
+    backup_postgres: 'Copia del database',
+    backup_objects: 'Copia dei file',
   },
   cadence: {
     once: 'Una volta',
