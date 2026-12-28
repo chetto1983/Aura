@@ -276,9 +276,9 @@ func TestCRMWritesRefuseBadBodies(t *testing.T) {
 	}
 }
 
-// A note of a megabyte reaches the CRM, whatever JSON writes in two bytes; what is longer is told so, and is
+// The longest note reaches the CRM, whatever JSON writes in more than a byte; what is longer is told so, and is
 // not called a request nobody understood.
-func TestCRMWritesTakeANoteOfAMegabyte(t *testing.T) {
+func TestCRMWritesTakeTheLongestNote(t *testing.T) {
 	note := func(text string) string {
 		return `{"title":"Lunga","custom_fields":{"body":` + string(mustJSON(t, text)) + `}}`
 	}
@@ -290,8 +290,8 @@ func TestCRMWritesTakeANoteOfAMegabyte(t *testing.T) {
 		method, target, body, code string
 		want                       int
 	}{
-		{http.MethodPost, "/api/crm/notes", note(strings.Repeat("\"\n", 1<<19)), "", http.StatusOK},
-		{http.MethodPatch, "/api/crm/notes/01no", note(strings.Repeat("è", 1<<19)), "", http.StatusOK},
+		{http.MethodPost, "/api/crm/notes", note(strings.Repeat("&\"", 100_000)), "", http.StatusOK},
+		{http.MethodPatch, "/api/crm/notes/01no", note(strings.Repeat("è", 100_000)), "", http.StatusOK},
 		{http.MethodPost, "/api/crm/notes", note(strings.Repeat("x", crmRecordMaxBytes)), "crm_too_long", http.StatusRequestEntityTooLarge},
 		{http.MethodPatch, "/api/crm/notes/01no", note(strings.Repeat("x", 12<<20)), "crm_too_long", http.StatusRequestEntityTooLarge},
 		{http.MethodPost, "/api/crm/notes", strings.Repeat("x", crmRecordMaxBytes+1), "invalid_json", http.StatusBadRequest},

@@ -209,27 +209,6 @@ func TestAToolThatFailsSaysNothingOfTheDatabase(t *testing.T) {
 	}
 }
 
-// A note of a megabyte arrives, though JSON writes six bytes for some of its letters, and is read back; one
-// that is longer is refused in words, and not at the door.
-func TestANoteOfAMegabyteArrives(t *testing.T) {
-	s, recording := recordedService(t)
-	person := recording.People[0].Email
-	line := "<p>Uno &amp; due</p>\n"
-	for _, test := range []struct {
-		text    string
-		refused bool
-	}{{strings.Repeat(line, (1<<20)/len(line)), false}, {strings.Repeat(line, (1<<20)/len(line)+1), true}} {
-		arguments, err := json.Marshal(map[string]any{"title": "Lunga", "custom_fields": map[string]any{"body": test.text}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		refused, said := s.call(t, person, "create-note-tool", string(arguments))
-		if refused != test.refused || refused && !strings.Contains(said, "lung") || !refused && strings.Count(said, "Uno") < (1<<20)/len(line) {
-			t.Errorf("%d bytes, %d in JSON: refused %t, %.300s", len(test.text), len(arguments), refused, said)
-		}
-	}
-}
-
 // What a tool declares is all that decides whether Aura asks a person before it runs.
 func TestToolsDeclareWhatTheyDo(t *testing.T) {
 	s, recording, _ := openService(t)

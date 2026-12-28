@@ -9,8 +9,9 @@ import (
 // A small text can ask for a great deal of work or of memory: these are read before it is done.
 const (
 	// mostText is for what is sent and for what is stored, so that whatever is stored can be opened,
-	// changed and saved (W42).
-	mostText = 1 << 20
+	// changed and saved (W42). A list answers 25 records with their whole texts, and answers them twice, as
+	// text and as JSON: a page of the longest is some 20 MB, and with longer ones nobody would open it (W55).
+	mostText = 200_000
 	// A text is stored in ten times its size at most, unless it is small: "-" is a list of one
 	// entry, and the entry of a checklist takes a hundred characters whatever is in it.
 	mostGrowth   = 10

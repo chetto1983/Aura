@@ -50,9 +50,10 @@ func (s *Server) registerCRMRoutes(mux *http.ServeMux) {
 	s.registerCRMSettingsRoutes(mux)
 }
 
-// crmRecordMaxBytes bounds the write of a record. The CRM takes a formatted text of a megabyte
-// (internal/crm/rich_text_limits.go), and a page writes a quote or the end of a line in two bytes.
-const crmRecordMaxBytes = 2<<20 + 64<<10
+// crmRecordMaxBytes bounds the write of a record: the longest formatted text one keeps, 200 KB, with the rest
+// of it. JSON writes six bytes for one at most, as Go does for a `&`. The CRM's service has the same
+// (internal/crm/crmserver/server.go).
+const crmRecordMaxBytes = 6*200_000 + 64<<10
 
 // crmPerPage is Relaticle's own maximum for a list tool (BaseListTool::MAX_PER_PAGE).
 const crmPerPage = 25

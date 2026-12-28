@@ -14,65 +14,66 @@ import (
 
 // A long text is kept, and one that asks for minutes or for all the memory is refused before it does.
 func TestLongRichText(t *testing.T) {
-	const size, megabyte = 1 << 15, 1 << 20
+	const size, most = 1 << 15, 200_000
 	leftOpen := `<b><i><u><s><em><strong><small><strike><code><a href="/a">`
 	var indented strings.Builder
-	for depth := range 600 {
+	for depth := range 300 {
 		indented.WriteString(strings.Repeat("  ", depth) + "- a\n")
 	}
 	kept := map[string]string{
-		"plain":                     strings.Repeat("Parola di una nota. ", megabyte/20),
-		"paragraphs":                strings.Repeat("**a** [b](https://a.example)\n\n", size/30),
-		"bullets":                   strings.Repeat("- a\n", size/4),
-		"boxes":                     strings.Repeat("- [ ] chiamare Mario Prova\n", 4000),
-		"quotes":                    strings.Repeat(strings.Repeat(">", 90)+"a\n", size/92),
-		"code":                      strings.Repeat("`a` ", size/8),
-		"angles":                    strings.Repeat("<", mostTags),
-		"tags in Markdown":          "a" + strings.Repeat("<a ", size/3),
-		"entities":                  strings.Repeat("&#", size/2),
-		"a table":                   strings.Repeat("| cella | altra | terza |\n", 5) + strings.Repeat("|--", 3) + "|\n" + strings.Repeat("| uno | due | tre |\n", 10_000),
-		"one line of a table":       strings.Repeat("|", 20_000) + "\n" + strings.Repeat("|-", 20_000),
-		"names of links":            strings.Repeat("[a]: b\n", 4000),
-		"blanks":                    strings.Repeat(" ", size),
-		"a megabyte of HTML":        strings.Repeat("<p>Parlato con <b>Mario</b> del quadro nuovo.</p>\n", megabyte/60),
-		"HTML":                      strings.Repeat("<p>a <b>b</b></p>", size/17),
-		"a table of HTML":           "<table>" + strings.Repeat("<tr><td>a<td>b", 10_000),
-		"entries without an end":    "<dl>" + strings.Repeat("<dt>a<dd>b", 10_000),
-		"links never closed":        "<p>" + strings.Repeat("<a href=x>", 3000),
-		"links closed crosswise":    strings.Repeat(`<p><a href="/x"><b>t</a></b></p>`, 1000),
-		"links left to the end":     strings.Repeat(`<p><a href="/x">t</p>`, 1000),
-		"bold never closed":         strings.Repeat("<p><b>a", 1000),
-		"a thousand unknown tags":   strings.Repeat("<font>", 1000) + "a",
-		"closed in the wrong order": strings.Repeat("<b><p><i></b>", 2000),
-		"divs in divs":              strings.Repeat("<div>a", 400) + strings.Repeat("<p>b</p><b>c</b>", size/16),
-		"loose in tables":           strings.Repeat("<table>a", size/8),
-		"checklists in checklists":  strings.Repeat(`<ul data-type="taskList"><li>`, 80) + strings.Repeat("<b>a</b>", size/8),
+		"plain":                        strings.Repeat("Parola di una nota. ", most/20-1),
+		"paragraphs":                   strings.Repeat("**a** [b](https://a.example)\n\n", size/30),
+		"bullets":                      strings.Repeat("- a\n", size/4),
+		"boxes":                        strings.Repeat("- [ ] chiamare Mario Prova\n", 1000),
+		"quotes":                       strings.Repeat(strings.Repeat(">", 90)+"a\n", size/92),
+		"code":                         strings.Repeat("`a` ", size/8),
+		"angles":                       strings.Repeat("<", 40_000),
+		"tags in Markdown":             "a" + strings.Repeat("<a ", size/3),
+		"entities":                     strings.Repeat("&#", size/2),
+		"a table":                      strings.Repeat("| cella | altra | terza |\n", 5) + strings.Repeat("|--", 3) + "|\n" + strings.Repeat("| uno | due | tre |\n", 3000),
+		"one line of a table":          strings.Repeat("|", 20_000) + "\n" + strings.Repeat("|-", 20_000),
+		"names of links":               strings.Repeat("[a]: b\n", 4000),
+		"blanks":                       strings.Repeat(" ", size),
+		"as much HTML as there can be": strings.Repeat("<p>Parlato con <b>Mario</b> del quadro nuovo.</p>\n", most/60),
+		"HTML":                         strings.Repeat("<p>a <b>b</b></p>", size/17),
+		"a table of HTML":              "<table>" + strings.Repeat("<tr><td>a<td>b", 5000),
+		"entries without an end":       "<dl>" + strings.Repeat("<dt>a<dd>b", 10_000),
+		"links never closed":           "<p>" + strings.Repeat("<a href=x>", 3000),
+		"links closed crosswise":       strings.Repeat(`<p><a href="/x"><b>t</a></b></p>`, 1000),
+		"links left to the end":        strings.Repeat(`<p><a href="/x">t</p>`, 1000),
+		"bold never closed":            strings.Repeat("<p><b>a", 1000),
+		"a thousand unknown tags":      strings.Repeat("<font>", 1000) + "a",
+		"closed in the wrong order":    strings.Repeat("<b><p><i></b>", 2000),
+		"divs in divs":                 strings.Repeat("<div>a", 400) + strings.Repeat("<p>b</p><b>c</b>", size/16),
+		"loose in tables":              strings.Repeat("<table>a", size/8),
+		"checklists in checklists":     strings.Repeat(`<ul data-type="taskList"><li>`, 80) + strings.Repeat("<b>a</b>", size/8),
 	}
 	refused := map[string]string{
 		"a wide table":               strings.Repeat("a|", 1000) + "\n" + strings.Repeat("-|", 1000) + "\n" + strings.Repeat("b\n", 50_000),
-		"many tables":                strings.Repeat(strings.Repeat("a|", 150)+"\n"+strings.Repeat("-|", 150)+"\n"+strings.Repeat("|\n", 300)+"\n", 800),
+		"many tables":                strings.Repeat(strings.Repeat("a|", 150)+"\n"+strings.Repeat("-|", 150)+"\n"+strings.Repeat("|\n", 300)+"\n", 160),
 		"a wide table in a quote":    "> " + strings.Repeat("a|", 1000) + "\n> " + strings.Repeat("-|", 1000) + "\n" + strings.Repeat("> b\n", 40_000),
 		"left open":                  "<p>" + leftOpen + strings.Repeat("<p>a", 20_000),
 		"left open, and by a cell":   "<p>" + leftOpen + "<table><tr><td></b></i></u></s></em></strong></small></strike></code></a></table>" + strings.Repeat("<p>a", 20_000),
-		"left open around a cell":    inCells(99_000),
-		"lists on every line":        strings.Repeat(strings.Repeat("- ", 90)+"a\n", 5500),
-		"quoted lists on every line": strings.Repeat(strings.Repeat("> - ", 49)+"a\n", 5000),
+		"left open around a cell":    inCells(20_000),
+		"lists on every line":        strings.Repeat(strings.Repeat("- ", 90)+"a\n", 1000),
+		"quoted lists on every line": strings.Repeat(strings.Repeat("> - ", 49)+"a\n", 900),
 		"left open, by the thousand": strings.Repeat(leftOpen, 40) + strings.Repeat("<p>a", 5000),
-		"a long address left open":   `<p><a href="/` + strings.Repeat("a", 50_000) + `">` + strings.Repeat("<p>a", 1000),
-		"kinds of code left open":    `<p><code class="language-a"><code class="language-b"><code class="language-c"><code class="language-d">` + strings.Repeat("<p>a", 24_000),
-		"empty boxes":                `<ul data-type="taskList">` + strings.Repeat("<li>", 5000),
+		"a long address left open":   `<p><a href="/` + strings.Repeat("a", 15_000) + `">` + strings.Repeat("<p>a", 1000),
+		"kinds of code left open":    `<p><code class="language-a"><code class="language-b"><code class="language-c"><code class="language-d">` + strings.Repeat("<p>a", 4000),
+		"empty boxes":                `<ul data-type="taskList">` + strings.Repeat("<li>", 4500),
 		"bytes that are no letter":   "|b|c\n-|-|-\n" + strings.Repeat("||\xeb\n\xeb\xeb\n", 2500),
-		"tags without number":        strings.Repeat("<b>a</b>", mostTags),
+		"angles without number":      strings.Repeat("<", mostTags+1),
+		"angles in HTML":             "<p>" + strings.Repeat("<", mostTags),
 		"a thousand tags":            strings.Repeat("<b>", 1000) + "a",
 		"a thousand divs":            strings.Repeat("<div>", 1000) + "a",
 		"a thousand lists":           strings.Repeat("<ul><li>", 1000) + "a",
-		"lists in lists, by lines":   indented.String() + strings.Repeat("a\n", 90_000),
+		"lists in lists, by lines":   indented.String() + strings.Repeat("a\n", 50_000),
 		"quotes in quotes":           strings.Repeat(">", size),
 		"bullets in bullets":         strings.Repeat("+ ", size/2),
 		"numbers in numbers":         strings.Repeat("1. ", size/3),
-		"lines without number":       strings.Repeat("+ a\n", megabyte/4),
-		"code without number":        strings.Repeat("`a`", megabyte/3),
-		"addresses without number":   strings.Repeat("<a@b.it>", megabyte/8),
+		"lines without number":       strings.Repeat("\n", mostLines+1) + "a",
+		"entries without number":     strings.Repeat("+\n", mostMarks+1),
+		"code without number":        strings.Repeat("`a`", mostTags/2+1),
 		"brackets":                   strings.Repeat("[", size),
 		"links in links":             strings.Repeat("[a](", size/4),
 		"images in images":           strings.Repeat("![a](", size/5),
@@ -103,11 +104,11 @@ func TestLongRichText(t *testing.T) {
 // W42: one limit, for what is sent and for what is stored, so that whatever is stored can be opened,
 // changed and saved.
 func TestTooLongRichText(t *testing.T) {
-	const megabyte = 1 << 20
-	inParagraph := megabyte - len("<p></p>")
+	const most = 200_000
+	inParagraph := most - len("<p></p>")
 	for letter, last := range map[string]int{"a": inParagraph, "'": inParagraph / len("&#039;")} {
 		stored, err := storedRichText(strings.Repeat(letter, last), false)
-		if len(stored) > megabyte || len(stored) < megabyte-len("&#039;") || err != nil {
+		if len(stored) > most || len(stored) < most-len("&#039;") || err != nil {
 			t.Errorf("%d of %q: %d bytes, %v", last, letter, len(stored), err)
 		}
 		if again, err := storedRichText(stored, false); again != stored || err != nil {
@@ -123,9 +124,9 @@ func TestTooLongRichText(t *testing.T) {
 		}
 	}
 	for name, given := range map[string]string{
-		"Markdown":                   strings.Repeat(" ", megabyte+1),
-		"HTML":                       "<p>" + strings.Repeat("a", megabyte-6) + "</p>",
-		"HTML that would be shorter": "<p>a</p>" + strings.Repeat("<!-- -->", megabyte/8),
+		"Markdown":                   strings.Repeat(" ", most+1),
+		"HTML":                       "<p>" + strings.Repeat("a", most-6) + "</p>",
+		"HTML that would be shorter": "<p>a</p>" + strings.Repeat("<!-- -->", most/8),
 	} {
 		if stored, err := storedRichText(given, false); stored != "" || !errors.Is(err, errTooLong) {
 			t.Errorf("%s: %.60q is kept, %v", name, stored, err)

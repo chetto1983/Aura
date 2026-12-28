@@ -7,7 +7,8 @@ import (
 	"context"
 )
 
-// formatted is a rich text of a write as it is to be kept, or why it cannot be.
+// formatted is a rich text of a write as it is to be kept, or why it cannot be. With both, it is the text the
+// record held before the transaction, sent back as it was read: ours would not take it, and it stays.
 type formatted struct {
 	kept string
 	err  error
@@ -21,6 +22,14 @@ type formatted struct {
 // converted is not that one, and what is brought changes it.
 func (f formatted) restates(stored, brought string) bool {
 	return f.stored != "" && f.stored == stored && f.again == brought
+}
+
+// toKeep is what the field is to hold, when the record holds stored now.
+func (f formatted) toKeep(stored string) (string, error) {
+	if f.err != nil && f.kept != "" && f.kept == stored {
+		return stored, nil
+	}
+	return f.kept, f.err
 }
 
 // prepare reads what a write needs before its transaction: the fields of the kind, and the formatted texts
@@ -65,7 +74,15 @@ func (s *Store) restating(ctx context.Context, c Caller, e Entity, id string, w 
 	for _, f := range w.fields {
 		done, brought := w.formatted[f.Code]
 		stored := held[f.ID].TextValue
-		if !brought || done.err != nil || !stored.Valid || stored.String == done.kept {
+		if !brought || !stored.Valid || stored.String == done.kept {
+			continue
+		}
+		if done.err != nil {
+			sent, _ := scalarText(opened(w.Custom[f.Code]))
+			if sent == stored.String || sent == answeredHTML(stored.String) {
+				done.kept = stored.String
+				w.formatted[f.Code] = done
+			}
 			continue
 		}
 		if again, err := readRichText(ctx, stored.String, e.Type == "task"); err == nil {

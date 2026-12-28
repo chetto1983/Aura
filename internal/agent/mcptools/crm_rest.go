@@ -14,9 +14,10 @@ import (
 	"github.com/chetto1983/aura/internal/mcp"
 )
 
-// crmAnswerMaxBytes bounds what is read of Relaticle's REST answer: one record, up to 25 ids, or
-// a field's options.
-const crmAnswerMaxBytes = 1 << 20
+// crmAnswerMaxBytes bounds what is read of the CRM's REST answer: one record, up to 25 ids, or a field's
+// options. A record has formatted texts of 200 KB, each up to six times that in JSON, and it may have
+// several.
+const crmAnswerMaxBytes = 16 << 20
 
 // CRMTokens gives the identity in ctx its bearer for an MCP resource server: the same grant its
 // MCP session uses (mcp.StoredOAuthAccessToken), so the REST calls cannot grow a second

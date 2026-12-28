@@ -15,7 +15,7 @@ import (
 
 var (
 	errUnstorable = errors.New("contiene un carattere che non si può scrivere")
-	errTooLong    = errors.New("è troppo lungo: dividilo in più parti")
+	errTooLong    = errors.New("è troppo lungo: al massimo 200 KB, dividilo in più parti")
 	errTangled    = errors.New("ha una formattazione troppo complicata: scrivilo in modo più semplice")
 	errNothing    = errors.New("è fatto solo di elementi che qui non si conservano, e non resterebbe niente: scrivilo come testo")
 )

@@ -62,7 +62,7 @@ func serveTool(server *mcp.Server, tool *mcp.Tool, say func(ctx context.Context,
 		if err != nil {
 			return refused(err)
 		}
-		written, err := json.Marshal(out)
+		written, err := crm.PlainJSON(out)
 		if err != nil {
 			return refused(err)
 		}

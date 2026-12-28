@@ -90,7 +90,8 @@ func (w Write) values(e Entity, fields []field, held holding, wrong *refusals) [
 		var kept sqlc.RecordValuesRow
 		var err error
 		if text, converted := w.formatted[f.Code]; converted {
-			kept.TextValue.String, kept.TextValue.Valid, err = text.kept, text.err == nil, text.err
+			kept.TextValue.String, err = text.toKeep(held.value(f).kept.TextValue.String)
+			kept.TextValue.Valid = err == nil
 		} else {
 			kept, err = f.keep(raw, e.Type == "task", len(held.value(f).list()))
 		}

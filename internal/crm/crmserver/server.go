@@ -15,9 +15,9 @@ import (
 )
 
 const (
-	// maxBodyBytes lets in a formatted text of a megabyte, the most a record keeps, whatever is in it: JSON
-	// writes six bytes for one at most, as Go does for a `<`.
-	maxBodyBytes = 6<<20 + 64<<10
+	// maxBodyBytes lets in the longest formatted text a record keeps, 200 KB, with the rest of the record: JSON
+	// writes six bytes for one at most, as Go does for a `&`. Aura's route has the same (internal/agui/crm_api.go).
+	maxBodyBytes = 6*200_000 + 64<<10
 	emailClaim   = "email"
 	nameClaim    = "name"
 	// roleHeader is what Aura says of the person on this call. A token lives 12 hours, and a role
@@ -32,6 +32,8 @@ var RequiredClaims = []string{emailClaim, nameClaim}
 // New answers for store at /mcp and under /api/v1/ to whoever verify accepts, once signed in to the CRM.
 func New(store *crm.Store, cfg mcpresource.Config, verify auth.TokenVerifier) http.Handler {
 	server := NewMCP(store)
+	// A list answers whole texts, and Go writes six bytes for each of their marks.
+	cfg.JSONResponse = true
 	mux := mcpresource.Mux(cfg, verify, maxBodyBytes, server, signedIn(store))
 	mux.Handle("/api/v1/", mcpresource.Handler(cfg, verify, maxBodyBytes, signedIn(store)(restRoutes(store))))
 	return mux
