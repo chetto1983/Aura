@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
 import i18n from '../i18n/i18n';
 import type { SchedulerTask } from '../governance/schedulerApi';
@@ -120,24 +120,52 @@ describe('the sheet of a scheduled task', () => {
     expect(toggle()).toBeChecked();
   });
 
-  it('runs it now, once while the first press is on its way', async () => {
-    const server = serveScheduler();
-    let release: () => void = () => undefined;
-    server.hold = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    open();
-    const now = await screen.findByRole('button', { name: 'Esegui ora' });
-    fireEvent.click(now);
+  const starting = () => screen.queryByRole('button', { name: 'Parte tra poco…' });
+
+  it('runs it now once, and says so until the run shows', async () => {
+    const server = serveScheduler([REMINDER], [run({})]);
+    const { client } = open();
+    await screen.findByText('Riuscita');
+    fireEvent.click(screen.getByRole('button', { name: 'Esegui ora' }));
     await waitFor(() => {
-      expect(now).toBeDisabled();
+      expect(starting()).toBeDisabled();
     });
-    fireEvent.click(now);
-    release();
     await waitFor(() => {
-      expect(now).toBeEnabled();
+      expect(server.calls).toEqual(['POST run']);
+    });
+    await client.invalidateQueries();
+    const waiting = starting();
+    if (waiting === null) throw new Error('the button came back before the run');
+    fireEvent.click(waiting);
+    server.runs = [run({ ID: 'r2', Status: 'running' }), run({})];
+    await client.invalidateQueries();
+    await waitFor(() => {
+      expect(button('Esegui ora')).toBeEnabled();
     });
     expect(server.calls).toEqual(['POST run']);
+  });
+
+  it('gives the button back after 45 seconds with no run to show', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      serveScheduler();
+      open();
+      fireEvent.click(await screen.findByRole('button', { name: 'Esegui ora' }));
+      await act(() => vi.advanceTimersByTimeAsync(40_000));
+      expect(starting()).toBeDisabled();
+      await act(() => vi.advanceTimersByTimeAsync(6_000));
+      expect(button('Esegui ora')).toBeEnabled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('gives the button back at once when the run was refused', async () => {
+    serveScheduler().refuse = 409;
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Esegui ora' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(button('Esegui ora')).toBeEnabled();
   });
 
   it('asks once before deleting, then says it is deleted and offers nothing', async () => {
@@ -146,10 +174,11 @@ describe('the sheet of a scheduled task', () => {
     ]);
     open({ ...STORED, at: PAST });
     fireEvent.click(await screen.findByRole('button', { name: 'Elimina' }));
-    const ask = screen.getByRole('dialog', { name: 'Annullare l’attività pianificata?' });
-    expect(ask).toHaveTextContent('Innaffiare il basilico');
+    const ask = screen.getByRole('dialog', { name: 'Eliminare «Innaffiare il basilico»?' });
+    expect(ask).toHaveTextContent('Non arriverà più.');
+    expect(within(ask).getByRole('button', { name: 'Mantieni' })).toHaveFocus();
     expect(server.calls).toEqual([]);
-    fireEvent.click(within(ask).getByRole('button', { name: 'Annulla attività' }));
+    fireEvent.click(within(ask).getByRole('button', { name: 'Elimina' }));
     expect(await screen.findByText('Eliminata')).toBeInTheDocument();
     expect(server.calls).toEqual(['DELETE']);
     expect(toggle()).toBeNull();
@@ -243,6 +272,59 @@ describe('the sheet of a scheduled task', () => {
     expect(screen.queryByText(/Eliminata|Finita/)).toBeNull();
     expect(screen.queryByRole('switch')).toBeNull();
     expect(screen.queryByRole('button', { name: /Esegui|Elimina/ })).toBeNull();
+  });
+
+  it('can still delete a one-off that fired and left no run', async () => {
+    serveScheduler([
+      row({ ScheduleKind: 'at', CronExpr: '', RunAt: PAST, NextRunAt: '0001-01-01T00:00:00Z' }),
+    ]);
+    open();
+    await screen.findByText('Niente');
+    expect(button('Elimina')).not.toBeNull();
+    expect(button('Esegui ora')).toBeNull();
+    expect(toggle()).toBeNull();
+    expect(screen.queryByText('Finita')).toBeNull();
+  });
+
+  it('names a message by its title, never by the words first asked', async () => {
+    serveScheduler([row({ Kind: 'message', Payload: { text: 'ci vediamo alle 8' } })]);
+    open({ taskId: ID, name: '', kind: 'message' });
+    await screen.findByRole('heading', { name: 'Ultime volte' });
+    expect(screen.getByRole('dialog', { name: 'Messaggio' })).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain('ci vediamo alle 8');
+  });
+
+  it('asks about a task with no name without inventing one', async () => {
+    serveScheduler([row({ Payload: {} })]);
+    open({ ...STORED, name: '' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Elimina' }));
+    expect(screen.getByRole('dialog', { name: 'Eliminare questa attività?' })).toBeInTheDocument();
+  });
+
+  it('keeps the delete on its way when the switch is pressed meanwhile', async () => {
+    const server = serveScheduler([
+      row({ ScheduleKind: 'at', CronExpr: '', RunAt: FUTURE, NextRunAt: FUTURE }),
+    ]);
+    let release: () => void = () => undefined;
+    server.hold = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    open({ ...STORED, at: PAST });
+    fireEvent.click(await screen.findByRole('button', { name: 'Elimina' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Elimina' }));
+    await waitFor(() => {
+      expect(server.calls).toEqual(['DELETE']);
+    });
+    fireEvent.click(screen.getByRole('switch'));
+    release();
+    expect(await screen.findByText('Eliminata')).toBeInTheDocument();
+  });
+
+  it('keeps its runs apart from the board’s, whose page is one row shorter', async () => {
+    serveScheduler([REMINDER], [run({})]);
+    const { client } = open();
+    await screen.findByText('Riuscita');
+    expect(client.getQueryData(['governance', 'scheduler', 'runs', ID, 5])).toBeUndefined();
   });
 
   it('shows a failed read in plain words', async () => {

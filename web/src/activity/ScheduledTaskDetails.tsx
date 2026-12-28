@@ -13,6 +13,7 @@ import {
 } from '../governance/useSchedulerMutations';
 import type { OpenedTask } from './scheduledTaskSheetContext';
 import { controlsOf, goneWord } from './scheduledTaskState';
+import { useStarting } from './useStarting';
 import { Spinner } from '@/components/Spinner';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -37,12 +38,15 @@ export function ScheduledTaskDetails({
   row,
   schedule,
   name,
+  named,
   readAt,
 }: {
   readonly task: OpenedTask;
   readonly row: SchedulerTask | undefined;
   readonly schedule?: ScheduleForm;
   readonly name: string;
+  /** Whether the name is the task's own, and not only its kind's. */
+  readonly named: boolean;
   /** When the list was last read: the time its tasks are judged at. */
   readonly readAt: number;
 }) {
@@ -52,12 +56,13 @@ export function ScheduledTaskDetails({
   const [asking, setAsking] = useState(false);
   const remove = useRef<HTMLButtonElement>(null);
   const top = useRef<HTMLDivElement>(null);
-  const run = useRunTask();
-  const pause = usePauseTask();
-  const resume = useResumeTask();
-  const cancel = useCancelTask();
+  const run = useRunTask('always');
+  const pause = usePauseTask('always');
+  const resume = useResumeTask('always');
+  const cancel = useCancelTask('always');
   const runs = useQuery({
-    queryKey: ['governance', 'scheduler', 'runs', task.taskId, limit],
+    // Its own key: the board keeps a page of exactly `limit` under this one without 'sheet'.
+    queryKey: ['governance', 'scheduler', 'runs', task.taskId, 'sheet', limit],
     // One more than is shown says whether there are more.
     queryFn: () => fetchSchedulerRuns(task.taskId, limit + 1, 0),
     enabled: row !== undefined,
@@ -75,10 +80,12 @@ export function ScheduledTaskDetails({
         : undefined;
   const controls = row === undefined || ended ? undefined : controlsOf(row, runs.data, readAt);
   const failed = [run, pause, resume, cancel].some((verb) => verb.isError);
+  // Only a failure is forgotten: a verb on its way, or done, still says what it did.
   const act = (start: () => void) => {
-    for (const verb of [run, pause, resume, cancel]) verb.reset();
+    for (const verb of [run, pause, resume, cancel]) if (verb.isError) verb.reset();
     start();
   };
+  const starting = useStarting(runs.data, run.isError);
   const switching = pause.isPending || resume.isPending;
   const when =
     row === undefined || schedule === undefined
@@ -175,8 +182,9 @@ export function ScheduledTaskDetails({
         <Button
           type="button"
           variant="secondary"
-          disabled={run.isPending}
+          disabled={run.isPending || starting.on}
           onClick={() => {
+            starting.begin();
             act(() => {
               run.mutate(task.taskId);
             });
@@ -184,7 +192,7 @@ export function ScheduledTaskDetails({
           className="min-h-[44px] w-full"
         >
           {run.isPending ? <Spinner /> : <Play aria-hidden="true" />}
-          {t('activity.task.runNow')}
+          {t(starting.on ? 'activity.task.starting' : 'activity.task.runNow')}
         </Button>
       ) : null}
       {controls?.remove ? (
@@ -205,10 +213,10 @@ export function ScheduledTaskDetails({
       <ConfirmDialog
         open={asking}
         onOpenChange={setAsking}
-        title={t('governance.scheduler.delete.title')}
-        description={t('governance.scheduler.delete.body', { name })}
-        cancelLabel={t('governance.scheduler.delete.cancel')}
-        confirmLabel={t('governance.scheduler.delete.confirm')}
+        title={named ? t('activity.task.deleteAsk', { name }) : t('activity.task.deleteAskUnnamed')}
+        description={t('activity.task.deleteBody')}
+        cancelLabel={t('activity.task.keep')}
+        confirmLabel={t('activity.task.delete')}
         // The button that asked may be gone with the task.
         onCloseAutoFocus={(event) => {
           event.preventDefault();

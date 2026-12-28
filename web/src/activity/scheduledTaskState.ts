@@ -5,9 +5,12 @@ import type { OpenedTask } from './scheduledTaskSheetContext';
 // What a task's sheet shows of its state, and what it offers: only what the routes allow of the
 // task as it is, so no control on it is there to be refused.
 
-/** What the person asked for, as the card says it; empty for a task with no words of its own. */
+/** What the person asked for, as the card says it; empty for a task with no words of its own.
+ *  A message is named by its title alone: its stored words are the ones first asked, which the
+ *  person may have corrected on its card. */
 export function askedName(task: Pick<SchedulerTask, 'Kind' | 'Payload'>): string {
-  return payloadTitle(task.Payload) || payloadText(task.Kind, task.Payload);
+  const words = task.Kind === 'message' ? '' : payloadText(task.Kind, task.Payload);
+  return payloadTitle(task.Payload) || words;
 }
 
 /** What the list route holds: what a person schedules and can cancel. */
@@ -43,10 +46,12 @@ export function controlsOf(
   now: number,
 ): TaskControls {
   const oneShot = task.ScheduleKind === 'at';
-  // A one-shot that fired stays listed, with no next run, until the scheduler deletes it.
+  const mine = LISTED.includes(task.Kind);
+  // A one-shot that fired stays listed, with no next run, until the scheduler deletes it. One
+  // that left no run may never have fired, and keeps its row: it can still be deleted.
   if (oneShot && task.Status === 'active' && !(Date.parse(task.NextRunAt) > 0)) {
     const ran = runs?.length && !runs.some((run) => run.Status === 'running');
-    return { ...NOTHING, finished: Boolean(ran) };
+    return { ...NOTHING, finished: Boolean(ran), remove: mine && runs?.length === 0 };
   }
   if (task.Kind === 'message') return { ...NOTHING, remove: true };
   if (task.Kind !== 'reminder' && task.Kind !== 'agent_job') return NOTHING;

@@ -13,17 +13,20 @@ import {
 // the board and for a task's sheet. Each is a single fetch mutationFn that THROWS
 // `Error("HTTP <n>")` on a non-200. However it ends, what is read of the tasks is read again, and
 // the mutation stays pending until it is, so a control never shows the old state in between. With
-// no network it fails at once, instead of waiting to be sent later.
+// no network a verb waits for it; a task's sheet asks to fail at once instead ('always').
 
 export const SCHEDULER_QUERY_KEY = ['governance', 'scheduler', 'tasks'] as const;
 /** Every read of the tasks, their runs included. */
 const SCHEDULER_READS = ['governance', 'scheduler'] as const;
 
-function useSchedulerMutation<T>(mutationFn: (input: T) => Promise<void>) {
+function useSchedulerMutation<T>(
+  mutationFn: (input: T) => Promise<void>,
+  networkMode: 'online' | 'always' = 'online',
+) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,
-    networkMode: 'always',
+    networkMode,
     onSettled: () =>
       Promise.all(
         [SCHEDULER_READS, [ACTIVITY_KEY]].map((queryKey) =>
@@ -33,20 +36,20 @@ function useSchedulerMutation<T>(mutationFn: (input: T) => Promise<void>) {
   });
 }
 
-export function useRunTask() {
-  return useSchedulerMutation(runSchedulerTask);
+export function useRunTask(networkMode?: 'always') {
+  return useSchedulerMutation(runSchedulerTask, networkMode);
 }
 
-export function usePauseTask() {
-  return useSchedulerMutation(pauseSchedulerTask);
+export function usePauseTask(networkMode?: 'always') {
+  return useSchedulerMutation(pauseSchedulerTask, networkMode);
 }
 
-export function useResumeTask() {
-  return useSchedulerMutation(resumeSchedulerTask);
+export function useResumeTask(networkMode?: 'always') {
+  return useSchedulerMutation(resumeSchedulerTask, networkMode);
 }
 
-export function useCancelTask() {
-  return useSchedulerMutation(cancelSchedulerTask);
+export function useCancelTask(networkMode?: 'always') {
+  return useSchedulerMutation(cancelSchedulerTask, networkMode);
 }
 
 export function useEditTask() {

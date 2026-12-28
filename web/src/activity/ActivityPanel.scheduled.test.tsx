@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import i18n from '../i18n/i18n';
@@ -46,6 +46,41 @@ describe('the activity panel’s upcoming rows', () => {
       await screen.findByRole('dialog', { name: 'Innaffiare il basilico' }),
     ).toBeInTheDocument();
     expect(await screen.findByRole('switch', { name: 'Attiva' })).toBeChecked();
+  });
+
+  it('take the focus back into the panel when the row is gone', async () => {
+    const server = serveScheduler();
+    const scheduler = vi.mocked(fetch).getMockImplementation();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) => {
+        if (url.startsWith('/api/governance/scheduler')) return scheduler?.(url, init);
+        const body = url.startsWith('/api/activity') ? snapshot({ upcoming: server.tasks }) : [];
+        return Promise.resolve(new Response(JSON.stringify(body)));
+      }),
+    );
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <ScheduledTaskSheetProvider>
+            <ActivityPanel onClose={vi.fn()} onOpenBoard={vi.fn()} />
+          </ScheduledTaskSheetProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const row = await screen.findByRole('button', { name: 'Innaffiare il basilico' });
+    row.focus();
+    fireEvent.click(row);
+    fireEvent.click(await screen.findByRole('button', { name: 'Elimina' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Elimina' }));
+    await screen.findByText('Eliminata');
+    await waitFor(() => {
+      expect(row).not.toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Chiudi' }));
+    await waitFor(() => {
+      expect(document.activeElement?.closest('[data-approvals-panel]')).not.toBeNull();
+    });
   });
 
   it('open nothing for the installation’s own work', async () => {

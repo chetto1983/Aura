@@ -38,8 +38,8 @@ export function ScheduledTaskSheet({
     refetchOnWindowFocus: 'always',
   });
   const row = list.data?.find((candidate) => candidate.ID === task.taskId) ?? task.row;
-  const name =
-    (row === undefined ? task.name : askedName(row)) || kindLabel(row?.Kind ?? task.kind, t);
+  const asked = row === undefined ? task.name : askedName(row);
+  const name = asked || kindLabel(row?.Kind ?? task.kind, t);
   // A list kept from before may not hold a task made since.
   const gone = row === undefined && list.isFetchedAfterMount && !list.isError;
 
@@ -66,6 +66,7 @@ export function ScheduledTaskSheet({
           task={task}
           row={row}
           name={name}
+          named={asked !== ''}
           readAt={list.dataUpdatedAt}
           {...(row === undefined ? {} : { schedule: readSchedule(row) })}
         />

@@ -17,7 +17,7 @@ export function ScheduledTaskCard({ task }: { readonly task: DisplayScheduledTas
   return (
     <article
       aria-labelledby={nameId}
-      className="flex w-full min-w-0 flex-col gap-3 rounded-[var(--radius-md)] border border-border bg-surface-2 p-4"
+      className="flex w-full min-w-0 flex-col gap-3 md:max-w-[19rem] rounded-[var(--radius-md)] border border-border bg-surface-2 p-4"
     >
       <div className="flex min-w-0 items-start gap-3">
         <CalendarClock aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-text-muted" />
@@ -39,7 +39,7 @@ export function ScheduledTaskCard({ task }: { readonly task: DisplayScheduledTas
         onClick={() => {
           open(task);
         }}
-        className="h-auto min-h-[44px] w-full whitespace-normal"
+        className="h-auto min-h-[44px] w-full whitespace-normal px-2 border-transparent bg-surface-3 hover:border-transparent hover:brightness-95"
       >
         {t('activity.task.view')}
       </Button>

@@ -59,10 +59,23 @@ func TestAScheduleThatMadeATaskHasItsCard(t *testing.T) {
 			want:   ScheduledTask{TaskID: cardTaskID, Kind: "agent_job", Name: "calcola 17 per 23"},
 		},
 		{
+			// The operator corrected it on its card: the call's words are not what will be sent.
 			name:   "a message, after its yes, edited",
 			args:   `{"action":"schedule","schedule_kind":"at","at":"2030-01-01T09:30:00Z","kind":"message","payload":{"channel":"whatsapp","recipient":"39333","text":"arrivo"}}`,
 			result: editsNote + messageApproved(),
-			want:   ScheduledTask{TaskID: cardTaskID, Kind: "message", Name: "arrivo", At: "2030-01-01T09:30:00Z"},
+			want:   ScheduledTask{TaskID: cardTaskID, Kind: "message", At: "2030-01-01T09:30:00Z"},
+		},
+		{
+			name:   "a message edited keeps the title it was given",
+			args:   `{"action":"schedule","kind":"message","payload":{"title":"A Marco","text":"arrivo"}}`,
+			result: editsNote + messageApproved(),
+			want:   ScheduledTask{TaskID: cardTaskID, Kind: "message", Name: "A Marco"},
+		},
+		{
+			name:   "a message approved as it was",
+			args:   `{"action":"schedule","kind":"message","payload":{"text":"arrivo"}}`,
+			result: messageApproved(),
+			want:   ScheduledTask{TaskID: cardTaskID, Kind: "message", Name: "arrivo"},
 		},
 	}
 	for _, tc := range cases {

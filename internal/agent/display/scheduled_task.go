@@ -20,6 +20,10 @@ type ScheduledTask struct {
 
 const maxTaskNameRunes = 200
 
+// editedMessage opens the answer of a message the operator corrected on its card
+// (messagedrafts.Draft.OperatorEdits): the words the call asked for are not the ones it will send.
+const editedMessage = "The operator edited your message before approving it."
+
 const taskIDPattern = `([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})`
 
 // The two answers that say a task exists: the task tool's (tools.scheduledResult, behind the note
@@ -57,6 +61,9 @@ func normalizeScheduledTask(in PreviewInput) (Payload, bool) {
 		return Payload{}, false
 	}
 	words := cmp.Or(strings.TrimSpace(args.Payload.Title), strings.TrimSpace(args.Payload.Text), args.Payload.Goal)
+	if card.Kind == "message" && strings.HasPrefix(in.ResultPreview, editedMessage) {
+		words = args.Payload.Title
+	}
 	name := []rune(strings.Join(strings.Fields(words), " "))
 	card.Name = string(name[:min(len(name), maxTaskNameRunes)])
 	if args.ScheduleKind == "at" {

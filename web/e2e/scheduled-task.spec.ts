@@ -122,14 +122,14 @@ test('the card opens the task, which is paused, run and deleted', async ({ page,
   await expect(sheet(page).getByRole('switch', { name: 'On' })).not.toBeChecked();
 
   await sheet(page).getByRole('button', { name: 'Delete' }).click();
-  const ask = page.getByRole('dialog', { name: 'Cancel scheduled task?' });
-  await expect(ask.getByRole('button', { name: 'Keep it' })).toBeFocused();
+  const ask = page.getByRole('dialog', { name: `Delete “${NAME}”?` });
+  await expect(ask.getByRole('button', { name: 'Keep' })).toBeFocused();
   await twoFrames(page);
   await page.keyboard.press('Escape');
   await expect(ask).toHaveCount(0);
   await expect(sheet(page)).toBeVisible();
   await sheet(page).getByRole('button', { name: 'Delete' }).click();
-  await ask.getByRole('button', { name: 'Cancel task' }).click();
+  await ask.getByRole('button', { name: 'Delete' }).click();
   await expect(sheet(page)).toContainText('Deleted');
   await expect(sheet(page).getByRole('switch')).toHaveCount(0);
   expect(sent).toEqual(['POST run', 'POST pause', 'DELETE']);
@@ -137,6 +137,36 @@ test('the card opens the task, which is paused, run and deleted', async ({ page,
   await page.keyboard.press('Escape');
   await expect(sheet(page)).toHaveCount(0);
   await expect(opener(page)).toBeFocused();
+});
+
+test('the card is small on a computer, keeps the column on a phone, and its button is filled', async ({
+  page,
+  isMobile,
+}) => {
+  await open(page);
+  const card = page.getByRole('article', { name: NAME });
+  const column = await boxOf(card.locator('xpath=..'));
+  const box = await boxOf(card);
+  expect(box.x).toBeCloseTo(column.x, 0);
+  if (isMobile) expect(box.width).toBeCloseTo(column.width, 0);
+  else {
+    const rem = await page.evaluate(() =>
+      parseFloat(getComputedStyle(document.documentElement).fontSize),
+    );
+    expect(box.width).toBeLessThanOrEqual(20 * rem);
+    expect(box.width).toBeGreaterThan(16 * rem);
+    // Its button's words on one line.
+    expect((await boxOf(opener(page))).height).toBeLessThan(50);
+  }
+  const paint = (locator: typeof card) =>
+    locator.evaluate((node) => {
+      const style = getComputedStyle(node);
+      return [style.backgroundColor, style.borderTopColor];
+    });
+  const [fill, edge] = await paint(opener(page));
+  const [ground] = await paint(card);
+  expect(fill).not.toBe(ground);
+  expect(edge).toBe('rgba(0, 0, 0, 0)');
 });
 
 test('by keyboard alone, the sheet keeps the focus and gives it back', async ({ page }) => {
@@ -163,10 +193,10 @@ test('a panel row opens the task, and closing it leaves the panel', async ({ pag
   await expect(sheet(page).getByRole('switch')).toBeVisible();
 
   await sheet(page).getByRole('button', { name: 'Delete' }).click();
-  await expect(page.getByRole('button', { name: 'Keep it' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Keep' })).toBeFocused();
   await twoFrames(page);
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: 'Keep it' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Keep' })).toHaveCount(0);
   await expect(sheet(page)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(sheet(page)).toHaveCount(0);

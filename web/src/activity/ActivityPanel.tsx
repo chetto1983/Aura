@@ -198,7 +198,11 @@ export function ActivityPanel({
     );
   }
   return (
-    <div {...{ [APPROVALS_PANEL_ATTRIBUTE]: '' }} className="flex h-full min-h-0 flex-col">
+    <div
+      {...{ [APPROVALS_PANEL_ATTRIBUTE]: '' }}
+      tabIndex={-1}
+      className="flex h-full min-h-0 flex-col outline-none"
+    >
       <PanelHead onClose={onClose} />
       <Tabs
         value={tab}

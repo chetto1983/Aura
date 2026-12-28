@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { APPROVALS_PANEL_ATTRIBUTE } from '../chat/useApprovalFocus';
 import { ScheduledTaskSheet } from './ScheduledTaskSheet';
 import {
   ScheduledTaskSheetContext,
@@ -11,8 +12,11 @@ import {
 export function ScheduledTaskSheetProvider({ children }: { readonly children: ReactNode }) {
   const [task, setTask] = useState<OpenedTask | null>(null);
   const opener = useRef<HTMLElement | null>(null);
+  /** The activity panel, when one of its rows opened the sheet. */
+  const panel = useRef<HTMLElement | null>(null);
   const open = useCallback((next: OpenedTask) => {
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    panel.current = opener.current?.closest(`[${APPROVALS_PANEL_ATTRIBUTE}]`) ?? null;
     setTask(next);
   }, []);
   const close = () => {
@@ -24,7 +28,8 @@ export function ScheduledTaskSheetProvider({ children }: { readonly children: Re
       const target = from?.isConnected
         ? from
         : document.querySelector<HTMLElement>(`[${TASK_OPENER_ATTRIBUTE}="${CSS.escape(id)}"]`);
-      target?.focus();
+      // A deleted or paused task leaves the panel's list, and its row with it.
+      (target ?? panel.current)?.focus();
     });
   };
   return (
