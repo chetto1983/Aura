@@ -10,7 +10,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"id\":\"01mawjs5p1tk7hxmxb6em55jy2\",\"type\":\"companies\",\"attributes\":{\"name\":\"Società Àgorà & Figli\",\"account_owner_id\":\"01mawjry8v5xfzqepa3dr6q2js\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-27T19:37:32.000000Z\",\"updated_at\":\"2026-12-27T20:01:02.000000Z\",\"custom_fields\":{\"domains\":[{\"id\":\"agora.example\",\"label\":\"agora.example\"}],\"linkedin\":[{\"id\":\"https://linkedin.example/company/Agora\",\"label\":\"https://linkedin.example/company/Agora\"}],\"indirizzo\":\"Via Prova 1\\n20100 Milano\",\"fornitore\":false,\"colore\":\"#0A80EA\",\"email_amministrazione\":[{\"id\":\"Conti@Agora.example\",\"label\":\"Conti@Agora.example\"}],\"centralino\":[{\"id\":\"+3902123456\",\"label\":\"+3902123456\"}],\"sito\":[{\"id\":\"agora.example/Prodotti\",\"label\":\"agora.example/Prodotti\"}],\"pagamento\":{\"id\":\"01mawjs23y4m63p58kvrrmzgc6\",\"label\":\"Bonifico\"},\"dimensione\":{\"id\":\"01mawjs2cwf3n8b8t3sdkxr2e3\",\"label\":\"Media\"},\"certificazioni\":[{\"id\":\"01mawjs2vdbt9nrm5ntf3by7xq\",\"label\":\"ISO 9001\"},{\"id\":\"01mawjs2vw52fyb9wvp02a5hdf\",\"label\":\"ISO 14001\"}],\"icp\":true,\"fatturato\":1234567.89,\"settore\":\"Quadri elettrici\",\"dipendenti\":43,\"profilo\":\"<p>Nuovo <em>testo</em></p>\",\"cliente_dal\":\"2025-11-23T00:00:00.000000Z\",\"ultima_visita\":\"2026-12-25T08:15:00.000000Z\",\"etichette\":[{\"id\":\"Cliente\",\"label\":\"Cliente\"},{\"id\":\"vip\",\"label\":\"vip\"},{\"id\":\"2026\",\"label\":\"2026\"}],\"zona\":{\"id\":\"01mawjs1vr24bkmz2pe4gnms79\",\"label\":\"Centro\"},\"interessi\":[{\"id\":\"01mawjs2m5gcp6q710rmp7kbjc\",\"label\":\"Luci\"}],\"contratto_firmato\":true}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawjs5p1tk7hxmxb6em55jy2\"}],\"page\":1,\"per_page\":1,\"total\":12,\"has_more\":true,\"next_page\":2}",
+    "text": "{\"items\":[{\"id\":\"01maxk2xqyhpxezww6s8k7jq69\",\"type\":\"companies\",\"attributes\":{\"name\":\"Società Àgorà & Figli\",\"account_owner_id\":\"01maxk2phb5kpd638aqn36wmwz\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-28T05:02:05.000000Z\",\"updated_at\":\"2026-12-28T05:25:35.000000Z\",\"custom_fields\":{\"icp\":true,\"domains\":[{\"id\":\"agora.example\",\"label\":\"agora.example\"}],\"linkedin\":[{\"id\":\"https://linkedin.example/company/Agora\",\"label\":\"https://linkedin.example/company/Agora\"}],\"settore\":\"Quadri elettrici\",\"indirizzo\":\"Via Prova 1\\n20100 Milano\",\"profilo\":\"<p>Nuovo <em>testo</em></p>\",\"dipendenti\":43,\"fatturato\":1234567.89,\"cliente_dal\":\"2025-11-24T00:00:00.000000Z\",\"ultima_visita\":\"2026-12-26T08:15:00.000000Z\",\"fornitore\":false,\"contratto_firmato\":true,\"colore\":\"#0A80EA\",\"email_amministrazione\":[{\"id\":\"Conti@Agora.example\",\"label\":\"Conti@Agora.example\"}],\"centralino\":[{\"id\":\"+3902123456\",\"label\":\"+3902123456\"}],\"sito\":[{\"id\":\"agora.example/Prodotti\",\"label\":\"agora.example/Prodotti\"}],\"etichette\":[{\"id\":\"Cliente\",\"label\":\"Cliente\"},{\"id\":\"vip\",\"label\":\"vip\"},{\"id\":\"2026\",\"label\":\"2026\"}],\"zona\":{\"id\":\"01maxk2t9a3rcckaavqxr8sjty\",\"label\":\"Centro\"},\"pagamento\":{\"id\":\"01maxk2te5ygpgsj526fwwmk9g\",\"label\":\"Bonifico\"},\"dimensione\":{\"id\":\"01maxk2tmfxgy7cxztnnrwj4ed\",\"label\":\"Media\"},\"interessi\":[{\"id\":\"01maxk2tv777b6y4scj88y615v\",\"label\":\"Luci\"}],\"certificazioni\":[{\"id\":\"01maxk2v00zj1cb89pw5awwfv3\",\"label\":\"ISO 9001\"},{\"id\":\"01maxk2v0gy1b8zec6a123e5s1\",\"label\":\"ISO 14001\"}]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maxk2xqyhpxezww6s8k7jq69\"}],\"page\":1,\"per_page\":1,\"total\":12,\"has_more\":true,\"next_page\":2}",
     "type": "text"
    }
   ],
@@ -19,8 +19,8 @@
    "items": [
     {
      "attributes": {
-      "account_owner_id": "01mawjry8v5xfzqepa3dr6q2js",
-      "created_at": "2026-12-27T19:37:32.000000Z",
+      "account_owner_id": "01maxk2phb5kpd638aqn36wmwz",
+      "created_at": "2026-12-28T05:02:05.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "centralino": [
@@ -31,19 +31,19 @@
        ],
        "certificazioni": [
         {
-         "id": "01mawjs2vdbt9nrm5ntf3by7xq",
+         "id": "01maxk2v00zj1cb89pw5awwfv3",
          "label": "ISO 9001"
         },
         {
-         "id": "01mawjs2vw52fyb9wvp02a5hdf",
+         "id": "01maxk2v0gy1b8zec6a123e5s1",
          "label": "ISO 14001"
         }
        ],
-       "cliente_dal": "2025-11-23T00:00:00.000000Z",
+       "cliente_dal": "2025-11-24T00:00:00.000000Z",
        "colore": "#0A80EA",
        "contratto_firmato": true,
        "dimensione": {
-        "id": "01mawjs2cwf3n8b8t3sdkxr2e3",
+        "id": "01maxk2tmfxgy7cxztnnrwj4ed",
         "label": "Media"
        },
        "dipendenti": 43,
@@ -79,7 +79,7 @@
        "indirizzo": "Via Prova 1\n20100 Milano",
        "interessi": [
         {
-         "id": "01mawjs2m5gcp6q710rmp7kbjc",
+         "id": "01maxk2tv777b6y4scj88y615v",
          "label": "Luci"
         }
        ],
@@ -90,7 +90,7 @@
         }
        ],
        "pagamento": {
-        "id": "01mawjs23y4m63p58kvrrmzgc6",
+        "id": "01maxk2te5ygpgsj526fwwmk9g",
         "label": "Bonifico"
        },
        "profilo": "<p>Nuovo <em>testo</em></p>",
@@ -101,18 +101,18 @@
          "label": "agora.example/Prodotti"
         }
        ],
-       "ultima_visita": "2026-12-25T08:15:00.000000Z",
+       "ultima_visita": "2026-12-26T08:15:00.000000Z",
        "zona": {
-        "id": "01mawjs1vr24bkmz2pe4gnms79",
+        "id": "01maxk2t9a3rcckaavqxr8sjty",
         "label": "Centro"
        }
       },
       "name": "Società Àgorà & Figli",
-      "updated_at": "2026-12-27T20:01:02.000000Z"
+      "updated_at": "2026-12-28T05:25:35.000000Z"
      },
-     "id": "01mawjs5p1tk7hxmxb6em55jy2",
+     "id": "01maxk2xqyhpxezww6s8k7jq69",
      "type": "companies",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01mawjs5p1tk7hxmxb6em55jy2"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01maxk2xqyhpxezww6s8k7jq69"
     }
    ],
    "next_page": 2,

@@ -16,7 +16,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"id\":\"01mawjsz68mbvd19wveze0sb0n\",\"type\":\"notes\",\"attributes\":{\"title\":\"Riunione con Àgorà\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-27T19:37:32.000000Z\",\"updated_at\":\"2026-12-27T19:37:32.000000Z\",\"custom_fields\":{\"body\":\"<h2>Riunione</h2><p>Parlato con <strong>Ada</strong> di <code>100%_ok\\\\</code></p><ul><li>uno</li><li>due</li></ul><p>Città: Forlì</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawjsz68mbvd19wveze0sb0n\"},{\"id\":\"01mawjt1f872m8a8mxyc8ebk1p\",\"type\":\"notes\",\"attributes\":{\"title\":\"Telefonata 00\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-25T23:36:21.000000Z\",\"updated_at\":\"2026-12-26T22:00:26.000000Z\",\"custom_fields\":{\"body\":\"<p>Richiamare fra 1 giorni</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawjt1f872m8a8mxyc8ebk1p\"},{\"id\":\"01mawjszs2fqmntv1vj617878c\",\"type\":\"notes\",\"attributes\":{\"title\":\"Nota senza testo\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-02T03:20:58.000000Z\",\"updated_at\":\"2026-12-02T03:20:58.000000Z\",\"custom_fields\":{}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawjszs2fqmntv1vj617878c\"}],\"page\":1,\"per_page\":3,\"total\":6,\"has_more\":true,\"next_page\":2}",
+    "text": "{\"items\":[{\"id\":\"01maxk3n8rn2zcbda3412d157z\",\"type\":\"notes\",\"attributes\":{\"title\":\"Riunione con Àgorà\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-28T05:02:05.000000Z\",\"updated_at\":\"2026-12-28T05:02:05.000000Z\",\"custom_fields\":{\"body\":\"<h2>Riunione</h2><p>Parlato con <strong>Ada</strong> di <code>100%_ok\\\\</code></p><ul><li>uno</li><li>due</li></ul><p>Città: Forlì</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3n8rn2zcbda3412d157z\"},{\"id\":\"01maxk3qj515xrw9e366rc8keg\",\"type\":\"notes\",\"attributes\":{\"title\":\"Telefonata 00\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-26T09:00:54.000000Z\",\"updated_at\":\"2026-12-27T07:24:59.000000Z\",\"custom_fields\":{\"body\":\"<p>Richiamare fra 1 giorni</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3qj515xrw9e366rc8keg\"},{\"id\":\"01maxk3nsr8p8fs4svr5054p2v\",\"type\":\"notes\",\"attributes\":{\"title\":\"Nota senza testo\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-02T12:45:31.000000Z\",\"updated_at\":\"2026-12-02T12:45:31.000000Z\",\"custom_fields\":{}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3nsr8p8fs4svr5054p2v\"}],\"page\":1,\"per_page\":3,\"total\":6,\"has_more\":true,\"next_page\":2}",
     "type": "text"
    }
   ],
@@ -25,43 +25,43 @@
    "items": [
     {
      "attributes": {
-      "created_at": "2026-12-27T19:37:32.000000Z",
+      "created_at": "2026-12-28T05:02:05.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "body": "<h2>Riunione</h2><p>Parlato con <strong>Ada</strong> di <code>100%_ok\\</code></p><ul><li>uno</li><li>due</li></ul><p>Città: Forlì</p>"
       },
       "title": "Riunione con Àgorà",
-      "updated_at": "2026-12-27T19:37:32.000000Z"
+      "updated_at": "2026-12-28T05:02:05.000000Z"
      },
-     "id": "01mawjsz68mbvd19wveze0sb0n",
+     "id": "01maxk3n8rn2zcbda3412d157z",
      "type": "notes",
-     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawjsz68mbvd19wveze0sb0n"
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3n8rn2zcbda3412d157z"
     },
     {
      "attributes": {
-      "created_at": "2026-12-25T23:36:21.000000Z",
+      "created_at": "2026-12-26T09:00:54.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "body": "<p>Richiamare fra 1 giorni</p>"
       },
       "title": "Telefonata 00",
-      "updated_at": "2026-12-26T22:00:26.000000Z"
+      "updated_at": "2026-12-27T07:24:59.000000Z"
      },
-     "id": "01mawjt1f872m8a8mxyc8ebk1p",
+     "id": "01maxk3qj515xrw9e366rc8keg",
      "type": "notes",
-     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawjt1f872m8a8mxyc8ebk1p"
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3qj515xrw9e366rc8keg"
     },
     {
      "attributes": {
-      "created_at": "2026-12-02T03:20:58.000000Z",
+      "created_at": "2026-12-02T12:45:31.000000Z",
       "creation_source": "mcp",
       "custom_fields": {},
       "title": "Nota senza testo",
-      "updated_at": "2026-12-02T03:20:58.000000Z"
+      "updated_at": "2026-12-02T12:45:31.000000Z"
      },
-     "id": "01mawjszs2fqmntv1vj617878c",
+     "id": "01maxk3nsr8p8fs4svr5054p2v",
      "type": "notes",
-     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawjszs2fqmntv1vj617878c"
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3nsr8p8fs4svr5054p2v"
     }
    ],
    "next_page": 2,

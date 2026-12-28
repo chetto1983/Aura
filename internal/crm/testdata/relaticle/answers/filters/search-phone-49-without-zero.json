@@ -9,7 +9,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"results\":[{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawjsbqpjd1xswhfde5jp7zp\",\"title\":\"Rita Campione\",\"snippet\":\"Rita Campione\",\"subtitle\":\"Acme Nord\"}],\"count\":1,\"truncated\":{\"company\":false,\"person\":false,\"opportunity\":false,\"task\":false,\"note\":false}}",
+    "text": "{\"results\":[{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01maxk33hf1g1nnea0hzktvp11\",\"title\":\"Rita Campione\",\"snippet\":\"Rita Campione\",\"subtitle\":\"Acme Nord\"}],\"count\":1,\"truncated\":{\"company\":false,\"person\":false,\"opportunity\":false,\"task\":false,\"note\":false}}",
     "type": "text"
    }
   ],
@@ -21,7 +21,7 @@
      "subtitle": "Acme Nord",
      "title": "Rita Campione",
      "type": "person",
-     "url": "http://127.0.0.1:8089/app/aura/people/01mawjsbqpjd1xswhfde5jp7zp"
+     "url": "http://127.0.0.1:8089/app/aura/people/01maxk33hf1g1nnea0hzktvp11"
     }
    ],
    "truncated": {

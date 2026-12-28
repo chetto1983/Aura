@@ -9,7 +9,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"results\":[{\"type\":\"company\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawjs6taedc680x95pevsrhg\",\"title\":\"🚀 Razzo & Co 😀\",\"snippet\":\"🚀 Razzo & Co 😀\",\"subtitle\":\"\"},{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawjsdd4pvqemevbngv2bam1\",\"title\":\"Clara 😀 Prova\",\"snippet\":\"Clara 😀 Prova\",\"subtitle\":\"🚀 Razzo & Co 😀\"},{\"type\":\"task\",\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawjsy74ex3hcd5zz85h9h7c\",\"title\":\"Sconto 100%_ok\\\\ 😀\",\"snippet\":\"Sconto 100%_ok\\\\ 😀\",\"subtitle\":\"\"},{\"type\":\"note\",\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawjt0qr736x3jx24dkgpcwx\",\"title\":\"Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Fine del nome 1\",\"snippet\":\"Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lungh\",\"subtitle\":\"\"}],\"count\":4,\"truncated\":{\"company\":false,\"person\":false,\"opportunity\":false,\"task\":false,\"note\":false}}",
+    "text": "{\"results\":[{\"type\":\"company\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maxk2yrnfew141p9y36x3xzj\",\"title\":\"🚀 Razzo & Co 😀\",\"snippet\":\"🚀 Razzo & Co 😀\",\"subtitle\":\"\"},{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01maxk35t1y8229bsb50c9r2r5\",\"title\":\"Clara 😀 Prova\",\"snippet\":\"Clara 😀 Prova\",\"subtitle\":\"🚀 Razzo & Co 😀\"},{\"type\":\"task\",\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01maxk3mmptr2jqwrp43k1vpdw\",\"title\":\"Sconto 100%_ok\\\\ 😀\",\"snippet\":\"Sconto 100%_ok\\\\ 😀\",\"subtitle\":\"\"},{\"type\":\"note\",\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3pyz2jkgm6yn2qkgp1sv\",\"title\":\"Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Fine del nome 1\",\"snippet\":\"Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lungh\",\"subtitle\":\"\"}],\"count\":4,\"truncated\":{\"company\":false,\"person\":false,\"opportunity\":false,\"task\":false,\"note\":false}}",
     "type": "text"
    }
   ],
@@ -21,28 +21,28 @@
      "subtitle": "",
      "title": "🚀 Razzo & Co 😀",
      "type": "company",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01mawjs6taedc680x95pevsrhg"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01maxk2yrnfew141p9y36x3xzj"
     },
     {
      "snippet": "Clara 😀 Prova",
      "subtitle": "🚀 Razzo & Co 😀",
      "title": "Clara 😀 Prova",
      "type": "person",
-     "url": "http://127.0.0.1:8089/app/aura/people/01mawjsdd4pvqemevbngv2bam1"
+     "url": "http://127.0.0.1:8089/app/aura/people/01maxk35t1y8229bsb50c9r2r5"
     },
     {
      "snippet": "Sconto 100%_ok\\ 😀",
      "subtitle": "",
      "title": "Sconto 100%_ok\\ 😀",
      "type": "task",
-     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawjsy74ex3hcd5zz85h9h7c"
+     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01maxk3mmptr2jqwrp43k1vpdw"
     },
     {
      "snippet": "Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lungh",
      "subtitle": "",
      "title": "Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Fine del nome 1",
      "type": "note",
-     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawjt0qr736x3jx24dkgpcwx"
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3pyz2jkgm6yn2qkgp1sv"
     }
    ],
    "truncated": {

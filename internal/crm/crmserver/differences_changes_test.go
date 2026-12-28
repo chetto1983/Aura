@@ -2,11 +2,46 @@
 
 package crmserver_test
 
+import (
+	"os"
+	"path/filepath"
+)
+
+// recordedUntouched is when the company of update-with-the-same-values was last saved before the
+// scenario, as the recording at hand says: the answer to its first step, which changes nothing.
+func recordedUntouched() string {
+	raw, err := os.ReadFile(filepath.Join("..", "testdata", "relaticle", "scenarios", "update-with-the-same-values.json"))
+	if err != nil {
+		panic(err)
+	}
+	var played struct {
+		Steps []struct {
+			Answer struct {
+				StructuredContent struct {
+					Data struct {
+						Attributes struct {
+							Updated string `json:"updated_at"`
+						} `json:"attributes"`
+					} `json:"data"`
+				} `json:"structuredContent"`
+			} `json:"answer"`
+		} `json:"steps"`
+	}
+	if err := decode(raw, &played); err != nil || len(played.Steps) == 0 {
+		panic("update-with-the-same-values is not a scenario")
+	}
+	updated := played.Steps[0].Answer.StructuredContent.Data.Attributes.Updated
+	if len(updated) < len("2006-01-02T15:04:05") {
+		panic("update-with-the-same-values does not say when the company was saved: " + updated)
+	}
+	return updated[:len("2006-01-02T15:04:05")]
+}
+
 // Of the changes. Where one step leaves a record otherwise than Relaticle left it, the steps after it
 // differ by that alone.
 func init() {
 	const theirName, ourName = " Società Àgorà & Figli ", "Società Àgorà & Figli"
-	const untouched = "2026-12-27T20:01:02"
+	untouched := recordedUntouched()
 	accepted = append(accepted,
 		difference{reason: "R13: the words of a refusal are ours", settle: ourRefusal,
 			files: []string{"scenarios/update-*", "scenarios/link-*", "scenarios/delete-*"}},
@@ -35,8 +70,6 @@ func init() {
 			settle: switchesInItalian},
 		difference{reason: "W24: links removed at once are written by name", settle: removedLinksInAnyOrder,
 			files: []string{"scenarios/update-links-of-a-note#0[12]", "scenarios/update-links-of-a-task#01"}},
-		difference{reason: "the recorder's mark of a moment lost its offset: the history gives moments in the person's zone",
-			files: []string{"scenarios/update-then-its-history#05"}, settle: reworded("00:00:00+00:00>", "00:00:00+01:00>")},
 		difference{reason: "W8: a name trimmed is the name there is, and nothing changes", settle: nothingSaved,
 			files: []string{"scenarios/update-with-the-same-values#02"}},
 		difference{reason: "W8: the name was never changed", settle: reworded(theirName, ourName),

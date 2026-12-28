@@ -6,7 +6,7 @@
   "filter": {
    "companies": {
     "$in": [
-     "01mawjs5p1tk7hxmxb6em55jy2"
+     "01maxk2xqyhpxezww6s8k7jq69"
     ]
    }
   },
@@ -23,7 +23,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"id\":\"01mawjsz68mbvd19wveze0sb0n\",\"type\":\"notes\",\"attributes\":{\"title\":\"Riunione con Àgorà\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-27T19:37:32.000000Z\",\"updated_at\":\"2026-12-27T19:37:32.000000Z\",\"custom_fields\":{\"body\":\"<h2>Riunione</h2><p>Parlato con <strong>Ada</strong> di <code>100%_ok\\\\</code></p><ul><li>uno</li><li>due</li></ul><p>Città: Forlì</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawjsz68mbvd19wveze0sb0n\",\"creator\":{\"id\":\"01mawjrymx7f9191bheg98thh1\",\"name\":\"Carla Prova\",\"email\":\"carla@aura-misura.test\"}},{\"id\":\"01mawjt1f872m8a8mxyc8ebk1p\",\"type\":\"notes\",\"attributes\":{\"title\":\"Telefonata 00\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-25T23:36:21.000000Z\",\"updated_at\":\"2026-12-26T22:00:26.000000Z\",\"custom_fields\":{\"body\":\"<p>Richiamare fra 1 giorni</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawjt1f872m8a8mxyc8ebk1p\",\"creator\":{\"id\":\"01mawjrymx7f9191bheg98thh1\",\"name\":\"Carla Prova\",\"email\":\"carla@aura-misura.test\"}},{\"id\":\"01mawjszs2fqmntv1vj617878c\",\"type\":\"notes\",\"attributes\":{\"title\":\"Nota senza testo\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-02T03:20:58.000000Z\",\"updated_at\":\"2026-12-02T03:20:58.000000Z\",\"custom_fields\":{}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawjszs2fqmntv1vj617878c\",\"creator\":{\"id\":\"01mawjrzdwa0mnnmdppp4r13rv\",\"name\":\"Elena Prova\",\"email\":\"elena@aura-misura.test\"}},{\"id\":\"01mawjt3qqdxscw8hest8h6bnp\",\"type\":\"notes\",\"attributes\":{\"title\":\"Telefonata 09\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-24T19:16:14.000000Z\",\"updated_at\":\"2026-11-24T19:16:14.000000Z\",\"custom_fields\":{\"body\":\"<p>Richiamare fra 10 giorni</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawjt3qqdxscw8hest8h6bnp\",\"creator\":{\"id\":\"01mawjry8v5xfzqepa3dr6q2js\",\"name\":\"Bruno Prova\",\"email\":\"bruno@aura-misura.test\"}},{\"id\":\"01mawjt2z7cz421919r8fawgte\",\"type\":\"notes\",\"attributes\":{\"title\":\"Telefonata 06\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-21T03:13:52.000000Z\",\"updated_at\":\"2026-11-21T03:13:52.000000Z\",\"custom_fields\":{\"body\":\"<p>Richiamare fra 7 giorni</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawjt2z7cz421919r8fawgte\",\"creator\":{\"id\":\"01mawjrz0yz2b4wpwx6m4z9608\",\"name\":\"Dario D'Oltremare\",\"email\":\"dario@aura-misura.test\"}},{\"id\":\"01mawjt2678s9rff5wc2zchbya\",\"type\":\"notes\",\"attributes\":{\"title\":\"Telefonata 03\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-17T11:11:30.000000Z\",\"updated_at\":\"2026-11-17T11:11:30.000000Z\",\"custom_fields\":{\"body\":\"<p>Richiamare fra 4 giorni</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawjt2678s9rff5wc2zchbya\",\"creator\":{\"id\":\"01mawjrxkj1eeb3rd2xrhk3prs\",\"name\":\"Anna Prova\",\"email\":\"anna@aura-misura.test\"}}],\"page\":1,\"per_page\":25,\"total\":6,\"has_more\":false,\"next_page\":null}",
+    "text": "{\"items\":[{\"id\":\"01maxk3n8rn2zcbda3412d157z\",\"type\":\"notes\",\"attributes\":{\"title\":\"Riunione con Àgorà\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-28T05:02:05.000000Z\",\"updated_at\":\"2026-12-28T05:02:05.000000Z\",\"custom_fields\":{\"body\":\"<h2>Riunione</h2><p>Parlato con <strong>Ada</strong> di <code>100%_ok\\\\</code></p><ul><li>uno</li><li>due</li></ul><p>Città: Forlì</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3n8rn2zcbda3412d157z\",\"creator\":{\"id\":\"01maxk2q0e7vh937aqxqrvn630\",\"name\":\"Carla Prova\",\"email\":\"carla@aura-misura.test\"}},{\"id\":\"01maxk3qj515xrw9e366rc8keg\",\"type\":\"notes\",\"attributes\":{\"title\":\"Telefonata 00\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-26T09:00:54.000000Z\",\"updated_at\":\"2026-12-27T07:24:59.000000Z\",\"custom_fields\":{\"body\":\"<p>Richiamare fra 1 giorni</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3qj515xrw9e366rc8keg\",\"creator\":{\"id\":\"01maxk2q0e7vh937aqxqrvn630\",\"name\":\"Carla Prova\",\"email\":\"carla@aura-misura.test\"}},{\"id\":\"01maxk3nsr8p8fs4svr5054p2v\",\"type\":\"notes\",\"attributes\":{\"title\":\"Nota senza testo\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-02T12:45:31.000000Z\",\"updated_at\":\"2026-12-02T12:45:31.000000Z\",\"custom_fields\":{}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3nsr8p8fs4svr5054p2v\",\"creator\":{\"id\":\"01maxk2qrmmaz19f9xcpsr6v1x\",\"name\":\"Elena Prova\",\"email\":\"elena@aura-misura.test\"}},{\"id\":\"01maxk3skbvc9xhxw2gttpzbhs\",\"type\":\"notes\",\"attributes\":{\"title\":\"Telefonata 09\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-25T04:40:47.000000Z\",\"updated_at\":\"2026-11-25T04:40:47.000000Z\",\"custom_fields\":{\"body\":\"<p>Richiamare fra 10 giorni</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3skbvc9xhxw2gttpzbhs\",\"creator\":{\"id\":\"01maxk2phb5kpd638aqn36wmwz\",\"name\":\"Bruno Prova\",\"email\":\"bruno@aura-misura.test\"}},{\"id\":\"01maxk3rw8b8f4jsydcgyx23df\",\"type\":\"notes\",\"attributes\":{\"title\":\"Telefonata 06\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-21T12:38:25.000000Z\",\"updated_at\":\"2026-11-21T12:38:25.000000Z\",\"custom_fields\":{\"body\":\"<p>Richiamare fra 7 giorni</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3rw8b8f4jsydcgyx23df\",\"creator\":{\"id\":\"01maxk2qcprbd0ezqqzgw61xh5\",\"name\":\"Dario D'Oltremare\",\"email\":\"dario@aura-misura.test\"}},{\"id\":\"01maxk3r6v55x67hprttwn4tba\",\"type\":\"notes\",\"attributes\":{\"title\":\"Telefonata 03\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-17T20:36:03.000000Z\",\"updated_at\":\"2026-11-17T20:36:03.000000Z\",\"custom_fields\":{\"body\":\"<p>Richiamare fra 4 giorni</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3r6v55x67hprttwn4tba\",\"creator\":{\"id\":\"01maxk2ma5k4g5mw1kmyhdht9y\",\"name\":\"Anna Prova\",\"email\":\"anna@aura-misura.test\"}}],\"page\":1,\"per_page\":25,\"total\":6,\"has_more\":false,\"next_page\":null}",
     "type": "text"
    }
   ],
@@ -32,115 +32,115 @@
    "items": [
     {
      "attributes": {
-      "created_at": "2026-12-27T19:37:32.000000Z",
+      "created_at": "2026-12-28T05:02:05.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "body": "<h2>Riunione</h2><p>Parlato con <strong>Ada</strong> di <code>100%_ok\\</code></p><ul><li>uno</li><li>due</li></ul><p>Città: Forlì</p>"
       },
       "title": "Riunione con Àgorà",
-      "updated_at": "2026-12-27T19:37:32.000000Z"
+      "updated_at": "2026-12-28T05:02:05.000000Z"
      },
      "creator": {
       "email": "carla@aura-misura.test",
-      "id": "01mawjrymx7f9191bheg98thh1",
+      "id": "01maxk2q0e7vh937aqxqrvn630",
       "name": "Carla Prova"
      },
-     "id": "01mawjsz68mbvd19wveze0sb0n",
+     "id": "01maxk3n8rn2zcbda3412d157z",
      "type": "notes",
-     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawjsz68mbvd19wveze0sb0n"
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3n8rn2zcbda3412d157z"
     },
     {
      "attributes": {
-      "created_at": "2026-12-25T23:36:21.000000Z",
+      "created_at": "2026-12-26T09:00:54.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "body": "<p>Richiamare fra 1 giorni</p>"
       },
       "title": "Telefonata 00",
-      "updated_at": "2026-12-26T22:00:26.000000Z"
+      "updated_at": "2026-12-27T07:24:59.000000Z"
      },
      "creator": {
       "email": "carla@aura-misura.test",
-      "id": "01mawjrymx7f9191bheg98thh1",
+      "id": "01maxk2q0e7vh937aqxqrvn630",
       "name": "Carla Prova"
      },
-     "id": "01mawjt1f872m8a8mxyc8ebk1p",
+     "id": "01maxk3qj515xrw9e366rc8keg",
      "type": "notes",
-     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawjt1f872m8a8mxyc8ebk1p"
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3qj515xrw9e366rc8keg"
     },
     {
      "attributes": {
-      "created_at": "2026-12-02T03:20:58.000000Z",
+      "created_at": "2026-12-02T12:45:31.000000Z",
       "creation_source": "mcp",
       "custom_fields": {},
       "title": "Nota senza testo",
-      "updated_at": "2026-12-02T03:20:58.000000Z"
+      "updated_at": "2026-12-02T12:45:31.000000Z"
      },
      "creator": {
       "email": "elena@aura-misura.test",
-      "id": "01mawjrzdwa0mnnmdppp4r13rv",
+      "id": "01maxk2qrmmaz19f9xcpsr6v1x",
       "name": "Elena Prova"
      },
-     "id": "01mawjszs2fqmntv1vj617878c",
+     "id": "01maxk3nsr8p8fs4svr5054p2v",
      "type": "notes",
-     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawjszs2fqmntv1vj617878c"
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3nsr8p8fs4svr5054p2v"
     },
     {
      "attributes": {
-      "created_at": "2026-11-24T19:16:14.000000Z",
+      "created_at": "2026-11-25T04:40:47.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "body": "<p>Richiamare fra 10 giorni</p>"
       },
       "title": "Telefonata 09",
-      "updated_at": "2026-11-24T19:16:14.000000Z"
+      "updated_at": "2026-11-25T04:40:47.000000Z"
      },
      "creator": {
       "email": "bruno@aura-misura.test",
-      "id": "01mawjry8v5xfzqepa3dr6q2js",
+      "id": "01maxk2phb5kpd638aqn36wmwz",
       "name": "Bruno Prova"
      },
-     "id": "01mawjt3qqdxscw8hest8h6bnp",
+     "id": "01maxk3skbvc9xhxw2gttpzbhs",
      "type": "notes",
-     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawjt3qqdxscw8hest8h6bnp"
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3skbvc9xhxw2gttpzbhs"
     },
     {
      "attributes": {
-      "created_at": "2026-11-21T03:13:52.000000Z",
+      "created_at": "2026-11-21T12:38:25.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "body": "<p>Richiamare fra 7 giorni</p>"
       },
       "title": "Telefonata 06",
-      "updated_at": "2026-11-21T03:13:52.000000Z"
+      "updated_at": "2026-11-21T12:38:25.000000Z"
      },
      "creator": {
       "email": "dario@aura-misura.test",
-      "id": "01mawjrz0yz2b4wpwx6m4z9608",
+      "id": "01maxk2qcprbd0ezqqzgw61xh5",
       "name": "Dario D'Oltremare"
      },
-     "id": "01mawjt2z7cz421919r8fawgte",
+     "id": "01maxk3rw8b8f4jsydcgyx23df",
      "type": "notes",
-     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawjt2z7cz421919r8fawgte"
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3rw8b8f4jsydcgyx23df"
     },
     {
      "attributes": {
-      "created_at": "2026-11-17T11:11:30.000000Z",
+      "created_at": "2026-11-17T20:36:03.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "body": "<p>Richiamare fra 4 giorni</p>"
       },
       "title": "Telefonata 03",
-      "updated_at": "2026-11-17T11:11:30.000000Z"
+      "updated_at": "2026-11-17T20:36:03.000000Z"
      },
      "creator": {
       "email": "anna@aura-misura.test",
-      "id": "01mawjrxkj1eeb3rd2xrhk3prs",
+      "id": "01maxk2ma5k4g5mw1kmyhdht9y",
       "name": "Anna Prova"
      },
-     "id": "01mawjt2678s9rff5wc2zchbya",
+     "id": "01maxk3r6v55x67hprttwn4tba",
      "type": "notes",
-     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawjt2678s9rff5wc2zchbya"
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3r6v55x67hprttwn4tba"
     }
    ],
    "next_page": null,

@@ -17,7 +17,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"id\":\"01mawjs7swmg8s3tn1ct27x2tr\",\"type\":\"companies\",\"attributes\":{\"name\":\"rossi srl\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-15T16:16:32.000000Z\",\"updated_at\":\"2026-12-15T16:16:32.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":16,\"fatturato\":99.5,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[{\"id\":\"https://minuscola.example/a\",\"label\":\"https://minuscola.example/a\"}],\"etichette\":[{\"id\":\"blu chiaro\",\"label\":\"blu chiaro\"}],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawjs7swmg8s3tn1ct27x2tr\"},{\"id\":\"01mawjs8hv5z87349avvwrjj0p\",\"type\":\"companies\",\"attributes\":{\"name\":\"Acme Nord\",\"account_owner_id\":\"01mawjrymx7f9191bheg98thh1\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-13T07:20:32.000000Z\",\"updated_at\":\"2026-12-05T13:52:32.000000Z\",\"custom_fields\":{\"icp\":true,\"domains\":[{\"id\":\"acme-nord.example\",\"label\":\"acme-nord.example\"}],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":250,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[{\"id\":\"https://nord.example\",\"label\":\"https://nord.example\"}],\"etichette\":[{\"id\":\" blu chiaro \",\"label\":\" blu chiaro \"}],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[],\"linkedin\":[{\"id\":\"https://linkedin.example/nord\",\"label\":\"https://linkedin.example/nord\"}]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawjs8hv5z87349avvwrjj0p\"}],\"page\":1,\"per_page\":15,\"total\":2,\"has_more\":false,\"next_page\":null}",
+    "text": "{\"items\":[{\"id\":\"01maxk2zs9k0q1sv6mqve07k6y\",\"type\":\"companies\",\"attributes\":{\"name\":\"rossi srl\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-16T01:41:05.000000Z\",\"updated_at\":\"2026-12-16T01:41:05.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":16,\"fatturato\":99.5,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[{\"id\":\"https://minuscola.example/a\",\"label\":\"https://minuscola.example/a\"}],\"etichette\":[{\"id\":\"blu chiaro\",\"label\":\"blu chiaro\"}],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maxk2zs9k0q1sv6mqve07k6y\"},{\"id\":\"01maxk30hhv4vpxszz3ncx9j6r\",\"type\":\"companies\",\"attributes\":{\"name\":\"Acme Nord\",\"account_owner_id\":\"01maxk2q0e7vh937aqxqrvn630\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-13T16:45:05.000000Z\",\"updated_at\":\"2026-12-05T23:17:05.000000Z\",\"custom_fields\":{\"icp\":true,\"domains\":[{\"id\":\"acme-nord.example\",\"label\":\"acme-nord.example\"}],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":250,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[{\"id\":\"https://nord.example\",\"label\":\"https://nord.example\"}],\"etichette\":[{\"id\":\" blu chiaro \",\"label\":\" blu chiaro \"}],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[],\"linkedin\":[{\"id\":\"https://linkedin.example/nord\",\"label\":\"https://linkedin.example/nord\"}]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maxk30hhv4vpxszz3ncx9j6r\"}],\"page\":1,\"per_page\":15,\"total\":2,\"has_more\":false,\"next_page\":null}",
     "type": "text"
    }
   ],
@@ -27,7 +27,7 @@
     {
      "attributes": {
       "account_owner_id": null,
-      "created_at": "2026-12-15T16:16:32.000000Z",
+      "created_at": "2026-12-16T01:41:05.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "centralino": [],
@@ -64,16 +64,16 @@
        "zona": null
       },
       "name": "rossi srl",
-      "updated_at": "2026-12-15T16:16:32.000000Z"
+      "updated_at": "2026-12-16T01:41:05.000000Z"
      },
-     "id": "01mawjs7swmg8s3tn1ct27x2tr",
+     "id": "01maxk2zs9k0q1sv6mqve07k6y",
      "type": "companies",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01mawjs7swmg8s3tn1ct27x2tr"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01maxk2zs9k0q1sv6mqve07k6y"
     },
     {
      "attributes": {
-      "account_owner_id": "01mawjrymx7f9191bheg98thh1",
-      "created_at": "2026-11-13T07:20:32.000000Z",
+      "account_owner_id": "01maxk2q0e7vh937aqxqrvn630",
+      "created_at": "2026-11-13T16:45:05.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "centralino": [],
@@ -120,11 +120,11 @@
        "zona": null
       },
       "name": "Acme Nord",
-      "updated_at": "2026-12-05T13:52:32.000000Z"
+      "updated_at": "2026-12-05T23:17:05.000000Z"
      },
-     "id": "01mawjs8hv5z87349avvwrjj0p",
+     "id": "01maxk30hhv4vpxszz3ncx9j6r",
      "type": "companies",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01mawjs8hv5z87349avvwrjj0p"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01maxk30hhv4vpxszz3ncx9j6r"
     }
    ],
    "next_page": null,

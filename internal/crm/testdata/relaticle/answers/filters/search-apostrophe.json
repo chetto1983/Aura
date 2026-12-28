@@ -9,7 +9,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"results\":[{\"type\":\"company\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawjs664a1m65jspjvqdzfw2\",\"title\":\"D'Amico Impianti\",\"snippet\":\"D'Amico Impianti\",\"subtitle\":\"\"},{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawjsaa4p7d6vatqvvg8nemk\",\"title\":\"Carlo D'Amico\",\"snippet\":\"Carlo D'Amico\",\"subtitle\":\"Acme Nord\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawjsmttampp8t1qmvfhvtcw\",\"title\":\"Àncora & D'Amico 50%\",\"snippet\":\"Àncora & D'Amico 50%\",\"subtitle\":\"\"}],\"count\":3,\"truncated\":{\"company\":false,\"person\":false,\"opportunity\":false,\"task\":false,\"note\":false}}",
+    "text": "{\"results\":[{\"type\":\"company\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maxk2y635q52gnn2kvwqc94k\",\"title\":\"D'Amico Impianti\",\"snippet\":\"D'Amico Impianti\",\"subtitle\":\"\"},{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01maxk3243bxs1xw8xxdvmgaeb\",\"title\":\"Carlo D'Amico\",\"snippet\":\"Carlo D'Amico\",\"subtitle\":\"Acme Nord\"},{\"type\":\"opportunity\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01maxk3cxcsrqak6z6jmqnfh3s\",\"title\":\"Àncora & D'Amico 50%\",\"snippet\":\"Àncora & D'Amico 50%\",\"subtitle\":\"\"}],\"count\":3,\"truncated\":{\"company\":false,\"person\":false,\"opportunity\":false,\"task\":false,\"note\":false}}",
     "type": "text"
    }
   ],
@@ -21,21 +21,21 @@
      "subtitle": "",
      "title": "D'Amico Impianti",
      "type": "company",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01mawjs664a1m65jspjvqdzfw2"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01maxk2y635q52gnn2kvwqc94k"
     },
     {
      "snippet": "Carlo D'Amico",
      "subtitle": "Acme Nord",
      "title": "Carlo D'Amico",
      "type": "person",
-     "url": "http://127.0.0.1:8089/app/aura/people/01mawjsaa4p7d6vatqvvg8nemk"
+     "url": "http://127.0.0.1:8089/app/aura/people/01maxk3243bxs1xw8xxdvmgaeb"
     },
     {
      "snippet": "Àncora & D'Amico 50%",
      "subtitle": "",
      "title": "Àncora & D'Amico 50%",
      "type": "opportunity",
-     "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawjsmttampp8t1qmvfhvtcw"
+     "url": "http://127.0.0.1:8089/app/aura/opportunities/01maxk3cxcsrqak6z6jmqnfh3s"
     }
    ],
    "truncated": {

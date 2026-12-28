@@ -9,7 +9,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"results\":[{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawjsc17xx8fnwhketwd8n0r\",\"title\":\"Tea Prova\",\"snippet\":\"Tea Prova\",\"subtitle\":\"100%_ok\\\\\"}],\"count\":1,\"truncated\":{\"company\":false,\"person\":false,\"opportunity\":false,\"task\":false,\"note\":false}}",
+    "text": "{\"results\":[{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01maxk34032xt8f55462qnrbbh\",\"title\":\"Tea Prova\",\"snippet\":\"Tea Prova\",\"subtitle\":\"100%_ok\\\\\"}],\"count\":1,\"truncated\":{\"company\":false,\"person\":false,\"opportunity\":false,\"task\":false,\"note\":false}}",
     "type": "text"
    }
   ],
@@ -21,7 +21,7 @@
      "subtitle": "100%_ok\\",
      "title": "Tea Prova",
      "type": "person",
-     "url": "http://127.0.0.1:8089/app/aura/people/01mawjsc17xx8fnwhketwd8n0r"
+     "url": "http://127.0.0.1:8089/app/aura/people/01maxk34032xt8f55462qnrbbh"
     }
    ],
    "truncated": {

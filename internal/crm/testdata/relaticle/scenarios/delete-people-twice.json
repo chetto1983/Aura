@@ -3,22 +3,22 @@
  "prepare": [],
  "steps": [
   {"person": "bruno@aura-misura.test", "role": "member", "headers": {"X-Aura-Actor-Role":"parent","X-Aura-Actor-Run-Id":"turn-0a11ce00-0000-4000-8000-000000000001"}, "call": "delete-people-tool",
-   "arguments": {"id":"01mawjs9v05cr313e62n2rxcb8"},
+   "arguments": {"id":"01maxk31pn9yvz0r6pzqr10dev"},
    "is_error": false,
-   "answer": {"content":[{"text":{"deleted":true,"id":"01mawjs9v05cr313e62n2rxcb8","message":"Person 'Ada Esempio' has been deleted.","name":"Ada Esempio","type":"person"},"type":"text"}],"structuredContent":{"deleted":true,"id":"01mawjs9v05cr313e62n2rxcb8","message":"Person 'Ada Esempio' has been deleted.","name":"Ada Esempio","type":"person"}},
+   "answer": {"content":[{"text":{"deleted":true,"id":"01maxk31pn9yvz0r6pzqr10dev","message":"Person 'Ada Esempio' has been deleted.","name":"Ada Esempio","type":"person"},"type":"text"}],"structuredContent":{"deleted":true,"id":"01maxk31pn9yvz0r6pzqr10dev","message":"Person 'Ada Esempio' has been deleted.","name":"Ada Esempio","type":"person"}},
    "rows": [
-    {"table":"people","change":"changed","id":"01mawjs9v05cr313e62n2rxcb8","before":{"deleted_at":null,"updated_at":"2026-12-27T19:37:32"},"after":{"deleted_at":"<now 0000-00-00T00:00:00>","updated_at":"<now 0000-00-00T00:00:00>"}},
-    {"table":"activity_log","change":"created","id":"<activity_log 1>","after":{"attribute_changes":{"old":{"name":"Ada Esempio"}},"batch_uuid":"<uuid 1>","causer_id":"01mawjry8v5xfzqepa3dr6q2js","causer_type":"user","created_at":"<now 0000-00-00T00:00:00>","description":"deleted","event":"deleted","log_name":"crm","properties":{"aura":{"actor":"parent","run":"turn-0a11ce00-0000-4000-8000-000000000001"},"source":"mcp"},"subject_id":"01mawjs9v05cr313e62n2rxcb8","subject_type":"people","updated_at":"<now 0000-00-00T00:00:00>","workspace_id":"01mawjrn35wehzcsfyqg5g4ptd"}}
+    {"table":"people","change":"changed","id":"01maxk31pn9yvz0r6pzqr10dev","before":{"deleted_at":null,"updated_at":"2026-12-28T05:02:05"},"after":{"deleted_at":"<now 0000-00-00T00:00:00>","updated_at":"<now 0000-00-00T00:00:00>"}},
+    {"table":"activity_log","change":"created","id":"<activity_log 1>","after":{"attribute_changes":{"old":{"name":"Ada Esempio"}},"batch_uuid":"<uuid 1>","causer_id":"01maxk2phb5kpd638aqn36wmwz","causer_type":"user","created_at":"<now 0000-00-00T00:00:00>","description":"deleted","event":"deleted","log_name":"crm","properties":{"aura":{"actor":"parent","run":"turn-0a11ce00-0000-4000-8000-000000000001"},"source":"mcp"},"subject_id":"01maxk31pn9yvz0r6pzqr10dev","subject_type":"people","updated_at":"<now 0000-00-00T00:00:00>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
    ]},
   {"person": "bruno@aura-misura.test", "role": "member", "headers": {"X-Aura-Actor-Role":"parent","X-Aura-Actor-Run-Id":"turn-0a11ce00-0000-4000-8000-000000000001"}, "call": "delete-people-tool",
-   "arguments": {"id":"01mawjs9v05cr313e62n2rxcb8"},
+   "arguments": {"id":"01maxk31pn9yvz0r6pzqr10dev"},
    "is_error": true,
-   "answer": {"content":[{"text":"Person with ID [01mawjs9v05cr313e62n2rxcb8] not found.","type":"text"}]},
+   "answer": {"content":[{"text":"Person with ID [01maxk31pn9yvz0r6pzqr10dev] not found.","type":"text"}]},
    "rows": []},
   {"person": "bruno@aura-misura.test", "role": "member", "headers": {"X-Aura-Actor-Role":"parent","X-Aura-Actor-Run-Id":"turn-0a11ce00-0000-4000-8000-000000000001"}, "call": "get-people-tool",
-   "arguments": {"id":"01mawjs9v05cr313e62n2rxcb8"},
+   "arguments": {"id":"01maxk31pn9yvz0r6pzqr10dev"},
    "is_error": true,
-   "answer": {"content":[{"text":"Person with ID [01mawjs9v05cr313e62n2rxcb8] not found.","type":"text"}]},
+   "answer": {"content":[{"text":"Person with ID [01maxk31pn9yvz0r6pzqr10dev] not found.","type":"text"}]},
    "rows": []}
  ]
 }

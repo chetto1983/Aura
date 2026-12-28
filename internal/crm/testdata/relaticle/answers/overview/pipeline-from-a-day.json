@@ -3,14 +3,14 @@
  "role": "admin",
  "call": "aggregate-opportunities-tool",
  "arguments": {
-  "date_from": "2026-11-12",
+  "date_from": "2026-11-13",
   "group_by": "stage"
  },
  "is_error": false,
  "answer": {
   "content": [
    {
-    "text": "{\"group_by\":\"stage\",\"rows\":[{\"label\":\"Proposta di valore\",\"count\":3,\"total_amount\":2308.7},{\"label\":\"Chiusa vinta\",\"count\":2,\"total_amount\":4600.5},{\"label\":\"Identificazione dei decisori\",\"count\":1,\"total_amount\":640},{\"label\":\"Analisi della percezione\",\"count\":1,\"total_amount\":1000},{\"label\":\"Proposta/Preventivo\",\"count\":1,\"total_amount\":0},{\"label\":\"Chiusa persa\",\"count\":1,\"total_amount\":250},{\"label\":\"Unknown stage (01mawjs53qrj69581v9h6krack)\",\"count\":1,\"total_amount\":2600.25},{\"label\":\"Qualificazione\",\"count\":1,\"total_amount\":0.2},{\"label\":\"Unspecified\",\"count\":1,\"total_amount\":0},{\"label\":\"Analisi delle esigenze\",\"count\":1,\"total_amount\":72.4}],\"total_count\":13,\"total_amount\":11472.05,\"truncated\":false}",
+    "text": "{\"group_by\":\"stage\",\"rows\":[{\"label\":\"Proposta di valore\",\"count\":3,\"total_amount\":2308.7},{\"label\":\"Chiusa vinta\",\"count\":2,\"total_amount\":4600.5},{\"label\":\"Identificazione dei decisori\",\"count\":1,\"total_amount\":640},{\"label\":\"Analisi della percezione\",\"count\":1,\"total_amount\":1000},{\"label\":\"Proposta/Preventivo\",\"count\":1,\"total_amount\":0},{\"label\":\"Chiusa persa\",\"count\":1,\"total_amount\":250},{\"label\":\"Unknown stage (01maxk2x9xxnbw9khvwj4ps5zb)\",\"count\":1,\"total_amount\":2600.25},{\"label\":\"Qualificazione\",\"count\":1,\"total_amount\":0.2},{\"label\":\"Unspecified\",\"count\":1,\"total_amount\":0},{\"label\":\"Analisi delle esigenze\",\"count\":1,\"total_amount\":72.4}],\"total_count\":13,\"total_amount\":11472.05,\"truncated\":false}",
     "type": "text"
    }
   ],
@@ -49,7 +49,7 @@
     },
     {
      "count": 1,
-     "label": "Unknown stage (01mawjs53qrj69581v9h6krack)",
+     "label": "Unknown stage (01maxk2x9xxnbw9khvwj4ps5zb)",
      "total_amount": 2600.25
     },
     {

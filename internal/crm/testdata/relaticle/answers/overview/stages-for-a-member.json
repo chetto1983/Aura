@@ -13,70 +13,70 @@
      {
       "color": "#9b69ff",
       "description": null,
-      "id": "01mawjrncnp9n2bw4998jaf790",
+      "id": "01maxk2cemj3nw57crbfqnnsdy",
       "name": "Prospezione",
       "records": 2
      },
      {
       "color": "#266df0",
       "description": "Ha un bisogno e un budget",
-      "id": "01mawjrncnp9n2bw4998jaf791",
+      "id": "01maxk2cenjrh4jw366mbr2az1",
       "name": "Qualificazione",
       "records": 3
      },
      {
       "color": "#db4beb",
       "description": null,
-      "id": "01mawjrncnp9n2bw4998jaf792",
+      "id": "01maxk2cenjrh4jw366mbr2az2",
       "name": "Analisi delle esigenze",
       "records": 3
      },
      {
       "color": "#db4beb",
       "description": null,
-      "id": "01mawjrncnp9n2bw4998jaf794",
+      "id": "01maxk2cenjrh4jw366mbr2az4",
       "name": "Identificazione dei decisori",
       "records": 2
      },
      {
       "color": "#cfb701",
       "description": null,
-      "id": "01mawjrncnp9n2bw4998jaf793",
+      "id": "01maxk2cenjrh4jw366mbr2az3",
       "name": "Proposta di valore",
       "records": 4
      },
      {
       "color": "#f5a300",
       "description": null,
-      "id": "01mawjrncnp9n2bw4998jaf795",
+      "id": "01maxk2cenjrh4jw366mbr2az5",
       "name": "Analisi della percezione",
       "records": 2
      },
      {
       "color": "#fa4b94",
       "description": null,
-      "id": "01mawjrncnp9n2bw4998jaf796",
+      "id": "01maxk2cenjrh4jw366mbr2az6",
       "name": "Proposta/Preventivo",
       "records": 2
      },
      {
       "color": "#f87614",
       "description": null,
-      "id": "01mawjrncnp9n2bw4998jaf797",
+      "id": "01maxk2cenjrh4jw366mbr2az7",
       "name": "Negoziazione/Revisione",
       "records": 2
      },
      {
       "color": "#05d17e",
       "description": null,
-      "id": "01mawjrncp0en322d8tk7svz2a",
+      "id": "01maxk2cenjrh4jw366mbr2az8",
       "name": "Chiusa vinta",
       "records": 3
      },
      {
       "color": "#a2a4a7",
       "description": null,
-      "id": "01mawjrncp0en322d8tk7svz2b",
+      "id": "01maxk2cenjrh4jw366mbr2az9",
       "name": "Chiusa persa",
       "records": 2
      }

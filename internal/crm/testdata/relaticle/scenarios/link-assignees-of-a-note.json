@@ -3,7 +3,7 @@
  "prepare": [],
  "steps": [
   {"person": "carla@aura-misura.test", "role": "member", "headers": {"X-Aura-Actor-Role":"parent","X-Aura-Actor-Run-Id":"turn-0a11ce00-0000-4000-8000-000000000001"}, "call": "attach-note-to-entities-tool",
-   "arguments": {"assignee_ids":["01mawjrxkj1eeb3rd2xrhk3prs"],"id":"01mawjszy26njtv53txsm6r09y"},
+   "arguments": {"assignee_ids":["01maxk2ma5k4g5mw1kmyhdht9y"],"id":"01maxk3p05jtz2fsrf9xdfyyjv"},
    "is_error": true,
    "answer": {"content":[{"text":"At least one relationship array must be provided.","type":"text"}]},
    "rows": []}

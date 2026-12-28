@@ -24,7 +24,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"id\":\"01mawjs7530a0bwkzt6c8vc6rs\",\"type\":\"companies\",\"attributes\":{\"name\":\"Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Fine del nome 1\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-19T17:23:32.000000Z\",\"updated_at\":\"2026-12-19T17:23:32.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[{\"id\":\"via.example\",\"label\":\"via.example\"}],\"linkedin\":[],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":1200,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[{\"id\":\"https://lunga.example/a\",\"label\":\"https://lunga.example/a\"}],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawjs7530a0bwkzt6c8vc6rs\"},{\"id\":\"01mawjs7swmg8s3tn1ct27x2tr\",\"type\":\"companies\",\"attributes\":{\"name\":\"rossi srl\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-15T16:16:32.000000Z\",\"updated_at\":\"2026-12-15T16:16:32.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":16,\"fatturato\":99.5,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[{\"id\":\"https://minuscola.example/a\",\"label\":\"https://minuscola.example/a\"}],\"etichette\":[{\"id\":\"blu chiaro\",\"label\":\"blu chiaro\"}],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawjs7swmg8s3tn1ct27x2tr\"},{\"id\":\"01mawjs7g7sb80bm909hb5grp8\",\"type\":\"companies\",\"attributes\":{\"name\":\"Rossi Srl\",\"account_owner_id\":\"01mawjry8v5xfzqepa3dr6q2js\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-21T09:34:32.000000Z\",\"updated_at\":\"2026-11-21T09:34:32.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[{\"id\":\"rossi.example\",\"label\":\"rossi.example\"}],\"linkedin\":[],\"settore\":\"\",\"indirizzo\":null,\"profilo\":null,\"dipendenti\":15,\"fatturato\":null,\"cliente_dal\":\"2026-12-17T00:00:00.000000Z\",\"ultima_visita\":\"2026-12-18T10:00:00.000000Z\",\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[],\"pagamento\":{\"id\":\"\",\"label\":\"\"}}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawjs7g7sb80bm909hb5grp8\"}],\"page\":1,\"per_page\":15,\"total\":3,\"has_more\":false,\"next_page\":null}",
+    "text": "{\"items\":[{\"id\":\"01maxk2z6jz2r28wrq19nbh201\",\"type\":\"companies\",\"attributes\":{\"name\":\"Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Fine del nome 1\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-20T02:48:05.000000Z\",\"updated_at\":\"2026-12-20T02:48:05.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[{\"id\":\"via.example\",\"label\":\"via.example\"}],\"linkedin\":[],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":1200,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[{\"id\":\"https://lunga.example/a\",\"label\":\"https://lunga.example/a\"}],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maxk2z6jz2r28wrq19nbh201\"},{\"id\":\"01maxk2zs9k0q1sv6mqve07k6y\",\"type\":\"companies\",\"attributes\":{\"name\":\"rossi srl\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-16T01:41:05.000000Z\",\"updated_at\":\"2026-12-16T01:41:05.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":16,\"fatturato\":99.5,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[{\"id\":\"https://minuscola.example/a\",\"label\":\"https://minuscola.example/a\"}],\"etichette\":[{\"id\":\"blu chiaro\",\"label\":\"blu chiaro\"}],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maxk2zs9k0q1sv6mqve07k6y\"},{\"id\":\"01maxk2zg4pakb97fkm7rzd9e9\",\"type\":\"companies\",\"attributes\":{\"name\":\"Rossi Srl\",\"account_owner_id\":\"01maxk2phb5kpd638aqn36wmwz\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-21T18:59:05.000000Z\",\"updated_at\":\"2026-11-21T18:59:05.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[{\"id\":\"rossi.example\",\"label\":\"rossi.example\"}],\"linkedin\":[],\"settore\":\"\",\"indirizzo\":null,\"profilo\":null,\"dipendenti\":15,\"fatturato\":null,\"cliente_dal\":\"2026-12-18T00:00:00.000000Z\",\"ultima_visita\":\"2026-12-19T10:00:00.000000Z\",\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[],\"pagamento\":{\"id\":\"\",\"label\":\"\"}}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maxk2zg4pakb97fkm7rzd9e9\"}],\"page\":1,\"per_page\":15,\"total\":3,\"has_more\":false,\"next_page\":null}",
     "type": "text"
    }
   ],
@@ -34,7 +34,7 @@
     {
      "attributes": {
       "account_owner_id": null,
-      "created_at": "2026-12-19T17:23:32.000000Z",
+      "created_at": "2026-12-20T02:48:05.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "centralino": [],
@@ -71,16 +71,16 @@
        "zona": null
       },
       "name": "Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Fine del nome 1",
-      "updated_at": "2026-12-19T17:23:32.000000Z"
+      "updated_at": "2026-12-20T02:48:05.000000Z"
      },
-     "id": "01mawjs7530a0bwkzt6c8vc6rs",
+     "id": "01maxk2z6jz2r28wrq19nbh201",
      "type": "companies",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01mawjs7530a0bwkzt6c8vc6rs"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01maxk2z6jz2r28wrq19nbh201"
     },
     {
      "attributes": {
       "account_owner_id": null,
-      "created_at": "2026-12-15T16:16:32.000000Z",
+      "created_at": "2026-12-16T01:41:05.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "centralino": [],
@@ -117,21 +117,21 @@
        "zona": null
       },
       "name": "rossi srl",
-      "updated_at": "2026-12-15T16:16:32.000000Z"
+      "updated_at": "2026-12-16T01:41:05.000000Z"
      },
-     "id": "01mawjs7swmg8s3tn1ct27x2tr",
+     "id": "01maxk2zs9k0q1sv6mqve07k6y",
      "type": "companies",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01mawjs7swmg8s3tn1ct27x2tr"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01maxk2zs9k0q1sv6mqve07k6y"
     },
     {
      "attributes": {
-      "account_owner_id": "01mawjry8v5xfzqepa3dr6q2js",
-      "created_at": "2026-11-21T09:34:32.000000Z",
+      "account_owner_id": "01maxk2phb5kpd638aqn36wmwz",
+      "created_at": "2026-11-21T18:59:05.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "centralino": [],
        "certificazioni": [],
-       "cliente_dal": "2026-12-17T00:00:00.000000Z",
+       "cliente_dal": "2026-12-18T00:00:00.000000Z",
        "colore": null,
        "contratto_firmato": null,
        "dimensione": null,
@@ -157,15 +157,15 @@
        "profilo": null,
        "settore": "",
        "sito": [],
-       "ultima_visita": "2026-12-18T10:00:00.000000Z",
+       "ultima_visita": "2026-12-19T10:00:00.000000Z",
        "zona": null
       },
       "name": "Rossi Srl",
-      "updated_at": "2026-11-21T09:34:32.000000Z"
+      "updated_at": "2026-11-21T18:59:05.000000Z"
      },
-     "id": "01mawjs7g7sb80bm909hb5grp8",
+     "id": "01maxk2zg4pakb97fkm7rzd9e9",
      "type": "companies",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01mawjs7g7sb80bm909hb5grp8"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01maxk2zg4pakb97fkm7rzd9e9"
     }
    ],
    "next_page": null,

@@ -622,7 +622,7 @@
       "active": true,
       "code": "emails",
       "currency": null,
-      "id": "01mawmfrek43c746h1yj6pf79k",
+      "id": "01maxk2cenjrh4jw366mbr2azb",
       "name": "Email",
       "system": true,
       "type": "email"
@@ -631,7 +631,7 @@
       "active": true,
       "code": "phone_number",
       "currency": null,
-      "id": "01mawmfremn6x4fvj30gytyq61",
+      "id": "01maxk2cep2dtx7s49bc9939ab",
       "name": "Telefono",
       "system": false,
       "type": "phone"
@@ -640,7 +640,7 @@
       "active": true,
       "code": "job_title",
       "currency": null,
-      "id": "01mawmfremn6x4fvj30gytyq62",
+      "id": "01maxk2cep2dtx7s49bc9939ac",
       "name": "Qualifica",
       "system": false,
       "type": "text"
@@ -649,7 +649,7 @@
       "active": true,
       "code": "linkedin",
       "currency": null,
-      "id": "01mawmfrenbdeygtgdk0za8hxp",
+      "id": "01maxk2cep2dtx7s49bc9939ad",
       "name": "LinkedIn",
       "system": false,
       "type": "link"

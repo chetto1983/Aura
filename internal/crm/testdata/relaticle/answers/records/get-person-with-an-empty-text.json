@@ -3,21 +3,21 @@
  "role": "admin",
  "call": "get-people-tool",
  "arguments": {
-  "id": "01mawjsawrxhvdpy28m1411a0c"
+  "id": "01maxk32qgm5a59sg6f74rbeza"
  },
  "is_error": false,
  "answer": {
   "content": [
    {
-    "text": "{\"data\":{\"id\":\"01mawjsawrxhvdpy28m1411a0c\",\"type\":\"people\",\"attributes\":{\"name\":\"Nicolò Prova\",\"company_id\":\"01mawjs6taedc680x95pevsrhg\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-20T23:33:28.000000Z\",\"updated_at\":\"2026-12-20T23:33:28.000000Z\",\"custom_fields\":{\"emails\":[],\"phone_number\":[],\"job_title\":\"\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawjsawrxhvdpy28m1411a0c\"}}",
+    "text": "{\"data\":{\"id\":\"01maxk32qgm5a59sg6f74rbeza\",\"type\":\"people\",\"attributes\":{\"name\":\"Nicolò Prova\",\"company_id\":\"01maxk2yrnfew141p9y36x3xzj\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-21T08:58:01.000000Z\",\"updated_at\":\"2026-12-21T08:58:01.000000Z\",\"custom_fields\":{\"emails\":[],\"phone_number\":[],\"job_title\":\"\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01maxk32qgm5a59sg6f74rbeza\"}}",
     "type": "text"
    }
   ],
   "structuredContent": {
    "data": {
     "attributes": {
-     "company_id": "01mawjs6taedc680x95pevsrhg",
-     "created_at": "2026-12-20T23:33:28.000000Z",
+     "company_id": "01maxk2yrnfew141p9y36x3xzj",
+     "created_at": "2026-12-21T08:58:01.000000Z",
      "creation_source": "mcp",
      "custom_fields": {
       "compleanno": null,
@@ -27,11 +27,11 @@
       "phone_number": []
      },
      "name": "Nicolò Prova",
-     "updated_at": "2026-12-20T23:33:28.000000Z"
+     "updated_at": "2026-12-21T08:58:01.000000Z"
     },
-    "id": "01mawjsawrxhvdpy28m1411a0c",
+    "id": "01maxk32qgm5a59sg6f74rbeza",
     "type": "people",
-    "url": "http://127.0.0.1:8089/app/aura/people/01mawjsawrxhvdpy28m1411a0c"
+    "url": "http://127.0.0.1:8089/app/aura/people/01maxk32qgm5a59sg6f74rbeza"
    }
   }
  }

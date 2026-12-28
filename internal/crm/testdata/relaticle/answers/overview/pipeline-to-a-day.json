@@ -3,14 +3,14 @@
  "role": "member",
  "call": "aggregate-opportunities-tool",
  "arguments": {
-  "date_to": "2026-11-12",
+  "date_to": "2026-11-13",
   "group_by": "company"
  },
  "is_error": false,
  "answer": {
   "content": [
    {
-    "text": "{\"group_by\":\"company\",\"rows\":[{\"label\":\"100%_ok\\\\\",\"count\":4,\"total_amount\":8435.849999999999},{\"label\":\"Rossi Srl\",\"count\":3,\"total_amount\":122120.24},{\"label\":\"Vuota Spa\",\"count\":3,\"total_amount\":19600.5},{\"label\":\"Acme Nord\",\"count\":2,\"total_amount\":33.629999999999995},{\"label\":\"No Company\",\"count\":2,\"total_amount\":2000.25},{\"label\":\"D'Amico Impianti\",\"count\":2,\"total_amount\":2500.25},{\"label\":\"Società Àgorà & Figli\",\"count\":1,\"total_amount\":2400.25}],\"total_count\":17,\"total_amount\":157090.96999999997,\"truncated\":false}",
+    "text": "{\"group_by\":\"company\",\"rows\":[{\"label\":\"100%_ok\\\\\",\"count\":4,\"total_amount\":8435.849999999999},{\"label\":\"Rossi Srl\",\"count\":3,\"total_amount\":122120.24},{\"label\":\"Vuota Spa\",\"count\":3,\"total_amount\":19600.5},{\"label\":\"Società Àgorà & Figli\",\"count\":2,\"total_amount\":2400.25},{\"label\":\"D'Amico Impianti\",\"count\":2,\"total_amount\":2500.25},{\"label\":\"Acme Nord\",\"count\":2,\"total_amount\":33.629999999999995},{\"label\":\"No Company\",\"count\":2,\"total_amount\":2000.25}],\"total_count\":18,\"total_amount\":157090.96999999997,\"truncated\":false}",
     "type": "text"
    }
   ],
@@ -34,13 +34,8 @@
     },
     {
      "count": 2,
-     "label": "Acme Nord",
-     "total_amount": 33.629999999999995
-    },
-    {
-     "count": 2,
-     "label": "No Company",
-     "total_amount": 2000.25
+     "label": "Società Àgorà & Figli",
+     "total_amount": 2400.25
     },
     {
      "count": 2,
@@ -48,13 +43,18 @@
      "total_amount": 2500.25
     },
     {
-     "count": 1,
-     "label": "Società Àgorà & Figli",
-     "total_amount": 2400.25
+     "count": 2,
+     "label": "Acme Nord",
+     "total_amount": 33.629999999999995
+    },
+    {
+     "count": 2,
+     "label": "No Company",
+     "total_amount": 2000.25
     }
    ],
    "total_amount": 157090.96999999997,
-   "total_count": 17,
+   "total_count": 18,
    "truncated": false
   }
  }

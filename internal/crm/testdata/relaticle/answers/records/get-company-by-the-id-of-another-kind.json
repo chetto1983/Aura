@@ -3,13 +3,13 @@
  "role": "admin",
  "call": "get-company-tool",
  "arguments": {
-  "id": "01mawjs9v05cr313e62n2rxcb8"
+  "id": "01maxk31pn9yvz0r6pzqr10dev"
  },
  "is_error": true,
  "answer": {
   "content": [
    {
-    "text": "Company with ID [01mawjs9v05cr313e62n2rxcb8] not found.",
+    "text": "Company with ID [01maxk31pn9yvz0r6pzqr10dev] not found.",
     "type": "text"
    }
   ]

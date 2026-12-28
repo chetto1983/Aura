@@ -8,7 +8,9 @@ invented, and every address ends in `.example`, `.test` or `.invalid`.
 ## Record again
 
 From WSL or Linux, with Docker, in about thirteen minutes, the first three of which do not cross midnight in
-UTC, in Rome or in Kiritimati (10:00 UTC):
+UTC, in Rome or in Kiritimati (10:00 UTC). In winter it also does not start between 23:00 and 05:42 UTC: the deals are
+dated back from the moment of the recording, and before that hour none falls on the Rome day that
+`created-on-a-day-in-rome` asks for (seen 2026-12-28):
 
     bash scripts/crm_oracle.sh record
 
@@ -133,7 +135,6 @@ Of a scenario the entry names the step (`scenarios/create-tags#07`).
 | `update-a-deal-through-the-stages#04`, `#06` | A stage that is gone is not called by its id (R23) |
 | `update-every-field-of-a-company`, `update-every-field-to-null` | A yes in the history is written "Sì" (W22) |
 | `update-links-of-a-note#01`, `#02`, `update-links-of-a-task#01` | Links removed at once are written by the name of what was linked (W24) |
-| `update-then-its-history#05` | Not a difference of the service: the mark of a recorded moment lost its offset |
 | `link-removed-from-a-deleted-record#01` | A link to a deleted record can be detached (W16) |
 | `upsert-an-owner`, `upsert-keeps-what-the-file-lacks#02` | A row that names an owner is refused, not saved without it (W17) |
 | `upsert-a-value-of-two-records` | A second record cannot take an email in other letters, so the row finds one and nothing is asked (W20); `TestOldDuplicatesAsk` has the question |

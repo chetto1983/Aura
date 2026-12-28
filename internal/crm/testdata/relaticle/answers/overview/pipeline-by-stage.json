@@ -9,7 +9,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"group_by\":\"stage\",\"rows\":[{\"label\":\"Unspecified\",\"count\":4,\"total_amount\":4900.5},{\"label\":\"Proposta di valore\",\"count\":4,\"total_amount\":2328.69},{\"label\":\"Chiusa vinta\",\"count\":3,\"total_amount\":4633.83},{\"label\":\"Analisi delle esigenze\",\"count\":3,\"total_amount\":2272.95},{\"label\":\"Qualificazione\",\"count\":3,\"total_amount\":17100.45},{\"label\":\"Analisi della percezione\",\"count\":2,\"total_amount\":121000},{\"label\":\"Prospezione\",\"count\":2,\"total_amount\":7000.24},{\"label\":\"Proposta/Preventivo\",\"count\":2,\"total_amount\":1.05},{\"label\":\"Chiusa persa\",\"count\":2,\"total_amount\":3150.25},{\"label\":\"Negoziazione/Revisione\",\"count\":2,\"total_amount\":1700.25},{\"label\":\"Identificazione dei decisori\",\"count\":2,\"total_amount\":1874.56},{\"label\":\"Unknown stage (01mawjs53qrj69581v9h6krack)\",\"count\":1,\"total_amount\":2600.25}],\"total_count\":30,\"total_amount\":168563.02,\"truncated\":false}",
+    "text": "{\"group_by\":\"stage\",\"rows\":[{\"label\":\"Proposta di valore\",\"count\":4,\"total_amount\":2328.69},{\"label\":\"Unspecified\",\"count\":4,\"total_amount\":4900.5},{\"label\":\"Chiusa vinta\",\"count\":3,\"total_amount\":4633.83},{\"label\":\"Qualificazione\",\"count\":3,\"total_amount\":17100.45},{\"label\":\"Analisi delle esigenze\",\"count\":3,\"total_amount\":2272.95},{\"label\":\"Analisi della percezione\",\"count\":2,\"total_amount\":121000},{\"label\":\"Prospezione\",\"count\":2,\"total_amount\":7000.24},{\"label\":\"Identificazione dei decisori\",\"count\":2,\"total_amount\":1874.56},{\"label\":\"Proposta/Preventivo\",\"count\":2,\"total_amount\":1.05},{\"label\":\"Chiusa persa\",\"count\":2,\"total_amount\":3150.25},{\"label\":\"Negoziazione/Revisione\",\"count\":2,\"total_amount\":1700.25},{\"label\":\"Unknown stage (01maxk2x9xxnbw9khvwj4ps5zb)\",\"count\":1,\"total_amount\":2600.25}],\"total_count\":30,\"total_amount\":168563.02,\"truncated\":false}",
     "type": "text"
    }
   ],
@@ -18,13 +18,13 @@
    "rows": [
     {
      "count": 4,
-     "label": "Unspecified",
-     "total_amount": 4900.5
+     "label": "Proposta di valore",
+     "total_amount": 2328.69
     },
     {
      "count": 4,
-     "label": "Proposta di valore",
-     "total_amount": 2328.69
+     "label": "Unspecified",
+     "total_amount": 4900.5
     },
     {
      "count": 3,
@@ -33,13 +33,13 @@
     },
     {
      "count": 3,
-     "label": "Analisi delle esigenze",
-     "total_amount": 2272.95
+     "label": "Qualificazione",
+     "total_amount": 17100.45
     },
     {
      "count": 3,
-     "label": "Qualificazione",
-     "total_amount": 17100.45
+     "label": "Analisi delle esigenze",
+     "total_amount": 2272.95
     },
     {
      "count": 2,
@@ -50,6 +50,11 @@
      "count": 2,
      "label": "Prospezione",
      "total_amount": 7000.24
+    },
+    {
+     "count": 2,
+     "label": "Identificazione dei decisori",
+     "total_amount": 1874.56
     },
     {
      "count": 2,
@@ -67,13 +72,8 @@
      "total_amount": 1700.25
     },
     {
-     "count": 2,
-     "label": "Identificazione dei decisori",
-     "total_amount": 1874.56
-    },
-    {
      "count": 1,
-     "label": "Unknown stage (01mawjs53qrj69581v9h6krack)",
+     "label": "Unknown stage (01maxk2x9xxnbw9khvwj4ps5zb)",
      "total_amount": 2600.25
     }
    ],

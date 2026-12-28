@@ -3,7 +3,7 @@
  "role": "admin",
  "call": "get-opportunity-tool",
  "arguments": {
-  "id": "01mawjsn3yvjg3wvbfskvy0sd9",
+  "id": "01maxk3d4eek79469d2na4d2c7",
   "include": [
    "company",
    "contact"
@@ -13,38 +13,38 @@
  "answer": {
   "content": [
    {
-    "text": "{\"data\":{\"id\":\"01mawjsn3yvjg3wvbfskvy0sd9\",\"type\":\"opportunities\",\"attributes\":{\"name\":\"Trattativa 21\",\"company_id\":\"01mawjs7g7sb80bm909hb5grp8\",\"contact_id\":\"01mawjse4gz3rkjmv67rp0sgje\",\"creation_source\":\"mcp\",\"created_at\":\"2026-09-25T16:24:32.000000Z\",\"updated_at\":\"2026-09-25T16:24:32.000000Z\",\"custom_fields\":{\"amount\":2100.25,\"close_date\":\"2027-01-19T00:00:00.000000Z\",\"stage\":{\"id\":\"01mawjrncnp9n2bw4998jaf791\",\"label\":\"Qualificazione\"},\"probabilita\":63,\"costo\":7}},\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawjsn3yvjg3wvbfskvy0sd9\",\"company\":{\"id\":\"01mawjs7g7sb80bm909hb5grp8\",\"name\":\"Rossi Srl\",\"account_owner_id\":\"01mawjry8v5xfzqepa3dr6q2js\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-21T09:34:32.000000Z\",\"updated_at\":\"2026-11-21T09:34:32.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[{\"id\":\"rossi.example\",\"label\":\"rossi.example\"}],\"linkedin\":[],\"settore\":\"\",\"indirizzo\":null,\"profilo\":null,\"dipendenti\":15,\"fatturato\":null,\"cliente_dal\":\"2026-12-17T00:00:00.000000Z\",\"ultima_visita\":\"2026-12-18T10:00:00.000000Z\",\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[],\"pagamento\":{\"id\":\"\",\"label\":\"\"}}},\"contact\":null}}",
+    "text": "{\"data\":{\"id\":\"01maxk3d4eek79469d2na4d2c7\",\"type\":\"opportunities\",\"attributes\":{\"name\":\"Trattativa 21\",\"company_id\":\"01maxk2zg4pakb97fkm7rzd9e9\",\"contact_id\":\"01maxk36tf73efx4phxtj0h1m6\",\"creation_source\":\"mcp\",\"created_at\":\"2026-09-26T01:49:05.000000Z\",\"updated_at\":\"2026-09-26T01:49:05.000000Z\",\"custom_fields\":{\"amount\":2100.25,\"close_date\":\"2027-01-20T00:00:00.000000Z\",\"stage\":{\"id\":\"01maxk2cenjrh4jw366mbr2az1\",\"label\":\"Qualificazione\"},\"probabilita\":63,\"costo\":7}},\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01maxk3d4eek79469d2na4d2c7\",\"company\":{\"id\":\"01maxk2zg4pakb97fkm7rzd9e9\",\"name\":\"Rossi Srl\",\"account_owner_id\":\"01maxk2phb5kpd638aqn36wmwz\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-21T18:59:05.000000Z\",\"updated_at\":\"2026-11-21T18:59:05.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[{\"id\":\"rossi.example\",\"label\":\"rossi.example\"}],\"linkedin\":[],\"settore\":\"\",\"indirizzo\":null,\"profilo\":null,\"dipendenti\":15,\"fatturato\":null,\"cliente_dal\":\"2026-12-18T00:00:00.000000Z\",\"ultima_visita\":\"2026-12-19T10:00:00.000000Z\",\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"pagamento\":{\"id\":\"\",\"label\":\"\"},\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"contact\":null}}",
     "type": "text"
    }
   ],
   "structuredContent": {
    "data": {
     "attributes": {
-     "company_id": "01mawjs7g7sb80bm909hb5grp8",
-     "contact_id": "01mawjse4gz3rkjmv67rp0sgje",
-     "created_at": "2026-09-25T16:24:32.000000Z",
+     "company_id": "01maxk2zg4pakb97fkm7rzd9e9",
+     "contact_id": "01maxk36tf73efx4phxtj0h1m6",
+     "created_at": "2026-09-26T01:49:05.000000Z",
      "creation_source": "mcp",
      "custom_fields": {
       "amount": 2100.25,
-      "close_date": "2027-01-19T00:00:00.000000Z",
+      "close_date": "2027-01-20T00:00:00.000000Z",
       "costo": 7,
       "probabilita": 63,
       "stage": {
-       "id": "01mawjrncnp9n2bw4998jaf791",
+       "id": "01maxk2cenjrh4jw366mbr2az1",
        "label": "Qualificazione"
       }
      },
      "name": "Trattativa 21",
-     "updated_at": "2026-09-25T16:24:32.000000Z"
+     "updated_at": "2026-09-26T01:49:05.000000Z"
     },
     "company": {
-     "account_owner_id": "01mawjry8v5xfzqepa3dr6q2js",
-     "created_at": "2026-11-21T09:34:32.000000Z",
+     "account_owner_id": "01maxk2phb5kpd638aqn36wmwz",
+     "created_at": "2026-11-21T18:59:05.000000Z",
      "creation_source": "mcp",
      "custom_fields": {
       "centralino": [],
       "certificazioni": [],
-      "cliente_dal": "2026-12-17T00:00:00.000000Z",
+      "cliente_dal": "2026-12-18T00:00:00.000000Z",
       "colore": null,
       "contratto_firmato": null,
       "dimensione": null,
@@ -70,17 +70,17 @@
       "profilo": null,
       "settore": "",
       "sito": [],
-      "ultima_visita": "2026-12-18T10:00:00.000000Z",
+      "ultima_visita": "2026-12-19T10:00:00.000000Z",
       "zona": null
      },
-     "id": "01mawjs7g7sb80bm909hb5grp8",
+     "id": "01maxk2zg4pakb97fkm7rzd9e9",
      "name": "Rossi Srl",
-     "updated_at": "2026-11-21T09:34:32.000000Z"
+     "updated_at": "2026-11-21T18:59:05.000000Z"
     },
     "contact": null,
-    "id": "01mawjsn3yvjg3wvbfskvy0sd9",
+    "id": "01maxk3d4eek79469d2na4d2c7",
     "type": "opportunities",
-    "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawjsn3yvjg3wvbfskvy0sd9"
+    "url": "http://127.0.0.1:8089/app/aura/opportunities/01maxk3d4eek79469d2na4d2c7"
    }
   }
  }

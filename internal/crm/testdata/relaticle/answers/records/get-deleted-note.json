@@ -3,13 +3,13 @@
  "role": "member",
  "call": "get-note-tool",
  "arguments": {
-  "id": "01mawjt148gmqvbxqstvxcafec"
+  "id": "01maxk3qb0xgg1mqd946gj4haz"
  },
  "is_error": true,
  "answer": {
   "content": [
    {
-    "text": "Note with ID [01mawjt148gmqvbxqstvxcafec] not found.",
+    "text": "Note with ID [01maxk3qb0xgg1mqd946gj4haz] not found.",
     "type": "text"
    }
   ]

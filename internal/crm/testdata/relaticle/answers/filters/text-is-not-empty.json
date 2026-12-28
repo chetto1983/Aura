@@ -15,7 +15,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"id\":\"01mawjs5p1tk7hxmxb6em55jy2\",\"type\":\"companies\",\"attributes\":{\"name\":\"Società Àgorà & Figli\",\"account_owner_id\":\"01mawjry8v5xfzqepa3dr6q2js\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-27T19:37:32.000000Z\",\"updated_at\":\"2026-12-27T20:01:02.000000Z\",\"custom_fields\":{\"linkedin\":[{\"id\":\"https://linkedin.example/company/Agora\",\"label\":\"https://linkedin.example/company/Agora\"}],\"indirizzo\":\"Via Prova 1\\n20100 Milano\",\"fornitore\":false,\"colore\":\"#0A80EA\",\"email_amministrazione\":[{\"id\":\"Conti@Agora.example\",\"label\":\"Conti@Agora.example\"}],\"centralino\":[{\"id\":\"+3902123456\",\"label\":\"+3902123456\"}],\"sito\":[{\"id\":\"agora.example/Prodotti\",\"label\":\"agora.example/Prodotti\"}],\"pagamento\":{\"id\":\"01mawjs23y4m63p58kvrrmzgc6\",\"label\":\"Bonifico\"},\"dimensione\":{\"id\":\"01mawjs2cwf3n8b8t3sdkxr2e3\",\"label\":\"Media\"},\"certificazioni\":[{\"id\":\"01mawjs2vdbt9nrm5ntf3by7xq\",\"label\":\"ISO 9001\"},{\"id\":\"01mawjs2vw52fyb9wvp02a5hdf\",\"label\":\"ISO 14001\"}],\"domains\":[{\"id\":\"agora.example\",\"label\":\"agora.example\"}],\"icp\":true,\"fatturato\":1234567.89,\"settore\":\"Quadri elettrici\",\"dipendenti\":43,\"profilo\":\"<p>Nuovo <em>testo</em></p>\",\"cliente_dal\":\"2025-11-23T00:00:00.000000Z\",\"ultima_visita\":\"2026-12-25T08:15:00.000000Z\",\"etichette\":[{\"id\":\"Cliente\",\"label\":\"Cliente\"},{\"id\":\"vip\",\"label\":\"vip\"},{\"id\":\"2026\",\"label\":\"2026\"}],\"zona\":{\"id\":\"01mawjs1vr24bkmz2pe4gnms79\",\"label\":\"Centro\"},\"interessi\":[{\"id\":\"01mawjs2m5gcp6q710rmp7kbjc\",\"label\":\"Luci\"}],\"contratto_firmato\":true}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawjs5p1tk7hxmxb6em55jy2\"},{\"id\":\"01mawjs6hcz7bm3mae4a0pnkk8\",\"type\":\"companies\",\"attributes\":{\"name\":\"100%_ok\\\\\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-23T18:30:32.000000Z\",\"updated_at\":\"2026-12-23T18:30:32.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":\"sconto 50%_netto\\\\\",\"indirizzo\":null,\"profilo\":null,\"dipendenti\":0,\"fatturato\":0,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":{\"id\":\"01mawjs1v6avtarhjrf8hwg6nq\",\"label\":\"Nord\"},\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawjs6hcz7bm3mae4a0pnkk8\"},{\"id\":\"01mawjs664a1m65jspjvqdzfw2\",\"type\":\"companies\",\"attributes\":{\"name\":\"D'Amico Impianti\",\"account_owner_id\":\"01mawjrxkj1eeb3rd2xrhk3prs\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-29T11:48:32.000000Z\",\"updated_at\":\"2026-11-29T11:48:32.000000Z\",\"custom_fields\":{\"icp\":false,\"domains\":[{\"id\":\"damico.example\",\"label\":\"damico.example\"}],\"linkedin\":[],\"settore\":\"Cartiere\",\"indirizzo\":null,\"profilo\":null,\"dipendenti\":7,\"fatturato\":0.1,\"cliente_dal\":\"2026-11-27T00:00:00.000000Z\",\"ultima_visita\":\"2026-12-26T23:30:00.000000Z\",\"fornitore\":true,\"contratto_firmato\":false,\"colore\":null,\"email_amministrazione\":[{\"id\":\"amministrazione@damico.example\",\"label\":\"amministrazione@damico.example\"}],\"centralino\":[{\"id\":\"+442079460001\",\"label\":\"+442079460001\"}],\"sito\":[{\"id\":\"https://www.damico.example\",\"label\":\"https://www.damico.example\"}],\"etichette\":[{\"id\":\"cliente\",\"label\":\"cliente\"}],\"zona\":{\"id\":\"01mawjs1w6whj6p59sda718kq8\",\"label\":\"Sud\"},\"pagamento\":{\"id\":\"01mawjs24r9vzy4wrfpkjgpszf\",\"label\":\"Carta\"},\"dimensione\":{\"id\":\"01mawjs2c6m8khpz193ccjm5zq\",\"label\":\"Piccola\"},\"interessi\":[{\"id\":\"01mawjs2kddbyexj7zg9t9pzwz\",\"label\":\"Cavi\"}],\"certificazioni\":[{\"id\":\"01mawjs2vdbt9nrm5ntf3by7xq\",\"label\":\"ISO 9001\"}]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawjs664a1m65jspjvqdzfw2\"},{\"id\":\"01mawjs6taedc680x95pevsrhg\",\"type\":\"companies\",\"attributes\":{\"name\":\"🚀 Razzo & Co 😀\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-11-25T10:41:32.000000Z\",\"updated_at\":\"2026-11-25T10:41:32.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":\"Spazio 🛰️\",\"indirizzo\":null,\"profilo\":null,\"dipendenti\":-5,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[{\"id\":\"🚀\",\"label\":\"🚀\"},{\"id\":\"vip\",\"label\":\"vip\"}],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawjs6taedc680x95pevsrhg\"}],\"page\":1,\"per_page\":15,\"total\":4,\"has_more\":false,\"next_page\":null}",
+    "text": "{\"items\":[{\"id\":\"01maxk2xqyhpxezww6s8k7jq69\",\"type\":\"companies\",\"attributes\":{\"name\":\"Società Àgorà & Figli\",\"account_owner_id\":\"01maxk2phb5kpd638aqn36wmwz\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-28T05:02:05.000000Z\",\"updated_at\":\"2026-12-28T05:25:35.000000Z\",\"custom_fields\":{\"domains\":[{\"id\":\"agora.example\",\"label\":\"agora.example\"}],\"linkedin\":[{\"id\":\"https://linkedin.example/company/Agora\",\"label\":\"https://linkedin.example/company/Agora\"}],\"indirizzo\":\"Via Prova 1\\n20100 Milano\",\"fornitore\":false,\"colore\":\"#0A80EA\",\"email_amministrazione\":[{\"id\":\"Conti@Agora.example\",\"label\":\"Conti@Agora.example\"}],\"centralino\":[{\"id\":\"+3902123456\",\"label\":\"+3902123456\"}],\"sito\":[{\"id\":\"agora.example/Prodotti\",\"label\":\"agora.example/Prodotti\"}],\"pagamento\":{\"id\":\"01maxk2te5ygpgsj526fwwmk9g\",\"label\":\"Bonifico\"},\"dimensione\":{\"id\":\"01maxk2tmfxgy7cxztnnrwj4ed\",\"label\":\"Media\"},\"certificazioni\":[{\"id\":\"01maxk2v00zj1cb89pw5awwfv3\",\"label\":\"ISO 9001\"},{\"id\":\"01maxk2v0gy1b8zec6a123e5s1\",\"label\":\"ISO 14001\"}],\"icp\":true,\"fatturato\":1234567.89,\"settore\":\"Quadri elettrici\",\"dipendenti\":43,\"profilo\":\"<p>Nuovo <em>testo</em></p>\",\"cliente_dal\":\"2025-11-24T00:00:00.000000Z\",\"ultima_visita\":\"2026-12-26T08:15:00.000000Z\",\"etichette\":[{\"id\":\"Cliente\",\"label\":\"Cliente\"},{\"id\":\"vip\",\"label\":\"vip\"},{\"id\":\"2026\",\"label\":\"2026\"}],\"zona\":{\"id\":\"01maxk2t9a3rcckaavqxr8sjty\",\"label\":\"Centro\"},\"interessi\":[{\"id\":\"01maxk2tv777b6y4scj88y615v\",\"label\":\"Luci\"}],\"contratto_firmato\":true}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maxk2xqyhpxezww6s8k7jq69\"},{\"id\":\"01maxk2yfv8e1kzh87y3jv9rn0\",\"type\":\"companies\",\"attributes\":{\"name\":\"100%_ok\\\\\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-24T03:55:05.000000Z\",\"updated_at\":\"2026-12-24T03:55:05.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":\"sconto 50%_netto\\\\\",\"indirizzo\":null,\"profilo\":null,\"dipendenti\":0,\"fatturato\":0,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":{\"id\":\"01maxk2t8vrvgjv22ma0z3423y\",\"label\":\"Nord\"},\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maxk2yfv8e1kzh87y3jv9rn0\"},{\"id\":\"01maxk2y635q52gnn2kvwqc94k\",\"type\":\"companies\",\"attributes\":{\"name\":\"D'Amico Impianti\",\"account_owner_id\":\"01maxk2ma5k4g5mw1kmyhdht9y\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-29T21:13:05.000000Z\",\"updated_at\":\"2026-11-29T21:13:05.000000Z\",\"custom_fields\":{\"icp\":false,\"domains\":[{\"id\":\"damico.example\",\"label\":\"damico.example\"}],\"linkedin\":[],\"settore\":\"Cartiere\",\"indirizzo\":null,\"profilo\":null,\"dipendenti\":7,\"fatturato\":0.1,\"cliente_dal\":\"2026-11-28T00:00:00.000000Z\",\"ultima_visita\":\"2026-12-27T23:30:00.000000Z\",\"fornitore\":true,\"contratto_firmato\":false,\"colore\":null,\"email_amministrazione\":[{\"id\":\"amministrazione@damico.example\",\"label\":\"amministrazione@damico.example\"}],\"centralino\":[{\"id\":\"+442079460001\",\"label\":\"+442079460001\"}],\"sito\":[{\"id\":\"https://www.damico.example\",\"label\":\"https://www.damico.example\"}],\"etichette\":[{\"id\":\"cliente\",\"label\":\"cliente\"}],\"zona\":{\"id\":\"01maxk2t9qkadjbz1dmm023ke8\",\"label\":\"Sud\"},\"pagamento\":{\"id\":\"01maxk2tenx57bhz7vjzr2sr57\",\"label\":\"Carta\"},\"dimensione\":{\"id\":\"01maxk2tkv1s29ayekxaj0d2ag\",\"label\":\"Piccola\"},\"interessi\":[{\"id\":\"01maxk2ttrawvbd0f7ykbgn12a\",\"label\":\"Cavi\"}],\"certificazioni\":[{\"id\":\"01maxk2v00zj1cb89pw5awwfv3\",\"label\":\"ISO 9001\"}]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maxk2y635q52gnn2kvwqc94k\"},{\"id\":\"01maxk2yrnfew141p9y36x3xzj\",\"type\":\"companies\",\"attributes\":{\"name\":\"🚀 Razzo & Co 😀\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-11-25T20:06:05.000000Z\",\"updated_at\":\"2026-11-25T20:06:05.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":\"Spazio 🛰️\",\"indirizzo\":null,\"profilo\":null,\"dipendenti\":-5,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[{\"id\":\"🚀\",\"label\":\"🚀\"},{\"id\":\"vip\",\"label\":\"vip\"}],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maxk2yrnfew141p9y36x3xzj\"}],\"page\":1,\"per_page\":15,\"total\":4,\"has_more\":false,\"next_page\":null}",
     "type": "text"
    }
   ],
@@ -24,8 +24,8 @@
    "items": [
     {
      "attributes": {
-      "account_owner_id": "01mawjry8v5xfzqepa3dr6q2js",
-      "created_at": "2026-12-27T19:37:32.000000Z",
+      "account_owner_id": "01maxk2phb5kpd638aqn36wmwz",
+      "created_at": "2026-12-28T05:02:05.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "centralino": [
@@ -36,19 +36,19 @@
        ],
        "certificazioni": [
         {
-         "id": "01mawjs2vdbt9nrm5ntf3by7xq",
+         "id": "01maxk2v00zj1cb89pw5awwfv3",
          "label": "ISO 9001"
         },
         {
-         "id": "01mawjs2vw52fyb9wvp02a5hdf",
+         "id": "01maxk2v0gy1b8zec6a123e5s1",
          "label": "ISO 14001"
         }
        ],
-       "cliente_dal": "2025-11-23T00:00:00.000000Z",
+       "cliente_dal": "2025-11-24T00:00:00.000000Z",
        "colore": "#0A80EA",
        "contratto_firmato": true,
        "dimensione": {
-        "id": "01mawjs2cwf3n8b8t3sdkxr2e3",
+        "id": "01maxk2tmfxgy7cxztnnrwj4ed",
         "label": "Media"
        },
        "dipendenti": 43,
@@ -84,7 +84,7 @@
        "indirizzo": "Via Prova 1\n20100 Milano",
        "interessi": [
         {
-         "id": "01mawjs2m5gcp6q710rmp7kbjc",
+         "id": "01maxk2tv777b6y4scj88y615v",
          "label": "Luci"
         }
        ],
@@ -95,7 +95,7 @@
         }
        ],
        "pagamento": {
-        "id": "01mawjs23y4m63p58kvrrmzgc6",
+        "id": "01maxk2te5ygpgsj526fwwmk9g",
         "label": "Bonifico"
        },
        "profilo": "<p>Nuovo <em>testo</em></p>",
@@ -106,23 +106,23 @@
          "label": "agora.example/Prodotti"
         }
        ],
-       "ultima_visita": "2026-12-25T08:15:00.000000Z",
+       "ultima_visita": "2026-12-26T08:15:00.000000Z",
        "zona": {
-        "id": "01mawjs1vr24bkmz2pe4gnms79",
+        "id": "01maxk2t9a3rcckaavqxr8sjty",
         "label": "Centro"
        }
       },
       "name": "Società Àgorà & Figli",
-      "updated_at": "2026-12-27T20:01:02.000000Z"
+      "updated_at": "2026-12-28T05:25:35.000000Z"
      },
-     "id": "01mawjs5p1tk7hxmxb6em55jy2",
+     "id": "01maxk2xqyhpxezww6s8k7jq69",
      "type": "companies",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01mawjs5p1tk7hxmxb6em55jy2"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01maxk2xqyhpxezww6s8k7jq69"
     },
     {
      "attributes": {
       "account_owner_id": null,
-      "created_at": "2026-12-23T18:30:32.000000Z",
+      "created_at": "2026-12-24T03:55:05.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "centralino": [],
@@ -147,21 +147,21 @@
        "sito": [],
        "ultima_visita": null,
        "zona": {
-        "id": "01mawjs1v6avtarhjrf8hwg6nq",
+        "id": "01maxk2t8vrvgjv22ma0z3423y",
         "label": "Nord"
        }
       },
       "name": "100%_ok\\",
-      "updated_at": "2026-12-23T18:30:32.000000Z"
+      "updated_at": "2026-12-24T03:55:05.000000Z"
      },
-     "id": "01mawjs6hcz7bm3mae4a0pnkk8",
+     "id": "01maxk2yfv8e1kzh87y3jv9rn0",
      "type": "companies",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01mawjs6hcz7bm3mae4a0pnkk8"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01maxk2yfv8e1kzh87y3jv9rn0"
     },
     {
      "attributes": {
-      "account_owner_id": "01mawjrxkj1eeb3rd2xrhk3prs",
-      "created_at": "2026-11-29T11:48:32.000000Z",
+      "account_owner_id": "01maxk2ma5k4g5mw1kmyhdht9y",
+      "created_at": "2026-11-29T21:13:05.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "centralino": [
@@ -172,15 +172,15 @@
        ],
        "certificazioni": [
         {
-         "id": "01mawjs2vdbt9nrm5ntf3by7xq",
+         "id": "01maxk2v00zj1cb89pw5awwfv3",
          "label": "ISO 9001"
         }
        ],
-       "cliente_dal": "2026-11-27T00:00:00.000000Z",
+       "cliente_dal": "2026-11-28T00:00:00.000000Z",
        "colore": null,
        "contratto_firmato": false,
        "dimensione": {
-        "id": "01mawjs2c6m8khpz193ccjm5zq",
+        "id": "01maxk2tkv1s29ayekxaj0d2ag",
         "label": "Piccola"
        },
        "dipendenti": 7,
@@ -208,13 +208,13 @@
        "indirizzo": null,
        "interessi": [
         {
-         "id": "01mawjs2kddbyexj7zg9t9pzwz",
+         "id": "01maxk2ttrawvbd0f7ykbgn12a",
          "label": "Cavi"
         }
        ],
        "linkedin": [],
        "pagamento": {
-        "id": "01mawjs24r9vzy4wrfpkjgpszf",
+        "id": "01maxk2tenx57bhz7vjzr2sr57",
         "label": "Carta"
        },
        "profilo": null,
@@ -225,23 +225,23 @@
          "label": "https://www.damico.example"
         }
        ],
-       "ultima_visita": "2026-12-26T23:30:00.000000Z",
+       "ultima_visita": "2026-12-27T23:30:00.000000Z",
        "zona": {
-        "id": "01mawjs1w6whj6p59sda718kq8",
+        "id": "01maxk2t9qkadjbz1dmm023ke8",
         "label": "Sud"
        }
       },
       "name": "D'Amico Impianti",
-      "updated_at": "2026-11-29T11:48:32.000000Z"
+      "updated_at": "2026-11-29T21:13:05.000000Z"
      },
-     "id": "01mawjs664a1m65jspjvqdzfw2",
+     "id": "01maxk2y635q52gnn2kvwqc94k",
      "type": "companies",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01mawjs664a1m65jspjvqdzfw2"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01maxk2y635q52gnn2kvwqc94k"
     },
     {
      "attributes": {
       "account_owner_id": null,
-      "created_at": "2026-11-25T10:41:32.000000Z",
+      "created_at": "2026-11-25T20:06:05.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "centralino": [],
@@ -277,11 +277,11 @@
        "zona": null
       },
       "name": "🚀 Razzo & Co 😀",
-      "updated_at": "2026-11-25T10:41:32.000000Z"
+      "updated_at": "2026-11-25T20:06:05.000000Z"
      },
-     "id": "01mawjs6taedc680x95pevsrhg",
+     "id": "01maxk2yrnfew141p9y36x3xzj",
      "type": "companies",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01mawjs6taedc680x95pevsrhg"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01maxk2yrnfew141p9y36x3xzj"
     }
    ],
    "next_page": null,

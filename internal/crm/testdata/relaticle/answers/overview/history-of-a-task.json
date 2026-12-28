@@ -5,14 +5,14 @@
  "arguments": {
   "days": 30,
   "page": 1,
-  "record_id": "01mawjstv2sqmfgh057bm9x2wg",
+  "record_id": "01maxk3jfw6efjj1z1chgn6kbd",
   "record_type": "task"
  },
  "is_error": false,
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"at\":\"2026-11-30T05:17:04+00:00\",\"by\":\"Anna Prova\",\"source\":\"mcp\",\"event\":\"custom_field_changes\",\"record\":{\"type\":\"task\",\"id\":\"01mawjstv2sqmfgh057bm9x2wg\",\"name\":\"Fra tre giorni\",\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawjstv2sqmfgh057bm9x2wg\"},\"changes\":[{\"field\":\"Assegnatari\",\"old\":\"Dario D'Oltremare\",\"new\":null},{\"field\":\"Aziende\",\"old\":\"D'Amico Impianti\",\"new\":null},{\"field\":\"Priorità\",\"old\":null,\"new\":\"Alta\"}],\"aura\":{\"run\":\"turn-0a11ce00-0000-4000-8000-000000000001\",\"actor\":\"parent\"}}],\"days\":30,\"page\":1,\"total\":1,\"has_more\":false,\"next_page\":null}",
+    "text": "{\"items\":[{\"at\":\"2026-11-30T14:41:37+00:00\",\"by\":\"Anna Prova\",\"source\":\"mcp\",\"event\":\"custom_field_changes\",\"record\":{\"type\":\"task\",\"id\":\"01maxk3jfw6efjj1z1chgn6kbd\",\"name\":\"Fra tre giorni\",\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01maxk3jfw6efjj1z1chgn6kbd\"},\"changes\":[{\"field\":\"Assegnatari\",\"old\":\"Dario D'Oltremare\",\"new\":null},{\"field\":\"Aziende\",\"old\":\"D'Amico Impianti\",\"new\":null},{\"field\":\"Priorità\",\"old\":null,\"new\":\"Alta\"}],\"aura\":{\"run\":\"turn-0a11ce00-0000-4000-8000-000000000001\",\"actor\":\"parent\"}}],\"days\":30,\"page\":1,\"total\":1,\"has_more\":false,\"next_page\":null}",
     "type": "text"
    }
   ],
@@ -21,7 +21,7 @@
    "has_more": false,
    "items": [
     {
-     "at": "2026-11-30T05:17:04+00:00",
+     "at": "2026-11-30T14:41:37+00:00",
      "aura": {
       "actor": "parent",
       "run": "turn-0a11ce00-0000-4000-8000-000000000001"
@@ -46,10 +46,10 @@
      ],
      "event": "custom_field_changes",
      "record": {
-      "id": "01mawjstv2sqmfgh057bm9x2wg",
+      "id": "01maxk3jfw6efjj1z1chgn6kbd",
       "name": "Fra tre giorni",
       "type": "task",
-      "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawjstv2sqmfgh057bm9x2wg"
+      "url": "http://127.0.0.1:8089/app/aura/tasks?task=01maxk3jfw6efjj1z1chgn6kbd"
      },
      "source": "mcp"
     }

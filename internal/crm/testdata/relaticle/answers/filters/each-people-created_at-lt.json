@@ -5,7 +5,7 @@
  "arguments": {
   "filter": {
    "created_at": {
-    "$lt": "2026-12-03"
+    "$lt": "2026-12-04"
    }
   },
   "per_page": 3
@@ -14,7 +14,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"id\":\"01mawjsbwjv0jgbyabemk5fp2z\",\"type\":\"people\",\"attributes\":{\"name\":\"Sandro Esempio\",\"company_id\":\"01mawjs7g7sb80bm909hb5grp8\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-02T04:22:17.000000Z\",\"updated_at\":\"2026-12-02T04:22:17.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"persona11@esempio.example\",\"label\":\"persona11@esempio.example\"}],\"phone_number\":[{\"id\":\"+33123456789\",\"label\":\"+33123456789\"}],\"job_title\":\"Titolare\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawjsbwjv0jgbyabemk5fp2z\"},{\"id\":\"01mawjsd82tdyfw9g58wec2ksk\",\"type\":\"people\",\"attributes\":{\"name\":\"Berto Esempio\",\"company_id\":\"01mawjs6hcz7bm3mae4a0pnkk8\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-30T11:21:16.000000Z\",\"updated_at\":\"2026-11-30T11:21:16.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"persona20@esempio.example\",\"label\":\"persona20@esempio.example\"}],\"phone_number\":[{\"id\":\"+442079460120\",\"label\":\"+442079460120\"}],\"job_title\":\"Titolare\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawjsd82tdyfw9g58wec2ksk\"},{\"id\":\"01mawjsf0bm039bww64mn2vfc6\",\"type\":\"people\",\"attributes\":{\"name\":\"Mino Campione\",\"company_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-11-28T18:20:15.000000Z\",\"updated_at\":\"2026-11-28T18:20:15.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"persona29@esempio.example\",\"label\":\"persona29@esempio.example\"}],\"phone_number\":[{\"id\":\"+442079460129\",\"label\":\"+442079460129\"}],\"job_title\":\"Titolare\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawjsf0bm039bww64mn2vfc6\"}],\"page\":1,\"per_page\":3,\"total\":15,\"has_more\":true,\"next_page\":2}",
+    "text": "{\"items\":[{\"id\":\"01maxk33sdr19w5tv4qajp771v\",\"type\":\"people\",\"attributes\":{\"name\":\"Sandro Esempio\",\"company_id\":\"01maxk2zg4pakb97fkm7rzd9e9\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-02T13:46:50.000000Z\",\"updated_at\":\"2026-12-02T13:46:50.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"persona11@esempio.example\",\"label\":\"persona11@esempio.example\"}],\"phone_number\":[{\"id\":\"+33123456789\",\"label\":\"+33123456789\"}],\"job_title\":\"Titolare\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01maxk33sdr19w5tv4qajp771v\"},{\"id\":\"01maxk35k8acf69vrsk2nefbqw\",\"type\":\"people\",\"attributes\":{\"name\":\"Berto Esempio\",\"company_id\":\"01maxk2yfv8e1kzh87y3jv9rn0\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-30T20:45:49.000000Z\",\"updated_at\":\"2026-11-30T20:45:49.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"persona20@esempio.example\",\"label\":\"persona20@esempio.example\"}],\"phone_number\":[{\"id\":\"+442079460120\",\"label\":\"+442079460120\"}],\"job_title\":\"Titolare\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01maxk35k8acf69vrsk2nefbqw\"},{\"id\":\"01maxk37mvd1bgew7qcj3f3dr8\",\"type\":\"people\",\"attributes\":{\"name\":\"Mino Campione\",\"company_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-11-29T03:44:48.000000Z\",\"updated_at\":\"2026-11-29T03:44:48.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"persona29@esempio.example\",\"label\":\"persona29@esempio.example\"}],\"phone_number\":[{\"id\":\"+442079460129\",\"label\":\"+442079460129\"}],\"job_title\":\"Titolare\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01maxk37mvd1bgew7qcj3f3dr8\"}],\"page\":1,\"per_page\":3,\"total\":15,\"has_more\":true,\"next_page\":2}",
     "type": "text"
    }
   ],
@@ -23,8 +23,8 @@
    "items": [
     {
      "attributes": {
-      "company_id": "01mawjs7g7sb80bm909hb5grp8",
-      "created_at": "2026-12-02T04:22:17.000000Z",
+      "company_id": "01maxk2zg4pakb97fkm7rzd9e9",
+      "created_at": "2026-12-02T13:46:50.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "compleanno": null,
@@ -44,16 +44,16 @@
        ]
       },
       "name": "Sandro Esempio",
-      "updated_at": "2026-12-02T04:22:17.000000Z"
+      "updated_at": "2026-12-02T13:46:50.000000Z"
      },
-     "id": "01mawjsbwjv0jgbyabemk5fp2z",
+     "id": "01maxk33sdr19w5tv4qajp771v",
      "type": "people",
-     "url": "http://127.0.0.1:8089/app/aura/people/01mawjsbwjv0jgbyabemk5fp2z"
+     "url": "http://127.0.0.1:8089/app/aura/people/01maxk33sdr19w5tv4qajp771v"
     },
     {
      "attributes": {
-      "company_id": "01mawjs6hcz7bm3mae4a0pnkk8",
-      "created_at": "2026-11-30T11:21:16.000000Z",
+      "company_id": "01maxk2yfv8e1kzh87y3jv9rn0",
+      "created_at": "2026-11-30T20:45:49.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "compleanno": null,
@@ -73,16 +73,16 @@
        ]
       },
       "name": "Berto Esempio",
-      "updated_at": "2026-11-30T11:21:16.000000Z"
+      "updated_at": "2026-11-30T20:45:49.000000Z"
      },
-     "id": "01mawjsd82tdyfw9g58wec2ksk",
+     "id": "01maxk35k8acf69vrsk2nefbqw",
      "type": "people",
-     "url": "http://127.0.0.1:8089/app/aura/people/01mawjsd82tdyfw9g58wec2ksk"
+     "url": "http://127.0.0.1:8089/app/aura/people/01maxk35k8acf69vrsk2nefbqw"
     },
     {
      "attributes": {
       "company_id": null,
-      "created_at": "2026-11-28T18:20:15.000000Z",
+      "created_at": "2026-11-29T03:44:48.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "compleanno": null,
@@ -102,11 +102,11 @@
        ]
       },
       "name": "Mino Campione",
-      "updated_at": "2026-11-28T18:20:15.000000Z"
+      "updated_at": "2026-11-29T03:44:48.000000Z"
      },
-     "id": "01mawjsf0bm039bww64mn2vfc6",
+     "id": "01maxk37mvd1bgew7qcj3f3dr8",
      "type": "people",
-     "url": "http://127.0.0.1:8089/app/aura/people/01mawjsf0bm039bww64mn2vfc6"
+     "url": "http://127.0.0.1:8089/app/aura/people/01maxk37mvd1bgew7qcj3f3dr8"
     }
    ],
    "next_page": 2,

@@ -5,14 +5,14 @@
  "arguments": {
   "days": 30,
   "page": 1,
-  "record_id": "01mawjspa7x3jzc588zenwvq01",
+  "record_id": "01maxk3eby7q9p11xvje4g2atv",
   "record_type": "opportunity"
  },
  "is_error": false,
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"at\":\"2026-12-19T04:00:00+14:00\",\"by\":\"Dario D'Oltremare\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"opportunity\",\"id\":\"01mawjspa7x3jzc588zenwvq01\",\"name\":\"Trattativa 26\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawjspa7x3jzc588zenwvq01\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Trattativa 26\"},{\"field\":\"Probabilità\",\"old\":null,\"new\":\"78\"},{\"field\":\"Fase\",\"old\":null,\"new\":\"Da eliminare\"},{\"field\":\"Data di chiusura\",\"old\":null,\"new\":\"2027-02-03\"},{\"field\":\"Importo\",\"old\":null,\"new\":\"2600.25\"}],\"aura\":null}],\"days\":30,\"page\":1,\"total\":1,\"has_more\":false,\"next_page\":null}",
+    "text": "{\"items\":[{\"at\":\"2026-12-20T04:00:00+14:00\",\"by\":\"Dario D'Oltremare\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"opportunity\",\"id\":\"01maxk3eby7q9p11xvje4g2atv\",\"name\":\"Trattativa 26\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01maxk3eby7q9p11xvje4g2atv\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Trattativa 26\"},{\"field\":\"Probabilità\",\"old\":null,\"new\":\"78\"},{\"field\":\"Fase\",\"old\":null,\"new\":\"Da eliminare\"},{\"field\":\"Data di chiusura\",\"old\":null,\"new\":\"2027-02-04\"},{\"field\":\"Importo\",\"old\":null,\"new\":\"2600.25\"}],\"aura\":null}],\"days\":30,\"page\":1,\"total\":1,\"has_more\":false,\"next_page\":null}",
     "type": "text"
    }
   ],
@@ -21,7 +21,7 @@
    "has_more": false,
    "items": [
     {
-     "at": "2026-12-19T04:00:00+14:00",
+     "at": "2026-12-20T04:00:00+14:00",
      "aura": null,
      "by": "Dario D'Oltremare",
      "changes": [
@@ -42,7 +42,7 @@
       },
       {
        "field": "Data di chiusura",
-       "new": "2027-02-03",
+       "new": "2027-02-04",
        "old": null
       },
       {
@@ -53,10 +53,10 @@
      ],
      "event": "created",
      "record": {
-      "id": "01mawjspa7x3jzc588zenwvq01",
+      "id": "01maxk3eby7q9p11xvje4g2atv",
       "name": "Trattativa 26",
       "type": "opportunity",
-      "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawjspa7x3jzc588zenwvq01"
+      "url": "http://127.0.0.1:8089/app/aura/opportunities/01maxk3eby7q9p11xvje4g2atv"
      },
      "source": "mcp"
     }
