@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"math/big"
 	"net/mail"
 	"regexp"
 	"slices"
@@ -24,7 +25,8 @@ import (
 const (
 	emailLimit   = 254
 	addressLimit = 2048
-	// amountLimit is the largest amount whose cents a floating-point number still tells apart, about.
+	// amountLimit is the largest amount taken. Below it too a floating-point number does not keep the
+	// cents of every amount, and one it would change is refused.
 	amountLimit = 1e15
 )
 
@@ -37,6 +39,7 @@ var (
 	errNotAmount   = errors.New("deve essere un importo con il punto e due decimali al massimo, come 1234.50")
 	errNotDay      = errors.New("deve essere un giorno che esiste, come 2026-12-31")
 	errNotMoment   = errors.New("deve essere un giorno, come 2026-12-31, o un momento, come 2026-12-31T10:30:00+01:00") //nolint:misspell // Italian.
+	errAmountLost  = errors.New("è un importo troppo grande per essere salvato al centesimo")
 	errNotSwitch   = errors.New("deve essere true o false")
 	errNotOne      = errors.New("prende una scelta sola: il suo nome o il suo id")
 	errNotList     = errors.New("deve essere un elenco, come [\"uno\", \"due\"]")
@@ -192,22 +195,26 @@ func wholeNumber(sent any) (int64, error) {
 var writtenAmount = regexp.MustCompile(`^[+-]?\d+(?:\.\d{1,2})?$`)
 
 // amount reads a number of two decimals at most. More are refused and not rounded: "1.500" is meant as
-// fifteen hundred.
+// fifteen hundred. What is kept, written with its two decimals, is what was asked, or nothing is.
 func amount(sent any) (float64, error) {
 	written, isText := sent.(string)
 	written = strings.TrimSpace(written)
 	if number, isNumber := sent.(json.Number); isNumber {
-		read, err := number.Float64()
-		if err != nil {
-			return 0, errNotAmount
-		}
-		written = plainNumber(read)
-	} else if !isText {
+		written = number.String()
+	} else if !isText || !writtenAmount.MatchString(written) {
 		return 0, errNotAmount
 	}
 	read, err := strconv.ParseFloat(written, 64)
-	if !writtenAmount.MatchString(written) || err != nil || math.Abs(read) > amountLimit {
+	asked, exact := new(big.Rat).SetString(written)
+	if err != nil || !exact || !new(big.Rat).Mul(asked, big.NewRat(100, 1)).IsInt() {
 		return 0, errNotAmount
+	}
+	if math.Abs(read) > amountLimit {
+		return 0, errNotAmount
+	}
+	kept, _ := new(big.Rat).SetString(strconv.FormatFloat(read, 'f', 2, 64))
+	if asked.Cmp(kept) != 0 {
+		return 0, errAmountLost
 	}
 	return read + 0, nil // minus zero becomes zero
 }

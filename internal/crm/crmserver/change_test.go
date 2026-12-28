@@ -158,7 +158,7 @@ func TestSameWriteTwice(t *testing.T) {
 	task := c.made("create-task-tool", `{"title":"Un compito"}`)
 	colleague := c.one("SELECT id FROM users WHERE name = 'Elena Prova'")
 	for _, call := range []struct{ tool, arguments, id string }{
-		{"update-company-tool", `{"id":"` + company + `","name":"Due volte","custom_fields":{"settore":"x","etichette":["mai vista"],"domains":["una-volta.example"]}}`, company},
+		{"update-company-tool", `{"id":"` + company + `","name":"Due volte","custom_fields":{"settore":"x","dipendenti":43.0,"dimensione":"Grande","certificazioni":["ISO 9001"],"etichette":["mai vista"],"domains":["una-volta.example"]}}`, company},
 		{"update-people-tool", `{"id":"` + person + `","company_id":"` + company + `","custom_fields":{"emails":["uno@solo.example"],"phone_number":["+39 02 7654321"]}}`, person},
 		{"attach-note-to-entities-tool", `{"id":"` + note + `","company_ids":["` + company + `"],"people_ids":["` + person + `"]}`, note},
 		{"detach-note-from-entities-tool", `{"id":"` + note + `","people_ids":["` + person + `"]}`, note},

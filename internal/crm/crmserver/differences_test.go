@@ -84,9 +84,13 @@ var accepted = []difference{
 	{reason: "W14: an empty reference is none", files: []string{"scenarios/create-person-company#03"}, settle: keptAs("people", "company_id", "null")},
 	{reason: "W15: a tag is the option's own name", files: []string{"scenarios/create-tags#02"}, settle: reworded("VIP", "vip")},
 	{reason: "W15: a tag is trimmed", files: []string{"scenarios/create-tags#07"}, settle: reworded(" ai bordi ", "ai bordi")},
-	{reason: "W15: a tag in other letters is the same", files: []string{"scenarios/create-tags#06"},
-		settle: keptAs("custom_field_values", "json_value", `["doppia lettera"]`)},
-	{reason: "W15: a tag of blanks alone is dropped", files: []string{"scenarios/create-tags#13"}, settle: keptAs("custom_field_values", "json_value", `[]`)},
+	{reason: "W15: a tag in other letters is the same", files: []string{"scenarios/create-tags#06"}, settle: swapped(
+		`["doppia lettera","Doppia Lettera"]`, `["doppia lettera"]`, `"doppia lettera, Doppia Lettera"`, `"doppia lettera"`,
+		`[{"id":"doppia lettera","label":"doppia lettera"},{"id":"Doppia Lettera","label":"Doppia Lettera"}]`,
+		`[{"id":"doppia lettera","label":"doppia lettera"}]`)},
+	{reason: "W15: a tag of blanks alone leaves no line in the history", files: []string{"scenarios/create-tags#13"}, settle: withoutLine("etichette")},
+	{reason: "W15: a tag of blanks alone is dropped", files: []string{"scenarios/create-tags#13"},
+		settle: swapped(`["  "]`, `[]`, `[{"id":"  ","label":"  "}]`, `[]`)},
 	{reason: "W15: a tag is a text", files: []string{"scenarios/create-tags#1[45]"}, settle: refusedInstead("Etichette: deve essere un elenco di soli testi.")},
 	{reason: "W18: an encrypted field is not written", files: []string{"scenarios/create-encrypted#0[123]"}, settle: refusedInstead("è cifrato")},
 	{reason: "W19: a whole number is exact", files: []string{"scenarios/create-number#06"}, settle: reworded("9007199254740992", "9007199254740993", "9.007199254741E+15", "9007199254740993")},
@@ -95,14 +99,18 @@ var accepted = []difference{
 	{reason: "W20: an email in other letters is the same", files: []string{"scenarios/create-emails-of-somebody-else#02"},
 		settle: refusedInstead("Email: ada.esempio@agora.example è già di Ada Esempio.")},
 	{reason: "W32: an address twice in one list, in other letters, is kept once", files: []string{"scenarios/create-emails-twice-in-one-list#02"},
-		settle: keptAs("custom_field_values", "json_value", `["tripla@esempio.example"]`)},
+		settle: swapped(
+			`["tripla@esempio.example","Tripla@Esempio.example"]`, `["tripla@esempio.example"]`,
+			`"tripla@esempio.example, Tripla@Esempio.example"`, `"tripla@esempio.example"`,
+			`[{"id":"tripla@esempio.example","label":"tripla@esempio.example"},{"id":"Tripla@Esempio.example","label":"Tripla@Esempio.example"}]`,
+			`[{"id":"tripla@esempio.example","label":"tripla@esempio.example"}]`)},
 	{reason: "W22: a yes in the history is Italian", files: []string{"scenarios/create-toggle#*", "scenarios/create-checkbox#*", "scenarios/create-company-every-field#*"},
 		settle: switchesInItalian},
 	{reason: "review of the recording: an amount is written in full", files: []string{"scenarios/create-currency#05"}, settle: reworded("1.0E+15", "1000000000000000")},
 	{reason: "W25: a number or a yes in a rich text is its text", files: []string{"scenarios/create-note-from-text#14"},
-		settle: keptAs("custom_field_values", "text_value", `"\u003cp\u003e12\u003c/p\u003e"`)},
+		settle: swapped(`"12"`, `"<p>12</p>"`)},
 	{reason: "W25: a number or a yes in a rich text is its text", files: []string{"scenarios/create-note-from-text#15"},
-		settle: keptAs("custom_field_values", "text_value", `"\u003cp\u003e1\u003c/p\u003e"`)},
+		settle: swapped(`"1"`, `"<p>1</p>"`)},
 }
 
 // What a tool says when the fault is not the caller's, of a read and of a save.

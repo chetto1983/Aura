@@ -140,7 +140,9 @@ func TestCreateIsWholeOrNothing(t *testing.T) {
 						if err != nil {
 							t.Fatalf("nothing broken: %v", err)
 						}
-						t.Logf("%d statements", at-1)
+						if want := map[string]int64{"company": 14, "task": 12}[name]; at-1 != want {
+							t.Errorf("%d statements, want %d", at-1, want)
+						}
 						break
 					}
 					if err == nil || at > most {
@@ -157,6 +159,8 @@ func TestCreateIsWholeOrNothing(t *testing.T) {
 				table := kind(t, name).Table
 				id := single(t, pool, "DELETE FROM "+table+" WHERE creator_id = $1 AND id = (SELECT max(id) FROM "+table+") RETURNING id", caller.UserID)
 				exec(t, pool, "DELETE FROM custom_field_values WHERE entity_id = '"+id+"'")
+				// The new tag too, or the next way would have nothing to make.
+				exec(t, pool, "DELETE FROM custom_field_options WHERE name = 'mai usata'")
 			})
 		}
 	}

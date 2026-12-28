@@ -20,8 +20,8 @@ func refusedInstead(words string) func(want, got *answer) {
 	}
 }
 
-// keptAs is our save of a value, which Relaticle refused or kept otherwise: the one row made in the table
-// for it has this JSON in the column, null when it has none.
+// keptAs is our save of a value, which Relaticle refused: the one row made in the table for it has this
+// JSON in the column, null when it has none.
 func keptAs(table, column, value string) func(want, got *answer) {
 	return func(want, got *answer) {
 		found := 0
@@ -35,9 +35,57 @@ func keptAs(table, column, value string) func(want, got *answer) {
 				found++
 			}
 		}
-		if !got.IsError && found == 1 {
+		if want.IsError && !got.IsError && found == 1 {
 			*want = *got
 		}
+	}
+}
+
+// swapped puts ours where Relaticle's answer and rows hold theirs, both as JSON. The rest is compared.
+func swapped(pairs ...string) func(want, got *answer) {
+	ours := map[string]string{}
+	for i := 0; i < len(pairs); i += 2 {
+		ours[pairs[i]] = pairs[i+1]
+	}
+	var swap func(any) any
+	swap = func(value any) any {
+		if written, err := json.Marshal(value); err == nil {
+			if instead, found := ours[string(written)]; found {
+				var read any
+				if decode([]byte(instead), &read) == nil {
+					return read
+				}
+			}
+		}
+		switch value := value.(type) {
+		case map[string]any:
+			for name, member := range value {
+				value[name] = swap(member)
+			}
+		case []any:
+			for i, entry := range value {
+				value[i] = swap(entry)
+			}
+		}
+		return value
+	}
+	return func(want, _ *answer) {
+		want.Value = swap(want.Value)
+		for i, row := range want.Rows {
+			want.Rows[i] = swap(row)
+		}
+	}
+}
+
+// withoutLine drops the history line of a field Relaticle gave a value and ours left empty.
+func withoutLine(code string) func(want, got *answer) {
+	return func(want, _ *answer) {
+		want.Rows = slices.DeleteFunc(want.Rows, func(row any) bool {
+			after, _ := row.(map[string]any)["after"].(map[string]any)
+			properties, _ := after["properties"].(map[string]any)
+			changes, _ := properties["custom_field_changes"].([]any)
+			return len(changes) == 1 && changes[0].(map[string]any)["code"] == code
+		})
 	}
 }
 
