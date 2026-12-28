@@ -69,10 +69,15 @@ func (r *Runner) lockForThread(ctx context.Context, convID string) *sync.Mutex {
 // TryLockThread attempts to acquire the per-conversation run lock without blocking. HTTP
 // transports use it to return 409 instead of queueing an SSE run behind an already-active
 // request. Keyed by (identity, session) — the ctx principal + thread id (D-23) — so a
-// per-identity thread lock is never shared across identities.
+// per-identity thread lock is never shared across identities. A conversation being deleted is
+// refused too: what is written there goes with it.
 func (r *Runner) TryLockThread(ctx context.Context, convID string) (func(), bool) {
 	mu := r.lockForThread(ctx, convID)
 	if !mu.TryLock() {
+		return nil, false
+	}
+	if _, going := r.deleting.Load(newSessionKey(ctx, convID)); going {
+		mu.Unlock()
 		return nil, false
 	}
 	return mu.Unlock, true

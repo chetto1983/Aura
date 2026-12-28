@@ -309,9 +309,7 @@ describe('sseResume — streamRunResilient', () => {
   it('surfaces a non-OK POST body exactly like streamRun (WR-03)', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(() =>
-        Promise.resolve(new Response('thread already has an in-flight run', { status: 409 })),
-      ),
+      vi.fn(() => Promise.resolve(new Response('conversation busy', { status: 409 }))),
     );
     const updates: ThreadMessageLike[] = [];
     await streamRunResilient({
@@ -325,9 +323,7 @@ describe('sseResume — streamRunResilient', () => {
     if (last === undefined) throw new Error('expected onUpdate calls');
     expect(last.status).toEqual({ type: 'incomplete', reason: 'error' });
     expect(
-      messageParts(last).some(
-        (p) => p.type === 'text' && p.text === 'thread already has an in-flight run',
-      ),
+      messageParts(last).some((p) => p.type === 'text' && p.text === 'conversation busy'),
     ).toBe(true);
   });
 });

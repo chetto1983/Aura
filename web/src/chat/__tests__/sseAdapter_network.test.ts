@@ -225,9 +225,7 @@ describe('sseAdapter — streamRun (POST /agent/run + AbortController)', () => {
   it('a non-OK response surfaces the sanitized backend body as the error (WR-03)', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(() =>
-        Promise.resolve(new Response('thread already has an in-flight run', { status: 409 })),
-      ),
+      vi.fn(() => Promise.resolve(new Response('conversation busy', { status: 409 }))),
     );
     const updates: ThreadMessageLike[] = [];
     await streamRun({
@@ -243,7 +241,7 @@ describe('sseAdapter — streamRun (POST /agent/run + AbortController)', () => {
       ? messageParts(last).flatMap((p) => (p.type === 'text' ? [p.text] : []))
       : [];
     // The operator sees the backend's reason (409 conflict), not a bare "HTTP 409".
-    expect(texts).toContain('thread already has an in-flight run');
+    expect(texts).toContain('conversation busy');
   });
 
   it('a non-OK response with an empty body falls back to HTTP <status> (WR-03)', async () => {

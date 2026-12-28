@@ -27,9 +27,9 @@ import (
 // fallback for legacy databases that have no user identity yet.
 const localIdentityName = "local"
 
-// ErrThreadBusy reports that a caller tried to start a second concurrent run for
-// the same conversation through a non-blocking channel such as AG-UI.
-var ErrThreadBusy = errors.New("thread already has an in-flight run")
+// ErrThreadBusy reports that a caller tried, through a non-blocking channel such as AG-UI, to start a
+// run in a conversation that has one, or that is being deleted. The cockpit shows its words.
+var ErrThreadBusy = errors.New("conversation busy")
 
 type threadLockHeldKey struct{}
 
@@ -152,7 +152,7 @@ type Runner struct {
 	// ctx-cancel so the delete lifecycle can abort exactly the owner's in-flight turn.
 	threadLocks sync.Map       // sessionKey -> *sync.Mutex
 	sessions    sync.Map       // sessionKey -> context.CancelFunc (in-flight turn)
-	deleting    sync.Map       // sessionKey of a conversation whose teardown runs: LockThread waits for its end
+	deleting    sync.Map       // sessionKey of a conversation whose teardown runs: TryLockThread refuses it
 	wg          sync.WaitGroup // tracks the auto-title and teacher workers (D-A5-01); Stop joins it (goleak-clean)
 	// stopMu guards (re)arming the SINGLE wg-drain waiter that closes stopDone. While a
 	// worker runs, stopDone stays non-nil so repeated Stop reuses ONE waiter — a hung

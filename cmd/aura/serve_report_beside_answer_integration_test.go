@@ -123,8 +123,11 @@ func (b *besideAnswer) holds(conversationID string, n int) []string {
 }
 
 func answeredOverATool() *agenttest.FakeClient {
+	// The words beside a call are shown while it runs, and not stored: none lights the chat's dot.
+	announced := agenttest.ToolCallTurn(agenttest.MakeToolCall(uuid.NewString(), "meanwhile", `{}`))
+	announced.Chunks = append([]llm.Chunk{{Text: "Guardo subito…"}}, announced.Chunks...)
 	return agenttest.NewFakeClient(
-		agenttest.ToolCallTurn(agenttest.MakeToolCall(uuid.NewString(), "meanwhile", `{}`)),
+		announced,
 		agenttest.TextChunks("stop", "Ecco la risposta."),
 		agenttest.TextChunks("stop", "Un'altra risposta."),
 	)
@@ -250,5 +253,45 @@ func TestAResultOutlivesAChatDeletedWhileItWaits(t *testing.T) {
 	}
 	if task, err := tasks.GetTask(b.ctx, run.TaskID); err != nil || task.OriginConversationID != main {
 		t.Errorf("the task is in %s, %v; want %s", task.OriginConversationID, err, main)
+	}
+}
+
+// heldShares is a deletion that stops halfway until it is let go on.
+type heldShares struct{ reached, goOn chan struct{} }
+
+func (h heldShares) RevokeConversationShares(context.Context, string, string) error {
+	close(h.reached)
+	<-h.goOn
+	return nil
+}
+
+// A job that ends while its chat is being deleted, with no answer running there, is told in the main
+// chat, and no message of the person's starts an answer in the chat about to go.
+func TestAResultOutlivesAChatBeingDeleted(t *testing.T) {
+	b := newBesideAnswer(t, func(*besideAnswer) {}, agenttest.NewFakeClient())
+	half := heldShares{reached: make(chan struct{}), goOn: make(chan struct{})}
+	b.run.SetShareRevoker(half)
+	deleted := make(chan error, 1)
+	go func() {
+		_, err := b.run.DeleteConversationLifecycle(b.ctx, b.owner, b.convID)
+		deleted <- err
+	}()
+	<-half.reached
+	b.ends(cron.KindReminder, b.convID, "innaffia il basilico")
+	if unlock, free := b.run.TryLockThread(b.ctx, b.convID); free {
+		unlock()
+		t.Error("an answer could start in a chat about to go")
+	}
+	close(half.goOn)
+	if err := <-deleted; err != nil {
+		t.Fatal(err)
+	}
+
+	main, err := b.homes.MainConversation(b.ctx, b.owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := b.holds(main, 1); !slices.Equal(got, []string{"innaffia il basilico"}) {
+		t.Errorf("the main chat holds %q", got)
 	}
 }

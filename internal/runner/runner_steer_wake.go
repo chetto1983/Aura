@@ -102,12 +102,11 @@ func (r *Runner) WakeWithSteer(
 // shutdown while a foreground turn owns the lock. A host that registers the wake as
 // a run (agui) takes the lock here and hands WakeWithSteer the ctx that says so.
 func (r *Runner) LockThread(ctx context.Context, convID string) (func(), error) {
-	mu, key := r.lockForThread(ctx, convID), newSessionKey(ctx, convID)
 	ticker := time.NewTicker(10 * time.Millisecond)
 	defer ticker.Stop()
 	for {
-		if _, going := r.deleting.Load(key); !going && mu.TryLock() {
-			return mu.Unlock, nil
+		if unlock, free := r.TryLockThread(ctx, convID); free {
+			return unlock, nil
 		}
 		select {
 		case <-ctx.Done():
