@@ -91,6 +91,30 @@ function ingestionFixture(initial: IngestionState | null) {
 
 const ready: IngestionState = { status: 'ready', in_progress: 0, finished: 1, errors: 0 };
 
+it('gives the page the same answer while the server says the same', async () => {
+  const fixture = ingestionFixture(ready);
+  let renders = 0;
+  const { result } = renderHook(
+    () => {
+      renders += 1;
+      return useIngestion('alice');
+    },
+    { wrapper: fixture.wrapper },
+  );
+  await waitFor(() => {
+    expect(result.current.data).toEqual(ready);
+  });
+  const [answer, drawn] = [result.current, renders];
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  await act(async () => {
+    await answer.refetch();
+    // TanStack tells its observers on a later tick.
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  });
+  expect(result.current).toBe(answer);
+  expect(renders).toBe(drawn);
+});
+
 it.each([
   { from: null, to: ready, transition: 'empty to indexed' },
   { from: ready, to: null, transition: 'indexed to empty' },
@@ -100,7 +124,7 @@ it.each([
     const fixture = ingestionFixture(from);
     const { result } = renderHook(() => useIngestion('alice'), { wrapper: fixture.wrapper });
     await waitFor(() => {
-      expect(result.current.isSuccess).toBe(true);
+      expect(result.current.data).not.toBeUndefined();
     });
     fixture.expectInvalidation('alice', false);
     fixture.observe(to);
@@ -131,7 +155,7 @@ it('keeps cached documents fresh across repeated successful empty snapshots', as
   const fixture = ingestionFixture(null);
   const { result } = renderHook(() => useIngestion('alice'), { wrapper: fixture.wrapper });
   await waitFor(() => {
-    expect(result.current.isSuccess).toBe(true);
+    expect(result.current.data).not.toBeUndefined();
   });
   await act(() => result.current.refetch());
   fixture.expectInvalidation('alice', false);
@@ -163,7 +187,7 @@ it('starts a separate observation when identity changes after an empty snapshot'
     wrapper: fixture.wrapper,
   });
   await waitFor(() => {
-    expect(result.current.isSuccess).toBe(true);
+    expect(result.current.data).not.toBeUndefined();
   });
   fixture.observe(ready);
   rerender({ identity: 'bob' });

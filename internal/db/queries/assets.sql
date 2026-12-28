@@ -263,6 +263,13 @@ SELECT object_key FROM aura.assets
 WHERE identity_id = $1
   AND object_key = ANY(sqlc.arg(object_keys)::text[]);
 
+-- name: AgentObjectKeys :many
+-- The keys of the files Aura delivered to the identity. Their rows do not say whether she wrote them, so
+-- the document fill pass reads none; a row already deleted is still of a file of hers.
+SELECT object_key FROM aura.assets
+WHERE identity_id = $1
+  AND source_kind = 'agent';
+
 -- name: RelocateAsset :exec
 -- Moves the identity's row in one bucket from from_key to to_key, taking new_name when the
 -- move carries one. The file manager copies the object first and deletes the source after,

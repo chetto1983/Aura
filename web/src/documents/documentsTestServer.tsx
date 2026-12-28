@@ -319,6 +319,7 @@ export function stubServer(
     page: PAGE,
     ignoreCounts: false,
   };
+  const fill = { before: 0, needs_company: false };
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -327,6 +328,7 @@ export function stubServer(
       if (url.pathname === '/api/me')
         return json({ identity_id: 'documents-test', capabilities: [] });
       if (url.pathname === '/api/documents/ingestion') return json({ indexing: null });
+      if (url.pathname === '/api/documents/fill' && method === 'GET') return json(fill);
       if (url.pathname === '/api/documents/views' && method === 'GET') return json({ views: [] });
       const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined;
       const noted = /^\/api\/documents\/d2\/notes(?:\/([^/]+))?$/.exec(url.pathname);
@@ -398,7 +400,7 @@ export function stubServer(
       return counted(library.page, counts, library.ignoreCounts);
     }),
   );
-  return { lists, requests, posts, writes, trash, library };
+  return { lists, requests, posts, writes, trash, library, fill };
 }
 
 /** The trash the stub starts with: "occupato" was deleted from a name another file holds now. */

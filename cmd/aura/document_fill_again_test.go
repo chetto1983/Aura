@@ -334,7 +334,7 @@ func TestTagsThatFailLoseOnlyTheTags(t *testing.T) {
 			b.model.unsure = false
 			b.model.tags, b.model.tagsFail = map[string]float64{"Furgone": 0.6}, http.StatusBadGateway
 			p.lookAgain()
-			b.run(t)
+			b.once(t)
 			if p.said(docfields.FieldType) != "new:Fattura" || p.said(docfields.FieldTag) != "tag-Furgone" || !p.noModel || b.model.requests() != 2 {
 				t.Fatalf("first: %d requests, %+v", b.model.requests(), p)
 			}
@@ -343,19 +343,60 @@ func TestTagsThatFailLoseOnlyTheTags(t *testing.T) {
 			if back {
 				b.model.tagsFail, want = 0, "?tag-Furgone"
 			}
-			b.clock = b.clock.Add(time.Minute)
+			// The fields were answered, so nothing is paused: the tags have their second try at once.
 			b.run(t)
-			// The sample, then the tags: the type is not asked again.
+			// The tags alone: the type is not asked again.
 			if p.said(docfields.FieldType) != "new:Fattura" || p.said(docfields.FieldDocumentDate) != "2026-04-14" || p.said(docfields.FieldTag) != want ||
-				p.noModel || b.model.requests() != 4 || len(chat.requests) != 0 {
+				p.noModel || b.model.requests() != 3 || len(chat.requests) != 0 {
 				t.Fatalf("then: %d requests, %+v", b.model.requests(), p)
 			}
 			b.clock = b.clock.Add(24 * time.Hour)
 			b.run(t)
-			if b.model.requests() != 4 {
+			if b.model.requests() != 3 {
 				t.Fatalf("asked again: %d requests", b.model.requests())
 			}
 		})
+	}
+}
+
+// The tags of one paper failing say nothing of the service: the next paper is asked at once.
+func TestTagsThatFailPauseNobody(t *testing.T) {
+	store := papers(2)
+	store.tags = tagNamed("Furgone")
+	b := newFillBench(t, store)
+	b.model.tags, b.model.tagsFail = map[string]float64{"Furgone": 0.9}, http.StatusBadGateway
+	b.once(t)
+	b.once(t)
+	for _, p := range store.papers {
+		if !p.filled || p.said(docfields.FieldType) != "new:Fattura" || !p.noModel {
+			t.Fatalf("%+v", p)
+		}
+	}
+}
+
+// The key or the credits can fail on the tags' request first: that is nobody's paper, and pauses.
+func TestTagsRefusedForTheAccountPause(t *testing.T) {
+	store := papers(2)
+	store.tags = tagNamed("Furgone")
+	b := newFillBench(t, store)
+	b.model.tags, b.model.tagsFail = map[string]float64{"Furgone": 0.9}, http.StatusPaymentRequired
+	b.run(t)
+	if b.model.requests() != 2 || store.papers[0].filled && !store.papers[0].noModel {
+		t.Fatalf("%d requests, %+v", b.model.requests(), store.papers[0])
+	}
+}
+
+// A reading for the tags alone keeps what the reading of the fields had left to be found again.
+func TestAReadingForTheTagsKeepsWhatIsToBeFoundAgain(t *testing.T) {
+	store := papers(1)
+	store.tags = tagNamed("Furgone")
+	p := store.papers[0]
+	p.filled, p.noModel, p.tagsOnly, p.again = true, true, true, true
+	b := newFillBench(t, store)
+	b.model.tags = map[string]float64{"Furgone": 0.9}
+	b.once(t)
+	if p.tagsOnly || !p.again || p.said(docfields.FieldTag) != "tag-Furgone" {
+		t.Fatalf("%+v", p)
 	}
 }
 
@@ -365,12 +406,11 @@ func TestTagsThatFailDoNotAnswerForTheChatModel(t *testing.T) {
 	store.tags = tagNamed("Furgone")
 	b, chat := newChatBench(t, store)
 	b.model.tags, b.model.tagsFail = map[string]float64{"Furgone": 0.9}, http.StatusBadGateway
-	b.run(t)
+	b.once(t)
 	b.model.tagsFail = 0
-	b.clock = b.clock.Add(time.Minute)
 	b.run(t)
 	if p := store.papers[0]; p.said(docfields.FieldType) != "new:Lettera" || p.said(docfields.FieldTag) != "tag-Furgone" || p.said(docfields.FieldDocumentDate) != "2026-04-14" ||
-		len(chat.requests) != 1 || b.model.requests() != 4 {
+		len(chat.requests) != 1 || b.model.requests() != 3 {
 		t.Fatalf("%d requests, %d calls, %+v", b.model.requests(), len(chat.requests), p)
 	}
 }

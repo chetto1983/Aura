@@ -96,6 +96,13 @@ function DetailPage({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [fileDirty, setFileDirty] = useState(false);
+  // The document as it stood when a saved change could not be read back: nothing is left to save,
+  // and the page keeps what was saved until the document is read again.
+  const [unread, setUnread] = useState<Detail | null>(null);
+  if (unread && unread !== doc) {
+    setUnread(null);
+    setDiff(EMPTY_DIFF);
+  }
   const [tab, setTab] = useState('details');
   const wide = useWideView('(max-width: 1023px)');
   const [pending, setPending] = useState<(() => void) | null>(null);
@@ -112,8 +119,8 @@ function DetailPage({
   const form = formWithDiff(doc, diff);
   // Read against what the document holds now: a field the person cleared may have been filled
   // again since, and what Save sends must still leave it empty.
-  const change = formDiff(doc, form);
-  const dirty = !isEmptyDiff(change);
+  const change = formDiff(doc, form, diff);
+  const dirty = !unread && !isEmptyDiff(change);
   const blocker = useBlocker(() => !allowNavigation.current && (dirty || fileDirty || busy));
   useBeforeUnload((event) => {
     if (dirty || fileDirty || busy) event.preventDefault();
@@ -195,6 +202,10 @@ function DetailPage({
           // "the change is saved" would say it is not.
           const read = client.getQueryState(['document', identity, doc.id])?.status === 'success';
           if (active() && read) setDiff(EMPTY_DIFF);
+          else if (active() && dirty) {
+            setUnread(doc);
+            setError(unconfirmed || t('documents.detail.savedNotRead'));
+          }
         }
       });
     };
@@ -408,7 +419,8 @@ function DetailPage({
                       doc={doc}
                       form={form}
                       onChange={(next) => {
-                        setDiff(formDiff(doc, next));
+                        setUnread(null);
+                        setDiff(formDiff(doc, next, diff));
                       }}
                       lists={lists.lists}
                       customFields={lists.customFields}

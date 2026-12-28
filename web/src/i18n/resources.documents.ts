@@ -4,6 +4,14 @@ import { workspaceEn, workspaceIt } from './resources.documents.workspace';
 export const documentsEn = {
   documents: {
     workspace: workspaceEn,
+    fill: {
+      before_one: 'One earlier document is still empty',
+      before_other: '{{count}} earlier documents are still empty',
+      fillThem: 'Fill them in',
+      company: "Add your company to your profile, so I don't mistake it for the sender.",
+      openProfile: 'Open profile',
+      dismiss: 'Dismiss',
+    },
     trash: trashEn,
     title: 'Documents',
     views: { label: 'View', folders: 'Folders', documents: 'Documents' },
@@ -203,6 +211,7 @@ export const documentsEn = {
       failed: 'The change did not go through: {{message}}',
       savedNotConfirmed: 'The change is saved, the confirmation is not: {{message}}',
       changedMeanwhile: 'A value changed while you were looking: check again, then confirm.',
+      savedNotRead: 'The change is saved, but the page could not read it back.',
       loading: 'Opening the document...',
       loadFailed: 'Could not open the document.',
       action: {
@@ -226,6 +235,14 @@ export const documentsEn = {
 export const documentsIt = {
   documents: {
     workspace: workspaceIt,
+    fill: {
+      before_one: 'Un documento di prima è ancora vuoto',
+      before_other: '{{count}} documenti di prima sono ancora vuoti',
+      fillThem: 'Compilali',
+      company: 'Scrivi la tua azienda nel profilo: così non la scambio per chi ti scrive.',
+      openProfile: 'Apri il profilo',
+      dismiss: 'Chiudi',
+    },
     trash: trashIt,
     title: 'Documenti',
     views: { label: 'Vista', folders: 'Cartelle', documents: 'Documenti' },
@@ -425,6 +442,7 @@ export const documentsIt = {
       failed: 'La modifica non è andata a buon fine: {{message}}',
       savedNotConfirmed: 'La modifica è salvata, la conferma no: {{message}}',
       changedMeanwhile: 'Un valore è cambiato mentre guardavi: ricontrolla, poi conferma.',
+      savedNotRead: 'La modifica è salvata, ma la pagina non è riuscita a rileggerla.',
       loading: 'Apertura del documento...',
       loadFailed: 'Impossibile aprire il documento.',
       action: {

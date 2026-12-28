@@ -15,7 +15,9 @@ import (
 // The fill pass (docs/superpowers/specs/2026-12-27-documents-like-paperless-design.md, section 2)
 // gives a paper its fields after the person's rules have read it. Its state stands on the indexed
 // row, beside df_passed_at:
-//   - df_fill: "filled", or "before" for what an older Aura had indexed, which waits for the person's word;
+//   - df_fill: "filled", "skipped" for what is no paper, or "before" for what an older Aura had indexed,
+//     which waits for the person's word (fill_waiting.go);
+//   - df_fill_old: it was among those from before, and is read after the new ones until nothing waits;
 //   - df_filled_at: the indexed_at the paper was filled at, so one indexed again is filled again;
 //   - df_fill_no_model: it was filled while there was no decision model to ask, and is due when there is one;
 //   - df_fill_tags_only: the decision model has answered for its fields, and it waits for the tags alone;
@@ -69,7 +71,7 @@ type Filling struct {
 // fillDueWhere admits the papers the rules pass has read at their present indexed_at that nobody has
 // confirmed, and that nobody has read as they are now or that wait for one of the models there are.
 func fillDueWhere(there Models, l looks) string {
-	open := fillUnread + " OR " + fillBehind(l)
+	open := fillUnread(l) + " OR " + fillBehind(l)
 	if there.Decision {
 		open += " OR df_fill_no_model = true"
 	}
@@ -77,13 +79,13 @@ func fillDueWhere(there Models, l looks) string {
 		open += " OR df_fill_no_chat = true"
 	}
 	return "indexed_at IS NOT NULL AND df_passed_at = indexed_at AND df_reviewed_at IS NULL " +
-		"AND (df_gone_at IS NULL OR df_gone_at <> indexed_at) " +
-		"AND (df_fill IS NULL OR df_fill <> '" + fillBefore + "') AND (" + open + ")"
+		"AND (df_gone_at IS NULL OR df_gone_at <> indexed_at) AND (" + open + ")"
 }
 
-// FillDue reads the papers to fill: those nobody has read first, then the ones for the decision model, the
-// one read longest ago before the others so that change after change reaches them all, then the ones that
-// only wait for the chat model; the newest first among equals. there says which models there are to ask.
+// FillDue reads the papers to fill: the new ones before those from before, which so hold none back. Of each,
+// those nobody has read first, then the ones for the decision model, the one read longest ago before the
+// others so that change after change reaches them all, then the ones that only wait for the chat model; the
+// newest first among equals. there says which models there are to ask.
 func (s *Store) FillDue(ctx context.Context, identityID string, limit int, there Models) (docs []DocumentText, err error) {
 	defer func() { err = withoutDetail(err) }()
 	c, err := s.tenants.For(ctx, identityID)
@@ -94,19 +96,21 @@ func (s *Store) FillDue(ctx context.Context, identityID string, limit int, there
 	if err != nil || !indexed {
 		return nil, err
 	}
-	if err := s.markBefore(ctx, identityID); err != nil {
+	params := map[string]any{}
+	paper, err := s.sortOut(ctx, identityID, c, params)
+	if err != nil {
 		return nil, err
 	}
 	changes, err := readLooks(ctx, c)
 	if err != nil {
 		return nil, err
 	}
-	behind := fillBehind(changes)
+	unread, behind := fillUnread(changes), fillBehind(changes)
 	rows, err := c.Query(ctx, fmt.Sprintf("SELECT %[1]s, %[2]s AS unread, %[3]s AS behind, "+
 		"if(%[2]s, 0, if((%[3]s OR df_fill_no_model = true), 1, 2)) AS turn, "+
-		"if(%[2]s, 0, ifnull(df_fill_look, 0)) AS read_at, df_fill_tags_only, df_fill_look, df_fill_again, df_fill_no_model, df_fill_no_chat, df_fill_chat_for "+
-		"FROM %[4]s WHERE %[5]s ORDER BY turn, read_at, indexed_at DESC, source_key LIMIT %[6]d",
-		documentTextColumns, fillUnread, behind, arcadedb.IndexedDocumentType, fillDueWhere(there, changes), limit), nil)
+		"if(%[2]s, 0, ifnull(df_fill_look, 0)) AS read_at, if((ifnull(df_fill, '') = '%[7]s' OR ifnull(df_fill_old, false) = true), 1, 0) AS old, df_fill_tags_only, df_fill_look, df_fill_again, df_fill_no_model, df_fill_no_chat, df_fill_chat_for "+
+		"FROM %[4]s WHERE %[5]s AND %[8]s ORDER BY old, turn, read_at, indexed_at DESC, source_key LIMIT %[6]d",
+		documentTextColumns, unread, behind, arcadedb.IndexedDocumentType, fillDueWhere(there, changes), limit, fillBefore, paper), params)
 	if err != nil {
 		return nil, fmt.Errorf("read the papers to fill: %w", err)
 	}
@@ -217,6 +221,7 @@ func (s *Store) Fill(ctx context.Context, identityID string, doc DocumentText, f
 		}
 	}
 	sc.add("UPDATE " + arcadedb.IndexedDocumentType + " SET df_fill = '" + fillFilled + "', df_filled_at = indexed_at, df_fill_sha = raw_sha256, df_fill_text_sha = normalized_text_sha256" +
+		", df_fill_old = " + sc.bind(doc.old && (found.Waits.Decision || found.Waits.Chat)) +
 		", df_fill_look = " + sc.bind(doc.look) + ", df_fill_again = " + sc.bind(found.Again) +
 		", df_fill_chat_for = " + sc.bind(orEmpty(found.ChatFor)) + ", df_fill_tags_only = " + sc.bind(found.TagsOnly) +
 		", df_fill_no_model = " + sc.bind(found.Waits.Decision) + ", df_fill_no_chat = " + sc.bind(found.Waits.Chat) +

@@ -44,7 +44,9 @@ func markBeforeOnce(ctx context.Context, identityID string, c *arcadedb.Client) 
 	if len(stamps) > 0 {
 		return true, nil
 	}
-	rows, err := c.Command(ctx, fmt.Sprintf("UPDATE %s SET df_fill = '%s' WHERE df_passed_at IS NOT NULL AND df_fill IS NULL LIMIT %d",
+	// The hashes tell the same paper indexed again from another one loaded under its name.
+	rows, err := c.Command(ctx, fmt.Sprintf("UPDATE %s SET df_fill = '%s', df_filled_at = indexed_at, df_fill_sha = raw_sha256, "+
+		"df_fill_text_sha = normalized_text_sha256 WHERE df_passed_at IS NOT NULL AND df_fill IS NULL LIMIT %d",
 		arcadedb.IndexedDocumentType, fillBefore, markBeforeBatch), nil)
 	if err != nil {
 		return false, fmt.Errorf("mark the papers from before: %w", err)

@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/chetto1983/aura/internal/assets"
 	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/documents"
@@ -101,7 +102,7 @@ func newRuntimeAssetProcessingWorker(
 	}
 	wakes := map[string][]*identityHeat{documents.IngestionJobsChannel: {ingestion.heat}}
 	if fields := newRuntimeDocumentFields(cfg, "document fields pass"); fields != nil {
-		fields.WithOwnNames(ownNames(profilesOf(pool)))
+		fields.WithOwnNames(ownNames(profilesOf(pool))).WithDelivered(assets.NewStore(pool).AgentObjectKeys)
 		fillHeat := newIdentityHeat(0)
 		pass := &runtimeTenantIngestionProcessor{
 			identities:     identity.New(pool),

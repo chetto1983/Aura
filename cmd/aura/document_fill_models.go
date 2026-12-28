@@ -97,6 +97,18 @@ func (s *modelService) heard(paper string, err error) (settled bool) {
 	return true
 }
 
+// heardTags is heard for a paper's tags when its fields have just been answered: the service works, so its
+// count starts there, and the paper has two tries of its own. The key, the credits and the rate are still
+// the service's.
+func (s *modelService) heardTags(paper string, err error) (settled bool) {
+	if paperRefused(err) || ofTheAccount(err) {
+		return s.heard(paper, err)
+	}
+	s.pause = pause{}
+	s.failed[paper] = true
+	return false
+}
+
 // forget lets go of an identity's papers that failed once. It is for when none of them is due: they
 // were confirmed, removed or indexed again before their second try.
 func (s *modelService) forget(identityID string) {

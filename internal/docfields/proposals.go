@@ -67,7 +67,8 @@ func (s *Store) adoptInDiff(ctx context.Context, identityID string, d Diff) (Dif
 			set[i].ValueKey, set[i].Display = id, nil
 		}
 	}
-	return Diff{Set: set, Remove: d.Remove}, nil
+	d.Set = set
+	return d, nil
 }
 
 // adopt replaces each proposed name the record holds by the label adopted for it, accepted. A tag

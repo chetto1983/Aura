@@ -92,10 +92,18 @@ func whole(raw any) int {
 
 // fillUnread admits the papers nobody read as they are now; one indexed again with the same bytes and the
 // same text was read. The server compares the times: it writes one of a whole second in two ways. A comparison with a
-// null is null, which counts as false (both measured 2026-12-28 on 26.12.1).
-const fillUnread = "(df_fill IS NULL OR (df_filled_at <> indexed_at AND " +
-	"(df_fill_sha IS NULL OR raw_sha256 IS NULL OR raw_sha256 = '' OR df_fill_sha <> raw_sha256 OR " +
-	"ifnull(df_fill_text_sha, '') <> ifnull(normalized_text_sha256, ''))))"
+// null is null, which counts as false (both measured 2026-12-28 on 26.12.1). A paper from before is read on the
+// person's word, or when other bytes came under its name: it is a new paper then.
+func fillUnread(l looks) string {
+	before := "df_fill_sha <> raw_sha256 AND raw_sha256 <> ''"
+	if l[stampFillBefore] > 0 {
+		before = "true = true"
+	}
+	return "(df_fill IS NULL OR (df_fill = '" + fillBefore + "' AND " + before + ") OR " +
+		"(df_fill = '" + fillFilled + "' AND df_filled_at <> indexed_at AND " +
+		"(df_fill_sha IS NULL OR raw_sha256 IS NULL OR raw_sha256 = '' OR df_fill_sha <> raw_sha256 OR " +
+		"ifnull(df_fill_text_sha, '') <> ifnull(normalized_text_sha256, ''))))"
+}
 
 // fillBehind admits the filled ones a change came after.
 func fillBehind(l looks) string {
@@ -105,7 +113,7 @@ func fillBehind(l looks) string {
 // standing reads how a paper stands from its row, with unread and behind as the server answered.
 func (doc *DocumentText) standing(row map[string]any, l looks) {
 	unread, behind := row["unread"] == true, row["behind"] == true
-	doc.look = l.last()
+	doc.look, doc.old = l.last(), whole(row["old"]) == 1
 	doc.Filled = !unread && !behind
 	doc.Again = !doc.Filled || row["df_fill_again"] == true
 	doc.TagsOnly = doc.Filled && row["df_fill_tags_only"] == true

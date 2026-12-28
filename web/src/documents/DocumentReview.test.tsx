@@ -154,6 +154,45 @@ describe('the review of what the person saw', () => {
     expect(screen.getByLabelText(DATE)).toHaveProperty('value', '2026-04-15');
   });
 
+  it('says that a plain save is saved when the document cannot be read again', async () => {
+    const server = invoiceServer();
+    server.patch = () => {
+      server.down = true;
+      return Response.json({ ok: true });
+    };
+    const { onClose } = await open();
+    typeDate('2026-04-15');
+    fireEvent.click(screen.getByRole('button', { name: 'Salva dettagli' }));
+    await screen.findByText('La modifica è salvata, ma la pagina non è riuscita a rileggerla.');
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Salva dettagli' })).toHaveProperty(
+        'disabled',
+        true,
+      );
+    });
+    expect(screen.getByLabelText(DATE)).toHaveProperty('value', '2026-04-15');
+    fireEvent.click(screen.getByRole('button', { name: 'Documenti' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('sends what was cleared also when Aura has withdrawn it meanwhile', async () => {
+    const server = invoiceServer();
+    const { client } = await open();
+    const seen = server.values.find((v) => v.field === 'document_date')?.value_key;
+    typeDate('');
+    server.values = server.values.filter((v) => v.field !== 'document_date');
+    await act(() => client.invalidateQueries({ queryKey: ['document'] }));
+    fireEvent.click(screen.getByRole('button', { name: 'Salva dettagli' }));
+    await waitFor(() => {
+      expect(server.writes).toHaveLength(1);
+    });
+    expect(server.writes[0]?.body).toEqual({
+      set: [],
+      remove: [{ field: 'document_date', value_key: seen }],
+    });
+  });
+
   it('confirms nothing when the change fails, and keeps it on the page', async () => {
     const server = invoiceServer();
     server.patch = refused;

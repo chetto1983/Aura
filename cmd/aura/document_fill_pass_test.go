@@ -44,6 +44,14 @@ func newFillBench(t *testing.T, store *fakeFiller) *fillBench {
 	return b
 }
 
+// once reads one paper.
+func (b *fillBench) once(t *testing.T) {
+	t.Helper()
+	if n, err := b.pass.ProcessOnce(t.Context()); n != 1 || err != nil {
+		t.Fatalf("one pass: %d, %v", n, err)
+	}
+}
+
 // run runs the pass until it finds nothing to do, as the heat does.
 func (b *fillBench) run(t *testing.T) {
 	t.Helper()

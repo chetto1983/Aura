@@ -155,6 +155,13 @@ func TestWhatThePersonTookOffIsRefusedAlsoWhenItWentBefore(t *testing.T) {
 	if f, _ = recordOf(t, c, "chat/b.pdf"); len(f.Rejections) != 0 {
 		t.Fatalf("refused %+v", f.Rejections)
 	}
+	// A bulk edit whose selection came down to one document names what the whole filter showed.
+	if err := s.ApplyToDocuments(ctx, id, []string{docID("chat/b.pdf")}, Diff{Remove: []ValueRef{date, tag}}); err != nil {
+		t.Fatal(err)
+	}
+	if f, _ = recordOf(t, c, "chat/b.pdf"); len(f.Rejections) != 0 {
+		t.Fatalf("a bulk edit of one refused %+v", f.Rejections)
+	}
 }
 
 // The person cleared the date they saw while Aura put another: the field is empty, and neither date comes

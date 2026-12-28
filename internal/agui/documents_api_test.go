@@ -38,6 +38,8 @@ type fakeDocumentsStore struct {
 	field     docfields.CustomField
 	selection []string
 	missing   []string
+	state     docfields.FillState
+	stateErr  error
 }
 
 func (f *fakeDocumentsStore) note(identity, call string, ids ...string) error {
@@ -192,6 +194,9 @@ func TestDocumentsRoutesAnswer503Unwired(t *testing.T) {
 		{http.MethodDelete, "/api/documents/custom-fields/cf1", ""},
 		{http.MethodGet, "/api/documents/trash", ""},
 		{http.MethodPost, "/api/documents/d1/trash", ""},
+		{http.MethodGet, "/api/documents/fill", ""},
+		{http.MethodPost, "/api/documents/fill/before", ""},
+		{http.MethodPost, "/api/documents/fill/company-line", ""},
 	} {
 		if code, body := documentsRequest(t, s, c.method, c.path, c.body); code != http.StatusServiceUnavailable || body["error"] != "documents_unavailable" {
 			t.Errorf("%s %s = %d %v, want 503 documents_unavailable", c.method, c.path, code, body)
@@ -299,7 +304,7 @@ func TestDocumentsPatchAppliesTheDiffToThatDocument(t *testing.T) {
 	code, _ := documentsRequest(t, documentsServer(store), http.MethodPatch, "/api/documents/d1",
 		`{"set":[{"field":"type","value_key":"t1"}],"remove":[{"field":"tag","value_key":"g1"}]}`)
 	if code != http.StatusOK || !slices.Equal(store.ids, []string{"d1"}) || len(store.diff.Set) != 1 ||
-		store.diff.Set[0].ValueKey != "t1" || store.diff.Remove[0].ValueKey != "g1" {
+		store.diff.Set[0].ValueKey != "t1" || store.diff.Remove[0].ValueKey != "g1" || !store.diff.OwnPage {
 		t.Fatalf("patch = %d, ids %v, diff %+v", code, store.ids, store.diff)
 	}
 	if code, _ := documentsRequest(t, documentsServer(store), http.MethodPatch, "/api/documents/d1", `{"set":[],"owner":"x"}`); code != http.StatusBadRequest {

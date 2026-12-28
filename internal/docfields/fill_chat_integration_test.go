@@ -23,6 +23,7 @@ func fillWaiting(t *testing.T, s *Store, ctx context.Context, id string, doc Doc
 
 func byHand(t *testing.T, s *Store, ctx context.Context, id string, d Diff) {
 	t.Helper()
+	d.OwnPage = true
 	if err := s.ApplyToDocuments(ctx, id, []string{docID("chat/a.pdf")}, d); err != nil {
 		t.Fatal(err)
 	}

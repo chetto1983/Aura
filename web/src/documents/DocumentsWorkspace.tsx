@@ -20,6 +20,7 @@ import {
 } from './documentRoute';
 import { DocumentTable } from './DocumentTable';
 import { DocumentCards } from './DocumentCards';
+import { FillNotices } from './FillNotices';
 import { SaveViewButton } from './SavedViews';
 import { Select } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
@@ -184,6 +185,7 @@ export default function DocumentsWorkspace({ upload }: { readonly upload?: React
         <SaveViewButton identity={identityId} query={query} />
       </header>
       <div className="shrink-0">
+        <FillNotices />
         {bulk.active ? (
           <BulkBar {...bulk.bar} lists={lists} customFields={customFields} />
         ) : (

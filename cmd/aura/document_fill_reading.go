@@ -98,12 +98,23 @@ func (p *documentFillPass) recognise(ctx context.Context, asker *routedAsker, do
 		// They fail on their own: a paper whose fields failed once has two tries for its tags all the same.
 		version += "\x00tags"
 	}
-	settled := asker != nil && (!asked || p.model.heard(version, err))
+	var settled bool
+	switch {
+	case asker == nil:
+	case !asked:
+		settled = true
+	case result.OnlyTagsLeft && slices.ContainsFunc(result.Answered, func(field string) bool { return slices.Contains(modelFields, field) }):
+		settled = p.model.heardTags(version, err)
+	default:
+		settled = p.model.heard(version, err)
+	}
 	read := reading{Values: append(values, valuesOf(result.Values)...), byModel: asked && err == nil, err: err}
 	for _, v := range read.Values {
 		paper.Held = append(paper.Held, v.Field)
 	}
 	read.Stale, read.Again = notFound(doc, read.Values, result, lists.Tags)
+	// A reading for the tags alone says nothing of what the fields left to be found again.
+	read.Again = read.Again || doc.TagsOnly && doc.Again
 	// What an earlier reading guessed says more than the text alone.
 	for _, guess := range doc.Record.Guesses {
 		if slices.Contains(result.Unasked, guess.Field) || doc.TagsOnly && guess.Field != docfields.FieldTag {

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { PageHeading } from '../shell/PageHeading';
 import { EMPTY_FILTER, fetchDocuments, fetchTotal } from './documentsApi';
 import { documentHref, readDocumentQuery, savedViewHref } from './documentRoute';
+import { FillNotices } from './FillNotices';
 import type { SavedView } from './workspaceApi';
 import { Button } from '@/components/ui/button';
 
@@ -38,6 +39,9 @@ export function DocumentsOverview({
         </div>
         {upload}
       </header>
+      <div className="-mx-4 mb-7 empty:hidden md:-mx-8">
+        <FillNotices />
+      </div>
       <div className="mb-7 grid gap-3 sm:grid-cols-2">
         <Link to="/documents/library" className="rounded-xl border border-border bg-surface p-5">
           <span className="text-sm text-text-muted">{t('documents.workspace.library')}</span>

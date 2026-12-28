@@ -134,6 +134,19 @@ describe('DecideBackendControl', () => {
     expect(writes).toEqual(['AURA_DECIDE_MODEL=liquid/d1.2']);
   });
 
+  // Until a model is picked nothing is chosen, so the list shows none: not the way to switch off.
+  it.each([false, true])(
+    'shows no model as chosen right after off (sidecar %s)',
+    (localSidecar) => {
+      const writes = renderControl('off', localSidecar);
+      fireEvent.click(option('OpenRouter'));
+      const picker = screen.getByLabelText('Decision model');
+      expect(picker.textContent).toContain('Select model');
+      expect(picker.textContent).not.toMatch(/Turn the decision model off|Use the local model/);
+      expect(writes).toEqual([]);
+    },
+  );
+
   it('switching off writes off', () => {
     const writes = renderControl('liquid/d1.1', true);
     fireEvent.click(option('Off'));

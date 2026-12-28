@@ -63,6 +63,9 @@ type ValueRef struct {
 type Diff struct {
 	Set    []Value    `json:"set"`
 	Remove []ValueRef `json:"remove"`
+	// OwnPage says that it was made on the page of the one document, where what it removes was seen. A bulk
+	// edit names what its whole selection showed. No request can say it.
+	OwnPage bool `json:"-"`
 }
 
 // Event is one entry of a document's history, and phase 2's training data.

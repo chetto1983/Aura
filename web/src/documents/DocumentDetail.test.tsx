@@ -202,7 +202,14 @@ describe('document detail', () => {
     });
     expect(writes[0]?.body).toEqual({
       set: [],
-      remove: [{ field: 'document_date', value_key: '2026-04-20' }],
+      remove: [
+        { field: 'document_date', value_key: '2026-04-20' },
+        // The one the person saw is refused too, though the document holds it no more.
+        {
+          field: 'document_date',
+          value_key: DETAILS.d2?.values.find((v) => v.field === 'document_date')?.value_key,
+        },
+      ],
     });
   });
 

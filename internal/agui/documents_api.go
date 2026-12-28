@@ -37,6 +37,9 @@ type documentsStore interface {
 	ApplyToDocuments(ctx context.Context, identityID string, documentIDs []string, d docfields.Diff) error
 	ReviewDocument(ctx context.Context, identityID, documentID string, shown []docfields.ValueRef) (confirmed bool, err error)
 	LookAgain(ctx context.Context, identityID string, changed docfields.Change) error
+	FillState(ctx context.Context, identityID string) (docfields.FillState, error)
+	FillBefore(ctx context.Context, identityID string) error
+	DismissCompanyLine(ctx context.Context, identityID string) error
 	FieldsChangedAt(ctx context.Context, identityID string) (string, error)
 	Labels(ctx context.Context, identityID string, kind docfields.Kind) ([]docfields.Label, error)
 	SaveLabel(ctx context.Context, identityID string, in docfields.Label) (docfields.Label, error)
@@ -59,6 +62,7 @@ func (s *Server) registerDocumentRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PATCH "+documentsBase+"/{id}", s.documentsRoute(s.handleDocumentPatch))
 	mux.HandleFunc("POST "+documentsBase+"/{id}/review", s.documentsRoute(s.handleDocumentReview))
 	s.registerDocumentListRoutes(mux)
+	s.registerDocumentFillRoutes(mux)
 	s.registerDocumentWorkspaceRoutes(mux)
 	s.registerDocumentPreviewRoutes(mux)
 	s.registerDocumentNoteRoutes(mux)
@@ -196,6 +200,7 @@ func (s *Server) handleDocumentPatch(w http.ResponseWriter, r *http.Request, sto
 	if !decodeDocumentsBody(w, r, &diff) {
 		return
 	}
+	diff.OwnPage = true
 	writeDocumentsDone(w, store.ApplyToDocuments(r.Context(), identityID, []string{r.PathValue("id")}, diff))
 }
 

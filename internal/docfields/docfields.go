@@ -29,16 +29,19 @@ var (
 
 // Store reads and writes one identity's document fields at a time.
 type Store struct {
-	tenants  arcadedb.TenantClientResolver
-	now      func() time.Time
-	searches *searchMemory
-	own      OwnNames
+	tenants   arcadedb.TenantClientResolver
+	now       func() time.Time
+	searches  *searchMemory
+	own       OwnNames
+	delivered Delivered
 
 	mu      sync.Mutex
 	ensured map[string]schemaState
 	quietAt map[string]quietRecord
 	// beforeMarked holds the identities whose papers from before are marked (fill_marks.go).
 	beforeMarked map[string]bool
+	// beforeSorted holds those whose papers from before are told apart from what is no paper (fill_waiting.go).
+	beforeSorted map[string]bool
 }
 
 // schemaState is how far an identity's database has been prepared: schemaComplete once the
@@ -56,7 +59,7 @@ const (
 func New(tenants arcadedb.TenantClientResolver) *Store {
 	return &Store{tenants: tenants, now: func() time.Time { return time.Now().UTC() },
 		searches: newSearchMemory(searchMemoryTTL, searchMemoryMaxKeys), ensured: map[string]schemaState{},
-		quietAt: map[string]quietRecord{}, beforeMarked: map[string]bool{}}
+		quietAt: map[string]quietRecord{}, beforeMarked: map[string]bool{}, beforeSorted: map[string]bool{}}
 }
 
 // OwnNames gives a test of a name: whether it is the person's own, or a firm of theirs. A paper made out

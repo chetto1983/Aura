@@ -75,6 +75,34 @@ func (q *Queries) AdoptAssetIntoThread(ctx context.Context, arg AdoptAssetIntoTh
 	return i, err
 }
 
+const agentObjectKeys = `-- name: AgentObjectKeys :many
+SELECT object_key FROM aura.assets
+WHERE identity_id = $1
+  AND source_kind = 'agent'
+`
+
+// The keys of the files Aura delivered to the identity. Their rows do not say whether she wrote them, so
+// the document fill pass reads none; a row already deleted is still of a file of hers.
+func (q *Queries) AgentObjectKeys(ctx context.Context, identityID pgtype.UUID) ([]string, error) {
+	rows, err := q.db.Query(ctx, agentObjectKeys, identityID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var object_key string
+		if err := rows.Scan(&object_key); err != nil {
+			return nil, err
+		}
+		items = append(items, object_key)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const assetKeysHeld = `-- name: AssetKeysHeld :many
 SELECT object_key FROM aura.assets
 WHERE identity_id = $1

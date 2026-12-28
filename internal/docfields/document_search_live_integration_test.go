@@ -18,6 +18,7 @@ import (
 // gives by default, and named as not confirmed yet; a guess is found by nothing.
 func TestDocumentSearchFindsAFilledPaper(t *testing.T) {
 	store, ctx, id, _ := docfields.OfficeLibrary(t)
+	docfields.OfficePaper(t, store, id, "chat/d.pdf")
 	if _, err := store.RunPass(ctx, id); err != nil {
 		t.Fatal(err)
 	}
@@ -26,7 +27,7 @@ func TestDocumentSearchFindsAFilledPaper(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, doc := range due {
-		if doc.SourceKey != "chat/c.txt" {
+		if doc.SourceKey != "chat/d.pdf" {
 			continue
 		}
 		letter, quote := docfields.Proposed(docfields.FieldType, "Lettera"), docfields.Proposed(docfields.FieldCounterparty, "Gialli")
@@ -46,7 +47,7 @@ func TestDocumentSearchFindsAFilledPaper(t *testing.T) {
 	if err := json.Unmarshal([]byte(result.Preview), &out); err != nil {
 		t.Fatal(err)
 	}
-	c := docfields.DocID("chat/c.txt")
+	c := docfields.DocID("chat/d.pdf")
 	if fields := out.DocumentFields[c]; !slices.Equal(out.ids(), []string{c}) || fields.Type == nil ||
 		*fields.Type != (docfields.NamedValue{Name: "Lettera"}) || fields.Counterparty != nil {
 		t.Fatalf("found %v with %+v", out.ids(), fields)
@@ -59,6 +60,7 @@ func TestDocumentSearchFindsAFilledPaper(t *testing.T) {
 // Who a paper is from is found the same way, by the name on the list however the paper writes it.
 func TestDocumentSearchFindsAPaperByWhoItIsFrom(t *testing.T) {
 	store, ctx, id, _ := docfields.OfficeLibrary(t)
+	docfields.OfficePaper(t, store, id, "chat/d.pdf")
 	if _, err := store.RunPass(ctx, id); err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +70,7 @@ func TestDocumentSearchFindsAPaperByWhoItIsFrom(t *testing.T) {
 	}
 	for _, doc := range due {
 		sender := docfields.Proposed(docfields.FieldCounterparty, map[string]string{
-			"chat/c.txt": "Legnami Valdorsa S.r.l.", "chat/a.pdf": "LEGNAMI VALDORSA SRL"}[doc.SourceKey])
+			"chat/d.pdf": "Legnami Valdorsa S.r.l.", "chat/a.pdf": "LEGNAMI VALDORSA SRL"}[doc.SourceKey])
 		if sender.Display == "" {
 			continue
 		}
@@ -87,7 +89,7 @@ func TestDocumentSearchFindsAPaperByWhoItIsFrom(t *testing.T) {
 	if err := json.Unmarshal([]byte(result.Preview), &out); err != nil {
 		t.Fatal(err)
 	}
-	a, c := docfields.DocID("chat/a.pdf"), docfields.DocID("chat/c.txt")
+	a, c := docfields.DocID("chat/a.pdf"), docfields.DocID("chat/d.pdf")
 	if got := out.ids(); !slices.Equal(slices.Sorted(slices.Values(got)), []string{a, c}) {
 		t.Fatalf("found %v", got)
 	}

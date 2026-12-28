@@ -28,6 +28,9 @@ type Querier interface {
 	// it is, so this can never move someone's attachment between conversations.
 	AdoptAssetIntoThread(ctx context.Context, arg AdoptAssetIntoThreadParams) (AuraAssets, error)
 	AdvanceCloudflareRemoteAccess(ctx context.Context, arg AdvanceCloudflareRemoteAccessParams) (AuraCloudflareRemoteAccess, error)
+	// The keys of the files Aura delivered to the identity. Their rows do not say whether she wrote them, so
+	// the document fill pass reads none; a row already deleted is still of a file of hers.
+	AgentObjectKeys(ctx context.Context, identityID pgtype.UUID) ([]string, error)
 	// total_cost_usd is the sum of the priced turns: sum() skips a NULL cost, the unknown one
 	// (migration 0161), and unpriced_turns counts those rows so a reader never shows the
 	// priced sum as the whole day's.

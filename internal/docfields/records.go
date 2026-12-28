@@ -93,8 +93,8 @@ func (s *Store) ApplyDiff(ctx context.Context, identityID string, recordIDs []st
 	}
 	return s.change(ctx, identityID, recordIDs, func(_ *arcadedb.Client, _ *script, f *Fields, now time.Time) ([]Event, error) {
 		events := f.apply(d, actor, now)
-		// Of several documents, what one does not hold was seen on another.
-		if actor == SetByOperator && len(recordIDs) == 1 {
+		// Of a selection, what one document does not hold was seen on another.
+		if actor == SetByOperator && d.OwnPage {
 			events = append(events, f.refuse(d.Remove, now)...)
 		}
 		return events, nil

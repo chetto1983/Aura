@@ -69,6 +69,27 @@ describe('detail form', () => {
     expect(formOf(guessed)).toEqual(formOf(doc));
   });
 
+  it('still sends what was cleared once the document no longer holds it', () => {
+    const form = formOf(doc);
+    const cleared = {
+      single: { ...form.single, counterparty: '' },
+      tags: ['g-urgente'],
+    };
+    const diff = formDiff(doc, cleared);
+    const fresh = {
+      ...doc,
+      values: doc.values.filter((v) => !diff.remove.some((r) => r.value_key === v.value_key)),
+    };
+    expect(formDiff(fresh, formWithDiff(fresh, diff), diff)).toEqual(diff);
+
+    // Chosen again, it is no longer a removal.
+    const back = {
+      single: { ...form.single, counterparty: 'c-gialli' },
+      tags: ['g-urgente', 'g-ricambi'],
+    };
+    expect(formDiff(fresh, back, diff).remove).toEqual([]);
+  });
+
   it("keeps the person's change over refreshed values and takes the rest fresh", () => {
     const filled = value('document_date', '2026-05-01', 'extractor');
     const fresh = { ...doc, values: [...doc.values, filled] };

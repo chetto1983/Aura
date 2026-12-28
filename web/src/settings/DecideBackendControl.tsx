@@ -58,10 +58,17 @@ export function DecideBackendControl({
     write(model);
   };
   // Clearing the model is a choice of its own: the route it falls back to is named, not guessed.
+  // With no model yet there is nothing to clear, and the picker shows none as chosen.
   const picker: PickerBinding = {
     ...modelPicker,
     onValueChange: changeModel,
-    emptyOption: { label: t(sidecar === false ? 'decideRoute.useOff' : 'decideRoute.useLocal') },
+    ...(hosted
+      ? {
+          emptyOption: {
+            label: t(sidecar === false ? 'decideRoute.useOff' : 'decideRoute.useLocal'),
+          },
+        }
+      : {}),
   };
   // 'off' is a route, not a model: the picker must not show it as one.
   const pickerLoaded: LoadedState = {

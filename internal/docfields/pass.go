@@ -52,8 +52,10 @@ type DocumentText struct {
 	TagsOnly bool
 	// Again says that this reading may change what Aura had put: the file, its place or a list changed since.
 	Again bool
-	// look is the count of changes it is read at (fill_again.go).
+	// look is the count of changes it is read at (fill_again.go), and old says that it was among those from
+	// before.
 	look int
+	old  bool
 }
 
 // PassResult counts what a pass did.
