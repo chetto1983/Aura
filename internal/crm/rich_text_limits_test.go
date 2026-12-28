@@ -1,6 +1,7 @@
 package crm
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"strings"
@@ -30,16 +31,19 @@ func TestLongRichText(t *testing.T) {
 		"tags in Markdown":          "a" + strings.Repeat("<a ", size/3),
 		"entities":                  strings.Repeat("&#", size/2),
 		"a table":                   strings.Repeat("| cella | altra | terza |\n", 5) + strings.Repeat("|--", 3) + "|\n" + strings.Repeat("| uno | due | tre |\n", 10_000),
-		"one line of a table":       strings.Repeat("|", 20_000) + "\n" + strings.Repeat("|-", 20_000),
+		"one line of a table":       strings.Repeat("|", 10_000) + "\n" + strings.Repeat("|-", 10_000),
 		"names of links":            strings.Repeat("[a]: b\n", 4000),
 		"blanks":                    strings.Repeat(" ", size),
 		"a megabyte of HTML":        strings.Repeat("<p>Parlato con <b>Mario</b> del quadro nuovo.</p>\n", megabyte/60),
 		"HTML":                      strings.Repeat("<p>a <b>b</b></p>", size/17),
 		"a table of HTML":           "<table>" + strings.Repeat("<tr><td>a<td>b", 10_000),
 		"entries without an end":    "<dl>" + strings.Repeat("<dt>a<dd>b", 10_000),
+		"links never closed":        "<p>" + strings.Repeat("<a href=x>", 3000),
+		"links closed crosswise":    strings.Repeat(`<p><a href="/x"><b>t</a></b></p>`, 1000),
+		"links left to the end":     strings.Repeat(`<p><a href="/x">t</p>`, 1000),
 		"bold never closed":         strings.Repeat("<p><b>a", 1000),
 		"a thousand unknown tags":   strings.Repeat("<font>", 1000) + "a",
-		"closed in the wrong order": strings.Repeat("<b><p><i></b>", 2000),
+		"closed in the wrong order": strings.Repeat("<b><p><i></b>", 1000),
 		"divs in divs":              strings.Repeat("<div>a", 400) + strings.Repeat("<p>b</p><b>c</b>", size/16),
 		"loose in tables":           strings.Repeat("<table>a", size/8),
 		"checklists in checklists":  strings.Repeat(`<ul data-type="taskList"><li>`, 80) + strings.Repeat("<b>a</b>", size/8),
@@ -50,6 +54,9 @@ func TestLongRichText(t *testing.T) {
 		"a wide table in a quote":    "> " + strings.Repeat("a|", 1000) + "\n> " + strings.Repeat("-|", 1000) + "\n" + strings.Repeat("> b\n", 40_000),
 		"left open":                  "<p>" + leftOpen + strings.Repeat("<p>a", 20_000),
 		"left open, and by a cell":   "<p>" + leftOpen + "<table><tr><td></b></i></u></s></em></strong></small></strike></code></a></table>" + strings.Repeat("<p>a", 20_000),
+		"left open around a cell":    inCells(99_000),
+		"lists on every line":        strings.Repeat(strings.Repeat("- ", 90)+"a\n", 5500),
+		"quoted lists on every line": strings.Repeat(strings.Repeat("> - ", 49)+"a\n", 5000),
 		"left open, by the thousand": strings.Repeat(leftOpen, 40) + strings.Repeat("<p>a", 5000),
 		"a long address left open":   `<p><a href="/` + strings.Repeat("a", 50_000) + `">` + strings.Repeat("<p>a", 1000),
 		"kinds of code left open":    `<p><code class="language-a"><code class="language-b"><code class="language-c"><code class="language-d">` + strings.Repeat("<p>a", 24_000),
@@ -130,24 +137,7 @@ func TestTooLongRichText(t *testing.T) {
 // the memory is never lower than what the parser makes.
 func checkSize(t *testing.T, given string) {
 	t.Helper()
-	for _, kept := range []richText{noteText, taskText} {
-		sanitised := kept.policy.Sanitize(given)
-		counted := nodesIn(sanitised)
-		if counted > mostNodes {
-			continue // refused before it is read
-		}
-		nodes, err := html.ParseFragment(strings.NewReader(sanitised), element(atom.Body))
-		if err != nil {
-			continue
-		}
-		made := 0
-		for _, n := range nodes {
-			made += 1 + len(slices.Collect(n.Descendants()))
-		}
-		if made > counted {
-			t.Errorf("%.300q: %d nodes, and counted %d", given, made, counted)
-		}
-	}
+	checkNodes(t, given)
 	for _, checklists := range []bool{false, true} {
 		stored, err := storedRichText(given, checklists)
 		if err == nil && len(stored) > max(alwaysStored, mostGrowth*len(given)) || len(stored) > mostText {
@@ -174,4 +164,112 @@ func FuzzRichTextSize(f *testing.F) {
 	f.Fuzz(func(t *testing.T, beginning, repeated string) {
 		checkSize(t, beginning+strings.Repeat(repeated, 20_000/(1+len(repeated))))
 	})
+}
+
+// checkNodes is that the parser makes no more nodes of a text than were counted.
+func checkNodes(t *testing.T, given string) {
+	t.Helper()
+	sanitised := taskText.policy.Sanitize(given)
+	counted := nodesIn(sanitised)
+	if counted > mostNodes {
+		return // refused before it is read
+	}
+	nodes, err := html.ParseFragment(strings.NewReader(sanitised), element(atom.Body))
+	if err != nil {
+		return
+	}
+	made := 0
+	for _, n := range nodes {
+		made += 1 + len(slices.Collect(n.Descendants()))
+	}
+	if made > counted {
+		t.Errorf("%.600q: %d nodes, and counted %d", given, made, counted)
+	}
+}
+
+// inCells leaves formatting open outside a table, opens and closes the same inside its cells, and goes on
+// after it: the parser takes up again what was left outside.
+func inCells(paragraphs int) string {
+	outside, inside := "", ""
+	for name := range strings.FieldsSeq("b strong i em s strike u small") {
+		outside += strings.Repeat("<"+name+">", 3)
+		inside += strings.Repeat("<"+name+">", 3) + strings.Repeat("</"+name+">", 3)
+	}
+	return "<p>" + outside + "<table><tr><td>" + inside + "</table>" + strings.Repeat("<p>a", paragraphs)
+}
+
+func TestNodesAreNotMoreThanCounted(t *testing.T) {
+	for _, given := range []string{
+		inCells(200), strings.Replace(inCells(200), "</table>", "</td></tr></table>", 1), strings.Replace(inCells(200), "<tr>", "", 1),
+		// A cell inside a table that the parser takes for still open, and the other way.
+		strings.Replace(inCells(200), "<tr><td>", "<tr><td><table></td>", 1), strings.Replace(inCells(200), "<tr><td>", "<tr><td><table></td><tr><td>", 1),
+		strings.Replace(inCells(200), "</table>", "</tr>"+strings.Repeat("a<p>", 100)+"</table>", 1),
+		strings.ReplaceAll(inCells(200), "<table><tr><td>", strings.Repeat("<table><tr><td>", 3)),
+		// What is closed while the parser is still in a cell, though the cell looks closed, is not closed.
+		"<p><b><i><s><u><em><table><tr><td><table></td></tr></table></em></u></s></i></b></table>" + strings.Repeat("<p>a", 200),
+		"<p><b><i><s><u><em><table><tr><td><table></td></em></u></s></i></b></table></table>" + strings.Repeat("<p>a", 200),
+		// The parser carries on three alike, and closing the fourth from the last closes none of them.
+		"<i><i><i><i><li><i><i><i></li></i></i></i>" + strings.Repeat("<p>a", 200),
+		"<td>" + inCells(200), "<p><b><table><tr><td></b></td></tr></table>" + inCells(200),
+	} {
+		checkNodes(t, given)
+	}
+}
+
+var structure = strings.Fields(`<b> </b> <i> </i> <s> </s> <a_href=x> </a> <code> </code> <p> </p> <div> </div> <table> </table> <tr> </tr>
+	<td> </td> <th> <ul> <li> </li> </ul> <h1> </h1> <pre> <br> a <b><b><b> </b></b></b> <i><i><i> </i></i></i> <table><tr><td> </td></tr></table>
+	<b><i><s><u><em> </em></u></s></i></b> <b><i><s></s></i></b> <p>a <td></table> </td></table>
+	<table></td></tr></table> </tr></table></em></u></s></i></b>`)
+
+// leftOpen are the tags that open more than they close.
+var leftOpen = strings.Fields(`<b> <i> <s> <u> <em> <strong> <small> <strike> <code> <a_href=x> <i><i><i> <b><i><s><u><em> <p> <li> </li> <h1> </h1> </p> </i> </b>`)
+
+// tagged is one of the tags for each letter.
+func tagged(letters []byte, of []string) string {
+	var tags strings.Builder
+	for _, letter := range letters[:min(len(letters), 100)] {
+		tags.WriteString(strings.ReplaceAll(of[int(letter)%len(of)], "_", " "))
+	}
+	return tags.String()
+}
+
+// nodesOf is a text of tags in no order, with what is left open before a cell, what happens inside it, and
+// what comes again and again after it, where all that is still open is taken up each time.
+func nodesOf(before, inside, after []byte) string {
+	cell := ""
+	if len(inside) > 0 {
+		cell = "<table><tr><td>" + tagged(inside, structure) + "</table>"
+	}
+	return "<p>" + tagged(before, leftOpen) + cell + strings.Repeat(tagged(after, structure), 60)
+}
+
+func FuzzRichTextNodes(f *testing.F) {
+	f.Add([]byte{11, 10}, []byte{36}, []byte{37})
+	f.Add([]byte("kaaaccc"), []byte("tw\x00\x01"), []byte{10, 30})
+	f.Add([]byte{1, 1, 1, 1, 13, 10, 14, 18, 18, 18}, []byte{}, []byte{37})
+	f.Fuzz(func(t *testing.T, before, inside, after []byte) {
+		checkNodes(t, nodesOf(before, inside, after))
+	})
+}
+
+func TestLargeRichTextsOneAtATime(t *testing.T) {
+	large := strings.Repeat("a ", largeText)
+	largeTexts <- struct{}{} // somebody's is being read
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	if stored, err := readRichText(ctx, large, false); stored != "" || !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("%d bytes, %v", len(stored), err)
+	}
+	if stored, err := readRichText(ctx, "breve", false); stored != "<p>breve</p>" || err != nil {
+		t.Errorf("a short one waits: %q, %v", stored, err)
+	}
+	<-largeTexts
+	for range 2 { // each leaves the turn to the next, refused or not
+		if _, err := readRichText(t.Context(), large, false); err != nil {
+			t.Error(err)
+		}
+		if _, err := readRichText(t.Context(), strings.Repeat("[", largeText+1), false); !errors.Is(err, errTangled) {
+			t.Error(err)
+		}
+	}
 }

@@ -19,8 +19,8 @@ var (
 	// would find a number inside a sentence, and read letters as the keys of a telephone: "+49 30 123
 	// Rosa" as +49 30 123 7672.
 	international = regexp.MustCompile(`(?i)^(?:tel:)?[ (]*(\+[^\pL]+?)(?:[ ,;(-]*(?:;ext=|(?:ext|est|interno|int)[.:]?|x) *(\d{1,7}) *\)?)?$`)
-	// notOne ends in what may be a second number, or an extension nobody named: "/8", " - 12", "(12)".
-	notOne = regexp.MustCompile(`(?:/ *\d{1,2}|(?: [\p{Pd}−] *|[\p{Pd}−] +)\d{1,3}|\( *\d{1,3} *\)) *$`)
+	// afterNumber is what may be a second number, or an extension nobody named: "/8", " - 12", "(12)".
+	afterNumber = regexp.MustCompile(`(?:/ *\d{1,2}|(?: [\p{Pd}−] *|[\p{Pd}−] +)\d{1,3}|\( *\d{1,3} *\)) *$`)
 )
 
 // storedPhone writes a number as it is kept, valid for its country: +3902123456, an extension after
@@ -51,8 +51,11 @@ func readPhone(entry string) (number, abroad *phonenumbers.PhoneNumber, err erro
 		return nil, nil, errNotAPhone
 	}
 	written, extension := parts[1], ""
-	if notOne.MatchString(written) {
-		return nil, nil, errTwoPhones
+	if last := afterNumber.FindStringIndex(written); last != nil {
+		// In "+33 1/42/68/53/00" it is a part of the number, which is none without it (W45).
+		if _, err := storedPhone(written[:last[0]]); err == nil || errors.Is(err, errTwoPhones) {
+			return nil, nil, errTwoPhones
+		}
 	}
 	if parts[2] != "" {
 		extension = phonenumbers.RFC3966_EXTN_PREFIX + parts[2]

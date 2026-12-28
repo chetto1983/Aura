@@ -1,12 +1,9 @@
 package crm
 
 import (
+	"context"
 	"regexp"
-	"slices"
 	"strings"
-
-	"golang.org/x/net/html"
-	"golang.org/x/net/html/atom"
 )
 
 // A small text can ask for a great deal of work or of memory: these are read before it is done.
@@ -24,16 +21,13 @@ const (
 	mostNodes = 400_000
 	// mostCells are those of all the tables of a text: goldmark gives every row the cells of the first.
 	mostCells = 50_000
+	mostMarks = 50_000
 	// goldmark takes a time that grows with the square of the marks in one paragraph: a megabyte of
 	// "*a_" is minutes. It stops at 5,000 of them in one, or as much work in several.
 	mostMarkdownWork = 5000 * 5000
 )
 
-var (
-	emptyLine = regexp.MustCompile(`\n[ \t\r]*\n`)
-	// Quotes and lists a hundred deep, on one line.
-	tooDeep = regexp.MustCompile(`(?m)^(?:[ \t]*(?:>|(?:[-+*]|\d{1,9}[.)])[ \t])){100}`)
-)
+var emptyLine = regexp.MustCompile(`\n[ \t\r]*\n`)
 
 func isKnotted(markdown string) bool {
 	if strings.Count(markdown, "\n") > mostLines || strings.Count(markdown, "<")+strings.Count(markdown, "`") > mostTags {
@@ -48,8 +42,28 @@ func isKnotted(markdown string) bool {
 			return true
 		}
 	}
-	return tooDeep.MatchString(markdown)
+	return areTooMany(markdown)
 }
+
+// areTooMany says it of the marks that begin a quote or the entry of a list: a hundred on one line, or
+// more than mostMarks in all. Each is a block for goldmark, and one more for each line below it.
+func areTooMany(markdown string) bool {
+	marks := 0
+	for line := range strings.Lines(markdown) {
+		ofLine := 0
+		for mark := blockMark.FindString(line); mark != ""; mark = blockMark.FindString(line) {
+			line = line[len(mark):]
+			if ofLine++; ofLine == 100 {
+				return true
+			}
+		}
+		marks += ofLine
+	}
+	return marks > mostMarks
+}
+
+// blockMark begins a quote or the entry of a list.
+var blockMark = regexp.MustCompile(`^[ \t]*(?:>|(?:[-+*]|\d{1,9}[.)])(?:[ \t]|\r?\n|$))`)
 
 // cellsIn is how many cells a paragraph has at most, if it is a table.
 func cellsIn(paragraph string) int {
@@ -61,60 +75,24 @@ func cellsIn(paragraph string) int {
 	return lines * widest
 }
 
-// carriedOn are the elements that a browser opens again in each block after the one they were left
-// open in. This is what makes much out of little: ten of them left open are ten more in every
-// paragraph that follows.
-var carriedOn = []atom.Atom{atom.A, atom.B, atom.Code, atom.Em, atom.I, atom.S, atom.Small, atom.Strike, atom.Strong, atom.U}
+// largeText is the size past which a text waits for the one before it (W44): so the most memory taken is
+// that of one, whatever is sent together. A smaller one is read into a quarter of the nodes at most.
+const largeText = 64 << 10
 
-// nodesIn is how many nodes the parser will make of a sanitised text, at most; it stops counting past
-// mostNodes.
-func nodesIn(sanitised string) int {
-	nodes, carried := 0, 0
-	var open []atom.Atom
-	held, within := map[atom.Atom]int{}, map[atom.Atom]int{}
-	read := html.NewTokenizer(strings.NewReader(sanitised))
-	for kind := read.Next(); kind != html.ErrorToken && nodes <= mostNodes; kind = read.Next() {
-		nodes += 1 + carried
-		if kind != html.StartTagToken && kind != html.EndTagToken {
-			continue
-		}
-		written, _ := read.TagName()
-		name := atom.Lookup(written)
-		isCarried := slices.Contains(carriedOn, name)
-		switch {
-		case kind == html.EndTagToken && within[name] == 0:
-		case kind == html.EndTagToken && open[len(open)-1] == name:
-			open = open[:len(open)-1]
-			within[name]--
-			if isCarried && held[name] > 0 {
-				held[name]--
-				carried--
-			}
-		case kind == html.EndTagToken:
-			// Closed in the wrong order: the parser makes copies, and may carry on all of these.
-			nodes += 32
-			for closed := atom.Atom(0); closed != name; {
-				closed = open[len(open)-1]
-				open = open[:len(open)-1]
-				within[closed]--
-			}
-		case name != atom.Br && name != atom.Hr && name != atom.Img:
-			if name == atom.A && held[name] > 0 {
-				nodes += 32 // it closes the one before, in whatever order
-			}
-			if name == atom.Tr || name == atom.Td || name == atom.Th {
-				nodes += 2 // the body and the row it comes with
-			}
-			open = append(open, name)
-			within[name]++
-			// Of those alike the parser carries on three. Only these two have attributes, and differ.
-			if isCarried && (held[name] < 3 || name == atom.A || name == atom.Code) {
-				held[name]++
-				carried++
-			}
+var largeTexts = make(chan struct{}, 1)
+
+// readRichText is storedRichText, one large text at a time. It is not for inside a transaction, which
+// would hold its connection while it waits.
+func readRichText(ctx context.Context, sent string, checklists bool) (string, error) {
+	if len(sent) > largeText {
+		select {
+		case largeTexts <- struct{}{}:
+			defer func() { <-largeTexts }()
+		case <-ctx.Done():
+			return "", ctx.Err()
 		}
 	}
-	return nodes
+	return storedRichText(sent, checklists)
 }
 
 // limitedText is a text that refuses to grow past mostText.

@@ -47,6 +47,10 @@ func storedRichText(sent string, checklists bool) (string, error) {
 	if checklists {
 		kept = taskText
 	}
+	kept.most = mostNodes
+	if size <= largeText {
+		kept.most /= 4
+	}
 	stored, err := kept.read(sent, isHTML)
 	isEmpty := strings.Trim(sent, blanks) == ""
 	switch {
@@ -66,6 +70,8 @@ func storedRichText(sent string, checklists bool) (string, error) {
 type richText struct {
 	policy   *bluemonday.Policy
 	markdown goldmark.Markdown
+	// most is how many nodes a text may be read into.
+	most int
 }
 
 func (k richText) read(sent string, isHTML bool) (string, error) {
@@ -92,7 +98,7 @@ func (k richText) settled(text string) (string, error) {
 			return "", errTangled
 		}
 		sanitised := k.policy.Sanitize(text)
-		if nodesIn(sanitised) > mostNodes {
+		if nodesIn(sanitised) > k.most {
 			return "", errTangled
 		}
 		read, err := arranged(sanitised)
@@ -128,8 +134,8 @@ func shows(text string) bool {
 var shown = []atom.Atom{atom.Img, atom.Hr, atom.Input, atom.Svg, atom.Iframe, atom.Object, atom.Embed, atom.Video, atom.Audio}
 
 var (
-	noteText = richText{keptHTML(), newMarkdown()}
-	taskText = richText{withChecklists(keptHTML()), newMarkdown(boxes{})}
+	noteText = richText{policy: keptHTML(), markdown: newMarkdown()}
+	taskText = richText{policy: withChecklists(keptHTML()), markdown: newMarkdown(boxes{})}
 )
 
 // keptHTML are the elements and the attributes Relaticle keeps, with the names arranged changes.
