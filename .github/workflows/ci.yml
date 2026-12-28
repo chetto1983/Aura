@@ -2664,7 +2664,8 @@ jobs:
 
       - name: DB tier — the CRM service (-race, no skip)
         # -p 1: its packages share one server, and each runs as many tests at once as there are CPUs.
-        run: bash scripts/go_test_ledger.sh crm -race -tags=db_integration -count=1 -p 1 ./internal/crm/...
+        # -timeout: Go stops a package at 10 minutes, which a hosted runner can pass.
+        run: bash scripts/go_test_ledger.sh crm -race -tags=db_integration -count=1 -p 1 -timeout 25m ./internal/crm/...
 
       - name: Tear down
         if: always()
