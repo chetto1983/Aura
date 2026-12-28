@@ -26,3 +26,28 @@ from a time in UTC; and a record saved a moment ago says "tra 1 minuto".
 
 **It does not prove** two people creating the same person at the same moment on the VM, which the database tests cover, nor a text pasted from a real
 mail: a `div` for each line came out glued in this build and is changed since.
+
+## Task 2: changed, linked, deleted (2026-12-28, 02:32 to 02:52, `4c6108a25`)
+
+| What was done | What happened |
+|---|---|
+| on the operator's phone, a deal's stage changed from its form | saved; the computer shows 5 and 8 deals where there were 6 and 7, and the history says "Fase: Prospezione → Qualificazione" |
+| on the computer, a deal dragged to another stage | saved, count and total of both columns right |
+| "la trattativa … vale 1.250,50 euro e si chiude il 15 gennaio 2027: aggiornala. Poi collega alla sua attività … anche il contatto Chiara Però" with a real model | in 16 s, no card: amount and date in one change, the person linked beside the company and the deal already there. The history marks this change "via Aura" and the one from the phone not |
+| "Elimina dal CRM la trattativa …" | the card names the deal; approved by Claude (a test record); the deal is gone, its task stays |
+| a real mail (a GitHub notice, 28 tables) pasted in a note's editor | saved, readable |
+| the same mail as 60,000 characters of HTML sent by the cockpit's route | saved in 90 ms: every visible character is there, no script or style is, 10 KB stored |
+| Relaticle back, asked for the deals, the task, the notes, the deleted deal, seven histories, the totals and a search: 17 answers | equal, but for the time zone, the words of a refusal, the order of equals, and the history of the pasted mail, where Relaticle glues the cells of a table ("StatusJobAnnotations") and Go does not |
+
+Memory after the run: 16.2 MiB; Relaticle's container, just started: 136 MiB.
+
+**Cards approved by Claude:** one, the delete above.
+
+**Found:**
+
+- the delete's card shows the record's internal id twice. Changed since (a name and the day it was added, never an id), not seen live yet.
+- a note over 64 KB from the cockpit is refused by Aura's route as "invalid_json", though the service takes 1 MB. Goes with Task 3.
+- on the phone a deal is not dragged, by design: a swipe scrolls. The plan's words were wrong, the stage is changed from the form.
+
+**It does not prove** two people changing one record at the same moment on the VM (database tests cover it), nor the later commits: the
+turn that large notes wait for, and the conversion before the transaction.
