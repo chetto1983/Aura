@@ -1,0 +1,84 @@
+/* The talk (spec 2026-12-27, section 1.9): each speaker in a bubble, the messages of one answer
+   close together, and a message's actions out of the way until it is pointed at. */
+
+.aura-bubble {
+  width: fit-content;
+  max-width: 80%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  border-radius: 1.25rem;
+  padding: 0.625rem 1rem;
+  background: var(--color-surface-3);
+}
+
+.aura-bubble > * + * {
+  margin-top: 0.5rem;
+}
+
+/* The person's own, at the right. */
+[data-message-role='user'] .aura-bubble {
+  background: var(--color-accent);
+}
+
+[data-message-role='user'] .aura-bubble,
+[data-message-role='user'] .aura-bubble * {
+  color: var(--color-accent-text);
+}
+
+[data-message-role='assistant']:not([data-stopped]) + [data-message-role='assistant'] {
+  margin-top: 0.25rem;
+}
+
+[data-message-role] {
+  position: relative;
+  outline: none;
+}
+
+/* Beside the bubble and over nothing: it takes no room, so nothing moves when it shows. */
+[data-message-actions] {
+  position: absolute;
+  z-index: 10;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  width: max-content;
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  opacity: 0;
+  pointer-events: none;
+}
+
+[data-message-role='user'] [data-message-actions] {
+  inset-inline: 0 auto;
+}
+
+/* A stopped answer has nothing to copy and only the way to ask again: it stands under the box,
+   which is as wide as the column. */
+[data-message-role][data-stopped] > [data-message-actions] {
+  position: static;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* A pointer on a wide screen: beside her words there is room, and a long bubble leaves it. */
+@media (pointer: fine) and (min-width: 40rem) {
+  [data-message-role]:hover > [data-message-actions],
+  [data-message-role]:focus-within > [data-message-actions] {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  [data-message-role='assistant'] .aura-bubble {
+    max-width: min(80%, 100% - 11.5rem);
+  }
+}
+
+/* A finger, or a screen with no room beside: the actions stand under the last message, and under
+   the one that is touched. */
+@media (pointer: coarse), (width < 40rem) {
+  [data-message-role][data-last] > [data-message-actions],
+  [data-message-role]:focus-within > [data-message-actions] {
+    position: static;
+    opacity: 1;
+    pointer-events: auto;
+  }
+}

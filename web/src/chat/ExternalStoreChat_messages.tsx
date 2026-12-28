@@ -51,10 +51,10 @@ interface UserMessageProps {
   readonly onAssetPromote: (assetID: string) => void;
 }
 
+// Where the row stands and when it shows is the talk's own style (styles/talk.css).
 const MESSAGE_ACTION_CLASS =
   'inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-[0.75rem] text-text-muted outline-none hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
-const MESSAGE_ACTION_ROW_CLASS =
-  'flex flex-wrap items-center gap-2 opacity-0 transition-opacity focus-within:opacity-100 hover:opacity-100 [@media(pointer:coarse)]:opacity-100';
+const MESSAGE_ACTION_ROW_CLASS = 'flex flex-wrap items-center';
 
 function messageAttachments(message: ThreadMessageLike): readonly Asset[] {
   const metadata = message.metadata?.custom as { attachments?: readonly Asset[] } | undefined;
@@ -72,13 +72,20 @@ function pageChanges(message: ThreadMessageLike) {
 export function UserMessage({ oneLine, onAssetRetry, onAssetPromote }: UserMessageProps) {
   const { t } = useTranslation();
   const message = useAuiState((s) => s.message) as ThreadMessageLike;
+  const isLast = useAuiState((s) => s.message.isLast);
   const attachments = messageAttachments(message);
   const changes = pageChanges(message);
   return (
-    <MessagePrimitive.Root className="ml-auto flex min-w-0 max-w-[80%] flex-col items-end gap-1">
+    <MessagePrimitive.Root
+      data-message-role="user"
+      data-last={isLast ? '' : undefined}
+      // A touch focuses the message, which shows its actions. It is no tab stop: they are.
+      tabIndex={-1}
+      className="flex w-full min-w-0 flex-col items-end gap-1"
+    >
       {/* Edit mode: a message-scoped composer whose Send fires onEdit (fork + re-run). */}
       <AuiIf condition={({ composer }) => composer.isEditing}>
-        <ComposerPrimitive.Root className="flex w-full flex-col gap-2 rounded-[var(--radius-md)] border border-accent/40 bg-surface-2 px-3 py-2">
+        <ComposerPrimitive.Root className="flex w-full max-w-[80%] flex-col gap-2 rounded-[var(--radius-md)] border border-accent/40 bg-surface-2 px-3 py-2">
           <ComposerPrimitive.Input
             aria-label={t('chat.edit.label')}
             className="w-full resize-none bg-transparent text-sm text-text outline-none"
@@ -99,12 +106,12 @@ export function UserMessage({ oneLine, onAssetRetry, onAssetPromote }: UserMessa
 
       {/* Normal view: the rendered user turn + the action bar. */}
       <AuiIf condition={({ composer }) => !composer.isEditing}>
-        <div className="min-w-0 max-w-full rounded-3xl bg-surface-2 px-5 py-3">
+        <div className="aura-bubble">
           {changes === null ? (
             <MessagePrimitive.Parts
               components={{
                 Text: () => (
-                  <div className="whitespace-pre-wrap [overflow-wrap:anywhere] text-base leading-relaxed text-text">
+                  <div className="whitespace-pre-wrap [overflow-wrap:anywhere] text-base leading-relaxed">
                     <MarkdownText />
                   </div>
                 ),
@@ -116,7 +123,7 @@ export function UserMessage({ oneLine, onAssetRetry, onAssetPromote }: UserMessa
         </div>
         {/* Edit a user turn → onEdit forks a branch + re-runs. Copy is the minimum verb. */}
         {attachments.length > 0 ? (
-          <div className="flex min-w-0 max-w-full flex-col items-end gap-2">
+          <div className="flex min-w-0 max-w-[80%] flex-col items-end gap-2">
             {attachments.map((asset) => (
               <AttachmentCard
                 key={asset.id}
@@ -182,6 +189,7 @@ export function AssistantMessage({
 }) {
   const { t } = useTranslation();
   const message = useAuiState((s) => s.message) as ThreadMessageLike;
+  const isLast = useAuiState((s) => s.message.isLast);
   // Only the latest turn shows its browser card, under its last message: the server keeps one
   // viewer per session, and an older turn's would take the page from the current one.
   const turnMessages = useAuiState((s) => (atEnd && s.message.isLast ? s.thread.messages : null));
@@ -205,12 +213,17 @@ export function AssistantMessage({
   return (
     <MessagePrimitive.Root
       data-message-role="assistant"
+      data-last={isLast && atEnd ? '' : undefined}
+      // After a stopped answer the next message keeps the space between two moments.
+      data-stopped={interrupted === undefined ? undefined : ''}
+      tabIndex={-1}
       className={
-        silent && browser === null && scheduled.length === 0 ? 'hidden' : 'w-full min-w-0 space-y-2'
+        silent && browser === null && scheduled.length === 0
+          ? 'hidden'
+          : 'flex w-full min-w-0 flex-col gap-1'
       }
     >
-      {/* §4 spacing rhythm: machinery parts within one turn stack with 8px. */}
-      <div data-message-content className="w-full min-w-0 space-y-2 overflow-x-auto">
+      <div data-message-content className="w-full min-w-0 space-y-1 overflow-x-auto">
         <WorkParts components={ANSWER_PARTS} />
       </div>
       {scheduled.map((task) => (

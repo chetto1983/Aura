@@ -4,6 +4,7 @@ import rehypeSanitize, { type Options as SanitizeOptions } from 'rehype-sanitize
 import remarkGfm from 'remark-gfm';
 import { markdownSanitizeSchema } from './markdownSanitize';
 import { CITATION_NUMBER_ATTR, CITATION_REF_ATTR } from './displays/rehypeCitations';
+import { BUBBLE_CLASS } from './rehypeBubbles';
 
 // Shared markdown pipeline config (the HARDEN-08 chokepoint): the sanitize schema,
 // the base component renderers, and the rehype-plugin assembly are defined ONCE
@@ -15,11 +16,13 @@ import { CITATION_NUMBER_ATTR, CITATION_REF_ATTR } from './displays/rehypeCitati
 
 // The citation chip rides through sanitize as an empty <span> carrying two inert
 // data-* attributes; allow exactly those. This WIDENS the committed schema only by
-// those inert markers — it never weakens an existing allow.
+// those inert markers, and by the class of a bubble (rehypeBubbles) — it never weakens an
+// existing allow.
 export const sanitizeSchema: SanitizeOptions = {
   ...markdownSanitizeSchema,
   attributes: {
     ...markdownSanitizeSchema.attributes,
+    div: [...(markdownSanitizeSchema.attributes?.div ?? []), ['className', BUBBLE_CLASS]],
     span: [
       ...(markdownSanitizeSchema.attributes?.span ?? []),
       CITATION_REF_ATTR,
