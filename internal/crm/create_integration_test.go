@@ -112,6 +112,7 @@ func everyStatement(t *testing.T, pool *pgxpool.Pool) map[string]string {
 // A create that stops after any of its statements leaves no row in any table, whether the call was given
 // up or the connection was lost.
 func TestCreateIsWholeOrNothing(t *testing.T) {
+	t.Parallel()
 	store, caller, pool, broken := writing(t)
 	ways := map[string]func(ctx context.Context, conn *pgx.Conn) context.Context{
 		"given up": func(ctx context.Context, _ *pgx.Conn) context.Context {
@@ -168,6 +169,7 @@ func TestCreateIsWholeOrNothing(t *testing.T) {
 
 // A create costs the same statements however many fields it fills.
 func TestCreateCostsTheSameForOneFieldAndTen(t *testing.T) {
+	t.Parallel()
 	store, caller, pool, statements := writing(t)
 	cost := func(name, text string) int64 {
 		statements.sent.Store(0)
@@ -260,6 +262,7 @@ func TestCreatesOfOneNewTagAtOnce(t *testing.T) {
 
 // Who made a record and from where is in its row and in its history, which tells the agent from its person.
 func TestCreatorAndSource(t *testing.T) {
+	t.Parallel()
 	store, caller, pool, _ := writing(t)
 	company := kind(t, "company")
 	run := crm.Origin{Source: "mcp", RunID: "turn-1", ActorRole: "worker"}
@@ -291,6 +294,7 @@ func TestCreatorAndSource(t *testing.T) {
 
 // A field that is wrong takes the whole write down, and all of them are said together.
 func TestCreateSaysEverythingWrongAtOnce(t *testing.T) {
+	t.Parallel()
 	store, caller, pool, _ := writing(t)
 	before := crmtest.Rows(t, pool)
 	company := kind(t, "company")

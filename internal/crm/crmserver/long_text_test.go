@@ -28,6 +28,7 @@ func asText(text string) string {
 // The longest note arrives, though JSON writes six bytes for each of its marks, and one that is longer is
 // refused in words, and not at the door.
 func TestTheLongestNoteArrives(t *testing.T) {
+	t.Parallel()
 	c := newChanging(t)
 	most := "<p>uno" + strings.Repeat("&amp;", (longest-10)/5) + "</p>"
 	note := func(text string) string {
@@ -49,6 +50,7 @@ func TestTheLongestNoteArrives(t *testing.T) {
 // A page of the longest notes, with a mark every few letters, arrives at Aura's own client. If it did not, one
 // person's notes would close the page to everybody.
 func TestAPageOfTheLongestNotesArrives(t *testing.T) {
+	t.Parallel()
 	c := newChanging(t)
 	model := c.made("create-note-tool", `{"title":"Una riga","custom_fields":{"body":`+
 		asText(`<p>Rossi &amp; <b>figli</b></p><p>"7"</p><p><a href="/x">qui</a></p>`)+`}}`)
@@ -97,6 +99,7 @@ func TestAPageOfTheLongestNotesArrives(t *testing.T) {
 // A text longer than ours that Relaticle kept is read whole, and stays when a save or an import's row sends it
 // back as it was read. Changed, it has to become short enough.
 func TestALongerTextOfRelaticleStays(t *testing.T) {
+	t.Parallel()
 	c := newChanging(t)
 	long := strings.Repeat("<p>L&#039;altra riga</p>\n", 15_000)
 	note := c.made("create-note-tool", `{"title":"Di Relaticle","custom_fields":{"body":"corta"}}`)
@@ -133,6 +136,7 @@ func (o oneToken) AccessToken(context.Context, string) (string, error) { return 
 // Aura reads the answer to a row of the company with the longest text there is, each of whose hard blanks is
 // answered in eleven bytes.
 func TestAuraReadsTheLongestAnswerToARow(t *testing.T) {
+	t.Parallel()
 	c := newChanging(t)
 	most := "<p>" + strings.Repeat("\u00a0", (longest-8)/2) + "a</p>"
 	upserter := mcptools.NewCRMUpserter(c.url, "crm", oneToken(c.tokens[c.person]), nil)

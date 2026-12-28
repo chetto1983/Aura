@@ -139,6 +139,7 @@ func openService(t *testing.T) (*service, crmtest.Recording, func(sql string)) {
 }
 
 func TestEachCallIsSignedIn(t *testing.T) {
+	t.Parallel()
 	s, recording, _ := openService(t)
 	known := recording.People[0].Email
 	for role, want := range map[string]string{"admin": "Amministratore", "": "Membro", "owner": "Membro"} {
@@ -166,6 +167,7 @@ func TestEachCallIsSignedIn(t *testing.T) {
 
 // What is wrong with the service is never blamed on the token, nor told to the caller.
 func TestFailuresOfTheServiceAre503(t *testing.T) {
+	t.Parallel()
 	s, recording, change := openService(t)
 	known := recording.People[0].Email
 	change("ALTER TABLE workspace_user RENAME COLUMN role TO gone")
@@ -196,6 +198,7 @@ func openAway(t *testing.T) (*service, crmtest.Recording, func(string)) {
 }
 
 func TestAToolThatFailsSaysNothingOfTheDatabase(t *testing.T) {
+	t.Parallel()
 	recording := crmtest.ReadRecording(t)
 	pool := crmtest.Open(t, crmtest.RecordedDatabase(t))
 	s := serve(t, crm.New(pool, crm.Options{}), recording)
@@ -211,6 +214,7 @@ func TestAToolThatFailsSaysNothingOfTheDatabase(t *testing.T) {
 
 // What a tool declares is all that decides whether Aura asks a person before it runs.
 func TestToolsDeclareWhatTheyDo(t *testing.T) {
+	t.Parallel()
 	s, recording, _ := openService(t)
 	client := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil)
 	session, err := client.Connect(t.Context(), &mcp.StreamableClientTransport{

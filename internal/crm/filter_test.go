@@ -64,6 +64,7 @@ func refused(t *testing.T, entity, text string) string {
 
 // An option can be stored with blanks around its name, which nobody sees.
 func TestAnOptionIsChosenByItsNameWithoutBlanks(t *testing.T) {
+	t.Parallel()
 	set := inRome(t, "company")
 	for i, f := range set.custom {
 		if f.Type == "select" {
@@ -80,6 +81,7 @@ func TestAnOptionIsChosenByItsNameWithoutBlanks(t *testing.T) {
 }
 
 func TestUnknownConditionIsRefused(t *testing.T) {
+	t.Parallel()
 	const natives = "Ammessi: name, created_at, updated_at, creation_source, creator, accountOwner, people, opportunities, custom_fields, $and, $or, $not."
 	twentyOne := `{"$or":[` + strings.TrimSuffix(strings.Repeat(`{"name":{"$eq":"a"}},`, 21), ",") + `]}`
 	for _, test := range []struct{ entity, filter, part, accepted string }{
@@ -128,6 +130,7 @@ func TestUnknownConditionIsRefused(t *testing.T) {
 }
 
 func TestWrongOperandIsRefused(t *testing.T) {
+	t.Parallel()
 	id := strings.Repeat("a", 26)
 	list := func(entry string, n int) string {
 		return "[" + strings.TrimSuffix(strings.Repeat(entry+",", n), ",") + "]"
@@ -210,6 +213,7 @@ func TestWrongOperandIsRefused(t *testing.T) {
 
 // A refusal repeats what was sent, but not a megabyte of it.
 func TestRefusalIsShort(t *testing.T) {
+	t.Parallel()
 	long := strings.Repeat("è", 100_000)
 	for _, text := range []string{
 		`{"` + long + `":{"$eq":1}}`, `{"name":{"` + long + `":1}}`, `{"custom_fields":{"` + long + `":{"$eq":1}}}`,
@@ -224,6 +228,7 @@ func TestRefusalIsShort(t *testing.T) {
 
 // Every operator the schema names is accepted, and no other: the schema is what the agent reads.
 func TestTheSchemaNamesWhatIsAccepted(t *testing.T) {
+	t.Parallel()
 	operands := []string{`true`, `"testo"`, `42`, `"2026-12-27"`, `["01j8z4y6t5q2m9n3b7k1w0x8vd"]`, `["a@b.example"]`,
 		`["+39 02 123456"]`, `"api"`, `["Nord"]`, `"Nord"`, `["api"]`, `{"$in":["acme.com"]}`}
 	operators := []string{"$eq", "$contains", "$starts_with", "$ends_with", "$is_empty", "$gt", "$gte", "$lt", "$lte",
@@ -262,6 +267,7 @@ func TestTheSchemaNamesWhatIsAccepted(t *testing.T) {
 
 // An example the schema gives is one that works.
 func TestTheSchemasExamplesAreAccepted(t *testing.T) {
+	t.Parallel()
 	tried := 0
 	for _, e := range Entities() {
 		set := inRome(t, e.Type)
@@ -301,6 +307,7 @@ func TestTheSchemasExamplesAreAccepted(t *testing.T) {
 // The day of a person begins at their midnight, or at the first moment there is where the clock
 // skips it.
 func TestDayBeginsWhereThePersonIs(t *testing.T) {
+	t.Parallel()
 	for _, test := range []struct{ zone, day, begins, ends string }{
 		{"UTC", "2026-12-27", "2026-12-27T00:00:00Z", "2026-12-28T00:00:00Z"},
 		{"Europe/Rome", "2026-12-27", "2026-12-26T23:00:00Z", "2026-12-27T23:00:00Z"},
@@ -331,6 +338,7 @@ func TestDayBeginsWhereThePersonIs(t *testing.T) {
 }
 
 func TestAZoneThatMeansNothingIsTheInstallations(t *testing.T) {
+	t.Parallel()
 	store := New(nil, Options{Timezone: "Europe/Rome"})
 	for zone, want := range map[string]string{"Pacific/Kiritimati": "Pacific/Kiritimati", "Mars/Olympus": "Europe/Rome"} {
 		if got, err := store.zone(Caller{Timezone: zone}); err != nil || got.String() != want {

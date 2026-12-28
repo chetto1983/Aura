@@ -16,6 +16,7 @@ import (
 
 // A name asked again costs nothing more: each list of one record is a query of its own.
 func TestAnIncludeAskedAgainCostsNothing(t *testing.T) {
+	t.Parallel()
 	store, caller, pool, queries := recorded(t)
 	var id string
 	if err := pool.QueryRow(t.Context(), `SELECT p.company_id FROM people p JOIN companies c ON c.id = p.company_id
@@ -98,6 +99,7 @@ const (
 
 // Rows of another workspace linked to ours in every way are not seen from here, nor ours from there.
 func TestAnotherWorkspacesRowsAreNotAnswered(t *testing.T) {
+	t.Parallel()
 	store, caller, pool, _ := recorded(t)
 	companies, notes := kind(t, "company"), kind(t, "note")
 	var ourCompany, ourNote string

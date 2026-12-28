@@ -18,6 +18,7 @@ import (
 // whose missing rows are made, a task whose links go and come, one attach, a row of an import that makes a
 // record and one that changes it, and one delete.
 func TestAChangeIsWholeOrNothing(t *testing.T) {
+	t.Parallel()
 	store, caller, pool, broken := writing(t)
 	company, task := kind(t, "company"), kind(t, "task")
 	one := func(e crm.Entity, text string) string {
@@ -118,6 +119,7 @@ func TestAChangeIsWholeOrNothing(t *testing.T) {
 
 // An update costs the same statements however many fields it changes.
 func TestAnUpdateCostsTheSameForOneFieldAndTen(t *testing.T) {
+	t.Parallel()
 	store, caller, _, statements := writing(t)
 	company := kind(t, "company")
 	record, err := store.Create(t.Context(), caller, byHand, company, write(t, company, `{"name":"Conto","custom_fields":{}}`))

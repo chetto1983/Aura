@@ -36,6 +36,7 @@ func TestReplayUpserts(t *testing.T) { replayScenarios(t, "upsert-") }
 
 // A recorded scenario must not go unplayed without anybody noticing.
 func TestEveryScenarioIsAccountedFor(t *testing.T) {
+	t.Parallel()
 	awaited := map[string]bool{}
 	for _, name := range scenarioNames(t, "") {
 		played := 0
@@ -72,6 +73,7 @@ func TestEveryScenarioIsAccountedFor(t *testing.T) {
 
 // An entry is called unused only by the replay of its own scenarios, and there it still is.
 func TestAReplayAsksOnlyItsOwnDifferencesToBeUsed(t *testing.T) {
+	t.Parallel()
 	list := []difference{{reason: "r", files: []string{"scenarios/create-a#01", "scenarios/update-b#01"}, settle: ourRefusal}}
 	one := map[string]question{"scenarios/update-b#01": {Call: "t", Answer: map[string]any{}}}
 	same := func(question) (answer, error) { return answer{Value: map[string]any{}}, nil }
@@ -119,6 +121,7 @@ func readScenario(t *testing.T, name string) scenario {
 // scenario>#<its number of two digits>, and a difference is accepted for steps, never for a file.
 func replayScenarios(t *testing.T, prefix string) {
 	t.Helper()
+	t.Parallel()
 	recording := crmtest.ReadRecording(t)
 	recorded := crmtest.RecordedDatabase(t)
 	rows := string(crmtest.File(t, "rows.sql"))

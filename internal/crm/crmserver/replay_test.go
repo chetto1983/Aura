@@ -39,6 +39,7 @@ func TestReplayOverview(t *testing.T) { replay(t, "overview") }
 
 // A folder added to the recording must not go unasked without anybody noticing.
 func TestEveryRecordedFolderIsAccountedFor(t *testing.T) {
+	t.Parallel()
 	entries, err := os.ReadDir(filepath.Join(crmtest.Folder(t), "answers"))
 	if err != nil {
 		t.Fatal(err)
@@ -76,6 +77,7 @@ type answer struct {
 // recorded rows and at the recorded moment, and compares every answer.
 func replay(t *testing.T, folder string) {
 	t.Helper()
+	t.Parallel()
 	if !slices.Contains(replayed, folder) {
 		t.Fatalf("%s is replayed but not listed in replayed", folder)
 	}

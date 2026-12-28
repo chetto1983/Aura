@@ -43,6 +43,7 @@ func refusal(t *testing.T, code, sent string) string {
 }
 
 func TestRefusalsNameTheField(t *testing.T) {
+	t.Parallel()
 	long := func(letter string, n int) string { return strings.Repeat(letter, n) }
 	for _, test := range []struct{ code, sent, want string }{
 		{"text", `["a"]`, "text: deve essere un testo."},
@@ -110,6 +111,7 @@ func TestRefusalsNameTheField(t *testing.T) {
 }
 
 func TestParseWriteReadsTheShape(t *testing.T) {
+	t.Parallel()
 	task, _ := EntityOf("task")
 	for _, test := range []struct{ argument, sent, want string }{
 		{"title", `null`, "Titolo: è obbligatorio."},
@@ -152,6 +154,7 @@ func TestParseWriteReadsTheShape(t *testing.T) {
 
 // A field that holds one value says so in its settings, or says nothing of it at all.
 func TestLimitOfAField(t *testing.T) {
+	t.Parallel()
 	for _, test := range []struct {
 		field field
 		want  int
@@ -170,6 +173,7 @@ func TestLimitOfAField(t *testing.T) {
 
 // What stands between the quotes of a tag stays as it is, or the text of an attribute would become others.
 func TestRichTextIsAnsweredWithItsQuotes(t *testing.T) {
+	t.Parallel()
 	f := field{Type: richType}
 	for stored, want := range map[string]string{
 		`<p>&quot;ok&quot; D&#039;Amico &amp;quot;</p>`:            `<p>"ok" D'Amico &amp;quot;</p>`,

@@ -21,6 +21,7 @@ func parse(t *testing.T, raw string) any {
 
 // A replay that cannot fail proves nothing.
 func TestCompareAllSeesWhatDiffers(t *testing.T) {
+	t.Parallel()
 	const recorded = `{"content":[{"type":"text","text":"{\"total\":10.0,\"items\":[{\"a\":1,\"b\":null}]}"}],"structuredContent":{"total":10.0}}`
 	roundsTotals := func(files ...string) []difference {
 		return []difference{{reason: "R7", files: files, settle: func(want, got *answer) {
@@ -82,6 +83,7 @@ func TestCompareAllSeesWhatDiffers(t *testing.T) {
 }
 
 func TestReadToolAnswer(t *testing.T) {
+	t.Parallel()
 	for body, want := range map[string]string{
 		"event: message\ndata: {\"result\":{\"isError\":true,\"content\":[]}}\n\n": `true {"content":[]}`,
 		`{"result":{"content":[{"text":"data: x"}]}}`:                              `false {"content":[{"text":"data: x"}]}`,

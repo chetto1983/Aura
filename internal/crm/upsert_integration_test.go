@@ -20,6 +20,7 @@ var fromAFile = crm.Origin{Source: "api"}
 
 // What a row of an import costs in statements, whatever number of fields it has.
 func TestWhatARowOfAnImportCosts(t *testing.T) {
+	t.Parallel()
 	store, caller, pool, statements := writing(t)
 	people, companies := kind(t, "people"), kind(t, "company")
 	employer := single(t, pool, "SELECT id FROM companies WHERE name = 'Acme Nord'")

@@ -17,6 +17,7 @@ import (
 )
 
 func TestStagesRouteForAMember(t *testing.T) {
+	t.Parallel()
 	s, _ := recordedService(t)
 	asked := readQuestions(t, filepath.Join(crmtest.Folder(t), "answers"), "overview")["overview/stages-for-a-member"]
 	if asked.Role != "member" {
@@ -60,6 +61,7 @@ func (s *service) callAs(t *testing.T, person, role, tool, arguments string) (bo
 }
 
 func TestPipelineDaysAreThePersons(t *testing.T) {
+	t.Parallel()
 	s, recording := recordedService(t)
 	rome := recording.People[1].Email
 	questions := readQuestions(t, filepath.Join(crmtest.Folder(t), "answers"), "overview")
@@ -78,6 +80,7 @@ func TestPipelineDaysAreThePersons(t *testing.T) {
 }
 
 func TestHistoryGoesAllTheWayBack(t *testing.T) {
+	t.Parallel()
 	s, recording := recordedService(t)
 	admin := recording.People[0].Email
 	history := func(arguments string) crm.ActivityPage {
@@ -111,6 +114,7 @@ func TestHistoryGoesAllTheWayBack(t *testing.T) {
 
 // Pages of saves of one moment neither repeat one nor lose one.
 func TestHistoryPagesLoseNothing(t *testing.T) {
+	t.Parallel()
 	s, recording := recordedService(t)
 	admin := recording.People[0].Email
 	seen := map[string]int{}
@@ -139,6 +143,7 @@ func number(n int) string {
 }
 
 func TestReadsRefuseWithTheirReason(t *testing.T) {
+	t.Parallel()
 	s, recording := recordedService(t)
 	person := recording.People[0].Email
 	for _, c := range []struct{ role, tool, arguments, say string }{
@@ -169,6 +174,7 @@ func TestReadsRefuseWithTheirReason(t *testing.T) {
 }
 
 func TestRoutesAreBehindTheSignIn(t *testing.T) {
+	t.Parallel()
 	s, recording := recordedService(t)
 	person := recording.People[0].Email
 	stages := "/api/v1/aura/stages"

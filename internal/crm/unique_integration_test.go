@@ -33,6 +33,7 @@ func createCompany(t *testing.T, store *crm.Store, caller crm.Caller, name, code
 // A field marked unique is unique whatever it holds: a text but for its letters and the blanks at its edges, a
 // number by its value. What says nothing belongs to nobody.
 func TestEveryTypeOfFieldCanBeUnique(t *testing.T) {
+	t.Parallel()
 	store, caller, pool, _ := writing(t)
 	tests := []struct {
 		code, first    string
@@ -76,6 +77,7 @@ func TestEveryTypeOfFieldCanBeUnique(t *testing.T) {
 
 // A choice is taken by its name: its id is for no person to read.
 func TestAUniqueChoiceIsSaidByItsName(t *testing.T) {
+	t.Parallel()
 	store, caller, pool, _ := writing(t)
 	makeUnique(t, pool, "zona", "certificazioni")
 	for code, sent := range map[string]string{"zona": `"Sud"`, "certificazioni": `["ISO 14001"]`} {

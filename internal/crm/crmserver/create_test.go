@@ -16,6 +16,7 @@ import (
 // Whatever a model or a browser sends in the place of a value, a create answers with a record or with a
 // refusal in Italian, never with a failure, and a refusal leaves no row.
 func TestCreateTakesAnyShape(t *testing.T) {
+	t.Parallel()
 	recording := crmtest.ReadRecording(t)
 	pool := crmtest.Open(t, crmtest.RecordedDatabase(t))
 	s := serve(t, crm.New(pool, crm.Options{}), recording)
@@ -77,6 +78,7 @@ func TestCreateTakesAnyShape(t *testing.T) {
 }
 
 func TestCreateRefusesWhatWouldBeIgnored(t *testing.T) {
+	t.Parallel()
 	s, recording := recordedService(t)
 	person := recording.People[0].Email
 	for arguments, want := range map[string]string{
@@ -94,6 +96,7 @@ func TestCreateRefusesWhatWouldBeIgnored(t *testing.T) {
 
 // Only the headers as Aura's bridge sends them mark a save as the agent's.
 func TestOnlyAurasRunIsStamped(t *testing.T) {
+	t.Parallel()
 	recording := crmtest.ReadRecording(t)
 	pool := crmtest.Open(t, crmtest.RecordedDatabase(t))
 	s := serve(t, crm.New(pool, crm.Options{}), recording)
@@ -124,6 +127,7 @@ func sameJSON(t *testing.T, a, b string) bool {
 
 // A save that fails says so in words of its own: to try again blindly could make a second record.
 func TestASaveThatFailsSaysToLookFirst(t *testing.T) {
+	t.Parallel()
 	s, recording, change := openService(t)
 	change("ALTER TABLE activity_log RENAME COLUMN batch_uuid TO gone")
 	status, body, err := s.send(http.MethodPost, "/mcp",

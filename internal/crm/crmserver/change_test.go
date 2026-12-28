@@ -153,6 +153,7 @@ func TestTwoEditsOfOneRecord(t *testing.T) {
 
 // A save sent again, as after a lost connection, leaves the same record and no second line.
 func TestSameWriteTwice(t *testing.T) {
+	t.Parallel()
 	c := newChanging(t)
 	company := c.made("create-company-tool", `{"name":"Una volta"}`)
 	person := c.made("create-people-tool", `{"name":"Uno Solo"}`)
@@ -223,6 +224,7 @@ func TestDeletedRecordRefusesWrites(t *testing.T) {
 // Whatever is sent in the place of a value, a change answers with a record or with a refusal in Italian,
 // and a refusal leaves every table as it was.
 func TestChangesTakeAnyShape(t *testing.T) {
+	t.Parallel()
 	c := newChanging(t)
 	ids := map[string]string{
 		"company": c.made("create-company-tool", `{"name":"Forma"}`), "people": c.made("create-people-tool", `{"name":"Forma"}`),
@@ -275,6 +277,7 @@ func TestChangesTakeAnyShape(t *testing.T) {
 }
 
 func TestChangesRefuseWhatTheyCannotTake(t *testing.T) {
+	t.Parallel()
 	c := newChanging(t)
 	company, note := c.made("create-company-tool", `{"name":"Rifiuti"}`), c.made("create-note-tool", `{"title":"Legami"}`)
 	for _, test := range []struct{ tool, arguments, want string }{
@@ -294,6 +297,7 @@ func TestChangesRefuseWhatTheyCannotTake(t *testing.T) {
 // Emails are one record's without letter case; a pair that was there before is left alone by an update
 // that does not touch it, and a mark of unique means nothing for a yes and for formatted text.
 func TestUniqueValuesOnUpdate(t *testing.T) {
+	t.Parallel()
 	c := newChanging(t)
 	first := c.made("create-people-tool", `{"name":"Prima","custom_fields":{"emails":["doppia@pari.example"]}}`)
 	second := c.made("create-people-tool", `{"name":"Seconda","custom_fields":{"emails":["altra@pari.example"]}}`)
@@ -319,6 +323,7 @@ func TestUniqueValuesOnUpdate(t *testing.T) {
 
 // A list that is already longer than its limit may be saved again, as long as it does not grow.
 func TestALongListMaySaveAgain(t *testing.T) {
+	t.Parallel()
 	c := newChanging(t)
 	id := c.made("create-people-tool", `{"name":"Molti","custom_fields":{"emails":["a1@molti.example"]}}`)
 	c.run(`UPDATE custom_field_values SET json_value = (SELECT json_agg('a' || n || '@molti.example') FROM generate_series(1, 7) n)
@@ -341,6 +346,7 @@ func TestALongListMaySaveAgain(t *testing.T) {
 
 // A link to a record that is deleted can be taken away; one that is not there cannot be named.
 func TestALinkToADeletedRecordCanBeRemoved(t *testing.T) {
+	t.Parallel()
 	c := newChanging(t)
 	gone := c.made("create-company-tool", `{"name":"Cancellanda"}`)
 	note := c.made("create-note-tool", `{"title":"Legata","company_ids":["`+gone+`"]}`)
@@ -358,6 +364,7 @@ func TestALinkToADeletedRecordCanBeRemoved(t *testing.T) {
 
 // Links removed at once are written in the order of the names of what was linked.
 func TestRemovedLinksAreWrittenByName(t *testing.T) {
+	t.Parallel()
 	c := newChanging(t)
 	var ids []string
 	for _, name := range []string{"Zeta", "Alfa", "Mu"} {
@@ -380,6 +387,7 @@ func TestRemovedLinksAreWrittenByName(t *testing.T) {
 
 // The card that asks a person to approve a delete reads the record's name from the get tool.
 func TestGetAnswersTheNameTheDeleteCardShows(t *testing.T) {
+	t.Parallel()
 	c := newChanging(t)
 	for _, entity := range crm.Entities() {
 		name := entity.Accepted()[0]

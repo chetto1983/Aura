@@ -14,6 +14,7 @@ import (
 
 // A long text is kept, and one that asks for minutes or for all the memory is refused before it does.
 func TestLongRichText(t *testing.T) {
+	t.Parallel()
 	const size, most = 1 << 15, 200_000
 	leftOpen := `<b><i><u><s><em><strong><small><strike><code><a href="/a">`
 	var indented strings.Builder
@@ -104,6 +105,7 @@ func TestLongRichText(t *testing.T) {
 // W42: one limit, for what is sent and for what is stored, so that whatever is stored can be opened,
 // changed and saved.
 func TestTooLongRichText(t *testing.T) {
+	t.Parallel()
 	const most = 200_000
 	inParagraph := most - len("<p></p>")
 	for letter, last := range map[string]int{"a": inParagraph, "'": inParagraph / len("&#039;")} {
@@ -148,6 +150,7 @@ func checkSize(t *testing.T, given string) {
 }
 
 func TestRichTextSize(t *testing.T) {
+	t.Parallel()
 	for _, given := range hostileTexts {
 		checkSize(t, given)
 		checkSize(t, given+strings.Repeat("<p>a", 100))
@@ -200,6 +203,7 @@ func inCells(paragraphs int) string {
 }
 
 func TestNodesAreNotMoreThanCounted(t *testing.T) {
+	t.Parallel()
 	for _, given := range []string{
 		inCells(200), strings.Replace(inCells(200), "</table>", "</td></tr></table>", 1), strings.Replace(inCells(200), "<tr>", "", 1),
 		// A cell inside a table that the parser takes for still open, and the other way.
@@ -255,6 +259,7 @@ func FuzzRichTextNodes(f *testing.F) {
 
 // W50: a text that does not wait is read into what the densest one people write needs, and no more.
 func TestSmallRichText(t *testing.T) {
+	t.Parallel()
 	const size, tenOpen = 8 << 10, "<b><i><u><s><em><strong><small><strike><code><a href=x>"
 	fill := func(head, line string) string { return head + strings.Repeat(line, (size-len(head))/len(line)) }
 	for name, given := range map[string]string{

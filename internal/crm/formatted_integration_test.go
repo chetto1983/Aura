@@ -97,6 +97,7 @@ func TestLargeNotesWaitWithNothingHeld(t *testing.T) {
 
 // A rich text that another writer kept in its own form, and that ours would keep as what is sent, is no change.
 func TestAStoredTextOursWouldKeepTheSameIsNoChange(t *testing.T) {
+	t.Parallel()
 	store, caller, pool, _ := writing(t)
 	note := kind(t, "note")
 	made, err := store.Create(t.Context(), caller, byHand, note, write(t, note, `{"title":"Forma","custom_fields":{"body":"<p>Ciao</p>"}}`))

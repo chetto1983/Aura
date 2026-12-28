@@ -35,6 +35,7 @@ func shownFields(t *testing.T, said string) (attributes map[string]any, labels f
 
 // A list Relaticle wrote with a number or a null among its texts loses nothing: the number is its text.
 func TestAListRelaticleWroteLosesNothing(t *testing.T) {
+	t.Parallel()
 	c := newChanging(t)
 	id := c.made("create-company-tool", `{"name":"Elenco strano","custom_fields":{"etichette":["Cliente"]}}`)
 	c.run(`UPDATE custom_field_values SET json_value = '["Cliente", 2026, null]' WHERE entity_id = $1 AND json_value::text = '["Cliente"]'`, id)
@@ -55,6 +56,7 @@ func TestAListRelaticleWroteLosesNothing(t *testing.T) {
 
 // Nothing of another workspace is changed, deleted or linked to.
 func TestAnotherWorkspacesRecordsAreNotThere(t *testing.T) {
+	t.Parallel()
 	c := newChanging(t)
 	const other = "01zzzzzzzzzzzzzzzzzzzzzzz1"
 	c.run(`INSERT INTO workspaces SELECT (jsonb_populate_record(w, '{"id":"` + other + `","slug":"altro"}')).* FROM workspaces w`)
@@ -96,6 +98,7 @@ func TestAnotherWorkspacesRecordsAreNotThere(t *testing.T) {
 
 // Clearing the company's owner with an empty text, which Relaticle failed on, says who it was.
 func TestAnOwnerClearedByAnEmptyText(t *testing.T) {
+	t.Parallel()
 	c := newChanging(t)
 	owner := c.one("SELECT id FROM users WHERE name = 'Elena Prova'")
 	id := c.made("create-company-tool", `{"name":"Con responsabile","account_owner_id":"`+owner+`"}`) //nolint:misspell // Italian.
@@ -112,6 +115,7 @@ func TestAnOwnerClearedByAnEmptyText(t *testing.T) {
 
 // Only the lines of links removed together change places: every other row stays where it is.
 func TestOnlyRemovedLinesChangePlaces(t *testing.T) {
+	t.Parallel()
 	line := func(id, code, label string, added bool) any {
 		var now any
 		if added {

@@ -70,6 +70,7 @@ func (c changing) saved(want int, table, value, rest string) string {
 // An address is one person's however it is written: found by an import, refused to a create, and kept as it
 // was written first.
 func TestEmailWithoutCase(t *testing.T) {
+	t.Parallel()
 	c := newChanging(t)
 	id := c.saved(http.StatusCreated, "people", "Anna@X.example", `"name":"Anna",`+emails("Anna@X.example"))
 	for _, written := range []string{"anna@x.example", " ANNA@x.example ", "\u200banna@x.example", "anna@x.example\u00a0", "\ufeffAnna@X.example"} {
@@ -90,6 +91,7 @@ func TestEmailWithoutCase(t *testing.T) {
 // Two people who had one address before the rule: the import asks, says who they are by name and gives their
 // ids apart, the older first. A deleted one is not asked about.
 func TestOldDuplicatesAsk(t *testing.T) {
+	t.Parallel()
 	c := newChanging(t)
 	var ids []string
 	for i, address := range []string{"Anna@doppia.example", "anna@DOPPIA.example", "ANNA@doppia.example"} {
@@ -122,6 +124,7 @@ func TestOldDuplicatesAsk(t *testing.T) {
 // The same row sent again changes no row of any table, whatever is in it; nor does it when what it says was
 // kept by Relaticle in a form of its own.
 func TestTheSameRowTwice(t *testing.T) {
+	t.Parallel()
 	c := newChanging(t)
 	company := c.made("create-company-tool", `{"name":"Datore"}`)
 	for _, row := range []struct{ table, value, rest string }{
@@ -150,6 +153,7 @@ func TestTheSameRowTwice(t *testing.T) {
 // The value a row was matched on is always kept, whether the lists are added to or replaced, and a list the
 // file does not name is left alone.
 func TestTheMatchedValueIsAlwaysKept(t *testing.T) {
+	t.Parallel()
 	c := newChanging(t)
 	id := c.made("create-people-tool", `{"name":"Tiene",`+emails("a@tiene.example", "b@tiene.example")+`}`)
 	kept := func() string {
@@ -173,6 +177,7 @@ func TestTheMatchedValueIsAlwaysKept(t *testing.T) {
 
 // A merge may go past what the field takes, in one row too; what a file itself lists may not.
 func TestAMergeGoesPastTheLimit(t *testing.T) {
+	t.Parallel()
 	c := newChanging(t)
 	list := func(from, to int) string {
 		var all []string
@@ -196,6 +201,7 @@ func TestAMergeGoesPastTheLimit(t *testing.T) {
 // A tag that a record holds and that is no option, as Relaticle left some, stays as it is when a row adds
 // another.
 func TestAMergeLeavesTheTagsThereAre(t *testing.T) {
+	t.Parallel()
 	c := newChanging(t)
 	id := c.saved(http.StatusCreated, "companies", "tag.example", `"name":"Tag Srl","custom_fields":{"etichette":["Cliente"]}`)
 	c.run(`UPDATE custom_field_values SET json_value = '["Cliente", 12, "VIP"]' WHERE entity_id = $1 AND json_value::text = '["Cliente"]'`, id)
@@ -210,6 +216,7 @@ func TestAMergeLeavesTheTagsThereAre(t *testing.T) {
 // Who saved a row is in the record and in its history: the route is `api`, and no run of the agent's is on
 // it unless Aura says so.
 func TestARowIsFromTheAPI(t *testing.T) {
+	t.Parallel()
 	c := newChanging(t)
 	id := c.saved(http.StatusCreated, "people", "origine@importata.example", `"name":"Origine"`)
 	c.saved(http.StatusOK, "people", "origine@importata.example", `"name":"Origine due"`)
@@ -225,6 +232,7 @@ func TestARowIsFromTheAPI(t *testing.T) {
 
 // Everything that is no row is refused in Italian, changes nothing, and never fails.
 func TestUpsertRefusesWhatIsNoRow(t *testing.T) {
+	t.Parallel()
 	c := newChanging(t)
 	gone := c.made("create-company-tool", `{"name":"Sparita"}`)
 	c.ok("delete-company-tool", `{"id":"`+gone+`"}`)
@@ -275,6 +283,7 @@ func TestUpsertRefusesWhatIsNoRow(t *testing.T) {
 
 // A field hidden, deleted or no longer unique cannot say whose a row is, and nothing is guessed.
 func TestUpsertNeedsAUniqueField(t *testing.T) {
+	t.Parallel()
 	c := newChanging(t)
 	for _, change := range []string{
 		`UPDATE custom_fields SET settings = (settings::jsonb || '{"unique_per_entity_type":false}')::json WHERE entity_type = 'people' AND code = 'emails'`,
@@ -291,6 +300,7 @@ func TestUpsertNeedsAUniqueField(t *testing.T) {
 
 // Another workspace's person is not found by their address, and its company is not one to work for.
 func TestUpsertSeesItsOwnWorkspaceAlone(t *testing.T) {
+	t.Parallel()
 	c := newChanging(t)
 	const other = "01zzzzzzzzzzzzzzzzzzzzzzz1"
 	c.run(`INSERT INTO workspaces SELECT (jsonb_populate_record(w, '{"id":"` + other + `","slug":"altro"}')).* FROM workspaces w`)
@@ -318,6 +328,7 @@ func TestUpsertSeesItsOwnWorkspaceAlone(t *testing.T) {
 
 // A body that stops halfway is no row.
 func TestARowCutHalfwayIsNotSaved(t *testing.T) {
+	t.Parallel()
 	c := newChanging(t)
 	before := crmtest.Rows(t, c.pool)
 	conn, err := net.Dial("tcp", strings.TrimPrefix(c.url, "http://"))
@@ -342,6 +353,7 @@ func TestARowCutHalfwayIsNotSaved(t *testing.T) {
 // Whatever a file holds in the place of a value, a row is saved or refused in Italian, and a refusal leaves
 // every table as it was.
 func TestUpsertTakesAnyShape(t *testing.T) {
+	t.Parallel()
 	c := newChanging(t)
 	shapes := []string{
 		`null`, `true`, `0`, `1.5`, `1e400`, `""`, `" "`, `"x"`, `"\u0000"`, `"\ud800"`, `[]`, `[null]`, `[""]`, `[" "]`, `[1]`, `["x"]`, `["\u0000"]`, `[[]]`, `{}`,

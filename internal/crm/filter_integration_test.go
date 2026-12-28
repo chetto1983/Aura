@@ -45,6 +45,7 @@ func named(t *testing.T, store *crm.Store, caller crm.Caller, entity, filter str
 // A condition and its $not share out the records, whatever they hold: a null in the middle would
 // lose some of both.
 func TestNotKeepsWhatTheConditionLeavesOut(t *testing.T) {
+	t.Parallel()
 	store, caller, pool, _ := recorded(t)
 	var day string
 	if err := pool.QueryRow(t.Context(), "SELECT to_char(created_at, 'YYYY-MM-DD') FROM companies WHERE name = 'Vuota Spa'").Scan(&day); err != nil {
@@ -102,6 +103,7 @@ func TestNotKeepsWhatTheConditionLeavesOut(t *testing.T) {
 // What a field keeps encrypted cannot be compared: a filter on it would find nobody, or everybody, a
 // search some letters of the ciphertext, and a sort would follow it.
 func TestAnEncryptedFieldIsNotCompared(t *testing.T) {
+	t.Parallel()
 	store, caller, pool, _ := recorded(t)
 	if hits := found(t, store, caller, "Cartiere"); len(hits) == 0 {
 		t.Fatal("nothing holds the text searched below")
@@ -139,6 +141,7 @@ func TestAnEncryptedFieldIsNotCompared(t *testing.T) {
 
 // The rows another workspace links to ours are neither found nor counted as links.
 func TestAFilterStaysInTheWorkspace(t *testing.T) {
+	t.Parallel()
 	store, caller, pool, _ := recorded(t)
 	var ours string
 	if err := pool.QueryRow(t.Context(), "SELECT id FROM companies WHERE name = 'Vuota Spa'").Scan(&ours); err != nil {

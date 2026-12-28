@@ -168,6 +168,7 @@ func checkHostile(t *testing.T, given string) {
 }
 
 func TestHostileRichText(t *testing.T) {
+	t.Parallel()
 	for _, given := range hostileTexts {
 		checkHostile(t, "<p>prima</p>"+given)
 		checkHostile(t, "<table><tr><td>"+given)

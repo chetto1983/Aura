@@ -25,6 +25,7 @@ func exec(t *testing.T, pool *pgxpool.Pool, sql string) {
 }
 
 func TestDueFollowsThePersonsDay(t *testing.T) {
+	t.Parallel()
 	_, caller, pool, _ := recorded(t)
 	store := crm.New(pool, crm.Options{Now: func() time.Time { return time.Date(2026, 12, 27, 23, 30, 0, 0, time.UTC) }})
 	// One task is left, to be done on the 27th.
@@ -46,6 +47,7 @@ func TestDueFollowsThePersonsDay(t *testing.T) {
 // The deals of stages that are gone are one row, with no id of theirs in its name. The recording
 // already holds one such deal.
 func TestDealsOfADeletedStageAreCounted(t *testing.T) {
+	t.Parallel()
 	store, caller, pool, _ := recorded(t)
 	exec(t, pool, `DELETE FROM custom_field_options o USING custom_fields f
 		WHERE f.id = o.custom_field_id AND f.code = 'stage' AND o.name IN ('Proposta di valore', 'Qualificazione')`)
@@ -70,6 +72,7 @@ func TestDealsOfADeletedStageAreCounted(t *testing.T) {
 }
 
 func TestAmountsAddUp(t *testing.T) {
+	t.Parallel()
 	store, caller, pool, _ := recorded(t)
 	exec(t, pool, `UPDATE opportunities SET deleted_at = '2026-12-01'`)
 	// A thousand deals, of 0.1 and 0.2 in turn.
@@ -100,6 +103,7 @@ func TestAmountsAddUp(t *testing.T) {
 
 // The number of statements of an answer does not grow with what it holds.
 func TestAnOverviewCostsAFewStatements(t *testing.T) {
+	t.Parallel()
 	store, caller, pool, queries := recorded(t)
 	caller.Role = crm.RoleAdmin
 	companies, deals := kind(t, "company"), kind(t, "opportunity")
@@ -219,6 +223,7 @@ func amountsThatAreNoNumberAreNull(t *testing.T, store *crm.Store, caller crm.Ca
 
 // Another workspace's records and saves are in no sum and no history.
 func TestTheOverviewStaysInTheWorkspace(t *testing.T) {
+	t.Parallel()
 	store, caller, pool, _ := recorded(t)
 	caller.Role = crm.RoleAdmin
 	before, err := store.Summary(t.Context(), caller)

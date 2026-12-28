@@ -22,6 +22,10 @@ import (
 
 // EmptyDatabase makes a throwaway database for the test, on the server AURA_DB_MIGRATE_URL names,
 // and returns its address. Its text sorts by bytes, as in the image the answers were recorded on.
+//
+// With a database of its own a test runs beside the others (t.Parallel), except one that bounds
+// its time, races calls against each other, takes the process's logger or holds the turn of the
+// large texts: those run alone.
 func EmptyDatabase(t testing.TB) string {
 	t.Helper()
 	return throwaway(t, dbtest.DrillDatabaseInByteOrder)

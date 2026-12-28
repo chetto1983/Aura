@@ -6,6 +6,7 @@ import (
 )
 
 func TestPhoneIsFoundAsItIsKept(t *testing.T) {
+	t.Parallel()
 	for _, test := range []struct {
 		written, kept string
 		refused       error

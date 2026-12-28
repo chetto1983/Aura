@@ -15,6 +15,7 @@ var phoneDifferences = map[string]string{
 }
 
 func TestStoredPhoneIsAsRecorded(t *testing.T) {
+	t.Parallel()
 	compared, differences := 0, 0
 	for _, write := range recordedWrites(t, "phone_number", "json_value") {
 		given, _ := write.given.([]any)
@@ -49,6 +50,7 @@ func TestStoredPhoneIsAsRecorded(t *testing.T) {
 
 // W36: what may be two numbers is not guessed, and who wrote it is told how to write an extension.
 func TestStoredPhoneIsOneNumber(t *testing.T) {
+	t.Parallel()
 	for _, written := range []string{
 		"+39 02/1234567/8", "+39 02 1234567 - 12", "+39 (0)30/1234567/8", "+49 30/1234567/8", "+39 335/1234567/8", "+39 02 765-43-21 - 8",
 		"+39 02 765 43 21/8", "+39 02/765/4321 - 12", "+39 02/1234567/8/9", "+39 02/765/43/21/8", "+39 02 7654321 - 12 - 13", "+39 02 1234567/8", "+33 1/42/68/53/00/12", "+39 (0)335 1234567 - 8", "+39 02 7654321/8", "+39 02 7654321 / 78", "+39 02 765432/3/4", "+39 02 7654321 - 12", "+39 02 7654321 \u2013 1", "+39 02 7654321- 123",
@@ -63,6 +65,7 @@ func TestStoredPhoneIsOneNumber(t *testing.T) {
 }
 
 func TestStoredPhone(t *testing.T) {
+	t.Parallel()
 	for _, test := range []struct{ written, kept string }{
 		{"(+39) 02 7654321", "+39027654321"},
 		{"+39 02 7654321 int. 12", "+39027654321;ext=12"},

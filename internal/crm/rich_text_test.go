@@ -51,6 +51,7 @@ func asText(given any) (string, bool) {
 }
 
 func TestStoredRichTextIsAsRecorded(t *testing.T) {
+	t.Parallel()
 	compared, differences := 0, 0
 	for _, field := range []struct {
 		code       string
@@ -82,6 +83,7 @@ func TestStoredRichTextIsAsRecorded(t *testing.T) {
 
 // What Relaticle gave out and got back was no change: update-a-text-read-and-sent-back.
 func TestStoredRichTextSentBack(t *testing.T) {
+	t.Parallel()
 	const stored = "<p>Con D&#039;Amico &amp; <strong>figli</strong></p>"
 	for _, sent := range []string{"Con D'Amico & **figli**", stored, "<p>Con D'Amico &amp; <strong>figli</strong></p>"} {
 		if kept, err := storedRichText(sent, false); kept != stored || err != nil {
@@ -92,6 +94,7 @@ func TestStoredRichTextSentBack(t *testing.T) {
 
 // What the recording does not show.
 func TestStoredRichText(t *testing.T) {
+	t.Parallel()
 	const box = `<label><input type="checkbox"><span></span></label>`
 	for _, test := range []struct {
 		name, given string
@@ -174,6 +177,7 @@ func TestStoredRichText(t *testing.T) {
 
 // A text of which nothing would be left is refused, and one that shows nothing is not.
 func TestStoredNothing(t *testing.T) {
+	t.Parallel()
 	for _, given := range []string{
 		`<script>alert(1)</script>`, `<p><svg>tutto il testo`, `<iframe src="https://a.example">`, `<object>testo`, `<img alt="foto">`,
 		`<p><img src="javascript:x"></p>`, `<!-- commento -->`, `<title>Pagina</title>`, `<p><iframe src="/a"></iframe></p>`,
@@ -191,6 +195,7 @@ func TestStoredNothing(t *testing.T) {
 
 // W38: no two words are glued that a browser shows on two lines.
 func TestStoredLines(t *testing.T) {
+	t.Parallel()
 	for _, name := range []string{
 		"address", "article", "aside", "blockquote", "center", "dd", "details", "dialog", "dir", "div", "dl", "dt", "fieldset", "figcaption",
 		"figure", "footer", "form", "h2", "header", "hgroup", "legend", "li", "listing", "main", "menu", "nav", "ol", "optgroup", "option", "p",
@@ -226,6 +231,7 @@ func TestStoredLines(t *testing.T) {
 // W28: a div is a paragraph, and one that only wraps blocks disappears. The mails are as Gmail and
 // Outlook put them in the clipboard, shortened.
 func TestStoredDivs(t *testing.T) {
+	t.Parallel()
 	for _, test := range []struct{ name, given, want string }{
 		{"lines", `<div>uno</div><div>due</div>`, `<p>uno</p><p>due</p>`},
 		{"lines apart", "<div>uno</div>\n  <div>due <b>tre</b> </div>\n", `<p>uno</p><p>due <strong>tre</strong></p>`},
