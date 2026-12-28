@@ -180,6 +180,13 @@ export const DETAILS: Readonly<Record<string, Detail>> = {
         actor: 'extractor',
         at: '2026-10-18T10:02:00Z',
       },
+      {
+        field: 'type',
+        value_key: 't-contratto',
+        action: 'set',
+        actor: 'llm',
+        at: '2026-10-18T10:03:00Z',
+      },
     ],
   },
   /** The same bytes as d2, uploaded after it: its copy is not older, so it does not warn. */

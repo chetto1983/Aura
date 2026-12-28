@@ -8,6 +8,9 @@ interface DocumentHistoryProps {
   readonly names: DetailNames;
 }
 
+/** Who sets a value for Aura: a reading of the text, the decision model and the chat model. */
+const AURAS: ReadonlySet<string> = new Set(['extractor', 'classifier', 'llm']);
+
 /**
  * A document's history (mockup 3, "Storico"): every value set, accepted, rejected or removed,
  * by whom and when, oldest first, then whether the operator has reviewed it.
@@ -28,8 +31,7 @@ export function DocumentHistory({ doc, names }: DocumentHistoryProps) {
     if (event.action === 'reviewed') return `${action} ${actor(event)} · ${when(event.at)}`;
     const value = `${names.field(event.field)}: ${names.value(event.field, event.value_key)}`;
     // "recognised by Aura" says it was set: the verb before it would say it twice.
-    const recognised =
-      event.action === 'set' && (event.actor === 'classifier' || event.actor === 'extractor');
+    const recognised = event.action === 'set' && AURAS.has(event.actor);
     const how = recognised ? t('documents.detail.recognised') : `${action} ${actor(event)}`;
     return `${value} — ${how} · ${when(event.at)}`;
   };

@@ -40,6 +40,10 @@ type DocumentText struct {
 	Text string
 	// Held are the fields the document has a value for. FillDue alone reads them.
 	Held []string
+	// Filled says that it was filled as it is indexed now, and Waits which models it still waits for:
+	// both when it was not.
+	Filled bool
+	Waits  Models
 }
 
 // PassResult counts what a pass did.

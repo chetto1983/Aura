@@ -25,7 +25,7 @@ func daemonWorkers(t *testing.T) (assetWorkers, delegationWorkers *runtimeProces
 	}
 	t.Cleanup(pool.Close)
 	cfg := &config.Config{SwarmDelegationLeaseSec: 300, SwarmDelegationPollSec: 2}
-	assetWorkers = newRuntimeAssetProcessingWorker(cfg, pool, &recordingAssetProcessor{}, 1)
+	assetWorkers = newRuntimeAssetProcessingWorker(cfg, pool, &recordingAssetProcessor{}, 1, nil)
 	delegationWorkers = newRuntimeDelegationWorker(&chatEnv{pool: pool, cfg: cfg}, nil, nil)
 	return assetWorkers, delegationWorkers
 }

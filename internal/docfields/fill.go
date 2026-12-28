@@ -17,7 +17,8 @@ import (
 // row, beside df_passed_at:
 //   - df_fill: "filled", or "before" for what an older Aura had indexed, which waits for the person's word;
 //   - df_filled_at: the indexed_at the paper was filled at, so one indexed again is filled again;
-//   - df_fill_no_model: it was filled while there was no model to ask, and is due when there is one;
+//   - df_fill_no_model: it was filled while there was no decision model to ask, and is due when there is one;
+//   - df_fill_no_chat: it has fields the chat model was not asked for yet, and is due when there is one;
 //   - df_gone_at: the indexed_at its object was moved or removed at. The ingest drops the row later.
 const (
 	fillFilled = "filled"
@@ -39,20 +40,35 @@ const (
 	fillPassages  = 16
 )
 
+// Models are the two a paper is asked to: the decision model, and the person's chat model for what
+// is empty after it.
+type Models struct{ Decision, Chat bool }
+
+// Filling is what one reading of a paper found, and what the paper still waits for.
+type Filling struct {
+	Values, Guesses []Value
+	// SameGuesses leaves the guesses there are, and Guesses is not read.
+	SameGuesses bool
+	Waits       Models
+}
+
 // fillDueWhere admits the papers the rules pass has read at their present indexed_at and nobody has
-// filled at it, nor confirmed. With a model, also those filled without one.
-func fillDueWhere(model bool) string {
+// filled at it, nor confirmed; and those that wait for one of the models there are.
+func fillDueWhere(there Models) string {
 	open := "df_filled_at <> indexed_at"
-	if model {
+	if there.Decision {
 		open += " OR df_fill_no_model = true"
+	}
+	if there.Chat {
+		open += " OR df_fill_no_chat = true"
 	}
 	return "indexed_at IS NOT NULL AND df_passed_at = indexed_at AND df_reviewed_at IS NULL " +
 		"AND (df_gone_at IS NULL OR df_gone_at <> indexed_at) " +
 		"AND (df_fill IS NULL OR (df_fill <> '" + fillBefore + "' AND (" + open + ")))"
 }
 
-// FillDue reads the papers to fill, newest first. model says whether there is one to ask.
-func (s *Store) FillDue(ctx context.Context, identityID string, limit int, model bool) (docs []DocumentText, err error) {
+// FillDue reads the papers to fill, newest first. there says which models there are to ask.
+func (s *Store) FillDue(ctx context.Context, identityID string, limit int, there Models) (docs []DocumentText, err error) {
 	defer func() { err = withoutDetail(err) }()
 	c, err := s.tenants.For(ctx, identityID)
 	if err != nil {
@@ -65,7 +81,7 @@ func (s *Store) FillDue(ctx context.Context, identityID string, limit int, model
 	if err := s.markBefore(ctx, identityID); err != nil {
 		return nil, err
 	}
-	docs, err = readDocumentRows(ctx, c, fillDueWhere(model), map[string]any{}, "indexed_at DESC, source_key", limit)
+	docs, err = readDocumentRows(ctx, c, fillDueWhere(there), map[string]any{}, "indexed_at DESC, source_key", limit)
 	if err != nil {
 		return nil, err
 	}
@@ -115,12 +131,12 @@ func (s *Store) FillTypes(ctx context.Context, identityID string) (types []Label
 }
 
 // Fill writes what was found on a paper, as FillDue read it: each value into a field that is empty,
-// unless the person refused it, and the guesses beside the fields still open. model says whether one
-// was asked. A value that names a label carries the label's name as its Display, for when the label has
-// gone since the lists were read. A paper confirmed, moved, removed or indexed again since is left as it is.
-func (s *Store) Fill(ctx context.Context, identityID string, doc DocumentText, values, guesses []Value, model bool) (err error) {
+// unless the person refused it, and the guesses beside the fields still open. A value that names a
+// label carries the label's name as its Display, for when the label has gone since the lists were read.
+// A paper confirmed, moved, removed or indexed again since is left as it is.
+func (s *Store) Fill(ctx context.Context, identityID string, doc DocumentText, found Filling) (err error) {
 	defer func() { err = withoutDetail(err) }()
-	for _, vs := range [][]Value{values, guesses} {
+	for _, vs := range [][]Value{found.Values, found.Guesses} {
 		if err := validateFound(vs); err != nil {
 			return err
 		}
@@ -131,7 +147,7 @@ func (s *Store) Fill(ctx context.Context, identityID string, doc DocumentText, v
 	}
 	defer lockIdentity(identityID)()
 	rows, err := c.Query(ctx, "SELECT source_key FROM "+arcadedb.IndexedDocumentType+
-		" WHERE source_key = :k AND indexed_at = :at AND "+fillDueWhere(true), map[string]any{"k": doc.SourceKey, "at": doc.IndexedAt})
+		" WHERE source_key = :k AND indexed_at = :at AND "+fillDueWhere(Models{Decision: true, Chat: true}), map[string]any{"k": doc.SourceKey, "at": doc.IndexedAt})
 	if err != nil {
 		return fmt.Errorf("read the paper to fill: %w", err)
 	}
@@ -153,13 +169,16 @@ func (s *Store) Fill(ctx context.Context, identityID string, doc DocumentText, v
 		if err != nil {
 			return err
 		}
-		var events []Event
-		events, f.Guesses = lists.settle(sc, f, values, guesses, now)
+		events, open := lists.settle(sc, f, found.Values, found.Guesses, now)
+		if !found.SameGuesses {
+			f.Guesses = open
+		}
 		sc.writeFields(f, now)
 		sc.writeEvents(events)
 	}
-	sc.add("UPDATE " + arcadedb.IndexedDocumentType + " SET df_fill = '" + fillFilled + "', df_filled_at = indexed_at, df_fill_no_model = " +
-		sc.bind(!model) + " WHERE source_key = " + sc.bind(doc.SourceKey) + " AND indexed_at = " + sc.bind(doc.IndexedAt))
+	sc.add("UPDATE " + arcadedb.IndexedDocumentType + " SET df_fill = '" + fillFilled + "', df_filled_at = indexed_at" +
+		", df_fill_no_model = " + sc.bind(found.Waits.Decision) + ", df_fill_no_chat = " + sc.bind(found.Waits.Chat) +
+		" WHERE source_key = " + sc.bind(doc.SourceKey) + " AND indexed_at = " + sc.bind(doc.IndexedAt))
 	if _, err := c.Script(ctx, sc.text(), sc.params); err != nil {
 		return fmt.Errorf("write a paper's fields: %w", err)
 	}

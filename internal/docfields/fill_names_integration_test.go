@@ -257,7 +257,7 @@ func TestARefusedNameDoesNotComeBackWithANewLabel(t *testing.T) {
 			t.Fatal(err)
 		}
 		runPass(t, s, ctx, id)
-		docs, err := s.FillDue(ctx, id, 1, true)
+		docs, err := s.FillDue(ctx, id, 1, both)
 		if err != nil || len(docs) != 1 || docs[0].SourceKey != "chat/1.pdf" {
 			t.Fatalf("due = %+v, %v", docs, err)
 		}
@@ -290,7 +290,7 @@ func TestARefusedNameIsRefusedWhoeverFindsIt(t *testing.T) {
 	indexDocument(t, c, "chat/header.xlsx", paperAt, "una nota", "Fornitore: LEGNAMI VALDORSA")
 	runPass(t, s, ctx, id)
 	refuse("chat/header.xlsx")
-	docs, err := s.FillDue(ctx, id, 1, true)
+	docs, err := s.FillDue(ctx, id, 1, both)
 	if err != nil || len(docs) != 1 {
 		t.Fatalf("due = %+v, %v", docs, err)
 	}
@@ -356,7 +356,7 @@ func TestTheCleanupAndAFillAtOnce(t *testing.T) {
 		value := found(FieldCounterparty, offered.ValueKey)
 		value.Display = name
 		errs := make(chan error, 2)
-		go func() { errs <- s.Fill(ctx, id, doc, []Value{value}, nil, true) }()
+		go func() { errs <- s.Fill(ctx, id, doc, Filling{Values: []Value{value}}) }()
 		go func() {
 			errs <- s.ApplyToDocuments(ctx, id, []string{docID(held)}, Diff{Remove: []ValueRef{offered.ref()}})
 		}()

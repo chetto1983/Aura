@@ -15,8 +15,8 @@ const (
 	customFieldPrefix = "custom:"
 )
 
-// Who set a value. A rule is "rule:<label id>", and the classifier is the decision model. The
-// CHECK-equivalent lives in validSetBy; llm is reserved and nothing writes it yet.
+// Who set a value. A rule is "rule:<label id>", the classifier is the decision model and llm the
+// person's chat model. The CHECK-equivalent lives in validSetBy.
 const (
 	SetByOperator   = "operator"
 	SetByExtractor  = "extractor"

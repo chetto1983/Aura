@@ -21,7 +21,7 @@ func TestDocumentSearchFindsAFilledPaper(t *testing.T) {
 	if _, err := store.RunPass(ctx, id); err != nil {
 		t.Fatal(err)
 	}
-	due, err := store.FillDue(ctx, id, 10, true)
+	due, err := store.FillDue(ctx, id, 10, docfields.Models{Decision: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +32,7 @@ func TestDocumentSearchFindsAFilledPaper(t *testing.T) {
 		letter, quote := docfields.Proposed(docfields.FieldType, "Lettera"), docfields.Proposed(docfields.FieldCounterparty, "Gialli")
 		letter.SetBy, quote.SetBy = docfields.SetByClassifier, docfields.SetByClassifier
 		date := docfields.Value{Field: docfields.FieldDocumentDate, ValueKey: "2026-04-14", SetBy: docfields.SetByExtractor}
-		if err := store.Fill(ctx, id, doc, []docfields.Value{letter, date}, []docfields.Value{quote}, true); err != nil {
+		if err := store.Fill(ctx, id, doc, docfields.Filling{Values: []docfields.Value{letter, date}, Guesses: []docfields.Value{quote}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -62,7 +62,7 @@ func TestDocumentSearchFindsAPaperByWhoItIsFrom(t *testing.T) {
 	if _, err := store.RunPass(ctx, id); err != nil {
 		t.Fatal(err)
 	}
-	due, err := store.FillDue(ctx, id, 10, true)
+	due, err := store.FillDue(ctx, id, 10, docfields.Models{Decision: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +73,7 @@ func TestDocumentSearchFindsAPaperByWhoItIsFrom(t *testing.T) {
 			continue
 		}
 		sender.SetBy = docfields.SetByClassifier
-		if err := store.Fill(ctx, id, doc, []docfields.Value{sender}, nil, true); err != nil {
+		if err := store.Fill(ctx, id, doc, docfields.Filling{Values: []docfields.Value{sender}}); err != nil {
 			t.Fatal(err)
 		}
 	}

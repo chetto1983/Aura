@@ -1,6 +1,7 @@
 // Package docfill says what a paper is from its text: values it is sure of, and guesses for a person
 // to take. It asks the decision model only what the text does not settle, with the questions and
-// thresholds measured in spikes/documents-fill/FINDINGS.md, "To build". It reads and writes nothing.
+// thresholds measured in spikes/documents-fill/FINDINGS.md, "To build", and the person's chat model what
+// is empty after it. It reads and writes nothing.
 package docfill
 
 import (
@@ -32,6 +33,14 @@ type Paper struct {
 	// Held are the fields that have a value already: nothing is asked or said about them.
 	Held []string
 }
+
+// read is the paper's text and where the beginning that is read of it ends, in bytes.
+func (p Paper) read() (text string, cut int) {
+	text = composed(p.Text)
+	return text, stateEnd(text)
+}
+
+func (p Paper) open(field string) bool { return !slices.Contains(p.Held, field) }
 
 // Name is an entry of a person's list. Without an ID it is on no list yet.
 type Name struct{ ID, Name string }
@@ -84,19 +93,18 @@ func (r *Result) add(found Result) {
 // Recognise reads one paper. asker is nil when the model is off. An error is the asker's, and comes
 // with what the text gives without a model.
 func Recognise(ctx context.Context, asker Asker, th Thresholds, p Paper, l Lists) (Result, error) {
-	text := composed(p.Text)
-	cut := stateEnd(text)
+	text, cut := p.read()
 	state := text[:cut]
 	if strings.TrimSpace(state) == "" {
 		return Result{}, nil
 	}
 	var out Result
 	var steps []step
-	if len(l.Types) > 0 && !slices.Contains(p.Held, docfields.FieldType) {
+	if len(l.Types) > 0 && p.open(docfields.FieldType) {
 		steps = append(steps, typeStep(state, l, th.Type))
 	}
 	var dates []writtenDate
-	if !slices.Contains(p.Held, docfields.FieldDocumentDate) {
+	if p.open(docfields.FieldDocumentDate) {
 		dates = datesIn(text, cut)
 	}
 	if date, cued := cuedDate(dates); cued {
@@ -107,7 +115,7 @@ func Recognise(ctx context.Context, asker Asker, th Thresholds, p Paper, l Lists
 	// A request carries one text, and the sender's question has its own when an own name is written in
 	// more than one way: it goes first then, because what it answers may need one question more.
 	first, later := state, []step(nil)
-	if !slices.Contains(p.Held, docfields.FieldCounterparty) {
+	if p.open(docfields.FieldCounterparty) {
 		from := readSender(state, l.Own)
 		if known, found := from.known(l.Correspondents, l.Own); found {
 			out.Values = append(out.Values, known)

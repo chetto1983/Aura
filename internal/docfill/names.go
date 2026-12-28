@@ -55,9 +55,11 @@ func (o Own) spellings() []string {
 }
 
 // Is reports whether name is one of them, the person's with its words in any order.
-func (o Own) Is(name string) bool {
+func (o Own) Is(name string) bool { return o.isPerson(name) || o.isFirm(name) }
+
+func (o Own) isPerson(name string) bool {
 	person := slices.Sorted(slices.Values(names.Core(o.Person)))
-	return len(person) > 0 && slices.Equal(person, slices.Sorted(slices.Values(names.Core(name)))) || o.isFirm(name)
+	return len(person) > 0 && slices.Equal(person, slices.Sorted(slices.Values(names.Core(name))))
 }
 
 // isFirm reports whether name is one of the person's firms.

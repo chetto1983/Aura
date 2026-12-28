@@ -250,7 +250,7 @@ describe('document detail', () => {
     expect(screen.getByText('Non ancora rivisto da te')).toBeTruthy();
   });
 
-  it('says Aura recognised what the classifier or the extractor set', async () => {
+  it('says Aura recognised what the classifier, the extractor or the chat model set', async () => {
     stubServer();
     renderDetail('d4');
     fireEvent.mouseDown(await screen.findByRole('tab', { name: 'Storico' }), {
@@ -265,5 +265,6 @@ describe('document detail', () => {
     expect(lines[1]).toContain('— riconosciuto da Aura');
     expect(lines.join()).not.toContain('impostato');
     expect(lines[2]).toContain("tolto dall'estrattore");
+    expect(lines[3]).toContain('Contratto — riconosciuto da Aura');
   });
 });

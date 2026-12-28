@@ -5,9 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net/http"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -19,119 +17,16 @@ import (
 	"github.com/chetto1983/aura/internal/identity"
 	"github.com/chetto1983/aura/internal/locale"
 	"github.com/chetto1983/aura/internal/onboarding"
+	"github.com/chetto1983/aura/internal/runner"
 	"github.com/chetto1983/aura/internal/settings"
 )
 
-// decisionTimeout bounds one request: a paper with every question took 40 s on four threads of a
-// laptop (spikes/documents-fill/FINDINGS.md, "Time and calls").
-const decisionTimeout = 2 * time.Minute
-
-// fillPauses are the waits after each failure in a row; the last one repeats.
-var fillPauses = []time.Duration{time.Minute, 5 * time.Minute, 25 * time.Minute, time.Hour}
-
-// pause holds back what keeps failing. It lives in memory: a restart begins again from the first wait.
-type pause struct {
-	failures int
-	until    time.Time
-}
-
-func (p *pause) failed(now time.Time) {
-	p.until = now.Add(fillPauses[min(p.failures, len(fillPauses)-1)])
-	p.failures++
-}
-
-// decisionModel is the installation's decision model as the fill pass asks it: one for every
-// identity, so one failure pauses it for all. The pass's single worker is its only user.
-//
-// A failure can be the service's or one paper's: OpenRouter answers 403 for a flagged text too, and
-// a dense paper may time out every time. So a paused service is tried again with docfill.Sample,
-// which is nobody's paper: while the sample fails the service is down, and a paper that fails again
-// once the sample was answered is at fault itself.
-type decisionModel struct {
-	route  func(context.Context) (decide.Route, error)
-	client decide.Client
-	now    func() time.Time
-
-	service string
-	pause   pause
-	down    bool
-	failed  map[string]bool
-}
-
-// asker is the model to ask now, nil when it is off, has no key (decide.ErrNoCredential) or is
-// down. The route is read each time, so a change in Servizi counts at once and forgets the failures
-// of the service it leaves.
-func (m *decisionModel) asker(ctx context.Context) (docfill.Asker, error) {
-	route, err := m.route(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if service := route.BaseURL + " " + route.Model; service != m.service {
-		m.service, m.pause, m.down, m.failed = service, pause{}, false, map[string]bool{}
-	}
-	if route.Off() || m.now().Before(m.pause.until) {
-		return nil, nil
-	}
-	if route.Hosted() {
-		if key, err := route.Key(ctx); err != nil || key == "" {
-			return nil, decide.ErrNoCredential
-		}
-	}
-	asker := routedAsker{client: m.client, route: route}
-	if m.down {
-		err := docfill.TryService(ctx, asker)
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
-		}
-		if err != nil && !decide.RequestRefused(err) {
-			m.pause.failed(m.now())
-			return nil, nil
-		}
-		// The count of failures stays until a paper is answered.
-		m.down = false
-	}
-	return asker, nil
-}
-
-// heard keeps what came of asking about a paper, and reports whether that was the last time: it was
-// answered, or refused, or failed for a second time with the service working in between.
-func (m *decisionModel) heard(paper string, err error) (settled bool) {
-	if err == nil || decide.RequestRefused(err) || m.failed[paper] && !ofTheAccount(err) {
-		delete(m.failed, paper)
-		m.pause = pause{}
-		return true
-	}
-	m.failed[paper], m.down = true, true
-	m.pause.failed(m.now())
-	return false
-}
-
-// ofTheAccount is a failure no paper can cause: the key, the credits or the rate.
-func ofTheAccount(err error) bool {
-	switch decide.ErrorStatus(err) {
-	case http.StatusUnauthorized, http.StatusPaymentRequired, http.StatusTooManyRequests:
-		return true
-	}
-	return false
-}
-
-type routedAsker struct {
-	client decide.Client
-	route  decide.Route
-}
-
-func (a routedAsker) Ask(ctx context.Context, state string, qs []decide.Question) ([]decide.Answer, error) {
-	ctx, cancel := context.WithTimeout(ctx, decisionTimeout)
-	defer cancel()
-	return a.client.Ask(ctx, a.route, state, qs)
-}
-
 // documentFiller is the store a documentFillPass fills: *docfields.Store in production.
 type documentFiller interface {
-	FillDue(ctx context.Context, identityID string, limit int, model bool) ([]docfields.DocumentText, error)
+	FillDue(ctx context.Context, identityID string, limit int, there docfields.Models) ([]docfields.DocumentText, error)
 	FillTypes(ctx context.Context, identityID string) (types []docfields.Label, left []string, err error)
 	Labels(ctx context.Context, identityID string, kind docfields.Kind) ([]docfields.Label, error)
-	Fill(ctx context.Context, identityID string, doc docfields.DocumentText, values, guesses []docfields.Value, model bool) error
+	Fill(ctx context.Context, identityID string, doc docfields.DocumentText, found docfields.Filling) error
 }
 
 // answersReader reads what a person said of themselves: their language, their name and their firms.
@@ -158,50 +53,128 @@ func ownNames(profile answersReader) docfields.OwnNames {
 
 // documentFillPass gives one identity's papers their fields after documentFieldsPass has applied the
 // person's rules, one paper at a time, the newest first
-// (docs/superpowers/specs/2026-12-27-documents-like-paperless-design.md, section 2).
+// (docs/superpowers/specs/2026-12-27-documents-like-paperless-design.md, section 2). A paper is read
+// with the decision model, and what is still empty is asked to the chat model in a second reading: what
+// the first found is on the page meanwhile, and a restart does not ask it again.
 type documentFillPass struct {
 	identityID string
 	fields     documentFiller
 	model      *decisionModel
+	chat       *chatModel
 	profile    answersReader
 	// writes holds back an identity whose store refuses what was found: its paper stays due, and
 	// each try costs a request to the model.
 	writes pause
 }
 
-// ProcessOnce fills one paper. A failure of the service is not an error of the pass: the paper is
-// filled by its text alone, and stays due for when there is a model.
+// ProcessOnce reads one paper once. A failure of a service is not an error of the pass: the paper keeps
+// what was found without it, and stays due for when it is back.
 func (p *documentFillPass) ProcessOnce(ctx context.Context) (int, error) {
 	if p.model.now().Before(p.writes.until) {
 		return 0, nil
 	}
-	asker, offErr := p.model.asker(ctx)
+	asker, waiting, offErr := p.model.asker(ctx)
 	if offErr != nil && !errors.Is(offErr, decide.ErrNoCredential) {
 		return 0, fmt.Errorf("fill documents: %w", offErr)
 	}
-	docs, err := p.fields.FillDue(ctx, p.identityID, 1, asker != nil)
-	if err != nil || len(docs) == 0 {
+	// While the decision model is down its papers wait for it: they do not all go to the paid other.
+	var writer docfill.Writer
+	var chatErr error
+	if !waiting {
+		if writer, chatErr = p.chat.writer(ctx, p.identityID); ctx.Err() != nil {
+			return 0, ctx.Err()
+		}
+	}
+	there := docfields.Models{Decision: asker != nil, Chat: writer != nil}
+	docs, err := p.fields.FillDue(ctx, p.identityID, 1, there)
+	if err != nil {
 		return 0, err
+	}
+	if len(docs) == 0 {
+		p.forget(there)
+		return 0, nil
 	}
 	lists, err := p.lists(ctx)
 	if err != nil {
 		return 0, err
 	}
 	doc, started := docs[0], time.Now()
-	result, askErr := docfill.Recognise(ctx, asker, docfill.Measured,
-		docfill.Paper{FileName: doc.FileName, Text: doc.Text, HeaderPairs: doc.HeaderPairs, Held: doc.Held}, lists)
+	paper := docfill.Paper{FileName: doc.FileName, Text: doc.Text, HeaderPairs: doc.HeaderPairs, Held: doc.Held}
+	var read reading
+	if !doc.Filled || doc.Waits.Decision && there.Decision {
+		read = p.recognise(ctx, asker, doc, paper, lists)
+		read.err = errors.Join(read.err, offErr, chatErr)
+	} else {
+		read = p.askChat(ctx, writer, doc, paper, lists)
+	}
 	if ctx.Err() != nil {
 		return 0, ctx.Err()
 	}
-	settled := asker != nil && p.model.heard(strings.Join([]string{p.identityID, doc.SourceKey, doc.IndexedAt}, "\x00"), askErr)
-	if err := p.fields.Fill(ctx, p.identityID, doc, valuesOf(result.Values), valuesOf(result.Guesses), settled); err != nil {
+	if err := p.fields.Fill(ctx, p.identityID, doc, read.Filling); err != nil {
 		p.writes.failed(p.model.now())
 		return 0, err
 	}
 	p.writes = pause{}
-	slog.Info("documents filled", "identity", p.identityID, "documents", 1, "values", len(result.Values), "guesses", len(result.Guesses),
-		"model", settled, "ms", time.Since(started).Milliseconds(), "error", decide.ErrorClass(errors.Join(askErr, offErr)))
+	slog.Info("documents filled", "identity", p.identityID, "documents", 1, "values", len(read.Values), "guesses", len(read.Guesses),
+		"model", read.byModel, "chat", read.byChat, "ms", time.Since(started).Milliseconds(), "error", fillErrorClass(read.err))
 	return 1, nil
+}
+
+// forget is for when nothing waits for the models there are.
+func (p *documentFillPass) forget(there docfields.Models) {
+	if there.Decision {
+		p.model.forget(p.identityID)
+	}
+	if there.Chat {
+		p.chat.forget(p.identityID)
+	}
+}
+
+// reading is what one reading of a paper gives the store and the log: byModel and byChat say which
+// model answered.
+type reading struct {
+	docfields.Filling
+	byModel, byChat bool
+	err             error
+}
+
+// recognise reads a paper with the decision model, or by its text alone when asker is nil.
+func (p *documentFillPass) recognise(ctx context.Context, asker *routedAsker, doc docfields.DocumentText, paper docfill.Paper, lists docfill.Lists) reading {
+	var model docfill.Asker
+	if asker != nil {
+		model = asker
+	}
+	result, err := docfill.Recognise(ctx, model, docfill.Measured, paper, lists)
+	if ctx.Err() != nil {
+		return reading{err: ctx.Err()}
+	}
+	asked := asker != nil && asker.asked
+	settled := asker != nil && (!asked || p.model.heard(versionOf(p.identityID, doc), err))
+	for _, found := range result.Values {
+		paper.Held = append(paper.Held, found.Field)
+	}
+	return reading{byModel: asked && err == nil, err: err, Values: valuesOf(result.Values), Guesses: valuesOf(result.Guesses),
+		Waits: docfields.Models{Decision: !settled, Chat: doc.Waits.Chat && docfill.OpenToChat(paper, lists)}}
+}
+
+// askChat asks the chat model for the fields still empty. The guesses stay under those it leaves so.
+func (p *documentFillPass) askChat(ctx context.Context, writer docfill.Writer, doc docfields.DocumentText, paper docfill.Paper, lists docfill.Lists) reading {
+	asked := docfill.OpenToChat(paper, lists)
+	found, err := docfill.AskChat(ctx, writer, paper, lists)
+	if ctx.Err() != nil {
+		return reading{err: ctx.Err()}
+	}
+	settled := !asked || p.chat.heard(versionOf(p.identityID, doc), err)
+	values := valuesOf(found)
+	for i := range values {
+		values[i].SetBy = docfields.SetByLLM
+	}
+	return reading{byChat: asked && err == nil, err: err, Values: values, SameGuesses: true,
+		Waits: docfields.Models{Decision: doc.Waits.Decision, Chat: !settled}}
+}
+
+func versionOf(identityID string, doc docfields.DocumentText) string {
+	return paperKey(identityID, doc.SourceKey, doc.IndexedAt)
 }
 
 func (p *documentFillPass) lists(ctx context.Context) (docfill.Lists, error) {
@@ -253,8 +226,9 @@ func valuesOf(found []docfill.Found) []docfields.Value {
 }
 
 // newDocumentFillWorker runs the fill pass over the identities heat holds, one paper of one identity
-// at a time. The worker of an identity is kept for its pause.
-func newDocumentFillWorker(cfg *config.Config, pool *pgxpool.Pool, fields *docfields.Store, heat *identityHeat) *runtimeIngestionWorker {
+// at a time. The worker of an identity is kept for its pauses. chats is nil when the installation has
+// no chat models by person.
+func newDocumentFillWorker(cfg *config.Config, pool *pgxpool.Pool, fields *docfields.Store, heat *identityHeat, chats *runner.IdentityLLMResolver) *runtimeIngestionWorker {
 	model := &decisionModel{route: decisionRoute(cfg, pool), now: time.Now}
 	profile := profilesOf(pool)
 	worker := newRuntimeIngestionWorker("document fill pass", &runtimeTenantIngestionProcessor{
@@ -264,7 +238,11 @@ func newDocumentFillWorker(cfg *config.Config, pool *pgxpool.Pool, fields *docfi
 		heat:           heat,
 		retainWorkers:  true,
 		worker: func(identityID, _ string) runtimeIngestionProcessor {
-			return &documentFillPass{identityID: identityID, fields: fields, model: model, profile: profile}
+			chat := &chatModel{now: time.Now}
+			if chats != nil {
+				chat.snapshot = chats.SnapshotFor
+			}
+			return &documentFillPass{identityID: identityID, fields: fields, model: model, chat: chat, profile: profile}
 		},
 	}, runtimeIngestionPollInterval)
 	worker.interruptible = true

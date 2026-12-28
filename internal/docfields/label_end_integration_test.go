@@ -31,7 +31,7 @@ func readAgain(t *testing.T, s *Store, ctx context.Context, id string, c *arcade
 		t.Fatal(err)
 	}
 	runPass(t, s, ctx, id)
-	docs, err := s.FillDue(ctx, id, 10, true)
+	docs, err := s.FillDue(ctx, id, 10, both)
 	if err != nil {
 		t.Fatal(err)
 	}

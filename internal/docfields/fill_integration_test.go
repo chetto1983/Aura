@@ -38,9 +38,12 @@ func markFilled(t *testing.T, c *arcadedb.Client) {
 	}
 }
 
-func dueKeys(t *testing.T, s *Store, ctx context.Context, id string, model bool) []string {
+// both is an installation with the decision model and the chat model.
+var both = Models{Decision: true, Chat: true}
+
+func dueKeys(t *testing.T, s *Store, ctx context.Context, id string, there Models) []string {
 	t.Helper()
-	docs, err := s.FillDue(ctx, id, 10, model)
+	docs, err := s.FillDue(ctx, id, 10, there)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +59,7 @@ func duePaper(t *testing.T, s *Store, ctx context.Context, id string, c *arcaded
 	t.Helper()
 	indexDocument(t, c, key, paperAt, "Fattura n. 7\nData: 14/04/2026")
 	runPass(t, s, ctx, id)
-	docs, err := s.FillDue(ctx, id, 10, true)
+	docs, err := s.FillDue(ctx, id, 10, both)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +72,7 @@ func duePaper(t *testing.T, s *Store, ctx context.Context, id string, c *arcaded
 
 func fill(t *testing.T, s *Store, ctx context.Context, id string, doc DocumentText, values, guesses []Value) {
 	t.Helper()
-	if err := s.Fill(ctx, id, doc, values, guesses, true); err != nil {
+	if err := s.Fill(ctx, id, doc, Filling{Values: values, Guesses: guesses}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -136,7 +139,7 @@ func TestFillPutsValuesInTheLibraryAndGuessesBesideThem(t *testing.T) {
 	if err != nil || !slices.Equal(keysOf(inbox.Rows), []string{"chat/sure.pdf", "chat/unsure.pdf"}) || len(inbox.Rows[1].Guesses) != 4 {
 		t.Fatalf("to check = %+v, %v", inbox.Rows, err)
 	}
-	if due := dueKeys(t, s, ctx, id, true); len(due) != 0 {
+	if due := dueKeys(t, s, ctx, id, both); len(due) != 0 {
 		t.Fatalf("filled papers are due again: %v", due)
 	}
 }
@@ -188,7 +191,7 @@ func TestFillAndThePersonAtOnce(t *testing.T) {
 		doc := duePaper(t, s, ctx, id, c, key)
 		errs := make(chan error, 2)
 		go func() {
-			errs <- s.Fill(ctx, id, doc, []Value{foundType("Manuale"), foundDate("2026-04-14")}, nil, true)
+			errs <- s.Fill(ctx, id, doc, Filling{Values: []Value{foundType("Manuale"), foundDate("2026-04-14")}})
 		}()
 		go func() {
 			errs <- s.ApplyToDocuments(ctx, id, []string{docID(key)}, Diff{Set: []Value{{Field: FieldType, ValueKey: contratto.ID}}})
@@ -210,32 +213,32 @@ func TestFillIsDueOnceAfterTheRules(t *testing.T) {
 	runPass(t, s, ctx, id)
 	indexDocument(t, c, "chat/old.pdf", "2026-12-27 10:00:00.000", "Fattura")
 	indexDocument(t, c, "chat/new.pdf", "2026-12-27 10:00:01.000", "Contratto")
-	if due := dueKeys(t, s, ctx, id, true); len(due) != 0 {
+	if due := dueKeys(t, s, ctx, id, both); len(due) != 0 {
 		t.Fatalf("due before the rules pass: %v", due)
 	}
 	runPass(t, s, ctx, id)
-	docs, err := s.FillDue(ctx, id, 1, true)
+	docs, err := s.FillDue(ctx, id, 1, both)
 	if err != nil || len(docs) != 1 || docs[0].SourceKey != "chat/new.pdf" || docs[0].Text != "Contratto" {
 		t.Fatalf("due = %+v, %v; want the newest paper with its text", docs, err)
 	}
 	fill(t, s, ctx, id, docs[0], nil, nil)
-	if due := dueKeys(t, s, ctx, id, true); !slices.Equal(due, []string{"chat/old.pdf"}) {
+	if due := dueKeys(t, s, ctx, id, both); !slices.Equal(due, []string{"chat/old.pdf"}) {
 		t.Fatalf("due after one paper with nothing found = %v", due)
 	}
 	if _, err := c.Command(ctx, "UPDATE IndexedDocument SET indexed_at = '2026-12-27 11:00:00.000' WHERE source_key = 'chat/new.pdf'", nil); err != nil {
 		t.Fatal(err)
 	}
-	if due := dueKeys(t, s, ctx, id, true); !slices.Equal(due, []string{"chat/old.pdf"}) {
+	if due := dueKeys(t, s, ctx, id, both); !slices.Equal(due, []string{"chat/old.pdf"}) {
 		t.Fatalf("a paper indexed again is due before the rules read it: %v", due)
 	}
 	runPass(t, s, ctx, id)
-	if due := dueKeys(t, s, ctx, id, true); !slices.Equal(due, []string{"chat/new.pdf", "chat/old.pdf"}) {
+	if due := dueKeys(t, s, ctx, id, both); !slices.Equal(due, []string{"chat/new.pdf", "chat/old.pdf"}) {
 		t.Fatalf("a paper indexed again = %v", due)
 	}
 	if err := s.ReviewDocuments(ctx, id, []string{docID("chat/new.pdf")}); err != nil {
 		t.Fatal(err)
 	}
-	if due := dueKeys(t, s, ctx, id, true); !slices.Equal(due, []string{"chat/old.pdf"}) {
+	if due := dueKeys(t, s, ctx, id, both); !slices.Equal(due, []string{"chat/old.pdf"}) {
 		t.Fatalf("a confirmed paper is due: %v", due)
 	}
 }
@@ -245,16 +248,16 @@ func TestFillIsDueOnceAfterTheRules(t *testing.T) {
 func TestFillWithoutTheModelIsDueWhenThereIsOne(t *testing.T) {
 	s, ctx, id, c := indexedLibrary(t)
 	doc := duePaper(t, s, ctx, id, c, "chat/a.pdf")
-	if err := s.Fill(ctx, id, doc, []Value{foundDate("2026-04-14")}, []Value{foundType("Fattura")}, false); err != nil {
+	if err := s.Fill(ctx, id, doc, Filling{Values: []Value{foundDate("2026-04-14")}, Guesses: []Value{foundType("Fattura")}, Waits: Models{Decision: true}}); err != nil {
 		t.Fatal(err)
 	}
-	if due := dueKeys(t, s, ctx, id, false); len(due) != 0 {
+	if due := dueKeys(t, s, ctx, id, Models{}); len(due) != 0 {
 		t.Fatalf("with no model still, due = %v", due)
 	}
 	if inbox := listedKeys(t, s, ctx, id, ListQuery{Inbox: true}); !slices.Equal(inbox, []string{"chat/a.pdf"}) {
 		t.Fatalf("to check = %v", inbox)
 	}
-	if due := dueKeys(t, New(s.tenants), ctx, id, true); !slices.Equal(due, []string{"chat/a.pdf"}) {
+	if due := dueKeys(t, New(s.tenants), ctx, id, both); !slices.Equal(due, []string{"chat/a.pdf"}) {
 		t.Fatalf("with a model again, after a restart, due = %v", due)
 	}
 	fill(t, s, ctx, id, doc, []Value{foundType("Fattura"), foundDate("2026-04-14")}, nil)
@@ -262,7 +265,7 @@ func TestFillWithoutTheModelIsDueWhenThereIsOne(t *testing.T) {
 	if len(f.Values) != 2 || len(f.Guesses) != 0 {
 		t.Fatalf("completed = %+v", f)
 	}
-	if due := dueKeys(t, s, ctx, id, true); len(due) != 0 {
+	if due := dueKeys(t, s, ctx, id, both); len(due) != 0 {
 		t.Fatalf("completed, and due again: %v", due)
 	}
 }
@@ -274,7 +277,7 @@ func TestThePapersFromBeforeAreMarkedOnce(t *testing.T) {
 	indexDocument(t, c, "chat/arrived.pdf", paperAt, "Fattura")
 
 	// The fill pass may be the first to look at the library.
-	if due := dueKeys(t, s, ctx, id, true); len(due) != 0 {
+	if due := dueKeys(t, s, ctx, id, both); len(due) != 0 {
 		t.Fatalf("due before any rules pass: %v", due)
 	}
 	// The stale rows hold their mark as text, which the rules pass reads as another date.
@@ -283,7 +286,7 @@ func TestThePapersFromBeforeAreMarkedOnce(t *testing.T) {
 	if n := countWhere(t, c, "IndexedDocument WHERE df_fill = 'before'"); n != 1100 {
 		t.Fatalf("%d papers from before, want 1100", n)
 	}
-	if due := dueKeys(t, s, ctx, id, true); !slices.Equal(due, []string{"chat/arrived.pdf"}) {
+	if due := dueKeys(t, s, ctx, id, both); !slices.Equal(due, []string{"chat/arrived.pdf"}) {
 		t.Fatalf("due = %v, want the new paper alone", due)
 	}
 	if inbox := listedKeys(t, s, ctx, id, ListQuery{Inbox: true}); len(inbox) != 0 {
@@ -300,7 +303,7 @@ func TestThePapersFromBeforeAreMarkedOnce(t *testing.T) {
 	}
 	restarted := New(s.tenants)
 	runPass(t, restarted, ctx, id)
-	if due := dueKeys(t, restarted, ctx, id, true); !slices.Equal(due, []string{"chat/arrived.pdf"}) {
+	if due := dueKeys(t, restarted, ctx, id, both); !slices.Equal(due, []string{"chat/arrived.pdf"}) {
 		t.Fatalf("after a trigger change due = %v", due)
 	}
 
@@ -309,7 +312,7 @@ func TestThePapersFromBeforeAreMarkedOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	runPass(t, restarted, ctx, id)
-	if due := dueKeys(t, restarted, ctx, id, true); slices.Contains(due, "chat/stale-0001.pdf") {
+	if due := dueKeys(t, restarted, ctx, id, both); slices.Contains(due, "chat/stale-0001.pdf") {
 		t.Fatal("a paper from before is due because it was indexed again")
 	}
 }
@@ -327,14 +330,14 @@ func TestTheMarkingOfThePapersFromBeforeResumes(t *testing.T) {
 	if n := countWhere(t, c, "IndexedDocument WHERE df_fill = 'before'"); n != 20 {
 		t.Fatalf("%d papers from before, want 20", n)
 	}
-	if due := dueKeys(t, s, ctx, id, true); !slices.Equal(due, []string{"chat/arrived.pdf"}) {
+	if due := dueKeys(t, s, ctx, id, both); !slices.Equal(due, []string{"chat/arrived.pdf"}) {
 		t.Fatalf("due = %v", due)
 	}
 }
 
 func TestANewLibraryHasNoPapersFromBefore(t *testing.T) {
 	s, ctx := liveStore(t)
-	if docs, err := s.FillDue(ctx, uuid.NewString(), 1, true); err != nil || len(docs) != 0 {
+	if docs, err := s.FillDue(ctx, uuid.NewString(), 1, both); err != nil || len(docs) != 0 {
 		t.Fatalf("a library nothing was indexed into: %v, %v", docs, err)
 	}
 	s, ctx, id, c := indexedLibrary(t)
@@ -382,7 +385,7 @@ func TestFillWritesNothingForAPaperThatChangedMeanwhile(t *testing.T) {
 				t.Fatalf("it left the types %v", names)
 			}
 			if name != "indexed again" {
-				if due := dueKeys(t, s, ctx, id, true); len(due) != 0 {
+				if due := dueKeys(t, s, ctx, id, both); len(due) != 0 {
 					t.Fatalf("due = %v, and its object is gone", due)
 				}
 			}
@@ -403,7 +406,7 @@ func TestAPaperMovedBackIsWhereItWas(t *testing.T) {
 		}
 	}
 	back()
-	if due := dueKeys(t, s, ctx, id, true); !slices.Equal(due, []string{"chat/a.pdf"}) {
+	if due := dueKeys(t, s, ctx, id, both); !slices.Equal(due, []string{"chat/a.pdf"}) {
 		t.Fatalf("moved back, due = %v", due)
 	}
 	fill(t, s, ctx, id, doc, []Value{foundType("Fattura")}, []Value{foundDate("2026-04-14")})
@@ -537,7 +540,7 @@ func TestFillDueReadsTheBeginningOfAPaper(t *testing.T) {
 		t.Fatal(err)
 	}
 	runPass(t, s, ctx, id)
-	docs, err := s.FillDue(ctx, id, 1, true)
+	docs, err := s.FillDue(ctx, id, 1, both)
 	if err != nil || len(docs) != 1 {
 		t.Fatalf("due = %d, %v", len(docs), err)
 	}
@@ -559,7 +562,7 @@ func TestFillRefusesWhatIsNoFinding(t *testing.T) {
 		"without a key": {Field: FieldType, SetBy: SetByClassifier},
 	} {
 		for _, lists := range [][2][]Value{{{v}, nil}, {nil, {v}}} {
-			if err := s.Fill(ctx, uuid.NewString(), DocumentText{}, lists[0], lists[1], true); err == nil {
+			if err := s.Fill(ctx, uuid.NewString(), DocumentText{}, Filling{Values: lists[0], Guesses: lists[1]}); err == nil {
 				t.Errorf("%s was accepted", name)
 			}
 		}

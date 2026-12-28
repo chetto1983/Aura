@@ -63,7 +63,12 @@ func TestCollectNamesWhatWentWrong(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 	_, _, err = Collect(context.Background(), &collectClient{chunks: []Chunk{{FinishReason: "length"}}}, Request{})
-	if err == nil || err.Error() != `incomplete stream (finish_reason="length")` {
+	if !errors.Is(err, ErrCut) || err.Error() != `incomplete stream (finish_reason="length")` {
+		t.Fatalf("err = %v", err)
+	}
+	// A connection that closes early is the route's failure, not this answer's.
+	_, _, err = Collect(context.Background(), &collectClient{chunks: []Chunk{{Text: "metà"}}}, Request{})
+	if err == nil || errors.Is(err, ErrCut) {
 		t.Fatalf("err = %v", err)
 	}
 }

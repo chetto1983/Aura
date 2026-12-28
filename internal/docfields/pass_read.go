@@ -15,7 +15,10 @@ const passBatch = 200
 // passagePage bounds the passages one response of the passage read holds.
 const passagePage = 256
 
-const documentTextColumns = "source_key, file_name, card, header_pairs, indexed_at"
+// The two times are compared by the server: it writes one of a whole second as "10:00:00.000" from a
+// declared property and "10:00:00" from an undeclared one (measured 2026-12-28 on 26.12.1).
+const documentTextColumns = "source_key, file_name, card, header_pairs, indexed_at, " +
+	"(df_filled_at = indexed_at) AS filled, df_fill_no_model, df_fill_no_chat"
 
 // The pass marks each document it read with the indexed_at it read, in df_passed_at, and reads
 // every document whose mark is missing or older. A watermark on indexed_at assumed documents
@@ -89,7 +92,8 @@ func readDocumentRows(ctx context.Context, c *arcadedb.Client, where string, par
 	docs := make([]DocumentText, 0, len(rows))
 	for _, row := range rows {
 		doc := DocumentText{SourceKey: str(row["source_key"]), FileName: str(row["file_name"]), Card: str(row["card"]),
-			IndexedAt: str(row["indexed_at"])}
+			IndexedAt: str(row["indexed_at"]), Filled: row["filled"] == true}
+		doc.Waits = Models{Decision: !doc.Filled || row["df_fill_no_model"] == true, Chat: !doc.Filled || row["df_fill_no_chat"] == true}
 		for _, pair := range listOf(row["header_pairs"]) {
 			doc.HeaderPairs = append(doc.HeaderPairs, str(pair))
 		}

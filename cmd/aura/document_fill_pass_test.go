@@ -24,13 +24,14 @@ import (
 type fakePaper struct {
 	key, text       string
 	filled, noModel bool
+	noChat          bool
 	values, guesses []docfields.Value
 	fills           int
 	held            []string
 }
 
 // fakeFiller keeps the state docfields.Store keeps on the rows: a paper is due until it is filled, and
-// one filled without a model is due again when there is one.
+// one that waits for a model is due again when there is one.
 type fakeFiller struct {
 	papers   []*fakePaper
 	types    []docfields.Label
@@ -39,11 +40,16 @@ type fakeFiller struct {
 	writeErr error
 }
 
-func (f *fakeFiller) FillDue(_ context.Context, _ string, limit int, model bool) ([]docfields.DocumentText, error) {
+func (f *fakeFiller) FillDue(_ context.Context, _ string, limit int, there docfields.Models) ([]docfields.DocumentText, error) {
 	var out []docfields.DocumentText
 	for _, p := range slices.Backward(f.papers) {
-		if len(out) < limit && (!p.filled || model && p.noModel) {
-			out = append(out, docfields.DocumentText{SourceKey: p.key, FileName: p.key, Text: p.text, Held: p.held})
+		if len(out) < limit && (!p.filled || there.Decision && p.noModel || there.Chat && p.noChat) {
+			held := slices.Clone(p.held)
+			for _, v := range p.values {
+				held = append(held, v.Field)
+			}
+			out = append(out, docfields.DocumentText{SourceKey: p.key, FileName: p.key, Text: p.text, Held: held,
+				Filled: p.filled, Waits: docfields.Models{Decision: !p.filled || p.noModel, Chat: !p.filled || p.noChat}})
 		}
 	}
 	return out, nil
@@ -60,13 +66,19 @@ func (f *fakeFiller) Labels(_ context.Context, _ string, kind docfields.Kind) ([
 	return f.senders, nil
 }
 
-func (f *fakeFiller) Fill(_ context.Context, _ string, doc docfields.DocumentText, values, guesses []docfields.Value, model bool) error {
+func (f *fakeFiller) Fill(_ context.Context, _ string, doc docfields.DocumentText, found docfields.Filling) error {
 	if f.writeErr != nil {
 		return f.writeErr
 	}
 	i := slices.IndexFunc(f.papers, func(p *fakePaper) bool { return p.key == doc.SourceKey })
 	p := f.papers[i]
-	p.filled, p.noModel, p.values, p.guesses = true, !model, values, guesses
+	p.filled, p.noModel, p.noChat, p.values = true, found.Waits.Decision, found.Waits.Chat, append(p.values, found.Values...)
+	if !found.SameGuesses {
+		p.guesses = found.Guesses
+	}
+	p.guesses = slices.DeleteFunc(p.guesses, func(g docfields.Value) bool {
+		return slices.ContainsFunc(p.values, func(v docfields.Value) bool { return v.Field == g.Field })
+	})
 	p.fills++
 	return nil
 }
@@ -99,6 +111,8 @@ type fakeDecisions struct {
 	poison           string
 	poisonCode, dose int
 	samples          int
+	// unsure leaves every answer a guess.
+	unsure bool
 }
 
 func (d *fakeDecisions) counts() (requests, dose, samples int) {
@@ -153,7 +167,9 @@ func (d *fakeDecisions) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		for name := range criteria {
 			probabilities[name] = 0
 		}
-		probabilities[choice] = 0.97
+		if probabilities[choice] = 0.97; d.unsure {
+			probabilities[choice] = 0.3
+		}
 		answers[id] = map[string]any{"choice": choice, "probabilities": probabilities}
 	}
 	_ = json.NewEncoder(w).Encode(map[string]any{"answers": answers})
@@ -189,6 +205,7 @@ func newFillBench(t *testing.T, store *fakeFiller) *fillBench {
 			route:  func(context.Context) (decide.Route, error) { return b.route, nil },
 			client: decide.Client{HTTP: srv.Client()}, now: func() time.Time { return b.clock },
 		},
+		chat:    &chatModel{},
 		profile: func(context.Context, string) (onboarding.Answers, error) { return b.profile, nil },
 	}
 	return b
@@ -326,7 +343,7 @@ func TestAServiceThatIsDownIsAskedAtLongerAndLongerPauses(t *testing.T) {
 
 // other is a second identity asking the same model.
 func (b *fillBench) other(store *fakeFiller) *documentFillPass {
-	return &documentFillPass{identityID: "b", fields: store, model: b.pass.model, profile: b.pass.profile}
+	return &documentFillPass{identityID: "b", fields: store, model: b.pass.model, chat: &chatModel{}, profile: b.pass.profile}
 }
 
 // sweep runs both passes until neither has work, then lets a minute go by, n times.
