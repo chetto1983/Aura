@@ -3,6 +3,8 @@ package mcptools
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -18,17 +20,17 @@ const crmTargetNameRunes = 105
 // nothing else would leave empty quotes.
 const unshownMarks = "<>&\"`"
 
-// crmDescribeTimeout bounds the read the card waits on. A slower CRM gets a card that says the name
-// was not readable.
+// crmDescribeTimeout bounds the read the card waits on. A delete on a slower CRM is refused.
 const crmDescribeTimeout = 5 * time.Second
 
 // DescribeForApproval names the record a CRM delete removes, for the operator asked to approve
 // it (tools.ApprovalDescriber): "trattativa «Impianto fotovoltaico»", never the id, which the card
 // then leaves out of the arguments too. The id is read as Execute sends it, by its exact key: a
 // struct would also take "ID", and name a record other than the one deleted. The record is read
-// with the same identity's session, through the matching show tool. When its name cannot be read
-// the card names the kind and says so: the delete fails on its own if the record is gone, and a
-// failed read must not stop a delete the operator may still approve. Every other bridged tool has
+// with the same identity's session, through the matching show tool. When it cannot be read there is
+// no card: with no name and no id it would ask for the delete of a record nobody can tell, so the
+// call is refused and the model reads why, in Aura's words and none of the CRM's. A record that was
+// read and has no name to show keeps its card, "trattativa senza nome". Every other bridged tool has
 // nothing to add.
 func (b *bridgedTool) DescribeForApproval(ctx context.Context, raw json.RawMessage) (string, error) {
 	if b.policy.recipeSource != mcp.SourceRecipeCRM {
@@ -46,19 +48,27 @@ func (b *bridgedTool) DescribeForApproval(ctx context.Context, raw json.RawMessa
 	if strings.TrimSpace(id) == "" {
 		return "", nil
 	}
-	name := utf8cut.OneLine(b.crmRecordName(ctx, target, id))
+	read, err := b.crmRecordName(ctx, target, id)
+	if err != nil {
+		slog.WarnContext(ctx, "crm record not read for its approval card; the delete is refused", "tool", b.name, "err", err)
+		return "", fmt.Errorf("the record to delete could not be read from the CRM, so nobody was asked. "+
+			"Check that it exists with %s and try again", NamespacedName(b.Spec().MCPServer, target.Show))
+	}
+	name := utf8cut.OneLine(read)
 	if strings.Trim(name, unshownMarks+" ") == "" {
-		return target.Label + ", nome non leggibile", nil
+		return target.Label + " senza nome", nil
 	}
 	return target.Label + " «" + utf8cut.EllipsizeRunes(name, crmTargetNameRunes) + "»", nil
 }
 
-func (b *bridgedTool) crmRecordName(ctx context.Context, target CRMEntity, id string) string {
+// crmRecordName reads the record's name, "" for one that has none. An answer without the name's
+// attribute, or with one that is not text, is not a record it can vouch for: an error.
+func (b *bridgedTool) crmRecordName(ctx context.Context, target CRMEntity, id string) (string, error) {
 	callCtx, cancel := context.WithTimeout(ctx, crmDescribeTimeout)
 	defer cancel()
 	payload, err := b.srv.CallTool(callCtx, target.Show, map[string]any{"id": id})
 	if err != nil {
-		return ""
+		return "", boundedMCPError(err)
 	}
 	var shown struct {
 		Data struct {
@@ -69,9 +79,13 @@ func (b *bridgedTool) crmRecordName(ctx context.Context, target CRMEntity, id st
 	if len(body) == 0 {
 		body = json.RawMessage(payload.Text)
 	}
-	if json.Unmarshal(body, &shown) != nil {
-		return ""
+	if err := json.Unmarshal(body, &shown); err != nil {
+		return "", fmt.Errorf("%s answered no JSON record: %w", target.Show, err)
 	}
-	name, _ := shown.Data.Attributes[target.NameField].(string)
-	return name
+	value, has := shown.Data.Attributes[target.NameField]
+	name, text := value.(string)
+	if !has || (value != nil && !text) {
+		return "", fmt.Errorf("%s answered a record with no %s to read", target.Show, target.NameField)
+	}
+	return name, nil
 }

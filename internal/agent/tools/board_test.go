@@ -225,7 +225,9 @@ func TestBoardDescribesTheCardItActsOn(t *testing.T) {
 		`{"action":"move","id":"inv"}`:                  "Fattura fornitore · Done → Done",
 		`{"action":"move","id":"inv","column":"later"}`: "Fattura fornitore · Done → " + strings.Repeat("L", 15) + "…",
 		`{"action":"delete","id":"long"}`:               strings.Repeat("x", 79) + "… · To do",
-		`{"action":"delete","id":"lost"}`:               "old column · archive",
+		`{"action":"delete","id":"lost"}`:               "old column",
+		`{"action":"move","id":"lost","column":"todo"}`: "old column → To do",
+		`{"action":"move","id":"inv","column":"c-9f"}`:  "Fattura fornitore · Done",
 	} {
 		if got, err := describe(args); err != nil || got != want {
 			t.Errorf("%s = %q, %v; want %q", args, got, err, want)

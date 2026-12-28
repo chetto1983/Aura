@@ -191,28 +191,26 @@ func (t *BoardTool) DescribeForApproval(ctx context.Context, raw json.RawMessage
 	if err != nil {
 		return "", err
 	}
-	target := utf8cut.EllipsizeRunes(card.Label, boardTargetLabelRunes) + " · " + columnName(b, card.ColumnID)
+	target := utf8cut.EllipsizeRunes(card.Label, boardTargetLabelRunes) + columnName(b, " · ", card.ColumnID)
 	if a.Action == "move" {
 		to := a.Column
 		if to == "" {
 			to = card.ColumnID
 		}
-		target += " → " + columnName(b, to)
+		target += columnName(b, " → ", to)
 	}
 	return target, nil
 }
 
-// columnName is the name the operator gave a column, or its id when the board does not list
-// it, clipped to fit an approval target.
-func columnName(b board.Board, columnID string) string {
-	name := columnID
+// columnName is lead and the name the operator gave a column, clipped to fit an approval target; ""
+// for a column the board does not list, whose id a person does not read.
+func columnName(b board.Board, lead, columnID string) string {
 	for _, col := range b.Columns {
 		if col.ID == columnID {
-			name = col.Label
-			break
+			return lead + utf8cut.EllipsizeRunes(col.Label, boardTargetColumnRunes)
 		}
 	}
-	return utf8cut.EllipsizeRunes(name, boardTargetColumnRunes)
+	return ""
 }
 
 // Evict forgets the ids a finished session was shown (SessionEvictor, R-41), so a
