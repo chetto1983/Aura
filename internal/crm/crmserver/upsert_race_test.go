@@ -308,7 +308,7 @@ func TestUpsertWhoseCallerIsGone(t *testing.T) {
 func TestUpsertThatWaitsTooLongIsBusy(t *testing.T) {
 	c := newChanging(t)
 	id := c.made("create-people-tool", `{"name":"Occupata",`+emails("occupata@importata.example")+`}`)
-	hurried := crmtest.Open(t, c.pool.Config().ConnString()+"&statement_timeout=300")
+	hurried := crmtest.Open(t, c.pool.Config().ConnString()+"&statement_timeout=1000")
 	s := serve(t, crm.New(hurried, crm.Options{}), crmtest.ReadRecording(t))
 	held, err := c.pool.Begin(t.Context())
 	if err != nil {

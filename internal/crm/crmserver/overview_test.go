@@ -209,7 +209,7 @@ func TestRoutesAreBehindTheSignIn(t *testing.T) {
 func TestAReadThatRunsOutOfTimeSaysToNarrowIt(t *testing.T) {
 	recording := crmtest.ReadRecording(t)
 	address := crmtest.RecordedDatabase(t)
-	pool, err := crmdb.Open(t.Context(), address+"&statement_timeout=300")
+	pool, err := crmdb.Open(t.Context(), address+"&statement_timeout=1000")
 	if err != nil {
 		t.Fatal(err)
 	}
