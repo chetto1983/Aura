@@ -48,6 +48,8 @@ type DocumentText struct {
 	Filled  bool
 	Waits   Models
 	ChatFor []string
+	// TagsOnly says that the decision model has answered for its fields, and not for its tags.
+	TagsOnly bool
 	// Again says that this reading may change what Aura had put: the file, its place or a list changed since.
 	Again bool
 	// look is the count of changes it is read at (fill_again.go).

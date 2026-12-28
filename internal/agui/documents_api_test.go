@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/chetto1983/aura/internal/docfields"
 )
@@ -31,6 +32,8 @@ type fakeDocumentsStore struct {
 	labels    []docfields.Label
 	ruleErr   error
 	lookErr   error
+	lookLeft  time.Duration
+	lookGone  error
 	label     docfields.Label
 	field     docfields.CustomField
 	selection []string
@@ -104,7 +107,9 @@ func (f *fakeDocumentsStore) ReviewDocument(_ context.Context, id, documentID st
 	return !f.changed, f.note(id, "review", documentID)
 }
 
-func (f *fakeDocumentsStore) LookAgain(_ context.Context, id string, changed docfields.Change) error {
+func (f *fakeDocumentsStore) LookAgain(ctx context.Context, id string, changed docfields.Change) error {
+	deadline, _ := ctx.Deadline()
+	f.lookLeft, f.lookGone = time.Until(deadline), ctx.Err()
 	return errors.Join(f.note(id, "look again: "+string(changed)), f.lookErr)
 }
 
@@ -300,7 +305,7 @@ func TestDocumentsPatchAppliesTheDiffToThatDocument(t *testing.T) {
 	if code, _ := documentsRequest(t, documentsServer(store), http.MethodPatch, "/api/documents/d1", `{"set":[],"owner":"x"}`); code != http.StatusBadRequest {
 		t.Fatalf("an unknown field = %d, want 400", code)
 	}
-	if code, _ := documentsRequest(t, documentsServer(store), http.MethodPost, "/api/documents/d1/review", ""); code != http.StatusOK || store.calls[len(store.calls)-1] != "review" {
+	if code, _ := documentsRequest(t, documentsServer(store), http.MethodPost, "/api/documents/d1/review", `{"shown":[]}`); code != http.StatusOK || store.calls[len(store.calls)-1] != "review" {
 		t.Fatalf("review = %d, calls %v", code, store.calls)
 	}
 }
@@ -328,7 +333,7 @@ func TestDocumentsAnotherIdentitysDocumentIs404(t *testing.T) {
 	for _, c := range []struct{ method, path, body string }{
 		{http.MethodGet, "/api/documents/theirs", ""},
 		{http.MethodPatch, "/api/documents/theirs", `{"set":[{"field":"tag","value_key":"g"}]}`},
-		{http.MethodPost, "/api/documents/theirs/review", ""},
+		{http.MethodPost, "/api/documents/theirs/review", `{"shown":[]}`},
 		{http.MethodGet, "/api/documents/theirs/similar", ""},
 		{http.MethodPost, "/api/documents/bulk", `{"selection":{"ids":["mine","theirs"]},"diff":{"set":[{"field":"tag","value_key":"g"}]}}`},
 	} {

@@ -16,6 +16,9 @@ type reading struct {
 	err             error
 }
 
+// modelFields are the single fields a model is asked about. A custom field is only the header's.
+var modelFields = []string{docfields.FieldType, docfields.FieldCounterparty, docfields.FieldDocumentDate}
+
 // mayChange reports whether a reading of doc may replace v, or take it off. Of a paper read against lists
 // that did not change only what is empty is asked, and of one that waits for the chat model again, what
 // the chat model had said.
@@ -43,17 +46,25 @@ func paperOf(doc docfields.DocumentText, tags []docfill.Name) (docfill.Paper, []
 	return paper, slices.DeleteFunc(slices.Clone(tags), func(tag docfill.Name) bool { return settled[tag.ID] })
 }
 
-// forTheChat is what of a paper the chat model is asked: the fields it waits for, and the tags when there
-// is no decision model to put them. A tag alone never sends it a paper it has read.
-func forTheChat(doc docfields.DocumentText, paper docfill.Paper, lists docfill.Lists, decision bool) (docfill.Paper, docfill.Lists) {
-	if len(doc.ChatFor) > 0 {
-		for _, field := range []string{docfields.FieldType, docfields.FieldCounterparty, docfields.FieldDocumentDate} {
-			if !slices.Contains(doc.ChatFor, field) {
-				paper.Held = append(paper.Held, field)
-			}
+// chatFor is what the chat model may be asked of doc: all of a paper it has not read, the tags among it.
+// The tags in the list say that it has not read it, also when there are none yet: one alone never sends it
+// a paper it has read.
+func chatFor(doc docfields.DocumentText) []string {
+	if len(doc.ChatFor) == 0 {
+		return append(slices.Clone(modelFields), docfields.FieldTag)
+	}
+	return doc.ChatFor
+}
+
+// forTheChat leaves only fields open to the chat model, the tags only when there is no decision model to
+// put them.
+func forTheChat(paper docfill.Paper, lists docfill.Lists, fields []string, decision bool) (docfill.Paper, docfill.Lists) {
+	for _, field := range modelFields {
+		if !slices.Contains(fields, field) {
+			paper.Held = append(paper.Held, field)
 		}
 	}
-	if decision || len(doc.ChatFor) > 0 {
+	if decision || !slices.Contains(fields, docfields.FieldTag) {
 		lists.Tags = nil
 	}
 	return paper, lists
@@ -68,6 +79,9 @@ func (p *documentFillPass) recognise(ctx context.Context, asker *routedAsker, do
 	}
 	paper, tags := paperOf(doc, lists.Tags)
 	lists.Tags = tags
+	if doc.TagsOnly {
+		paper.Held = modelFields
+	}
 	var values []docfields.Value
 	for _, v := range doc.Header {
 		if !slices.Contains(paper.Held, v.Field) {
@@ -79,7 +93,12 @@ func (p *documentFillPass) recognise(ctx context.Context, asker *routedAsker, do
 		return reading{err: ctx.Err()}
 	}
 	asked := asker != nil && asker.asked
-	settled := asker != nil && (!asked || p.model.heard(versionOf(p.identityID, doc), err))
+	version, tagsOnly := versionOf(p.identityID, doc), doc.TagsOnly || result.OnlyTagsLeft
+	if tagsOnly {
+		// They fail on their own: a paper whose fields failed once has two tries for its tags all the same.
+		version += "\x00tags"
+	}
+	settled := asker != nil && (!asked || p.model.heard(version, err))
 	read := reading{Values: append(values, valuesOf(result.Values)...), byModel: asked && err == nil, err: err}
 	for _, v := range read.Values {
 		paper.Held = append(paper.Held, v.Field)
@@ -87,13 +106,28 @@ func (p *documentFillPass) recognise(ctx context.Context, asker *routedAsker, do
 	read.Stale, read.Again = notFound(doc, read.Values, result, lists.Tags)
 	// What an earlier reading guessed says more than the text alone.
 	for _, guess := range doc.Record.Guesses {
-		if slices.Contains(result.Unasked, guess.Field) {
+		if slices.Contains(result.Unasked, guess.Field) || doc.TagsOnly && guess.Field != docfields.FieldTag {
 			read.SameGuesses = append(read.SameGuesses, guess.Field)
 		}
 	}
 	read.Guesses = slices.DeleteFunc(valuesOf(result.Guesses), func(g docfields.Value) bool { return slices.Contains(read.SameGuesses, g.Field) })
-	paper, lists = forTheChat(doc, paper, lists, asker != nil)
-	read.Waits = docfields.Models{Decision: !settled, Chat: doc.Waits.Chat && docfill.OpenToChat(paper, lists)}
+	read.TagsOnly = tagsOnly && !settled
+	read.Waits, read.ChatFor = docfields.Models{Decision: !settled, Chat: doc.Waits.Chat}, doc.ChatFor
+	if doc.TagsOnly || !doc.Waits.Chat {
+		return read
+	}
+	// The chat model is asked what this reading left open, and nothing it has settled.
+	fields := chatFor(doc)
+	unread := slices.Contains(fields, docfields.FieldTag)
+	if unread {
+		fields = chatFor(docfields.DocumentText{})
+	}
+	paper, lists = forTheChat(paper, lists, fields, asker != nil)
+	read.ChatFor = docfill.OpenToChat(paper, lists)
+	read.Waits.Chat = len(read.ChatFor) > 0
+	if unread && !slices.Contains(read.ChatFor, docfields.FieldTag) {
+		read.ChatFor = append(read.ChatFor, docfields.FieldTag)
+	}
 	return read
 }
 
@@ -102,12 +136,15 @@ func (p *documentFillPass) recognise(ctx context.Context, asker *routedAsker, do
 // is not sure: the chat model alone takes it back.
 func notFound(doc docfields.DocumentText, found []docfields.Value, result docfill.Result, asked []docfill.Name) (stale []docfields.ValueRef, again bool) {
 	for _, v := range doc.Record.Values {
-		if !mayChange(doc, v) {
+		if !mayChange(doc, v) || doc.TagsOnly && v.Field != docfields.FieldTag {
 			continue
 		}
 		replaced := v.Field != docfields.FieldTag && slices.ContainsFunc(found, func(f docfields.Value) bool { return f.Field == v.Field })
 		switch {
 		case replaced:
+		case v.Field != docfields.FieldTag && !slices.Contains(modelFields, v.Field):
+			// Its custom field may have another name now, or be on no list any more: the value stays.
+			continue
 		case slices.Contains(result.Unasked, v.Field):
 			again = true
 			continue
@@ -126,8 +163,8 @@ func notFound(doc docfields.DocumentText, found []docfields.Value, result docfil
 func (p *documentFillPass) askChat(ctx context.Context, writer docfill.Writer, doc docfields.DocumentText, lists docfill.Lists, decision bool) reading {
 	paper, tags := paperOf(doc, lists.Tags)
 	lists.Tags = tags
-	paper, lists = forTheChat(doc, paper, lists, decision)
-	asked := docfill.OpenToChat(paper, lists)
+	paper, lists = forTheChat(paper, lists, chatFor(doc), decision)
+	asked := len(docfill.OpenToChat(paper, lists)) > 0
 	result, err := docfill.AskChat(ctx, writer, paper, lists)
 	if ctx.Err() != nil {
 		return reading{err: ctx.Err()}
@@ -135,7 +172,7 @@ func (p *documentFillPass) askChat(ctx context.Context, writer docfill.Writer, d
 	settled := !asked || p.chat.heard(versionOf(p.identityID, doc), err)
 	read := reading{byChat: asked && err == nil, err: err}
 	read.Values, read.Guesses = saidByChat(result.Values), saidByChat(result.Guesses)
-	read.Waits = docfields.Models{Decision: doc.Waits.Decision, Chat: !settled}
+	read.Waits, read.ChatFor, read.TagsOnly = docfields.Models{Decision: doc.Waits.Decision, Chat: !settled}, doc.ChatFor, doc.TagsOnly
 	for _, v := range doc.Record.Values {
 		if !mayChange(doc, v) {
 			continue

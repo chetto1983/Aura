@@ -40,7 +40,7 @@ func (p *fakePaper) said(field string) string {
 	return strings.Join(out, " ")
 }
 
-// The tags go with the other questions, and the ones the person put or took off are not asked about.
+// The tags have a request of their own, and the ones the person put or took off are not asked about.
 func TestTheTagsAreThePersons(t *testing.T) {
 	store := papers(2)
 	store.tags = tagNamed("Furgone", "Urgente", "Casa", "Mia", "Tolta")
@@ -56,7 +56,7 @@ func TestTheTagsAreThePersons(t *testing.T) {
 	if got := store.papers[1].said(docfields.FieldTag); got != "tag-Tolta tag-Furgone tag-Mia ?tag-Urgente" {
 		t.Fatalf("tags = %q", got)
 	}
-	if b.model.requests() != 2 || len(chat.requests) != 0 {
+	if b.model.requests() != 4 || len(chat.requests) != 0 {
 		t.Fatalf("%d requests and %d calls for two full papers", b.model.requests(), len(chat.requests))
 	}
 }
@@ -117,8 +117,8 @@ func TestLookingAgainReplacesOrWithdraws(t *testing.T) {
 		"the person's":                             {auras(kind, "lbl-1", docfields.SetByOperator), []string{kind}, false, "", "lbl-1", 0, 0},
 		"a rule's":                                 {auras(kind, "lbl-1", "rule:lbl-1"), []string{kind}, false, "", "lbl-1", 0, 0},
 		"a copy's":                                 {auras(kind, "lbl-1", docfields.SetByCopied), []string{kind}, false, "", "lbl-1", 0, 0},
-		"a tag it asks about":                      {auras(docfields.FieldTag, "tag-Furgone", model), nil, false, "", "", 0, 1},
-		"a tag not among the most used any more":   {auras(docfields.FieldTag, "tag-Altra", model), nil, false, "", "tag-Altra", 0, 1},
+		"a tag it asks about":                      {auras(docfields.FieldTag, "tag-Furgone", model), nil, false, "", "", 0, 2},
+		"a tag not among the most used any more":   {auras(docfields.FieldTag, "tag-Altra", model), nil, false, "", "tag-Altra", 0, 2},
 		"a date the paper does not write any more": {auras(docfields.FieldDocumentDate, "2020-01-01", text), nil, false, "", "2026-04-14", 0, 1},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -159,7 +159,7 @@ func TestAFailureWhileLookingAgainLosesNothing(t *testing.T) {
 	}
 	b := newFillBench(t, store)
 	b.model.tags = map[string]float64{"Furgone": 0.9}
-	b.model.answer(func(w http.ResponseWriter) bool { return b.model.n > 2 && status(http.StatusBadGateway)(w) })
+	b.model.answer(func(w http.ResponseWriter) bool { return b.model.n > 4 && status(http.StatusBadGateway)(w) })
 	b.run(t)
 	for i, want := range []string{"new:Contratto", "new:Contratto", "new:Fattura", "new:Fattura"} {
 		p := store.papers[i]
@@ -196,7 +196,8 @@ func TestLookingAgainWithoutADecisionModel(t *testing.T) {
 	}
 }
 
-// What a spreadsheet's header says holds, whatever the models would answer, while it says it.
+// What a spreadsheet's header says holds, whatever the models would answer, while it says it. The value of
+// a custom field that is on no list any more stays, as the page says when one is deleted.
 func TestLookingAgainReadsTheHeader(t *testing.T) {
 	store := papers(1)
 	p := store.papers[0]
@@ -209,7 +210,7 @@ func TestLookingAgainReadsTheHeader(t *testing.T) {
 	b.worksForTwoFirms()
 	p.lookAgain()
 	b.run(t)
-	if p.said(docfields.FieldCounterparty) != "lbl-verdi" || p.said("custom:cf-1") != "pagata" || p.said("custom:cf-2") != "" || b.model.requests() != 1 {
+	if p.said(docfields.FieldCounterparty) != "lbl-verdi" || p.said("custom:cf-1") != "pagata" || p.said("custom:cf-2") != "7" || b.model.requests() != 1 {
 		t.Fatalf("%d requests, %+v", b.model.requests(), p)
 	}
 }
@@ -238,7 +239,143 @@ func TestAProfileWithANameOpensTheSender(t *testing.T) {
 	}
 }
 
-// Two hundred papers waiting and a tag added: one request each, and a paper that arrives is the next read.
+// The first reading settles a date, or a header's sender, and with no decision model it keeps the chat
+// model's old type to be found again: the call that follows asks the type alone, and touches nothing else.
+func TestTheChatModelIsNotAskedWhatTheTextSettled(t *testing.T) {
+	letter, header := auras(docfields.FieldType, "new:Lettera", docfields.SetByLLM), auras(docfields.FieldCounterparty, "lbl-verdi", docfields.SetByExtractor)
+	for name, c := range map[string]struct {
+		due    func(p *fakePaper)
+		asked  string
+		kind   string
+		sender string
+	}{
+		"the profile changed": {func(p *fakePaper) {
+			p.filled = true
+			p.lookAgain(docfields.FieldCounterparty, docfields.FieldDocumentDate)
+		}, "correspondent", "new:Lettera", "new:Ferrobruno Utensili S.r.l."},
+		"loaded again, with a header": {func(p *fakePaper) { p.header = []docfields.Value{header} }, "type, tags", "new:Manuale", "lbl-verdi"},
+	} {
+		for _, said2 := range []string{"null", `"2026-05-30"`} {
+			t.Run(name+" "+said2, func(t *testing.T) {
+				store := papers(1)
+				store.tags = tagNamed("Furgone")
+				p := store.papers[0]
+				p.text = fromFerrobruno + "\nScadenza 30/05/2026"
+				p.values = []docfields.Value{letter}
+				c.due(p)
+				b, chat := newChatBench(t, store)
+				b.route = decide.Route{}
+				b.profile.Name, b.profile.Company = "Davide Prova", "Impianti Sorgente S.p.A."
+				chat.reply = func(string) ([]llm.Chunk, error) {
+					return said(`{"type": "Manuale", "correspondent": "Ferrobruno Utensili S.r.l.", "date": `+said2+`}`, "stop"), nil
+				}
+				b.run(t)
+				if len(chat.requests) != 1 || !strings.Contains(chat.requests[0].Messages[1].Content, "at the end: "+c.asked+".\n") {
+					t.Fatalf("%d calls: %+v", len(chat.requests), chat.requests)
+				}
+				if p.said(docfields.FieldDocumentDate) != "2026-04-14" || p.said(docfields.FieldType) != c.kind || p.said(docfields.FieldCounterparty) != c.sender {
+					t.Fatalf("%+v", p)
+				}
+			})
+		}
+	}
+}
+
+// A paper the chat model was never asked about is asked for the tags too, also for one made since.
+func TestANewTagReachesAPaperNeverAsked(t *testing.T) {
+	store := papers(1)
+	b, chat := newChatBench(t, store)
+	b.route = decide.Route{}
+	working := b.pass.chat.snapshot
+	b.pass.chat.snapshot = nil
+	b.run(t)
+	store.tags = tagNamed("Furgone")
+	store.papers[0].lookAgain()
+	b.run(t)
+	b.pass.chat.snapshot = working
+	chat.reply = func(string) ([]llm.Chunk, error) {
+		return said(`{"type": "Lettera", "tags": ["Furgone"]}`, "stop"), nil
+	}
+	b.run(t)
+	if p := store.papers[0]; len(chat.requests) != 1 || p.said(docfields.FieldTag) != "?tag-Furgone" || p.said(docfields.FieldDocumentDate) != "2026-04-14" {
+		t.Fatalf("%d calls, %+v", len(chat.requests), p)
+	}
+}
+
+// A paper whose text cannot be read this time keeps what it had.
+func TestLookingAgainAtNoTextLosesNothing(t *testing.T) {
+	store := papers(1)
+	store.tags = tagNamed("Furgone")
+	p := store.papers[0]
+	p.filled, p.text = true, " "
+	p.values = []docfields.Value{auras(docfields.FieldType, "new:Contratto", docfields.SetByClassifier), auras(docfields.FieldDocumentDate, "2026-01-01", docfields.SetByExtractor),
+		auras(docfields.FieldTag, "tag-Furgone", docfields.SetByClassifier)}
+	p.guesses = []docfields.Value{auras(docfields.FieldCounterparty, "new:Ferrobruno", docfields.SetByClassifier)}
+	b, chat := newChatBench(t, store)
+	p.lookAgain(docfields.FieldType)
+	b.run(t)
+	if p.said(docfields.FieldType) != "new:Contratto" || p.said(docfields.FieldDocumentDate) != "2026-01-01" || p.said(docfields.FieldTag) != "tag-Furgone" ||
+		p.said(docfields.FieldCounterparty) != "?new:Ferrobruno" || b.model.requests() != 0 || len(chat.requests) != 0 {
+		t.Fatalf("%d requests, %d calls, %+v", b.model.requests(), len(chat.requests), p)
+	}
+}
+
+// The tags are asked apart. A request about them that fails leaves the fields written, and the paper due
+// for its tags alone: they are found when the model is back, or given up when they fail twice.
+func TestTagsThatFailLoseOnlyTheTags(t *testing.T) {
+	for name, back := range map[string]bool{"back": true, "failing twice": false} {
+		t.Run(name, func(t *testing.T) {
+			store := papers(1)
+			store.tags = tagNamed("Furgone")
+			p := store.papers[0]
+			p.filled = true
+			p.values = []docfields.Value{auras(docfields.FieldType, "new:Contratto", docfields.SetByClassifier), auras(docfields.FieldTag, "tag-Furgone", docfields.SetByClassifier)}
+			b, chat := newChatBench(t, store)
+			b.model.unsure = false
+			b.model.tags, b.model.tagsFail = map[string]float64{"Furgone": 0.6}, http.StatusBadGateway
+			p.lookAgain()
+			b.run(t)
+			if p.said(docfields.FieldType) != "new:Fattura" || p.said(docfields.FieldTag) != "tag-Furgone" || !p.noModel || b.model.requests() != 2 {
+				t.Fatalf("first: %d requests, %+v", b.model.requests(), p)
+			}
+			b.model.unsure = true
+			want := "tag-Furgone"
+			if back {
+				b.model.tagsFail, want = 0, "?tag-Furgone"
+			}
+			b.clock = b.clock.Add(time.Minute)
+			b.run(t)
+			// The sample, then the tags: the type is not asked again.
+			if p.said(docfields.FieldType) != "new:Fattura" || p.said(docfields.FieldDocumentDate) != "2026-04-14" || p.said(docfields.FieldTag) != want ||
+				p.noModel || b.model.requests() != 4 || len(chat.requests) != 0 {
+				t.Fatalf("then: %d requests, %+v", b.model.requests(), p)
+			}
+			b.clock = b.clock.Add(24 * time.Hour)
+			b.run(t)
+			if b.model.requests() != 4 {
+				t.Fatalf("asked again: %d requests", b.model.requests())
+			}
+		})
+	}
+}
+
+// What the chat model is still to be asked waits while the tags do.
+func TestTagsThatFailDoNotAnswerForTheChatModel(t *testing.T) {
+	store := papers(1)
+	store.tags = tagNamed("Furgone")
+	b, chat := newChatBench(t, store)
+	b.model.tags, b.model.tagsFail = map[string]float64{"Furgone": 0.9}, http.StatusBadGateway
+	b.run(t)
+	b.model.tagsFail = 0
+	b.clock = b.clock.Add(time.Minute)
+	b.run(t)
+	if p := store.papers[0]; p.said(docfields.FieldType) != "new:Lettera" || p.said(docfields.FieldTag) != "tag-Furgone" || p.said(docfields.FieldDocumentDate) != "2026-04-14" ||
+		len(chat.requests) != 1 || b.model.requests() != 4 {
+		t.Fatalf("%d requests, %d calls, %+v", b.model.requests(), len(chat.requests), p)
+	}
+}
+
+// Two hundred papers waiting and a tag added: two requests each, and a paper that arrives is the next read.
 func TestATagOverTwoHundredPapers(t *testing.T) {
 	store := papers(200)
 	b, chat := newChatBench(t, store)
@@ -270,7 +407,7 @@ func TestATagOverTwoHundredPapers(t *testing.T) {
 	tagged := store.count(func(p *fakePaper) bool {
 		return slices.Contains(strings.Fields(p.said(docfields.FieldTag)), "tag-Furgone")
 	})
-	if tagged != 201 || b.model.requests()-before != 201 || readings != 202 || len(chat.requests) != 0 {
+	if tagged != 201 || b.model.requests()-before != 402 || readings != 202 || len(chat.requests) != 0 {
 		t.Fatalf("%d tagged with %d requests in %d readings, %d calls", tagged, b.model.requests()-before, readings, len(chat.requests))
 	}
 }

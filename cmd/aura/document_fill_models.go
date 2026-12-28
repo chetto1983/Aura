@@ -15,9 +15,10 @@ import (
 	"github.com/chetto1983/aura/internal/runner"
 )
 
-// modelTimeout bounds one request to either model: a paper with every question took 40 s on four threads
-// of a laptop (spikes/documents-fill/FINDINGS.md, "Time and calls"). One worker reads everybody's papers,
-// so a slow chat model holds the others back no longer than that.
+// modelTimeout bounds one request to either model. On four threads of a laptop the fields of a paper take
+// about 20 s in one request, and ten tags about 67 s: 4.8 s for the type, 9.0 for the sender, 5.4 for the
+// date and 6.7 for each tag (spikes/documents-fill/FINDINGS.md, "Time and calls"). One worker reads
+// everybody's papers, so a slow model holds the others back no longer than that for each request.
 const modelTimeout = 2 * time.Minute
 
 // chatTokens bounds an answer of three short values, and the thoughts of a model that cannot be kept from

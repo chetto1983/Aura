@@ -1,7 +1,6 @@
 package docfill
 
 import (
-	"fmt"
 	"slices"
 	"strconv"
 
@@ -76,10 +75,10 @@ func typeStep(state string, l Lists, sure float64) step {
 		options = append(options, decide.Option{Name: t.Name})
 	}
 	return step{
-		field:     docfields.FieldType,
-		questions: []decide.Question{{Instructions: typeInstructions, Options: append(slices.Clone(options), noneOfTypes(l.Language))}},
-		answered: func(answers []decide.Answer) Result {
-			best := ranked(options, answers[0])[0]
+		field:    docfields.FieldType,
+		question: decide.Question{Instructions: typeInstructions, Options: append(slices.Clone(options), noneOfTypes(l.Language))},
+		answered: func(answer decide.Answer) Result {
+			best := ranked(options, answer)[0]
 			found := []Found{{Field: docfields.FieldType, Name: l.Types[best.at], ByModel: true, Evidence: best.evidence()}}
 			if best.p >= sure {
 				return Result{Values: found}
@@ -99,10 +98,10 @@ func typeStep(state string, l Lists, sure float64) step {
 func dateStep(dates []writtenDate, sure float64) step {
 	options := dateOptions(dates)
 	return step{
-		field:     docfields.FieldDocumentDate,
-		questions: []decide.Question{{Instructions: dateInstructions, Options: append(slices.Clone(options), dateNone)}},
-		answered: func(answers []decide.Answer) Result {
-			best := ranked(options, answers[0])
+		field:    docfields.FieldDocumentDate,
+		question: decide.Question{Instructions: dateInstructions, Options: append(slices.Clone(options), dateNone)},
+		answered: func(answer decide.Answer) Result {
+			best := ranked(options, answer)
 			found := make([]Found, 0, maxGuesses)
 			for _, s := range best[:min(maxGuesses, len(best))] {
 				found = append(found, Found{Field: docfields.FieldDocumentDate, Date: options[s.at].Name, ByModel: true, Evidence: s.evidence()})
@@ -119,35 +118,5 @@ func dateStep(dates []writtenDate, sure float64) step {
 			}
 			return out
 		},
-	}
-}
-
-// tagStep asks about each tag by its name, yes or no. Without a model the text alone says nothing of them.
-func tagStep(tags []Name, sure float64) step {
-	questions := make([]decide.Question, 0, len(tags))
-	for _, tag := range tags {
-		questions = append(questions, decide.Question{Instructions: fmt.Sprintf(tagInstructions, tag.Name), YesNo: true})
-	}
-	return step{
-		field:     docfields.FieldTag,
-		questions: questions,
-		answered: func(answers []decide.Answer) Result {
-			said := make([]scored, 0, len(answers))
-			for i, answer := range answers {
-				said = append(said, scored{at: i, p: answer.Yes})
-			}
-			bestFirst(said)
-			var out Result
-			for _, s := range said {
-				found := Found{Field: docfields.FieldTag, Name: tags[s.at], ByModel: true, Evidence: s.evidence()}
-				if s.p >= sure {
-					out.Values = append(out.Values, found)
-				} else if s.p > likely && len(out.Guesses) < maxGuesses {
-					out.Guesses = append(out.Guesses, found)
-				}
-			}
-			return out
-		},
-		unasked: func() Result { return Result{} },
 	}
 }

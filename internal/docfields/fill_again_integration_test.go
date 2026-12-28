@@ -153,7 +153,7 @@ func TestAChangeSaysWhatTheChatModelIsAskedAgain(t *testing.T) {
 				t.Fatalf("due %v, waits %+v for %v", due, doc.Waits, doc.ChatFor)
 			}
 			// The decision model has read it, and it waits for the chat model alone, for the same fields.
-			fillWaiting(t, s, ctx, id, doc, Filling{Waits: Models{Chat: doc.Waits.Chat}})
+			fillWaiting(t, s, ctx, id, doc, Filling{Waits: Models{Chat: doc.Waits.Chat}, ChatFor: doc.ChatFor})
 			if doc, due = onlyDue(t, s, ctx, id, both); due != tc.chat || !slices.Equal(doc.ChatFor, tc.fields) || due && !doc.Filled {
 				t.Fatalf("read once: due %v, %+v", due, doc)
 			}
@@ -198,6 +198,68 @@ func TestTheSameBytesAreNotReadAgain(t *testing.T) {
 	indexedAgain(t, s, ctx, id, c, "chat/a.pdf", "2026-12-28 11:00:00.000", "bb")
 	if doc, due = onlyDue(t, s, ctx, id, Models{}); !due || doc.Filled || !doc.Again || doc.Waits != both || doc.ChatFor != nil {
 		t.Fatalf("other bytes: due %v, %+v", due, doc)
+	}
+}
+
+// The same bytes read better, by another version of the reader or of its OCR, are another text.
+func TestTheSameBytesWithAnotherTextAreReadAgain(t *testing.T) {
+	s, ctx, id, c := indexedLibrary(t)
+	textIs := func(sha any) {
+		t.Helper()
+		if _, err := c.Command(ctx, "UPDATE IndexedDocument SET normalized_text_sha256 = :sha", map[string]any{"sha": sha}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	duePaper(t, s, ctx, id, c, "chat/a.pdf")
+	textIs("t1")
+	indexedAgain(t, s, ctx, id, c, "chat/a.pdf", paperAt, "aa")
+	doc, _ := onlyDue(t, s, ctx, id, both)
+	fillWaiting(t, s, ctx, id, doc, Filling{})
+	indexedAgain(t, s, ctx, id, c, "chat/a.pdf", "2026-12-28 10:00:00.000", "aa")
+	if _, due := onlyDue(t, s, ctx, id, both); due {
+		t.Fatal("the same text is read again")
+	}
+	textIs("t2")
+	if doc, due := onlyDue(t, s, ctx, id, both); !due || doc.Filled {
+		t.Fatalf("another text: due %v, %+v", due, doc)
+	}
+}
+
+// Changes spread over an hour find the papers read at different counts: the one read longest ago is next,
+// however old it is.
+func TestThePaperReadLongestAgoIsNext(t *testing.T) {
+	s, ctx, id, c := indexedLibrary(t)
+	fill(t, s, ctx, id, duePaper(t, s, ctx, id, c, "chat/a-old.pdf"), nil, nil)
+	lookAgain(t, s, ctx, id, ChangedTags)
+	indexDocument(t, c, "chat/b-newer.pdf", "2026-12-28 09:00:00.000", "Fattura")
+	runPass(t, s, ctx, id)
+	docs, err := s.FillDue(ctx, id, 1, both)
+	if err != nil || len(docs) != 1 || docs[0].SourceKey != "chat/b-newer.pdf" {
+		t.Fatalf("due = %+v, %v", docs, err)
+	}
+	fill(t, s, ctx, id, docs[0], nil, nil)
+	lookAgain(t, s, ctx, id, ChangedTags)
+	if due := dueKeys(t, s, ctx, id, both); !slices.Equal(due, []string{"chat/a-old.pdf", "chat/b-newer.pdf"}) {
+		t.Fatalf("due = %v", due)
+	}
+}
+
+// Saving a rule puts it before what Aura had read of the papers there are.
+func TestARuleSavedLaterReplacesWhatAuraRead(t *testing.T) {
+	s, ctx, id, c := indexedLibrary(t)
+	fill(t, s, ctx, id, duePaper(t, s, ctx, id, c, "chat/a.pdf"), []Value{foundType("Lettera"), foundDate("2026-04-14")}, nil)
+	bolla := saved(t, s, ctx, id, Label{Kind: KindType, Name: "Bolla", Algorithm: rules.Any, Pattern: "fattura", CaseInsensitive: true})
+	for _, want := range []int{1, 0} {
+		if result, err := s.RunRule(ctx, id, bolla.ID); err != nil || result.Suggested != want {
+			t.Fatalf("suggested %+v, %v, want %d", result, err, want)
+		}
+	}
+	f, _ := recordOf(t, c, "chat/a.pdf")
+	if kind := f.value(FieldType); kind.ValueKey != bolla.ID || kind.SetBy != "rule:"+bolla.ID || len(f.Values) != 2 {
+		t.Fatalf("record = %+v", f)
+	}
+	if names := labelNamesOf(t, s, ctx, id); names != "Bolla" {
+		t.Fatalf("on the lists: %s; Aura's type nobody has goes", names)
 	}
 }
 
@@ -350,6 +412,14 @@ func TestAPaperReadAgainHasItsHeader(t *testing.T) {
 	if header = (Fields{Values: docs[0].Header}); header.value(FieldCounterparty).ValueKey != "new:Verdi SpA" {
 		t.Fatalf("header = %+v", docs[0].Header)
 	}
+	// What the person refused says nothing any more: the field is asked.
+	byHand(t, s, ctx, id, Diff{Remove: []ValueRef{{FieldCounterparty, "new:Verdi SpA"}, {FieldDocumentDate, "2026-01-12"}}})
+	if docs, err = s.FillDue(ctx, id, 10, both); err != nil || len(docs) != 1 {
+		t.Fatalf("due = %+v, %v", docs, err)
+	}
+	if header = (Fields{Values: docs[0].Header}); len(header.Values) != 1 || header.value("custom:cf-stato").ValueKey != "pagata" {
+		t.Fatalf("header = %+v", docs[0].Header)
+	}
 }
 
 // A tag is only the person's: one deleted while a paper is read is not made again, one renamed is given
@@ -475,6 +545,31 @@ func TestWhatAnEarlierReadingPutIsRemembered(t *testing.T) {
 	fillWaiting(t, s, ctx, id, doc, Filling{Waits: Models{Decision: true}})
 	if doc, _ = onlyDue(t, s, ctx, id, both); doc.Again {
 		t.Fatalf("found again, and still marked: %+v", doc)
+	}
+}
+
+// A paper that waits for its tags alone, or for the chat model with what is open on it, says so to the
+// next daemon. A change of the lists, or other bytes, has it read in full.
+func TestWhatIsStillToBeAskedStandsOnTheRow(t *testing.T) {
+	s, ctx, id, c := indexedLibrary(t)
+	waits := Filling{Waits: both, ChatFor: []string{FieldType, FieldTag}, TagsOnly: true}
+	fillWaiting(t, s, ctx, id, duePaper(t, s, ctx, id, c, "chat/a.pdf"), waits)
+	doc, due := onlyDue(t, s, ctx, id, Models{Decision: true})
+	if !due || !doc.TagsOnly || !doc.Filled || !slices.Equal(doc.ChatFor, waits.ChatFor) {
+		t.Fatalf("due %v, %+v", due, doc)
+	}
+	lookAgain(t, s, ctx, id, ChangedTypes)
+	if doc, _ = onlyDue(t, s, ctx, id, both); doc.TagsOnly || !slices.Contains(doc.ChatFor, FieldTag) {
+		t.Fatalf("after a change: %+v", doc)
+	}
+	fillWaiting(t, s, ctx, id, doc, waits)
+	indexedAgain(t, s, ctx, id, c, "chat/a.pdf", laterAt, "other bytes")
+	if doc, _ = onlyDue(t, s, ctx, id, both); doc.TagsOnly || doc.ChatFor != nil {
+		t.Fatalf("other bytes: %+v", doc)
+	}
+	fillWaiting(t, s, ctx, id, doc, Filling{})
+	if doc, due = onlyDue(t, s, ctx, id, both); due {
+		t.Fatalf("answered, and due: %+v", doc)
 	}
 }
 

@@ -22,6 +22,7 @@ function invoiceServer() {
   const server = {
     writes,
     values: held.values,
+    down: false,
     patch: () => Response.json({ ok: true }),
     review: () => Response.json({ ok: true, confirmed: true }),
     set(field: string, key: string, setBy = 'classifier') {
@@ -40,7 +41,7 @@ function invoiceServer() {
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const path = new URL(urlOf(input), location.origin).pathname;
       if (path === '/api/documents/d2' && (init?.method ?? 'GET') === 'GET')
-        return Response.json({ ...held, values: server.values });
+        return server.down ? refused() : Response.json({ ...held, values: server.values });
       const answer = await original(input, init);
       if (init?.method === 'PATCH') return server.patch();
       return path.endsWith('/review') ? server.review() : answer;
@@ -98,7 +99,13 @@ describe('the review of what the person saw', () => {
     await open();
     reviewNext();
     await screen.findByText('Un valore è cambiato mentre guardavi: ricontrolla, poi conferma.');
-    expect(screen.getByRole('combobox', { name: 'Tipo' }).textContent).toBe('Contratto');
+    await waitFor(() => {
+      expect(screen.getByRole('combobox', { name: 'Tipo' }).textContent).toBe('Contratto');
+      expect(screen.getByRole('button', { name: 'Va bene, avanti' })).toHaveProperty(
+        'disabled',
+        false,
+      );
+    });
     server.review = () => Response.json({ ok: true, confirmed: true });
     reviewNext();
     await waitFor(() => {
@@ -126,6 +133,25 @@ describe('the review of what the person saw', () => {
       'PATCH /api/documents/d2',
       'POST /api/documents/d2/review',
     ]);
+  });
+
+  it('keeps the saved value on the page when the document cannot be read again', async () => {
+    const server = invoiceServer();
+    server.review = () => {
+      server.down = true;
+      return refused();
+    };
+    await open();
+    typeDate('2026-04-15');
+    reviewNext();
+    await screen.findByText(/La modifica è salvata, la conferma no/);
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Va bene, avanti' })).toHaveProperty(
+        'disabled',
+        false,
+      );
+    });
+    expect(screen.getByLabelText(DATE)).toHaveProperty('value', '2026-04-15');
   });
 
   it('confirms nothing when the change fails, and keeps it on the page', async () => {

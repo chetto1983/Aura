@@ -79,11 +79,10 @@ func (s sender) step(th Thresholds, then func(step)) step {
 		options = append(options, decide.Option{Name: strconv.Itoa(i + 1), Description: piece})
 	}
 	return step{
-		field: docfields.FieldCounterparty,
-		questions: []decide.Question{{Instructions: fmt.Sprintf(senderInstructions, s.owner, s.owner),
-			Options: append(slices.Clone(options), senderNone)}},
-		answered: func(answers []decide.Answer) Result {
-			best, none := ranked(options, answers[0])[0], answers[0].Probabilities[senderNone.Name]
+		field:    docfields.FieldCounterparty,
+		question: decide.Question{Instructions: fmt.Sprintf(senderInstructions, s.owner, s.owner), Options: append(slices.Clone(options), senderNone)},
+		answered: func(answer decide.Answer) Result {
+			best, none := ranked(options, answer)[0], answer.Probabilities[senderNone.Name]
 			name, ok := cleanName(s.pieces[best.at])
 			switch {
 			case len(s.firms) > 0 && none > best.p && s.sides > 1:
@@ -115,10 +114,10 @@ func (s sender) issuerStep(name string, p, sure float64) step {
 	}
 	guess := func() Result { return Result{Guesses: correspondent(name, p)} }
 	return step{
-		field:     docfields.FieldCounterparty,
-		questions: []decide.Question{{Instructions: issuerInstructions, Options: append(slices.Clone(options), issuerNone)}},
-		answered: func(answers []decide.Answer) Result {
-			best := ranked(options, answers[0])[0]
+		field:    docfields.FieldCounterparty,
+		question: decide.Question{Instructions: issuerInstructions, Options: append(slices.Clone(options), issuerNone)},
+		answered: func(answer decide.Answer) Result {
+			best := ranked(options, answer)[0]
 			switch {
 			case best.p < sure:
 				return guess()

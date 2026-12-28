@@ -144,26 +144,27 @@ func (f *Fields) apply(d Diff, actor string, now time.Time) []Event {
 		events = append(events, f.remove(ref, actor, now)...)
 	}
 	if actor == SetByOperator {
+		// A field the person cleared is empty also of the value that took the place of the one they saw.
 		for _, ref := range d.Remove {
 			if singleValued(ref.Field) && !d.sets(ref.Field) {
-				events = append(events, f.clear(ref, now)...)
+				events = append(events, f.remove(f.value(ref.Field).ref(), actor, now)...)
 			}
 		}
 	}
 	return events
 }
 
-// clear empties a field the person cleared of the value that took the place of seen, the one they saw:
-// neither comes back.
-func (f *Fields) clear(seen ValueRef, now time.Time) []Event {
-	held := f.value(seen.Field)
-	if held.Field == "" {
-		return nil
+// refuse keeps the person's refusal of values they saw and took off, for those that had gone before: Aura
+// had withdrawn them, and would find them again.
+func (f *Fields) refuse(seen []ValueRef, now time.Time) []Event {
+	var events []Event
+	for _, ref := range seen {
+		if !f.rejected(ref) && f.index(ref) < 0 {
+			f.Rejections = append(f.Rejections, ref)
+			events = append(events, f.event(ref, ActionRejected, SetByOperator, nil, nil, now))
+		}
 	}
-	if !f.rejected(seen) {
-		f.Rejections = append(f.Rejections, seen)
-	}
-	return f.remove(held.ref(), SetByOperator, now)
+	return events
 }
 
 func (d Diff) sets(field string) bool {
@@ -218,14 +219,32 @@ func (f *Fields) remove(ref ValueRef, actor string, now time.Time) []Event {
 	return events
 }
 
-// takes reports whether a found value has room: its single field is empty, or the tag absent, and
+// refuses reports whether the person took v off f, under its key or its name.
+func (f *Fields) refuses(v Value) bool {
+	name, named := strings.CutPrefix(v.ValueKey, proposedPrefix)
+	if !named {
+		name, named = v.Display.(string)
+	}
+	return f.rejected(v.ref()) || named && listOfField[v.Field] != "" && f.refusedName(v.Field, name)
+}
+
+// over reports whether v takes the place of held: the person's rules come before what Aura read.
+func (v Value) over(held Value) bool {
+	return strings.HasPrefix(v.SetBy, setByRulePrefix) && held.ByAura()
+}
+
+// placeOf is the index of the value that stands where v goes, its single field's or the same tag, or -1.
+func (f *Fields) placeOf(v Value) int {
+	return slices.IndexFunc(f.Values, func(h Value) bool {
+		return h.Field == v.Field && (singleValued(v.Field) || h.ValueKey == v.ValueKey)
+	})
+}
+
+// takes reports whether a found value has room: its place is free, or held by a value it goes over, and
 // the person did not refuse it.
 func (f *Fields) takes(v Value) bool {
-	if name, proposed := strings.CutPrefix(v.ValueKey, proposedPrefix); proposed && f.refusedName(v.Field, name) {
-		return false
-	}
-	return v.SetBy != SetByOperator && !f.rejected(v.ref()) && f.index(v.ref()) < 0 &&
-		(!singleValued(v.Field) || f.value(v.Field).Field == "")
+	i := f.placeOf(v)
+	return v.SetBy != SetByOperator && !f.refuses(v) && (i < 0 || v.over(f.Values[i]))
 }
 
 // settleGuesses drops the guesses a value, or the person's refusal, has answered, and all of a
@@ -238,9 +257,8 @@ func (f *Fields) settleGuesses() {
 	f.Guesses = slices.DeleteFunc(f.Guesses, func(g Value) bool { return !f.takes(g) })
 }
 
-// suggest adds the values a rule or the extractor proposes, into empty single fields and as
-// absent tags only, never over a held value and never a rejected one. It returns the history of
-// what it added.
+// suggest adds the values a rule or the extractor proposes, into empty single fields and as absent tags,
+// a rule's also over what Aura read, and never a rejected one. It returns the history of what it added.
 func (f *Fields) suggest(vs []Value, now time.Time) []Event {
 	var events []Event
 	for _, v := range vs {
@@ -248,8 +266,14 @@ func (f *Fields) suggest(vs []Value, now time.Time) []Event {
 			continue
 		}
 		v.SetAt = now
-		f.Values = append(f.Values, v)
-		events = append(events, f.event(v.ref(), ActionSet, v.SetBy, nil, &f.Values[len(f.Values)-1], now))
+		var before *Value
+		if i := f.placeOf(v); i >= 0 {
+			before = copyValue(&f.Values[i])
+			f.Values[i] = v
+		} else {
+			f.Values = append(f.Values, v)
+		}
+		events = append(events, f.event(v.ref(), ActionSet, v.SetBy, before, &v, now))
 	}
 	return events
 }

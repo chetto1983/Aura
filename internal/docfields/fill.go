@@ -18,9 +18,11 @@ import (
 //   - df_fill: "filled", or "before" for what an older Aura had indexed, which waits for the person's word;
 //   - df_filled_at: the indexed_at the paper was filled at, so one indexed again is filled again;
 //   - df_fill_no_model: it was filled while there was no decision model to ask, and is due when there is one;
+//   - df_fill_tags_only: the decision model has answered for its fields, and it waits for the tags alone;
 //   - df_fill_no_chat: it has fields the chat model was not asked for yet, those in df_fill_chat_for or
 //     all, and is due when there is one;
-//   - df_fill_sha: the raw_sha256 it was filled at, so the same bytes indexed again are not read again;
+//   - df_fill_sha, df_fill_text_sha: the hashes of the bytes and of the text it was filled at, so the same
+//     document indexed again is not read again;
 //   - df_fill_look: the count of changes it was read at (fill_again.go);
 //   - df_fill_again: it holds what an earlier reading found, for a model to find again;
 //   - df_gone_at: the indexed_at its object was moved or removed at. The ingest drops the row later.
@@ -56,6 +58,10 @@ type Filling struct {
 	// SameGuesses are the fields whose guesses stay as they are.
 	SameGuesses []string
 	Waits       Models
+	// ChatFor are the fields it waits for the chat model for, all when there is none, and TagsOnly says
+	// that it waits for the decision model for its tags alone.
+	ChatFor  []string
+	TagsOnly bool
 	// Again says that the paper keeps what an earlier reading found, for a model to find again.
 	Again bool
 }
@@ -75,9 +81,9 @@ func fillDueWhere(there Models, l looks) string {
 		"AND (df_fill IS NULL OR df_fill <> '" + fillBefore + "') AND (" + open + ")"
 }
 
-// FillDue reads the papers to fill: those nobody has read first, then the ones for the decision model,
-// then the ones that only wait for the chat model, each the newest first. there says which models there
-// are to ask.
+// FillDue reads the papers to fill: those nobody has read first, then the ones for the decision model, the
+// one read longest ago before the others so that change after change reaches them all, then the ones that
+// only wait for the chat model; the newest first among equals. there says which models there are to ask.
 func (s *Store) FillDue(ctx context.Context, identityID string, limit int, there Models) (docs []DocumentText, err error) {
 	defer func() { err = withoutDetail(err) }()
 	c, err := s.tenants.For(ctx, identityID)
@@ -98,8 +104,8 @@ func (s *Store) FillDue(ctx context.Context, identityID string, limit int, there
 	behind := fillBehind(changes)
 	rows, err := c.Query(ctx, fmt.Sprintf("SELECT %[1]s, %[2]s AS unread, %[3]s AS behind, "+
 		"if(%[2]s, 0, if((%[3]s OR df_fill_no_model = true), 1, 2)) AS turn, "+
-		"df_fill_look, df_fill_again, df_fill_no_model, df_fill_no_chat, df_fill_chat_for "+
-		"FROM %[4]s WHERE %[5]s ORDER BY turn, indexed_at DESC, source_key LIMIT %[6]d",
+		"if(%[2]s, 0, ifnull(df_fill_look, 0)) AS read_at, df_fill_tags_only, df_fill_look, df_fill_again, df_fill_no_model, df_fill_no_chat, df_fill_chat_for "+
+		"FROM %[4]s WHERE %[5]s ORDER BY turn, read_at, indexed_at DESC, source_key LIMIT %[6]d",
 		documentTextColumns, fillUnread, behind, arcadedb.IndexedDocumentType, fillDueWhere(there, changes), limit), nil)
 	if err != nil {
 		return nil, fmt.Errorf("read the papers to fill: %w", err)
@@ -138,7 +144,8 @@ func (s *Store) readToFill(ctx context.Context, identityID string, c *arcadedb.C
 	if err != nil {
 		return err
 	}
-	doc.Header = lists.byHeader(*doc)
+	// What the person refused does not stand in for an answer.
+	doc.Header = slices.DeleteFunc(lists.byHeader(*doc), doc.Record.refuses)
 	return nil
 }
 
@@ -209,9 +216,9 @@ func (s *Store) Fill(ctx context.Context, identityID string, doc DocumentText, f
 			return err
 		}
 	}
-	sc.add("UPDATE " + arcadedb.IndexedDocumentType + " SET df_fill = '" + fillFilled + "', df_filled_at = indexed_at, df_fill_sha = raw_sha256" +
+	sc.add("UPDATE " + arcadedb.IndexedDocumentType + " SET df_fill = '" + fillFilled + "', df_filled_at = indexed_at, df_fill_sha = raw_sha256, df_fill_text_sha = normalized_text_sha256" +
 		", df_fill_look = " + sc.bind(doc.look) + ", df_fill_again = " + sc.bind(found.Again) +
-		", df_fill_chat_for = " + sc.bind(orEmpty(doc.ChatFor)) +
+		", df_fill_chat_for = " + sc.bind(orEmpty(found.ChatFor)) + ", df_fill_tags_only = " + sc.bind(found.TagsOnly) +
 		", df_fill_no_model = " + sc.bind(found.Waits.Decision) + ", df_fill_no_chat = " + sc.bind(found.Waits.Chat) +
 		" WHERE source_key = " + sc.bind(doc.SourceKey) + " AND indexed_at = " + sc.bind(doc.IndexedAt))
 	if _, err := c.Script(ctx, sc.text(), sc.params); err != nil {
@@ -262,7 +269,7 @@ func (l personLists) settle(sc *script, f *Fields, found Filling, now time.Time)
 		if !ok {
 			continue
 		}
-		if f.index(v.ref()) >= 0 {
+		if i := f.index(v.ref()); i >= 0 && !v.over(f.Values[i]) {
 			again = append(again, v.ref())
 			continue
 		}
@@ -284,7 +291,9 @@ func (l personLists) settle(sc *script, f *Fields, found Filling, now time.Time)
 		}
 		f.Values = room.Values
 		for _, event := range f.suggest([]Value{v}, now) {
-			event.Before = before
+			if before != nil {
+				event.Before = before
+			}
 			events = append(events, event)
 		}
 	}

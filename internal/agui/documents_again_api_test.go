@@ -2,12 +2,14 @@ package agui
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/chetto1983/aura/internal/docfields"
 	"github.com/chetto1983/aura/internal/docfields/rules"
@@ -35,7 +37,7 @@ func TestTheReviewSaysWhatWasShown(t *testing.T) {
 		"shown":                     {`{"shown":[{"field":"type","value_key":"new:Lettera"},{"field":"tag","value_key":"g"}]}`, false, http.StatusOK, []docfields.ValueRef{{Field: "type", ValueKey: "new:Lettera"}, {Field: "tag", ValueKey: "g"}}},
 		"one changed since":         {`{"shown":[{"field":"type","value_key":"t"}]}`, true, http.StatusOK, []docfields.ValueRef{{Field: "type", ValueKey: "t"}}},
 		"an empty page":             {`{"shown":[]}`, false, http.StatusOK, []docfields.ValueRef{}},
-		"a page that does not say":  {"", false, http.StatusOK, nil},
+		"no body":                   {"", false, http.StatusBadRequest, nil},
 		"a body that does not say":  {`{}`, false, http.StatusBadRequest, nil},
 		"null":                      {`{"shown":null}`, false, http.StatusBadRequest, nil},
 		"a field nobody knows here": {`{"shown":[],"all":true}`, false, http.StatusBadRequest, nil},
@@ -139,6 +141,19 @@ func TestAChangedNameOrFirmLooksAgain(t *testing.T) {
 				t.Fatalf("with no documents: %d", rr.Code)
 			}
 		})
+	}
+}
+
+// The phone closed the page once its change was saved: the look is still asked for, and an ArcadeDB that
+// does not answer holds the save no longer than a few seconds.
+func TestAClosedPageStillLooksAgain(t *testing.T) {
+	store := &fakeDocumentsStore{}
+	_, r := profileReq(t, http.MethodPut, ProfileDoc{Name: "Davide"}, "op-1")
+	ctx, closed := context.WithCancel(r.Context())
+	closed()
+	(&Server{profiles: &fakeProfileEditor{}, documents: store}).handleProfilePut(httptest.NewRecorder(), r.WithContext(ctx))
+	if len(store.calls) != 1 || store.lookGone != nil || store.lookLeft <= 0 || store.lookLeft > 5*time.Second {
+		t.Fatalf("calls %v, gone %v, for %s", store.calls, store.lookGone, store.lookLeft)
 	}
 }
 

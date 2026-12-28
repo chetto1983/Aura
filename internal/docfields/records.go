@@ -92,12 +92,17 @@ func (s *Store) ApplyDiff(ctx context.Context, identityID string, recordIDs []st
 		return err
 	}
 	return s.change(ctx, identityID, recordIDs, func(_ *arcadedb.Client, _ *script, f *Fields, now time.Time) ([]Event, error) {
-		return f.apply(d, actor, now), nil
+		events := f.apply(d, actor, now)
+		// Of several documents, what one does not hold was seen on another.
+		if actor == SetByOperator && len(recordIDs) == 1 {
+			events = append(events, f.refuse(d.Remove, now)...)
+		}
+		return events, nil
 	})
 }
 
 // Suggest adds the values a rule or the extractor proposes to one record, and returns how many it
-// added: never over a held value, never a rejected one.
+// added: a rule's goes over what Aura read, and nothing else over a held value, or a rejected one back.
 func (s *Store) Suggest(ctx context.Context, identityID, recordID string, vs []Value) (int, error) {
 	if err := validateFound(vs); err != nil {
 		return 0, err

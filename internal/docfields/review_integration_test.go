@@ -12,16 +12,27 @@ import (
 
 // reviewAll confirms documents as they stand.
 func reviewAll(s *Store, ctx context.Context, id string, documentIDs ...string) error {
-	for _, documentID := range documentIDs {
-		if _, err := s.ReviewDocument(ctx, id, documentID, nil); err != nil {
-			return err
-		}
+	recordIDs, err := s.documentRecords(ctx, id, documentIDs)
+	for _, recordID := range recordIDs {
+		err = errors.Join(err, reviewRecord(s, ctx, id, recordID))
 	}
-	return nil
+	return err
 }
 
 func reviewRecord(s *Store, ctx context.Context, id, recordID string) error {
-	_, err := s.confirm(ctx, id, recordID, nil)
+	c, err := s.client(ctx, id)
+	if err != nil {
+		return err
+	}
+	records, err := load(ctx, c, []string{recordID})
+	if err != nil {
+		return err
+	}
+	var shown []ValueRef
+	for _, v := range records[0].Values {
+		shown = append(shown, v.ref())
+	}
+	_, err = s.confirm(ctx, id, recordID, shown)
 	return err
 }
 
@@ -40,8 +51,7 @@ func TestAReviewConfirmsWhatWasShown(t *testing.T) {
 		"another date":                {[]ValueRef{other, number}, false, []string{"7"}},
 		"a value it has no more":      {[]ValueRef{date, number, {FieldTag, "gone"}}, false, []string{"2026-04-14", "7"}},
 		"without one that came":       {[]ValueRef{date}, false, []string{"2026-04-14"}},
-		"nothing, on an empty page":   {[]ValueRef{}, false, nil},
-		"a page that does not say":    {nil, true, []string{"2026-04-14", "7"}},
+		"nothing, on an empty page":   {nil, false, nil},
 		"nothing it has, all changed": {[]ValueRef{other}, false, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -122,6 +132,28 @@ func TestAReviewOfNothingKnown(t *testing.T) {
 	}
 	if _, err := s.ReviewDocument(ctx, id, docID("chat/a.pdf"), []ValueRef{{"title", "x"}}); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+// Aura withdrew what the person saw before they took it off: it is refused all the same, and does not come
+// back. In an edit of several documents, one that does not hold a value refuses nothing.
+func TestWhatThePersonTookOffIsRefusedAlsoWhenItWentBefore(t *testing.T) {
+	s, ctx, id, c := indexedLibrary(t)
+	furgone := saved(t, s, ctx, id, Label{Kind: KindTag, Name: "Furgone"})
+	date, tag := ValueRef{FieldDocumentDate, "2026-04-14"}, ValueRef{FieldTag, furgone.ID}
+	for _, key := range []string{"chat/a.pdf", "chat/b.pdf"} {
+		fill(t, s, ctx, id, duePaper(t, s, ctx, id, c, key), []Value{foundType("Fattura")}, nil)
+	}
+	byHand(t, s, ctx, id, Diff{Remove: []ValueRef{date, tag}})
+	f, _ := recordOf(t, c, "chat/a.pdf")
+	if !f.rejected(date) || !f.rejected(tag) || len(f.Rejections) != 2 || len(f.Values) != 1 {
+		t.Fatalf("record = %+v", f)
+	}
+	if err := s.ApplyToDocuments(ctx, id, []string{docID("chat/a.pdf"), docID("chat/b.pdf")}, Diff{Remove: []ValueRef{date, tag}}); err != nil {
+		t.Fatal(err)
+	}
+	if f, _ = recordOf(t, c, "chat/b.pdf"); len(f.Rejections) != 0 {
+		t.Fatalf("refused %+v", f.Rejections)
 	}
 }
 

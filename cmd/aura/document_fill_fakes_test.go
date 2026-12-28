@@ -18,6 +18,7 @@ type fakePaper struct {
 	key, text       string
 	filled, noModel bool
 	noChat, again   bool
+	tagsOnly        bool
 	// changed says that a list changed since it was read, and chatFor what that opened to the chat model.
 	changed         bool
 	chatFor         []string
@@ -35,8 +36,9 @@ func (p *fakePaper) holds(field, key string) {
 // lookAgain makes a paper due as docfields.Store.LookAgain does.
 func (p *fakePaper) lookAgain(chatFor ...string) {
 	p.changed = true
-	if len(chatFor) > 0 && !p.noChat {
-		p.noChat, p.chatFor = true, chatFor
+	if len(chatFor) > 0 && (!p.noChat || len(p.chatFor) > 0) {
+		p.chatFor = append(p.chatFor, chatFor...)
+		p.noChat = true
 	}
 }
 
@@ -63,7 +65,7 @@ func (f *fakeFiller) FillDue(_ context.Context, _ string, limit int, there docfi
 			}
 			out = append(out, docfields.DocumentText{SourceKey: p.key, FileName: p.key, Text: p.text, Header: p.header,
 				Record: docfields.Fields{Values: slices.Clone(p.values), Guesses: slices.Clone(p.guesses), Rejections: p.refused},
-				Filled: !first, Again: first || p.again, ChatFor: p.chatFor,
+				Filled: !first, Again: first || p.again, ChatFor: p.chatFor, TagsOnly: !first && p.tagsOnly,
 				Waits: docfields.Models{Decision: first || p.noModel, Chat: !p.filled || p.noChat}})
 		}
 	}
@@ -90,6 +92,7 @@ func (f *fakeFiller) Fill(_ context.Context, _ string, doc docfields.DocumentTex
 	i := slices.IndexFunc(f.papers, func(p *fakePaper) bool { return p.key == doc.SourceKey })
 	p := f.papers[i]
 	p.filled, p.changed, p.noModel, p.noChat, p.again = true, false, found.Waits.Decision, found.Waits.Chat, found.Again
+	p.chatFor, p.tagsOnly = found.ChatFor, found.TagsOnly
 	isOf := func(v docfields.Value, ref docfields.ValueRef) bool {
 		return v.Field == ref.Field && v.ValueKey == ref.ValueKey
 	}
@@ -144,8 +147,9 @@ type fakeDecisions struct {
 	samples          int
 	// unsure leaves every answer a guess.
 	unsure bool
-	// tags is how sure it is of each tag, by its name.
-	tags map[string]float64
+	// tags is how sure it is of each tag, by its name, and tagsFail the status of a request about them.
+	tags     map[string]float64
+	tagsFail int
 }
 
 func (d *fakeDecisions) counts() (requests, dose, samples int) {
@@ -192,6 +196,10 @@ func (d *fakeDecisions) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	answers := map[string]any{}
 	for id, q := range body.Questions {
+		if q.Type == "noul" && d.tagsFail != 0 {
+			status(d.tagsFail)(w)
+			return
+		}
 		if q.Type == "noul" {
 			_, tag, _ := strings.Cut(q.Instructions, "'")
 			answers[id] = map[string]any{"noul": d.tags[strings.TrimSuffix(tag, "'?")]}

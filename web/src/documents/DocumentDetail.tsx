@@ -179,8 +179,8 @@ function DetailPage({
         if (!active()) return;
         const unconfirmed = next ? await confirm(signal) : '';
         if (!active()) return;
-        setDiff(EMPTY_DIFF);
         if (next && unconfirmed === '') {
+          setDiff(EMPTY_DIFF);
           allowNavigation.current = true;
           try {
             go(neighbors.data?.next);
@@ -189,8 +189,12 @@ function DetailPage({
           }
           void refresh();
         } else {
+          setError(unconfirmed);
           await refresh();
-          if (active()) setError(unconfirmed);
+          // What was typed stays while the page could not read the document again: the old value under
+          // "the change is saved" would say it is not.
+          const read = client.getQueryState(['document', identity, doc.id])?.status === 'success';
+          if (active() && read) setDiff(EMPTY_DIFF);
         }
       });
     };

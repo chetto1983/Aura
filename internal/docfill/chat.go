@@ -47,10 +47,14 @@ type chatField struct {
 	check            func(said string) (Found, bool)
 }
 
-// OpenToChat reports whether p leaves something to ask the chat model.
-func OpenToChat(p Paper, l Lists) bool {
+// OpenToChat is what p leaves to ask the chat model.
+func OpenToChat(p Paper, l Lists) []string {
 	_, fields := chatFields(p, l)
-	return len(fields) > 0
+	open := make([]string, 0, len(fields))
+	for _, field := range fields {
+		open = append(open, field.field)
+	}
+	return open
 }
 
 // AskChat asks the chat model, in one call, for the fields p does not hold and for l's tags, and returns

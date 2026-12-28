@@ -62,7 +62,7 @@ func TestAPaperWithNoTextAsksNothing(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.Empty(t, asker.states)
-		assert.Empty(t, got)
+		assert.Empty(t, append(got.Values, got.Guesses...))
 	}
 }
 

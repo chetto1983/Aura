@@ -118,7 +118,7 @@ func TestTheChatModelIsAskedOnlyWhatIsOpen(t *testing.T) {
 
 			require.NoError(t, err)
 			assert.Empty(t, got.Values)
-			assert.Equal(t, len(c.asked) > 0, OpenToChat(c.paper, c.lists))
+			assert.Len(t, OpenToChat(c.paper, c.lists), len(c.asked))
 			if len(c.asked) == 0 {
 				assert.Empty(t, chat.prompts)
 				return

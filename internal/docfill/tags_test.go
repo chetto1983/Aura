@@ -2,8 +2,8 @@ package docfill
 
 import (
 	"context"
-	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -14,18 +14,18 @@ import (
 	"github.com/chetto1983/aura/internal/docfields"
 )
 
-// yesTo answers each tag's question with its probability, and no other question.
+// yesTo answers each tag's question with its probability, and no other question. Its request failAt fails.
 type yesTo struct {
 	tags     map[string]float64
-	err      error
+	failAt   int
 	requests [][]decide.Question
 	states   []string
 }
 
 func (y *yesTo) Ask(_ context.Context, state string, qs []decide.Question) ([]decide.Answer, error) {
 	y.requests, y.states = append(y.requests, qs), append(y.states, state)
-	if y.err != nil {
-		return nil, y.err
+	if len(y.requests) == y.failAt {
+		return nil, errDown
 	}
 	out := make([]decide.Answer, len(qs))
 	for i, q := range qs {
@@ -61,13 +61,13 @@ func TestATagIsPutWhenItsAnswerIsSure(t *testing.T) {
 	assert.Equal(t, []string{docfields.FieldTag}, got.Answered)
 }
 
-func TestTheTagsGoWithTheQuestionsOfTheSameText(t *testing.T) {
+func TestTheTagsAreAskedAfterTheFields(t *testing.T) {
 	asker, lists := answeringAll(), italian()
 	lists.Own, lists.Tags = theOwner, tagged("Furgone", "Urgente")
 	got, err := Recognise(t.Context(), asker, Measured, Paper{Text: twoOwnNames}, lists)
 	require.NoError(t, err)
-	require.Len(t, asker.states, 2, "no request more than without tags")
-	assert.Equal(t, twoOwnNames, asker.states[1])
+	require.Len(t, asker.states, 3, "the sender's, the fields', the tags'")
+	assert.Equal(t, []string{twoOwnNames, twoOwnNames}, asker.states[1:])
 	assert.Len(t, asker.asked, 6)
 	assert.Len(t, got.Values, 3)
 
@@ -88,14 +88,15 @@ func TestAResultSaysWhatWasAnswered(t *testing.T) {
 		own               Own
 		answered, unasked []string
 	}{
-		"all":                  {twoOwnNames, answeringAll(), theOwner, []string{sender, kind, date, tag, sender}, nil},
+		"all":                  {twoOwnNames, answeringAll(), theOwner, []string{sender, kind, date, sender, tag}, nil},
 		"off":                  {twoOwnNames, nil, theOwner, nil, []string{sender, kind, date, tag}},
 		"down":                 {twoOwnNames, &scripted{err: errDown}, theOwner, nil, []string{sender, kind, date, tag}},
 		"down at the second":   {twoOwnNames, &failingAt{answeringAll(), 2}, theOwner, []string{sender}, []string{kind, date, tag, sender}},
 		"no own name":          {"Ferrobruno Utensili S.r.l.", nil, Own{}, nil, []string{kind, tag, sender}},
 		"no date and no piece": {"~~ 11", &scripted{}, theOwner, []string{kind, tag}, nil},
 		"a cue word":           {"Data: 22/04/2026", nil, theOwner, nil, []string{kind, tag, sender}},
-		"no text":              {" ", nil, theOwner, nil, nil},
+		"down at the tags":     {twoOwnNames, &failingAt{answeringAll(), 3}, theOwner, []string{sender, kind, date, sender}, []string{tag}},
+		"no text":              {" ", nil, theOwner, nil, []string{sender, kind, date, tag}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			l := lists
@@ -110,7 +111,39 @@ func TestAResultSaysWhatWasAnswered(t *testing.T) {
 	}
 }
 
-// Thirty tags, forty dates and a long text: what one request carries.
+// The tags go ten to a request, so that a slow model answers each in time. When one fails they are all to
+// be asked again, and only they.
+func TestTheTagsGoTenToARequest(t *testing.T) {
+	names, sure := make([]string, 0, 25), map[string]float64{}
+	for i := range 25 {
+		names = append(names, fmt.Sprintf("tag %02d", i))
+	}
+	sure["tag 03"], sure["tag 24"], sure["tag 09"], sure["tag 10"], sure["tag 20"], sure["tag 11"] = 0.9, 0.95, 0.6, 0.7, 0.65, 0.55
+	asker := &yesTo{tags: sure}
+	lists := italian()
+	lists.Tags = tagged(names...)
+	got, err := Recognise(t.Context(), asker, Measured, Paper{Text: "Officina"}, lists)
+	require.NoError(t, err)
+	sizes := make([]int, 0, 4)
+	for _, qs := range asker.requests {
+		sizes = append(sizes, len(qs))
+	}
+	assert.Equal(t, []int{1, 10, 10, 5}, sizes)
+	assert.Equal(t, []string{"tag 24", "tag 03"}, namesFound(of(got.Values, docfields.FieldTag)))
+	assert.Equal(t, []string{"tag 10", "tag 20", "tag 09"}, namesFound(of(got.Guesses, docfields.FieldTag)))
+	assert.False(t, got.OnlyTagsLeft)
+
+	for at, onlyTags := range map[int]bool{1: false, 2: true, 3: true, 4: true} {
+		got, err := Recognise(t.Context(), &yesTo{tags: sure, failAt: at}, Measured, Paper{Text: "Officina"}, lists)
+		require.ErrorIs(t, err, errDown)
+		assert.Equal(t, onlyTags, got.OnlyTagsLeft)
+		assert.Empty(t, of(append(got.Values, got.Guesses...), docfields.FieldTag))
+		assert.Contains(t, got.Unasked, docfields.FieldTag)
+		assert.Equal(t, onlyTags, slices.Contains(got.Answered, docfields.FieldType))
+	}
+}
+
+// Thirty tags, forty dates and a long text: what the requests carry.
 func TestTheLargestRequest(t *testing.T) {
 	var text strings.Builder
 	for i := range 40 {
@@ -121,20 +154,22 @@ func TestTheLargestRequest(t *testing.T) {
 	for i := range 30 {
 		lists.Tags = append(lists.Tags, Name{ID: fmt.Sprint(i), Name: fmt.Sprintf("etichetta numero %d", i)})
 	}
-	asker := &yesTo{err: errors.New("down")}
+	asker := &yesTo{}
 	_, err := Recognise(t.Context(), asker, Measured, Paper{Text: text.String()}, lists)
-	require.Error(t, err)
-	require.Len(t, asker.requests, 1)
-	size := len(asker.states[0])
-	for _, q := range asker.requests[0] {
-		size += len(q.Instructions)
-		for _, o := range q.Options {
-			size += len(o.Name) + len(o.Description)
+	require.NoError(t, err)
+	require.Len(t, asker.requests, 4)
+	for i, request := range asker.requests {
+		size := len(asker.states[i])
+		for _, q := range request {
+			size += len(q.Instructions)
+			for _, o := range q.Options {
+				size += len(o.Name) + len(o.Description)
+			}
 		}
+		t.Logf("%d questions, %d characters", len(request), size)
+		assert.LessOrEqual(t, len(request), 10)
+		assert.Less(t, size, 10_000)
 	}
-	t.Logf("%d questions, %d characters", len(asker.requests[0]), size)
-	assert.Len(t, asker.requests[0], 32)
-	assert.Less(t, size, 10_000)
 }
 
 // The chat model's tags are guesses, copied from the list, three at most, in one call with the rest.
@@ -167,9 +202,9 @@ func TestTheChatModelsTagsAreGuesses(t *testing.T) {
 		})
 	}
 	full := Paper{Text: chatPaperText, Held: heldBut()}
-	assert.True(t, OpenToChat(full, lists))
+	assert.Equal(t, []string{docfields.FieldTag}, OpenToChat(full, lists))
 	lists.Tags = nil
-	assert.False(t, OpenToChat(full, lists))
+	assert.Empty(t, OpenToChat(full, lists))
 }
 
 // An answer that cannot be read says nothing of any field.

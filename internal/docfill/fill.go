@@ -6,6 +6,7 @@ package docfill
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -81,15 +82,17 @@ type Result struct {
 	// Answered are the fields a model answered about, and Unasked those it could not be asked about: what
 	// was known of them stands. The text alone settles any other.
 	Answered, Unasked []string
+	// OnlyTagsLeft says that the fields were answered, and that a request about the tags failed.
+	OnlyTagsLeft bool
 }
 
-// step is the questions about one field of a paper: what their answers give, and what the text alone
-// gives when the model does not answer.
+// step is one question about a field of a paper: what its answer gives, and what the text alone gives when
+// the model does not answer.
 type step struct {
-	field     string
-	questions []decide.Question
-	answered  func([]decide.Answer) Result
-	unasked   func() Result
+	field    string
+	question decide.Question
+	answered func(decide.Answer) Result
+	unasked  func() Result
 }
 
 func (r *Result) add(found Result) {
@@ -97,13 +100,15 @@ func (r *Result) add(found Result) {
 	r.Guesses = append(r.Guesses, found.Guesses...)
 }
 
-// Recognise reads one paper. asker is nil when the model is off. An error is the asker's, and comes
-// with what the text gives without a model.
+// Recognise reads one paper: its fields first, then its tags apart, so that a slow model that does not get
+// through many tags has answered for the fields. asker is nil when the model is off. An error is the
+// asker's, and comes with what the text gives without a model.
 func Recognise(ctx context.Context, asker Asker, th Thresholds, p Paper, l Lists) (Result, error) {
 	text, cut := p.read()
 	state := text[:cut]
 	if strings.TrimSpace(state) == "" {
-		return Result{}, nil
+		// There is nothing to ask about, and nothing to take back.
+		return Result{Unasked: []string{docfields.FieldType, docfields.FieldCounterparty, docfields.FieldDocumentDate, docfields.FieldTag}}, nil
 	}
 	var out Result
 	var steps []step
@@ -118,9 +123,6 @@ func Recognise(ctx context.Context, asker Asker, th Thresholds, p Paper, l Lists
 		out.Values = append(out.Values, date.found())
 	} else if len(dates) > 0 {
 		steps = append(steps, dateStep(dates, th.Date))
-	}
-	if len(l.Tags) > 0 {
-		steps = append(steps, tagStep(l.Tags, th.Tag))
 	}
 	// A request carries one text, and the sender's question has its own when an own name is written in
 	// more than one way: it goes first then, because what it answers may need one question more.
@@ -139,12 +141,17 @@ func Recognise(ctx context.Context, asker Asker, th Thresholds, p Paper, l Lists
 			out.Unasked = append(out.Unasked, docfields.FieldCounterparty)
 		}
 	}
-	if err := out.ask(ctx, asker, first, steps); err != nil {
-		// Nothing more is asked about a paper whose request failed.
-		_ = out.ask(ctx, nil, state, later)
-		return out, err
+	// Nothing more is asked about a paper whose request failed.
+	err := out.ask(ctx, asker, first, steps)
+	if err != nil {
+		asker = nil
 	}
-	err := out.ask(ctx, asker, state, later)
+	if failed := out.ask(ctx, asker, state, later); failed != nil {
+		err, asker = failed, nil
+	}
+	if failed := out.askTags(ctx, asker, state, l.Tags, th.Tag); failed != nil {
+		err, out.OnlyTagsLeft = failed, true
+	}
 	return out, err
 }
 
@@ -167,22 +174,63 @@ func (r *Result) ask(ctx context.Context, asker Asker, state string, steps []ste
 	if asker != nil && len(steps) > 0 {
 		questions := make([]decide.Question, 0, len(steps))
 		for _, s := range steps {
-			questions = append(questions, s.questions...)
+			questions = append(questions, s.question)
 		}
 		answers, err = asker.Ask(ctx, state, questions)
 	}
-	for _, s := range steps {
+	for i, s := range steps {
 		if asker == nil || err != nil {
 			r.Unasked = append(r.Unasked, s.field)
 			r.add(s.unasked())
 			continue
 		}
-		n := len(s.questions)
 		r.Answered = append(r.Answered, s.field)
-		r.add(s.answered(answers[:n]))
-		answers = answers[n:]
+		r.add(s.answered(answers[i]))
 	}
 	return err
+}
+
+// tagsPerRequest keeps a request about tags within what a slow model answers in time: on four threads of
+// a laptop one tag takes 6.7 s (spikes/documents-fill/FINDINGS.md, "Time and calls").
+const tagsPerRequest = 10
+
+// askTags asks about each tag by its name, yes or no. Without a model the text alone says nothing of them,
+// and when a request fails nothing is said of any.
+func (r *Result) askTags(ctx context.Context, asker Asker, state string, tags []Name, sure float64) error {
+	if len(tags) == 0 {
+		return nil
+	}
+	said := make([]scored, 0, len(tags))
+	for some := range slices.Chunk(tags, tagsPerRequest) {
+		if asker == nil {
+			r.Unasked = append(r.Unasked, docfields.FieldTag)
+			return nil
+		}
+		questions := make([]decide.Question, 0, len(some))
+		for _, tag := range some {
+			questions = append(questions, decide.Question{Instructions: fmt.Sprintf(tagInstructions, tag.Name), YesNo: true})
+		}
+		answers, err := asker.Ask(ctx, state, questions)
+		if err != nil {
+			r.Unasked = append(r.Unasked, docfields.FieldTag)
+			return err
+		}
+		for _, answer := range answers {
+			said = append(said, scored{at: len(said), p: answer.Yes})
+		}
+	}
+	r.Answered = append(r.Answered, docfields.FieldTag)
+	bestFirst(said)
+	guesses := 0
+	for _, s := range said {
+		found := Found{Field: docfields.FieldTag, Name: tags[s.at], ByModel: true, Evidence: s.evidence()}
+		if s.p >= sure {
+			r.Values = append(r.Values, found)
+		} else if s.p > likely && guesses < maxGuesses {
+			r.Guesses, guesses = append(r.Guesses, found), guesses+1
+		}
+	}
+	return nil
 }
 
 // stateEnd is where the first stateRunes characters of text end, in bytes.

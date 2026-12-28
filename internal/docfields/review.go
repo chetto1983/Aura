@@ -9,10 +9,9 @@ import (
 	"github.com/chetto1983/aura/internal/arcadedb"
 )
 
-// ReviewDocument takes the person's "Va bene" for a document. shown are the values their page had, and
-// nil stands for whatever the document holds. When it holds those and no other it is confirmed, and they
-// weigh as the person's; when one changed meanwhile, those they saw are taken and the document stays to
-// be checked.
+// ReviewDocument takes the person's "Va bene" for a document. shown are the values their page had. When it
+// holds those and no other it is confirmed, and they weigh as the person's; when one changed meanwhile,
+// those they saw are taken and the document stays to be checked.
 func (s *Store) ReviewDocument(ctx context.Context, identityID, documentID string, shown []ValueRef) (confirmed bool, err error) {
 	if err := validateDiff(Diff{Remove: shown}); err != nil {
 		return false, err
@@ -37,7 +36,7 @@ func (s *Store) confirm(ctx context.Context, identityID, recordID string, shown 
 	}
 	var seen []ValueRef
 	for _, v := range records[0].Values {
-		if shown == nil || slices.Contains(shown, v.ref()) {
+		if slices.Contains(shown, v.ref()) {
 			seen = append(seen, v.ref())
 		}
 	}
@@ -52,7 +51,7 @@ func (s *Store) confirm(ctx context.Context, identityID, recordID string, shown 
 		}
 		events := f.adopt(adopted, now)
 		seen := lists.labelled(shown)
-		confirmed = shown == nil || f.holdsOnly(seen)
+		confirmed = f.holdsOnly(seen)
 		if f.Values, err = withoutDead(ctx, c, f.Values); err != nil {
 			return nil, err
 		}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/chetto1983/aura/internal/arcadedb"
 	"github.com/chetto1983/aura/internal/assets"
@@ -199,20 +200,17 @@ func (s *Server) handleDocumentPatch(w http.ResponseWriter, r *http.Request, sto
 }
 
 // handleDocumentReview confirms what the page showed, and says whether the document is confirmed: a value
-// that changed meanwhile is not, and keeps it to be checked. A request without a body does not say what it
-// showed, and confirms what the document holds.
+// that changed meanwhile is not, and keeps it to be checked.
 func (s *Server) handleDocumentReview(w http.ResponseWriter, r *http.Request, store documentsStore, identityID string) {
 	var body struct {
 		Shown []docfields.ValueRef `json:"shown"`
 	}
-	if r.ContentLength != 0 {
-		if !decodeDocumentsBody(w, r, &body) {
-			return
-		}
-		if body.Shown == nil {
-			writeJSONStatus(w, http.StatusBadRequest, map[string]string{"error": "invalid", "message": "say which values were shown"})
-			return
-		}
+	if !decodeDocumentsBody(w, r, &body) {
+		return
+	}
+	if body.Shown == nil {
+		writeJSONStatus(w, http.StatusBadRequest, map[string]string{"error": "invalid", "message": "say which values were shown"})
+		return
 	}
 	confirmed, err := store.ReviewDocument(r.Context(), identityID, r.PathValue("id"), body.Shown)
 	if err != nil {
@@ -222,12 +220,17 @@ func (s *Server) handleDocumentReview(w http.ResponseWriter, r *http.Request, st
 	writeJSON(w, map[string]bool{"ok": true, "confirmed": confirmed})
 }
 
-// lookAgain makes the papers that wait to be checked due again. What the person changed is saved by then,
-// so a failure is logged and not answered.
+// lookAgainTimeout is what a database that does not answer may add to the save of a label or a profile.
+const lookAgainTimeout = 5 * time.Second
+
+// lookAgain makes the papers that wait to be checked due again. What the person changed is saved by then:
+// a page closed meanwhile does not stop it, and a failure is logged and not answered.
 func (s *Server) lookAgain(ctx context.Context, identityID string, changed docfields.Change) {
 	if s.documents == nil {
 		return
 	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), lookAgainTimeout)
+	defer cancel()
 	if err := s.documents.LookAgain(ctx, identityID, changed); err != nil {
 		slog.Warn("documents are not looked at again", "identity", identityID, "changed", changed, "err", sanitizeErr(err))
 	}
