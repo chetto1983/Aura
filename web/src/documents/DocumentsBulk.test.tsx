@@ -9,7 +9,7 @@ import {
 } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { gate, PAGE, renderDocuments, stubServer, urlOf } from './documentsTestServer';
+import { gate, labelReads, PAGE, renderDocuments, stubServer, urlOf } from './documentsTestServer';
 import { EMPTY_FILTER } from './documentsApi';
 import { useBulkEdit } from './useBulkEdit';
 import { BulkBar } from './BulkBar';
@@ -142,9 +142,13 @@ describe('bulk edit', () => {
     const confirm = await screen.findByRole('dialog', { name: 'Confermi la modifica?' });
     expect(confirm.textContent).toContain('Gialli Import');
     expect(confirm.textContent).toContain('2 documenti');
+    const reads = labelReads();
     fireEvent.click(within(confirm).getByRole('button', { name: 'Conferma' }));
     await waitFor(() => {
       expect(posts).toHaveLength(1);
+    });
+    await waitFor(() => {
+      expect(labelReads()).toBe(reads + 3);
     });
     expect(posts[0]).toEqual({
       selection: { ids: ['d1', 'd2'] },

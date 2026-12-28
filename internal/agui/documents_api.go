@@ -34,6 +34,7 @@ type documentsStore interface {
 	TrashList(ctx context.Context, identityID string) ([]docfields.TrashedDocument, error)
 	ApplyToDocuments(ctx context.Context, identityID string, documentIDs []string, d docfields.Diff) error
 	ReviewDocuments(ctx context.Context, identityID string, documentIDs []string) error
+	FieldsChangedAt(ctx context.Context, identityID string) (string, error)
 	Labels(ctx context.Context, identityID string, kind docfields.Kind) ([]docfields.Label, error)
 	SaveLabel(ctx context.Context, identityID string, in docfields.Label) (docfields.Label, error)
 	DeleteLabel(ctx context.Context, identityID, id string) error

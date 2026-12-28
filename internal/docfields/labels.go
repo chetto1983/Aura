@@ -30,6 +30,8 @@ type Label struct {
 	Algorithm       rules.Algorithm `json:"match_algorithm"`
 	Pattern         string          `json:"match_pattern"`
 	CaseInsensitive bool            `json:"case_insensitive"`
+	// AddedByAura is a name found on a paper that the person has not confirmed (fill_names.go).
+	AddedByAura bool `json:"-"`
 }
 
 func validKind(k Kind) bool { return k == KindType || k == KindCounterparty || k == KindTag }
@@ -58,9 +60,9 @@ func (s *Store) Labels(ctx context.Context, identityID string, kind Kind) ([]Lab
 	return out, nil
 }
 
-// SaveLabel creates a label, or updates the one in.ID names, which is the person's from then on. A rule
-// is compiled before anything is written, so a regex that does not parse is refused with its parser's
-// message.
+// SaveLabel creates a label, or updates the one in.ID names, which is the person's from then on. So is
+// the label Aura had added under the name of a new one. A rule is compiled before anything is written, so
+// a regex that does not parse is refused with its parser's message.
 func (s *Store) SaveLabel(ctx context.Context, identityID string, in Label) (Label, error) {
 	in.Name = strings.TrimSpace(in.Name)
 	if !validKind(in.Kind) {
@@ -80,6 +82,16 @@ func (s *Store) SaveLabel(ctx context.Context, identityID string, in Label) (Lab
 		return Label{}, err
 	}
 	defer lockIdentity(identityID)()
+	if in.ID == "" {
+		added, err := c.Query(ctx, "SELECT id FROM DocumentLabel WHERE kind = :kind AND name_key = :key AND made_by_aura = true",
+			map[string]any{"kind": string(in.Kind), "key": NameKey(in.Name)})
+		if err != nil {
+			return Label{}, fmt.Errorf("read label: %w", err)
+		}
+		if len(added) > 0 {
+			in.ID = str(added[0]["id"])
+		}
+	}
 	if in.ID != "" {
 		if err := typeLeaves(ctx, c, in.ID, in.Name); err != nil {
 			return Label{}, err
@@ -96,27 +108,38 @@ func (s *Store) SaveLabel(ctx context.Context, identityID string, in Label) (Lab
 	return in, nil
 }
 
-// DeleteLabel removes a label at the person's word. Values that name it keep its id, and read as an
-// unknown label.
+// DeleteLabel removes a label at the person's word, and takes it off the documents that hold it as
+// removing it from each would: it is refused there, and a new paper may bring the name back.
 func (s *Store) DeleteLabel(ctx context.Context, identityID, id string) error {
 	c, err := s.client(ctx, identityID)
 	if err != nil {
 		return err
 	}
 	defer lockIdentity(identityID)()
+	rows, err := c.Query(ctx, "SELECT FROM DocumentLabel WHERE id = :id", map[string]any{"id": id})
+	if err != nil {
+		return fmt.Errorf("read label: %w", err)
+	}
+	if len(rows) == 0 {
+		return fmt.Errorf("%w: label %s", ErrNotFound, id)
+	}
 	if err := typeLeaves(ctx, c, id, ""); err != nil {
 		return err
 	}
-	if err := writeStamp(ctx, c, stampDeleted+id); err != nil {
+	sc := newScript()
+	if err := sc.endLabels(ctx, c, []Label{decodeLabel(rows[0])}, true, nil, nil, s.now()); err != nil {
 		return err
 	}
-	return deleteNamed(ctx, c, "DocumentLabel", id)
+	if _, err := c.Script(ctx, sc.text(), sc.params); err != nil {
+		return fmt.Errorf("delete label: %w", err)
+	}
+	return nil
 }
 
 func decodeLabel(row map[string]any) Label {
 	return Label{
 		ID: str(row["id"]), Kind: Kind(str(row["kind"])), Name: str(row["name"]),
 		Algorithm: rules.Algorithm(str(row["match_algorithm"])), Pattern: str(row["match_pattern"]),
-		CaseInsensitive: row["case_insensitive"] == true,
+		CaseInsensitive: row["case_insensitive"] == true, AddedByAura: row["made_by_aura"] == true,
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -216,8 +217,9 @@ func (p *documentFillPass) lists(ctx context.Context) (docfill.Lists, error) {
 	if err != nil {
 		return docfill.Lists{}, err
 	}
+	confirmed := slices.DeleteFunc(slices.Clone(correspondents), func(l docfields.Label) bool { return l.AddedByAura })
 	language := locale.ResolveLang(profile.Lang)
-	return docfill.Lists{Types: docfill.Types(listNames(types), left, language), Correspondents: listNames(correspondents),
+	return docfill.Lists{Types: docfill.Types(listNames(types), left, language), Correspondents: listNames(confirmed),
 		Own: docfill.OwnNames(profile.Name, profile.Company), Language: language}, nil
 }
 

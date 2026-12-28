@@ -38,19 +38,26 @@ func oneLine(name string) string { return composed(strings.Join(strings.Fields(n
 // composed writes an accented letter as one character: a PDF may keep the accent apart.
 func composed(text string) string { return norm.NFC.String(text) }
 
-// spellings is the person's name both ways round, "Davide Prova" and "Prova Davide".
+// maxTurned bounds the names looked for with any of their words first: the pattern grows with the
+// square of the words. A longer one is looked for as written and with its last word first.
+const maxTurned = 6
+
+// spellings is the person's name with each of its words first: "Maria De Luca" is "De Luca Maria" too.
 func (o Own) spellings() []string {
 	parts := strings.Fields(o.Person)
-	if len(parts) < 2 {
-		return []string{o.Person}
+	out := []string{o.Person}
+	for first := 1; first < len(parts); first++ {
+		if len(parts) <= maxTurned || first == len(parts)-1 {
+			out = append(out, strings.Join(slices.Concat(parts[first:], parts[:first]), " "))
+		}
 	}
-	last := len(parts) - 1
-	return []string{o.Person, strings.Join(append([]string{parts[last]}, parts[:last]...), " ")}
+	return out
 }
 
-// Is reports whether name is one of them.
+// Is reports whether name is one of them, the person's with its words in any order.
 func (o Own) Is(name string) bool {
-	return slices.ContainsFunc(append(o.spellings(), o.Firms...), func(own string) bool { return names.Same(own, name) })
+	person := slices.Sorted(slices.Values(names.Core(o.Person)))
+	return len(person) > 0 && slices.Equal(person, slices.Sorted(slices.Values(names.Core(name)))) || o.isFirm(name)
 }
 
 // isFirm reports whether name is one of the person's firms.
@@ -73,7 +80,10 @@ func (o Own) patterns() ownPatterns {
 	}
 	// One word alone is too common to look for.
 	if spellings := o.spellings(); len(spellings) > 1 {
-		person := ownPattern(spellings[0]) + "|" + ownPattern(spellings[1])
+		for i, spelling := range spellings {
+			spellings[i] = ownPattern(spelling)
+		}
+		person := strings.Join(spellings, "|")
 		p.person, all = new(names.NewWhole(person)), append(all, person)
 	}
 	if len(all) > 0 {

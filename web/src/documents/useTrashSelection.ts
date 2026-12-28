@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
+import { refreshDocuments } from './documentQueries';
 import { errorMessage } from './documentsApi';
 import { purgeDocument, restoreDocument, type TrashedDocument } from './trashApi';
 import { HttpError } from '@/api/json';
@@ -10,7 +11,7 @@ export function useTrashRefresh(identity: string | undefined) {
   return () =>
     Promise.all([
       client.invalidateQueries({ queryKey: ['documents-trash', identity] }),
-      client.invalidateQueries({ queryKey: ['documents', identity] }),
+      refreshDocuments(client, identity),
     ]);
 }
 

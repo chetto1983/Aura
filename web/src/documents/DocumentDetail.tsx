@@ -8,6 +8,7 @@ import { DetailFields } from './DetailFields';
 import { formDiff, formWithDiff } from './detailModel';
 import { detailNames } from './detailNames';
 import { DocumentHistory } from './DocumentHistory';
+import { refreshDocuments } from './documentQueries';
 import { DocumentContent } from './DocumentContent';
 import { DocumentDuplicates } from './DocumentDuplicates';
 import { DocumentNotes } from './DocumentNotes';
@@ -123,12 +124,8 @@ function DetailPage({
   const refresh = () =>
     Promise.all([
       client.invalidateQueries({ queryKey: ['document', identity, doc.id] }),
-      client.invalidateQueries({ queryKey: ['documents', identity] }),
+      refreshDocuments(client, identity),
       client.invalidateQueries({ queryKey: ['documents-content', identity, doc.id] }),
-      client.invalidateQueries({
-        predicate: (query) =>
-          query.queryKey[0] === 'documents-labels' && query.queryKey[2] === identity,
-      }),
     ]);
   const run = (work: (signal: AbortSignal) => Promise<void>) => {
     const signal = lifetime.current?.signal;

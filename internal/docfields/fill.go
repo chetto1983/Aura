@@ -25,11 +25,10 @@ const (
 )
 
 // Rows of DocumentFieldsStamp beside the library's own mark: the papers from before are marked, and
-// each type name the person took off their list, and the id of each label they deleted.
+// each type name the person took off their list.
 const (
 	stampFill       = "fill"
 	stampTypeLeft   = "type-left:"
-	stampDeleted    = "label-deleted:"
 	markBeforeBatch = 500
 )
 
@@ -154,12 +153,8 @@ func (s *Store) Fill(ctx context.Context, identityID string, doc DocumentText, v
 		if err != nil {
 			return err
 		}
-		values, guesses = lists.settle(sc, f, values, guesses, now)
-		events := f.suggest(values, now)
-		for i := range guesses {
-			guesses[i].SetAt = now
-		}
-		f.Guesses = guesses
+		var events []Event
+		events, f.Guesses = lists.settle(sc, f, values, guesses, now)
 		sc.writeFields(f, now)
 		sc.writeEvents(events)
 	}
@@ -176,13 +171,12 @@ func Proposed(field, name string) Value {
 	return Value{Field: field, ValueKey: proposedPrefix + name, Display: name}
 }
 
-// personLists are the labels a found value can name, and what the person took off their lists: the
-// names of types, and the ids of any label.
+// personLists are the labels a found value can name, and the names of types the person took off their
+// list.
 type personLists struct {
-	names   map[string]string // by id
-	index   labelIndex
-	left    []string
-	deleted []string
+	names map[string]string // by id
+	index labelIndex
+	left  []string
 }
 
 func readPersonLists(ctx context.Context, c *arcadedb.Client) (personLists, error) {
@@ -198,14 +192,15 @@ func readPersonLists(ctx context.Context, c *arcadedb.Client) (personLists, erro
 	}
 	// After the labels, as in FillTypes.
 	stamps, err := readStamps(ctx, c)
-	l.left, l.deleted = stampsOf(stamps, stampTypeLeft), stampsOf(stamps, stampDeleted)
+	l.left = stampsOf(stamps, stampTypeLeft)
 	return l, err
 }
 
-// settle points each value and guess at the person's labels as they are now, and leaves out a label
-// they deleted since it was offered, a type taken off the list and a name refused on f. A value whose
-// name is on no list becomes a label, in sc, if f takes it; a guess stays a name until the person takes it.
-func (l personLists) settle(sc *script, f *Fields, values, guesses []Value, now time.Time) (taken, open []Value) {
+// settle suggests the values to f, each pointed at the person's labels as they are now, and returns
+// their history and the guesses left open. A type taken off the list and a name refused on f are left
+// out. A value whose name is on no list becomes a label, in sc, if f takes it: one after the other, so
+// that of two senders only the first does. A guess stays a name until the person takes it.
+func (l personLists) settle(sc *script, f *Fields, values, guesses []Value, now time.Time) (events []Event, open []Value) {
 	for _, v := range values {
 		v, ok := l.resolve(f, v)
 		if !ok || !f.takes(v) {
@@ -219,20 +214,23 @@ func (l personLists) settle(sc *script, f *Fields, values, guesses []Value, now 
 				id = uuid.NewString()
 			}
 			sc.addFoundLabel(id, kind, name, now)
+			l.names[id] = name
+			l.index.add(kind, name, id)
 			v.ValueKey, v.Display = id, nil
 		}
-		taken = append(taken, v)
+		events = append(events, f.suggest([]Value{v}, now)...)
 	}
 	for _, g := range guesses {
 		if g, ok := l.resolve(f, g); ok {
+			g.SetAt = now
 			open = append(open, g)
 		}
 	}
-	return taken, open
+	return events, open
 }
 
-// resolve names v by its label. A label read before the model answered may be gone since: with the last
-// document that held it, and v is its name again, or deleted by the person, and v goes too.
+// resolve names v by its label. A label may be gone since the lists v was found with were read, and v is
+// its name again.
 func (l personLists) resolve(f *Fields, v Value) (Value, bool) {
 	kind, labelled := listOfField[v.Field]
 	if !labelled {
@@ -243,7 +241,7 @@ func (l personLists) resolve(f *Fields, v Value) (Value, bool) {
 	if !proposed {
 		if name = l.names[v.ValueKey]; name != "" {
 			id = v.ValueKey
-		} else if name, _ = v.Display.(string); name == "" || slices.Contains(l.deleted, v.ValueKey) {
+		} else if name, _ = v.Display.(string); name == "" {
 			return v, false
 		}
 	}

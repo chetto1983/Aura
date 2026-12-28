@@ -20,6 +20,7 @@ import {
   type Facets,
   type FilterField,
 } from './documentsApi';
+import { refreshDocuments } from './documentQueries';
 import type { SelectionApi } from './documentsCellContext';
 import { useCapabilities } from '@/admin/useAdmin';
 
@@ -161,7 +162,7 @@ export function useBulkEdit({ rows, total, filter, facets, recount }: BulkEditIn
         diff,
       );
       clear();
-      await queryClient.invalidateQueries({ queryKey: ['documents', identityId] });
+      await refreshDocuments(queryClient, identityId);
       await queryClient.invalidateQueries({ queryKey: ['documents-review'] });
     } catch (error) {
       if (error instanceof CountChangedError) {

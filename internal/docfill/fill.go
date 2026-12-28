@@ -39,7 +39,8 @@ type Name struct{ ID, Name string }
 // Lists are the person's own: Types as Types gives them, and Own the names papers are made out to, as
 // OwnNames gives them.
 type Lists struct {
-	Types          []Name
+	Types []Name
+	// Correspondents are the ones the person made or confirmed: a paper that names one is not asked about.
 	Correspondents []Name
 	Tags           []Name
 	Own            Own

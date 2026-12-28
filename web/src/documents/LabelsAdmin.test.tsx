@@ -15,8 +15,9 @@ afterEach(() => {
 });
 
 async function openLists() {
-  renderDocuments('/documents/lists');
+  const view = renderDocuments('/documents/lists');
   await screen.findByRole('heading', { name: 'Liste e regole', level: 1 });
+  return view;
 }
 
 /** entry is one value of the open list, found by its name. */
@@ -179,18 +180,23 @@ describe('the lists', () => {
     });
   });
 
-  it('deletes a value after a confirmation', async () => {
+  it('deletes a value after a confirmation that says what the documents lose', async () => {
     const { writes } = stubServer();
-    await openLists();
+    const { client } = await openLists();
+    client.setQueryData(['document', 'documents-test', 'd1'], {});
     fireEvent.click(
       within(await entry('Contratto')).getByRole('button', { name: 'Elimina Contratto' }),
     );
     const ask = await screen.findByRole('dialog', { name: 'Eliminare «Contratto»?' });
+    expect(ask.textContent).toContain('I documenti che la portano la perdono');
     fireEvent.click(within(ask).getByRole('button', { name: 'Elimina' }));
     await waitFor(() => {
       expect(writes).toEqual([
         { method: 'DELETE', path: '/api/documents/labels/t-contratto', body: undefined },
       ]);
+    });
+    await waitFor(() => {
+      expect(client.getQueryState(['document', 'documents-test', 'd1'])?.isInvalidated).toBe(true);
     });
   });
 });

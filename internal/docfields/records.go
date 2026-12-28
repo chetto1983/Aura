@@ -37,6 +37,23 @@ func (s *Store) Record(ctx context.Context, identityID, sourceKey string) (Field
 	return f, err
 }
 
+// FieldsChangedAt is when the fields of a document last changed, or "" before any has some. A page that
+// is open compares it: a paper is filled after the ingest has finished with it.
+func (s *Store) FieldsChangedAt(ctx context.Context, identityID string) (string, error) {
+	c, err := s.client(ctx, identityID)
+	if err != nil {
+		return "", err
+	}
+	rows, err := c.Query(ctx, "SELECT max(updated_at) AS at FROM DocumentFields", nil)
+	if err != nil {
+		return "", fmt.Errorf("read when document fields changed: %w", err)
+	}
+	if len(rows) == 0 {
+		return "", nil
+	}
+	return str(rows[0]["at"]), nil
+}
+
 func byKey(ctx context.Context, c *arcadedb.Client, sourceKey string) (Fields, bool, error) {
 	rows, err := c.Query(ctx, "SELECT FROM DocumentFields WHERE source_key = :k", map[string]any{"k": sourceKey})
 	if err != nil {
@@ -74,7 +91,9 @@ func (s *Store) ApplyDiff(ctx context.Context, identityID string, recordIDs []st
 	if err := validateDiff(d); err != nil {
 		return err
 	}
-	return s.change(ctx, identityID, recordIDs, func(f *Fields, now time.Time) []Event { return f.apply(d, actor, now) })
+	return s.change(ctx, identityID, recordIDs, func(_ *arcadedb.Client, _ *script, f *Fields, now time.Time) ([]Event, error) {
+		return f.apply(d, actor, now), nil
+	})
 }
 
 // Suggest adds the values a rule or the extractor proposes to one record, and returns how many it
@@ -84,10 +103,18 @@ func (s *Store) Suggest(ctx context.Context, identityID, recordID string, vs []V
 		return 0, err
 	}
 	added := 0
-	err := s.change(ctx, identityID, []string{recordID}, func(f *Fields, now time.Time) []Event {
-		events := f.suggest(vs, now)
+	err := s.change(ctx, identityID, []string{recordID}, func(c *arcadedb.Client, sc *script, f *Fields, now time.Time) (events []Event, err error) {
+		if slices.ContainsFunc(vs, Value.named) {
+			lists, err := readPersonLists(ctx, c)
+			if err != nil {
+				return nil, err
+			}
+			events, _ = lists.settle(sc, f, vs, nil, now)
+		} else {
+			events = f.suggest(vs, now)
+		}
 		added = len(events)
-		return events
+		return events, nil
 	})
 	return added, err
 }
@@ -113,14 +140,18 @@ func (s *Store) MarkReviewed(ctx context.Context, identityID string, recordIDs [
 	if err != nil {
 		return err
 	}
-	return s.change(ctx, identityID, recordIDs, func(f *Fields, now time.Time) []Event {
-		return append(f.adopt(adopted, now), f.markReviewed(now)...)
+	return s.change(ctx, identityID, recordIDs, func(_ *arcadedb.Client, _ *script, f *Fields, now time.Time) ([]Event, error) {
+		return append(f.adopt(adopted, now), f.markReviewed(now)...), nil
 	})
 }
 
+// edit changes one record and returns its history, or none when it left the record as it was. It runs
+// under the identity's lock, and the labels it makes go in the script.
+type edit func(*arcadedb.Client, *script, *Fields, time.Time) ([]Event, error)
+
 // change loads the records, applies fn to each and writes the ones it changed, with their
 // history, in one script.
-func (s *Store) change(ctx context.Context, identityID string, recordIDs []string, fn func(*Fields, time.Time) []Event) error {
+func (s *Store) change(ctx context.Context, identityID string, recordIDs []string, fn edit) error {
 	if len(recordIDs) == 0 {
 		return invalid("no document named")
 	}
@@ -139,7 +170,10 @@ func (s *Store) change(ctx context.Context, identityID string, recordIDs []strin
 	before := make([]Fields, 0, len(records))
 	for i := range records {
 		before = append(before, Fields{RecordID: records[i].RecordID, Values: slices.Clone(records[i].Values)})
-		changed := fn(&records[i], now)
+		changed, err := fn(c, sc, &records[i], now)
+		if err != nil {
+			return err
+		}
 		if len(changed) == 0 {
 			continue
 		}
@@ -150,7 +184,7 @@ func (s *Store) change(ctx context.Context, identityID string, recordIDs []strin
 		return nil
 	}
 	sc.writeEvents(events)
-	if err := settleLabels(ctx, c, sc, before, records); err != nil {
+	if err := settleLabels(ctx, c, sc, before, records, now); err != nil {
 		return err
 	}
 	if _, err := c.Script(ctx, sc.text(), sc.params); err != nil {
@@ -195,6 +229,7 @@ func (s *Store) carry(ctx context.Context, identityID, fromKey, toKey string, co
 		return err
 	}
 	var events []Event
+	var copies []Fields
 	if fromKey != "" {
 		source, found, err := byKey(ctx, c, fromKey)
 		if err != nil {
@@ -203,7 +238,9 @@ func (s *Store) carry(ctx context.Context, identityID, fromKey, toKey string, co
 		switch {
 		case !found:
 		case copied:
-			events = append(events, copyInto(sc, source, toKey, now)...)
+			var dup Fields
+			dup, events = copyInto(sc, source, toKey, now)
+			copies = append(copies, dup)
 		default:
 			sc.add("UPDATE DocumentFields SET source_key = " + sc.bind(toKey) + ", updated_at = " + sc.bind(now.Format(timeLayout)) +
 				" WHERE record_id = " + sc.bind(source.RecordID))
@@ -224,7 +261,7 @@ func (s *Store) carry(ctx context.Context, identityID, fromKey, toKey string, co
 		return nil
 	}
 	sc.writeEvents(events)
-	if err := settleLabels(ctx, c, sc, dropped, nil); err != nil {
+	if err := settleLabels(ctx, c, sc, dropped, copies, now); err != nil {
 		return err
 	}
 	if _, err := c.Script(ctx, sc.text(), sc.params); err != nil {
@@ -248,7 +285,7 @@ func dropRecord(ctx context.Context, c *arcadedb.Client, sc *script, key string)
 	return []Fields{target}, nil
 }
 
-func copyInto(sc *script, source Fields, toKey string, now time.Time) []Event {
+func copyInto(sc *script, source Fields, toKey string, now time.Time) (Fields, []Event) {
 	copies := func(vs []Value) []Value {
 		out := make([]Value, 0, len(vs))
 		for _, v := range vs {
@@ -266,7 +303,7 @@ func copyInto(sc *script, source Fields, toKey string, now time.Time) []Event {
 	for i := range dup.Values {
 		events = append(events, dup.event(dup.Values[i].ref(), ActionSet, SetByCopied, nil, &dup.Values[i], now))
 	}
-	return events
+	return dup, events
 }
 
 // History returns a record's events, oldest first.

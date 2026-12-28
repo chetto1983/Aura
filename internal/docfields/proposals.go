@@ -7,8 +7,8 @@ import (
 	"time"
 )
 
-// proposedPrefix marks a counterparty the extractor read from a document but found on no list:
-// a name for the operator to create, never a label id, so the projection leaves it out.
+// proposedPrefix marks a name that is on no list: a guess, a refusal, a header's counterparty an older
+// Aura left to be confirmed. It is never a label id, so the projection leaves it out.
 const proposedPrefix = "new:"
 
 // listOfField is the list a label field takes its values from.

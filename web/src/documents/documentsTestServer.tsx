@@ -252,6 +252,11 @@ async function neighborsIn(url: URL, id: string): Promise<Response> {
   return json({ position, previous: rows[position - 1]?.id, next: rows[position + 1]?.id });
 }
 
+/** labelReads counts the times the page has asked for a list of names. */
+export const labelReads = () =>
+  vi.mocked(fetch).mock.calls.filter(([input]) => urlOf(input).includes('/api/documents/labels?'))
+    .length;
+
 /** gate holds the list requests a test names until it opens them again, or answers them 503. */
 export function gate(holds: (params: URLSearchParams) => boolean) {
   const original = fetch;

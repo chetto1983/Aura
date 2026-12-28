@@ -31,8 +31,8 @@ func senderIn(values []docfields.Value) docfields.Value {
 	return values[i]
 }
 
-// The own names are the profile's, both firms of it: the paper is from the other party. Once its name
-// is on the list nothing is asked about it.
+// The own names are the profile's, both firms of it: the paper is from the other party. Once the person
+// has its name on the list nothing is asked about it.
 func TestThePassSaysWhoAPaperIsFrom(t *testing.T) {
 	logged := captureLog(t)
 	b := newFillBench(t, papers(1))
@@ -52,6 +52,24 @@ func TestThePassSaysWhoAPaperIsFrom(t *testing.T) {
 	for _, secret := range []string{"errobruno", "ERROBRUNO", "Prova", "Sorgente"} {
 		if strings.Contains(logged.String(), secret) {
 			t.Fatalf("%q reached the log: %s", secret, logged)
+		}
+	}
+}
+
+// A name Aura added and nobody confirmed answers for no other paper: one wrong name would spread.
+func TestOnlyAConfirmedNameIsKnownWithoutAQuestion(t *testing.T) {
+	for _, added := range []bool{true, false} {
+		b := newFillBench(t, papers(1))
+		b.worksForTwoFirms()
+		b.store.papers[0].text = "Ferrobruno Utensili S.r.l.\nSpett.le Impianti Sorgente S.p.A.\nAll'attenzione di Risorse Umane\nFattura n. 7\nData: 14/04/2026"
+		b.store.senders = []docfields.Label{{ID: "lbl-r", Name: "Risorse Umane", AddedByAura: added}}
+		b.run(t)
+		key, by := "lbl-r", docfields.SetByExtractor
+		if added {
+			key, by = "new:Ferrobruno Utensili S.r.l.", docfields.SetByClassifier
+		}
+		if v := senderIn(b.store.papers[0].values); v.ValueKey != key || v.SetBy != by {
+			t.Errorf("added by Aura %v: sender = %+v, want %s by the %s", added, v, key, by)
 		}
 	}
 }

@@ -126,9 +126,9 @@ func (l passLists) extract(pair string) (Value, bool) {
 		if !ok || l.own(party) {
 			return Value{}, false
 		}
-		v.Field, v.ValueKey = FieldCounterparty, l.counterparties.find(KindCounterparty, party)
+		v.Field, v.ValueKey, v.Display = FieldCounterparty, l.counterparties.find(KindCounterparty, party), party
 		if v.ValueKey == "" {
-			v.ValueKey, v.Display = proposedPrefix+party, party
+			v.ValueKey = proposedPrefix + party
 		}
 	case l.customFields[name] != "":
 		v.Field, v.ValueKey, v.Display = customFieldPrefix+l.customFields[name], value, value
@@ -179,15 +179,15 @@ func (s *Store) RunPass(ctx context.Context, identityID string) (PassResult, err
 	}
 	indexed, err := hasIndexedDocuments(ctx, c)
 	if err != nil || !indexed {
-		return PassResult{}, err
+		return PassResult{}, withoutDetail(err)
 	}
 	if err := s.markBefore(ctx, identityID); err != nil {
-		return PassResult{}, err
+		return PassResult{}, withoutDetail(err)
 	}
 	completeErr := s.completeLibrary(ctx, identityID)
 	result, err := s.suggestDue(ctx, identityID, c)
 	result.Completing = s.state(identityID) != schemaComplete
-	return result, errors.Join(err, completeErr)
+	return result, errors.Join(err, withoutDetail(completeErr))
 }
 
 // suggestDue skips its due read while the library's signature has not moved since a pass left
@@ -205,7 +205,7 @@ func (s *Store) suggestDue(ctx context.Context, identityID string, c *arcadedb.C
 	} else {
 		s.forgetQuiet(identityID)
 	}
-	return result, errors.Join(err, sigErr)
+	return result, errors.Join(withoutDetail(err), withoutDetail(sigErr))
 }
 
 // suggestRead reads the due documents, suggests their values and marks them read.
@@ -271,7 +271,7 @@ func (s *Store) suggestAll(ctx context.Context, identityID string, docs []Docume
 		}
 		n, err := s.Suggest(ctx, identityID, record.RecordID, vs)
 		if err != nil {
-			return result, fmt.Errorf("suggest for %s: %w", doc.SourceKey, err)
+			return result, fmt.Errorf("suggest a document's fields: %w", err)
 		}
 		result.Suggested += n
 	}

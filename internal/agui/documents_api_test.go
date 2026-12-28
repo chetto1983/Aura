@@ -99,6 +99,10 @@ func (f *fakeDocumentsStore) ReviewDocuments(_ context.Context, id string, ids [
 	return f.note(id, "review", ids...)
 }
 
+func (f *fakeDocumentsStore) FieldsChangedAt(_ context.Context, id string) (string, error) {
+	return "2026-12-28T10:00:00Z", f.note(id, "fields changed at", id)
+}
+
 func (f *fakeDocumentsStore) Labels(_ context.Context, id string, kind docfields.Kind) ([]docfields.Label, error) {
 	return []docfields.Label{{ID: "l1", Kind: kind, Name: "Fattura"}}, f.note(id, "labels "+string(kind))
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { refreshDocuments } from './documentQueries';
 import { errorMessage, type DocumentsAnswer } from './documentsApi';
 import { getJSON } from '@/api/json';
 import { createFileManagerProvider } from '@/files/filesApi';
@@ -156,7 +157,7 @@ export function useDocumentUploads(identity: string) {
     itemsRef.current = next;
     persist(identity, next);
     setState({ identity, items: next });
-    void client.invalidateQueries({ queryKey: ['documents', identity] });
+    void refreshDocuments(client, identity);
   }, [lookup.data, identity, client]);
 
   return {

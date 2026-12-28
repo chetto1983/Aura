@@ -49,19 +49,21 @@ it('refreshes only the current identity when an observed ingest snapshot changes
 
 function ingestionFixture(initial: IngestionState | null) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const keys = ['documents', 'document', 'documents-content'];
-  for (const key of keys) {
-    for (const identity of ['alice', 'bob']) {
-      client.setQueryData([key, identity, 'cached'], { total: 0 });
-    }
-  }
+  const keys = (identity: string) => [
+    ['documents', identity, 'cached'],
+    ['document', identity, 'cached'],
+    ['documents-content', identity, 'cached'],
+    ['documents-labels', 'counterparty', identity],
+  ];
+  for (const key of [...keys('alice'), ...keys('bob')]) client.setQueryData(key, { total: 0 });
   let snapshot = initial;
+  let fieldsAt = '';
   let failed = false;
   vi.stubGlobal('fetch', () =>
     Promise.resolve(
       failed
         ? new Response(JSON.stringify({ error: 'temporarily unavailable' }), { status: 503 })
-        : new Response(JSON.stringify({ indexing: snapshot })),
+        : new Response(JSON.stringify({ indexing: snapshot, fields_at: fieldsAt })),
     ),
   );
   const wrapper = ({ children }: { children: ReactNode }) => (
@@ -73,12 +75,15 @@ function ingestionFixture(initial: IngestionState | null) {
     observe(value: IngestionState | null) {
       snapshot = value;
     },
+    fill(at: string) {
+      fieldsAt = at;
+    },
     fail(value: boolean) {
       failed = value;
     },
     expectInvalidation(identity: string, invalidated: boolean) {
-      for (const key of keys) {
-        expect(client.getQueryState([key, identity, 'cached'])?.isInvalidated).toBe(invalidated);
+      for (const key of keys(identity)) {
+        expect(client.getQueryState(key)?.isInvalidated).toBe(invalidated);
       }
     },
   };
@@ -106,6 +111,21 @@ it.each([
     fixture.expectInvalidation('bob', false);
   },
 );
+
+it('refreshes a paper and its names when it is filled after the ingest has finished', async () => {
+  const fixture = ingestionFixture(ready);
+  const { result } = renderHook(() => useIngestion('alice'), { wrapper: fixture.wrapper });
+  await waitFor(() => {
+    expect(result.current.data).toEqual(ready);
+  });
+  fixture.fill('2026-12-28T10:00:00Z');
+  await act(() => result.current.refetch());
+  await waitFor(() => {
+    fixture.expectInvalidation('alice', true);
+  });
+  expect(result.current.data).toEqual(ready);
+  fixture.expectInvalidation('bob', false);
+});
 
 it('keeps cached documents fresh across repeated successful empty snapshots', async () => {
   const fixture = ingestionFixture(null);

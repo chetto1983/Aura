@@ -69,6 +69,9 @@ func TestACorrespondentIsOneLabelHoweverItIsWritten(t *testing.T) {
 	if v := senderOf(t, c, "chat/2.pdf"); v.Display != nil || v.Accepted || v.SetBy != SetByClassifier {
 		t.Fatalf("value = %+v", v)
 	}
+	if !labels[0].AddedByAura {
+		t.Fatal("a name nobody confirmed reads as the person's")
+	}
 	// A guess of a name on the list is that label; taken later, it makes no second one.
 	fill(t, s, ctx, id, duePaper(t, s, ctx, id, c, "chat/4.pdf"), nil, []Value{foundSender("VALDORSA NORD"), foundSender("legnami valdorsa s.r.l.")})
 	if f, _ := recordOf(t, c, "chat/4.pdf"); len(f.Guesses) != 2 || f.Guesses[1].ValueKey != labels[0].ID {
@@ -206,6 +209,9 @@ func TestANameThePersonTouchedStays(t *testing.T) {
 			if err := touch(t, s, ctx, id, c); err != nil {
 				t.Fatal(err)
 			}
+			if label(t, s, ctx, id).AddedByAura {
+				t.Fatal("still reads as Aura's")
+			}
 			if err := s.Remove(ctx, id, "chat/1.pdf"); err != nil {
 				t.Fatal(err)
 			}
@@ -312,6 +318,18 @@ func TestTheHistoryKeepsANameThatWent(t *testing.T) {
 	if err := s.ApplyToDocuments(ctx, id, []string{docID("chat/1.pdf")}, Diff{Remove: []ValueRef{f.value(FieldCounterparty).ref()}}); err != nil {
 		t.Fatal(err)
 	}
+	want := []string{"set new:" + valdorsa, "removed new:" + valdorsa, "rejected new:" + valdorsa}
+	if said := senderEvents(t, s, ctx, id, "chat/1.pdf"); !slices.Equal(said, want) {
+		t.Fatalf("history = %q, want %q", said, want)
+	}
+}
+
+func senderEvents(t *testing.T, s *Store, ctx context.Context, id, key string) []string {
+	t.Helper()
+	f, err := s.Record(ctx, id, key)
+	if err != nil {
+		t.Fatal(err)
+	}
 	history, err := s.History(ctx, id, f.RecordID)
 	if err != nil {
 		t.Fatal(err)
@@ -322,9 +340,7 @@ func TestTheHistoryKeepsANameThatWent(t *testing.T) {
 			said = append(said, string(e.Action)+" "+e.ValueKey)
 		}
 	}
-	if want := []string{"set new:" + valdorsa, "removed new:" + valdorsa, "rejected new:" + valdorsa}; !slices.Equal(said, want) {
-		t.Fatalf("history = %q, want %q", said, want)
-	}
+	return said
 }
 
 // The last paper that held a name is corrected while another is being given it: whichever comes last,
@@ -368,7 +384,7 @@ func TestTheCleanupAndAFillAtOnce(t *testing.T) {
 	}
 }
 
-// A correspondent the person deletes while a paper is read is not given to that paper.
+// A correspondent the person deletes while a paper is read may come back with that paper, as with the next.
 func TestACorrespondentDeletedWhileAPaperIsRead(t *testing.T) {
 	s, ctx, id, c := indexedLibrary(t)
 	filledFrom(t, s, ctx, id, c, "chat/1.pdf", valdorsa)
@@ -379,18 +395,16 @@ func TestACorrespondentDeletedWhileAPaperIsRead(t *testing.T) {
 	value := found(FieldCounterparty, offered.ValueKey)
 	value.Display = valdorsa
 	fill(t, s, ctx, id, doc, []Value{value}, []Value{value})
-	if f, _ := recordOf(t, c, "chat/2.pdf"); len(f.Values)+len(f.Guesses) != 0 || labelNamesOf(t, s, ctx, id) != "Fattura" {
-		t.Fatalf("given %+v, lists %s", f, labelNamesOf(t, s, ctx, id))
+	if v := senderOf(t, c, "chat/2.pdf"); v.Field == "" || labelNamesOf(t, s, ctx, id) != "Fattura, "+valdorsa {
+		t.Fatalf("given %+v, lists %s", v, labelNamesOf(t, s, ctx, id))
 	}
-	// Another paper that names it is read on its own.
-	filledFrom(t, s, ctx, id, c, "chat/3.pdf", valdorsa)
-	if got := labelNamesOf(t, s, ctx, id); got != "Fattura, "+valdorsa {
-		t.Fatalf("lists = %s", got)
+	if v := senderOf(t, c, "chat/1.pdf"); v.Field != "" {
+		t.Fatalf("the paper it was deleted from has it again: %+v", v)
 	}
 }
 
-// The rules pass reads the lists before it writes: a header's name that went meanwhile is read again.
-func TestAHeadersNameThatWentIsReadAgain(t *testing.T) {
+// The rules pass reads the lists before it writes: a header's name that went meanwhile is a label again.
+func TestAHeadersNameThatWentIsMadeAgain(t *testing.T) {
 	s, ctx, id, c := indexedLibrary(t)
 	filledFrom(t, s, ctx, id, c, "chat/1.pdf", valdorsa)
 	lists, err := s.passLists(ctx, id)
@@ -405,12 +419,12 @@ func TestAHeadersNameThatWentIsReadAgain(t *testing.T) {
 	if err != nil || len(docs) != 1 {
 		t.Fatalf("due = %+v, %v", docs, err)
 	}
-	if _, err := s.suggestAll(ctx, id, docs, lists.suggestions); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("err = %v, want ErrNotFound", err)
+	if _, err := s.suggestAll(ctx, id, docs, lists.suggestions); err != nil {
+		t.Fatal(err)
 	}
-	runPass(t, s, ctx, id)
-	if v := senderOf(t, c, "chat/2.xlsx"); v.ValueKey != "new:LEGNAMI VALDORSA" {
-		t.Fatalf("value = %+v", v)
+	if v := senderOf(t, c, "chat/2.xlsx"); v.Display != nil || labelNamesOf(t, s, ctx, id) != "LEGNAMI VALDORSA" ||
+		v.ValueKey != counterpartyNamed(t, s, id, "LEGNAMI VALDORSA")[0].ID {
+		t.Fatalf("value = %+v, lists = %s", v, labelNamesOf(t, s, ctx, id))
 	}
 }
 
@@ -423,9 +437,11 @@ func TestANameThatWentCannotBeSet(t *testing.T) {
 	if err := s.Remove(ctx, id, "chat/1.pdf"); err != nil {
 		t.Fatal(err)
 	}
-	err := s.ApplyToDocuments(ctx, id, []string{docID("chat/2.pdf")}, Diff{Set: []Value{{Field: FieldCounterparty, ValueKey: went.ValueKey}}})
-	if !errors.Is(err, ErrNotFound) {
-		t.Fatalf("err = %v, want ErrNotFound", err)
+	for _, unknown := range []string{went.ValueKey, uuid.NewString()} {
+		err := s.ApplyToDocuments(ctx, id, []string{docID("chat/2.pdf")}, Diff{Set: []Value{{Field: FieldCounterparty, ValueKey: unknown}}})
+		if !errors.Is(err, ErrNotFound) {
+			t.Fatalf("%s: err = %v, want ErrNotFound", unknown, err)
+		}
 	}
 	if v := senderOf(t, c, "chat/2.pdf"); len(counterpartyNamed(t, s, id, "Bianchi")) != 1 || v.Field == "" {
 		t.Fatalf("the paper lost what it had: %+v", v)

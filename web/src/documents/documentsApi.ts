@@ -479,7 +479,7 @@ export function saveLabel(
     : sendJSON('PUT', `${documentsBase}/labels/${encodeURIComponent(id)}`, label, signal);
 }
 
-/** deleteLabel removes a label; the values naming it read as an unknown label. */
+/** deleteLabel removes a label, and takes it off the documents that hold it. */
 export async function deleteLabel(id: string): Promise<void> {
   await sendJSON('DELETE', `${documentsBase}/labels/${encodeURIComponent(id)}`);
 }

@@ -153,8 +153,9 @@ func TestPassReadsADocumentThatBecameVisibleLate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v := late.value(FieldCounterparty); v.ValueKey != proposedPrefix+"Rossi SRL" {
-		t.Fatalf("counterparty = %+v, want the extractor's Rossi SRL", v)
+	rossi := counterpartyNamed(t, s, id, "Rossi SRL")
+	if v := late.value(FieldCounterparty); len(rossi) != 1 || v.ValueKey != rossi[0].ID {
+		t.Fatalf("counterparty = %+v, labels %+v, want the extractor's Rossi SRL", v, rossi)
 	}
 }
 

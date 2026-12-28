@@ -23,17 +23,27 @@ func counterpartyNamed(t *testing.T, s *Store, id, name string) []Label {
 	return named
 }
 
-// A name the extractor proposed becomes a label of its list when the operator reviews the
-// document that holds it, and a label of that name already on the list is the one taken.
+// A name an older Aura left as a proposal becomes a label of its list when the operator reviews
+// the document that holds it, and a label of that name already on the list is the one taken.
 // Measured live 2026-10-18: a review accepted "new:Cliente28 Group" as it stood, and the document
 // held a name no filter reads.
 func TestReviewAdoptsAProposedNameAsALabel(t *testing.T) {
 	s, ctx, id, c := indexedLibrary(t)
 	officeLabels(t, s, ctx, id, c)
-	indexDocument(t, c, "chat/f1.xlsx", "2026-10-18 10:00:00.000", "Fattura", "Cliente: Verdi SpA")
-	indexDocument(t, c, "chat/f2.xlsx", "2026-10-18 10:00:00.001", "Fattura", "Cliente: Rossi SRL")
-	if _, err := s.RunPass(ctx, id); err != nil {
-		t.Fatal(err)
+	for key, name := range map[string]string{"chat/f1.xlsx": "Verdi SpA", "chat/f2.xlsx": "Rossi SRL"} {
+		indexDocument(t, c, key, "2026-10-18 10:00:00.000", "Fattura")
+		f, err := s.Record(ctx, id, key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		proposed := Proposed(FieldCounterparty, name)
+		proposed.SetBy = SetByExtractor
+		f.Values = []Value{proposed}
+		sc := newScript()
+		sc.writeFields(&f, s.now())
+		if _, err := c.Script(ctx, sc.text(), sc.params); err != nil {
+			t.Fatal(err)
+		}
 	}
 	rossi, err := s.SaveLabel(ctx, id, Label{Kind: KindCounterparty, Name: "rossi srl"})
 	if err != nil {

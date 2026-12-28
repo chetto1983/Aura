@@ -5,6 +5,7 @@ package docfields
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -159,6 +160,25 @@ func TestPassFallsBackToTheDueReadWhenTheSignatureFails(t *testing.T) {
 	}
 	if *reads != 2 || read != 1 {
 		t.Fatalf("%d due reads gave %d documents, want one read per pass and the document once", *reads, read)
+	}
+}
+
+// What fails while a pass writes can quote a name of the paper: the error says the fault without it.
+func TestAPassErrorQuotesNothing(t *testing.T) {
+	s, ctx, id, c := indexedLibrary(t)
+	indexDocument(t, c, "chat/a.pdf", paperAt, "una nota")
+	savedDue, savedSignature := readDocumentsDue, readLibrarySignature
+	t.Cleanup(func() { readDocumentsDue, readLibrarySignature = savedDue, savedSignature })
+	fault := func(status int) error {
+		return fmt.Errorf("chat/a.pdf: %w", &arcadedb.ServerError{Status: status, Kind: "duplicate", Detail: valdorsa})
+	}
+	readDocumentsDue = func(context.Context, *arcadedb.Client, int) ([]DocumentText, error) { return nil, fault(503) }
+	readLibrarySignature = func(context.Context, *arcadedb.Client) (librarySignature, error) {
+		return librarySignature{}, fault(500)
+	}
+	_, err := s.RunPass(ctx, id)
+	if err == nil || err.Error() != "arcadedb: http 503: duplicate\narcadedb: http 500: duplicate" {
+		t.Fatalf("err = %v", err)
 	}
 }
 

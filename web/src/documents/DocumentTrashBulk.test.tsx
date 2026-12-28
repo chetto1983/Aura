@@ -68,6 +68,19 @@ it('deletes the two selected documents, only after the confirmation', async () =
   expect(screen.getByText('Seleziona tutti')).toBeTruthy();
 });
 
+it('reads the names again: one may have gone with its last document', async () => {
+  const { client } = await openTrash();
+  const names = ['documents-labels', 'counterparty', 'documents-test'];
+  client.setQueryData(names, []);
+  fireEvent.click(button('Svuota cestino'));
+  const dialog = await screen.findByRole('dialog', { name: 'Eliminare 3 documenti per sempre?' });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Elimina per sempre' }));
+  await screen.findByText('3 documenti eliminati per sempre.');
+  await waitFor(() => {
+    expect(client.getQueryState(names)?.isInvalidated).toBe(true);
+  });
+});
+
 it('deletes nothing when the confirmation is declined', async () => {
   const { server } = await openTrash();
   fireEvent.click(box('Seleziona preventivo.pdf'));

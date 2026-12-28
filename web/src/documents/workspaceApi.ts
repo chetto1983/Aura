@@ -38,7 +38,12 @@ export interface IngestionState {
   readonly errors: number;
 }
 
-export async function fetchIngestion(signal?: AbortSignal): Promise<IngestionState | null> {
-  return (await getJSON<{ indexing: IngestionState | null }>(`${documentsBase}/ingestion`, signal))
-    .indexing;
+export interface IngestionAnswer {
+  readonly indexing: IngestionState | null;
+  /** When the fields of a document last changed. */
+  readonly fields_at?: string;
+}
+
+export function fetchIngestion(signal?: AbortSignal): Promise<IngestionAnswer> {
+  return getJSON<IngestionAnswer>(`${documentsBase}/ingestion`, signal);
 }

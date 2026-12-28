@@ -105,6 +105,12 @@ func singleValued(field string) bool { return field != FieldTag }
 
 func (v Value) ref() ValueRef { return ValueRef{Field: v.Field, ValueKey: v.ValueKey} }
 
+// named reports whether v carries the name of its label.
+func (v Value) named() bool {
+	_, labelled := listOfField[v.Field]
+	return labelled && v.Display != nil
+}
+
 func (v Value) reviewed() bool { return v.SetBy == SetByOperator || v.Accepted }
 
 // value returns the value a single-valued field holds, or the zero Value.

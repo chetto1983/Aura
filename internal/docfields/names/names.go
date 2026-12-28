@@ -108,7 +108,7 @@ func Index(text, name []string) int {
 }
 
 // Bounded is a name taken from a paper as it may be shown: one line, without control and invisible
-// characters. ok is false for one longer than MaxRunes, or with no letter and no digit.
+// characters. ok is false for one longer than MaxRunes, or with no letter: a customer's number.
 func Bounded(name string) (bounded string, ok bool) {
 	visible := strings.Map(func(r rune) rune {
 		switch {
@@ -120,5 +120,5 @@ func Bounded(name string) (bounded string, ok bool) {
 		return r
 	}, name)
 	bounded = strings.Join(strings.Fields(visible), " ")
-	return bounded, len(Words(bounded)) > 0 && utf8.RuneCountInString(bounded) <= MaxRunes
+	return bounded, strings.ContainsFunc(bounded, unicode.IsLetter) && utf8.RuneCountInString(bounded) <= MaxRunes
 }

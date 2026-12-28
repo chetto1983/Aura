@@ -74,7 +74,7 @@ func TestBounded(t *testing.T) {
 			t.Errorf("Bounded(%q) = %q, %v", name, got, ok)
 		}
 	}
-	for _, name := range []string{"", " \n", "- .", "\u202e", strings.Repeat("è", MaxRunes+1)} {
+	for _, name := range []string{"", " \n", "- .", "12345", "7/2026", "\u202e", strings.Repeat("è", MaxRunes+1)} {
 		if got, ok := Bounded(name); ok {
 			t.Errorf("Bounded(%q) = %q, and it is no name", name, got)
 		}

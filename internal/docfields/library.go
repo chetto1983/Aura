@@ -384,39 +384,7 @@ func withFields(ctx context.Context, c *arcadedb.Client, rows []DocumentRow) ([]
 		rows[i].Guesses = f.Guesses
 		rows[i].NeedsReview = f.projection().NeedsReview
 	}
-	return rows, dropDeadGuesses(ctx, c, rows)
-}
-
-// dropDeadGuesses leaves out the guesses whose label the person has since deleted: taken, one would
-// set an id that names nothing. Without a guess of a label it asks nothing.
-func dropDeadGuesses(ctx context.Context, c *arcadedb.Client, rows []DocumentRow) error {
-	names := func(g Value) bool {
-		_, labelled := listOfField[g.Field]
-		return labelled && !strings.HasPrefix(g.ValueKey, proposedPrefix)
-	}
-	var ids []string
-	for _, row := range rows {
-		for _, g := range row.Guesses {
-			if names(g) {
-				ids = append(ids, g.ValueKey)
-			}
-		}
-	}
-	if len(ids) == 0 {
-		return nil
-	}
-	labels, err := c.Query(ctx, "SELECT id FROM DocumentLabel WHERE id IN :ids", map[string]any{"ids": ids})
-	if err != nil {
-		return fmt.Errorf("read the labels of the guesses: %w", err)
-	}
-	living := make(map[string]bool, len(labels))
-	for _, label := range labels {
-		living[str(label["id"])] = true
-	}
-	for i := range rows {
-		rows[i].Guesses = slices.DeleteFunc(rows[i].Guesses, func(g Value) bool { return names(g) && !living[g.ValueKey] })
-	}
-	return nil
+	return rows, nil
 }
 
 func decodeRows(rows []map[string]any) []DocumentRow {

@@ -224,6 +224,10 @@ func TestOwnNames(t *testing.T) {
 		assert.Equal(t, is, theOwner.Is(name), name)
 	}
 	assert.True(t, OwnNames("Davide", "").Is("davide"))
+	maria := OwnNames("Maria De Luca", "")
+	for name, is := range map[string]bool{"DE LUCA MARIA": true, "Luca Maria De": true, "Maria Luca": false, "Maria De Luca Rossi": false} {
+		assert.Equal(t, is, maria.Is(name), name)
+	}
 	assert.False(t, Own{}.Is(""))
 }
 
@@ -241,6 +245,14 @@ func TestOwnNamesInAText(t *testing.T) {
 		own := OwnNames("", c.company).patterns()
 		assert.Equal(t, c.left, strings.Join(own.any.Split(composed(c.line)), "|"), c.line)
 	}
+}
+
+// A person is written with any word of the name first, and a profile of any length is no fault.
+func TestThePersonInAText(t *testing.T) {
+	maria := OwnNames("Maria De Luca", "").patterns()
+	assert.Equal(t, "a | b | c", strings.Join(maria.any.Split("a DE LUCA MARIA b Maria  De Luca c"), "|"))
+	long := OwnNames(strings.TrimSpace(strings.Repeat("è ", 170)), "").patterns()
+	assert.Equal(t, []string{"a De Luca Maria b"}, long.any.Split("a De Luca Maria b"))
 }
 
 func TestWithoutOwnNamesNothingIsAsked(t *testing.T) {

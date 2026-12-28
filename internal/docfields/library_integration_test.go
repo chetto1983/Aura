@@ -152,7 +152,7 @@ func TestLibraryDocumentDetail(t *testing.T) {
 	if _, err := other.Document(ctx, otherID, docID("chat/b.xlsx")); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("another identity's document: err = %v, want ErrNotFound", err)
 	}
-	if err := other.ApplyToDocuments(ctx, otherID, []string{docID("chat/b.xlsx")}, Diff{Set: []Value{{Field: FieldTag, ValueKey: "x"}}}); !errors.Is(err, ErrNotFound) {
+	if err := other.ApplyToDocuments(ctx, otherID, []string{docID("chat/b.xlsx")}, Diff{Set: []Value{{Field: FieldDocumentDate, ValueKey: "2026-01-01"}}}); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("writing another identity's document: err = %v, want ErrNotFound", err)
 	}
 }
@@ -165,11 +165,12 @@ func TestLibrarySelectApplyAndReview(t *testing.T) {
 	if err != nil || !slices.Equal(ids, []string{docID("chat/b.xlsx")}) {
 		t.Fatalf("selection = %v, %v", ids, err)
 	}
+	archivio := saved(t, s, ctx, id, Label{Kind: KindTag, Name: "Archivio"}).ID
 	if err := s.ApplyToDocuments(ctx, id, []string{docID("chat/a.pdf"), docID("chat/c.txt")},
-		Diff{Set: []Value{{Field: FieldTag, ValueKey: "lbl-archivio"}}}); err != nil {
+		Diff{Set: []Value{{Field: FieldTag, ValueKey: archivio}}}); err != nil {
 		t.Fatal(err)
 	}
-	archived, err := s.List(ctx, id, ListQuery{Fields: arcadedb.FieldFilter{Tags: []string{"lbl-archivio"}}, Sort: "file_name"})
+	archived, err := s.List(ctx, id, ListQuery{Fields: arcadedb.FieldFilter{Tags: []string{archivio}}, Sort: "file_name"})
 	if err != nil || !slices.Equal(keysOf(archived.Rows), []string{"chat/a.pdf", "chat/c.txt"}) {
 		t.Fatalf("archived = %v, %v", keysOf(archived.Rows), err)
 	}
