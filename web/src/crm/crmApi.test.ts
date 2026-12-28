@@ -8,6 +8,7 @@ import {
   fieldText,
   firstValue,
   moveDeal,
+  uploadCRMFile,
   type CRMEntity,
   type CRMRecord,
 } from './crmApi';
@@ -390,6 +391,16 @@ describe('the pipeline', () => {
   it('lets no column take a card of its own making', () => {
     const columns = stageColumns(stages, [dealCard(DEAL)], () => '', 'none');
     expect(columns.every((column) => column.addCard === false)).toBe(true);
+  });
+});
+
+describe('a file upload the proxy refuses', () => {
+  it('is a file too large, not a text too long', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 413 })));
+    await expect(uploadCRMFile(new File(['x'], 'a.pdf'))).rejects.toMatchObject({
+      status: 413,
+      reason: 'crm_file_too_large',
+    });
   });
 });
 

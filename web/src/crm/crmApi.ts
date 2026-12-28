@@ -1,4 +1,4 @@
-import { getJSON, httpErrorFrom, sendJSON } from '@/api/json';
+import { getJSON, HttpError, httpErrorFrom, sendJSON } from '@/api/json';
 
 /**
  * The team CRM as the cockpit reads it (internal/agui/crm_api.go): Relaticle's own records,
@@ -364,6 +364,13 @@ export async function uploadCRMFile(file: File): Promise<CRMUploadedFile> {
     credentials: 'same-origin',
     body: form,
   });
-  if (!res.ok) throw await httpErrorFrom(res);
+  if (!res.ok) {
+    const error = await httpErrorFrom(res);
+    // A 413 with no code is the proxy's: here it refused the file, not a text.
+    if (error.status === 413 && error.reason === '') {
+      throw new HttpError(413, 'crm_file_too_large');
+    }
+    throw error;
+  }
   return (await res.json()) as CRMUploadedFile;
 }
