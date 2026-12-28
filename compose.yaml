@@ -1432,7 +1432,7 @@ services:
   # when TTS comes back (internal/localsidecars). A `docker compose up -d` starts it; aura
   # stops it again within 60 s, or, while it is starting, once it is healthy.
   aura-tts:
-    image: ${AURA_TTS_IMAGE:-ghcr.io/remsky/kokoro-fastapi-cpu:v0.10.0}
+    image: ${AURA_TTS_IMAGE:-ghcr.io/remsky/kokoro-fastapi-cpu:v0.11.0}
     container_name: aura-tts
     restart: unless-stopped
     ports:
