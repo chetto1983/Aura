@@ -85,7 +85,7 @@ func TestWorkspaceInboxCustomAndContent(t *testing.T) {
 	if err = s.ApplyToDocuments(ctx, id, []string{docID("a.pdf")}, Diff{Set: []Value{{Field: "custom:" + field.ID, ValueKey: "paid"}}}); err != nil {
 		t.Fatal(err)
 	}
-	if err = s.ReviewDocuments(ctx, id, []string{docID("a.pdf")}); err != nil {
+	if err = reviewAll(s, ctx, id, docID("a.pdf")); err != nil {
 		t.Fatal(err)
 	}
 	for _, q := range []ListQuery{{Inbox: true}, {Custom: []CustomFilter{{Field: "custom:" + field.ID, Operator: "unassigned"}}}} {

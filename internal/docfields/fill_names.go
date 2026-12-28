@@ -90,17 +90,46 @@ func (s *Store) takeLabels(ctx context.Context, identityID string, refs []ValueR
 		return err
 	}
 	defer lockIdentity(identityID)()
-	rows, err := c.Query(ctx, "SELECT id FROM "+arcadedb.DocumentLabelType+" WHERE id IN :ids", map[string]any{"ids": ids})
+	there, err := labelsThere(ctx, c, ids)
 	if err != nil {
-		return fmt.Errorf("read labels: %w", err)
+		return err
 	}
-	if len(rows) != len(ids) {
+	if len(there) != len(ids) {
 		return fmt.Errorf("%w: a chosen name is not on the list", ErrNotFound)
 	}
 	if _, err := c.Command(ctx, "UPDATE "+arcadedb.DocumentLabelType+" SET made_by_aura = false WHERE id IN :ids", map[string]any{"ids": ids}); err != nil {
 		return fmt.Errorf("take labels: %w", err)
 	}
 	return nil
+}
+
+// labelsThere is which of ids are on a list.
+func labelsThere(ctx context.Context, c *arcadedb.Client, ids []string) (map[string]bool, error) {
+	there := map[string]bool{}
+	if len(ids) == 0 {
+		return there, nil
+	}
+	rows, err := c.Query(ctx, "SELECT id FROM "+arcadedb.DocumentLabelType+" WHERE id IN :ids", map[string]any{"ids": ids})
+	if err != nil {
+		return nil, fmt.Errorf("read labels: %w", err)
+	}
+	for _, row := range rows {
+		there[str(row["id"])] = true
+	}
+	return there, nil
+}
+
+// withoutDead is vs without the values whose label is on no list any more. A name on no list yet stays.
+func withoutDead(ctx context.Context, c *arcadedb.Client, vs []Value) ([]Value, error) {
+	refs := make([]ValueRef, 0, len(vs))
+	for _, v := range vs {
+		refs = append(refs, v.ref())
+	}
+	ids := labelIDs(refs)
+	there, err := labelsThere(ctx, c, ids)
+	return slices.DeleteFunc(slices.Clone(vs), func(v Value) bool {
+		return listOfField[v.Field] != "" && slices.Contains(ids, v.ValueKey) && !there[v.ValueKey]
+	}), err
 }
 
 // labelIDs is the labels refs name, each once, without the names that are on no list yet.

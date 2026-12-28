@@ -112,7 +112,7 @@ export const documentsEn = {
         fuzzy: 'Approximate',
       },
       words: {
-        none: 'no rule: set by hand only',
+        none: 'no rule',
         any: 'any of the words «{{pattern}}»',
         all: 'all the words «{{pattern}}»',
         exact: 'the exact phrase «{{pattern}}»',
@@ -127,7 +127,8 @@ export const documentsEn = {
       saved: 'Saved',
       failed: 'Not saved: {{message}}',
       deleteTitle: 'Delete «{{name}}»?',
-      deleteLabelBody: 'The documents holding it lose it, those in the trash too.',
+      deleteLabelBody:
+        'It also disappears from the documents that have it, including those in the trash.',
       deleteFieldBody: 'The documents holding a value of it keep the value, under no field.',
       deleteConfirm: 'Delete',
       dataType: 'Type of value',
@@ -200,6 +201,8 @@ export const documentsEn = {
       stay: 'Stay',
       discard: 'Close without saving',
       failed: 'The change did not go through: {{message}}',
+      savedNotConfirmed: 'The change is saved, the confirmation is not: {{message}}',
+      changedMeanwhile: 'A value changed while you were looking: check again, then confirm.',
       loading: 'Opening the document...',
       loadFailed: 'Could not open the document.',
       action: {
@@ -213,10 +216,8 @@ export const documentsEn = {
       actor: {
         operator: 'by you',
         rule: 'by a rule',
-        extractor: 'by the extractor',
         copied: 'by a copy',
-        classifier: 'by the classifier',
-        llm: 'by the LLM',
+        aura: 'by Aura',
       },
     },
   },
@@ -334,7 +335,7 @@ export const documentsIt = {
         fuzzy: 'Approssimata',
       },
       words: {
-        none: 'nessuna regola: solo a mano',
+        none: 'nessuna regola',
         any: 'una qualsiasi delle parole «{{pattern}}»',
         all: 'tutte le parole «{{pattern}}»',
         exact: 'la frase esatta «{{pattern}}»',
@@ -349,7 +350,7 @@ export const documentsIt = {
       saved: 'Salvato',
       failed: 'Non salvato: {{message}}',
       deleteTitle: 'Eliminare «{{name}}»?',
-      deleteLabelBody: 'I documenti che la portano la perdono, anche quelli nel cestino.',
+      deleteLabelBody: "Sparisce anche dai documenti che ce l'hanno, compresi quelli nel cestino.",
       deleteFieldBody: 'I documenti che ne hanno un valore lo tengono, senza un campo.',
       deleteConfirm: 'Elimina',
       dataType: 'Tipo di valore',
@@ -422,6 +423,8 @@ export const documentsIt = {
       stay: 'Resta',
       discard: 'Esci senza salvare',
       failed: 'La modifica non è andata a buon fine: {{message}}',
+      savedNotConfirmed: 'La modifica è salvata, la conferma no: {{message}}',
+      changedMeanwhile: 'Un valore è cambiato mentre guardavi: ricontrolla, poi conferma.',
       loading: 'Apertura del documento...',
       loadFailed: 'Impossibile aprire il documento.',
       action: {
@@ -435,10 +438,8 @@ export const documentsIt = {
       actor: {
         operator: 'da te',
         rule: 'da regola',
-        extractor: "dall'estrattore",
         copied: 'da una copia',
-        classifier: 'dal classificatore',
-        llm: "dall'LLM",
+        aura: 'da Aura',
       },
     },
   },

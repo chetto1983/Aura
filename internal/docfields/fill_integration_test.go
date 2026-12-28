@@ -172,7 +172,7 @@ func TestFillLeavesWhatThePersonTouched(t *testing.T) {
 	}
 
 	confirmed := duePaper(t, s, ctx, id, c, "chat/confirmed.pdf")
-	if err := s.ReviewDocuments(ctx, id, []string{docID("chat/confirmed.pdf")}); err != nil {
+	if err := reviewAll(s, ctx, id, docID("chat/confirmed.pdf")); err != nil {
 		t.Fatal(err)
 	}
 	fill(t, s, ctx, id, confirmed, []Value{foundType("Contratto")}, []Value{foundDate("2026-05-01")})
@@ -235,7 +235,7 @@ func TestFillIsDueOnceAfterTheRules(t *testing.T) {
 	if due := dueKeys(t, s, ctx, id, both); !slices.Equal(due, []string{"chat/new.pdf", "chat/old.pdf"}) {
 		t.Fatalf("a paper indexed again = %v", due)
 	}
-	if err := s.ReviewDocuments(ctx, id, []string{docID("chat/new.pdf")}); err != nil {
+	if err := reviewAll(s, ctx, id, docID("chat/new.pdf")); err != nil {
 		t.Fatal(err)
 	}
 	if due := dueKeys(t, s, ctx, id, both); !slices.Equal(due, []string{"chat/old.pdf"}) {
@@ -479,7 +479,7 @@ func TestAGuessGoesWhenItsFieldIsSettled(t *testing.T) {
 	if got := typeNames(t, s, ctx, id); !slices.Equal(got, []string{"Lettera"}) || f.value(FieldType).SetBy != SetByOperator || len(f.Guesses) != 2 {
 		t.Fatalf("a guess taken: types %v, %+v", got, f)
 	}
-	if err := s.ReviewDocuments(ctx, id, []string{docID("chat/a.pdf")}); err != nil {
+	if err := reviewAll(s, ctx, id, docID("chat/a.pdf")); err != nil {
 		t.Fatal(err)
 	}
 	if f, _ := recordOf(t, c, "chat/a.pdf"); len(f.Guesses) != 0 {
@@ -548,8 +548,8 @@ func TestFillDueReadsTheBeginningOfAPaper(t *testing.T) {
 	if runes := len([]rune(text)); runes <= 4000 || len(text) > 40_000 || !strings.HasPrefix(text, "0000 Fattura\n0001 è") || !strings.Contains(text, "0007 è") {
 		t.Fatalf("%d characters, %d bytes, starting %q", runes, len(text), text[:20])
 	}
-	if !slices.Equal(docs[0].Held, []string{FieldType}) {
-		t.Fatalf("held = %v, want the type the rule %s gave", docs[0].Held, fattura.ID)
+	if held := docs[0].Record.Values; len(held) != 1 || held[0].ValueKey != fattura.ID {
+		t.Fatalf("held = %+v, want the type the rule %s gave", held, fattura.ID)
 	}
 }
 

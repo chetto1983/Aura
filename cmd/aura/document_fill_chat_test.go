@@ -26,7 +26,7 @@ import (
 // reply is that answer.
 type fakeChat struct {
 	requests []llm.Request
-	bounded  bool
+	bounded  time.Duration
 	reply    func(prompt string) ([]llm.Chunk, error)
 }
 
@@ -36,7 +36,8 @@ func said(text, finish string) []llm.Chunk {
 
 func (c *fakeChat) Stream(ctx context.Context, req llm.Request) (<-chan llm.Chunk, error) {
 	c.requests = append(c.requests, req)
-	_, c.bounded = ctx.Deadline()
+	deadline, _ := ctx.Deadline()
+	c.bounded = time.Until(deadline)
 	chunks := said(`{"type": "Lettera"}`, "stop")
 	if c.reply != nil {
 		replied, err := c.reply(req.Messages[1].Content)
@@ -109,8 +110,13 @@ func TestWhatIsStillEmptyIsAskedToTheChatModel(t *testing.T) {
 	if n, err := b.pass.ProcessOnce(t.Context()); n != 1 || err != nil || !guessed(newest) || len(chat.requests) != 0 {
 		t.Fatalf("first reading: %d, %v, %+v; want what the decision model said, on the page", n, err, newest)
 	}
-	if n, err := b.pass.ProcessOnce(t.Context()); n != 1 || err != nil || !aLetter(newest) {
-		t.Fatalf("second reading: %d, %v, %+v; want the same paper completed", n, err, newest)
+	for range 3 {
+		if n, err := b.pass.ProcessOnce(t.Context()); n != 1 || err != nil {
+			t.Fatalf("%d, %v", n, err)
+		}
+	}
+	if !aLetter(newest) || b.store.count(guessed) != 2 {
+		t.Fatalf("after the other two: %+v; want the first paper completed", newest)
 	}
 	b.run(t)
 	b.clock = b.clock.Add(24 * time.Hour)
@@ -120,8 +126,8 @@ func TestWhatIsStillEmptyIsAskedToTheChatModel(t *testing.T) {
 	}
 	req := chat.requests[0]
 	if req.Model != "vendor/chat" || len(req.Messages) != 2 || len(req.Tools) != 0 || req.ToolChoice != "none" || req.SessionID != "" ||
-		req.MaxTokens != 400 || req.Reasoning.Effort != llm.ReasoningEffortNone || !chat.bounded {
-		t.Fatalf("request = %+v, bounded %v", req, chat.bounded)
+		req.MaxTokens != 2448 || req.Reasoning.Effort != llm.ReasoningEffortNone || chat.bounded <= 0 {
+		t.Fatalf("request = %+v, for %s", req, chat.bounded)
 	}
 	if prompt := req.Messages[1].Content; !strings.Contains(prompt, "at the end: type.\n") || !strings.Contains(prompt, newest.text) {
 		t.Fatalf("prompt = %s", prompt)
@@ -361,16 +367,17 @@ func TestAnotherChatModelEndsThePause(t *testing.T) {
 	}
 }
 
-// A model that cannot be kept from thinking has room for it: its answer would come back cut.
-func TestAModelThatAlwaysThinksHasRoomForIt(t *testing.T) {
-	chat := &fakeChat{}
-	writer := chatWriter{llm.RuntimeSnapshot{Client: chat, Config: llm.Config{ReasoningMandatory: true,
-		SupportedReasoningEfforts: []llm.ReasoningEffort{llm.ReasoningEffortHigh, llm.ReasoningEffortMedium}}}}
-	if _, err := writer.Write(t.Context(), "s", "p"); err != nil {
-		t.Fatal(err)
-	}
-	if req := chat.requests[0]; req.Reasoning.Effort != llm.ReasoningEffortMedium || req.MaxTokens != 2448 {
-		t.Fatalf("effort %q, %d tokens", req.Reasoning.Effort, req.MaxTokens)
+// Everybody's papers wait for the call: it lasts what the route allows, and two minutes at most.
+func TestAChatCallIsShort(t *testing.T) {
+	for seconds, want := range map[int]time.Duration{30: 30 * time.Second, 600: 2 * time.Minute, 0: 2 * time.Minute} {
+		chat := &fakeChat{}
+		writer := chatWriter{llm.RuntimeSnapshot{Client: chat, Config: llm.Config{BaseURL: "https://openrouter.ai/api/v1", TotalTimeoutSec: seconds}}}
+		if _, err := writer.Write(t.Context(), "s", "p"); err != nil {
+			t.Fatal(err)
+		}
+		if chat.bounded > want || chat.bounded < want-10*time.Second {
+			t.Fatalf("%d s allowed: %s, want %s", seconds, chat.bounded, want)
+		}
 	}
 }
 
@@ -408,7 +415,8 @@ func TestAServiceThatLosesEveryPaperIsTriedOnceAnHour(t *testing.T) {
 func TestAPaperThatAskedNothingIsNoAnswer(t *testing.T) {
 	logged := captureLog(t)
 	b := newFillBench(t, papers(3))
-	b.store.papers[2].held = []string{docfields.FieldType, docfields.FieldDocumentDate}
+	b.store.papers[2].holds(docfields.FieldType, "lbl-1")
+	b.store.papers[2].holds(docfields.FieldDocumentDate, "2026-04-14")
 	b.model.poison, b.model.poisonCode = "riservata", http.StatusBadGateway
 	b.run(t)
 	b.clock = b.clock.Add(time.Minute)

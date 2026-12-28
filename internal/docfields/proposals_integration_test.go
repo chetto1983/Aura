@@ -49,7 +49,7 @@ func TestReviewAdoptsAProposedNameAsALabel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.ReviewDocuments(ctx, id, []string{docID("chat/f1.xlsx"), docID("chat/f2.xlsx")}); err != nil {
+	if err := reviewAll(s, ctx, id, docID("chat/f1.xlsx"), docID("chat/f2.xlsx")); err != nil {
 		t.Fatal(err)
 	}
 	verdi := counterpartyNamed(t, s, id, "Verdi SpA")

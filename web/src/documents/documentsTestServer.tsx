@@ -368,6 +368,7 @@ export function stubServer(
         if (url.pathname.startsWith('/api/documents/custom-fields') && method !== 'DELETE') {
           return json({ id: 'cf-new', ...(body as object) });
         }
+        if (url.pathname.endsWith('/review')) return json({ ok: true, confirmed: true });
         return json({ ok: true });
       }
       if (url.pathname === '/api/documents/labels') {

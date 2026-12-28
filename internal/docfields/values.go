@@ -106,12 +106,15 @@ func singleValued(field string) bool { return field != FieldTag }
 func (v Value) ref() ValueRef { return ValueRef{Field: v.Field, ValueKey: v.ValueKey} }
 
 // named reports whether v carries the name of its label.
-func (v Value) named() bool {
-	_, labelled := listOfField[v.Field]
-	return labelled && v.Display != nil
-}
+func (v Value) named() bool { return listOfField[v.Field] != "" && v.Display != nil }
 
 func (v Value) reviewed() bool { return v.SetBy == SetByOperator || v.Accepted }
+
+// ByAura reports whether Aura read v on the paper and nobody confirmed it: a later reading may change
+// it. What the person, a rule of theirs or a copy gave is not.
+func (v Value) ByAura() bool {
+	return !v.reviewed() && (v.SetBy == SetByExtractor || v.SetBy == SetByClassifier || v.SetBy == SetByLLM)
+}
 
 // value returns the value a single-valued field holds, or the zero Value.
 func (f *Fields) value(field string) Value {
@@ -140,7 +143,31 @@ func (f *Fields) apply(d Diff, actor string, now time.Time) []Event {
 	for _, ref := range d.Remove {
 		events = append(events, f.remove(ref, actor, now)...)
 	}
+	if actor == SetByOperator {
+		for _, ref := range d.Remove {
+			if singleValued(ref.Field) && !d.sets(ref.Field) {
+				events = append(events, f.clear(ref, now)...)
+			}
+		}
+	}
 	return events
+}
+
+// clear empties a field the person cleared of the value that took the place of seen, the one they saw:
+// neither comes back.
+func (f *Fields) clear(seen ValueRef, now time.Time) []Event {
+	held := f.value(seen.Field)
+	if held.Field == "" {
+		return nil
+	}
+	if !f.rejected(seen) {
+		f.Rejections = append(f.Rejections, seen)
+	}
+	return f.remove(held.ref(), SetByOperator, now)
+}
+
+func (d Diff) sets(field string) bool {
+	return slices.ContainsFunc(d.Set, func(v Value) bool { return v.Field == field })
 }
 
 func (f *Fields) set(v Value, actor string, now time.Time) []Event {
@@ -223,6 +250,19 @@ func (f *Fields) suggest(vs []Value, now time.Time) []Event {
 		v.SetAt = now
 		f.Values = append(f.Values, v)
 		events = append(events, f.event(v.ref(), ActionSet, v.SetBy, nil, &f.Values[len(f.Values)-1], now))
+	}
+	return events
+}
+
+// accept takes the values among refs as the person's word.
+func (f *Fields) accept(refs []ValueRef, now time.Time) []Event {
+	var events []Event
+	for i := range f.Values {
+		if v := &f.Values[i]; !v.reviewed() && slices.Contains(refs, v.ref()) {
+			held := *v
+			v.Accepted = true
+			events = append(events, f.event(v.ref(), ActionAccepted, SetByOperator, &held, v, now))
+		}
 	}
 	return events
 }

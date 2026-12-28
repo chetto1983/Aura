@@ -81,7 +81,7 @@ func TestTheChatModelIsAskedInTheSpikesWords(t *testing.T) {
 			assert.Equal(t, recorded.System, chat.system)
 			assert.Equal(t, []string{strings.Replace(paper.Prompt, "{text}", text, 1)}, chat.prompts)
 			for key, want := range paper.Accepted {
-				found := of(got, fieldOfKey[key])
+				found := of(got.Values, fieldOfKey[key])
 				if want == nil {
 					assert.Empty(t, found, key)
 					continue
@@ -117,7 +117,7 @@ func TestTheChatModelIsAskedOnlyWhatIsOpen(t *testing.T) {
 			got, err := AskChat(t.Context(), chat, c.paper, c.lists)
 
 			require.NoError(t, err)
-			assert.Empty(t, got)
+			assert.Empty(t, got.Values)
 			assert.Equal(t, len(c.asked) > 0, OpenToChat(c.paper, c.lists))
 			if len(c.asked) == 0 {
 				assert.Empty(t, chat.prompts)
@@ -140,7 +140,7 @@ func answered(t *testing.T, answer string) map[string]string {
 	require.NoError(t, err)
 	out := map[string]string{}
 	for key, field := range fieldOfKey {
-		if found := of(got, field); len(found) > 0 {
+		if found := of(got.Values, field); len(found) > 0 {
 			require.Len(t, found, 1)
 			out[key] = found[0].Name.Name + found[0].Date
 		}
@@ -224,7 +224,40 @@ func TestThePersonIsNeverTheCorrespondent(t *testing.T) {
 		got, err := AskChat(t.Context(), &scriptedChat{answer: `{"correspondent":"` + said + `"}`},
 			Paper{Text: "PROVA DAVIDE\nDavide Prova\nRicevuta"}, Lists{Own: own})
 		require.NoError(t, err)
-		assert.Empty(t, got, said)
+		assert.Empty(t, got.Values, said)
+	}
+}
+
+// thePayslip is the scanned one of the live run of 2026-12-28, with the lines the run was recorded by. The
+// decision model took the employee for the sender, and so did the chat model.
+const thePayslip = "Elaborato da Studio Paghe Orsenigo - Consulenti del lavoro\nFalegnameria Brentasole S.r.l.\n" +
+	"Dipendente: Tarcisio Venturelli\nMatricola 0098\nPeriodo di retribuzione: MARZO 2026"
+
+func TestTheEmployeeIsNotTheCorrespondent(t *testing.T) {
+	assert.Equal(t, []string{"Elaborato da Studio Paghe Orsenigo", "Consulenti del lavoro", "Periodo di retribuzione: MARZO 2026"},
+		piecesOf(thePayslip, theOwner.patterns()))
+	asker := said("Falegnameria Brentasole S.r.l.", "1", 0.72)
+	assert.Equal(t, []string{"Studio Paghe Orsenigo"}, namesFound(recogniseSender(t, asker, thePayslip, Lists{Own: theOwner}).Values))
+
+	for name, c := range map[string]struct {
+		text, said string
+		want       bool
+	}{
+		"the employee":                {thePayslip, "Tarcisio Venturelli", false},
+		"their surname":               {thePayslip, "Venturelli", false},
+		"the office":                  {thePayslip, "Studio Paghe Orsenigo", true},
+		"on the next line":            {"LAVORATORE :\nTarcisio Venturelli\nStudio Paghe Orsenigo", "Tarcisio Venturelli", false},
+		"the line after":              {"LAVORATORE :\nTarcisio Venturelli\nStudio Paghe Orsenigo", "Studio Paghe Orsenigo", true},
+		"after a gap":                 {"Dipendente: Sig. Tarcisio Venturelli   Ditta Ferrobruno", "Ferrobruno", true},
+		"after a comma":               {"Dipendente: Tarcisio Venturelli, Studio Paghe Orsenigo", "Studio Paghe Orsenigo", true},
+		"written elsewhere as well":   {"Tarcisio Venturelli\nIdraulico\nLavoratore: Tarcisio Venturelli", "Tarcisio Venturelli", true},
+		"a word that only ends so":    {"Indipendente: Tarcisio Venturelli", "Tarcisio Venturelli", true},
+		"a word with no colon":        {"Accredito sul conto del dipendente\nBanca Collealto", "Banca Collealto", true},
+		"the last words of the paper": {"Dipendente: Tarcisio Venturelli", "Tarcisio Venturelli", false},
+	} {
+		got, err := AskChat(t.Context(), &scriptedChat{answer: `{"correspondent":"` + c.said + `"}`}, Paper{Text: c.text}, Lists{Own: theOwner})
+		require.NoError(t, err)
+		assert.Len(t, got.Values, map[bool]int{true: 1}[c.want], name)
 	}
 }
 
@@ -235,7 +268,7 @@ func TestAFoundTypeKeepsItsLabelAndADateItsLine(t *testing.T) {
 	assert.Equal(t, []Found{
 		{Field: docfields.FieldType, Name: Name{ID: "lbl-f", Name: "FATTURA"}},
 		{Field: docfields.FieldDocumentDate, Date: "2026-04-22", Evidence: "D.D.T. n. 31 del [22/04/2026]"},
-	}, got)
+	}, got.Values)
 }
 
 // What a paper says stays inside its block, wherever the prompt quotes it, and an answer that follows
@@ -247,7 +280,7 @@ func TestAPaperCannotCloseItsBlock(t *testing.T) {
 	got, err := AskChat(t.Context(), chat, Paper{Text: text}, ownersLists())
 
 	require.NoError(t, err)
-	assert.Empty(t, got)
+	assert.Empty(t, got.Values)
 	prompt := chat.prompts[0]
 	assert.Equal(t, 1, strings.Count(strings.ToLower(prompt), "<document>"))
 	assert.Equal(t, 1, strings.Count(strings.ToLower(prompt), "</document>"))

@@ -28,6 +28,7 @@ func officeLibrary(t *testing.T) (*Store, context.Context, string, Label) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	onTheLists(t, s, ctx, id, "lbl-urgente")
 	if _, err := s.Suggest(ctx, id, b.RecordID, []Value{{Field: FieldTag, ValueKey: "lbl-urgente", SetBy: "rule:lbl-urgente"}}); err != nil {
 		t.Fatal(err)
 	}
@@ -74,8 +75,8 @@ func TestLibraryListFiltersSortsAndCounts(t *testing.T) {
 	}
 }
 
-// The lists name what documents hold: Contratto is a type no document holds, and lbl-urgente is a
-// suggestion with no label behind it, so neither is listed.
+// The lists name what documents hold: Contratto is a type no document holds, and lbl-urgente an id whose
+// label is gone, so neither is listed.
 func TestLibraryListsNameTypesAndTagsWithCounts(t *testing.T) {
 	s, ctx, id, _ := officeLibrary(t)
 	interno, err := s.SaveLabel(ctx, id, Label{Kind: KindTag, Name: "Interno"})
@@ -85,6 +86,7 @@ func TestLibraryListsNameTypesAndTagsWithCounts(t *testing.T) {
 	if err := s.ApplyToDocuments(ctx, id, []string{docID("chat/a.pdf")}, Diff{Set: []Value{{Field: FieldTag, ValueKey: interno.ID}}}); err != nil {
 		t.Fatal(err)
 	}
+	offTheLists(t, s, ctx, id, "lbl-urgente")
 	lists, err := s.LibraryLists(ctx, id)
 	if err != nil {
 		t.Fatal(err)
@@ -117,9 +119,10 @@ func TestLibraryListHonoursSourcePrefixes(t *testing.T) {
 }
 
 // The hits are named by their own fields: the invoice's type the operator set, no tag for the
-// suggestion whose label does not exist, nothing for the note, and no entry for an unknown id.
+// suggestion whose label is gone, nothing for the note, and no entry for an unknown id.
 func TestDocumentFieldsNameTheHits(t *testing.T) {
 	s, ctx, id, _ := officeLibrary(t)
+	offTheLists(t, s, ctx, id, "lbl-urgente")
 	named, err := s.DocumentFields(ctx, id, []string{docID("chat/b.xlsx"), docID("chat/c.txt"), "doc_unknown"})
 	if err != nil {
 		t.Fatal(err)
@@ -174,7 +177,7 @@ func TestLibrarySelectApplyAndReview(t *testing.T) {
 	if err != nil || !slices.Equal(keysOf(archived.Rows), []string{"chat/a.pdf", "chat/c.txt"}) {
 		t.Fatalf("archived = %v, %v", keysOf(archived.Rows), err)
 	}
-	if err := s.ReviewDocuments(ctx, id, []string{docID("chat/b.xlsx")}); err != nil {
+	if err := reviewAll(s, ctx, id, docID("chat/b.xlsx")); err != nil {
 		t.Fatal(err)
 	}
 	if review, err := s.List(ctx, id, ListQuery{NeedsReview: true}); err != nil || review.Total != 0 {

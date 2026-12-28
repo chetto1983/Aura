@@ -18,7 +18,11 @@ import (
 //   - df_fill: "filled", or "before" for what an older Aura had indexed, which waits for the person's word;
 //   - df_filled_at: the indexed_at the paper was filled at, so one indexed again is filled again;
 //   - df_fill_no_model: it was filled while there was no decision model to ask, and is due when there is one;
-//   - df_fill_no_chat: it has fields the chat model was not asked for yet, and is due when there is one;
+//   - df_fill_no_chat: it has fields the chat model was not asked for yet, those in df_fill_chat_for or
+//     all, and is due when there is one;
+//   - df_fill_sha: the raw_sha256 it was filled at, so the same bytes indexed again are not read again;
+//   - df_fill_look: the count of changes it was read at (fill_again.go);
+//   - df_fill_again: it holds what an earlier reading found, for a model to find again;
 //   - df_gone_at: the indexed_at its object was moved or removed at. The ingest drops the row later.
 const (
 	fillFilled = "filled"
@@ -47,15 +51,19 @@ type Models struct{ Decision, Chat bool }
 // Filling is what one reading of a paper found, and what the paper still waits for.
 type Filling struct {
 	Values, Guesses []Value
-	// SameGuesses leaves the guesses there are, and Guesses is not read.
-	SameGuesses bool
+	// Stale are values of Aura's this reading does not stand by: they go, unless they are among Values.
+	Stale []ValueRef
+	// SameGuesses are the fields whose guesses stay as they are.
+	SameGuesses []string
 	Waits       Models
+	// Again says that the paper keeps what an earlier reading found, for a model to find again.
+	Again bool
 }
 
-// fillDueWhere admits the papers the rules pass has read at their present indexed_at and nobody has
-// filled at it, nor confirmed; and those that wait for one of the models there are.
-func fillDueWhere(there Models) string {
-	open := "df_filled_at <> indexed_at"
+// fillDueWhere admits the papers the rules pass has read at their present indexed_at that nobody has
+// confirmed, and that nobody has read as they are now or that wait for one of the models there are.
+func fillDueWhere(there Models, l looks) string {
+	open := fillUnread + " OR " + fillBehind(l)
 	if there.Decision {
 		open += " OR df_fill_no_model = true"
 	}
@@ -64,10 +72,12 @@ func fillDueWhere(there Models) string {
 	}
 	return "indexed_at IS NOT NULL AND df_passed_at = indexed_at AND df_reviewed_at IS NULL " +
 		"AND (df_gone_at IS NULL OR df_gone_at <> indexed_at) " +
-		"AND (df_fill IS NULL OR (df_fill <> '" + fillBefore + "' AND (" + open + ")))"
+		"AND (df_fill IS NULL OR df_fill <> '" + fillBefore + "') AND (" + open + ")"
 }
 
-// FillDue reads the papers to fill, newest first. there says which models there are to ask.
+// FillDue reads the papers to fill: those nobody has read first, then the ones for the decision model,
+// then the ones that only wait for the chat model, each the newest first. there says which models there
+// are to ask.
 func (s *Store) FillDue(ctx context.Context, identityID string, limit int, there Models) (docs []DocumentText, err error) {
 	defer func() { err = withoutDetail(err) }()
 	c, err := s.tenants.For(ctx, identityID)
@@ -81,20 +91,33 @@ func (s *Store) FillDue(ctx context.Context, identityID string, limit int, there
 	if err := s.markBefore(ctx, identityID); err != nil {
 		return nil, err
 	}
-	docs, err = readDocumentRows(ctx, c, fillDueWhere(there), map[string]any{}, "indexed_at DESC, source_key", limit)
+	changes, err := readLooks(ctx, c)
 	if err != nil {
 		return nil, err
 	}
-	for i := range docs {
-		if err := readToFill(ctx, c, &docs[i]); err != nil {
+	behind := fillBehind(changes)
+	rows, err := c.Query(ctx, fmt.Sprintf("SELECT %[1]s, %[2]s AS unread, %[3]s AS behind, "+
+		"if(%[2]s, 0, if((%[3]s OR df_fill_no_model = true), 1, 2)) AS turn, "+
+		"df_fill_look, df_fill_again, df_fill_no_model, df_fill_no_chat, df_fill_chat_for "+
+		"FROM %[4]s WHERE %[5]s ORDER BY turn, indexed_at DESC, source_key LIMIT %[6]d",
+		documentTextColumns, fillUnread, behind, arcadedb.IndexedDocumentType, fillDueWhere(there, changes), limit), nil)
+	if err != nil {
+		return nil, fmt.Errorf("read the papers to fill: %w", err)
+	}
+	for _, row := range rows {
+		doc := decodeDocumentText(row)
+		doc.standing(row, changes)
+		if err := s.readToFill(ctx, identityID, c, &doc); err != nil {
 			return nil, err
 		}
+		docs = append(docs, doc)
 	}
 	return docs, nil
 }
 
-// readToFill reads the beginning of a paper's text and the fields it holds.
-func readToFill(ctx context.Context, c *arcadedb.Client, doc *DocumentText) error {
+// readToFill reads the beginning of a paper's text, what it holds and, when that is to be found again,
+// what its header says: the rules pass, which read it once, does not come back for it.
+func (s *Store) readToFill(ctx context.Context, identityID string, c *arcadedb.Client, doc *DocumentText) error {
 	var text strings.Builder
 	err := readLongPassages(ctx, c, doc.SourceKey, fillPassages, func() bool { return text.Len() > fillTextBytes }, func(rows []map[string]any) {
 		for _, row := range rows {
@@ -108,11 +131,15 @@ func readToFill(ctx context.Context, c *arcadedb.Client, doc *DocumentText) erro
 		return err
 	}
 	doc.Text = text.String()
-	f, _, err := byKey(ctx, c, doc.SourceKey)
-	for _, v := range f.Values {
-		doc.Held = append(doc.Held, v.Field)
+	if doc.Record, _, err = byKey(ctx, c, doc.SourceKey); err != nil || !doc.Again || len(doc.HeaderPairs) == 0 {
+		return err
 	}
-	return err
+	lists, err := s.passLists(ctx, identityID)
+	if err != nil {
+		return err
+	}
+	doc.Header = lists.byHeader(*doc)
+	return nil
 }
 
 // FillTypes is what a paper's type is chosen from: the person's types, and the names they took off
@@ -130,10 +157,10 @@ func (s *Store) FillTypes(ctx context.Context, identityID string) (types []Label
 	return types, stampsOf(stamps, stampTypeLeft), err
 }
 
-// Fill writes what was found on a paper, as FillDue read it: each value into a field that is empty,
-// unless the person refused it, and the guesses beside the fields still open. A value that names a
-// label carries the label's name as its Display, for when the label has gone since the lists were read.
-// A paper confirmed, moved, removed or indexed again since is left as it is.
+// Fill writes what was found on a paper, as FillDue read it: each value into a field that is empty or
+// holds a stale one, unless the person refused it, and the guesses beside the fields still open. A value
+// that names a label carries the label's name as its Display, for when the label has gone since the lists
+// were read. A paper confirmed, moved, removed or indexed again since is left as it is.
 func (s *Store) Fill(ctx context.Context, identityID string, doc DocumentText, found Filling) (err error) {
 	defer func() { err = withoutDetail(err) }()
 	for _, vs := range [][]Value{found.Values, found.Guesses} {
@@ -146,8 +173,12 @@ func (s *Store) Fill(ctx context.Context, identityID string, doc DocumentText, f
 		return err
 	}
 	defer lockIdentity(identityID)()
+	changes, err := readLooks(ctx, c)
+	if err != nil {
+		return err
+	}
 	rows, err := c.Query(ctx, "SELECT source_key FROM "+arcadedb.IndexedDocumentType+
-		" WHERE source_key = :k AND indexed_at = :at AND "+fillDueWhere(Models{Decision: true, Chat: true}), map[string]any{"k": doc.SourceKey, "at": doc.IndexedAt})
+		" WHERE source_key = :k AND indexed_at = :at AND "+fillDueWhere(Models{Decision: true, Chat: true}, changes), map[string]any{"k": doc.SourceKey, "at": doc.IndexedAt})
 	if err != nil {
 		return fmt.Errorf("read the paper to fill: %w", err)
 	}
@@ -169,14 +200,18 @@ func (s *Store) Fill(ctx context.Context, identityID string, doc DocumentText, f
 		if err != nil {
 			return err
 		}
-		events, open := lists.settle(sc, f, found.Values, found.Guesses, now)
-		if !found.SameGuesses {
-			f.Guesses = open
-		}
+		before := []Fields{{RecordID: f.RecordID, Values: slices.Clone(f.Values)}}
+		events, open := lists.settle(sc, f, found, now)
+		f.Guesses = append(slices.DeleteFunc(f.Guesses, func(g Value) bool { return !slices.Contains(found.SameGuesses, g.Field) }), open...)
 		sc.writeFields(f, now)
 		sc.writeEvents(events)
+		if err := settleLabels(ctx, c, sc, before, records, now); err != nil {
+			return err
+		}
 	}
-	sc.add("UPDATE " + arcadedb.IndexedDocumentType + " SET df_fill = '" + fillFilled + "', df_filled_at = indexed_at" +
+	sc.add("UPDATE " + arcadedb.IndexedDocumentType + " SET df_fill = '" + fillFilled + "', df_filled_at = indexed_at, df_fill_sha = raw_sha256" +
+		", df_fill_look = " + sc.bind(doc.look) + ", df_fill_again = " + sc.bind(found.Again) +
+		", df_fill_chat_for = " + sc.bind(orEmpty(doc.ChatFor)) +
 		", df_fill_no_model = " + sc.bind(found.Waits.Decision) + ", df_fill_no_chat = " + sc.bind(found.Waits.Chat) +
 		" WHERE source_key = " + sc.bind(doc.SourceKey) + " AND indexed_at = " + sc.bind(doc.IndexedAt))
 	if _, err := c.Script(ctx, sc.text(), sc.params); err != nil {
@@ -215,14 +250,24 @@ func readPersonLists(ctx context.Context, c *arcadedb.Client) (personLists, erro
 	return l, err
 }
 
-// settle suggests the values to f, each pointed at the person's labels as they are now, and returns
-// their history and the guesses left open. A type taken off the list and a name refused on f are left
-// out. A value whose name is on no list becomes a label, in sc, if f takes it: one after the other, so
-// that of two senders only the first does. A guess stays a name until the person takes it.
-func (l personLists) settle(sc *script, f *Fields, values, guesses []Value, now time.Time) (events []Event, open []Value) {
-	for _, v := range values {
+// settle gives f what was found, each value pointed at the person's labels as they are now, and returns
+// the history and the guesses left open. A type taken off the list and a name refused on f are left out. A
+// value whose name is on no list becomes a label, in sc, if f takes it: one after the other, so that of two
+// senders only the first does. A guess stays a name until the person takes it. A stale value makes room
+// for another of its field, and goes when it is not found again.
+func (l personLists) settle(sc *script, f *Fields, found Filling, now time.Time) (events []Event, open []Value) {
+	var again []ValueRef
+	for _, v := range found.Values {
 		v, ok := l.resolve(f, v)
-		if !ok || !f.takes(v) {
+		if !ok {
+			continue
+		}
+		if f.index(v.ref()) >= 0 {
+			again = append(again, v.ref())
+			continue
+		}
+		room, before := f.roomFor(v, found.Stale)
+		if !room.takes(v) {
 			continue
 		}
 		if name, proposed := strings.CutPrefix(v.ValueKey, proposedPrefix); proposed {
@@ -237,15 +282,36 @@ func (l personLists) settle(sc *script, f *Fields, values, guesses []Value, now 
 			l.index.add(kind, name, id)
 			v.ValueKey, v.Display = id, nil
 		}
-		events = append(events, f.suggest([]Value{v}, now)...)
+		f.Values = room.Values
+		for _, event := range f.suggest([]Value{v}, now) {
+			event.Before = before
+			events = append(events, event)
+		}
 	}
-	for _, g := range guesses {
+	for _, ref := range found.Stale {
+		if i := f.index(ref); i >= 0 && f.Values[i].ByAura() && !slices.Contains(again, ref) {
+			gone := f.Values[i]
+			f.Values = slices.Delete(f.Values, i, i+1)
+			events = append(events, f.event(ref, ActionRemoved, gone.SetBy, &gone, nil, now))
+		}
+	}
+	for _, g := range found.Guesses {
 		if g, ok := l.resolve(f, g); ok {
 			g.SetAt = now
 			open = append(open, g)
 		}
 	}
 	return events, open
+}
+
+// roomFor is f as v finds it: without the stale value of its field, returned apart.
+func (f *Fields) roomFor(v Value, stale []ValueRef) (room Fields, before *Value) {
+	room = *f
+	if held := f.value(v.Field); singleValued(v.Field) && held.ByAura() && slices.Contains(stale, held.ref()) {
+		room.Values = slices.DeleteFunc(slices.Clone(f.Values), func(h Value) bool { return h.ref() == held.ref() })
+		return room, &held
+	}
+	return room, nil
 }
 
 // resolve names v by its label. A label may be gone since the lists v was found with were read, and v is
@@ -275,5 +341,6 @@ func (l personLists) resolve(f *Fields, v Value) (Value, bool) {
 		return v, true
 	}
 	v.ValueKey, v.Display = proposedPrefix+name, name
-	return v, kind != KindType || !slices.Contains(l.left, NameKey(name))
+	// Aura makes no tag: one that went while the paper was read is no more.
+	return v, kind == KindCounterparty || kind == KindType && !slices.Contains(l.left, NameKey(name))
 }

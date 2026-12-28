@@ -105,7 +105,7 @@ func TestDeletingALabelTakesItOffItsDocuments(t *testing.T) {
 	if err := s.Move(ctx, id, "chat/2.pdf", trashed); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.ReviewDocuments(ctx, id, []string{docID("chat/3.pdf")}); err != nil {
+	if err := reviewAll(s, ctx, id, docID("chat/3.pdf")); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.DeleteLabel(ctx, id, label.ID); err != nil {

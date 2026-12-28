@@ -15,16 +15,14 @@ import (
 	"github.com/chetto1983/aura/internal/runner"
 )
 
-// decisionTimeout bounds one request: a paper with every question took 40 s on four threads of a
-// laptop (spikes/documents-fill/FINDINGS.md, "Time and calls").
-const decisionTimeout = 2 * time.Minute
+// modelTimeout bounds one request to either model: a paper with every question took 40 s on four threads
+// of a laptop (spikes/documents-fill/FINDINGS.md, "Time and calls"). One worker reads everybody's papers,
+// so a slow chat model holds the others back no longer than that.
+const modelTimeout = 2 * time.Minute
 
-// The answer is an object of three short values. A model that cannot be kept from thinking thinks
-// inside the same bound: the spike's longest answer took 865 tokens with its thoughts.
-const (
-	chatAnswerTokens  = 400
-	chatThoughtTokens = 2048
-)
+// chatTokens bounds an answer of three short values, and the thoughts of a model that cannot be kept from
+// thinking or does not say that it does: the spike's longest answer took 865 with them.
+const chatTokens = 2448
 
 // fillPauses are the waits after each failure in a row; the last one repeats.
 var fillPauses = []time.Duration{time.Minute, 5 * time.Minute, 25 * time.Minute, time.Hour}
@@ -184,7 +182,7 @@ type routedAsker struct {
 
 func (a *routedAsker) Ask(ctx context.Context, state string, qs []decide.Question) ([]decide.Answer, error) {
 	a.asked = true
-	ctx, cancel := context.WithTimeout(ctx, decisionTimeout)
+	ctx, cancel := context.WithTimeout(ctx, modelTimeout)
 	defer cancel()
 	return a.client.Ask(ctx, a.route, state, qs)
 }
@@ -227,20 +225,16 @@ type chatWriter struct{ route llm.RuntimeSnapshot }
 
 func (w chatWriter) Write(ctx context.Context, system, prompt string) (string, error) {
 	cfg := w.route.Config
-	ctx, cancel := context.WithTimeout(ctx, cfg.CallTimeout())
+	ctx, cancel := context.WithTimeout(ctx, min(cfg.CallTimeout(), modelTimeout))
 	defer cancel()
-	effort, tokens := cfg.ClampReasoningEffort(llm.ReasoningEffortNone), chatAnswerTokens
-	if effort != llm.ReasoningEffortNone {
-		tokens += chatThoughtTokens
-	}
 	text, _, err := llm.Collect(ctx, w.route.Client, llm.Request{
 		Model: cfg.Model,
 		Messages: []llm.Message{
 			{Role: llm.RoleSystem, Content: system},
 			{Role: llm.RoleUser, Content: prompt},
 		},
-		MaxTokens:  tokens,
-		Reasoning:  llm.ReasoningConfig{Effort: effort},
+		MaxTokens:  chatTokens,
+		Reasoning:  llm.ReasoningConfig{Effort: cfg.ClampReasoningEffort(llm.ReasoningEffortNone)},
 		ToolChoice: "none",
 	})
 	return text, err

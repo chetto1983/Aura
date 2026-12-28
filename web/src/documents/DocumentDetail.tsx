@@ -5,7 +5,7 @@ import { ArrowLeft, ArrowRight, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { PageHeading } from '../shell/PageHeading';
 import { DetailFields } from './DetailFields';
-import { formDiff, formWithDiff } from './detailModel';
+import { formDiff, formWithDiff, shownOf } from './detailModel';
 import { detailNames } from './detailNames';
 import { DocumentHistory } from './DocumentHistory';
 import { refreshDocuments } from './documentQueries';
@@ -159,16 +159,28 @@ function DetailPage({
       });
     else action();
   };
+  /** confirm reviews the page as it stands once the change is saved, and answers what to tell the
+   * person when the document is not confirmed. */
+  const confirm = async (signal: AbortSignal) => {
+    try {
+      const seen = shownOf(formWithDiff(doc, change));
+      const confirmed = await reviewDocument(doc.id, seen, signal);
+      return confirmed ? '' : t('documents.detail.changedMeanwhile');
+    } catch (err) {
+      if (!dirty) throw err;
+      return t('documents.detail.savedNotConfirmed', { message: errorMessage(err) });
+    }
+  };
   const save = (next: boolean) => {
     const work = () => {
       run(async (signal) => {
         const active = () => !signal.aborted;
         if (dirty) await patchDocument(doc.id, change, signal);
         if (!active()) return;
-        if (next) await reviewDocument(doc.id, signal);
+        const unconfirmed = next ? await confirm(signal) : '';
         if (!active()) return;
         setDiff(EMPTY_DIFF);
-        if (next) {
+        if (next && unconfirmed === '') {
           allowNavigation.current = true;
           try {
             go(neighbors.data?.next);
@@ -176,7 +188,10 @@ function DetailPage({
             allowNavigation.current = false;
           }
           void refresh();
-        } else await refresh();
+        } else {
+          await refresh();
+          if (active()) setError(unconfirmed);
+        }
       });
     };
     // Ask before any metadata/review request: cancel must leave both drafts untouched.

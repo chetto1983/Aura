@@ -179,7 +179,7 @@ func TestANameThePersonTouchedStays(t *testing.T) {
 			return err
 		},
 		"confirmed": func(_ *testing.T, s *Store, ctx context.Context, id string, _ *arcadedb.Client) error {
-			return s.ReviewDocuments(ctx, id, first)
+			return reviewAll(s, ctx, id, first...)
 		},
 		"set by hand on another": func(t *testing.T, s *Store, ctx context.Context, id string, c *arcadedb.Client) error {
 			indexDocument(t, c, "chat/hand.pdf", paperAt, "una nota")

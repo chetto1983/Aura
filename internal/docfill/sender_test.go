@@ -197,7 +197,7 @@ func TestGibberishHasNoSender(t *testing.T) {
 	asker := said("Davide Prova", "1", 0.02)
 	got := recogniseSender(t, asker, "˙ɐ˙d˙s ǝʇuǝƃɹoS ᴉʇuɐᴉdɯI\nVɹnʇʇɐℲ ZZ", Lists{Own: theOwner})
 	require.Len(t, asker.asked, 1)
-	assert.Empty(t, got)
+	assert.Empty(t, append(got.Values, got.Guesses...))
 	got = recogniseSender(t, &scripted{}, "~~ ,, 11/22\n0000 -- 99", Lists{Own: theOwner})
 	assert.Empty(t, got, "no piece could be a name")
 }
@@ -258,10 +258,11 @@ func TestThePersonInAText(t *testing.T) {
 func TestWithoutOwnNamesNothingIsAsked(t *testing.T) {
 	text := "Ferrobruno Utensili S.r.l.\nFattura 7"
 	asker := &scripted{}
-	assert.Empty(t, recogniseSender(t, asker, text, Lists{}))
+	got := recogniseSender(t, asker, text, Lists{})
+	assert.Empty(t, append(got.Values, got.Guesses...))
 	assert.Empty(t, asker.asked)
 	// A known name needs no own name.
-	got := recogniseSender(t, asker, text, Lists{Correspondents: []Name{{ID: "f", Name: "Ferrobruno Utensili"}}})
+	got = recogniseSender(t, asker, text, Lists{Correspondents: []Name{{ID: "f", Name: "Ferrobruno Utensili"}}})
 	require.Len(t, got.Values, 1)
 	assert.Empty(t, asker.asked)
 }
@@ -368,7 +369,7 @@ func TestWithNoModelOnlyAKnownNameIsSaid(t *testing.T) {
 	lists := Lists{Own: theOwner}
 	got, err := Recognise(t.Context(), nil, Measured, Paper{Text: twoOwnNames, Held: senderAlone}, lists)
 	require.NoError(t, err)
-	assert.Empty(t, got)
+	assert.Empty(t, append(got.Values, got.Guesses...))
 	lists.Correspondents = []Name{{ID: "f", Name: "FERROBRUNO UTENSILI"}}
 	got, err = Recognise(t.Context(), nil, Measured, Paper{Text: twoOwnNames, Held: senderAlone}, lists)
 	require.NoError(t, err)

@@ -2,186 +2,19 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
 	"github.com/chetto1983/aura/internal/decide"
 	"github.com/chetto1983/aura/internal/docfields"
-	"github.com/chetto1983/aura/internal/docfill"
 	"github.com/chetto1983/aura/internal/identity"
 	"github.com/chetto1983/aura/internal/onboarding"
 )
-
-// fakePaper is one paper of fakeFiller, with what the last fill wrote on it.
-type fakePaper struct {
-	key, text       string
-	filled, noModel bool
-	noChat          bool
-	values, guesses []docfields.Value
-	fills           int
-	held            []string
-}
-
-// fakeFiller keeps the state docfields.Store keeps on the rows: a paper is due until it is filled, and
-// one that waits for a model is due again when there is one.
-type fakeFiller struct {
-	papers   []*fakePaper
-	types    []docfields.Label
-	senders  []docfields.Label
-	left     []string
-	writeErr error
-}
-
-func (f *fakeFiller) FillDue(_ context.Context, _ string, limit int, there docfields.Models) ([]docfields.DocumentText, error) {
-	var out []docfields.DocumentText
-	for _, p := range slices.Backward(f.papers) {
-		if len(out) < limit && (!p.filled || there.Decision && p.noModel || there.Chat && p.noChat) {
-			held := slices.Clone(p.held)
-			for _, v := range p.values {
-				held = append(held, v.Field)
-			}
-			out = append(out, docfields.DocumentText{SourceKey: p.key, FileName: p.key, Text: p.text, Held: held,
-				Filled: p.filled, Waits: docfields.Models{Decision: !p.filled || p.noModel, Chat: !p.filled || p.noChat}})
-		}
-	}
-	return out, nil
-}
-
-func (f *fakeFiller) FillTypes(context.Context, string) ([]docfields.Label, []string, error) {
-	return f.types, f.left, nil
-}
-
-func (f *fakeFiller) Labels(_ context.Context, _ string, kind docfields.Kind) ([]docfields.Label, error) {
-	if kind != docfields.KindCounterparty {
-		return nil, fmt.Errorf("asked for the %s list", kind)
-	}
-	return f.senders, nil
-}
-
-func (f *fakeFiller) Fill(_ context.Context, _ string, doc docfields.DocumentText, found docfields.Filling) error {
-	if f.writeErr != nil {
-		return f.writeErr
-	}
-	i := slices.IndexFunc(f.papers, func(p *fakePaper) bool { return p.key == doc.SourceKey })
-	p := f.papers[i]
-	p.filled, p.noModel, p.noChat, p.values = true, found.Waits.Decision, found.Waits.Chat, append(p.values, found.Values...)
-	if !found.SameGuesses {
-		p.guesses = found.Guesses
-	}
-	p.guesses = slices.DeleteFunc(p.guesses, func(g docfields.Value) bool {
-		return slices.ContainsFunc(p.values, func(v docfields.Value) bool { return v.Field == g.Field })
-	})
-	p.fills++
-	return nil
-}
-
-func (f *fakeFiller) count(is func(*fakePaper) bool) int {
-	n := 0
-	for _, p := range f.papers {
-		if is(p) {
-			n++
-		}
-	}
-	return n
-}
-
-func papers(n int) *fakeFiller {
-	f := &fakeFiller{}
-	for i := range n {
-		f.papers = append(f.papers, &fakePaper{key: fmt.Sprintf("chat/segreto-%02d.pdf", i), text: "Fattura riservata\nData: 14/04/2026"})
-	}
-	return f
-}
-
-// fakeDecisions answers every type question "Fattura", and the sender's two with their first option,
-// until reply says otherwise, and counts.
-type fakeDecisions struct {
-	mu    sync.Mutex
-	n     int
-	reply func(w http.ResponseWriter) bool
-	// poison is a text whose paper is always answered with poisonCode, dose how often it was asked.
-	poison           string
-	poisonCode, dose int
-	samples          int
-	// unsure leaves every answer a guess.
-	unsure bool
-}
-
-func (d *fakeDecisions) counts() (requests, dose, samples int) {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	return d.n, d.dose, d.samples
-}
-
-func (d *fakeDecisions) requests() int {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	return d.n
-}
-
-func (d *fakeDecisions) answer(reply func(w http.ResponseWriter) bool) {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	d.reply = reply
-}
-
-func (d *fakeDecisions) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	d.n++
-	var body struct {
-		State     string `json:"state"`
-		Questions map[string]struct {
-			Criteria json.RawMessage `json:"criteria"`
-		} `json:"questions"`
-	}
-	_ = json.NewDecoder(r.Body).Decode(&body)
-	if body.State == docfill.Sample {
-		d.samples++
-	}
-	if d.reply != nil && d.reply(w) {
-		return
-	}
-	if d.poison != "" && strings.Contains(body.State, d.poison) {
-		d.dose++
-		status(d.poisonCode)(w)
-		return
-	}
-	answers := map[string]any{}
-	for id, q := range body.Questions {
-		probabilities := map[string]float64{}
-		var criteria map[string]*string
-		_ = json.Unmarshal(q.Criteria, &criteria)
-		choice := "Fattura"
-		if _, offered := criteria[choice]; !offered {
-			choice, _, _ = strings.Cut(strings.TrimPrefix(string(q.Criteria), `{"`), `"`)
-		}
-		for name := range criteria {
-			probabilities[name] = 0
-		}
-		if probabilities[choice] = 0.97; d.unsure {
-			probabilities[choice] = 0.3
-		}
-		answers[id] = map[string]any{"choice": choice, "probabilities": probabilities}
-	}
-	_ = json.NewEncoder(w).Encode(map[string]any{"answers": answers})
-}
-
-func status(code int) func(http.ResponseWriter) bool {
-	return func(w http.ResponseWriter) bool {
-		w.WriteHeader(code)
-		_, _ = w.Write([]byte(`{"error":{"message":"Fattura riservata"}}`))
-		return true
-	}
-}
 
 type fillBench struct {
 	pass  *documentFillPass
@@ -214,7 +47,7 @@ func newFillBench(t *testing.T, store *fakeFiller) *fillBench {
 // run runs the pass until it finds nothing to do, as the heat does.
 func (b *fillBench) run(t *testing.T) {
 	t.Helper()
-	for range 200 {
+	for range 250 {
 		n, err := b.pass.ProcessOnce(t.Context())
 		if err != nil {
 			t.Fatal(err)
@@ -418,10 +251,11 @@ func TestAPaperIsNotBlamedForTheAccount(t *testing.T) {
 
 func TestAPaperWithItsFieldsHeldAsksNothing(t *testing.T) {
 	store := papers(1)
-	store.papers[0].held = []string{docfields.FieldType, docfields.FieldDocumentDate}
+	store.papers[0].holds(docfields.FieldType, "lbl-1")
+	store.papers[0].holds(docfields.FieldDocumentDate, "2026-04-14")
 	b := newFillBench(t, store)
 	b.run(t)
-	if p := store.papers[0]; b.model.requests() != 0 || !p.filled || p.noModel || len(p.values)+len(p.guesses) != 0 {
+	if p := store.papers[0]; b.model.requests() != 0 || !p.filled || p.noModel || len(p.values) != 2 || len(p.guesses) != 0 {
 		t.Fatalf("%d requests, %+v", b.model.requests(), p)
 	}
 }

@@ -247,16 +247,15 @@ export interface DocumentDetail extends DocumentRow {
   readonly duplicates: readonly Duplicate[];
 }
 
-export type ValueSource = 'rule' | 'extractor' | 'copied' | 'classifier' | 'llm';
+export type ValueSource = 'rule' | 'copied' | 'aura';
 
-/** sourceOf names who set a value the operator did not, as the history says it. */
+/** sourceOf names who set a value the operator did not, as the history says it: a reading of the text,
+ * the decision model and the chat model are all Aura. */
 export function sourceOf(setBy: string): ValueSource | null {
   if (setBy === 'operator') return null;
   if (setBy.startsWith('rule:')) return 'rule';
-  if (setBy === 'extractor' || setBy === 'copied' || setBy === 'classifier' || setBy === 'llm') {
-    return setBy;
-  }
-  return null;
+  if (setBy === 'copied') return setBy;
+  return ['extractor', 'classifier', 'llm'].includes(setBy) ? 'aura' : null;
 }
 
 export function fetchDocuments(
@@ -459,9 +458,15 @@ export async function patchDocument(
   await sendJSON('PATCH', documentURL(id), diff, signal);
 }
 
-/** reviewDocument marks a document reviewed: every value left on it counts as accepted. */
-export async function reviewDocument(id: string, signal?: AbortSignal): Promise<void> {
-  await sendJSON('POST', `${documentURL(id)}/review`, undefined, signal);
+/** reviewDocument confirms the values the page showed, and answers whether the document is confirmed:
+ * one that changed meanwhile keeps it to be checked. */
+export async function reviewDocument(
+  id: string,
+  shown: readonly DiffValue[],
+  signal?: AbortSignal,
+): Promise<boolean> {
+  const url = `${documentURL(id)}/review`;
+  return (await sendJSON<{ confirmed: boolean }>('POST', url, { shown }, signal)).confirmed;
 }
 
 /** A label as the operator writes it: no id for a new one. */

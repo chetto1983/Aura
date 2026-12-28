@@ -109,40 +109,19 @@ func (s *Store) Suggest(ctx context.Context, identityID, recordID string, vs []V
 			if err != nil {
 				return nil, err
 			}
-			events, _ = lists.settle(sc, f, vs, nil, now)
+			events, _ = lists.settle(sc, f, Filling{Values: vs}, now)
 		} else {
-			events = f.suggest(vs, now)
+			// A rule may have run while its label was deleted.
+			live, err := withoutDead(ctx, c, vs)
+			if err != nil {
+				return nil, err
+			}
+			events = f.suggest(live, now)
 		}
 		added = len(events)
 		return events, nil
 	})
 	return added, err
-}
-
-// MarkReviewed accepts every value on the records: a reviewed document's suggestions weigh as the
-// operator's, and a proposed name among them becomes a label of its list.
-func (s *Store) MarkReviewed(ctx context.Context, identityID string, recordIDs []string) error {
-	c, err := s.client(ctx, identityID)
-	if err != nil {
-		return err
-	}
-	records, err := load(ctx, c, recordIDs)
-	if err != nil {
-		return err
-	}
-	var refs []ValueRef
-	for _, f := range records {
-		for _, v := range f.Values {
-			refs = append(refs, v.ref())
-		}
-	}
-	adopted, err := s.adoptProposals(ctx, identityID, refs)
-	if err != nil {
-		return err
-	}
-	return s.change(ctx, identityID, recordIDs, func(_ *arcadedb.Client, _ *script, f *Fields, now time.Time) ([]Event, error) {
-		return append(f.adopt(adopted, now), f.markReviewed(now)...), nil
-	})
 }
 
 // edit changes one record and returns its history, or none when it left the record as it was. It runs

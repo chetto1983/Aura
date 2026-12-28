@@ -25,6 +25,7 @@ import (
 type documentFiller interface {
 	FillDue(ctx context.Context, identityID string, limit int, there docfields.Models) ([]docfields.DocumentText, error)
 	FillTypes(ctx context.Context, identityID string) (types []docfields.Label, left []string, err error)
+	FillTags(ctx context.Context, identityID string) ([]docfields.Label, error)
 	Labels(ctx context.Context, identityID string, kind docfields.Kind) ([]docfields.Label, error)
 	Fill(ctx context.Context, identityID string, doc docfields.DocumentText, found docfields.Filling) error
 }
@@ -99,13 +100,12 @@ func (p *documentFillPass) ProcessOnce(ctx context.Context) (int, error) {
 		return 0, err
 	}
 	doc, started := docs[0], time.Now()
-	paper := docfill.Paper{FileName: doc.FileName, Text: doc.Text, HeaderPairs: doc.HeaderPairs, Held: doc.Held}
 	var read reading
 	if !doc.Filled || doc.Waits.Decision && there.Decision {
-		read = p.recognise(ctx, asker, doc, paper, lists)
+		read = p.recognise(ctx, asker, doc, lists)
 		read.err = errors.Join(read.err, offErr, chatErr)
 	} else {
-		read = p.askChat(ctx, writer, doc, paper, lists)
+		read = p.askChat(ctx, writer, doc, lists, there.Decision)
 	}
 	if ctx.Err() != nil {
 		return 0, ctx.Err()
@@ -130,49 +130,6 @@ func (p *documentFillPass) forget(there docfields.Models) {
 	}
 }
 
-// reading is what one reading of a paper gives the store and the log: byModel and byChat say which
-// model answered.
-type reading struct {
-	docfields.Filling
-	byModel, byChat bool
-	err             error
-}
-
-// recognise reads a paper with the decision model, or by its text alone when asker is nil.
-func (p *documentFillPass) recognise(ctx context.Context, asker *routedAsker, doc docfields.DocumentText, paper docfill.Paper, lists docfill.Lists) reading {
-	var model docfill.Asker
-	if asker != nil {
-		model = asker
-	}
-	result, err := docfill.Recognise(ctx, model, docfill.Measured, paper, lists)
-	if ctx.Err() != nil {
-		return reading{err: ctx.Err()}
-	}
-	asked := asker != nil && asker.asked
-	settled := asker != nil && (!asked || p.model.heard(versionOf(p.identityID, doc), err))
-	for _, found := range result.Values {
-		paper.Held = append(paper.Held, found.Field)
-	}
-	return reading{byModel: asked && err == nil, err: err, Values: valuesOf(result.Values), Guesses: valuesOf(result.Guesses),
-		Waits: docfields.Models{Decision: !settled, Chat: doc.Waits.Chat && docfill.OpenToChat(paper, lists)}}
-}
-
-// askChat asks the chat model for the fields still empty. The guesses stay under those it leaves so.
-func (p *documentFillPass) askChat(ctx context.Context, writer docfill.Writer, doc docfields.DocumentText, paper docfill.Paper, lists docfill.Lists) reading {
-	asked := docfill.OpenToChat(paper, lists)
-	found, err := docfill.AskChat(ctx, writer, paper, lists)
-	if ctx.Err() != nil {
-		return reading{err: ctx.Err()}
-	}
-	settled := !asked || p.chat.heard(versionOf(p.identityID, doc), err)
-	values := valuesOf(found)
-	for i := range values {
-		values[i].SetBy = docfields.SetByLLM
-	}
-	return reading{byChat: asked && err == nil, err: err, Values: values, SameGuesses: true,
-		Waits: docfields.Models{Decision: doc.Waits.Decision, Chat: !settled}}
-}
-
 func versionOf(identityID string, doc docfields.DocumentText) string {
 	return paperKey(identityID, doc.SourceKey, doc.IndexedAt)
 }
@@ -190,9 +147,13 @@ func (p *documentFillPass) lists(ctx context.Context) (docfill.Lists, error) {
 	if err != nil {
 		return docfill.Lists{}, err
 	}
+	tags, err := p.fields.FillTags(ctx, p.identityID)
+	if err != nil {
+		return docfill.Lists{}, err
+	}
 	confirmed := slices.DeleteFunc(slices.Clone(correspondents), func(l docfields.Label) bool { return l.AddedByAura })
 	language := locale.ResolveLang(profile.Lang)
-	return docfill.Lists{Types: docfill.Types(listNames(types), left, language), Correspondents: listNames(confirmed),
+	return docfill.Lists{Types: docfill.Types(listNames(types), left, language), Correspondents: listNames(confirmed), Tags: listNames(tags),
 		Own: docfill.OwnNames(profile.Name, profile.Company), Language: language}, nil
 }
 
@@ -200,27 +161,6 @@ func listNames(labels []docfields.Label) []docfill.Name {
 	out := make([]docfill.Name, 0, len(labels))
 	for _, label := range labels {
 		out = append(out, docfill.Name{ID: label.ID, Name: label.Name})
-	}
-	return out
-}
-
-func valuesOf(found []docfill.Found) []docfields.Value {
-	out := make([]docfields.Value, 0, len(found))
-	for _, f := range found {
-		v := docfields.Value{Field: f.Field, ValueKey: f.Name.ID}
-		switch {
-		case f.Date != "":
-			v.ValueKey = f.Date
-		case f.Name.ID == "":
-			v = docfields.Proposed(f.Field, f.Name.Name)
-		default:
-			v.Display = f.Name.Name
-		}
-		v.SetBy, v.Evidence = docfields.SetByExtractor, f.Evidence
-		if f.ByModel {
-			v.SetBy = docfields.SetByClassifier
-		}
-		out = append(out, v)
 	}
 	return out
 }

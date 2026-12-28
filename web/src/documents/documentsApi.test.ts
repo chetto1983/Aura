@@ -64,10 +64,9 @@ describe('sourceOf', () => {
   it('names who set a value, and nothing for the operator', () => {
     expect(sourceOf('operator')).toBeNull();
     expect(sourceOf('rule:l-1')).toBe('rule');
-    expect(sourceOf('extractor')).toBe('extractor');
     expect(sourceOf('copied')).toBe('copied');
-    expect(sourceOf('classifier')).toBe('classifier');
-    expect(sourceOf('llm')).toBe('llm');
+    expect(['extractor', 'classifier', 'llm'].map(sourceOf)).toEqual(['aura', 'aura', 'aura']);
+    expect(sourceOf('someone')).toBeNull();
   });
 });
 

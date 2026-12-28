@@ -88,7 +88,7 @@ func TestTheChatModelsAnswerLeavesTheOtherGuesses(t *testing.T) {
 	doc := duePaper(t, s, ctx, id, c, "chat/a.pdf")
 	fillWaiting(t, s, ctx, id, doc, Filling{Guesses: []Value{foundType("Lettera"), foundDate("2026-02-10"), foundDate("2026-01-31")}, Waits: Models{Chat: true}})
 	doc, _ = onlyDue(t, s, ctx, id, both)
-	fillWaiting(t, s, ctx, id, doc, Filling{Values: []Value{byChat(foundDate("2026-01-31"))}, SameGuesses: true})
+	fillWaiting(t, s, ctx, id, doc, Filling{Values: []Value{byChat(foundDate("2026-01-31"))}, SameGuesses: []string{FieldType, FieldDocumentDate}})
 
 	f, _ := recordOf(t, c, "chat/a.pdf")
 	if date := f.value(FieldDocumentDate); len(f.Values) != 1 || date.ValueKey != "2026-01-31" || date.SetBy != SetByLLM || date.Accepted ||
@@ -127,7 +127,7 @@ func TestThePersonsHandDuringTheCallWins(t *testing.T) {
 		},
 		"they confirm it empty": {
 			func(t *testing.T, s *Store, ctx context.Context, id string, _ Value) {
-				if err := s.ReviewDocuments(ctx, id, []string{docID("chat/a.pdf")}); err != nil {
+				if err := reviewAll(s, ctx, id, docID("chat/a.pdf")); err != nil {
 					t.Fatal(err)
 				}
 			},
@@ -147,7 +147,7 @@ func TestThePersonsHandDuringTheCallWins(t *testing.T) {
 			fillWaiting(t, s, ctx, id, duePaper(t, s, ctx, id, client, "chat/a.pdf"), Filling{Guesses: []Value{guess}, Waits: Models{Chat: true}})
 			doc, _ := onlyDue(t, s, ctx, id, both)
 			c.hand(t, s, ctx, id, guess)
-			fillWaiting(t, s, ctx, id, doc, Filling{Values: []Value{byChat(foundDate("2026-01-31"))}, SameGuesses: true})
+			fillWaiting(t, s, ctx, id, doc, Filling{Values: []Value{byChat(foundDate("2026-01-31"))}, SameGuesses: []string{FieldType, FieldDocumentDate}})
 			if f, _ := recordOf(t, client, "chat/a.pdf"); !c.check(f) {
 				t.Fatalf("record = %+v", f)
 			}

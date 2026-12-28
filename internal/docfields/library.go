@@ -178,15 +178,6 @@ func (s *Store) ApplyToDocuments(ctx context.Context, identityID string, documen
 	return s.ApplyDiff(ctx, identityID, recordIDs, d, SetByOperator)
 }
 
-// ReviewDocuments marks the named documents reviewed.
-func (s *Store) ReviewDocuments(ctx context.Context, identityID string, documentIDs []string) error {
-	recordIDs, err := s.documentRecords(ctx, identityID, documentIDs)
-	if err != nil {
-		return err
-	}
-	return s.MarkReviewed(ctx, identityID, recordIDs)
-}
-
 // scope is a query resolved against an identity's library: its client, its filter and the
 // filter's parameters, and the content search's matches when it has one.
 type scope struct {

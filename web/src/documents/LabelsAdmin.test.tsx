@@ -86,7 +86,7 @@ describe('the lists', () => {
     await waitFor(() => {
       expect(fattura.textContent).toContain('20 documenti');
     });
-    expect((await entry('Contratto')).textContent).toContain('nessuna regola: solo a mano');
+    expect((await entry('Contratto')).textContent).toMatch(/nessuna regola(?!:)/);
     fireEvent.click(within(fattura).getByRole('button', { name: 'Filtra documenti: Fattura' }));
     await waitFor(() => {
       expect(lists.at(-1)?.getAll('type')).toEqual(['t-fattura']);
@@ -188,7 +188,9 @@ describe('the lists', () => {
       within(await entry('Contratto')).getByRole('button', { name: 'Elimina Contratto' }),
     );
     const ask = await screen.findByRole('dialog', { name: 'Eliminare «Contratto»?' });
-    expect(ask.textContent).toContain('I documenti che la portano la perdono');
+    expect(ask.textContent).toContain(
+      "Sparisce anche dai documenti che ce l'hanno, compresi quelli nel cestino.",
+    );
     fireEvent.click(within(ask).getByRole('button', { name: 'Elimina' }));
     await waitFor(() => {
       expect(writes).toEqual([

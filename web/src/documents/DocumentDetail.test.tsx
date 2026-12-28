@@ -132,12 +132,20 @@ describe('document detail', () => {
     });
   });
 
-  it('"Va bene, avanti" on an untouched page sends the review and no change', async () => {
+  it('"Va bene, avanti" on an untouched page sends what it showed and no change', async () => {
     const { writes } = stubServer();
     await openInvoice();
     await reviewNext();
     await waitFor(() => {
       expect(writes.map((w) => `${w.method} ${w.path}`)).toEqual(['POST /api/documents/d2/review']);
+    });
+    expect(writes[0]?.body).toEqual({
+      shown: [
+        { field: 'type', value_key: 't-fattura' },
+        { field: 'counterparty', value_key: 'c-gialli' },
+        { field: 'document_date', value_key: '2026-04-14' },
+        { field: 'tag', value_key: 'g-ricambi' },
+      ],
     });
   });
 
@@ -264,7 +272,7 @@ describe('document detail', () => {
     expect(lines[0]).toContain('Data documento: 02/05/2026 — riconosciuto da Aura');
     expect(lines[1]).toContain('— riconosciuto da Aura');
     expect(lines.join()).not.toContain('impostato');
-    expect(lines[2]).toContain("tolto dall'estrattore");
+    expect(lines[2]).toContain('tolto da Aura');
     expect(lines[3]).toContain('Contratto — riconosciuto da Aura');
   });
 });

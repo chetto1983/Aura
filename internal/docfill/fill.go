@@ -51,19 +51,20 @@ type Lists struct {
 	Types []Name
 	// Correspondents are the ones the person made or confirmed: a paper that names one is not asked about.
 	Correspondents []Name
-	Tags           []Name
-	Own            Own
-	Language       locale.Lang
+	// Tags are the ones to ask this paper about, each a question of its own.
+	Tags     []Name
+	Own      Own
+	Language locale.Lang
 }
 
 // Thresholds are the probabilities from which an answer is a value. Below, it is a guess.
 //
 // Sender is for the piece of text that names the other party, Issuer for who issued a paper that
 // writes two own names.
-type Thresholds struct{ Type, Sender, Issuer, Date float64 }
+type Thresholds struct{ Type, Sender, Issuer, Date, Tag float64 }
 
 // Measured are the spike's thresholds, the same for every decision model.
-var Measured = Thresholds{Type: 0.8, Sender: 0.4, Issuer: 0.5, Date: 0.5}
+var Measured = Thresholds{Type: 0.8, Sender: 0.4, Issuer: 0.5, Date: 0.5, Tag: 0.8}
 
 // Found is what a paper says about one field: Name for a label field, Date for the date.
 type Found struct {
@@ -75,14 +76,20 @@ type Found struct {
 }
 
 // Result holds the fields that are sure, and for the others the guesses, best first.
-type Result struct{ Values, Guesses []Found }
+type Result struct {
+	Values, Guesses []Found
+	// Answered are the fields a model answered about, and Unasked those it could not be asked about: what
+	// was known of them stands. The text alone settles any other.
+	Answered, Unasked []string
+}
 
-// step is one question about a paper: what its answer gives, and what the text alone gives when the
-// model does not answer.
+// step is the questions about one field of a paper: what their answers give, and what the text alone
+// gives when the model does not answer.
 type step struct {
-	question decide.Question
-	answered func(decide.Answer) Result
-	unasked  func() Result
+	field     string
+	questions []decide.Question
+	answered  func([]decide.Answer) Result
+	unasked   func() Result
 }
 
 func (r *Result) add(found Result) {
@@ -112,6 +119,9 @@ func Recognise(ctx context.Context, asker Asker, th Thresholds, p Paper, l Lists
 	} else if len(dates) > 0 {
 		steps = append(steps, dateStep(dates, th.Date))
 	}
+	if len(l.Tags) > 0 {
+		steps = append(steps, tagStep(l.Tags, th.Tag))
+	}
 	// A request carries one text, and the sender's question has its own when an own name is written in
 	// more than one way: it goes first then, because what it answers may need one question more.
 	first, later := state, []step(nil)
@@ -124,6 +134,9 @@ func Recognise(ctx context.Context, asker Asker, th Thresholds, p Paper, l Lists
 				first, steps, later = from.state, nil, steps
 			}
 			steps = append(steps, from.step(th, func(next step) { later = append(later, next) }))
+		} else if len(from.pieces) > 0 {
+			// Without an own name there is no other party to tell.
+			out.Unasked = append(out.Unasked, docfields.FieldCounterparty)
 		}
 	}
 	if err := out.ask(ctx, asker, first, steps); err != nil {
@@ -154,16 +167,20 @@ func (r *Result) ask(ctx context.Context, asker Asker, state string, steps []ste
 	if asker != nil && len(steps) > 0 {
 		questions := make([]decide.Question, 0, len(steps))
 		for _, s := range steps {
-			questions = append(questions, s.question)
+			questions = append(questions, s.questions...)
 		}
 		answers, err = asker.Ask(ctx, state, questions)
 	}
-	for i, s := range steps {
+	for _, s := range steps {
 		if asker == nil || err != nil {
+			r.Unasked = append(r.Unasked, s.field)
 			r.add(s.unasked())
-		} else {
-			r.add(s.answered(answers[i]))
+			continue
 		}
+		n := len(s.questions)
+		r.Answered = append(r.Answered, s.field)
+		r.add(s.answered(answers[:n]))
+		answers = answers[n:]
 	}
 	return err
 }

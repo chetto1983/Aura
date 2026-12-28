@@ -23,6 +23,14 @@ export function formOf(doc: DocumentRow): DetailForm {
   return { single, tags };
 }
 
+/** shownOf is what the form shows, as the review names it to the server. */
+export function shownOf(form: DetailForm): readonly DiffValue[] {
+  return [
+    ...Object.entries(form.single).map(([field, value_key]) => ({ field, value_key })),
+    ...form.tags.map((value_key) => ({ field: TAG_FIELD, value_key })),
+  ].filter(({ value_key }) => value_key !== '');
+}
+
 /** guessesOf is what the server would have said on one field, had it been sure. */
 export function guessesOf(doc: DocumentRow, field: string): readonly FieldValue[] {
   return (doc.guesses ?? []).filter((value) => value.field === field);

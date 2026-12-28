@@ -3,6 +3,7 @@ package agui
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 
 	"github.com/chetto1983/aura/internal/arcadedb"
@@ -33,7 +34,8 @@ type documentsStore interface {
 	DeleteNote(ctx context.Context, identityID, documentID, noteID string) error
 	TrashList(ctx context.Context, identityID string) ([]docfields.TrashedDocument, error)
 	ApplyToDocuments(ctx context.Context, identityID string, documentIDs []string, d docfields.Diff) error
-	ReviewDocuments(ctx context.Context, identityID string, documentIDs []string) error
+	ReviewDocument(ctx context.Context, identityID, documentID string, shown []docfields.ValueRef) (confirmed bool, err error)
+	LookAgain(ctx context.Context, identityID string, changed docfields.Change) error
 	FieldsChangedAt(ctx context.Context, identityID string) (string, error)
 	Labels(ctx context.Context, identityID string, kind docfields.Kind) ([]docfields.Label, error)
 	SaveLabel(ctx context.Context, identityID string, in docfields.Label) (docfields.Label, error)
@@ -196,8 +198,39 @@ func (s *Server) handleDocumentPatch(w http.ResponseWriter, r *http.Request, sto
 	writeDocumentsDone(w, store.ApplyToDocuments(r.Context(), identityID, []string{r.PathValue("id")}, diff))
 }
 
+// handleDocumentReview confirms what the page showed, and says whether the document is confirmed: a value
+// that changed meanwhile is not, and keeps it to be checked. A request without a body does not say what it
+// showed, and confirms what the document holds.
 func (s *Server) handleDocumentReview(w http.ResponseWriter, r *http.Request, store documentsStore, identityID string) {
-	writeDocumentsDone(w, store.ReviewDocuments(r.Context(), identityID, []string{r.PathValue("id")}))
+	var body struct {
+		Shown []docfields.ValueRef `json:"shown"`
+	}
+	if r.ContentLength != 0 {
+		if !decodeDocumentsBody(w, r, &body) {
+			return
+		}
+		if body.Shown == nil {
+			writeJSONStatus(w, http.StatusBadRequest, map[string]string{"error": "invalid", "message": "say which values were shown"})
+			return
+		}
+	}
+	confirmed, err := store.ReviewDocument(r.Context(), identityID, r.PathValue("id"), body.Shown)
+	if err != nil {
+		writeDocumentsError(w, err)
+		return
+	}
+	writeJSON(w, map[string]bool{"ok": true, "confirmed": confirmed})
+}
+
+// lookAgain makes the papers that wait to be checked due again. What the person changed is saved by then,
+// so a failure is logged and not answered.
+func (s *Server) lookAgain(ctx context.Context, identityID string, changed docfields.Change) {
+	if s.documents == nil {
+		return
+	}
+	if err := s.documents.LookAgain(ctx, identityID, changed); err != nil {
+		slog.Warn("documents are not looked at again", "identity", identityID, "changed", changed, "err", sanitizeErr(err))
+	}
 }
 
 // decodeDocumentsBody is the write boundary every Documenti route crosses: JSON only, and no

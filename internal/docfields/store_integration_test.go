@@ -99,6 +99,33 @@ func TestDocfieldsOperatorWins(t *testing.T) {
 	}
 }
 
+// onTheLists puts labels of these ids on the identity's lists: one that is on none is not suggested, and a
+// review drops it.
+func onTheLists(t *testing.T, s *Store, ctx context.Context, id string, ids ...string) {
+	t.Helper()
+	c, err := s.client(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, label := range ids {
+		if _, err := c.Command(ctx, "INSERT INTO DocumentLabel SET id = :id, kind = 'tag', name = :id, name_key = :id", map[string]any{"id": label}); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// offTheLists leaves a value naming a label that is gone, as a library from before may hold it.
+func offTheLists(t *testing.T, s *Store, ctx context.Context, id, label string) {
+	t.Helper()
+	c, err := s.client(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Command(ctx, "DELETE FROM DocumentLabel WHERE id = :id", map[string]any{"id": label}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestDocfieldsRejectionSticks(t *testing.T) {
 	s, ctx := liveStore(t)
 	id := uuid.NewString()
@@ -106,6 +133,7 @@ func TestDocfieldsRejectionSticks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	onTheLists(t, s, ctx, id, "lbl-urgente")
 	urgent := Value{Field: FieldTag, ValueKey: "lbl-urgente", SetBy: "rule:lbl-urgente", Evidence: "matched 'urgente'"}
 	if n, err := s.Suggest(ctx, id, rec.RecordID, []Value{urgent}); err != nil || n != 1 {
 		t.Fatalf("first suggestion: added %d, err %v", n, err)
@@ -253,6 +281,7 @@ func TestDocfieldsProjectionAndReview(t *testing.T) {
 	if err := s.ApplyDiff(ctx, id, []string{rec.RecordID}, Diff{Set: []Value{{Field: FieldType, ValueKey: "lbl-fattura"}}}, SetByOperator); err != nil {
 		t.Fatal(err)
 	}
+	onTheLists(t, s, ctx, id, "lbl-fattura", "lbl-urgente")
 	if _, err := s.Suggest(ctx, id, rec.RecordID, []Value{
 		{Field: FieldTag, ValueKey: "lbl-urgente", SetBy: "rule:lbl-urgente"},
 		{Field: FieldDocumentDate, ValueKey: "2026-03-01", SetBy: SetByExtractor},
@@ -264,7 +293,7 @@ func TestDocfieldsProjectionAndReview(t *testing.T) {
 		fmt.Sprint(row["tags"]) != "[lbl-urgente]" || fmt.Sprint(row["tags_ok"]) != "[]" {
 		t.Fatalf("projection before review = %v", row)
 	}
-	if err := s.MarkReviewed(ctx, id, []string{rec.RecordID}); err != nil {
+	if err := reviewRecord(s, ctx, id, rec.RecordID); err != nil {
 		t.Fatal(err)
 	}
 	row = projectionRow(t, s, ctx, id, rec.RecordID)
@@ -355,11 +384,12 @@ func TestDocfieldsWritesReachThePassages(t *testing.T) {
 	if err := s.ApplyDiff(ctx, id, []string{rec.RecordID}, Diff{Set: []Value{{Field: FieldType, ValueKey: "lbl-fattura"}}}, SetByOperator); err != nil {
 		t.Fatal(err)
 	}
+	onTheLists(t, s, ctx, id, "lbl-fattura", "lbl-urgente")
 	if _, err := s.Suggest(ctx, id, rec.RecordID, []Value{{Field: FieldTag, ValueKey: "lbl-urgente", SetBy: "rule:lbl-urgente"}}); err != nil {
 		t.Fatal(err)
 	}
 	assertPassage(t, c, "d#0", "lbl-fattura [lbl-urgente] []")
-	if err := s.MarkReviewed(ctx, id, []string{rec.RecordID}); err != nil {
+	if err := reviewRecord(s, ctx, id, rec.RecordID); err != nil {
 		t.Fatal(err)
 	}
 	assertPassage(t, c, "d#0", "lbl-fattura [lbl-urgente] [lbl-urgente]")

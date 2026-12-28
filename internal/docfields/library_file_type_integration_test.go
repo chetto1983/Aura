@@ -171,7 +171,7 @@ func TestLibraryFileTypeComposesWithContentAndMetadata(t *testing.T) {
 	if err != nil || result.Total != 1 {
 		t.Fatalf("name composition=%+v %v", result, err)
 	}
-	if err = s.ReviewDocuments(ctx, id, ids[:1]); err != nil {
+	if err = reviewAll(s, ctx, id, ids[:1]...); err != nil {
 		t.Fatal(err)
 	}
 	result, err = s.List(ctx, id, q)

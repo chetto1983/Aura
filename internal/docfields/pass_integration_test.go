@@ -221,6 +221,7 @@ func TestConcurrentWritesKeepEveryChange(t *testing.T) {
 	var wg sync.WaitGroup
 	errs := make(chan error, 10)
 	for i := range 10 {
+		onTheLists(t, s, ctx, id, fmt.Sprintf("lbl-%d", i))
 		wg.Go(func() {
 			tag := Value{Field: FieldTag, ValueKey: fmt.Sprintf("lbl-%d", i), SetBy: "rule:lbl"}
 			if i%2 == 0 {

@@ -1,6 +1,7 @@
 package docfill
 
 import (
+	"fmt"
 	"slices"
 	"strconv"
 
@@ -20,7 +21,12 @@ const (
 	dateInstructions   = "Each option is a date written in this document, with the words around it. Which one is the date of the document " +
 		"itself: the day it was issued, written or signed or, for an account statement, the day its period closes? A due " +
 		"date, the start of a period and the date of another document it cites are not."
+	tagInstructions = "Should this document carry the tag '%s'?"
 )
+
+// likely is the probability a tag needs to be a guess: more likely than not. The other fields show their
+// best option whatever it has, but a tag is asked about alone, and most papers carry none.
+const likely = 0.5
 
 var (
 	senderNone = decide.Option{Name: "none", Description: "The other party is not named."}
@@ -48,6 +54,11 @@ func ranked(options []decide.Option, answer decide.Answer) []scored {
 	for i, option := range options {
 		out = append(out, scored{at: i, p: answer.Probabilities[option.Name]})
 	}
+	bestFirst(out)
+	return out
+}
+
+func bestFirst(out []scored) {
 	slices.SortStableFunc(out, func(a, b scored) int {
 		switch {
 		case a.p > b.p:
@@ -57,7 +68,6 @@ func ranked(options []decide.Option, answer decide.Answer) []scored {
 		}
 		return 0
 	})
-	return out
 }
 
 func typeStep(state string, l Lists, sure float64) step {
@@ -66,9 +76,10 @@ func typeStep(state string, l Lists, sure float64) step {
 		options = append(options, decide.Option{Name: t.Name})
 	}
 	return step{
-		question: decide.Question{Instructions: typeInstructions, Options: append(slices.Clone(options), noneOfTypes(l.Language))},
-		answered: func(answer decide.Answer) Result {
-			best := ranked(options, answer)[0]
+		field:     docfields.FieldType,
+		questions: []decide.Question{{Instructions: typeInstructions, Options: append(slices.Clone(options), noneOfTypes(l.Language))}},
+		answered: func(answers []decide.Answer) Result {
+			best := ranked(options, answers[0])[0]
 			found := []Found{{Field: docfields.FieldType, Name: l.Types[best.at], ByModel: true, Evidence: best.evidence()}}
 			if best.p >= sure {
 				return Result{Values: found}
@@ -88,9 +99,10 @@ func typeStep(state string, l Lists, sure float64) step {
 func dateStep(dates []writtenDate, sure float64) step {
 	options := dateOptions(dates)
 	return step{
-		question: decide.Question{Instructions: dateInstructions, Options: append(slices.Clone(options), dateNone)},
-		answered: func(answer decide.Answer) Result {
-			best := ranked(options, answer)
+		field:     docfields.FieldDocumentDate,
+		questions: []decide.Question{{Instructions: dateInstructions, Options: append(slices.Clone(options), dateNone)}},
+		answered: func(answers []decide.Answer) Result {
+			best := ranked(options, answers[0])
 			found := make([]Found, 0, maxGuesses)
 			for _, s := range best[:min(maxGuesses, len(best))] {
 				found = append(found, Found{Field: docfields.FieldDocumentDate, Date: options[s.at].Name, ByModel: true, Evidence: s.evidence()})
@@ -107,5 +119,35 @@ func dateStep(dates []writtenDate, sure float64) step {
 			}
 			return out
 		},
+	}
+}
+
+// tagStep asks about each tag by its name, yes or no. Without a model the text alone says nothing of them.
+func tagStep(tags []Name, sure float64) step {
+	questions := make([]decide.Question, 0, len(tags))
+	for _, tag := range tags {
+		questions = append(questions, decide.Question{Instructions: fmt.Sprintf(tagInstructions, tag.Name), YesNo: true})
+	}
+	return step{
+		field:     docfields.FieldTag,
+		questions: questions,
+		answered: func(answers []decide.Answer) Result {
+			said := make([]scored, 0, len(answers))
+			for i, answer := range answers {
+				said = append(said, scored{at: i, p: answer.Yes})
+			}
+			bestFirst(said)
+			var out Result
+			for _, s := range said {
+				found := Found{Field: docfields.FieldTag, Name: tags[s.at], ByModel: true, Evidence: s.evidence()}
+				if s.p >= sure {
+					out.Values = append(out.Values, found)
+				} else if s.p > likely && len(out.Guesses) < maxGuesses {
+					out.Guesses = append(out.Guesses, found)
+				}
+			}
+			return out
+		},
+		unasked: func() Result { return Result{} },
 	}
 }

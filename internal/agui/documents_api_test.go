@@ -26,6 +26,11 @@ type fakeDocumentsStore struct {
 	exclude   []string
 	ids       []string
 	diff      docfields.Diff
+	shown     []docfields.ValueRef
+	changed   bool
+	labels    []docfields.Label
+	ruleErr   error
+	lookErr   error
 	label     docfields.Label
 	field     docfields.CustomField
 	selection []string
@@ -94,9 +99,13 @@ func (f *fakeDocumentsStore) ApplyToDocuments(_ context.Context, id string, ids 
 	return f.note(id, "apply", ids...)
 }
 
-func (f *fakeDocumentsStore) ReviewDocuments(_ context.Context, id string, ids []string) error {
-	f.ids = ids
-	return f.note(id, "review", ids...)
+func (f *fakeDocumentsStore) ReviewDocument(_ context.Context, id, documentID string, shown []docfields.ValueRef) (bool, error) {
+	f.ids, f.shown = []string{documentID}, shown
+	return !f.changed, f.note(id, "review", documentID)
+}
+
+func (f *fakeDocumentsStore) LookAgain(_ context.Context, id string, changed docfields.Change) error {
+	return errors.Join(f.note(id, "look again: "+string(changed)), f.lookErr)
 }
 
 func (f *fakeDocumentsStore) FieldsChangedAt(_ context.Context, id string) (string, error) {
@@ -104,6 +113,9 @@ func (f *fakeDocumentsStore) FieldsChangedAt(_ context.Context, id string) (stri
 }
 
 func (f *fakeDocumentsStore) Labels(_ context.Context, id string, kind docfields.Kind) ([]docfields.Label, error) {
+	if f.labels != nil {
+		return slices.DeleteFunc(slices.Clone(f.labels), func(l docfields.Label) bool { return l.Kind != kind }), f.note(id, "labels "+string(kind))
+	}
 	return []docfields.Label{{ID: "l1", Kind: kind, Name: "Fattura"}}, f.note(id, "labels "+string(kind))
 }
 
@@ -120,7 +132,7 @@ func (f *fakeDocumentsStore) DeleteLabel(_ context.Context, id, labelID string) 
 }
 
 func (f *fakeDocumentsStore) RunRule(_ context.Context, id, labelID string) (docfields.PassResult, error) {
-	return docfields.PassResult{Documents: 40, Suggested: 3}, f.note(id, "run "+labelID, labelID)
+	return docfields.PassResult{Documents: 40, Suggested: 3}, errors.Join(f.note(id, "run "+labelID, labelID), f.ruleErr)
 }
 
 func (f *fakeDocumentsStore) CustomFields(_ context.Context, id string) ([]docfields.CustomField, error) {
@@ -373,7 +385,7 @@ func TestDocumentsLabelsAndCustomFields(t *testing.T) {
 	}
 	before := len(store.calls)
 	documentsRequest(t, s, http.MethodPut, "/api/documents/labels/l8", `{"kind":"tag","name":"senza regola"}`)
-	if strings.HasPrefix(store.calls[len(store.calls)-1], "run") || len(store.calls) != before+1 {
+	if slices.ContainsFunc(store.calls[before:], func(call string) bool { return strings.HasPrefix(call, "run") }) {
 		t.Fatalf("a label without a rule ran one: %v", store.calls[before:])
 	}
 	if code, _ := documentsRequest(t, s, http.MethodDelete, "/api/documents/labels/l7", ""); code != http.StatusOK {

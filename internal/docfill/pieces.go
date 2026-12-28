@@ -17,10 +17,12 @@ const maxPieces = 8
 var (
 	joinsPattern  = regexp.MustCompile(`(?i)^` + names.Space + `*(?:e|ed|and|&)` + names.Space)
 	hyphenPattern = regexp.MustCompile(names.Space + `+-` + names.Space + `+`)
-	// notAName is an e-mail address, a place with its province, a word of address or greeting, or an
-	// office of a firm.
+	// notAName is an e-mail address, a place with its province, a word of address or greeting, an office of
+	// a firm, or who a payslip is about.
 	notAName = regexp.MustCompile(`(?i)@|\([A-Z]{2}\)$|^(?:spett|egregi|gentil|oggetto|cordiali|distinti|c\. ?a\.` +
-		`|(?:ufficio|direzione|amministrazione|reparto)(?:[^\pL\pN_]|$))`)
+		`|(?:ufficio|direzione|amministrazione|reparto|matricola)(?:[^\pL\pN_]|$)|(?:dipendente|lavoratore) ?:)`)
+	// employee is the name after "Dipendente:", to the end of its line or to a gap in it.
+	employee = regexp.MustCompile(`(?i)(?:^|[^\pL\pN_])(?:dipendente|lavoratore)[\s\pZ]*:[\s\pZ]*[^\n]*?(?:\n|\t| {2}|[,;]| - |$)`)
 	// description is an article or a preposition before a small letter: "A tutto il personale".
 	description = regexp.MustCompile(`^(?:(?:Il|Lo|La|I|Gli|Le|Un|Una|A|Al|Allo|Alla|Ai|Agli|Alle|Da|Dal|Dalla|Per|Con|In) |L['’])[a-zà-öø-ÿ]`)
 	leadPattern = regexp.MustCompile(`(?i)^(?:(?:elaborat|emess|redatt|inviat|fornit|rilasciat|compilat)[oaie] da|a cura di|tra|mittente:|da:) +`)

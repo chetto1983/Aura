@@ -38,12 +38,20 @@ type DocumentText struct {
 	HeaderPairs []string
 	// Text is the document's passages, in order: all of them for the rules, the first for the fill.
 	Text string
-	// Held are the fields the document has a value for. FillDue alone reads them.
-	Held []string
-	// Filled says that it was filled as it is indexed now, and Waits which models it still waits for:
-	// both when it was not.
-	Filled bool
-	Waits  Models
+	// What follows FillDue alone reads. Record is what the document holds, and Header what its header pairs
+	// say today, the first of a field first.
+	Record Fields
+	Header []Value
+	// Filled says that it was read as it is now, against the lists as they are now, and Waits which
+	// models it still waits for: both when it is new. ChatFor are the fields it waits for the chat model
+	// for, all of them when there is none.
+	Filled  bool
+	Waits   Models
+	ChatFor []string
+	// Again says that this reading may change what Aura had put: the file, its place or a list changed since.
+	Again bool
+	// look is the count of changes it is read at (fill_again.go).
+	look int
 }
 
 // PassResult counts what a pass did.
@@ -90,7 +98,11 @@ func compileLists(labels []Label, customFields map[string]string) (passLists, er
 // suggestions is every value the document suggests: the person's rules' first, then the extractor's,
 // from its header pairs in order. For a single-valued field the first one wins, in suggest.
 func (l passLists) suggestions(doc DocumentText) []Value {
-	out := l.byRules(doc)
+	return append(l.byRules(doc), l.byHeader(doc)...)
+}
+
+func (l passLists) byHeader(doc DocumentText) []Value {
+	var out []Value
 	for _, pair := range doc.HeaderPairs {
 		if v, ok := l.extract(pair); ok {
 			out = append(out, v)
