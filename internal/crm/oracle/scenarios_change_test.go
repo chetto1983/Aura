@@ -2,7 +2,10 @@
 
 package oracle
 
-import "strings"
+import (
+	"encoding/json"
+	"strings"
+)
 
 const (
 	updateCompany = "update-company-tool"
@@ -102,9 +105,10 @@ func (s *scenarios) updateNothing() {
 	s.ok(anna, nil, updateCompany, m{"id": agora, "name": "Società Àgorà & Figli", "account_owner_id": s.user(bruno), "custom_fields": m{
 		"icp": true, "domains": l{"agora.example"}, "settore": "Quadri elettrici", "dipendenti": 43, "fatturato": 1234567.89, "contratto_firmato": true, "colore": "#0A80EA",
 		"zona": s.option("company", "zona", "Centro"), "pagamento": "Bonifico", "interessi": l{s.option("company", "interessi", "Luci")}, "etichette": l{"Cliente", "vip", "2026"},
+		"dimensione": s.option("company", "dimensione", "Media"), "certificazioni": l{s.option("company", "certificazioni", "ISO 9001"), s.option("company", "certificazioni", "ISO 14001")},
 	}})
 	for _, one := range []m{
-		{"name": " Società Àgorà & Figli "}, {"custom_fields": m{"dipendenti": "43"}}, {"custom_fields": m{"dipendenti": 43.0}}, {"custom_fields": m{"fatturato": "1234567.89"}},
+		{"name": " Società Àgorà & Figli "}, {"custom_fields": m{"dipendenti": "43"}}, {"custom_fields": m{"dipendenti": json.Number("43.0")}}, {"custom_fields": m{"fatturato": "1234567.89"}},
 		{"custom_fields": m{"domains": l{"https://www.AGORA.example/"}}}, {"custom_fields": m{"zona": "centro"}}, {"custom_fields": m{"certificazioni": l{"ISO 14001", "ISO 9001"}}},
 		{"custom_fields": m{"etichette": l{"2026", "vip", "Cliente"}}}, {"custom_fields": m{"etichette": l{"cliente", "VIP", "2026"}}}, {"custom_fields": m{"colore": "#0a80ea"}},
 		{"custom_fields": m{"centralino": l{"+39 (0)2 123456"}}}, {"custom_fields": m{"email_amministrazione": l{"conti@agora.example"}}}, {"custom_fields": m{"profilo": "<p>Nuovo <em>testo</em></p>"}},

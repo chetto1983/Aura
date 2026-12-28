@@ -52,7 +52,9 @@ another. A `create-*` one only creates, and reads. A file is
     {"name", "prepare": [SQL], "steps": [{"person", "role", "headers", "call", "arguments", "is_error", "answer", "rows"}]}
 
 - `headers` are those sent beside the token and the role: the run and the actor for the agent's calls, none
-  for a click in the cockpit or an import. `call` is a tool, or `POST /api/v1/people/upsert`.
+  for a click in the cockpit or an import. A run's id is written as Aura sends it, `turn-` and a uuid, in
+  `X-Aura-Actor-Run-Id`; the history keeps it whole. The recorder's is made up and always the same, so it
+  stays as it is and gets no mark. `call` is a tool, or `POST /api/v1/people/upsert`.
 - `answer` is as in `answers/`, with one difference: the JSON that a tool writes as text in `content` is here as
   JSON, because the order of its names is not fixed.
 - `rows` is what the call changed in the 18 tables, in their order: `{"table", "change": "created" | "changed" |
