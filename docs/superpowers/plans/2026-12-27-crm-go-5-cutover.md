@@ -25,7 +25,7 @@
 
 1. **The updater dies after the copy and before the swap:** the next tick keeps the good copy and goes on. Task 2.
 2. **The disk is full while copying:** the half copy is removed, the update stops, Relaticle keeps running. Task 2.
-3. **An installation whose tables are not those of 3.17.0:** the Go service does not start and names the column; the updater reports it, Aura and everything else is updated, and the CRM is down until the way back. Checked on every real installation before the push. Task 3. The same reading looks for a custom field marked as required (`validation_rules`): the Go service does not enforce it, so one that exists is brought up before the switch. It also counts the lists in `json_value` that hold something other than text, which Relaticle could write from a tag sent as a number.
+3. **An installation whose tables are not those of 3.17.0:** the Go service does not start and names the column; the updater reports it, Aura and everything else is updated, and the CRM is down until the way back. Checked on every real installation before the push. Task 3. The same reading looks for a custom field marked as required (`validation_rules`): the Go service does not enforce it, so one that exists is brought up before the switch. It also counts the lists in `json_value` that hold something other than text, which Relaticle could write from a tag sent as a number. And the formatted texts over 200 KB, which can be read but no longer changed.
 4. **Aura is already new and the CRM still Relaticle's,** for the minute in between: reads work, and a write asks for a card at worst. Task 2.
 5. **An installation that never had the CRM,** or has no `AURA_CRM_DB_PASSWORD`: no copy, no error. Task 2.
 
