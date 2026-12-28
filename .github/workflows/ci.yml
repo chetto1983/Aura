@@ -824,6 +824,9 @@ jobs:
       - name: Bring up stack + migrate (postgres + ArcadeDB + embed sidecar)
         run: make db-migrate memory-up-core
 
+      - name: Postgres without durability (the runner is thrown away)
+        run: bash scripts/ci_postgres_no_durability.sh
+
       - name: Coverage gate (owned surface >= 85%, CLAUDE.md floor)
         # Reuses the stack + composed DSNs already wired in this job. NO-SKIP-AS-GREEN:
         # the tagged tiers t.Fatal under $CI when env is unset, so a skipped tier fails
@@ -2637,6 +2640,9 @@ jobs:
 
       - name: Start Postgres (docker compose)
         run: make db-up
+
+      - name: Postgres without durability (the runner is thrown away)
+        run: bash scripts/ci_postgres_no_durability.sh
 
       - name: aura db migrate
         run: go run ./cmd/aura db migrate
