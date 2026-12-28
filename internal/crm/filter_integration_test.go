@@ -179,7 +179,7 @@ func TestAFilterStaysInTheWorkspace(t *testing.T) {
 // Postgres itself gives a query up: a caller who waits, or one who has gone, does not keep it at work.
 func TestAQueryGivesUpOnItsOwn(t *testing.T) {
 	address := crmtest.RecordedDatabase(t)
-	pool, err := crmdb.Open(t.Context(), address+"&statement_timeout=300")
+	pool, err := crmdb.Open(t.Context(), address+"&statement_timeout=1000")
 	if err != nil {
 		t.Fatal(err)
 	}

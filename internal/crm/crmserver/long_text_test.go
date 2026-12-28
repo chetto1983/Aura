@@ -5,7 +5,6 @@ package crmserver_test
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -56,9 +55,12 @@ func TestAPageOfTheLongestNotesArrives(t *testing.T) {
 		asText(`<p>Rossi &amp; <b>figli</b></p><p>"7"</p><p><a href="/x">qui</a></p>`)+`}}`)
 	line := c.value(model, "body", "text_value")
 	text := strings.Repeat(line, longest/len(line))
-	for i := range 25 {
-		c.ok("create-note-tool", fmt.Sprintf(`{"title":"Lunga %d","custom_fields":{"body":%s}}`, i, asText(text)))
-	}
+	// One is saved and its rows copied: the reading is what is proved, and 25 saves of this size take a minute.
+	saved := c.made("create-note-tool", `{"title":"Lunga 0","custom_fields":{"body":`+asText(text)+`}}`)
+	c.run(`INSERT INTO notes SELECT (jsonb_populate_record(n, jsonb_build_object('id', 'lunga' || lpad(i::text, 21, '0'), 'title', 'Lunga ' || i))).*
+		FROM notes n, generate_series(1, 24) i WHERE n.id = $1`, saved)
+	c.run(`INSERT INTO custom_field_values SELECT (jsonb_populate_record(v, jsonb_build_object('id', 'lunghi' || lpad(i::text, 20, '0'), 'entity_id', 'lunga' || lpad(i::text, 21, '0')))).*
+		FROM custom_field_values v, generate_series(1, 24) i WHERE v.entity_id = $1`, saved)
 	server := auramcp.ManagedServer{Type: string(auramcp.ServerTypeStreamableHTTP), URL: c.url + "/mcp", Env: []string{
 		"MCP_BEARER_TOKEN=" + c.tokens[c.person], "MCP_HEADER_X_AURA_IDENTITY_ROLE=admin",
 	}}
