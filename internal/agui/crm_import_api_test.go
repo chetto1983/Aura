@@ -3,6 +3,7 @@ package agui
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -90,6 +91,7 @@ func TestCRMUpsertErrorsKeepTheirMeaning(t *testing.T) {
 		{"no grant", mcp.CRMAnswer{}, mcp.ErrCRMUnavailable, 503, "crm_unavailable", "", ""},
 		{"not importable", mcp.CRMAnswer{}, mcp.ErrCRMNoRoute, 404, "not_found", "", ""},
 		{"bad field", mcp.CRMAnswer{}, mcp.ErrCRMBadArgument, 400, "invalid_body", "", ""},
+		{"too long", mcp.CRMAnswer{}, fmt.Errorf("%w: crm people/upsert", mcp.ErrCRMTooLong), 413, "crm_too_long", "", ""},
 	}
 	for _, c := range cases {
 		rec := crmSend(t, crmImportServer(&stubUpserts{answer: c.answer, err: c.err}), http.MethodPost,

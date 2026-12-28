@@ -87,6 +87,10 @@ func (c crmREST) call(ctx context.Context, method, route string, payload []byte,
 	if len(raw) > crmAnswerMaxBytes {
 		return mcp.CRMAnswer{}, fmt.Errorf("crm %s: answer over its bound", route)
 	}
+	// The service refuses a body over its limit in plain text, before any route.
+	if resp.StatusCode == http.StatusRequestEntityTooLarge {
+		return mcp.CRMAnswer{}, fmt.Errorf("%w: crm %s", mcp.ErrCRMTooLong, route)
+	}
 	if !slices.Contains(expected, resp.StatusCode) {
 		return mcp.CRMAnswer{}, fmt.Errorf("crm %s: status %d", route, resp.StatusCode)
 	}
