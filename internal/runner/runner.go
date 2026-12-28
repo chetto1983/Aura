@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/chetto1983/aura/internal/activesources"
 	"github.com/chetto1983/aura/internal/agent"
 	"github.com/chetto1983/aura/internal/agent/prompt"
 	"github.com/chetto1983/aura/internal/agent/tools"
@@ -318,11 +319,14 @@ func (r *Runner) turnLocked(ctx context.Context, convID string, input turnInput)
 		// internal/conversations/context_offload.go.
 		cfg.ProjectedThroughSeq = r.conversationProjector.ProjectedThroughSeq(
 			ctx, identityctx.IdentityID(ctx), convID)
+		var unloaded activesources.Readable
+		cfg.Unloaded = &unloaded
 		history, err := r.loadTurnHistory(ctx, convID, cfg, head)
 		if err != nil {
 			yield(nil, err)
 			return
 		}
+		ctx = activesources.WithReadable(ctx, convID, unloaded)
 		agentHistory := currentRoundModelHistory(history, input.visibleUserMsg, input.modelUserMsg)
 
 		turn := readTurnContext(history, input, cfg, assets.TurnAttachments(ctx))

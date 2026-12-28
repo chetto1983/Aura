@@ -1386,7 +1386,7 @@
       "idempotentHint": false,
       "readOnlyHint": true
     },
-    "description": "The deep read for Aura memory. To look back at what you discussed, use recent for orientation; semantic wording search can miss past conversations. For yesterday, a day or range, use period with from/to RFC3339 local-midnight boundaries (from inclusive, to exclusive). It reads chronological projected turns across chats. Follow next_cursor with scroll and cursor alone until absent before claiming the whole period. Group related chats in your answer, preserving distinct attempts and sources. Semantic uses query for a topic or entity for an exact name, and returns reached entities with facts. Open reads one conversation at anchor_seq; scroll continues. Reasoning alone reads traces and tool calls. Weak evidence abstains.",
+    "description": "The deep read for Aura memory. To look back at what you discussed, use recent for orientation; semantic wording search can miss past conversations. For yesterday, a day or range, use period with from/to RFC3339 local-midnight boundaries. It reads chronological turns across chats. Follow next_cursor with scroll and cursor alone until absent before claiming the whole period. Group related chats in your answer, preserving distinct attempts and sources. Semantic uses query for a topic or entity for an exact name, and returns reached entities with facts. Open reads one conversation at anchor_seq; scroll continues. Of the chat you are in it finds what left your context, unless cleared. Reasoning alone reads traces and tool calls. Weak evidence abstains.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {

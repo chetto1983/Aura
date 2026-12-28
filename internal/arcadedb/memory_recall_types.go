@@ -1,6 +1,10 @@
 package arcadedb
 
-import "time"
+import (
+	"time"
+
+	"github.com/chetto1983/aura/internal/activesources"
+)
 
 // RecallMode selects one bounded operation on the unified memory read surface.
 type RecallMode string
@@ -45,9 +49,16 @@ type RecallRequest struct {
 	Cursor         string
 	Direction      RecallDirection
 	Limit          int
-	// ExcludeConversationIDs is host-derived negative scope. It can suppress
-	// conversation evidence but never choose IdentityID or add candidates.
-	ExcludeConversationIDs []string
+	// Exclude is host-derived negative scope. It can suppress conversation evidence but
+	// never choose IdentityID or add candidates.
+	Exclude []RecallExclusion
+}
+
+// RecallExclusion leaves a conversation out of a recall, but for the turns of Readable: those the
+// model no longer has in front of it. With none, all of the conversation is left out.
+type RecallExclusion struct {
+	ConversationID string
+	Readable       activesources.Readable
 }
 
 // RecallEvidenceKind discriminates the typed evidence union.

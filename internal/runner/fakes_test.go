@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/chetto1983/aura/internal/activesources"
 	"github.com/chetto1983/aura/internal/askuser"
 	"github.com/chetto1983/aura/internal/conversations"
 	"github.com/chetto1983/aura/internal/db/sqlc"
@@ -65,6 +66,7 @@ type fakeConvStore struct {
 	// lastBranchLeaf records the leaf passed to LoadManagedHistory, the head a run
 	// loaded its path from.
 	lastBranchLeaf int
+	unloaded       activesources.Readable // what LoadManagedHistory says left the prompt
 	// compacted records each compaction CompactConversation routed here, so the `/compact`
 	// wiring is assertable without a summarizer.
 	compacted []compactCall
@@ -281,6 +283,9 @@ func (f *fakeConvStore) LoadManagedHistory(_ context.Context, id string, leafSeq
 	f.lastBranchLeaf = leafSeq
 	if f.manErr != nil {
 		return nil, f.manErr
+	}
+	if cfg.Unloaded != nil {
+		*cfg.Unloaded = f.unloaded
 	}
 	return f.managedMessagesLocked(id, cfg), nil
 }

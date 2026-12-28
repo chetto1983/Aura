@@ -29,6 +29,8 @@ var ErrManagedHistoryPath = errors.New("managed conversation branch path is inva
 type managedHistoryLoad struct {
 	turns []Turn
 	cache compactionCache
+	// clearedSeq is the turn the last /clear stands after, 0 for none.
+	clearedSeq int
 }
 
 type compactionSnapshot struct {
@@ -85,6 +87,7 @@ func (s *Store) loadManagedBranchTurns(
 	work := &managedHistoryWork{}
 	var head, descending []Turn
 	foundBoundary := false
+	line := clearLine{}
 	if err := s.scoped(ctx, func(q *sqlc.Queries) error {
 		rows, qErr := q.ListManagedHistoryHead(ctx, id)
 		if qErr != nil {
@@ -100,7 +103,6 @@ func (s *Store) loadManagedBranchTurns(
 		if leafSeq <= managedHistoryNoBranchLeaf || leafSeq > math.MaxInt32 {
 			return nil
 		}
-		line := clearLine{}
 		if line.seq, qErr = q.ClearedSeq(ctx, id); qErr != nil {
 			return fmt.Errorf("load managed branch clear %s: %w", conversationID, qErr)
 		}
@@ -157,8 +159,10 @@ func (s *Store) loadManagedBranchTurns(
 	}); err != nil {
 		return managedHistoryLoad{}, err
 	}
-	return s.finishManagedHistory(ctx, conversationID, head, descending, stored, hasStored,
+	loaded, err := s.finishManagedHistory(ctx, conversationID, head, descending, stored, hasStored,
 		foundBoundary, evictAfter)
+	loaded.clearedSeq = int(line.seq)
+	return loaded, err
 }
 
 func usableCompactionBoundary(stored Compaction, ok bool) bool {

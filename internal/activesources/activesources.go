@@ -1,6 +1,6 @@
 // Package activesources is the wire codec of X-Aura-Active-Sources: the (conversation, turn)
 // pairs the agent bridge (internal/agent/mcptools) sends cmd/arcadedb-mcp so a recall does not
-// return the conversation it is answering inside.
+// return the conversation it is answering inside, but for the turns ReadableHeader names.
 //
 // Both ends used to carry their own copy of this codec. The server's said it was "defined
 // independently because this binary and the agent bridge share a loopback wire contract, not
