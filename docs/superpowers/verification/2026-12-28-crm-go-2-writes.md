@@ -51,3 +51,25 @@ Memory after the run: 16.2 MiB; Relaticle's container, just started: 136 MiB.
 
 **It does not prove** two people changing one record at the same moment on the VM (database tests cover it), nor the later commits: the
 turn that large notes wait for, and the conversion before the transaction.
+
+## Task 3: import, one person for each address (2026-12-28, 04:04 to 04:22, `4bec5e327`)
+
+With a lab build of Aura of the same commit, plus the main chat's migration 0206, which the lab's database already had.
+
+| What was done | What happened |
+|---|---|
+| a CSV of 60 contacts from "Importa": accents, addresses in capitals, `+39 (0)331 …`, 12 companies | columns recognised; 60 added and 12 companies created in 24 s |
+| the same file again | 0 added, 60 updated, nothing written: the same 142 contacts, "Ultima attività" not moved |
+| "Dalla rubrica" | opens and is closed without importing |
+| eight saves of one new address at the same moment, capitals and not | one 201 and seven 200, one person; 441 ms for all |
+| a note of 100 KB, of 1,000,000 bytes, of 900,000 bytes full of quotes, of 6 MB | saved in 0.2 s; saved in 5.2 s and opened again in 0.8 s; refused ("Testo: è troppo lungo: dividilo in più parti"), because quotes are stored longer; refused with 413 by the proxy before Aura, without Aura's sentence |
+| "Nel CRM ci sono due aziende «Doppia Srl»: elimina quella aggiunta per ultima" with a real model | the new card: "azienda «[aura-misura] Doppia Srl», aggiunta il 28/12/2026 alle 04:13", no id anywhere, the hour of the person's own zone. Approved by Claude; the later one is gone, the other stays |
+| Relaticle back, asked for 82 things: people, companies, their histories, three pages, searches, totals | all 82 equal, once the time zone and the order of equals are set aside |
+
+**Cards approved by Claude:** one, the delete above.
+
+Relaticle's writes through the cockpit, five each: create 237 to 503 ms, update 209 to 242, a new row of an import 243 to 346, the same row again
+231 to 286. Go's are measured with Task 4.
+
+**It does not prove:** two records of one name added in the same minute, whose cards read alike (these two were 21 seconds apart, and it was the model that told them apart); a
+name read when the card was raised and changed before the answer; an import of thousands of rows.
