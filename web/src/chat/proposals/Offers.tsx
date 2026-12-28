@@ -33,10 +33,13 @@ interface OffersProps {
  * its row draws and nothing more; the « keeps it from being read as a composer's command. */
 const wordsOf = ({ title, reason, button }: Proposal) => `«${title}»\n${reason}\n\n${button}`;
 
-/** When the person last wrote, as far as the chat on screen holds; 0 when it holds nothing of theirs. */
-function askedAt(messages: readonly ThreadMessageLike[]): number {
-  const at = messages.findLast((m) => m.role === 'user')?.metadata?.custom?.at;
-  return typeof at === 'number' ? at : 0;
+/** The person's last message, as far as the chat on screen holds, and when it was written; 0 when it
+ * holds nothing of theirs. The id stays when the history is read again, the time does not: the
+ * device's gives way to the server's. */
+function lastAsked(messages: readonly ThreadMessageLike[]) {
+  const last = messages.findLast((m) => m.role === 'user');
+  const at = last?.metadata?.custom?.at;
+  return { id: last?.id, at: typeof at === 'number' ? at : 0 };
 }
 
 /** Sends `words` as a message of the person's, by the composer's own rules; what the chat does not
@@ -71,17 +74,17 @@ export function Offers({
   const { t } = useTranslation();
   const empty = messages.length === 0;
   const { items, lookedAt, leaving, failed, leave, remove } = useProposals(shown, empty);
-  const asked = askedAt(messages);
+  const asked = lastAsked(messages);
   // Opened again after this message of theirs: the next one folds it anew.
-  const [openedAfter, setOpenedAfter] = useState<number>();
+  const [openedAfter, setOpenedAfter] = useState<string>();
   const listId = useId();
 
   if (!shown || items === undefined) return null;
   if (items === null || items.length === 0) {
     return empty ? <EmptyThreadStarters onRequestDraftPrompt={onRequestDraftPrompt} /> : null;
   }
-  const folded = asked > lookedAt;
-  const open = !folded || openedAfter === asked;
+  const folded = asked.at > lookedAt;
+  const open = !folded || openedAfter === asked.id;
 
   const start = async (item: Proposal, row: HTMLElement | null) => {
     if (locked || !(await leave(item.id))) return;
@@ -101,11 +104,11 @@ export function Offers({
         <Button
           type="button"
           variant="ghost"
-          className="h-auto min-h-[44px] max-w-full gap-2 px-2 text-start font-normal whitespace-normal text-text-muted"
+          className="h-auto min-h-[44px] max-w-full gap-2 px-2 text-start text-[0.9375rem] font-normal whitespace-normal text-text-muted"
           aria-expanded={open}
           aria-controls={open ? listId : undefined}
           onClick={() => {
-            setOpenedAfter(open ? undefined : asked);
+            setOpenedAfter(open ? undefined : asked.id);
           }}
         >
           {t('chat.empty.thread.proposals.folded', { count: items.length })}

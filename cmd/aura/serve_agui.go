@@ -154,7 +154,7 @@ func wireAGUIServer(ctx context.Context, chat *chatEnv, store *cron.Store, sched
 	if follows := mailFollowAnswers(chat); follows != nil {
 		aguiServer.SetMailFollows(follows)
 	}
-	// What Aura would start from today, on the empty chat.
+	// What Aura would start from today, under the main chat's last message.
 	if page := newProposalsPage(chat); page != nil {
 		aguiServer.SetProposals(page)
 	}

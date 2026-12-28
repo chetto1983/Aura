@@ -16,6 +16,8 @@ export interface Turn {
   readonly role: 'user' | 'assistant';
   readonly content: string;
   readonly attachmentIds?: readonly string[];
+  /** When it was stored; 9:00 when the test does not care. */
+  readonly createdAt?: string;
 }
 
 export const MAIN = 'main-1';
@@ -79,7 +81,7 @@ export function part(query: URLSearchParams) {
         role: t.role,
         content: t.content,
         ...(t.attachmentIds === undefined ? {} : { attachmentIds: t.attachmentIds }),
-        createdAt: '2026-12-27T09:00:00Z',
+        createdAt: t.createdAt ?? '2026-12-27T09:00:00Z',
       })),
     firstSeq: server.turns.length === 0 ? 0 : first,
     earlier: server.turns.length > 0 && first > 1,
