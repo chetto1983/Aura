@@ -15,7 +15,9 @@ import (
 )
 
 const (
-	maxBodyBytes = 1 << 20
+	// maxBodyBytes lets in a formatted text of a megabyte, the most a record keeps, whatever is in it: JSON
+	// writes six bytes for one at most, as Go does for a `<`.
+	maxBodyBytes = 6<<20 + 64<<10
 	emailClaim   = "email"
 	nameClaim    = "name"
 	// roleHeader is what Aura says of the person on this call. A token lives 12 hours, and a role

@@ -26,6 +26,7 @@ import {
   stageColumns,
 } from './crmModel';
 import { HttpError } from '@/api/json';
+import i18n from '@/i18n/i18n';
 import { localDay } from '@/lib/day';
 
 // Fixtures in the shape Relaticle 3.14.1 answered on 2026-12-05 through /api/crm.
@@ -398,5 +399,13 @@ describe('a failed read', () => {
       'crm.errors.crm_refused {"message":"Persona non trovata.","defaultValue":"crm.errors.generic"}',
     );
     expect(crmErrorText(new Error('boom'), t)).toBe('crm.errors.generic');
+  });
+
+  it('tells a person that a text is too long, in their language', async () => {
+    const tooLong = new HttpError(413, 'crm_too_long');
+    await i18n.changeLanguage('it');
+    expect(crmErrorText(tooLong, i18n.t)).toMatch(/^Il testo è troppo lungo/);
+    await i18n.changeLanguage('en');
+    expect(crmErrorText(tooLong, i18n.t)).toMatch(/^The text is too long/);
   });
 });

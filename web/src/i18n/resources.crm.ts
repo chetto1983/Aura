@@ -194,6 +194,7 @@ export const crmEn = {
         crm_name_unsure_companies:
           'too many companies contain "{{value}}" to rule out the same name: add a website',
         crm_busy: 'the CRM stayed busy',
+        crm_too_long: 'the text is too long',
         cancelled: 'stopped',
       },
       done: 'Close',
@@ -284,6 +285,7 @@ export const crmEn = {
       crm_unreachable: 'The CRM did not answer. Try again in a moment.',
       crm_busy: 'The CRM is busy with too many requests. Try again in a minute.',
       crm_refused: 'The CRM refused the request: {{message}}',
+      crm_too_long: 'The text is too long to be saved. Shorten it, or split it into several notes.',
       crm_forbidden: 'Only an administrator can change this.',
       not_found: 'That record is no longer in the CRM.',
       generic: 'The CRM could not be read.',
@@ -471,6 +473,7 @@ export const crmIt = {
         crm_name_unsure_companies:
           'troppe aziende contengono "{{value}}" per escludere lo stesso nome: aggiungi il sito',
         crm_busy: 'il CRM è rimasto occupato',
+        crm_too_long: 'il testo è troppo lungo',
         cancelled: 'interrotto',
       },
       done: 'Chiudi',
@@ -560,6 +563,8 @@ export const crmIt = {
       crm_unreachable: 'Il CRM non ha risposto. Riprova tra poco.',
       crm_busy: 'Il CRM è occupato da troppe richieste. Riprova tra un minuto.',
       crm_refused: 'Il CRM ha rifiutato la richiesta: {{message}}',
+      crm_too_long:
+        'Il testo è troppo lungo per essere salvato. Accorcialo o dividilo in più note.',
       crm_forbidden: 'Solo un amministratore può cambiarlo.',
       not_found: 'Il record non è più nel CRM.',
       generic: 'Non riesco a leggere il CRM.',

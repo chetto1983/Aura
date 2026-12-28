@@ -58,9 +58,12 @@ func writeCRMSettingsUnwired(w http.ResponseWriter) {
 	writeJSONStatus(w, http.StatusServiceUnavailable, map[string]string{"error": "crm_unavailable"})
 }
 
+// crmSettingsMaxBytes bounds a change of the settings: a field's options fit in far less.
+const crmSettingsMaxBytes = 64 << 10
+
 // decodeCRMSettings reads a settings body strictly; false means the 400 is written.
 func decodeCRMSettings(w http.ResponseWriter, r *http.Request, into any) bool {
-	if err := strictDecodeJSON(w, r, into, decodeOpts{maxBytes: crmBodyMaxBytes}); err != nil {
+	if err := strictDecodeJSON(w, r, into, decodeOpts{maxBytes: crmSettingsMaxBytes}); err != nil {
 		writeJSONStatus(w, http.StatusBadRequest, map[string]string{"error": "invalid_json"})
 		return false
 	}
