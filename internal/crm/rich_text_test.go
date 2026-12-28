@@ -2,20 +2,22 @@ package crm
 
 import (
 	"encoding/json"
+	"errors"
+	"strings"
 	"testing"
 )
 
 // Where storedRichText answers otherwise than Relaticle: the step, what it keeps and why.
 var richTextDifferences = map[string]struct{ kept, reason string }{
 	"create-note-from-html/13": {
-		`<p><a href="https://esempio.example" rel="x" target="_blank">a</a><a href="mailto:a@esempio.example">m</a><a href="tel:+39">t</a><a href="/dentro">d</a></p>`,
-		"W10: the attributes of a link are in alphabetical order",
+		`<p><a href="https://esempio.example" rel="x noopener" target="_blank">a</a><a href="mailto:a@esempio.example">m</a><a href="tel:+39">t</a><a href="/dentro">d</a></p>`,
+		"a link that opens another window has noopener; W10: its attributes are in alphabetical order",
 	},
 	"create-note-from-other-html/2": {
-		`<p>hmf<img src="https://a.example/b.png">c</p><details><summary>s</summary>d</details>`,
-		"a text that begins loose is Markdown when it is saved again, and its tags would be shown",
+		`<p>h</p><p>m</p><p>f</p><p><img src="https://a.example/b.png"></p><p>c</p><details><summary>s</summary>d</details>`,
+		"W38: what a browser puts on a line of its own is a paragraph",
 	},
-	"create-note-from-other-html/3": {"<p>botnti</p>", "the same"},
+	"create-note-from-other-html/3": {"<p>b</p><p>o</p><p>t</p>nt", "W38: a form and an option are lines; the title of a page goes"},
 	"create-note-from-other-html/4": {"<p>attributi</p><p>d</p>", "W28: a div is a paragraph"},
 	"create-note-from-other-html/5": {
 		`<img src="http://a.example/a.png" width="10" height="20" title="t" loading="lazy"><img src="data:image/png;base64,AAAA">`,
@@ -29,8 +31,9 @@ var richTextDifferences = map[string]struct{ kept, reason string }{
 		`<p>c</p><table><tbody><tr><th>a</th></tr><tr><td rowspan="2">b</td></tr></tbody></table>`,
 		"W10: a caption loose inside a table is moved before it by every browser",
 	},
-	"create-note-from-text/13": {"<p>12</p>", "W25: a number is its text"},
-	"create-note-from-text/14": {"<p>1</p>", "W25: so is a boolean"},
+	"create-note-from-other-html/8": {"<ol><li>x</li></ol><p>t</p><p>d</p>", "W38: a term and what is said of it are lines"},
+	"create-note-from-text/13":      {"<p>12</p>", "W25: a number is its text"},
+	"create-note-from-text/14":      {"<p>1</p>", "W25: so is a boolean"},
 }
 
 // asText is a value as the text that a field of text takes for it.
@@ -107,6 +110,26 @@ func TestStoredRichText(t *testing.T) {
 		{"blanks inside pre stay", "<pre>\n\n  a\n   <b> </b>\n</pre>", false, "<pre>\n\n  a\n   <strong> </strong>\n</pre>"},
 		{"a link without an address closes no other", `<p><a name="su">su <a href="/b">b</a> c</p>`, false, `<p>su <a href="/b">b</a> c</p>`},
 		{"a carriage return by number", `<p>a&#13;b</p>`, false, "<p>a\nb</p>"},
+		{"a mark at the beginning of a file", "\ufeff<p>a</p>", false, `<p>a</p>`},
+		{"the mark, and Markdown", "\ufeff# a", false, `<h1>a</h1>`},
+		{"a paragraph of Word", "<o:p>&nbsp;</o:p><p class=MsoNormal>a</p>", false, "<p>\u00a0</p><p>a</p>"},
+		{"the title of a page", `<title>Pagina</title><p>a</p>`, false, `<p>a</p>`},
+		{"a way back to this page", `<p><a href="/a" target="_blank" rel="Opener x OPENER">a</a><a href="/b" rel="opener">b</a></p>`, false,
+			`<p><a href="/a" rel="x noopener" target="_blank">a</a><a href="/b">b</a></p>`},
+		{"another window without a word", `<a href="/a" target="_blank">a</a>`, false, `<a href="/a" rel="noopener" target="_blank">a</a>`},
+		{"a noopener already there", `<a href="/a" rel="NoOpener" target="_blank">a</a>`, false, `<a href="/a" rel="NoOpener" target="_blank">a</a>`},
+		{"a line that names an address", "[Stato]: aperto", false, `<p>[Stato]: aperto</p>`},
+		{"names among lines", "[Stato]: aperto\n[Ref]: https://a.example 'b'\n\nvedi [Ref]", false,
+			"<p>[Stato]: aperto\n[Ref]: https://a.example &#039;b&#039;</p><p>vedi [Ref]</p>"},
+		{"a dash", "-", false, `<p>-</p>`},
+		{"a hash", " # ", true, `<p> # </p>`},
+		{"code with nothing in it", "```\n```", false, "<p>```\n```</p>"},
+		{"an image that is not kept", "![a](javascript:x)", false, `<p>![a](javascript:x)</p>`},
+		{"a line", "---", false, `<hr>`},
+		{"an empty box", "- [ ]", true, `<ul data-type="taskList"><li data-checked="false" data-type="taskItem">` + box + `<div><p></p></div></li></ul>`},
+		{"a blank inside an address", `<a href="https://a.example/un file.pdf">a</a><a href=" /b&#10;c ">b</a><img src="/una foto.png">`, false,
+			`<a href="https://a.example/un%20file.pdf">a</a><a href="/bc">b</a><img src="/una%20foto.png">`},
+		{"blanks inside a telephone number", "<a href=\"tel:+39 02\u00a0765 43 21\">a</a>", false, `<a href="tel:+39027654321">a</a>`},
 		{"an invalid byte", "a\xffb", false, "<p>a\uFFFDb</p>"},
 		{"a link called x is no box", `- [x](https://a.example)`, true, `<ul><li><a href="https://a.example">x</a></li></ul>`},
 		{
@@ -134,6 +157,57 @@ func TestStoredRichText(t *testing.T) {
 	}
 	if kept, err := storedRichText("a\x00b", false); err == nil {
 		t.Errorf("a NUL is stored: %q", kept)
+	}
+}
+
+// A text of which nothing would be left is refused, and one that shows nothing is not.
+func TestStoredNothing(t *testing.T) {
+	for _, given := range []string{
+		`<script>alert(1)</script>`, `<p><svg>tutto il testo`, `<iframe src="https://a.example">`, `<object>testo`, `<img alt="foto">`,
+		`<p><img src="javascript:x"></p>`, `<!-- commento -->`, `<title>Pagina</title>`, `<p><iframe src="/a"></iframe></p>`,
+	} {
+		if kept, err := storedRichText(given, false); kept != "" || !errors.Is(err, errNothing) {
+			t.Errorf("%q: %q, %v", given, kept, err)
+		}
+	}
+	for given, want := range map[string]string{"": "", " \n\t": "", "\ufeff": "", "<p></p>": "<p></p>", "<p><br></p>": "<p><br></p>", "<div><br></div>": "<p></p>"} {
+		if kept, err := storedRichText(given, false); kept != want || err != nil {
+			t.Errorf("%q: %q, %v, want %q", given, kept, err, want)
+		}
+	}
+}
+
+// W38: no two words are glued that a browser shows on two lines.
+func TestStoredLines(t *testing.T) {
+	for _, name := range []string{
+		"address", "article", "aside", "blockquote", "center", "dd", "details", "dialog", "dir", "div", "dl", "dt", "fieldset", "figcaption",
+		"figure", "footer", "form", "h2", "header", "hgroup", "legend", "li", "listing", "main", "menu", "nav", "ol", "optgroup", "option", "p",
+		"pre", "search", "section", "summary", "ul", "xmp",
+	} {
+		for _, given := range []string{
+			"<div>uno<" + name + ">due</" + name + ">tre</div>", "<div><" + name + ">uno</" + name + "><" + name + " class=x>due</" + name + ">tre</div>",
+			"<b>uno<" + name + ">due</" + name + "></b>tre", "<table><caption>uno</caption><tr><td><" + name + ">due</" + name + ">tre</table>",
+		} {
+			kept, err := storedRichText(given, true)
+			for _, glued := range []string{"unodue", "duetre"} {
+				if err != nil || strings.Contains(kept, glued) {
+					t.Errorf("%q: %q, %v", given, kept, err)
+				}
+			}
+			for _, word := range []string{"uno", "due", "tre"} {
+				if !strings.Contains(kept, word) {
+					t.Errorf("%q: %q has lost %q", given, kept, word)
+				}
+			}
+		}
+	}
+	const entries = `<dl><dt>uno<dd>due<dt>tre</dl>quattro<select><option>a<option selected>b</select>`
+	const want = `<p>uno</p><p>due</p><p>tre</p><p>quattro</p><p>a</p><p>b</p>`
+	if kept, err := storedRichText(entries, false); kept != want || err != nil {
+		t.Errorf("%q, %v, want %q", kept, err, want)
+	}
+	if kept, err := storedRichText("<xmp><b>a</b></xmp>", false); kept != "<pre>&lt;b&gt;a&lt;/b&gt;</pre>" || err != nil {
+		t.Errorf("%q, %v", kept, err)
 	}
 }
 

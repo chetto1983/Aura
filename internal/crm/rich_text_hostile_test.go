@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 	"unicode"
 
 	"golang.org/x/net/html"
@@ -60,6 +59,15 @@ var hostileTexts = []string{
 	`<a href="/a"><div>b<a href="/c">d</div></a>e`, `<details><summary><div>a<div>b`, `<table><div>a<tr><div>b<td><div>c</table>d</div>`,
 	`<div onclick=alert(1) style="x">a<script>alert(1)</script></div>`, `<div><br><br>`, `<div> `,
 	`<ul data-type="taskList"><div>a</div><li><div><div>b</div><div><br></div>c</div>d`,
+	// Elements on a line of their own, entries left open, and what is text inside an xmp.
+	`<dl><dt>a<dd>b<dl><dt>c</dl><dd>d</dl>e`, `<select><optgroup label="x"><option>a<option>b</select>c`, `<form><form>a</form>b</form>c`,
+	`<table><caption>a<div>b<tr><td>c</table>d`, `<xmp><b onclick=alert(1)>a</xmp><b>b`, `<plaintext><script>alert(1)</script></plaintext>a`,
+	`<xmp><script>alert(1)</script>`, `<section onclick=alert(1)>a<script>alert(1)</script><article/>b`, `</dt></section>a<dd>`,
+	`<menu><li>a<dir><li>b`, `<svg><section><title>a</title></section></svg>b`,
+	// Blanks inside an address, and a way back to the page.
+	`<a href="java script:alert(1)">a</a>`, `<a href="tel: java&#10;script:alert(1)">a</a>`, `<a href=" d a t a:text/html,x">a</a>`,
+	`<img src="data:image/svg+xml ;base64, AAAA">`, `<a href="/a b" target=_blank rel="OPENER noopene r">a</a>`,
+	`<a href="/a" href="javascript:alert(1)" rel=opener rel="noopener x" target=_blank target=_top>a</a>`,
 	// Characters written otherwise, and beginnings that are barely a tag.
 	`<p>&lt;script&gt;alert(1)&lt;/script&gt; &amp;lt;b&amp;gt; &#39; &#34; &#x27;</p>`, `<p title="a">&`, `<`, `<p`, `</p`, `</`, `<!`, `<div`, "<div\na",
 	"\ufeff<p>a</p>", "\u00a0<p>a</p>", "<p>\u00a0</p>", "a\u2028<b>", "a\r\n\r\n\tb\x01\x7f", `\<p>a`, `&lt;p>a`, `&#0;&#13;&#x110000;`,
@@ -141,10 +149,14 @@ func checkHostile(t *testing.T, given string) {
 			unstorable := errors.Is(err, errUnstorable) && strings.Contains(given, "\x00")
 			// A hundred characters are enough for quotes a hundred deep.
 			tangled := errors.Is(err, errTangled) && len(given) >= 100
-			if kept != "" || !unstorable && !tangled {
+			nothing := errors.Is(err, errNothing) && beginsWithTag.MatchString(strings.TrimLeft(given, "\uFEFF"))
+			if kept != "" || !unstorable && !tangled && !nothing {
 				t.Errorf("%q: %q, %v", given, kept, err)
 			}
 			continue
+		}
+		if kept == "" && strings.Trim(given, blanks+"\uFEFF") != "" {
+			t.Errorf("%q, checklists %v: nothing is kept, and nobody is told", given, checklists)
 		}
 		if found := harm(kept, checklists); found != "" {
 			t.Errorf("%q, checklists %v: %s is kept in %q", given, checklists, found, kept)
@@ -171,59 +183,4 @@ func FuzzStoredRichText(f *testing.F) {
 		f.Add(given)
 	}
 	f.Fuzz(checkHostile)
-}
-
-// A long text is kept, and one knotted on purpose is refused before it takes minutes.
-func TestLongRichText(t *testing.T) {
-	const size, megabyte = 1 << 17, 1 << 20
-	kept := map[string]string{
-		"plain":                     strings.Repeat("Parola di una nota. ", megabyte/20),
-		"paragraphs":                strings.Repeat("**a** [b](https://a.example)\n\n", size/30),
-		"bullets":                   strings.Repeat("- a\n", size/4),
-		"quotes":                    strings.Repeat(strings.Repeat(">", 90)+"a\n", size/92),
-		"code":                      strings.Repeat("`a``", size/4),
-		"angles":                    strings.Repeat("<", size),
-		"tags in Markdown":          "a" + strings.Repeat("<a ", size/3),
-		"entities":                  strings.Repeat("&#", size/2),
-		"a table":                   strings.Repeat("|", size/2) + "\n" + strings.Repeat("|-", size/4),
-		"blanks":                    strings.Repeat(" ", size),
-		"a megabyte of HTML":        strings.Repeat("<p>Parlato con <b>Mario</b> del quadro nuovo.</p>\n", megabyte/49),
-		"HTML":                      strings.Repeat("<p>a <b>b</b></p>", size/17),
-		"a thousand unknown tags":   strings.Repeat("<section>", 1000) + "a",
-		"links never closed":        "<p>" + strings.Repeat("<a href=x>", size/10),
-		"closed in the wrong order": strings.Repeat("<b><p><i></b>", size/13),
-		"divs in divs":              strings.Repeat("<div>a", 400) + strings.Repeat("<p>b</p><b>c</b>", size/16),
-		"loose in tables":           strings.Repeat("<table>a", size/8),
-		"checklists in checklists":  strings.Repeat(`<ul data-type="taskList"><li>`, 80) + strings.Repeat("<b>a</b>", size/8),
-	}
-	refused := map[string]string{
-		"tags without number":  strings.Repeat("<b>a</b>", mostTags),
-		"a thousand tags":      strings.Repeat("<b>", 1000) + "a",
-		"a thousand divs":      strings.Repeat("<div>", 1000) + "a",
-		"a thousand lists":     strings.Repeat("<ul><li>", 1000) + "a",
-		"tags never closed":    strings.Repeat("<b>", size/3),
-		"quotes in quotes":     strings.Repeat(">", size),
-		"bullets in bullets":   strings.Repeat("+ ", size/2),
-		"numbers in numbers":   strings.Repeat("1. ", size/3),
-		"lines without number": strings.Repeat("+ a\n", megabyte/4),
-		"brackets":             strings.Repeat("[", size),
-		"links in links":       strings.Repeat("[a](", size/4),
-		"images in images":     strings.Repeat("![a](", size/5),
-		"images by paragraphs": strings.Repeat(strings.Repeat("![a](", 2000)+"\n\n", size/10_000),
-		"stars and lines":      strings.Repeat("*a_", size/3),
-		"names of links":       strings.Repeat("[a]: b\n", size/7),
-	}
-	for name, given := range kept {
-		started := time.Now()
-		stored, err := storedRichText(given, true)
-		t.Logf("%s: %d bytes, %v", name, len(given), time.Since(started))
-		if found := harm(stored, true); err != nil || found != "" {
-			t.Errorf("%s: %s is kept, %v", name, found, err)
-		}
-	}
-	for name, given := range refused {
-		if stored, err := storedRichText(given, true); stored != "" || !errors.Is(err, errTangled) {
-			t.Errorf("%s: %.60q is kept, %v", name, stored, err)
-		}
-	}
 }

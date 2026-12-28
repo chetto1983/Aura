@@ -4,58 +4,97 @@ import (
 	"errors"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/microcosm-cc/bluemonday"
 	"github.com/yuin/goldmark"
+	"golang.org/x/net/html"
+	"golang.org/x/net/html/atom"
 )
 
 var (
 	errUnstorable = errors.New("contiene un carattere che non si può scrivere")
+	errTooLong    = errors.New("è troppo lungo: dividilo in più parti")
 	errTangled    = errors.New("ha una formattazione troppo complicata: scrivilo in modo più semplice")
+	errNothing    = errors.New("è fatto solo di elementi che qui non si conservano, e non resterebbe niente: scrivilo come testo")
 )
 
-// beginsWithTag tells HTML from Markdown. "< 5 pezzi" and "<https://acme.com>" begin with no tag.
-var beginsWithTag = regexp.MustCompile(`(?i)^\s*<(?:/?[a-z][a-z0-9-]*[\s/>]|!--|!doctype\b|\?xml\b)`)
+// beginsWithTag tells HTML from Markdown. "< 5 pezzi" and "<https://acme.com>" begin with no tag, and
+// <o:p> of Word is one.
+var beginsWithTag = regexp.MustCompile(`(?i)^\s*<(?:/?[a-z][a-z0-9_-]*(?::[a-z][a-z0-9_-]*)?[\s/>]|!--|!doctype\b|\?xml\b)`)
 
-const (
-	// mostTags keeps the answer to a megabyte of them under a second.
-	mostTags = 100_000
-	// mostReadings is how many times a text is read before it is given up. Two are enough for nearly
-	// every text, and the fuzz test met none that needs four.
-	mostReadings = 10
-)
+// mostReadings is how many times a text is read before it is given up. Two are enough for nearly
+// every text, and the fuzz test met none that needs four.
+const mostReadings = 10
 
 // storedRichText writes a note or a description as it is kept: HTML when the text begins with a
 // tag, Markdown otherwise, and of either only what cannot harm who opens it. checklists is for the
-// field of a task, the one that keeps them.
-//
-// It reads its own answer until nothing changes. So a text that is opened and saved stays the same,
-// and the sanitiser has the last word on what the rest of this code writes.
-func storedRichText(text string, checklists bool) (string, error) {
-	if !storable(text) {
+// field of a task, the one that keeps them. A text of which nothing would be left is refused.
+func storedRichText(sent string, checklists bool) (string, error) {
+	sent = strings.TrimLeft(strings.ToValidUTF8(sent, "\uFFFD"), "\uFEFF")
+	isHTML := beginsWithTag.MatchString(sent)
+	switch {
+	case !storable(sent):
 		return "", errUnstorable
+	case len(sent) > mostStored || !isHTML && len(sent) > mostSent:
+		return "", errTooLong
+	case !isHTML && isKnotted(sent):
+		return "", errTangled
 	}
 	kept := noteText
 	if checklists {
 		kept = taskText
 	}
-	text = strings.ToValidUTF8(text, "\uFFFD")
-	if !beginsWithTag.MatchString(text) {
-		if isKnotted(text) {
-			return "", errTangled
-		}
-		var written strings.Builder
-		if err := kept.markdown.Convert([]byte(text), &written); err != nil {
-			return "", errTangled
-		}
-		text = written.String()
+	stored, err := kept.read(sent, isHTML)
+	isEmpty := strings.Trim(sent, blanks) == ""
+	switch {
+	case err != nil:
+		return "", err
+	case len(sent) > mostSent && stored != sent:
+		return "", errTooLong
+	case hasGrown(sent, stored):
+		return "", errTangled
+	case !isEmpty && !shows(stored) && (stored == "" || shows(sent)):
+		return "", errNothing
 	}
-	if strings.Count(text, "<") > mostTags {
+	return stored, nil
+}
+
+// richText is what a field of formatted text takes.
+type richText struct {
+	policy   *bluemonday.Policy
+	markdown goldmark.Markdown
+}
+
+func (k richText) read(sent string, isHTML bool) (string, error) {
+	if isHTML {
+		return k.settled(asPasted(sent))
+	}
+	var written strings.Builder
+	if err := k.markdown.Convert([]byte(sent), &written); err != nil {
 		return "", errTangled
 	}
+	stored, err := k.settled(written.String())
+	if err != nil || shows(stored) || strings.Trim(sent, blanks) == "" {
+		return stored, err
+	}
+	// To Markdown "-" is a list with nothing in it, and "#" a title: to who wrote them they are text.
+	return k.settled("<p>" + html.EscapeString(sent) + "</p>")
+}
+
+// settled reads the text until nothing changes. So a text that is opened and saved stays the same,
+// and the sanitiser has the last word on what the rest of this code writes.
+func (k richText) settled(text string) (string, error) {
 	for range mostReadings {
-		read, err := arranged(kept.policy.Sanitize(text))
+		if strings.Count(text, "<") > mostTags {
+			return "", errTangled
+		}
+		sanitised := k.policy.Sanitize(text)
+		if nodesIn(sanitised) > mostNodes {
+			return "", errTangled
+		}
+		read, err := arranged(sanitised)
 		if err != nil {
 			return "", errTangled
 		}
@@ -67,11 +106,25 @@ func storedRichText(text string, checklists bool) (string, error) {
 	return "", errTangled
 }
 
-// richText is what a field of formatted text takes.
-type richText struct {
-	policy   *bluemonday.Policy
-	markdown goldmark.Markdown
+// shows is whether there is anything to see in a text.
+func shows(text string) bool {
+	read := html.NewTokenizer(strings.NewReader(text))
+	for kind := read.Next(); kind != html.ErrorToken; kind = read.Next() {
+		switch kind {
+		case html.TextToken:
+			if strings.Trim(string(read.Text()), blanks) != "" {
+				return true
+			}
+		case html.StartTagToken, html.SelfClosingTagToken:
+			if name, _ := read.TagName(); slices.Contains(shown, atom.Lookup(name)) {
+				return true
+			}
+		}
+	}
+	return false
 }
+
+var shown = []atom.Atom{atom.Img, atom.Hr, atom.Input, atom.Svg, atom.Iframe, atom.Object, atom.Embed, atom.Video, atom.Audio}
 
 var (
 	noteText = richText{keptHTML(), newMarkdown()}
@@ -88,7 +141,7 @@ func keptHTML() *bluemonday.Policy {
 	// closing tag of the next link for that of the one it dropped.
 	p.AllowNoAttrs().OnElements("a", "img")
 	p.SkipElementsContent("svg")
-	p.AllowElementsContent("noscript", "title")
+	p.AllowElementsContent("noscript")
 
 	number := regexp.MustCompile(`^\d{1,5}$`)
 	p.AllowAttrs("href").OnElements("a")

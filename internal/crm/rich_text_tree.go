@@ -50,11 +50,11 @@ func arranged(sanitised string) (string, error) {
 	if first := root.FirstChild; first != nil && first.Type == html.TextNode {
 		intoParagraph(first)
 	}
-	var written strings.Builder
-	if err := html.Render(&written, root); err != nil {
+	var stored limitedText
+	if err := html.Render(&stored, root); err != nil {
 		return "", err
 	}
-	return asRelaticle.Replace(written.String()), nil
+	return asRelaticle.Replace(stored.written.String()), nil
 }
 
 // arrange goes through the elements below parent. In a pre every blank counts.
@@ -85,6 +85,8 @@ func arrange(parent *html.Node, inPre bool) {
 			// The sanitiser lets an address data: through for the images, and cannot tell a link.
 			if address := attribute(n, "href"); address == "" || strings.HasPrefix(address, "data:") {
 				unwrap(n)
+			} else {
+				n.Attr = linkAttributes(n)
 			}
 		case atom.Li:
 			if attribute(parent, "data-type") == checklist {
@@ -94,6 +96,25 @@ func arrange(parent *html.Node, inPre bool) {
 			}
 		}
 	}
+}
+
+// linkAttributes are those of a link in the order the parser keeps. One that opens another window
+// gives it no way back to this one, whatever its rel asks.
+func linkAttributes(link *html.Node) []html.Attribute {
+	target := attribute(link, "target")
+	rel := slices.DeleteFunc(strings.Fields(attribute(link, "rel")), func(word string) bool { return strings.EqualFold(word, "opener") })
+	isClosed := slices.ContainsFunc(rel, func(word string) bool { return strings.EqualFold(word, "noopener") })
+	if target != "" && !isClosed {
+		rel = append(rel, "noopener")
+	}
+	attributes := []html.Attribute{{Key: "href", Val: attribute(link, "href")}}
+	if len(rel) > 0 {
+		attributes = append(attributes, html.Attribute{Key: "rel", Val: strings.Join(rel, " ")})
+	}
+	if target != "" {
+		attributes = append(attributes, html.Attribute{Key: "target", Val: target})
+	}
+	return attributes
 }
 
 // openDiv puts in the place of a div what it holds, each of its lines in a paragraph, and gives the

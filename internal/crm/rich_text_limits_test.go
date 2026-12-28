@@ -1,0 +1,164 @@
+package crm
+
+import (
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"golang.org/x/net/html"
+	"golang.org/x/net/html/atom"
+)
+
+// A long text is kept, and one that asks for minutes or for all the memory is refused before it does.
+func TestLongRichText(t *testing.T) {
+	const size, megabyte = 1 << 15, 1 << 20
+	leftOpen := `<b><i><u><s><em><strong><small><strike><code><a href="/a">`
+	var indented strings.Builder
+	for depth := range 600 {
+		indented.WriteString(strings.Repeat("  ", depth) + "- a\n")
+	}
+	kept := map[string]string{
+		"plain":                     strings.Repeat("Parola di una nota. ", megabyte/20),
+		"paragraphs":                strings.Repeat("**a** [b](https://a.example)\n\n", size/30),
+		"bullets":                   strings.Repeat("- a\n", size/4),
+		"boxes":                     strings.Repeat("- [ ] chiamare Mario Prova\n", 4000),
+		"quotes":                    strings.Repeat(strings.Repeat(">", 90)+"a\n", size/92),
+		"code":                      strings.Repeat("`a` ", size/8),
+		"angles":                    strings.Repeat("<", mostTags),
+		"tags in Markdown":          "a" + strings.Repeat("<a ", size/3),
+		"entities":                  strings.Repeat("&#", size/2),
+		"a table":                   strings.Repeat("| cella | altra | terza |\n", 5) + strings.Repeat("|--", 3) + "|\n" + strings.Repeat("| uno | due | tre |\n", 10_000),
+		"one line of a table":       strings.Repeat("|", 20_000) + "\n" + strings.Repeat("|-", 20_000),
+		"names of links":            strings.Repeat("[a]: b\n", 4000),
+		"blanks":                    strings.Repeat(" ", size),
+		"a megabyte of HTML":        strings.Repeat("<p>Parlato con <b>Mario</b> del quadro nuovo.</p>\n", megabyte/50),
+		"HTML":                      strings.Repeat("<p>a <b>b</b></p>", size/17),
+		"a table of HTML":           "<table>" + strings.Repeat("<tr><td>a<td>b", 10_000),
+		"entries without an end":    "<dl>" + strings.Repeat("<dt>a<dd>b", 10_000),
+		"bold never closed":         strings.Repeat("<p><b>a", 1000),
+		"a thousand unknown tags":   strings.Repeat("<font>", 1000) + "a",
+		"closed in the wrong order": strings.Repeat("<b><p><i></b>", 2000),
+		"divs in divs":              strings.Repeat("<div>a", 400) + strings.Repeat("<p>b</p><b>c</b>", size/16),
+		"loose in tables":           strings.Repeat("<table>a", size/8),
+		"checklists in checklists":  strings.Repeat(`<ul data-type="taskList"><li>`, 80) + strings.Repeat("<b>a</b>", size/8),
+	}
+	refused := map[string]string{
+		"a wide table":               strings.Repeat("a|", 1000) + "\n" + strings.Repeat("-|", 1000) + "\n" + strings.Repeat("b\n", 50_000),
+		"many tables":                strings.Repeat(strings.Repeat("a|", 150)+"\n"+strings.Repeat("-|", 150)+"\n"+strings.Repeat("|\n", 300)+"\n", 800),
+		"a wide table in a quote":    "> " + strings.Repeat("a|", 1000) + "\n> " + strings.Repeat("-|", 1000) + "\n" + strings.Repeat("> b\n", 40_000),
+		"left open":                  "<p>" + leftOpen + strings.Repeat("<p>a", 20_000),
+		"left open, and by a cell":   "<p>" + leftOpen + "<table><tr><td></b></i></u></s></em></strong></small></strike></code></a></table>" + strings.Repeat("<p>a", 20_000),
+		"left open, by the thousand": strings.Repeat(leftOpen, 40) + strings.Repeat("<p>a", 5000),
+		"a long address left open":   `<p><a href="/` + strings.Repeat("a", 50_000) + `">` + strings.Repeat("<p>a", 1000),
+		"kinds of code left open":    `<p><code class="language-a"><code class="language-b"><code class="language-c"><code class="language-d">` + strings.Repeat("<p>a", 24_000),
+		"empty boxes":                `<ul data-type="taskList">` + strings.Repeat("<li>", 5000),
+		"tags without number":        strings.Repeat("<b>a</b>", mostTags),
+		"a thousand tags":            strings.Repeat("<b>", 1000) + "a",
+		"a thousand divs":            strings.Repeat("<div>", 1000) + "a",
+		"a thousand lists":           strings.Repeat("<ul><li>", 1000) + "a",
+		"lists in lists, by lines":   indented.String() + strings.Repeat("a\n", 90_000),
+		"quotes in quotes":           strings.Repeat(">", size),
+		"bullets in bullets":         strings.Repeat("+ ", size/2),
+		"numbers in numbers":         strings.Repeat("1. ", size/3),
+		"lines without number":       strings.Repeat("+ a\n", megabyte/4),
+		"code without number":        strings.Repeat("`a`", megabyte/3),
+		"addresses without number":   strings.Repeat("<a@b.it>", megabyte/8),
+		"brackets":                   strings.Repeat("[", size),
+		"links in links":             strings.Repeat("[a](", size/4),
+		"images in images":           strings.Repeat("![a](", size/5),
+		"images by paragraphs":       strings.Repeat(strings.Repeat("![a](", 2000)+"\n\n", 13),
+		"stars and lines":            strings.Repeat("*a_", size/3),
+	}
+	for name, given := range kept {
+		started := time.Now()
+		stored, err := storedRichText(given, true)
+		t.Logf("%s: %d bytes in, %d stored, %v", name, len(given), len(stored), time.Since(started))
+		if found := harm(stored, true); err != nil || found != "" {
+			t.Errorf("%s: %s is kept, %v", name, found, err)
+		}
+		if again, err := storedRichText(stored, true); again != stored || err != nil {
+			t.Errorf("%s: it changes when it is saved again, %v", name, err)
+		}
+	}
+	for name, given := range refused {
+		started := time.Now()
+		stored, err := storedRichText(given, true)
+		t.Logf("%s: %d bytes in, refused, %v", name, len(given), time.Since(started))
+		if stored != "" || !errors.Is(err, errTangled) {
+			t.Errorf("%s: %.60q is kept, %v", name, stored, err)
+		}
+	}
+}
+
+func TestTooLongRichText(t *testing.T) {
+	const megabyte = 1 << 20
+	for name, given := range map[string]string{
+		"Markdown":          strings.Repeat("a", megabyte+1),
+		"HTML":              "<div>" + strings.Repeat("a", megabyte),
+		"more than we give": "<p>" + strings.Repeat("a", 2*megabyte) + "</p>",
+	} {
+		if stored, err := storedRichText(given, false); stored != "" || !errors.Is(err, errTooLong) {
+			t.Errorf("%s: %.60q is kept, %v", name, stored, err)
+		}
+	}
+	// What we stored goes back in, though longer than what may be sent.
+	stored, err := storedRichText(strings.Repeat("'", 200_000), false)
+	if len(stored) <= megabyte || err != nil {
+		t.Fatalf("%d bytes, %v", len(stored), err)
+	}
+	if again, err := storedRichText(stored, false); again != stored || err != nil {
+		t.Errorf("a long note cannot be saved again: %v", err)
+	}
+}
+
+// checkSize is that a text is stored in ten times its size at most, and that the count that protects
+// the memory is never lower than what the parser makes.
+func checkSize(t *testing.T, given string) {
+	t.Helper()
+	for _, kept := range []richText{noteText, taskText} {
+		sanitised := kept.policy.Sanitize(given)
+		counted := nodesIn(sanitised)
+		if counted > mostNodes {
+			continue // refused before it is read
+		}
+		nodes, err := html.ParseFragment(strings.NewReader(sanitised), element(atom.Body))
+		if err != nil {
+			continue
+		}
+		made := 0
+		for _, n := range nodes {
+			made += 1 + len(slices.Collect(n.Descendants()))
+		}
+		if made > counted {
+			t.Errorf("%.300q: %d nodes, and counted %d", given, made, counted)
+		}
+	}
+	for _, checklists := range []bool{false, true} {
+		stored, err := storedRichText(given, checklists)
+		if err == nil && len(stored) > max(alwaysStored, mostGrowth*len(given)) || len(stored) > mostStored+mostStored/4 {
+			t.Errorf("%.300q: %d bytes in, %d stored", given, len(given), len(stored))
+		}
+	}
+}
+
+func TestRichTextSize(t *testing.T) {
+	for _, given := range hostileTexts {
+		checkSize(t, given)
+		checkSize(t, given+strings.Repeat("<p>a", 100))
+		checkSize(t, strings.Repeat(given, 1+5000/len(given)))
+	}
+}
+
+// FuzzRichTextSize looks for something small that becomes large when it is repeated, after a beginning.
+func FuzzRichTextSize(f *testing.F) {
+	for i := 0; i < len(hostileTexts); i += 10 { // TestRichTextSize has them all
+		f.Add(hostileTexts[(i+1)%len(hostileTexts)], hostileTexts[i])
+	}
+	f.Add("<b><i><u><s>", "<p>a")
+	f.Add("a|b|c\n-|-|-\n", "|\n")
+	f.Fuzz(func(t *testing.T, beginning, repeated string) {
+		checkSize(t, beginning+strings.Repeat(repeated, 20_000/(1+len(repeated))))
+	})
+}

@@ -3,7 +3,6 @@ package crm
 import (
 	"regexp"
 	"strconv"
-	"strings"
 
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
@@ -15,33 +14,12 @@ import (
 	"github.com/yuin/goldmark/util"
 )
 
-// newMarkdown reads CommonMark and tables, as Relaticle does, and shows the HTML inside as text.
+// newMarkdown reads CommonMark and tables, as Relaticle does, and shows the HTML inside as text. It
+// has no names for addresses, "[Stato]: aperto", because that is a line a person wrote and would go.
 func newMarkdown(more ...goldmark.Extender) goldmark.Markdown {
-	return goldmark.New(goldmark.WithExtensions(append(more, extension.Table)...),
+	reader := parser.NewParser(parser.WithBlockParsers(parser.DefaultBlockParsers()...), parser.WithInlineParsers(parser.DefaultInlineParsers()...))
+	return goldmark.New(goldmark.WithParser(reader), goldmark.WithExtensions(append(more, extension.Table)...),
 		goldmark.WithRendererOptions(renderer.WithNodeRenderers(util.Prioritized(tagsAsText{}, 0))))
-}
-
-// The reader of Markdown takes a time that grows with the square of the marks in one paragraph: a
-// megabyte of "*a_" is minutes. It stops at 5,000 of them in one, or as much work in several, and at
-// more lines than anybody writes.
-const (
-	mostMarkdownWork = 5000 * 5000
-	mostLines        = 100_000
-)
-
-var (
-	emptyLine = regexp.MustCompile(`\n[ \t\r]*\n`)
-	// Quotes and lists a hundred deep, on one line.
-	tooDeep = regexp.MustCompile(`(?m)^(?:[ \t]*(?:>|(?:[-+*]|\d{1,9}[.)])[ \t])){100}`)
-)
-
-func isKnotted(markdown string) bool {
-	work := 0
-	for _, paragraph := range emptyLine.Split(markdown, -1) {
-		marks := strings.Count(paragraph, "*") + strings.Count(paragraph, "_") + strings.Count(paragraph, "[")
-		work += marks * marks
-	}
-	return work > mostMarkdownWork || strings.Count(markdown, "\n") > mostLines || tooDeep.MatchString(markdown)
 }
 
 // tagsAsText writes the HTML inside a Markdown text as it was typed. goldmark leaves it out.

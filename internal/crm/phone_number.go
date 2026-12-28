@@ -4,43 +4,81 @@ import (
 	"errors"
 	"regexp"
 	"strings"
+	"unicode"
 
 	"github.com/nyaruka/phonenumbers"
 )
 
-var errNotAPhone = errors.New("non è un numero di telefono valido con il prefisso internazionale, come +39 02 1234567")
+var (
+	errNotAPhone = errors.New("non è un numero di telefono valido con il prefisso internazionale, come +39 02 1234567")
+	errTwoPhones = errors.New("non è un numero solo: scrivi un numero per volta, e un interno come +39 02 1234567 int. 12")
+)
 
-// international is a number with its country code and no letters but those that begin an extension.
-// The library alone would find a number inside a sentence, and read letters as the keys of a
-// telephone: "+49 30 123 Rosa" as +49 30 123 7672.
-var international = regexp.MustCompile(`(?i)^\s*(?:tel:)?[\s(]*\+[^\pL]+(?:(?:;ext=|ext\.?|int\.?|x)\s*\d{1,7}\s*)?$`)
+var (
+	// international is a number with its country code, and an extension after it. The library alone
+	// would find a number inside a sentence, and read letters as the keys of a telephone: "+49 30 123
+	// Rosa" as +49 30 123 7672.
+	international = regexp.MustCompile(`(?i)^(?:tel:)?[ (]*(\+[^\pL]+?)(?:[ ,;(-]*(?:;ext=|(?:ext|est|interno|int)[.:]?|x) *(\d{1,7}) *\)?)?$`)
+	// notOne ends in what may be a second number, or an extension nobody named: "/8", " - 12", "(12)".
+	notOne = regexp.MustCompile(`(?:/ *\d{1,2}|(?: [\p{Pd}−] *|[\p{Pd}−] +)\d{1,3}|\( *\d{1,3} *\)) *$`)
+)
 
 // storedPhone writes a number as it is kept, valid for its country: +3902123456, an extension after
 // it as ;ext=12.
 func storedPhone(entry string) (string, error) {
-	number, err := readPhone(entry)
-	if err != nil {
+	number, abroad, err := readPhone(entry)
+	switch {
+	case err != nil:
 		return "", err
+	// +39 (0)331 1234567 is also a number of Gallarate, but who writes the zero in brackets means it goes.
+	case isItalianMobile(abroad):
+		return writePhone(abroad), nil
+	case phonenumbers.IsValidNumber(number):
+		return writePhone(number), nil
+	case abroad != nil && phonenumbers.IsValidNumber(abroad):
+		return writePhone(abroad), nil
 	}
-	if !phonenumbers.IsValidNumber(number) {
-		// An Italian mobile written +39 (0)335 has a zero that no mobile begins with.
-		number, err = readPhone(strings.Replace(entry, "(0)", "", 1))
-		if err != nil || !phonenumbers.IsValidNumber(number) {
-			return "", errNotAPhone
-		}
-	}
-	return writePhone(number), nil
+	return "", errNotAPhone
 }
 
-func readPhone(entry string) (*phonenumbers.PhoneNumber, error) {
-	if !international.MatchString(entry) {
-		return nil, errNotAPhone
+// readPhone reads a number as it is written and, when there is one in brackets, without its zero.
+func readPhone(entry string) (number, abroad *phonenumbers.PhoneNumber, err error) {
+	parts := international.FindStringSubmatch(strings.TrimSpace(strings.Map(seen, entry)))
+	if parts == nil {
+		return nil, nil, errNotAPhone
 	}
-	number, err := phonenumbers.Parse(entry, phonenumbers.UNKNOWN_REGION)
+	written, extension := parts[1], ""
+	if notOne.MatchString(written) {
+		return nil, nil, errTwoPhones
+	}
+	if parts[2] != "" {
+		extension = phonenumbers.RFC3966_EXTN_PREFIX + parts[2]
+	}
+	number, err = phonenumbers.Parse(written+extension, phonenumbers.UNKNOWN_REGION)
 	if err != nil {
-		return nil, errNotAPhone
+		return nil, nil, errNotAPhone
 	}
-	return number, nil
+	if shorter := strings.Replace(written, "(0)", "", 1); shorter != written {
+		// What cannot be read without its zero is read with it alone.
+		abroad, _ = phonenumbers.Parse(shorter+extension, phonenumbers.UNKNOWN_REGION)
+	}
+	return number, abroad, nil
+}
+
+// seen drops the marks that come with a number copied from another program, which nobody sees, and
+// makes every blank one of the keyboard.
+func seen(r rune) rune {
+	switch {
+	case unicode.Is(unicode.Cf, r):
+		return -1
+	case unicode.IsSpace(r):
+		return ' '
+	}
+	return r
+}
+
+func isItalianMobile(number *phonenumbers.PhoneNumber) bool {
+	return number.GetCountryCode() == 39 && number.GetNationalNumber() >= 1e9 && phonenumbers.GetNumberType(number) == phonenumbers.MOBILE
 }
 
 // writePhone adds the extension, which E.164 has no place for.
