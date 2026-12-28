@@ -340,10 +340,12 @@ export function guardPipeline(
   });
 }
 
-/** The sentence for a failed read, from the route's error code (crm_api_errors.go). */
+/** The sentence for a failed read, from the route's error code (crm_api_errors.go). A 413 with no
+ * code is the proxy in front of the route refusing the body itself. */
 export function crmErrorText(error: unknown, t: TFunction): string {
   if (!(error instanceof HttpError)) return t('crm.errors.generic');
-  return t(`crm.errors.${error.reason}`, {
+  const code = error.status === 413 && error.reason === '' ? 'crm_too_long' : error.reason;
+  return t(`crm.errors.${code}`, {
     message: error.detail,
     defaultValue: t('crm.errors.generic'),
   });

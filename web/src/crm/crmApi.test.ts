@@ -408,4 +408,11 @@ describe('a failed read', () => {
     await i18n.changeLanguage('en');
     expect(crmErrorText(tooLong, i18n.t)).toMatch(/^The text is too long/);
   });
+
+  it('says the same of a 413 that is not the route’s own: a proxy refuses with no code', async () => {
+    await i18n.changeLanguage('it');
+    expect(crmErrorText(new HttpError(413), i18n.t)).toMatch(/^Il testo è troppo lungo/);
+    await i18n.changeLanguage('en');
+    expect(crmErrorText(new HttpError(413), i18n.t)).toMatch(/^The text is too long/);
+  });
 });
