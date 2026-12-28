@@ -5,8 +5,6 @@ package crm
 
 import (
 	"context"
-
-	"github.com/chetto1983/aura/internal/crm/crmdb/sqlc"
 )
 
 // formatted is a rich text of a write as it is to be kept, or why it cannot be.
@@ -26,15 +24,13 @@ func (f formatted) restates(stored, brought string) bool {
 }
 
 // prepare reads what a write needs before its transaction: the fields of the kind, and the formatted texts
-// converted. id is the record being changed, empty for a new one.
-func (s *Store) prepare(ctx context.Context, c Caller, e Entity, id string, w Write) (Write, error) {
+// converted.
+func (s *Store) prepare(ctx context.Context, c Caller, e Entity, w Write) (Write, error) {
 	fields, err := s.fields(ctx, c.WorkspaceID)
 	if err != nil {
 		return Write{}, err
 	}
 	w.fields, w.formatted = fields[e.Type], map[string]formatted{}
-	var held map[string]sqlc.RecordValuesRow
-	checklists := e.Type == "task"
 	for _, f := range w.fields {
 		raw, named := w.Custom[f.Code]
 		if !named || f.Type != richType || f.Encrypted {
@@ -46,19 +42,7 @@ func (s *Store) prepare(ctx context.Context, c Caller, e Entity, id string, w Wr
 			continue
 		}
 		var done formatted
-		done.kept, done.err = readRichText(ctx, text, checklists)
-		if done.err == nil && isID(id) {
-			if held == nil {
-				if held, err = s.valuesOf(ctx, c, e, id); err != nil {
-					return Write{}, err
-				}
-			}
-			if stored := held[f.ID].TextValue; stored.Valid && stored.String != done.kept {
-				if again, err := readRichText(ctx, stored.String, checklists); err == nil {
-					done.stored, done.again = stored.String, again
-				}
-			}
-		}
+		done.kept, done.err = readRichText(ctx, text, e.Type == "task")
 		// A caller who gave up while waiting is not told that the text is wrong.
 		if ctx.Err() != nil {
 			return Write{}, ctx.Err()
@@ -66,4 +50,28 @@ func (s *Store) prepare(ctx context.Context, c Caller, e Entity, id string, w Wr
 		w.formatted[f.Code] = done
 	}
 	return w, nil
+}
+
+// restating converts again the texts that the record holds otherwise than the write brings them. Like prepare
+// it is for before the transaction.
+func (s *Store) restating(ctx context.Context, c Caller, e Entity, id string, w Write) (Write, error) {
+	if len(w.formatted) == 0 || !isID(id) {
+		return w, nil
+	}
+	held, err := s.valuesOf(ctx, c, e, id)
+	if err != nil {
+		return Write{}, err
+	}
+	for _, f := range w.fields {
+		done, brought := w.formatted[f.Code]
+		stored := held[f.ID].TextValue
+		if !brought || done.err != nil || !stored.Valid || stored.String == done.kept {
+			continue
+		}
+		if again, err := readRichText(ctx, stored.String, e.Type == "task"); err == nil {
+			done.stored, done.again = stored.String, again
+			w.formatted[f.Code] = done
+		}
+	}
+	return w, ctx.Err()
 }

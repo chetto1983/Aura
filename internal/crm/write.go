@@ -34,6 +34,13 @@ type Write struct {
 	fields    []field
 	formatted map[string]formatted
 
+	// matched is the value an upsert finds its record by, which the record then always holds, and unkept why
+	// that value can be looked for and not be kept. merges adds to the lists instead of replacing them. They
+	// mean nothing for any other write.
+	matched claim
+	unkept  error
+	merges  bool
+
 	// wrong is what could not be read. It is said with whatever else is found wrong once the fields
 	// are known, so that a person corrects everything at once.
 	wrong refusals
@@ -125,6 +132,15 @@ func ParseWrite(e Entity, raw map[string]json.RawMessage) (Write, error) {
 	return w, nil
 }
 
+// withName is the write, refused when it has no name at all as whatever may make a record is.
+func (w Write) withName(e Entity) Write {
+	if w.Name == nil {
+		w.wrong = w.wrong.clone()
+		w.wrong.add(e.name, e.nameLabel(), "è obbligatorio.")
+	}
+	return w
+}
+
 func (w *Write) readName(e Entity, raw json.RawMessage) {
 	sent, isText := opened(raw).(string)
 	name := strings.TrimSpace(sent)
@@ -156,6 +172,10 @@ func (w *Write) readLinks(to target, raw json.RawMessage) {
 	entries, isList := entriesOf(opened(raw))
 	if !isList {
 		w.wrong.add(to.argument, to.label, "serve un elenco di id; [] per nessuno.")
+		return
+	}
+	if len(entries) > mostEntries {
+		w.wrong.add(to.argument, to.label, "%s.", errTooMany)
 		return
 	}
 	ids := []string{}

@@ -28,6 +28,8 @@ const (
 	// amountLimit is the largest amount taken. Below it too a floating-point number does not keep the
 	// cents of every amount, and one it would change is refused.
 	amountLimit = 1e15
+	// mostEntries is how many values a call may list in one place: each is compared with the others.
+	mostEntries = 1000
 )
 
 // Each is said after the field's label, as the end of a sentence.
@@ -43,6 +45,7 @@ var (
 	errNotSwitch   = errors.New("deve essere true o false")
 	errNotOne      = errors.New("prende una scelta sola: il suo nome o il suo id")
 	errNotList     = errors.New("deve essere un elenco, come [\"uno\", \"due\"]")
+	errTooMany     = fmt.Errorf("sono troppi valori in una volta: al massimo %d", mostEntries)
 	errNotTexts    = errors.New("deve essere un elenco di soli testi")
 	errEncryptedIn = errors.New("è cifrato e da qui non si può scrivere")
 	errUnknownKind = errors.New("è di un tipo che da qui non si può scrivere")
@@ -79,6 +82,9 @@ func (w Write) values(e Entity, fields []field, held holding, wrong *refusals) [
 		values[i].field = f
 		raw, named := w.Custom[f.Code]
 		if !named {
+			if w.isMatchedOn(f) {
+				values[i] = w.joined(values[i], held.value(f))
+			}
 			continue
 		}
 		var kept sqlc.RecordValuesRow
@@ -93,8 +99,42 @@ func (w Write) values(e Entity, fields []field, held holding, wrong *refusals) [
 			continue
 		}
 		values[i].kept = kept
+		values[i] = w.joined(values[i], held.value(f))
 	}
 	return values
+}
+
+func (w Write) isMatchedOn(f field) bool { return f.ID == w.matched.field.ID }
+
+// joined is what a list becomes in an upsert: what the record had and then what is sent, when the write
+// merges, and always the value the record was matched on. Nobody loses an address to a file that lacks it.
+func (w Write) joined(sent, had value) value {
+	if fieldKinds[sent.field.Type].column != jsonColumn {
+		return sent
+	}
+	list := sent.list()
+	if w.merges {
+		list = united(had.list(), list)
+	}
+	if w.isMatchedOn(sent.field) {
+		list = united(list, []string{w.matched.value})
+	}
+	if slices.Equal(list, sent.list()) {
+		return sent
+	}
+	sent.kept.JsonValue, _ = json.Marshal(list) // a list of texts has a JSON
+	return sent
+}
+
+// united is a list with those of the others that it lacks, letters aside.
+func united(list, others []string) []string {
+	list = slices.Clone(list)
+	for _, other := range others {
+		if !slices.ContainsFunc(list, func(one string) bool { return folded(one) == folded(other) }) {
+			list = append(list, other)
+		}
+	}
+	return list
 }
 
 // keep turns what was sent into the column of the field's type. Nothing sent is nothing kept, and so is
@@ -311,6 +351,9 @@ func (f field) several(sent any, had int) ([]string, error) {
 	if !isList {
 		return nil, errNotList
 	}
+	if len(entries) > mostEntries {
+		return nil, errTooMany
+	}
 	list := []string{}
 	for _, entry := range entries {
 		kept, err := f.entry(entry)
@@ -366,6 +409,8 @@ func (f field) entry(sent any) (string, error) {
 		}
 		return tag, nil
 	case "email":
+		// A mark nobody sees, as a copied address may carry, would make two addresses of one.
+		text = strings.Map(seen, text)
 		// ParseAddress also takes a name before the address, and answers the address alone.
 		read, err := mail.ParseAddress(text)
 		if err != nil || read.Address != text || utf8.RuneCountInString(text) > emailLimit {

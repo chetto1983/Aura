@@ -144,7 +144,16 @@ func ourRefusal(want, got *answer) {
 	wanted, ours := routeBody(want), routeBody(got)
 	if said, _ := ours["message"].(string); want.IsError && got.IsError && wanted != nil && said != "" && said != failureText {
 		wanted["message"] = said
+		delete(wanted, "errors") // the same by field, which Aura does not read
 	}
+}
+
+// toldBy is what a refusal says, of a tool or of a route.
+func toldBy(a *answer) string {
+	if said, _ := routeBody(a)["message"].(string); a.IsError && said != failureText && said != saveFailureText {
+		return cmp.Or(refusalText(a), said)
+	}
+	return refusalText(a)
 }
 
 func routeBody(a *answer) map[string]any {
@@ -357,7 +366,7 @@ func relatedConditionRefused(want, got *answer) {
 
 // undeclaredRefused is our refusal of an argument Relaticle ignored, when it is that one.
 func undeclaredRefused(want, got *answer) {
-	if !want.IsError && strings.Contains(refusalText(got), "non è accettato qui") {
+	if !want.IsError && strings.Contains(toldBy(got), "non è accettato qui") {
 		*want = *got
 	}
 }

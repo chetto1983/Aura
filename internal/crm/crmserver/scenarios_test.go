@@ -21,11 +21,10 @@ import (
 )
 
 // scenariosReplayed are the beginnings of the scenarios' names that a test here replays.
-var scenariosReplayed = []string{"create-", "update-", "link-", "delete-"}
+var scenariosReplayed = []string{"create-", "update-", "link-", "delete-", "upsert-"}
 
 // scenariosNotYet are the recorded scenarios the service cannot play, with who is to. It only shrinks.
 var scenariosNotYet = map[string]string{
-	"upsert-*":   "part 2, Task 3",
 	"settings-*": "part 3",
 }
 
@@ -33,6 +32,7 @@ func TestReplayCreates(t *testing.T) { replayScenarios(t, "create-") }
 func TestReplayUpdates(t *testing.T) { replayScenarios(t, "update-") }
 func TestReplayLinks(t *testing.T)   { replayScenarios(t, "link-") }
 func TestReplayDeletes(t *testing.T) { replayScenarios(t, "delete-") }
+func TestReplayUpserts(t *testing.T) { replayScenarios(t, "upsert-") }
 
 // A recorded scenario must not go unplayed without anybody noticing.
 func TestEveryScenarioIsAccountedFor(t *testing.T) {

@@ -16,13 +16,18 @@ import (
 // Create saves a new record with its custom fields, its links and its history, all of them or nothing, and
 // answers it as Get does. Everything wrong with the write is refused at once.
 func (s *Store) Create(ctx context.Context, c Caller, o Origin, e Entity, w Write) (Record, error) {
-	w, err := s.prepare(ctx, c, e, "", w)
+	w, err := s.prepare(ctx, c, e, w.withName(e))
 	if err != nil {
 		return Record{}, err
 	}
 	var made Record
-	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) (err error) {
-		made, err = s.in(tx).create(ctx, c, o, e, w)
+	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		inside := s.in(tx)
+		w, err := inside.bring(ctx, c, e, w)
+		if err != nil {
+			return err
+		}
+		made, err = inside.create(ctx, c, o, e, w)
 		return err
 	})
 	if err != nil {
@@ -32,16 +37,12 @@ func (s *Store) Create(ctx context.Context, c Caller, o Origin, e Entity, w Writ
 }
 
 func (s *Store) create(ctx context.Context, c Caller, o Origin, e Entity, w Write) (Record, error) {
-	if w.Name == nil {
-		w.wrong = w.wrong.clone()
-		w.wrong.add(e.name, e.nameLabel(), "è obbligatorio.")
-	}
 	checked, err := s.check(ctx, c, e, w, holding{})
 	if err != nil {
 		return Record{}, err
 	}
 	id, now := crmdb.NewID(), s.now()
-	if err := s.makeTags(ctx, c, checked.values, now); err != nil {
+	if err := s.makeTags(ctx, c, checked.values, holding{}, now); err != nil {
 		return Record{}, err
 	}
 	q := &statement{}
@@ -85,8 +86,8 @@ type checkedWrite struct {
 	names map[string]map[string]string
 }
 
-// check refuses at once everything that is wrong with a write. What nobody else may write meanwhile, a value
-// of one record only or a new tag, is locked until the transaction ends. held is the record being changed.
+// check refuses at once everything that is wrong with a write, whose values bring has locked. held is the
+// record being changed.
 func (s *Store) check(ctx context.Context, c Caller, e Entity, w Write, held holding) (checkedWrite, error) {
 	wrong := w.wrong.clone()
 	var err error
@@ -103,7 +104,7 @@ func (s *Store) check(ctx context.Context, c Caller, e Entity, w Write, held hol
 		checked.demand(&wrong, link, w.Links[link.argument]...)
 	}
 	checked.values = w.values(e, w.fields, held, &wrong)
-	if err := s.claim(ctx, c, e, checked.values, held, &wrong); err != nil {
+	if err := s.refuseTaken(ctx, c, e, w, checked.values, held, &wrong); err != nil {
 		return checkedWrite{}, err
 	}
 	return checked, wrong.err()
@@ -233,9 +234,9 @@ func (s *Store) addLinks(ctx context.Context, e Entity, id string, to target, id
 
 // makeTags makes an option of each tag nobody has used yet. Those of one write have one rank, after all the
 // others.
-func (s *Store) makeTags(ctx context.Context, c Caller, values []value, now pgtype.Timestamp) error {
+func (s *Store) makeTags(ctx context.Context, c Caller, values []value, held holding, now pgtype.Timestamp) error {
 	var ids, fields, tags []string
-	for _, tag := range newTags(values) {
+	for _, tag := range newTags(values, held) {
 		ids, fields, tags = append(ids, crmdb.NewID()), append(fields, tag.field.ID), append(tags, tag.value)
 	}
 	if len(ids) == 0 {

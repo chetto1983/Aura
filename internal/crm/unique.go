@@ -2,8 +2,8 @@ package crm
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 )
@@ -57,62 +57,65 @@ func sameTyped(column, kind string) string {
 	return " WHEN '" + column + "' THEN v." + column + " = a.value::" + kind
 }
 
-// claim locks the values of the write that belong to one record only and its new tags, then refuses the
-// first that a live record has, and takes for a new tag the one somebody made meanwhile. A lock before the
-// look is what keeps two writes at once from both finding nothing. What the record holds already is not
-// looked at: a pair that is there stays until somebody touches it.
-func (s *Store) claim(ctx context.Context, c Caller, e Entity, values []value, held holding, wrong *refusals) error {
-	var claims []claim
-	for _, v := range values {
-		if !v.field.unique() {
-			continue
-		}
-		had := held.value(v.field).claims()
-		for _, one := range v.claims() {
-			if !slices.ContainsFunc(had, func(kept claim) bool { return kept.value == one.value }) {
-				claims = append(claims, one)
-			}
-		}
-	}
-	tags := newTags(values)
+// mostClaims is how many values one write may lock. Postgres keeps the locks of everybody in one table of a
+// few thousand, and a write that filled it would stop the others.
+const mostClaims = 200
+
+// bring locks, to the end of the transaction, what the write brings that no other may bring meanwhile: the
+// values that belong to one record only, the one an upsert is matched on, and the new tags. A lock before the
+// look is what keeps two writes at once from both finding nothing.
+//
+// Every write does it first, in one statement and before it holds the row of a record: locks taken in one
+// order by everybody are never waited for in a circle. So it cannot ask what the record holds already, and
+// locks that too. A tag that somebody made meanwhile is an option in the fields of the write it answers.
+func (s *Store) bring(ctx context.Context, c Caller, e Entity, w Write) (Write, error) {
+	claims, tags := w.brought()
 	if len(claims)+len(tags) == 0 {
-		return nil
+		return w, nil
 	}
-	if err := s.lockValues(ctx, e, append(slices.Clone(claims), tags...)); err != nil {
-		return err
+	if len(claims)+len(tags) > mostClaims {
+		return Write{}, &InputError{fmt.Sprintf("Troppi valori in una volta: tra etichette nuove e valori che sono di un record solo se ne salvano al massimo %d.", mostClaims)}
 	}
-	if err := s.refuseTaken(ctx, c, e, claims, held.id, wrong); err != nil {
-		return err
+	if err := s.lockValues(ctx, e, append(claims, tags...)); err != nil {
+		return Write{}, err
 	}
 	if len(tags) == 0 {
-		return nil
+		return w, nil
 	}
 	fields, err := s.fields(ctx, c.WorkspaceID)
 	if err != nil {
-		return err
+		return Write{}, err
 	}
-	for i := range values {
-		if values[i].field.Type != tagsType {
-			continue
-		}
-		values[i].field = fields.coded(e.Type, values[i].field.Code)
-		if list := values[i].list(); len(list) > 0 {
-			for j, tag := range list {
-				if known := values[i].field.called(tag); known.Name != "" {
-					list[j] = known.Name
-				}
-			}
-			if values[i].kept.JsonValue, err = json.Marshal(list); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
+	w.fields = fields[e.Type]
+	return w, nil
 }
 
-// lockValues holds values of fields to the end of the transaction. Every write that may bring one takes it
-// here: the locks of one call are taken in one order, whatever the order of the values, so that two calls
-// never wait for each other.
+// brought are the values of the write that belong to one record only, and its new tags. A value that cannot
+// be read is left out: the write is refused for it. A list may be longer than its field takes, since the
+// record may hold as many.
+func (w Write) brought() (claims, tags []claim) {
+	if w.matched.value != "" {
+		claims = append(claims, w.matched)
+	}
+	for _, f := range w.fields {
+		raw, named := w.Custom[f.Code]
+		if !named || !f.unique() && f.Type != tagsType {
+			continue
+		}
+		kept, err := f.keep(raw, false, math.MaxInt)
+		if err != nil {
+			continue
+		}
+		one := value{f, kept}
+		if f.unique() {
+			claims = append(claims, one.claims()...)
+		}
+		tags = append(tags, newTags([]value{one}, holding{})...)
+	}
+	return claims, tags
+}
+
+// lockValues holds values of fields to the end of the transaction, in one order whatever that of the values.
 func (s *Store) lockValues(ctx context.Context, e Entity, claims []claim) error {
 	fields, values := columnsOf(claims)
 	_, err := s.db.Exec(ctx, `SELECT pg_advisory_xact_lock(l.key) FROM (
@@ -124,8 +127,23 @@ func (s *Store) lockValues(ctx context.Context, e Entity, claims []claim) error 
 	return nil
 }
 
-// refuseTaken refuses the values that a live record has, own aside, and says which record by its name.
-func (s *Store) refuseTaken(ctx context.Context, c Caller, e Entity, claims []claim, own string, wrong *refusals) error {
+// refuseTaken refuses the values that another live record has, and says which by its name. What the record
+// holds already is not looked at: a pair that is there stays until somebody touches it. Nor is the value an
+// upsert was matched on, which no other has.
+func (s *Store) refuseTaken(ctx context.Context, c Caller, e Entity, w Write, brought []value, held holding, wrong *refusals) error {
+	var claims []claim
+	for _, v := range brought {
+		if !v.field.unique() {
+			continue
+		}
+		had := held.value(v.field).claims()
+		for _, one := range v.claims() {
+			known := func(kept claim) bool { return kept.field.ID == one.field.ID && kept.value == one.value }
+			if !known(w.matched) && !slices.ContainsFunc(had, known) {
+				claims = append(claims, one)
+			}
+		}
+	}
 	if len(claims) == 0 {
 		return nil
 	}
@@ -136,7 +154,7 @@ func (s *Store) refuseTaken(ctx context.Context, c Caller, e Entity, claims []cl
 	}
 	q := &statement{}
 	read, err := s.query(ctx, "SELECT DISTINCT ON (a.place) a.place, r."+e.name+" AS holder FROM custom_field_values v JOIN "+e.Table+
-		" r ON r.id = v.entity_id AND r.id <> "+q.arg(own)+" AND "+q.live("r", e.Table, c.WorkspaceID)+
+		" r ON r.id = v.entity_id AND r.id <> "+q.arg(held.id)+" AND "+q.live("r", e.Table, c.WorkspaceID)+
 		" JOIN unnest("+q.arg(fields)+"::text[], "+q.arg(values)+"::text[], "+q.arg(columns)+"::text[]) WITH ORDINALITY a (field, value, kept, place)"+
 		" ON a.field = v.custom_field_id AND "+sameKept+
 		" WHERE v.tenant_id = "+q.arg(c.WorkspaceID)+" AND v.entity_type = "+q.arg(e.Type)+
@@ -158,15 +176,17 @@ func columnsOf(claims []claim) (fields, values []string) {
 	return fields, values
 }
 
-// newTags are the tags among the values that are no option of their field yet.
-func newTags(values []value) []claim {
+// newTags are the tags among the values that are no option of their field yet. One that the record holds
+// all the same, as Relaticle left some, stays as it is.
+func newTags(values []value, held holding) []claim {
 	var tags []claim
 	for _, v := range values {
 		if v.field.Type != tagsType {
 			continue
 		}
+		had := held.value(v.field).list()
 		for _, tag := range v.list() {
-			if v.field.called(tag).ID == "" {
+			if v.field.called(tag).ID == "" && !slices.Contains(had, tag) {
 				tags = append(tags, claim{v.field, tag, tag})
 			}
 		}

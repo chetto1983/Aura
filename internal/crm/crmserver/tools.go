@@ -105,7 +105,8 @@ func readArguments(raw json.RawMessage) (arguments, error) {
 	}
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.UseNumber()
-	if err := decoder.Decode(&args); err != nil {
+	// What comes after the object would be ignored.
+	if err := decoder.Decode(&args); err != nil || len(bytes.TrimSpace(raw[decoder.InputOffset():])) > 0 {
 		return nil, &crm.InputError{Text: "Gli argomenti devono essere un oggetto JSON."}
 	}
 	// The decoder keeps the last of two equal names. In a filter the other would be a condition ignored.

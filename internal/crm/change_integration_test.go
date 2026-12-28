@@ -15,7 +15,8 @@ import (
 )
 
 // The changes that make every statement one can: a record whose name, owner, values and new tag change and
-// whose missing rows are made, a task whose links go and come, one attach and one delete.
+// whose missing rows are made, a task whose links go and come, one attach, a row of an import that makes a
+// record and one that changes it, and one delete.
 func TestAChangeIsWholeOrNothing(t *testing.T) {
 	store, caller, pool, broken := writing(t)
 	company, task := kind(t, "company"), kind(t, "task")
@@ -56,6 +57,16 @@ func TestAChangeIsWholeOrNothing(t *testing.T) {
 			_, err := store.Link(ctx, caller, byHand, task, linked, parsed(task, `{"company_ids":["`+acme+`"]}`), false)
 			return err
 		},
+		"row that makes one": func(ctx context.Context) error {
+			_, err := store.Upsert(ctx, caller, fromAFile, company, "riga.example", true, write(t, company,
+				`{"name":"Di riga","custom_fields":{"domains":["riga.example","altra-riga.example"],"etichette":["mai in fila"],"profilo":"Uno"}}`))
+			return err
+		},
+		"row that changes one": func(ctx context.Context) error {
+			_, err := store.Upsert(ctx, caller, fromAFile, company, "RIGA.example", true, write(t, company,
+				`{"name":"Di riga due","custom_fields":{"domains":["terza-riga.example"],"etichette":["mai in fila due"],"profilo":"Due","dipendenti":3}}`))
+			return err
+		},
 		"delete": func(ctx context.Context) error {
 			_, err := store.Delete(ctx, caller, byHand, company, full)
 			return err
@@ -75,7 +86,7 @@ func TestAChangeIsWholeOrNothing(t *testing.T) {
 		},
 	}
 	// Each in its turn, broken at each of its statements in both ways, until it is made whole.
-	for _, name := range []string{"update with missing rows", "update", "update of links", "attach", "detach", "delete"} {
+	for _, name := range []string{"update with missing rows", "update", "update of links", "attach", "detach", "row that makes one", "row that changes one", "delete"} {
 		before := crmtest.Rows(t, pool)
 		for at, made := int64(1), false; !made; at++ {
 			for _, how := range ways {

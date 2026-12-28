@@ -21,20 +21,24 @@ type locked struct {
 
 // onRecord makes one change to a record that is there, whole or not at all, and answers it as Get does.
 // The record's row is held until the end: the changes of two people to one record are made one after the
-// other, and each sees what the one before it left.
-func (s *Store) onRecord(ctx context.Context, c Caller, e Entity, id string, include []string,
-	change func(inside *Store, own locked) error) (Record, error) {
+// other, and each sees what the one before it left. What the write brings is locked before the row.
+func (s *Store) onRecord(ctx context.Context, c Caller, e Entity, id string, include []string, w Write,
+	change func(inside *Store, own locked, w Write) error) (Record, error) {
 	if !isID(id) {
 		return Record{}, ErrNotFound
 	}
 	var made Record
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		inside := s.in(tx)
+		w, err := inside.bring(ctx, c, e, w)
+		if err != nil {
+			return err
+		}
 		own, err := inside.lock(ctx, c, e, id)
 		if err != nil {
 			return err
 		}
-		if err := change(inside, own); err != nil {
+		if err := change(inside, own, w); err != nil {
 			return err
 		}
 		made, err = inside.Get(ctx, c, e, id, include)
@@ -71,11 +75,14 @@ func (s *Store) lock(ctx context.Context, c Caller, e Entity, id string) (locked
 // Update changes what the write brings of a record that is there, and answers it as Get does. What it
 // brings as it already is changes nothing: a call sent again leaves no second line in the history.
 func (s *Store) Update(ctx context.Context, c Caller, o Origin, e Entity, id string, w Write) (Record, error) {
-	w, err := s.prepare(ctx, c, e, id, w)
+	w, err := s.prepare(ctx, c, e, w)
 	if err != nil {
 		return Record{}, err
 	}
-	return s.onRecord(ctx, c, e, id, nil, func(inside *Store, own locked) error {
+	if w, err = s.restating(ctx, c, e, id, w); err != nil {
+		return Record{}, err
+	}
+	return s.onRecord(ctx, c, e, id, nil, w, func(inside *Store, own locked, w Write) error {
 		return inside.update(ctx, c, o, e, own, w)
 	})
 }
@@ -122,7 +129,7 @@ func (s *Store) update(ctx context.Context, c Caller, o Origin, e Entity, own lo
 			}
 		}
 	}
-	if err := s.write(ctx, c, e, own.id, found, saved); err != nil {
+	if err := s.write(ctx, c, e, held, found, saved); err != nil {
 		return err
 	}
 	if err := s.relink(ctx, c, e, &saved, found.links, checked.names); err != nil {
@@ -196,11 +203,11 @@ func changedValues(w Write, held holding, values []value, found *changes, saved 
 
 // write saves the record's own columns and custom values. Its moment of change moves with either of them,
 // and not with its links.
-func (s *Store) write(ctx context.Context, c Caller, e Entity, id string, found changes, saved save) error {
+func (s *Store) write(ctx context.Context, c Caller, e Entity, held holding, found changes, saved save) error {
 	if len(found.columns)+len(found.altered)+len(found.missing) == 0 {
 		return nil
 	}
-	if err := s.makeTags(ctx, c, append(slices.Clone(found.altered), found.missing...), saved.at); err != nil {
+	if err := s.makeTags(ctx, c, append(slices.Clone(found.altered), found.missing...), held, saved.at); err != nil {
 		return err
 	}
 	q := &statement{}
@@ -210,13 +217,13 @@ func (s *Store) write(ctx context.Context, c Caller, e Entity, id string, found 
 			sets = append(sets, column+" = "+q.arg(to))
 		}
 	}
-	if _, err := s.db.Exec(ctx, "UPDATE "+e.Table+" SET "+strings.Join(sets, ", ")+" WHERE id = "+q.arg(id), q.args...); err != nil {
+	if _, err := s.db.Exec(ctx, "UPDATE "+e.Table+" SET "+strings.Join(sets, ", ")+" WHERE id = "+q.arg(held.id), q.args...); err != nil {
 		return fmt.Errorf("change the %s: %w", e.Type, err)
 	}
-	if err := s.setValues(ctx, c, e, id, found.altered); err != nil {
+	if err := s.setValues(ctx, c, e, held.id, found.altered); err != nil {
 		return err
 	}
-	return s.addValues(ctx, c, e, id, found.missing)
+	return s.addValues(ctx, c, e, held.id, found.missing)
 }
 
 // setValues writes over the rows of the fields, all in one statement.

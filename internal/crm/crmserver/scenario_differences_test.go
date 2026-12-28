@@ -14,7 +14,7 @@ import (
 // refusedInstead is our refusal, with these words in it, of what Relaticle saved.
 func refusedInstead(words string) func(want, got *answer) {
 	return func(want, got *answer) {
-		if !want.IsError && strings.Contains(refusalText(got), words) {
+		if !want.IsError && strings.Contains(toldBy(got), words) {
 			*want = *got
 		}
 	}
@@ -196,6 +196,16 @@ func nothingSaved(want, got *answer) {
 // savedNothingInstead is our answer that changes no row, to a call Relaticle failed on.
 func savedNothingInstead(want, got *answer) {
 	if want.IsError && !got.IsError && len(got.Rows) == 0 {
+		*want = *got
+	}
+}
+
+// foundInstead is our save in the one record that has the value, where Relaticle had let a second one take it
+// and asked which of the two.
+func foundInstead(want, got *answer) {
+	asked, _ := routeBody(want)["matches"].([]any)
+	found, _ := routeBody(got)["data"].(map[string]any)
+	if want.IsError && !got.IsError && len(asked) == 2 && found != nil && found["id"] == asked[0] {
 		*want = *got
 	}
 }

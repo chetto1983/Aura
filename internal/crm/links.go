@@ -42,7 +42,7 @@ func (s *Store) Link(ctx context.Context, c Caller, o Origin, e Entity, id strin
 	for _, link := range e.links {
 		counts = append(counts, link.code()+"Count")
 	}
-	return s.onRecord(ctx, c, e, id, counts, func(inside *Store, own locked) error {
+	return s.onRecord(ctx, c, e, id, counts, Write{}, func(inside *Store, own locked, _ Write) error {
 		current, err := inside.linksOf(ctx, e, own.id)
 		if err != nil {
 			return err

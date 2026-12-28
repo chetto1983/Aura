@@ -16,6 +16,8 @@ type Entity struct {
 
 	// name is the column a person knows a record by.
 	name string
+	// match is the code of the custom field an import finds a record by; empty where there is none.
+	match string
 	// refs are the columns that point at another row, answered among the attributes.
 	refs []string
 	// links are the rows a write links it to, in the order the history tells them.
@@ -80,7 +82,7 @@ func withActivity(morph string, relations ...relation) []relation {
 var entities = []Entity{
 	{
 		Type: "company", Table: "companies", Title: "Azienda", List: "list-companies-tool", Get: "get-company-tool", Create: "create-company-tool",
-		name: "name", refs: []string{"account_owner_id"},
+		name: "name", match: "domains", refs: []string{"account_owner_id"},
 		relations: withActivity("company", creatorRelation,
 			toOne("accountOwner", usersTable, "account_owner_id"),
 			children("people", "people", "company_id"),
@@ -88,7 +90,7 @@ var entities = []Entity{
 	},
 	{
 		Type: "people", Table: "people", Title: "Persona", List: "list-people-tool", Get: "get-people-tool", Create: "create-people-tool",
-		name: "name", refs: []string{"company_id"},
+		name: "name", match: "emails", refs: []string{"company_id"},
 		relations: withActivity("people", creatorRelation, toOne("company", "companies", "company_id")),
 	},
 	{
@@ -132,6 +134,9 @@ func EntityOf(morph string) (Entity, bool) {
 	}
 	return entities[i], true
 }
+
+// Match is the code of the custom field an import finds a record of this kind by, empty where there is none.
+func (e Entity) Match() string { return e.match }
 
 // FilterNames are what a filter can name at its top, in the order a refusal gives them.
 func (e Entity) FilterNames() []string {

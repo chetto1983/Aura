@@ -133,10 +133,15 @@ Of a scenario the entry names the step (`scenarios/create-tags#07`). The rulings
 | `update-links-of-a-note#01`, `#02`, `update-links-of-a-task#01` | Links removed at once are written by the name of what was linked (W24) |
 | `update-then-its-history#05` | Not a difference of the service: the mark of a recorded moment lost its offset |
 | `link-removed-from-a-deleted-record#01` | A link to a deleted record can be detached (W16) |
+| `upsert-an-owner`, `upsert-keeps-what-the-file-lacks#02` | A row that names an owner is refused, not saved without it (W17) |
+| `upsert-a-value-of-two-records` | A second record cannot take an email in other letters, so the row finds one and nothing is asked (W20); `TestOldDuplicatesAsk` has the question |
+| `upsert-clashes-with-another-record#03` | An email in other letters is the same email (W20) |
+| `upsert-merges-past-the-limit#02`, `#05` | A list that a merge made longer than its limit may be saved again (W11) |
+| `upsert-without-the-matched-field-in-the-body#05`, `#06` | The value a row is matched on is always kept, so the same row finds its record again (W12) |
 
 ## How a replay compares a scenario
 
-The replay (`TestReplayCreates`, `-Updates`, `-Links`, `-Deletes`) starts each scenario from its own copy of `rows.sql`, sets the clock one second later
+The replay (`TestReplayCreates`, `-Updates`, `-Links`, `-Deletes`, `-Upserts`) starts each scenario from its own copy of `rows.sql`, sets the clock one second later
 at each step, and puts its own marks. Marks are compared by pairs: what matters is that the id in one place is the id in the
 other place, not the number it got. A scenario of a task still to be written stands in `scenariosNotYet`, by name and task.
 
