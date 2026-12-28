@@ -40,17 +40,17 @@ func TestPassExtractsOfficeInvoiceHeaders(t *testing.T) {
 		"Fattura n.: 2026_001", "Cliente: acme spa", "Partita IVA: IT01234567890", "Data emissione: 12/01/2026", "Stato: pagata",
 	}})
 	want := []string{
+		"type=l-fattura by rule:l-fattura",
 		"custom:cf-numero=2026_001 by extractor",
 		"counterparty=l-acme by extractor",
 		"document_date=2026-01-12 by extractor",
 		"custom:cf-stato=pagata by extractor",
-		"type=l-fattura by rule:l-fattura",
 	}
 	if !slices.Equal(refs(got), want) {
 		t.Fatalf("suggestions = %v\nwant          %v", refs(got), want)
 	}
-	if got[1].Evidence != "Cliente: acme spa" || got[0].Display != "2026_001" {
-		t.Fatalf("evidence %q, display %v", got[1].Evidence, got[0].Display)
+	if got[2].Evidence != "Cliente: acme spa" || got[1].Display != "2026_001" {
+		t.Fatalf("evidence %q, display %v", got[2].Evidence, got[1].Display)
 	}
 	iso := l.suggestions(DocumentText{HeaderPairs: []string{"Data emissione: 2026-02-05"}})
 	if !slices.Equal(refs(iso), []string{"document_date=2026-02-05 by extractor"}) {
@@ -68,6 +68,29 @@ func TestPassProposesAnUnknownCounterparty(t *testing.T) {
 	f := Fields{Values: got}
 	if p := f.projection(); p.Counterparty != "" {
 		t.Fatalf("a proposal reached the filterable projection: %+v", p)
+	}
+}
+
+// The other party of a header is a name, not the person's own, and a known one however it is written.
+func TestPassReadsTheOtherPartyOfAHeader(t *testing.T) {
+	l := officeLists(t)
+	l.own = func(name string) bool { return name == "Impianti Sorgente" }
+	for pair, want := range map[string]string{
+		"Cliente: Impianti Sorgente":           "",
+		"Cliente:  Impianti  Sorgente ":        "",
+		"Fornitore: ACME S.p.A.":               "l-acme",
+		"Fornitore: Acme":                      "l-acme",
+		"Cliente: Rossi\n\u202eSRL":            "new:Rossi SRL",
+		"Cliente: " + strings.Repeat("è", 121): "",
+		"Cliente: --":                          "",
+	} {
+		got := l.suggestions(DocumentText{HeaderPairs: []string{pair}})
+		if want == "" && len(got) == 0 {
+			continue
+		}
+		if len(got) != 1 || got[0].ValueKey != want {
+			t.Errorf("%q = %v, want %q", pair, refs(got), want)
+		}
 	}
 }
 

@@ -50,18 +50,9 @@ func (d writtenDate) found() Found {
 func datesIn(text string, end int) []writtenDate {
 	var out []writtenDate
 	for from := 0; from < end; {
-		m := datePattern.FindStringSubmatchIndex(text[from:end])
-		if m == nil {
+		m := nextDate(text, from)
+		if m == nil || m[1] > end {
 			break
-		}
-		for i := range m {
-			if m[i] >= 0 {
-				m[i] += from
-			}
-		}
-		if digitAt(text, m[0]-1) || digitAt(text, m[1]) {
-			from = m[0] + 1
-			continue
 		}
 		from = m[1]
 		iso, ok := isoOfMatch(text, m)
@@ -77,6 +68,26 @@ func datesIn(text string, end int) []writtenDate {
 		})
 	}
 	return out
+}
+
+// nextDate is the next match of datePattern in text at or after from, by positions in text, or nil. No
+// digit may touch it.
+func nextDate(text string, from int) []int {
+	for {
+		m := datePattern.FindStringSubmatchIndex(text[from:])
+		if m == nil {
+			return nil
+		}
+		for i := range m {
+			if m[i] >= 0 {
+				m[i] += from
+			}
+		}
+		if !digitAt(text, m[0]-1) && !digitAt(text, m[1]) {
+			return m
+		}
+		from = m[0] + 1
+	}
 }
 
 func digitAt(text string, i int) bool {

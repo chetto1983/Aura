@@ -160,6 +160,13 @@ func (s *Store) ApplyToDocuments(ctx context.Context, identityID string, documen
 	if err := validateDiff(d); err != nil {
 		return err
 	}
+	chosen := make([]ValueRef, 0, len(d.Set))
+	for _, v := range d.Set {
+		chosen = append(chosen, v.ref())
+	}
+	if err := s.takeLabels(ctx, identityID, chosen); err != nil {
+		return err
+	}
 	d, err := s.adoptInDiff(ctx, identityID, d)
 	if err != nil {
 		return err

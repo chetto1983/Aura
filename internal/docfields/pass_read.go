@@ -199,7 +199,7 @@ func readLongPassages(ctx context.Context, c *arcadedb.Client, key string, page 
 	return nil
 }
 
-// passLists reads the identity's labels and custom fields, with the rules compiled.
+// passLists reads the identity's labels, custom fields and own names, with the rules compiled.
 func (s *Store) passLists(ctx context.Context, identityID string) (passLists, error) {
 	c, err := s.client(ctx, identityID)
 	if err != nil {
@@ -221,7 +221,14 @@ func (s *Store) passLists(ctx context.Context, identityID string) (passLists, er
 	for _, row := range rows {
 		custom[str(row["name_key"])] = str(row["id"])
 	}
-	return compileLists(labels, custom)
+	lists, err := compileLists(labels, custom)
+	if err != nil || s.own == nil {
+		return lists, err
+	}
+	if lists.own, err = s.own(ctx, identityID); err != nil {
+		return passLists{}, fmt.Errorf("read the own names: %w", err)
+	}
+	return lists, nil
 }
 
 // label reads one label by id.

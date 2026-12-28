@@ -129,7 +129,30 @@ func (a routedAsker) Ask(ctx context.Context, state string, qs []decide.Question
 type documentFiller interface {
 	FillDue(ctx context.Context, identityID string, limit int, model bool) ([]docfields.DocumentText, error)
 	FillTypes(ctx context.Context, identityID string) (types []docfields.Label, left []string, err error)
+	Labels(ctx context.Context, identityID string, kind docfields.Kind) ([]docfields.Label, error)
 	Fill(ctx context.Context, identityID string, doc docfields.DocumentText, values, guesses []docfields.Value, model bool) error
+}
+
+// answersReader reads what a person said of themselves: their language, their name and their firms.
+type answersReader func(ctx context.Context, identityID string) (onboarding.Answers, error)
+
+func profilesOf(pool *pgxpool.Pool) answersReader {
+	store := onboarding.NewProfileStore(pool)
+	return func(ctx context.Context, identityID string) (onboarding.Answers, error) {
+		answers, _, err := store.Load(ctx, identityID)
+		return answers, err
+	}
+}
+
+// ownNames is how the rules pass knows the person's own names.
+func ownNames(profile answersReader) docfields.OwnNames {
+	return func(ctx context.Context, identityID string) (func(string) bool, error) {
+		answers, err := profile(ctx, identityID)
+		if err != nil {
+			return nil, err
+		}
+		return docfill.OwnNames(answers.Name, answers.Company).Is, nil
+	}
 }
 
 // documentFillPass gives one identity's papers their fields after documentFieldsPass has applied the
@@ -139,7 +162,7 @@ type documentFillPass struct {
 	identityID string
 	fields     documentFiller
 	model      *decisionModel
-	language   func(ctx context.Context, identityID string) (locale.Lang, error)
+	profile    answersReader
 	// writes holds back an identity whose store refuses what was found: its paper stays due, and
 	// each try costs a request to the model.
 	writes pause
@@ -181,19 +204,29 @@ func (p *documentFillPass) ProcessOnce(ctx context.Context) (int, error) {
 }
 
 func (p *documentFillPass) lists(ctx context.Context) (docfill.Lists, error) {
-	language, err := p.language(ctx, p.identityID)
+	profile, err := p.profile(ctx, p.identityID)
 	if err != nil {
 		return docfill.Lists{}, fmt.Errorf("fill documents: read the profile: %w", err)
 	}
-	labels, left, err := p.fields.FillTypes(ctx, p.identityID)
+	types, left, err := p.fields.FillTypes(ctx, p.identityID)
 	if err != nil {
 		return docfill.Lists{}, err
 	}
-	own := make([]docfill.Name, 0, len(labels))
-	for _, label := range labels {
-		own = append(own, docfill.Name{ID: label.ID, Name: label.Name})
+	correspondents, err := p.fields.Labels(ctx, p.identityID, docfields.KindCounterparty)
+	if err != nil {
+		return docfill.Lists{}, err
 	}
-	return docfill.Lists{Types: docfill.Types(own, left, language), Language: language}, nil
+	language := locale.ResolveLang(profile.Lang)
+	return docfill.Lists{Types: docfill.Types(listNames(types), left, language), Correspondents: listNames(correspondents),
+		Own: docfill.OwnNames(profile.Name, profile.Company), Language: language}, nil
+}
+
+func listNames(labels []docfields.Label) []docfill.Name {
+	out := make([]docfill.Name, 0, len(labels))
+	for _, label := range labels {
+		out = append(out, docfill.Name{ID: label.ID, Name: label.Name})
+	}
+	return out
 }
 
 func valuesOf(found []docfill.Found) []docfields.Value {
@@ -205,6 +238,8 @@ func valuesOf(found []docfill.Found) []docfields.Value {
 			v.ValueKey = f.Date
 		case f.Name.ID == "":
 			v = docfields.Proposed(f.Field, f.Name.Name)
+		default:
+			v.Display = f.Name.Name
 		}
 		v.SetBy, v.Evidence = docfields.SetByExtractor, f.Evidence
 		if f.ByModel {
@@ -219,11 +254,7 @@ func valuesOf(found []docfill.Found) []docfields.Value {
 // at a time. The worker of an identity is kept for its pause.
 func newDocumentFillWorker(cfg *config.Config, pool *pgxpool.Pool, fields *docfields.Store, heat *identityHeat) *runtimeIngestionWorker {
 	model := &decisionModel{route: decisionRoute(cfg, pool), now: time.Now}
-	profiles := onboarding.NewProfileStore(pool)
-	language := func(ctx context.Context, identityID string) (locale.Lang, error) {
-		answers, _, err := profiles.Load(ctx, identityID)
-		return locale.ResolveLang(answers.Lang), err
-	}
+	profile := profilesOf(pool)
 	worker := newRuntimeIngestionWorker("document fill pass", &runtimeTenantIngestionProcessor{
 		identities:     identity.New(pool),
 		width:          1,
@@ -231,7 +262,7 @@ func newDocumentFillWorker(cfg *config.Config, pool *pgxpool.Pool, fields *docfi
 		heat:           heat,
 		retainWorkers:  true,
 		worker: func(identityID, _ string) runtimeIngestionProcessor {
-			return &documentFillPass{identityID: identityID, fields: fields, model: model, language: language}
+			return &documentFillPass{identityID: identityID, fields: fields, model: model, profile: profile}
 		},
 	}, runtimeIngestionPollInterval)
 	worker.interruptible = true

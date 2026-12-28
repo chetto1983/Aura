@@ -17,7 +17,7 @@ import (
 	"github.com/chetto1983/aura/internal/docfields"
 	"github.com/chetto1983/aura/internal/docfill"
 	"github.com/chetto1983/aura/internal/identity"
-	"github.com/chetto1983/aura/internal/locale"
+	"github.com/chetto1983/aura/internal/onboarding"
 )
 
 // fakePaper is one paper of fakeFiller, with what the last fill wrote on it.
@@ -34,6 +34,7 @@ type fakePaper struct {
 type fakeFiller struct {
 	papers   []*fakePaper
 	types    []docfields.Label
+	senders  []docfields.Label
 	left     []string
 	writeErr error
 }
@@ -50,6 +51,13 @@ func (f *fakeFiller) FillDue(_ context.Context, _ string, limit int, model bool)
 
 func (f *fakeFiller) FillTypes(context.Context, string) ([]docfields.Label, []string, error) {
 	return f.types, f.left, nil
+}
+
+func (f *fakeFiller) Labels(_ context.Context, _ string, kind docfields.Kind) ([]docfields.Label, error) {
+	if kind != docfields.KindCounterparty {
+		return nil, fmt.Errorf("asked for the %s list", kind)
+	}
+	return f.senders, nil
 }
 
 func (f *fakeFiller) Fill(_ context.Context, _ string, doc docfields.DocumentText, values, guesses []docfields.Value, model bool) error {
@@ -81,7 +89,8 @@ func papers(n int) *fakeFiller {
 	return f
 }
 
-// fakeDecisions answers every type question "Fattura" until reply says otherwise, and counts.
+// fakeDecisions answers every type question "Fattura", and the sender's two with their first option,
+// until reply says otherwise, and counts.
 type fakeDecisions struct {
 	mu    sync.Mutex
 	n     int
@@ -117,7 +126,7 @@ func (d *fakeDecisions) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		State     string `json:"state"`
 		Questions map[string]struct {
-			Criteria map[string]*string `json:"criteria"`
+			Criteria json.RawMessage `json:"criteria"`
 		} `json:"questions"`
 	}
 	_ = json.NewDecoder(r.Body).Decode(&body)
@@ -135,11 +144,17 @@ func (d *fakeDecisions) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	answers := map[string]any{}
 	for id, q := range body.Questions {
 		probabilities := map[string]float64{}
-		for name := range q.Criteria {
+		var criteria map[string]*string
+		_ = json.Unmarshal(q.Criteria, &criteria)
+		choice := "Fattura"
+		if _, offered := criteria[choice]; !offered {
+			choice, _, _ = strings.Cut(strings.TrimPrefix(string(q.Criteria), `{"`), `"`)
+		}
+		for name := range criteria {
 			probabilities[name] = 0
 		}
-		probabilities["Fattura"] = 0.97
-		answers[id] = map[string]any{"choice": "Fattura", "probabilities": probabilities}
+		probabilities[choice] = 0.97
+		answers[id] = map[string]any{"choice": choice, "probabilities": probabilities}
 	}
 	_ = json.NewEncoder(w).Encode(map[string]any{"answers": answers})
 }
@@ -158,11 +173,13 @@ type fillBench struct {
 	model *fakeDecisions
 	route decide.Route
 	clock time.Time
+	// profile is the person's: with no name and no company, nobody's sender is asked.
+	profile onboarding.Answers
 }
 
 func newFillBench(t *testing.T, store *fakeFiller) *fillBench {
 	t.Helper()
-	b := &fillBench{store: store, model: &fakeDecisions{}, clock: time.Date(2026, 12, 27, 10, 0, 0, 0, time.UTC)}
+	b := &fillBench{store: store, model: &fakeDecisions{}, profile: onboarding.Answers{Lang: "it"}, clock: time.Date(2026, 12, 27, 10, 0, 0, 0, time.UTC)}
 	srv := httptest.NewServer(b.model)
 	t.Cleanup(srv.Close)
 	b.route = decide.Route{BaseURL: srv.URL}
@@ -172,7 +189,7 @@ func newFillBench(t *testing.T, store *fakeFiller) *fillBench {
 			route:  func(context.Context) (decide.Route, error) { return b.route, nil },
 			client: decide.Client{HTTP: srv.Client()}, now: func() time.Time { return b.clock },
 		},
-		language: func(context.Context, string) (locale.Lang, error) { return locale.LangIT, nil },
+		profile: func(context.Context, string) (onboarding.Answers, error) { return b.profile, nil },
 	}
 	return b
 }
@@ -233,8 +250,8 @@ func TestTheTypesOfferedAreThePersons(t *testing.T) {
 	b := newFillBench(t, store)
 	b.model.answer(status(http.StatusBadRequest))
 	b.run(t)
-	if g := store.papers[0].guesses; len(g) != 1 || g[0].ValueKey != "lbl-1" || g[0].Display != nil {
-		t.Fatalf("the type named in the text = %+v, want the person's label", g)
+	if g := store.papers[0].guesses; len(g) != 1 || g[0].ValueKey != "lbl-1" || g[0].Display != "FATTURA" {
+		t.Fatalf("the type named in the text = %+v, want the person's label with its name", g)
 	}
 }
 
@@ -309,7 +326,7 @@ func TestAServiceThatIsDownIsAskedAtLongerAndLongerPauses(t *testing.T) {
 
 // other is a second identity asking the same model.
 func (b *fillBench) other(store *fakeFiller) *documentFillPass {
-	return &documentFillPass{identityID: "b", fields: store, model: b.pass.model, language: b.pass.language}
+	return &documentFillPass{identityID: "b", fields: store, model: b.pass.model, profile: b.pass.profile}
 }
 
 // sweep runs both passes until neither has work, then lets a minute go by, n times.
@@ -489,7 +506,7 @@ func TestAStoppedDaemonLeavesThePaperDueAndDoesNotPauseTheModel(t *testing.T) {
 func TestAnUnreadableRouteOrProfileIsAnError(t *testing.T) {
 	down := errors.New("postgres is down")
 	b := newFillBench(t, papers(1))
-	b.pass.language = func(context.Context, string) (locale.Lang, error) { return "", down }
+	b.pass.profile = func(context.Context, string) (onboarding.Answers, error) { return onboarding.Answers{}, down }
 	if n, err := b.pass.ProcessOnce(t.Context()); n != 0 || !errors.Is(err, down) || b.model.requests() != 0 {
 		t.Fatalf("profile: %d, %v", n, err)
 	}

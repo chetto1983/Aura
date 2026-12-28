@@ -12,15 +12,21 @@ import (
 // The questions are the spike's, word for word: a changed word is another measurement
 // (spikes/documents-fill/FINDINGS.md, "To build"). The English option for none was not measured.
 const (
-	typeInstructions = "Which kind of document is this? Choose the option whose description fits the document as a whole."
-	dateInstructions = "Each option is a date written in this document, with the words around it. Which one is the date of the document " +
+	typeInstructions   = "Which kind of document is this? Choose the option whose description fits the document as a whole."
+	senderInstructions = "The archive belongs to «%s». Each option is a piece of text taken from the top of this document. Which one " +
+		"names the other party: the firm, office or person that issued the document or, when «%s» issued it, the one " +
+		"it is addressed to?"
+	issuerInstructions = "Who issued this document?"
+	dateInstructions   = "Each option is a date written in this document, with the words around it. Which one is the date of the document " +
 		"itself: the day it was issued, written or signed or, for an account statement, the day its period closes? A due " +
 		"date, the start of a period and the date of another document it cites are not."
 )
 
 var (
-	dateNone = decide.Option{Name: "none", Description: "None of these is the date of the document itself."}
-	typeNone = map[locale.Lang]decide.Option{
+	senderNone = decide.Option{Name: "none", Description: "The other party is not named."}
+	issuerNone = decide.Option{Name: "none", Description: "Somebody else."}
+	dateNone   = decide.Option{Name: "none", Description: "None of these is the date of the document itself."}
+	typeNone   = map[locale.Lang]decide.Option{
 		locale.LangIT: {Name: "Nessuno di questi", Description: "Un altro tipo di documento."},
 		locale.LangEN: {Name: "None of these", Description: "A different kind of document."},
 	}

@@ -188,6 +188,9 @@ func (f *Fields) remove(ref ValueRef, actor string, now time.Time) []Event {
 // takes reports whether a found value has room: its single field is empty, or the tag absent, and
 // the person did not refuse it.
 func (f *Fields) takes(v Value) bool {
+	if name, proposed := strings.CutPrefix(v.ValueKey, proposedPrefix); proposed && f.refusedName(v.Field, name) {
+		return false
+	}
 	return v.SetBy != SetByOperator && !f.rejected(v.ref()) && f.index(v.ref()) < 0 &&
 		(!singleValued(v.Field) || f.value(v.Field).Field == "")
 }

@@ -2,13 +2,14 @@ package docfields
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
+	"time"
+
+	"github.com/google/uuid"
 
 	"github.com/chetto1983/aura/internal/arcadedb"
-	"github.com/chetto1983/aura/internal/docfields/rules"
 )
 
 // The fill pass (docs/superpowers/specs/2026-12-27-documents-like-paperless-design.md, section 2)
@@ -24,10 +25,11 @@ const (
 )
 
 // Rows of DocumentFieldsStamp beside the library's own mark: the papers from before are marked, and
-// each type name the person took off their list.
+// each type name the person took off their list, and the id of each label they deleted.
 const (
 	stampFill       = "fill"
 	stampTypeLeft   = "type-left:"
+	stampDeleted    = "label-deleted:"
 	markBeforeBatch = 500
 )
 
@@ -109,13 +111,14 @@ func (s *Store) FillTypes(ctx context.Context, identityID string) (types []Label
 	if err != nil {
 		return nil, nil, err
 	}
-	left, err = typesLeft(ctx, c)
-	return types, left, err
+	stamps, err := readStamps(ctx, c)
+	return types, stampsOf(stamps, stampTypeLeft), err
 }
 
 // Fill writes what was found on a paper, as FillDue read it: each value into a field that is empty,
 // unless the person refused it, and the guesses beside the fields still open. model says whether one
-// was asked. A paper confirmed, moved, removed or indexed again since is left as it is.
+// was asked. A value that names a label carries the label's name as its Display, for when the label has
+// gone since the lists were read. A paper confirmed, moved, removed or indexed again since is left as it is.
 func (s *Store) Fill(ctx context.Context, identityID string, doc DocumentText, values, guesses []Value, model bool) (err error) {
 	defer func() { err = withoutDetail(err) }()
 	for _, vs := range [][]Value{values, guesses} {
@@ -147,9 +150,11 @@ func (s *Store) Fill(ctx context.Context, identityID string, doc DocumentText, v
 	f, now, sc := &records[0], s.now(), newScript()
 	// The row of a library still completing may lack the review date its record has.
 	if f.ReviewedAt == nil {
-		if values, guesses, err = s.onTheLists(ctx, c, f, values, guesses); err != nil {
+		lists, err := readPersonLists(ctx, c)
+		if err != nil {
 			return err
 		}
+		values, guesses = lists.settle(sc, f, values, guesses, now)
 		events := f.suggest(values, now)
 		for i := range guesses {
 			guesses[i].SetAt = now
@@ -171,74 +176,87 @@ func Proposed(field, name string) Value {
 	return Value{Field: field, ValueKey: proposedPrefix + name, Display: name}
 }
 
-// personLists are the labels a found value can name, and the type names the person took off.
+// personLists are the labels a found value can name, and what the person took off their lists: the
+// names of types, and the ids of any label.
 type personLists struct {
-	ids    map[string]bool
-	byName map[ValueRef]string
-	left   []string
+	names   map[string]string // by id
+	index   labelIndex
+	left    []string
+	deleted []string
 }
 
 func readPersonLists(ctx context.Context, c *arcadedb.Client) (personLists, error) {
-	rows, err := c.Query(ctx, "SELECT id, kind, name_key FROM "+arcadedb.DocumentLabelType, nil)
+	rows, err := c.Query(ctx, "SELECT id, kind, name FROM "+arcadedb.DocumentLabelType, nil)
 	if err != nil {
 		return personLists{}, fmt.Errorf("read labels: %w", err)
 	}
-	l := personLists{ids: make(map[string]bool, len(rows)), byName: make(map[ValueRef]string, len(rows))}
+	l := personLists{names: make(map[string]string, len(rows)), index: labelIndex{}}
 	for _, row := range rows {
-		id := str(row["id"])
-		l.ids[id] = true
-		l.byName[ValueRef{Field: fieldOf(Kind(str(row["kind"]))), ValueKey: str(row["name_key"])}] = id
+		id, name := str(row["id"]), str(row["name"])
+		l.names[id] = name
+		l.index.add(Kind(str(row["kind"])), name, id)
 	}
 	// After the labels, as in FillTypes.
-	l.left, err = typesLeft(ctx, c)
+	stamps, err := readStamps(ctx, c)
+	l.left, l.deleted = stampsOf(stamps, stampTypeLeft), stampsOf(stamps, stampDeleted)
 	return l, err
 }
 
-// onTheLists points each value and guess at the person's labels as they are now, and leaves out a
-// label deleted since it was offered and a type taken off the list. A value whose name is on no list
-// becomes a label if f takes it; a guess stays a name until the person takes it.
-func (s *Store) onTheLists(ctx context.Context, c *arcadedb.Client, f *Fields, values, guesses []Value) (taken, open []Value, err error) {
-	lists, err := readPersonLists(ctx, c)
-	if err != nil {
-		return nil, nil, err
-	}
+// settle points each value and guess at the person's labels as they are now, and leaves out a label
+// they deleted since it was offered, a type taken off the list and a name refused on f. A value whose
+// name is on no list becomes a label, in sc, if f takes it; a guess stays a name until the person takes it.
+func (l personLists) settle(sc *script, f *Fields, values, guesses []Value, now time.Time) (taken, open []Value) {
 	for _, v := range values {
-		v, ok := lists.resolve(v)
+		v, ok := l.resolve(f, v)
 		if !ok || !f.takes(v) {
 			continue
 		}
 		if name, proposed := strings.CutPrefix(v.ValueKey, proposedPrefix); proposed {
-			label, err := s.writeLabel(ctx, c, Label{Kind: listOfField[v.Field], Name: name, Algorithm: rules.None})
-			if errors.Is(err, ErrInvalid) {
-				// Its message quotes the name, and the pass's errors are logged.
-				return nil, nil, fmt.Errorf("%w: the person added the same %s meanwhile", ErrInvalid, v.Field)
-			} else if err != nil {
-				return nil, nil, err
+			kind := listOfField[v.Field]
+			id := foundLabelID(kind, name)
+			if l.names[id] != "" {
+				// The person gave the label of this name another one.
+				id = uuid.NewString()
 			}
-			v.ValueKey, v.Display = label.ID, nil
+			sc.addFoundLabel(id, kind, name, now)
+			v.ValueKey, v.Display = id, nil
 		}
 		taken = append(taken, v)
 	}
 	for _, g := range guesses {
-		if g, ok := lists.resolve(g); ok {
+		if g, ok := l.resolve(f, g); ok {
 			open = append(open, g)
 		}
 	}
-	return taken, open, nil
+	return taken, open
 }
 
-func (l personLists) resolve(v Value) (Value, bool) {
-	if _, labelled := listOfField[v.Field]; !labelled {
+// resolve names v by its label. A label read before the model answered may be gone since: with the last
+// document that held it, and v is its name again, or deleted by the person, and v goes too.
+func (l personLists) resolve(f *Fields, v Value) (Value, bool) {
+	kind, labelled := listOfField[v.Field]
+	if !labelled {
 		return v, true
 	}
 	name, proposed := strings.CutPrefix(v.ValueKey, proposedPrefix)
+	id := ""
 	if !proposed {
-		return v, l.ids[v.ValueKey]
+		if name = l.names[v.ValueKey]; name != "" {
+			id = v.ValueKey
+		} else if name, _ = v.Display.(string); name == "" || slices.Contains(l.deleted, v.ValueKey) {
+			return v, false
+		}
 	}
-	key := NameKey(name)
-	if id := l.byName[ValueRef{Field: v.Field, ValueKey: key}]; id != "" {
+	if f.refusedName(v.Field, name) {
+		return v, false
+	}
+	if id == "" {
+		id = l.index.find(kind, name)
+	}
+	if id != "" {
 		v.ValueKey, v.Display = id, nil
 		return v, true
 	}
-	return v, v.Field != FieldType || !slices.Contains(l.left, key)
+	v.ValueKey, v.Display = proposedPrefix+name, name
+	return v, kind != KindType || !slices.Contains(l.left, NameKey(name))
 }

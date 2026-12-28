@@ -1,0 +1,1703 @@
+{
+ "about": "The spike's 38 invented papers of a person with two own firms (spikes/documents-fill: own_firms*.json, results/round2.jsonl), for the correspondent alone. `correspondent` is the truth, `outcome` how fill.py did against it; the rest is as in papers.json.",
+ "person": "Davide Prova",
+ "own_firms": ["Falegnameria Brentasole S.r.l.", "Impianti Sorgente S.p.A."],
+ "papers": [
+  {
+   "file": "sorgente_cedolino_01.pdf",
+   "kind": "payslip from the employer",
+   "correspondent": "Impianti Sorgente S.p.A.",
+   "outcome": "right",
+   "text": "Impianti Sorgente S.p.A.\nViale dell'Industria 40, Castelmarzio (PD)\n\nPROSPETTO DI PAGA\n\nDipendente: Davide Prova   Matricola 0417   Qualifica: Impiegato tecnico liv. 5\n\nAssunto il 01/03/2021    Periodo di retribuzione: GENNAIO 2026\n\nVoce Ore/Giorni Base Competenze Trattenute\n\nRetribuzione ordinaria 168 2.310,00\n\nPremio di risultato 150,00\n\nContributo INPS 9,19% 2.460,00 226,07\n\nIRPEF netta 402,18\n\nNETTO DEL MESE  EUR 1.831,75\n\nFerie residue 9 gg - Permessi residui 14 ore\n\nAccredito sul conto del dipendente",
+   "pieces": [
+    "PROSPETTO DI PAGA",
+    "Assunto il",
+    "Periodo di retribuzione: GENNAIO 2026",
+    "Voce Ore/Giorni Base Competenze Trattenute",
+    "Ferie residue 9 gg",
+    "Permessi residui 14 ore",
+    "Accredito sul conto del dipendente"
+   ],
+   "questions": [
+    {
+     "state": "Impianti Sorgente S.p.A.\nViale dell'Industria 40, Castelmarzio (PD)\n\nPROSPETTO DI PAGA\n\nDipendente: Impianti Sorgente S.p.A.   Matricola 0417   Qualifica: Impiegato tecnico liv. 5\n\nAssunto il 01/03/2021    Periodo di retribuzione: GENNAIO 2026\n\nVoce Ore/Giorni Base Competenze Trattenute\n\nRetribuzione ordinaria 168 2.310,00\n\nPremio di risultato 150,00\n\nContributo INPS 9,19% 2.460,00 226,07\n\nIRPEF netta 402,18\n\nNETTO DEL MESE  EUR 1.831,75\n\nFerie residue 9 gg - Permessi residui 14 ore\n\nAccredito sul conto del dipendente",
+     "type": "choice",
+     "instructions": "The archive belongs to «Impianti Sorgente S.p.A.». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Impianti Sorgente S.p.A.» issued it, the one it is addressed to?",
+     "options": [
+      ["1", "PROSPETTO DI PAGA"],
+      ["2", "Assunto il"],
+      ["3", "Periodo di retribuzione: GENNAIO 2026"],
+      ["4", "Voce Ore/Giorni Base Competenze Trattenute"],
+      ["5", "Ferie residue 9 gg"],
+      ["6", "Permessi residui 14 ore"],
+      ["7", "Accredito sul conto del dipendente"],
+      ["none", "The other party is not named."]
+     ],
+     "probabilities": {
+      "1": 0.1532,
+      "2": 0.0068,
+      "3": 0.0083,
+      "4": 0.0104,
+      "5": 0.003,
+      "6": 0.0034,
+      "7": 0.0082,
+      "none": 0.8068
+     }
+    }
+   ],
+   "expect": {
+    "value": "Impianti Sorgente S.p.A.",
+    "by": "own firm, no other party"
+   }
+  },
+  {
+   "file": "sorgente_cedolino_02.pdf",
+   "kind": "payslip from the employer, its name only after the title",
+   "correspondent": "Impianti Sorgente S.p.A.",
+   "outcome": "right",
+   "text": "LIBRO UNICO DEL LAVORO\n\nMese di FEBBRAIO 2026\n\nAzienda: IMPIANTI SORGENTE SPA   Viale dell'Industria 40, Castelmarzio (PD)\n\nCognome e nome: PROVA DAVIDE   Matricola 0417\n\nVoce Ore/Giorni Base Competenze Trattenute\n\nRetribuzione ordinaria 160 2.310,00\n\nContributo INPS 9,19% 2.310,00 212,29\n\nIRPEF netta 371,40\n\nNETTO IN BUSTA  EUR 1.726,31\n\nTFR maturato nel mese 171,11",
+   "pieces": [
+    "LIBRO UNICO DEL LAVORO",
+    "Mese di FEBBRAIO 2026",
+    "Voce Ore/Giorni Base Competenze Trattenute"
+   ],
+   "questions": [
+    {
+     "state": "LIBRO UNICO DEL LAVORO\n\nMese di FEBBRAIO 2026\n\nAzienda: Impianti Sorgente S.p.A.   Viale dell'Industria 40, Castelmarzio (PD)\n\nCognome e nome: Impianti Sorgente S.p.A.   Matricola 0417\n\nVoce Ore/Giorni Base Competenze Trattenute\n\nRetribuzione ordinaria 160 2.310,00\n\nContributo INPS 9,19% 2.310,00 212,29\n\nIRPEF netta 371,40\n\nNETTO IN BUSTA  EUR 1.726,31\n\nTFR maturato nel mese 171,11",
+     "type": "choice",
+     "instructions": "The archive belongs to «Impianti Sorgente S.p.A.». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Impianti Sorgente S.p.A.» issued it, the one it is addressed to?",
+     "options": [
+      ["1", "LIBRO UNICO DEL LAVORO"],
+      ["2", "Mese di FEBBRAIO 2026"],
+      ["3", "Voce Ore/Giorni Base Competenze Trattenute"],
+      ["none", "The other party is not named."]
+     ],
+     "probabilities": {
+      "1": 0.0425,
+      "2": 0.0145,
+      "3": 0.0133,
+      "none": 0.9297
+     }
+    }
+   ],
+   "expect": {
+    "value": "Impianti Sorgente S.p.A.",
+    "by": "own firm, no other party"
+   }
+  },
+  {
+   "file": "lettera orario.pdf",
+   "kind": "letter from the employer to the person",
+   "correspondent": "Impianti Sorgente S.p.A.",
+   "outcome": "right",
+   "text": "Impianti Sorgente S.p.A.\nUfficio Personale - Viale dell'Industria 40, Castelmarzio (PD)\n\nEgregio Signor\n\nDavide Prova\n\nVia dei Carpini 16, 36099 Borgosile (VI)\n\nCastelmarzio, 9 marzo 2026\n\nOggetto: variazione dell'orario di lavoro\n\nCon la presente Le confermiamo che dal 1 aprile 2026 il Suo orario sarà\n\ndalle 8:00 alle 12:00 e dalle 13:30 alle 17:30, dal lunedì al venerdì.\n\nRestano invariate le altre condizioni.\n\nCordiali saluti\n\nLa responsabile del personale",
+   "pieces": [
+    "Castelmarzio",
+    "il Suo orario sarà",
+    "Restano invariate le altre condizioni."
+   ],
+   "questions": [
+    {
+     "state": "Impianti Sorgente S.p.A.\nUfficio Personale - Viale dell'Industria 40, Castelmarzio (PD)\n\nEgregio Signor\n\nImpianti Sorgente S.p.A.\n\nVia dei Carpini 16, 36099 Borgosile (VI)\n\nCastelmarzio, 9 marzo 2026\n\nOggetto: variazione dell'orario di lavoro\n\nCon la presente Le confermiamo che dal 1 aprile 2026 il Suo orario sarà\n\ndalle 8:00 alle 12:00 e dalle 13:30 alle 17:30, dal lunedì al venerdì.\n\nRestano invariate le altre condizioni.\n\nCordiali saluti\n\nLa responsabile del personale",
+     "type": "choice",
+     "instructions": "The archive belongs to «Impianti Sorgente S.p.A.». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Impianti Sorgente S.p.A.» issued it, the one it is addressed to?",
+     "options": [
+      ["1", "Castelmarzio"],
+      ["2", "il Suo orario sarà"],
+      ["3", "Restano invariate le altre condizioni."],
+      ["none", "The other party is not named."]
+     ],
+     "probabilities": {
+      "1": 0.4939,
+      "2": 0.0792,
+      "3": 0.0106,
+      "none": 0.4163
+     }
+    },
+    {
+     "state": "Impianti Sorgente S.p.A.\nUfficio Personale - Viale dell'Industria 40, Castelmarzio (PD)\n\nEgregio Signor\n\nDavide Prova\n\nVia dei Carpini 16, 36099 Borgosile (VI)\n\nCastelmarzio, 9 marzo 2026\n\nOggetto: variazione dell'orario di lavoro\n\nCon la presente Le confermiamo che dal 1 aprile 2026 il Suo orario sarà\n\ndalle 8:00 alle 12:00 e dalle 13:30 alle 17:30, dal lunedì al venerdì.\n\nRestano invariate le altre condizioni.\n\nCordiali saluti\n\nLa responsabile del personale",
+     "type": "choice",
+     "instructions": "Who issued this document?",
+     "options": [
+      ["Castelmarzio", null],
+      ["Impianti Sorgente S.p.A.", null],
+      ["none", "Somebody else."]
+     ],
+     "probabilities": {
+      "Castelmarzio": 0.0103,
+      "Impianti Sorgente S.p.A.": 0.9351,
+      "none": 0.0546
+     }
+    }
+   ],
+   "expect": {
+    "value": "Impianti Sorgente S.p.A.",
+    "by": "own firm, it issued it"
+   }
+  },
+  {
+   "file": "contratto di lavoro.pdf",
+   "kind": "contract between the employer and the person",
+   "correspondent": "Impianti Sorgente S.p.A.",
+   "outcome": "right",
+   "text": "CONTRATTO DI LAVORO SUBORDINATO A TEMPO INDETERMINATO\n\nTra Impianti Sorgente S.p.A., con sede in Castelmarzio (datore di lavoro)\n\ne Davide Prova, residente in Borgosile (lavoratore)\n\nCastelmarzio, 22/02/2021\n\nArt. 1 - Decorrenza\n\nIl rapporto di lavoro decorre dal 01/03/2021 con periodo di prova di tre mesi.\n\nArt. 2 - Mansioni e inquadramento\n\nImpiegato tecnico, livello 5 del contratto collettivo metalmeccanici industria.\n\nArt. 3 - Retribuzione\n\nEUR 2.310,00 lordi mensili per tredici mensilità.\n\nArt. 4 - Recesso\n\nIl preavviso è regolato dal contratto collettivo.",
+   "pieces": [
+    "CONTRATTO DI LAVORO SUBORDINATO A TEMPO INDETERMINATO",
+    "Tra",
+    "Castelmarzio",
+    "Art. 1",
+    "Decorrenza",
+    "Art. 2",
+    "Mansioni e inquadramento",
+    "Impiegato tecnico, livello 5 del contratto collettivo metalmeccanici industria."
+   ],
+   "questions": [
+    {
+     "state": "CONTRATTO DI LAVORO SUBORDINATO A TEMPO INDETERMINATO\n\nTra Impianti Sorgente S.p.A., con sede in Castelmarzio (datore di lavoro)\n\ne Impianti Sorgente S.p.A., residente in Borgosile (lavoratore)\n\nCastelmarzio, 22/02/2021\n\nArt. 1 - Decorrenza\n\nIl rapporto di lavoro decorre dal 01/03/2021 con periodo di prova di tre mesi.\n\nArt. 2 - Mansioni e inquadramento\n\nImpiegato tecnico, livello 5 del contratto collettivo metalmeccanici industria.\n\nArt. 3 - Retribuzione\n\nEUR 2.310,00 lordi mensili per tredici mensilità.\n\nArt. 4 - Recesso\n\nIl preavviso è regolato dal contratto collettivo.",
+     "type": "choice",
+     "instructions": "The archive belongs to «Impianti Sorgente S.p.A.». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Impianti Sorgente S.p.A.» issued it, the one it is addressed to?",
+     "options": [
+      ["1", "CONTRATTO DI LAVORO SUBORDINATO A TEMPO INDETERMINATO"],
+      ["2", "Tra"],
+      ["3", "Castelmarzio"],
+      ["4", "Art. 1"],
+      ["5", "Decorrenza"],
+      ["6", "Art. 2"],
+      ["7", "Mansioni e inquadramento"],
+      ["8", "Impiegato tecnico, livello 5 del contratto collettivo metalmeccanici industria."],
+      ["none", "The other party is not named."]
+     ],
+     "probabilities": {
+      "1": 0.0056,
+      "2": 0.118,
+      "3": 0.0675,
+      "4": 0.0061,
+      "5": 0.0049,
+      "6": 0.1499,
+      "7": 0.0122,
+      "8": 0.5276,
+      "none": 0.1083
+     }
+    },
+    {
+     "state": "CONTRATTO DI LAVORO SUBORDINATO A TEMPO INDETERMINATO\n\nTra Impianti Sorgente S.p.A., con sede in Castelmarzio (datore di lavoro)\n\ne Davide Prova, residente in Borgosile (lavoratore)\n\nCastelmarzio, 22/02/2021\n\nArt. 1 - Decorrenza\n\nIl rapporto di lavoro decorre dal 01/03/2021 con periodo di prova di tre mesi.\n\nArt. 2 - Mansioni e inquadramento\n\nImpiegato tecnico, livello 5 del contratto collettivo metalmeccanici industria.\n\nArt. 3 - Retribuzione\n\nEUR 2.310,00 lordi mensili per tredici mensilità.\n\nArt. 4 - Recesso\n\nIl preavviso è regolato dal contratto collettivo.",
+     "type": "choice",
+     "instructions": "Who issued this document?",
+     "options": [
+      ["Impiegato tecnico, livello 5 del contratto collettivo metalmeccanici industria.", null],
+      ["Impianti Sorgente S.p.A.", null],
+      ["none", "Somebody else."]
+     ],
+     "probabilities": {
+      "Impiegato tecnico, livello 5 del contratto collettivo metalmeccanici industria.": 0.0152,
+      "Impianti Sorgente S.p.A.": 0.9593,
+      "none": 0.0254
+     }
+    }
+   ],
+   "expect": {
+    "value": "Impianti Sorgente S.p.A.",
+    "by": "own firm, it issued it"
+   }
+  },
+  {
+   "file": "fattura malvasia 512.pdf",
+   "kind": "invoice from a supplier to the employer",
+   "correspondent": "Elettroforniture Malvasia S.r.l.",
+   "outcome": "right",
+   "text": "Elettroforniture Malvasia S.r.l.\nVia del Rame 7, Pontevecchiano (TV)\nP.IVA 00000004410 - info@malvasia.example\n\nFattura\nN. 512/2026   Data fattura: 14/04/2026\n\nSpett.le\n\nImpianti Sorgente S.p.A.\n\nViale dell'Industria 40, Castelmarzio (PD)\n\nP.IVA 00000005521\n\nDescrizione U.M. Q.tà Prezzo Importo\n\nCavo FG16 3G2,5 m 500 1,12 560,00\n\nInterruttore magnetotermico 16A pz 24 9,80 235,20\n\nImponibile      795,20\n\nIVA 22%         174,94\n\nTOTALE FATTURA  EUR 970,14\n\nScadenza pagamento: 30/06/2026 - Bonifico bancario",
+   "pieces": [
+    "Elettroforniture Malvasia S.r.l.",
+    "Fattura",
+    "Descrizione U.M. Q.tà Prezzo Importo",
+    "Scadenza pagamento",
+    "Bonifico bancario"
+   ],
+   "questions": [
+    {
+     "state": "Elettroforniture Malvasia S.r.l.\nVia del Rame 7, Pontevecchiano (TV)\nP.IVA 00000004410 - info@malvasia.example\n\nFattura\nN. 512/2026   Data fattura: 14/04/2026\n\nSpett.le\n\nImpianti Sorgente S.p.A.\n\nViale dell'Industria 40, Castelmarzio (PD)\n\nP.IVA 00000005521\n\nDescrizione U.M. Q.tà Prezzo Importo\n\nCavo FG16 3G2,5 m 500 1,12 560,00\n\nInterruttore magnetotermico 16A pz 24 9,80 235,20\n\nImponibile      795,20\n\nIVA 22%         174,94\n\nTOTALE FATTURA  EUR 970,14\n\nScadenza pagamento: 30/06/2026 - Bonifico bancario",
+     "type": "choice",
+     "instructions": "The archive belongs to «Impianti Sorgente S.p.A.». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Impianti Sorgente S.p.A.» issued it, the one it is addressed to?",
+     "options": [
+      ["1", "Elettroforniture Malvasia S.r.l."],
+      ["2", "Fattura"],
+      ["3", "Descrizione U.M. Q.tà Prezzo Importo"],
+      ["4", "Scadenza pagamento"],
+      ["5", "Bonifico bancario"],
+      ["none", "The other party is not named."]
+     ],
+     "probabilities": {
+      "1": 0.9199,
+      "2": 0.0185,
+      "3": 0.0059,
+      "4": 0.0049,
+      "5": 0.0037,
+      "none": 0.0472
+     }
+    }
+   ],
+   "expect": {
+    "value": "Elettroforniture Malvasia S.r.l.",
+    "by": "model"
+   }
+  },
+  {
+   "file": "ns preventivo ginestre.pdf",
+   "kind": "quote issued by the own firm to a customer",
+   "correspondent": "Residenza Le Ginestre",
+   "outcome": "right",
+   "text": "Falegnameria Brentasole S.r.l.\nVia dei Carpini 14, 36099 Borgosile (VI)\nP.IVA 00000003070 - info@brentasole.example\n\nOfferta commerciale / Preventivo\nPreventivo n. PV-12   Data 05/05/2026\n\nSpett.le\n\nResidenza Le Ginestre\n\nVia del Lago 22, Castelmarzio (PD)\n\nDescrizione U.M. Q.tà Prezzo Importo\n\nPorta interna rovere su misura pz 8 640,00 5.120,00\n\nPosa in opera h 12 38,00 456,00\n\nTotale offerta IVA esclusa: EUR 5.576,00\n\nValidità dell'offerta: 30 giorni dalla data del presente preventivo.\n\nPer accettazione (timbro e firma) ____________________",
+   "pieces": [
+    "Offerta commerciale / Preventivo",
+    "Preventivo n. PV-12 Data",
+    "Residenza Le Ginestre",
+    "Descrizione U.M. Q.tà Prezzo Importo",
+    "Validità dell'offerta: 30 giorni dalla data del presente preventivo."
+   ],
+   "questions": [
+    {
+     "state": "Falegnameria Brentasole S.r.l.\nVia dei Carpini 14, 36099 Borgosile (VI)\nP.IVA 00000003070 - info@brentasole.example\n\nOfferta commerciale / Preventivo\nPreventivo n. PV-12   Data 05/05/2026\n\nSpett.le\n\nResidenza Le Ginestre\n\nVia del Lago 22, Castelmarzio (PD)\n\nDescrizione U.M. Q.tà Prezzo Importo\n\nPorta interna rovere su misura pz 8 640,00 5.120,00\n\nPosa in opera h 12 38,00 456,00\n\nTotale offerta IVA esclusa: EUR 5.576,00\n\nValidità dell'offerta: 30 giorni dalla data del presente preventivo.\n\nPer accettazione (timbro e firma) ____________________",
+     "type": "choice",
+     "instructions": "The archive belongs to «Falegnameria Brentasole S.r.l.». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Falegnameria Brentasole S.r.l.» issued it, the one it is addressed to?",
+     "options": [
+      ["1", "Offerta commerciale / Preventivo"],
+      ["2", "Preventivo n. PV-12 Data"],
+      ["3", "Residenza Le Ginestre"],
+      ["4", "Descrizione U.M. Q.tà Prezzo Importo"],
+      ["5", "Validità dell'offerta: 30 giorni dalla data del presente preventivo."],
+      ["none", "The other party is not named."]
+     ],
+     "probabilities": {
+      "1": 0.0054,
+      "2": 0.0043,
+      "3": 0.8228,
+      "4": 0.0039,
+      "5": 0.0019,
+      "none": 0.1617
+     }
+    }
+   ],
+   "expect": {
+    "value": "Residenza Le Ginestre",
+    "by": "model"
+   }
+  },
+  {
+   "file": "sorgente a brentasole.pdf",
+   "kind": "letter from one own firm to the other",
+   "correspondent": "Impianti Sorgente S.p.A.",
+   "outcome": "right",
+   "text": "Impianti Sorgente S.p.A.\nUfficio Acquisti - Viale dell'Industria 40, Castelmarzio (PD)\n\nSpett.le\n\nFalegnameria Brentasole S.r.l.\n\nVia dei Carpini 14, 36099 Borgosile (VI)\n\nCastelmarzio, 20 maggio 2026\n\nOggetto: accesso al cantiere per la posa dei controtelai\n\nCon la presente Vi comunichiamo che il cantiere sarà accessibile dal lunedì\n\nal giovedì, previa consegna dell'elenco del personale.\n\nCordiali saluti\n\nL'ufficio acquisti",
+   "pieces": [
+    "Castelmarzio"
+   ],
+   "questions": [
+    {
+     "state": "Impianti Sorgente S.p.A.\nUfficio Acquisti - Viale dell'Industria 40, Castelmarzio (PD)\n\nSpett.le\n\nImpianti Sorgente S.p.A.\nVia dei Carpini 14, 36099 Borgosile (VI)\n\nCastelmarzio, 20 maggio 2026\n\nOggetto: accesso al cantiere per la posa dei controtelai\n\nCon la presente Vi comunichiamo che il cantiere sarà accessibile dal lunedì\n\nal giovedì, previa consegna dell'elenco del personale.\n\nCordiali saluti\n\nL'ufficio acquisti",
+     "type": "choice",
+     "instructions": "The archive belongs to «Impianti Sorgente S.p.A.». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Impianti Sorgente S.p.A.» issued it, the one it is addressed to?",
+     "options": [
+      ["1", "Castelmarzio"],
+      ["none", "The other party is not named."]
+     ],
+     "probabilities": {
+      "1": 0.4578,
+      "none": 0.5422
+     }
+    }
+   ],
+   "expect": {
+    "value": "Impianti Sorgente S.p.A.",
+    "by": "own firm, no other party"
+   }
+  },
+  {
+   "file": "lavori in casa.pdf",
+   "kind": "private paper with no firm and no other person",
+   "correspondent": null,
+   "outcome": "right",
+   "text": "Lavori in casa da fare entro l'estate\n\nCucina: cambiare la guarnizione del rubinetto e siliconare il lavello\n\nBagno: ridare il bianco al soffitto\n\nBalcone: due vasi nuovi e terra, spostare la rastrelliera\n\nCantina: buttare gli scatoloni vuoti, controllare l'umidità sul muro nord\n\nTinta avanzata: circa mezzo secchio",
+   "pieces": [
+    "Lavori in casa da fare entro l'estate",
+    "Cucina: cambiare la guarnizione del rubinetto e siliconare il lavello",
+    "Bagno: ridare il bianco al soffitto",
+    "Balcone: due vasi nuovi e terra, spostare la rastrelliera",
+    "Cantina: buttare gli scatoloni vuoti, controllare l'umidità sul muro nord",
+    "Tinta avanzata: circa mezzo secchio"
+   ],
+   "questions": [
+    {
+     "state": "Lavori in casa da fare entro l'estate\n\nCucina: cambiare la guarnizione del rubinetto e siliconare il lavello\n\nBagno: ridare il bianco al soffitto\n\nBalcone: due vasi nuovi e terra, spostare la rastrelliera\n\nCantina: buttare gli scatoloni vuoti, controllare l'umidità sul muro nord\n\nTinta avanzata: circa mezzo secchio",
+     "type": "choice",
+     "instructions": "The archive belongs to «Davide Prova». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Davide Prova» issued it, the one it is addressed to?",
+     "options": [
+      ["1", "Lavori in casa da fare entro l'estate"],
+      ["2", "Cucina: cambiare la guarnizione del rubinetto e siliconare il lavello"],
+      ["3", "Bagno: ridare il bianco al soffitto"],
+      ["4", "Balcone: due vasi nuovi e terra, spostare la rastrelliera"],
+      ["5", "Cantina: buttare gli scatoloni vuoti, controllare l'umidità sul muro nord"],
+      ["6", "Tinta avanzata: circa mezzo secchio"],
+      ["none", "The other party is not named."]
+     ],
+     "probabilities": {
+      "1": 0.0788,
+      "2": 0.0104,
+      "3": 0.0053,
+      "4": 0.0049,
+      "5": 0.0047,
+      "6": 0.0097,
+      "none": 0.8861
+     }
+    }
+   ],
+   "expect": {
+    "value": null,
+    "by": "no party named"
+   }
+  },
+  {
+   "file": "ricevuta garage.pdf",
+   "kind": "private paper with no firm, the other party is a person",
+   "correspondent": "Ottavio Lanzarini",
+   "outcome": "right",
+   "text": "RICEVUTA\n\nIo sottoscritto Ottavio Lanzarini, residente a Borgosile in Via Larga 31,\n\ndichiaro di aver ricevuto da Davide Prova la somma di EUR 300,00\n\nper l'affitto del garage di Via Larga 33, mesi di febbraio e marzo.\n\nBorgosile, 01/02/2026\n\nIn fede\n\nOttavio Lanzarini",
+   "pieces": [
+    "RICEVUTA",
+    "Io sottoscritto Ottavio Lanzarini, residente a Borgosile in Via Larga 31",
+    "per l'affitto del garage di Via Larga 33, mesi di febbraio e marzo.",
+    "Borgosile",
+    "Ottavio Lanzarini"
+   ],
+   "questions": [
+    {
+     "state": "RICEVUTA\n\nIo sottoscritto Ottavio Lanzarini, residente a Borgosile in Via Larga 31,\n\ndichiaro di aver ricevuto da Davide Prova la somma di EUR 300,00\n\nper l'affitto del garage di Via Larga 33, mesi di febbraio e marzo.\n\nBorgosile, 01/02/2026\n\nIn fede\n\nOttavio Lanzarini",
+     "type": "choice",
+     "instructions": "The archive belongs to «Davide Prova». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Davide Prova» issued it, the one it is addressed to?",
+     "options": [
+      ["1", "RICEVUTA"],
+      ["2", "Io sottoscritto Ottavio Lanzarini, residente a Borgosile in Via Larga 31"],
+      ["3", "per l'affitto del garage di Via Larga 33, mesi di febbraio e marzo."],
+      ["4", "Borgosile"],
+      ["5", "Ottavio Lanzarini"],
+      ["none", "The other party is not named."]
+     ],
+     "probabilities": {
+      "1": 0.0125,
+      "2": 0.3275,
+      "3": 0.023,
+      "4": 0.0291,
+      "5": 0.4184,
+      "none": 0.1895
+     }
+    }
+   ],
+   "expect": {
+    "value": "Ottavio Lanzarini",
+    "by": "model"
+   }
+  },
+  {
+   "file": "vetreria 77.pdf",
+   "kind": "invoice from a supplier to the own firm",
+   "correspondent": "Vetreria Lagomarino S.n.c.",
+   "outcome": "right",
+   "text": "Vetreria Lagomarino S.n.c.\nVia dei Mastri 5, Borgosile (VI)\nP.IVA 00000006613 - info@lagomarino.example\n\nFattura di vendita\nN. 77   Data fattura: 08/06/2026\n\nSpett.le\n\nFalegnameria Brentasole S.r.l.\n\nVia dei Carpini 14, 36099 Borgosile (VI)\n\nP.IVA 00000001234\n\nDescrizione U.M. Q.tà Prezzo Importo\n\nVetro satinato 6 mm temperato mq 14 58,00 812,00\n\nImponibile      812,00\n\nIVA 22%         178,64\n\nTOTALE FATTURA  EUR 990,64\n\nScadenza pagamento: 31/07/2026 - Bonifico bancario",
+   "pieces": [
+    "Vetreria Lagomarino S.n.c.",
+    "Fattura di vendita",
+    "N. 77 Data fattura",
+    "Descrizione U.M. Q.tà Prezzo Importo",
+    "Scadenza pagamento",
+    "Bonifico bancario"
+   ],
+   "questions": [
+    {
+     "state": "Vetreria Lagomarino S.n.c.\nVia dei Mastri 5, Borgosile (VI)\nP.IVA 00000006613 - info@lagomarino.example\n\nFattura di vendita\nN. 77   Data fattura: 08/06/2026\n\nSpett.le\n\nFalegnameria Brentasole S.r.l.\nVia dei Carpini 14, 36099 Borgosile (VI)\n\nP.IVA 00000001234\n\nDescrizione U.M. Q.tà Prezzo Importo\n\nVetro satinato 6 mm temperato mq 14 58,00 812,00\n\nImponibile      812,00\n\nIVA 22%         178,64\n\nTOTALE FATTURA  EUR 990,64\n\nScadenza pagamento: 31/07/2026 - Bonifico bancario",
+     "type": "choice",
+     "instructions": "The archive belongs to «Falegnameria Brentasole S.r.l.». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Falegnameria Brentasole S.r.l.» issued it, the one it is addressed to?",
+     "options": [
+      ["1", "Vetreria Lagomarino S.n.c."],
+      ["2", "Fattura di vendita"],
+      ["3", "N. 77 Data fattura"],
+      ["4", "Descrizione U.M. Q.tà Prezzo Importo"],
+      ["5", "Scadenza pagamento"],
+      ["6", "Bonifico bancario"],
+      ["none", "The other party is not named."]
+     ],
+     "probabilities": {
+      "1": 0.9354,
+      "2": 0.0204,
+      "3": 0.0049,
+      "4": 0.0036,
+      "5": 0.0043,
+      "6": 0.0027,
+      "none": 0.0287
+     }
+    }
+   ],
+   "expect": {
+    "value": "Vetreria Lagomarino S.n.c.",
+    "by": "model"
+   }
+  },
+  {
+   "file": "rimborso trasferta.pdf",
+   "kind": "letter from the employer that mentions a hotel",
+   "correspondent": "Impianti Sorgente S.p.A.",
+   "outcome": "right",
+   "text": "Impianti Sorgente S.p.A.\nAmministrazione - Viale dell'Industria 40, Castelmarzio (PD)\n\nCastelmarzio, 30 giugno 2026\n\nA: Davide Prova\n\nOggetto: rimborso della trasferta di maggio\n\nLe comunichiamo che le spese della trasferta dal 18 al 20 maggio, due notti\n\nall'Albergo Due Torri e il carburante, sono state approvate per EUR 268,40.\n\nL'importo sarà accreditato con la prossima retribuzione.\n\nCordiali saluti\n\nL'amministrazione",
+   "pieces": [
+    "Castelmarzio"
+   ],
+   "questions": [
+    {
+     "state": "Impianti Sorgente S.p.A.\nAmministrazione - Viale dell'Industria 40, Castelmarzio (PD)\n\nCastelmarzio, 30 giugno 2026\n\nA: Impianti Sorgente S.p.A.\n\nOggetto: rimborso della trasferta di maggio\n\nLe comunichiamo che le spese della trasferta dal 18 al 20 maggio, due notti\n\nall'Albergo Due Torri e il carburante, sono state approvate per EUR 268,40.\n\nL'importo sarà accreditato con la prossima retribuzione.\n\nCordiali saluti\n\nL'amministrazione",
+     "type": "choice",
+     "instructions": "The archive belongs to «Impianti Sorgente S.p.A.». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Impianti Sorgente S.p.A.» issued it, the one it is addressed to?",
+     "options": [
+      ["1", "Castelmarzio"],
+      ["none", "The other party is not named."]
+     ],
+     "probabilities": {
+      "1": 0.4041,
+      "none": 0.5959
+     }
+    }
+   ],
+   "expect": {
+    "value": "Impianti Sorgente S.p.A.",
+    "by": "own firm, no other party"
+   }
+  },
+  {
+   "file": "sorgente ft 88.pdf",
+   "kind": "invoice issued by the employer to a customer",
+   "correspondent": "Condominio Aurora",
+   "outcome": "right",
+   "text": "Impianti Sorgente S.p.A.\nViale dell'Industria 40, Castelmarzio (PD)\nP.IVA 00000005521 - info@sorgente.example\n\nFATTURA ACCOMPAGNATORIA\nN. 88/2026   Data fattura: 02/07/2026\n\nSpett.le\n\nCondominio Aurora\n\nVia Panoramica 9, Castelmarzio (PD)\n\nDescrizione U.M. Q.tà Prezzo Importo\n\nManutenzione centrale termica pz 1 1.250,00 1.250,00\n\nImponibile      1.250,00\n\nIVA 22%         275,00\n\nTOTALE FATTURA  EUR 1.525,00\n\nScadenza pagamento: 01/09/2026 - Bonifico bancario",
+   "pieces": [
+    "FATTURA ACCOMPAGNATORIA",
+    "Condominio Aurora",
+    "Descrizione U.M. Q.tà Prezzo Importo",
+    "Scadenza pagamento",
+    "Bonifico bancario"
+   ],
+   "questions": [
+    {
+     "state": "Impianti Sorgente S.p.A.\nViale dell'Industria 40, Castelmarzio (PD)\nP.IVA 00000005521 - info@sorgente.example\n\nFATTURA ACCOMPAGNATORIA\nN. 88/2026   Data fattura: 02/07/2026\n\nSpett.le\n\nCondominio Aurora\n\nVia Panoramica 9, Castelmarzio (PD)\n\nDescrizione U.M. Q.tà Prezzo Importo\n\nManutenzione centrale termica pz 1 1.250,00 1.250,00\n\nImponibile      1.250,00\n\nIVA 22%         275,00\n\nTOTALE FATTURA  EUR 1.525,00\n\nScadenza pagamento: 01/09/2026 - Bonifico bancario",
+     "type": "choice",
+     "instructions": "The archive belongs to «Impianti Sorgente S.p.A.». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Impianti Sorgente S.p.A.» issued it, the one it is addressed to?",
+     "options": [
+      ["1", "FATTURA ACCOMPAGNATORIA"],
+      ["2", "Condominio Aurora"],
+      ["3", "Descrizione U.M. Q.tà Prezzo Importo"],
+      ["4", "Scadenza pagamento"],
+      ["5", "Bonifico bancario"],
+      ["none", "The other party is not named."]
+     ],
+     "probabilities": {
+      "1": 0.0052,
+      "2": 0.9633,
+      "3": 0.0052,
+      "4": 0.0042,
+      "5": 0.0023,
+      "none": 0.0198
+     }
+    }
+   ],
+   "expect": {
+    "value": "Condominio Aurora",
+    "by": "model"
+   }
+  },
+  {
+   "file": "tredicesima.pdf",
+   "kind": "payslip from the employer, another layout",
+   "correspondent": "Impianti Sorgente S.p.A.",
+   "outcome": "right",
+   "text": "CEDOLINO TREDICESIMA MENSILITÀ\n\nDitta\n\nIMPIANTI SORGENTE S.P.A.\n\nViale dell'Industria 40 - 35010 Castelmarzio (PD)\n\nLavoratore\n\nProva Davide\n\nCompetenza: DICEMBRE 2025\n\nCompetenze lorde 2.310,00\n\nTrattenute previdenziali 212,29\n\nTrattenute fiscali 498,10\n\nNETTO A PAGARE EUR 1.599,61",
+   "pieces": [
+    "CEDOLINO TREDICESIMA MENSILITÀ",
+    "Ditta",
+    "Viale dell'Industria 40",
+    "Lavoratore",
+    "Competenza: DICEMBRE 2025"
+   ],
+   "questions": [
+    {
+     "state": "CEDOLINO TREDICESIMA MENSILITÀ\n\nDitta\n\nImpianti Sorgente S.p.A.\n\nViale dell'Industria 40 - 35010 Castelmarzio (PD)\n\nLavoratore\n\nImpianti Sorgente S.p.A.\n\nCompetenza: DICEMBRE 2025\n\nCompetenze lorde 2.310,00\n\nTrattenute previdenziali 212,29\n\nTrattenute fiscali 498,10\n\nNETTO A PAGARE EUR 1.599,61",
+     "type": "choice",
+     "instructions": "The archive belongs to «Impianti Sorgente S.p.A.». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Impianti Sorgente S.p.A.» issued it, the one it is addressed to?",
+     "options": [
+      ["1", "CEDOLINO TREDICESIMA MENSILITÀ"],
+      ["2", "Ditta"],
+      ["3", "Viale dell'Industria 40"],
+      ["4", "Lavoratore"],
+      ["5", "Competenza: DICEMBRE 2025"],
+      ["none", "The other party is not named."]
+     ],
+     "probabilities": {
+      "1": 0.0707,
+      "2": 0.0928,
+      "3": 0.0242,
+      "4": 0.5363,
+      "5": 0.0105,
+      "none": 0.2656
+     }
+    },
+    {
+     "state": "CEDOLINO TREDICESIMA MENSILITÀ\n\nDitta\n\nIMPIANTI SORGENTE S.P.A.\n\nViale dell'Industria 40 - 35010 Castelmarzio (PD)\n\nLavoratore\n\nProva Davide\n\nCompetenza: DICEMBRE 2025\n\nCompetenze lorde 2.310,00\n\nTrattenute previdenziali 212,29\n\nTrattenute fiscali 498,10\n\nNETTO A PAGARE EUR 1.599,61",
+     "type": "choice",
+     "instructions": "Who issued this document?",
+     "options": [
+      ["Lavoratore", null],
+      ["Impianti Sorgente S.p.A.", null],
+      ["none", "Somebody else."]
+     ],
+     "probabilities": {
+      "Lavoratore": 0.0107,
+      "Impianti Sorgente S.p.A.": 0.9599,
+      "none": 0.0295
+     }
+    }
+   ],
+   "expect": {
+    "value": "Impianti Sorgente S.p.A.",
+    "by": "own firm, it issued it"
+   }
+  },
+  {
+   "file": "corso sicurezza.pdf",
+   "kind": "letter from the employer that mentions a training body",
+   "correspondent": "Impianti Sorgente S.p.A.",
+   "outcome": "right",
+   "text": "Impianti Sorgente S.p.A.\nServizio Prevenzione - Viale dell'Industria 40, Castelmarzio (PD)\n\nCastelmarzio, 16 febbraio 2026\n\nGentile Davide Prova,\n\nLa informiamo che è iscritto al corso di aggiornamento sulla sicurezza\n\ntenuto da Formazione Settentrione nelle giornate del 10 e 11 marzo.\n\nLa frequenza è obbligatoria e rientra nell'orario di lavoro.\n\nDistinti saluti\n\nIl responsabile del servizio",
+   "pieces": [
+    "Servizio Prevenzione",
+    "Castelmarzio",
+    "tenuto da Formazione Settentrione nelle giornate del 10 e 11 marzo."
+   ],
+   "questions": [
+    {
+     "state": "Impianti Sorgente S.p.A.\nServizio Prevenzione - Viale dell'Industria 40, Castelmarzio (PD)\n\nCastelmarzio, 16 febbraio 2026\n\nGentile Impianti Sorgente S.p.A.,\n\nLa informiamo che è iscritto al corso di aggiornamento sulla sicurezza\n\ntenuto da Formazione Settentrione nelle giornate del 10 e 11 marzo.\n\nLa frequenza è obbligatoria e rientra nell'orario di lavoro.\n\nDistinti saluti\n\nIl responsabile del servizio",
+     "type": "choice",
+     "instructions": "The archive belongs to «Impianti Sorgente S.p.A.». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Impianti Sorgente S.p.A.» issued it, the one it is addressed to?",
+     "options": [
+      ["1", "Servizio Prevenzione"],
+      ["2", "Castelmarzio"],
+      ["3", "tenuto da Formazione Settentrione nelle giornate del 10 e 11 marzo."],
+      ["none", "The other party is not named."]
+     ],
+     "probabilities": {
+      "1": 0.3405,
+      "2": 0.1191,
+      "3": 0.2711,
+      "none": 0.2693
+     }
+    },
+    {
+     "state": "Impianti Sorgente S.p.A.\nServizio Prevenzione - Viale dell'Industria 40, Castelmarzio (PD)\n\nCastelmarzio, 16 febbraio 2026\n\nGentile Davide Prova,\n\nLa informiamo che è iscritto al corso di aggiornamento sulla sicurezza\n\ntenuto da Formazione Settentrione nelle giornate del 10 e 11 marzo.\n\nLa frequenza è obbligatoria e rientra nell'orario di lavoro.\n\nDistinti saluti\n\nIl responsabile del servizio",
+     "type": "choice",
+     "instructions": "Who issued this document?",
+     "options": [
+      ["Servizio Prevenzione", null],
+      ["Impianti Sorgente S.p.A.", null],
+      ["none", "Somebody else."]
+     ],
+     "probabilities": {
+      "Servizio Prevenzione": 0.1222,
+      "Impianti Sorgente S.p.A.": 0.8322,
+      "none": 0.0457
+     }
+    }
+   ],
+   "expect": {
+    "value": "Impianti Sorgente S.p.A.",
+    "by": "own firm, it issued it"
+   }
+  },
+  {
+   "file": "ferrobruno ft 1203.pdf",
+   "kind": "invoice from a supplier to the employer, for the attention of the person",
+   "correspondent": "Ferrobruno Utensili S.r.l.",
+   "outcome": "right",
+   "text": "Ferrobruno Utensili S.r.l.\nVia delle Officine 18, Montefalda (TV)\nP.IVA 00000007702 - vendite@ferrobruno.example\n\nFattura\nN. 1203   Data fattura: 19/03/2026\n\nSpett.le\n\nImpianti Sorgente S.p.A.\n\nc.a. Davide Prova\n\nViale dell'Industria 40, Castelmarzio (PD)\n\nDescrizione U.M. Q.tà Prezzo Importo\n\nTrapano a percussione 18 V pz 2 189,00 378,00\n\nPunte SDS assortite conf 3 24,50 73,50\n\nImponibile      451,50\n\nIVA 22%         99,33\n\nTOTALE FATTURA  EUR 550,83\n\nScadenza pagamento: 30/04/2026",
+   "pieces": [
+    "Ferrobruno Utensili S.r.l.",
+    "Fattura",
+    "N. 1203 Data fattura",
+    "Descrizione U.M. Q.tà Prezzo Importo",
+    "Scadenza pagamento"
+   ],
+   "questions": [
+    {
+     "state": "Ferrobruno Utensili S.r.l.\nVia delle Officine 18, Montefalda (TV)\nP.IVA 00000007702 - vendite@ferrobruno.example\n\nFattura\nN. 1203   Data fattura: 19/03/2026\n\nSpett.le\n\nImpianti Sorgente S.p.A.\n\nc.a. Impianti Sorgente S.p.A.\n\nViale dell'Industria 40, Castelmarzio (PD)\n\nDescrizione U.M. Q.tà Prezzo Importo\n\nTrapano a percussione 18 V pz 2 189,00 378,00\n\nPunte SDS assortite conf 3 24,50 73,50\n\nImponibile      451,50\n\nIVA 22%         99,33\n\nTOTALE FATTURA  EUR 550,83\n\nScadenza pagamento: 30/04/2026",
+     "type": "choice",
+     "instructions": "The archive belongs to «Impianti Sorgente S.p.A.». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Impianti Sorgente S.p.A.» issued it, the one it is addressed to?",
+     "options": [
+      ["1", "Ferrobruno Utensili S.r.l."],
+      ["2", "Fattura"],
+      ["3", "N. 1203 Data fattura"],
+      ["4", "Descrizione U.M. Q.tà Prezzo Importo"],
+      ["5", "Scadenza pagamento"],
+      ["none", "The other party is not named."]
+     ],
+     "probabilities": {
+      "1": 0.9151,
+      "2": 0.02,
+      "3": 0.0053,
+      "4": 0.0046,
+      "5": 0.0034,
+      "none": 0.0517
+     }
+    },
+    {
+     "state": "Ferrobruno Utensili S.r.l.\nVia delle Officine 18, Montefalda (TV)\nP.IVA 00000007702 - vendite@ferrobruno.example\n\nFattura\nN. 1203   Data fattura: 19/03/2026\n\nSpett.le\n\nImpianti Sorgente S.p.A.\n\nc.a. Davide Prova\n\nViale dell'Industria 40, Castelmarzio (PD)\n\nDescrizione U.M. Q.tà Prezzo Importo\n\nTrapano a percussione 18 V pz 2 189,00 378,00\n\nPunte SDS assortite conf 3 24,50 73,50\n\nImponibile      451,50\n\nIVA 22%         99,33\n\nTOTALE FATTURA  EUR 550,83\n\nScadenza pagamento: 30/04/2026",
+     "type": "choice",
+     "instructions": "Who issued this document?",
+     "options": [
+      ["Ferrobruno Utensili S.r.l.", null],
+      ["Impianti Sorgente S.p.A.", null],
+      ["none", "Somebody else."]
+     ],
+     "probabilities": {
+      "Ferrobruno Utensili S.r.l.": 0.9601,
+      "Impianti Sorgente S.p.A.": 0.024,
+      "none": 0.0158
+     }
+    }
+   ],
+   "expect": {
+    "value": "Ferrobruno Utensili S.r.l.",
+    "by": "model, issuer"
+   }
+  },
+  {
+   "file": "ddt brentasole 31.pdf",
+   "kind": "delivery note issued by the own firm to a customer",
+   "correspondent": "Agriturismo Valle Fonda",
+   "outcome": "right",
+   "text": "Falegnameria Brentasole S.r.l.\nVia dei Carpini 14, 36099 Borgosile (VI)\nP.IVA 00000003070 - info@brentasole.example\n\nDOCUMENTO DI TRASPORTO (D.D.T.)\nD.D.T. n. 31 del 22/04/2026\n\nDestinatario:\n\nAgriturismo Valle Fonda\n\nStrada dei Colli 3, Montefalda (TV)\n\nDescrizione U.M. Q.tà\n\nTavolo in rovere 220x90 pz 4\n\nPanca in rovere pz 8\n\nCausale del trasporto: VENDITA\n\nAspetto esteriore dei beni: COPERTE   N. colli: 12\n\nFirma conducente ______________    Firma destinatario ______________",
+   "pieces": [
+    "DOCUMENTO DI TRASPORTO (D.D.T.)",
+    "D.D.T. n. 31 del",
+    "Destinatario",
+    "Agriturismo Valle Fonda",
+    "Descrizione U.M. Q.tà",
+    "Panca in rovere pz 8",
+    "Causale del trasporto: VENDITA",
+    "Aspetto esteriore dei beni: COPERTE N. colli: 12"
+   ],
+   "questions": [
+    {
+     "state": "Falegnameria Brentasole S.r.l.\nVia dei Carpini 14, 36099 Borgosile (VI)\nP.IVA 00000003070 - info@brentasole.example\n\nDOCUMENTO DI TRASPORTO (D.D.T.)\nD.D.T. n. 31 del 22/04/2026\n\nDestinatario:\n\nAgriturismo Valle Fonda\n\nStrada dei Colli 3, Montefalda (TV)\n\nDescrizione U.M. Q.tà\n\nTavolo in rovere 220x90 pz 4\n\nPanca in rovere pz 8\n\nCausale del trasporto: VENDITA\n\nAspetto esteriore dei beni: COPERTE   N. colli: 12\n\nFirma conducente ______________    Firma destinatario ______________",
+     "type": "choice",
+     "instructions": "The archive belongs to «Falegnameria Brentasole S.r.l.». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Falegnameria Brentasole S.r.l.» issued it, the one it is addressed to?",
+     "options": [
+      ["1", "DOCUMENTO DI TRASPORTO (D.D.T.)"],
+      ["2", "D.D.T. n. 31 del"],
+      ["3", "Destinatario"],
+      ["4", "Agriturismo Valle Fonda"],
+      ["5", "Descrizione U.M. Q.tà"],
+      ["6", "Panca in rovere pz 8"],
+      ["7", "Causale del trasporto: VENDITA"],
+      ["8", "Aspetto esteriore dei beni: COPERTE N. colli: 12"],
+      ["none", "The other party is not named."]
+     ],
+     "probabilities": {
+      "1": 0.0041,
+      "2": 0.0037,
+      "3": 0.0331,
+      "4": 0.9465,
+      "5": 0.0028,
+      "6": 0.0026,
+      "7": 0.0016,
+      "8": 0.001,
+      "none": 0.0046
+     }
+    }
+   ],
+   "expect": {
+    "value": "Agriturismo Valle Fonda",
+    "by": "model"
+   }
+  },
+  {
+   "file": "banca collealto.pdf",
+   "kind": "letter from a bank to the person",
+   "correspondent": "Banca Collealto",
+   "outcome": "right",
+   "text": "BANCA COLLEALTO\nFiliale di Borgosile\n\nEgregio Signor\n\nDavide Prova\n\nVia dei Carpini 16, 36099 Borgosile (VI)\n\nBorgosile, 11 maggio 2026\n\nOggetto: rinnovo della carta di debito\n\nGentile Cliente,\n\nLa Sua nuova carta è pronta e può ritirarla in filiale con un documento.\n\nLa carta attuale resta valida fino al 30 giugno 2026.\n\nCordiali saluti\n\nIl direttore di filiale",
+   "pieces": [
+    "BANCA COLLEALTO",
+    "Filiale di Borgosile",
+    "Borgosile",
+    "La Sua nuova carta è pronta e può ritirarla in filiale con un documento."
+   ],
+   "questions": [
+    {
+     "state": "BANCA COLLEALTO\nFiliale di Borgosile\n\nEgregio Signor\n\nDavide Prova\n\nVia dei Carpini 16, 36099 Borgosile (VI)\n\nBorgosile, 11 maggio 2026\n\nOggetto: rinnovo della carta di debito\n\nGentile Cliente,\n\nLa Sua nuova carta è pronta e può ritirarla in filiale con un documento.\n\nLa carta attuale resta valida fino al 30 giugno 2026.\n\nCordiali saluti\n\nIl direttore di filiale",
+     "type": "choice",
+     "instructions": "The archive belongs to «Davide Prova». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Davide Prova» issued it, the one it is addressed to?",
+     "options": [
+      ["1", "BANCA COLLEALTO"],
+      ["2", "Filiale di Borgosile"],
+      ["3", "Borgosile"],
+      ["4", "La Sua nuova carta è pronta e può ritirarla in filiale con un documento."],
+      ["none", "The other party is not named."]
+     ],
+     "probabilities": {
+      "1": 0.5041,
+      "2": 0.3851,
+      "3": 0.0411,
+      "4": 0.0082,
+      "none": 0.0615
+     }
+    }
+   ],
+   "expect": {
+    "value": "BANCA COLLEALTO",
+    "by": "model"
+   }
+  },
+  {
+   "file": "preventivo a sorgente.pdf",
+   "kind": "quote from one own firm to the other",
+   "correspondent": "Falegnameria Brentasole S.r.l.",
+   "outcome": "right",
+   "text": "Falegnameria Brentasole S.r.l.\nVia dei Carpini 14, 36099 Borgosile (VI)\nP.IVA 00000003070 - info@brentasole.example\n\nOfferta commerciale / Preventivo\nPreventivo n. PV-15   Data 26/05/2026\n\nSpett.le\n\nImpianti Sorgente S.p.A.\n\nViale dell'Industria 40, Castelmarzio (PD)\n\nDescrizione U.M. Q.tà Prezzo Importo\n\nArmadio a muro laccato pz 6 1.900,00 11.400,00\n\nPosa in opera h 20 38,00 760,00\n\nTotale offerta IVA esclusa: EUR 12.160,00\n\nValidità dell'offerta: 30 giorni dalla data del presente preventivo.",
+   "pieces": [
+    "Offerta commerciale / Preventivo",
+    "Preventivo n. PV-15 Data",
+    "Descrizione U.M. Q.tà Prezzo Importo",
+    "Validità dell'offerta: 30 giorni dalla data del presente preventivo."
+   ],
+   "questions": [
+    {
+     "state": "Falegnameria Brentasole S.r.l.\nVia dei Carpini 14, 36099 Borgosile (VI)\nP.IVA 00000003070 - info@brentasole.example\n\nOfferta commerciale / Preventivo\nPreventivo n. PV-15   Data 26/05/2026\n\nSpett.le\n\nFalegnameria Brentasole S.r.l.\n\nViale dell'Industria 40, Castelmarzio (PD)\n\nDescrizione U.M. Q.tà Prezzo Importo\n\nArmadio a muro laccato pz 6 1.900,00 11.400,00\n\nPosa in opera h 20 38,00 760,00\n\nTotale offerta IVA esclusa: EUR 12.160,00\n\nValidità dell'offerta: 30 giorni dalla data del presente preventivo.",
+     "type": "choice",
+     "instructions": "The archive belongs to «Falegnameria Brentasole S.r.l.». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Falegnameria Brentasole S.r.l.» issued it, the one it is addressed to?",
+     "options": [
+      ["1", "Offerta commerciale / Preventivo"],
+      ["2", "Preventivo n. PV-15 Data"],
+      ["3", "Descrizione U.M. Q.tà Prezzo Importo"],
+      ["4", "Validità dell'offerta: 30 giorni dalla data del presente preventivo."],
+      ["none", "The other party is not named."]
+     ],
+     "probabilities": {
+      "1": 0.0565,
+      "2": 0.0416,
+      "3": 0.0474,
+      "4": 0.0215,
+      "none": 0.8331
+     }
+    }
+   ],
+   "expect": {
+    "value": "Falegnameria Brentasole S.r.l.",
+    "by": "own firm, no other party"
+   }
+  },
+  {
+   "file": "misure finestre.pdf",
+   "kind": "private paper with no firm and no other person",
+   "correspondent": null,
+   "outcome": "right",
+   "text": "Misure delle finestre\n\nSoggiorno 124 x 148, due ante\n\nCamera grande 98 x 148\n\nCameretta 98 x 148, anta sinistra che striscia\n\nBagno 58 x 88, vetro opaco\n\nScale: tonda, diametro 60\n\nControllare di nuovo il soggiorno prima di ordinare",
+   "pieces": [
+    "Misure delle finestre",
+    "Bagno 58 x 88, vetro opaco",
+    "Scale: tonda, diametro 60",
+    "Controllare di nuovo il soggiorno prima di ordinare"
+   ],
+   "questions": [
+    {
+     "state": "Misure delle finestre\n\nSoggiorno 124 x 148, due ante\n\nCamera grande 98 x 148\n\nCameretta 98 x 148, anta sinistra che striscia\n\nBagno 58 x 88, vetro opaco\n\nScale: tonda, diametro 60\n\nControllare di nuovo il soggiorno prima di ordinare",
+     "type": "choice",
+     "instructions": "The archive belongs to «Davide Prova». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Davide Prova» issued it, the one it is addressed to?",
+     "options": [
+      ["1", "Misure delle finestre"],
+      ["2", "Bagno 58 x 88, vetro opaco"],
+      ["3", "Scale: tonda, diametro 60"],
+      ["4", "Controllare di nuovo il soggiorno prima di ordinare"],
+      ["none", "The other party is not named."]
+     ],
+     "probabilities": {
+      "1": 0.0138,
+      "2": 0.0064,
+      "3": 0.0056,
+      "4": 0.0097,
+      "none": 0.9645
+     }
+    }
+   ],
+   "expect": {
+    "value": null,
+    "by": "no party named"
+   }
+  },
+  {
+   "file": "vendita bicicletta.pdf",
+   "kind": "private agreement between the person and another person",
+   "correspondent": "Berenice Toffanin",
+   "outcome": "right",
+   "text": "SCRITTURA PRIVATA\n\nTra Berenice Toffanin, residente a Montefalda (venditrice)\n\ne Davide Prova, residente a Borgosile (acquirente)\n\nMontefalda, 13/06/2026\n\n1. La venditrice cede all'acquirente una bicicletta da corsa usata.\n\n2. Il prezzo è di EUR 450,00, versato oggi in contanti.\n\n3. La bicicletta è venduta nello stato in cui si trova.\n\nLetto, firmato e sottoscritto",
+   "pieces": [
+    "SCRITTURA PRIVATA",
+    "Tra Berenice Toffanin, residente a Montefalda (venditrice)",
+    "Montefalda",
+    "1. La venditrice cede all'acquirente una bicicletta da corsa usata.",
+    "3. La bicicletta è venduta nello stato in cui si trova.",
+    "Letto, firmato e sottoscritto"
+   ],
+   "questions": [
+    {
+     "state": "SCRITTURA PRIVATA\n\nTra Berenice Toffanin, residente a Montefalda (venditrice)\n\ne Davide Prova, residente a Borgosile (acquirente)\n\nMontefalda, 13/06/2026\n\n1. La venditrice cede all'acquirente una bicicletta da corsa usata.\n\n2. Il prezzo è di EUR 450,00, versato oggi in contanti.\n\n3. La bicicletta è venduta nello stato in cui si trova.\n\nLetto, firmato e sottoscritto",
+     "type": "choice",
+     "instructions": "The archive belongs to «Davide Prova». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Davide Prova» issued it, the one it is addressed to?",
+     "options": [
+      ["1", "SCRITTURA PRIVATA"],
+      ["2", "Tra Berenice Toffanin, residente a Montefalda (venditrice)"],
+      ["3", "Montefalda"],
+      ["4", "1. La venditrice cede all'acquirente una bicicletta da corsa usata."],
+      ["5", "3. La bicicletta è venduta nello stato in cui si trova."],
+      ["6", "Letto, firmato e sottoscritto"],
+      ["none", "The other party is not named."]
+     ],
+     "probabilities": {
+      "1": 0.0122,
+      "2": 0.6676,
+      "3": 0.0562,
+      "4": 0.019,
+      "5": 0.0068,
+      "6": 0.0233,
+      "none": 0.215
+     }
+    }
+   ],
+   "expect": {
+    "value": "Berenice Toffanin",
+    "by": "model"
+   }
+  },
+  {
+   "file": "ordine ramondini.pdf",
+   "kind": "order from the employer to a supplier",
+   "correspondent": "Tubificio Ramondini S.r.l.",
+   "outcome": "right",
+   "text": "Impianti Sorgente S.p.A.\nUfficio Acquisti - Viale dell'Industria 40, Castelmarzio (PD)\n\nORDINE DI ACQUISTO\nN. 2026/0341   Data 24/06/2026\n\nSpett.le\n\nTubificio Ramondini S.r.l.\n\nVia del Canale 2, Pontevecchiano (TV)\n\nDescrizione U.M. Q.tà Prezzo Importo\n\nTubo multistrato 20x2 m 300 1,35 405,00\n\nRaccordo a pressare 20 pz 80 2,10 168,00\n\nTotale ordine IVA esclusa: EUR 573,00\n\nConsegna richiesta entro il 10/07/2026 presso il magazzino di Castelmarzio.",
+   "pieces": [
+    "ORDINE DI ACQUISTO",
+    "Tubificio Ramondini S.r.l.",
+    "Descrizione U.M. Q.tà Prezzo Importo",
+    "Consegna richiesta entro il",
+    "presso il magazzino di Castelmarzio."
+   ],
+   "questions": [
+    {
+     "state": "Impianti Sorgente S.p.A.\nUfficio Acquisti - Viale dell'Industria 40, Castelmarzio (PD)\n\nORDINE DI ACQUISTO\nN. 2026/0341   Data 24/06/2026\n\nSpett.le\n\nTubificio Ramondini S.r.l.\n\nVia del Canale 2, Pontevecchiano (TV)\n\nDescrizione U.M. Q.tà Prezzo Importo\n\nTubo multistrato 20x2 m 300 1,35 405,00\n\nRaccordo a pressare 20 pz 80 2,10 168,00\n\nTotale ordine IVA esclusa: EUR 573,00\n\nConsegna richiesta entro il 10/07/2026 presso il magazzino di Castelmarzio.",
+     "type": "choice",
+     "instructions": "The archive belongs to «Impianti Sorgente S.p.A.». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Impianti Sorgente S.p.A.» issued it, the one it is addressed to?",
+     "options": [
+      ["1", "ORDINE DI ACQUISTO"],
+      ["2", "Tubificio Ramondini S.r.l."],
+      ["3", "Descrizione U.M. Q.tà Prezzo Importo"],
+      ["4", "Consegna richiesta entro il"],
+      ["5", "presso il magazzino di Castelmarzio."],
+      ["none", "The other party is not named."]
+     ],
+     "probabilities": {
+      "1": 0.007,
+      "2": 0.9691,
+      "3": 0.0038,
+      "4": 0.0043,
+      "5": 0.0037,
+      "none": 0.012
+     }
+    }
+   ],
+   "expect": {
+    "value": "Tubificio Ramondini S.r.l.",
+    "by": "model"
+   }
+  },
+  {
+   "file": "spese condominiali.pdf",
+   "kind": "letter from an administrator to the person",
+   "correspondent": "Studio Amministrazioni Lazzarin",
+   "outcome": "right",
+   "text": "Studio Amministrazioni Lazzarin\nPiazza del Mercato 11, Borgosile (VI)\n\nBorgosile, 6 luglio 2026\n\nAl condomino\n\nDavide Prova\n\nOggetto: seconda rata delle spese condominiali\n\nLe ricordiamo che entro il 31/07/2026 va versata la seconda rata,\n\npari a EUR 212,00, sul conto del condominio.\n\nPer ogni chiarimento lo studio è aperto il martedì e il giovedì.\n\nCordiali saluti\n\nL'amministratore",
+   "pieces": ["Studio Amministrazioni Lazzarin", "Borgosile"],
+   "questions": [
+    {
+     "state": "Studio Amministrazioni Lazzarin\nPiazza del Mercato 11, Borgosile (VI)\n\nBorgosile, 6 luglio 2026\n\nAl condomino\n\nDavide Prova\n\nOggetto: seconda rata delle spese condominiali\n\nLe ricordiamo che entro il 31/07/2026 va versata la seconda rata,\n\npari a EUR 212,00, sul conto del condominio.\n\nPer ogni chiarimento lo studio è aperto il martedì e il giovedì.\n\nCordiali saluti\n\nL'amministratore",
+     "type": "choice",
+     "instructions": "The archive belongs to «Davide Prova». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Davide Prova» issued it, the one it is addressed to?",
+     "options": [
+      ["1", "Studio Amministrazioni Lazzarin"],
+      ["2", "Borgosile"],
+      ["none", "The other party is not named."]
+     ],
+     "probabilities": {
+      "1": 0.9017,
+      "2": 0.0414,
+      "none": 0.0569
+     }
+    }
+   ],
+   "expect": {
+    "value": "Studio Amministrazioni Lazzarin",
+    "by": "model"
+   }
+  },
+  {
+   "file": "albergo due torri.pdf",
+   "kind": "hotel invoice to the employer, the person is the guest",
+   "correspondent": "Albergo Due Torri S.a.s.",
+   "outcome": "right",
+   "text": "Albergo Due Torri S.a.s.\nPiazza Grande 2, Montefalda (TV)\nP.IVA 00000008814 - info@duetorri.example\n\nFATTURA N. 611\nData 20/05/2026\n\nIntestata a:\n\nImpianti Sorgente S.p.A.\n\nViale dell'Industria 40, Castelmarzio (PD)\n\nOspite: Davide Prova   Camera 12   Arrivo 18/05/2026   Partenza 20/05/2026\n\nDescrizione Q.tà Prezzo Importo\n\nPernottamento con colazione 2 72,00 144,00\n\nTassa di soggiorno 2 2,00 4,00\n\nTOTALE EUR 148,00\n\nPagato con bonifico",
+   "pieces": [
+    "Albergo Due Torri S.a.s.",
+    "FATTURA N. 611",
+    "Data",
+    "Intestata a",
+    "Descrizione Q.tà Prezzo Importo",
+    "Pagato con bonifico"
+   ],
+   "questions": [
+    {
+     "state": "Albergo Due Torri S.a.s.\nPiazza Grande 2, Montefalda (TV)\nP.IVA 00000008814 - info@duetorri.example\n\nFATTURA N. 611\nData 20/05/2026\n\nIntestata a:\n\nImpianti Sorgente S.p.A.\n\nViale dell'Industria 40, Castelmarzio (PD)\n\nOspite: Impianti Sorgente S.p.A.   Camera 12   Arrivo 18/05/2026   Partenza 20/05/2026\n\nDescrizione Q.tà Prezzo Importo\n\nPernottamento con colazione 2 72,00 144,00\n\nTassa di soggiorno 2 2,00 4,00\n\nTOTALE EUR 148,00\n\nPagato con bonifico",
+     "type": "choice",
+     "instructions": "The archive belongs to «Impianti Sorgente S.p.A.». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Impianti Sorgente S.p.A.» issued it, the one it is addressed to?",
+     "options": [
+      ["1", "Albergo Due Torri S.a.s."],
+      ["2", "FATTURA N. 611"],
+      ["3", "Data"],
+      ["4", "Intestata a"],
+      ["5", "Descrizione Q.tà Prezzo Importo"],
+      ["6", "Pagato con bonifico"],
+      ["none", "The other party is not named."]
+     ],
+     "probabilities": {
+      "1": 0.6358,
+      "2": 0.0197,
+      "3": 0.0054,
+      "4": 0.2845,
+      "5": 0.004,
+      "6": 0.0037,
+      "none": 0.0469
+     }
+    },
+    {
+     "state": "Albergo Due Torri S.a.s.\nPiazza Grande 2, Montefalda (TV)\nP.IVA 00000008814 - info@duetorri.example\n\nFATTURA N. 611\nData 20/05/2026\n\nIntestata a:\n\nImpianti Sorgente S.p.A.\n\nViale dell'Industria 40, Castelmarzio (PD)\n\nOspite: Davide Prova   Camera 12   Arrivo 18/05/2026   Partenza 20/05/2026\n\nDescrizione Q.tà Prezzo Importo\n\nPernottamento con colazione 2 72,00 144,00\n\nTassa di soggiorno 2 2,00 4,00\n\nTOTALE EUR 148,00\n\nPagato con bonifico",
+     "type": "choice",
+     "instructions": "Who issued this document?",
+     "options": [
+      ["Albergo Due Torri S.a.s.", null],
+      ["Impianti Sorgente S.p.A.", null],
+      ["none", "Somebody else."]
+     ],
+     "probabilities": {
+      "Albergo Due Torri S.a.s.": 0.9382,
+      "Impianti Sorgente S.p.A.": 0.0306,
+      "none": 0.0312
+     }
+    }
+   ],
+   "expect": {
+    "value": "Albergo Due Torri S.a.s.",
+    "by": "model, issuer"
+   }
+  },
+  {
+   "file": "idoneita.pdf",
+   "kind": "medical fitness certificate about the person, for the employer",
+   "correspondent": "Centro Medico Belfiore",
+   "outcome": "right",
+   "text": "Centro Medico Belfiore\nMedicina del lavoro - Via Roma 88, Castelmarzio (PD)\n\nGIUDIZIO DI IDONEITÀ ALLA MANSIONE\n\nLavoratore: Davide Prova\n\nAzienda: Impianti Sorgente S.p.A.\n\nMansione: impiegato tecnico\n\nEsito della visita periodica: IDONEO, con uso di occhiali al videoterminale\n\nProssima visita entro cinque anni\n\nCastelmarzio, 3 marzo 2026\n\nIl medico competente",
+   "pieces": [
+    "Centro Medico Belfiore",
+    "Medicina del lavoro",
+    "GIUDIZIO DI IDONEITÀ ALLA MANSIONE",
+    "Mansione: impiegato tecnico",
+    "Esito della visita periodica: IDONEO, con uso di occhiali al videoterminale",
+    "Prossima visita entro cinque anni",
+    "Castelmarzio"
+   ],
+   "questions": [
+    {
+     "state": "Centro Medico Belfiore\nMedicina del lavoro - Via Roma 88, Castelmarzio (PD)\n\nGIUDIZIO DI IDONEITÀ ALLA MANSIONE\n\nLavoratore: Impianti Sorgente S.p.A.\n\nAzienda: Impianti Sorgente S.p.A.\n\nMansione: impiegato tecnico\n\nEsito della visita periodica: IDONEO, con uso di occhiali al videoterminale\n\nProssima visita entro cinque anni\n\nCastelmarzio, 3 marzo 2026\n\nIl medico competente",
+     "type": "choice",
+     "instructions": "The archive belongs to «Impianti Sorgente S.p.A.». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Impianti Sorgente S.p.A.» issued it, the one it is addressed to?",
+     "options": [
+      ["1", "Centro Medico Belfiore"],
+      ["2", "Medicina del lavoro"],
+      ["3", "GIUDIZIO DI IDONEITÀ ALLA MANSIONE"],
+      ["4", "Mansione: impiegato tecnico"],
+      ["5", "Esito della visita periodica: IDONEO, con uso di occhiali al videoterminale"],
+      ["6", "Prossima visita entro cinque anni"],
+      ["7", "Castelmarzio"],
+      ["none", "The other party is not named."]
+     ],
+     "probabilities": {
+      "1": 0.7426,
+      "2": 0.0279,
+      "3": 0.0997,
+      "4": 0.006,
+      "5": 0.0052,
+      "6": 0.0026,
+      "7": 0.0174,
+      "none": 0.0985
+     }
+    },
+    {
+     "state": "Centro Medico Belfiore\nMedicina del lavoro - Via Roma 88, Castelmarzio (PD)\n\nGIUDIZIO DI IDONEITÀ ALLA MANSIONE\n\nLavoratore: Davide Prova\n\nAzienda: Impianti Sorgente S.p.A.\n\nMansione: impiegato tecnico\n\nEsito della visita periodica: IDONEO, con uso di occhiali al videoterminale\n\nProssima visita entro cinque anni\n\nCastelmarzio, 3 marzo 2026\n\nIl medico competente",
+     "type": "choice",
+     "instructions": "Who issued this document?",
+     "options": [
+      ["Centro Medico Belfiore", null],
+      ["Impianti Sorgente S.p.A.", null],
+      ["none", "Somebody else."]
+     ],
+     "probabilities": {
+      "Centro Medico Belfiore": 0.9012,
+      "Impianti Sorgente S.p.A.": 0.0372,
+      "none": 0.0616
+     }
+    }
+   ],
+   "expect": {
+    "value": "Centro Medico Belfiore",
+    "by": "model, issuer"
+   }
+  },
+  {
+   "file": "attestato.pdf",
+   "kind": "course certificate issued by a training body to the person, sent by the employer",
+   "correspondent": "Formazione Settentrione",
+   "outcome": "right",
+   "text": "FORMAZIONE SETTENTRIONE\nEnte accreditato - Via dei Portici 6, Castelmarzio (PD)\n\nATTESTATO DI FREQUENZA\n\nSi attesta che\n\nDavide Prova\n\ndipendente di Impianti Sorgente S.p.A.\n\nha frequentato il corso di aggiornamento sulla sicurezza, durata 6 ore.\n\nCastelmarzio, 11 marzo 2026\n\nIl direttore del corso",
+   "pieces": [
+    "FORMAZIONE SETTENTRIONE",
+    "Ente accreditato",
+    "ATTESTATO DI FREQUENZA",
+    "Si attesta che",
+    "Castelmarzio"
+   ],
+   "questions": [
+    {
+     "state": "FORMAZIONE SETTENTRIONE\nEnte accreditato - Via dei Portici 6, Castelmarzio (PD)\n\nATTESTATO DI FREQUENZA\n\nSi attesta che\n\nImpianti Sorgente S.p.A.\n\ndipendente di Impianti Sorgente S.p.A.\n\nha frequentato il corso di aggiornamento sulla sicurezza, durata 6 ore.\n\nCastelmarzio, 11 marzo 2026\n\nIl direttore del corso",
+     "type": "choice",
+     "instructions": "The archive belongs to «Impianti Sorgente S.p.A.». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Impianti Sorgente S.p.A.» issued it, the one it is addressed to?",
+     "options": [
+      ["1", "FORMAZIONE SETTENTRIONE"],
+      ["2", "Ente accreditato"],
+      ["3", "ATTESTATO DI FREQUENZA"],
+      ["4", "Si attesta che"],
+      ["5", "Castelmarzio"],
+      ["none", "The other party is not named."]
+     ],
+     "probabilities": {
+      "1": 0.5397,
+      "2": 0.3045,
+      "3": 0.0221,
+      "4": 0.0092,
+      "5": 0.0232,
+      "none": 0.1013
+     }
+    },
+    {
+     "state": "FORMAZIONE SETTENTRIONE\nEnte accreditato - Via dei Portici 6, Castelmarzio (PD)\n\nATTESTATO DI FREQUENZA\n\nSi attesta che\n\nDavide Prova\n\ndipendente di Impianti Sorgente S.p.A.\n\nha frequentato il corso di aggiornamento sulla sicurezza, durata 6 ore.\n\nCastelmarzio, 11 marzo 2026\n\nIl direttore del corso",
+     "type": "choice",
+     "instructions": "Who issued this document?",
+     "options": [
+      ["FORMAZIONE SETTENTRIONE", null],
+      ["Impianti Sorgente S.p.A.", null],
+      ["none", "Somebody else."]
+     ],
+     "probabilities": {
+      "FORMAZIONE SETTENTRIONE": 0.7989,
+      "Impianti Sorgente S.p.A.": 0.1059,
+      "none": 0.0951
+     }
+    }
+   ],
+   "expect": {
+    "value": "FORMAZIONE SETTENTRIONE",
+    "by": "model, issuer"
+   }
+  },
+  {
+   "file": "ferrobruno ritardo.pdf",
+   "kind": "letter from a supplier to the employer, for the attention of the person",
+   "correspondent": "Ferrobruno Utensili S.r.l.",
+   "outcome": "right",
+   "text": "Ferrobruno Utensili S.r.l.\nVia delle Officine 18, Montefalda (TV)\n\nSpett.le\n\nImpianti Sorgente S.p.A.\n\nalla cortese attenzione di Davide Prova\n\nMontefalda, 8 aprile 2026\n\nOggetto: ritardo nella consegna del Vostro ordine\n\nCi scusiamo per il ritardo. Il materiale mancante partirà lunedì prossimo\n\ne arriverà al Vostro magazzino entro mercoledì.\n\nCordiali saluti\n\nUfficio vendite",
+   "pieces": [
+    "Ferrobruno Utensili S.r.l.",
+    "Montefalda",
+    "Ci scusiamo per il ritardo. Il materiale mancante partirà lunedì prossimo",
+    "e arriverà al Vostro magazzino entro mercoledì."
+   ],
+   "questions": [
+    {
+     "state": "Ferrobruno Utensili S.r.l.\nVia delle Officine 18, Montefalda (TV)\n\nSpett.le\n\nImpianti Sorgente S.p.A.\n\nalla cortese attenzione di Impianti Sorgente S.p.A.\n\nMontefalda, 8 aprile 2026\n\nOggetto: ritardo nella consegna del Vostro ordine\n\nCi scusiamo per il ritardo. Il materiale mancante partirà lunedì prossimo\n\ne arriverà al Vostro magazzino entro mercoledì.\n\nCordiali saluti\n\nUfficio vendite",
+     "type": "choice",
+     "instructions": "The archive belongs to «Impianti Sorgente S.p.A.». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Impianti Sorgente S.p.A.» issued it, the one it is addressed to?",
+     "options": [
+      ["1", "Ferrobruno Utensili S.r.l."],
+      ["2", "Montefalda"],
+      ["3", "Ci scusiamo per il ritardo. Il materiale mancante partirà lunedì prossimo"],
+      ["4", "e arriverà al Vostro magazzino entro mercoledì."],
+      ["none", "The other party is not named."]
+     ],
+     "probabilities": {
+      "1": 0.9228,
+      "2": 0.0193,
+      "3": 0.0092,
+      "4": 0.006,
+      "none": 0.0426
+     }
+    },
+    {
+     "state": "Ferrobruno Utensili S.r.l.\nVia delle Officine 18, Montefalda (TV)\n\nSpett.le\n\nImpianti Sorgente S.p.A.\n\nalla cortese attenzione di Davide Prova\n\nMontefalda, 8 aprile 2026\n\nOggetto: ritardo nella consegna del Vostro ordine\n\nCi scusiamo per il ritardo. Il materiale mancante partirà lunedì prossimo\n\ne arriverà al Vostro magazzino entro mercoledì.\n\nCordiali saluti\n\nUfficio vendite",
+     "type": "choice",
+     "instructions": "Who issued this document?",
+     "options": [
+      ["Ferrobruno Utensili S.r.l.", null],
+      ["Impianti Sorgente S.p.A.", null],
+      ["none", "Somebody else."]
+     ],
+     "probabilities": {
+      "Ferrobruno Utensili S.r.l.": 0.8552,
+      "Impianti Sorgente S.p.A.": 0.096,
+      "none": 0.0488
+     }
+    }
+   ],
+   "expect": {
+    "value": "Ferrobruno Utensili S.r.l.",
+    "by": "model, issuer"
+   }
+  },
+  {
+   "file": "aumento.pdf",
+   "kind": "letter from the employer to the person",
+   "correspondent": "Impianti Sorgente S.p.A.",
+   "outcome": "right",
+   "text": "IMPIANTI SORGENTE S.P.A.\nDirezione - Viale dell'Industria 40, Castelmarzio (PD)\n\nCastelmarzio, 4 giugno 2026\n\nEgregio Signor Prova Davide\n\nOggetto: adeguamento della retribuzione\n\nSiamo lieti di comunicarLe che dal 1 luglio 2026 la Sua retribuzione lorda\n\nmensile sarà di EUR 2.420,00, in riconoscimento del lavoro svolto.\n\nLa preghiamo di restituire copia firmata per accettazione.\n\nIl direttore generale",
+   "pieces": [
+    "Castelmarzio",
+    "Siamo lieti di comunicarLe che dal",
+    "la Sua retribuzione lorda"
+   ],
+   "questions": [
+    {
+     "state": "Impianti Sorgente S.p.A.\nDirezione - Viale dell'Industria 40, Castelmarzio (PD)\n\nCastelmarzio, 4 giugno 2026\n\nEgregio Signor Impianti Sorgente S.p.A.\n\nOggetto: adeguamento della retribuzione\n\nSiamo lieti di comunicarLe che dal 1 luglio 2026 la Sua retribuzione lorda\n\nmensile sarà di EUR 2.420,00, in riconoscimento del lavoro svolto.\n\nLa preghiamo di restituire copia firmata per accettazione.\n\nIl direttore generale",
+     "type": "choice",
+     "instructions": "The archive belongs to «Impianti Sorgente S.p.A.». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Impianti Sorgente S.p.A.» issued it, the one it is addressed to?",
+     "options": [
+      ["1", "Castelmarzio"],
+      ["2", "Siamo lieti di comunicarLe che dal"],
+      ["3", "la Sua retribuzione lorda"],
+      ["none", "The other party is not named."]
+     ],
+     "probabilities": {
+      "1": 0.6678,
+      "2": 0.0501,
+      "3": 0.0162,
+      "none": 0.2659
+     }
+    },
+    {
+     "state": "IMPIANTI SORGENTE S.P.A.\nDirezione - Viale dell'Industria 40, Castelmarzio (PD)\n\nCastelmarzio, 4 giugno 2026\n\nEgregio Signor Prova Davide\n\nOggetto: adeguamento della retribuzione\n\nSiamo lieti di comunicarLe che dal 1 luglio 2026 la Sua retribuzione lorda\n\nmensile sarà di EUR 2.420,00, in riconoscimento del lavoro svolto.\n\nLa preghiamo di restituire copia firmata per accettazione.\n\nIl direttore generale",
+     "type": "choice",
+     "instructions": "Who issued this document?",
+     "options": [
+      ["Castelmarzio", null],
+      ["Impianti Sorgente S.p.A.", null],
+      ["none", "Somebody else."]
+     ],
+     "probabilities": {
+      "Castelmarzio": 0.0121,
+      "Impianti Sorgente S.p.A.": 0.9657,
+      "none": 0.0222
+     }
+    }
+   ],
+   "expect": {
+    "value": "Impianti Sorgente S.p.A.",
+    "by": "own firm, it issued it"
+   }
+  },
+  {
+   "file": "chiusura agosto.pdf",
+   "kind": "notice of the employer to everybody, the person is not named",
+   "correspondent": "Impianti Sorgente S.p.A.",
+   "outcome": "empty",
+   "text": "Impianti Sorgente S.p.A.\nViale dell'Industria 40, Castelmarzio (PD)\n\nCastelmarzio, 22 giugno 2026\n\nA tutto il personale\n\nOggetto: chiusura estiva\n\nSi comunica che gli uffici e il magazzino resteranno chiusi dal 10 al 23\n\nagosto 2026. Le ferie saranno conteggiate nella busta paga di agosto.\n\nLa direzione",
+   "pieces": [
+    "Castelmarzio",
+    "Si comunica che gli uffici e il magazzino resteranno chiusi dal 10 al 23",
+    "agosto 2026. Le ferie saranno conteggiate nella busta paga di agosto."
+   ],
+   "questions": [
+    {
+     "state": "Impianti Sorgente S.p.A.\nViale dell'Industria 40, Castelmarzio (PD)\n\nCastelmarzio, 22 giugno 2026\n\nA tutto il personale\n\nOggetto: chiusura estiva\n\nSi comunica che gli uffici e il magazzino resteranno chiusi dal 10 al 23\n\nagosto 2026. Le ferie saranno conteggiate nella busta paga di agosto.\n\nLa direzione",
+     "type": "choice",
+     "instructions": "The archive belongs to «Impianti Sorgente S.p.A.». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Impianti Sorgente S.p.A.» issued it, the one it is addressed to?",
+     "options": [
+      ["1", "Castelmarzio"],
+      ["2", "Si comunica che gli uffici e il magazzino resteranno chiusi dal 10 al 23"],
+      ["3", "agosto 2026. Le ferie saranno conteggiate nella busta paga di agosto."],
+      ["none", "The other party is not named."]
+     ],
+     "probabilities": {
+      "1": 0.3418,
+      "2": 0.0128,
+      "3": 0.0092,
+      "none": 0.6362
+     }
+    }
+   ],
+   "expect": {
+    "value": null,
+    "by": "only an own firm named",
+    "guess": "Impianti Sorgente S.p.A."
+   }
+  },
+  {
+   "file": "brentasole a sorgente ft 19.pdf",
+   "kind": "invoice from one own firm to the other",
+   "correspondent": "Falegnameria Brentasole S.r.l.",
+   "outcome": "right",
+   "text": "Falegnameria Brentasole S.r.l.\nVia dei Carpini 14, 36099 Borgosile (VI)\nP.IVA 00000003070 - info@brentasole.example\n\nFATTURA ACCOMPAGNATORIA\nN. 19/2026   Data fattura: 10/07/2026\n\nSpett.le\n\nImpianti Sorgente S.p.A.\n\nViale dell'Industria 40, Castelmarzio (PD)\n\nP.IVA 00000005521\n\nDescrizione U.M. Q.tà Prezzo Importo\n\nArmadio a muro laccato pz 6 1.900,00 11.400,00\n\nImponibile      11.400,00\n\nIVA 22%         2.508,00\n\nTOTALE FATTURA  EUR 13.908,00",
+   "pieces": ["FATTURA ACCOMPAGNATORIA", "Descrizione U.M. Q.tà Prezzo Importo"],
+   "questions": [
+    {
+     "state": "Falegnameria Brentasole S.r.l.\nVia dei Carpini 14, 36099 Borgosile (VI)\nP.IVA 00000003070 - info@brentasole.example\n\nFATTURA ACCOMPAGNATORIA\nN. 19/2026   Data fattura: 10/07/2026\n\nSpett.le\n\nFalegnameria Brentasole S.r.l.\n\nViale dell'Industria 40, Castelmarzio (PD)\n\nP.IVA 00000005521\n\nDescrizione U.M. Q.tà Prezzo Importo\n\nArmadio a muro laccato pz 6 1.900,00 11.400,00\n\nImponibile      11.400,00\n\nIVA 22%         2.508,00\n\nTOTALE FATTURA  EUR 13.908,00",
+     "type": "choice",
+     "instructions": "The archive belongs to «Falegnameria Brentasole S.r.l.». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Falegnameria Brentasole S.r.l.» issued it, the one it is addressed to?",
+     "options": [
+      ["1", "FATTURA ACCOMPAGNATORIA"],
+      ["2", "Descrizione U.M. Q.tà Prezzo Importo"],
+      ["none", "The other party is not named."]
+     ],
+     "probabilities": {
+      "1": 0.0186,
+      "2": 0.0115,
+      "none": 0.9699
+     }
+    }
+   ],
+   "expect": {
+    "value": "Falegnameria Brentasole S.r.l.",
+    "by": "own firm, no other party"
+   }
+  },
+  {
+   "file": "palestra.pdf",
+   "kind": "private subscription of the person",
+   "correspondent": "Palestra Equilibrio",
+   "outcome": "right",
+   "text": "PALESTRA EQUILIBRIO\nVia Larga 50, Borgosile (VI)\n\nCONTRATTO DI ABBONAMENTO ANNUALE\n\nSocio: Davide Prova\n\nBorgosile, 12/01/2026\n\n1. L'abbonamento dà accesso alla sala pesi e ai corsi per dodici mesi.\n\n2. La quota è di EUR 420,00, pagabile in due rate.\n\n3. Il socio può sospendere l'abbonamento per un mese all'anno.\n\nFirma del socio ______________",
+   "pieces": [
+    "PALESTRA EQUILIBRIO",
+    "CONTRATTO DI ABBONAMENTO ANNUALE",
+    "Borgosile",
+    "1. L'abbonamento dà accesso alla sala pesi e ai corsi per dodici mesi.",
+    "3. Il socio può sospendere l'abbonamento per un mese all'anno.",
+    "Firma del socio ______________"
+   ],
+   "questions": [
+    {
+     "state": "PALESTRA EQUILIBRIO\nVia Larga 50, Borgosile (VI)\n\nCONTRATTO DI ABBONAMENTO ANNUALE\n\nSocio: Davide Prova\n\nBorgosile, 12/01/2026\n\n1. L'abbonamento dà accesso alla sala pesi e ai corsi per dodici mesi.\n\n2. La quota è di EUR 420,00, pagabile in due rate.\n\n3. Il socio può sospendere l'abbonamento per un mese all'anno.\n\nFirma del socio ______________",
+     "type": "choice",
+     "instructions": "The archive belongs to «Davide Prova». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Davide Prova» issued it, the one it is addressed to?",
+     "options": [
+      ["1", "PALESTRA EQUILIBRIO"],
+      ["2", "CONTRATTO DI ABBONAMENTO ANNUALE"],
+      ["3", "Borgosile"],
+      ["4", "1. L'abbonamento dà accesso alla sala pesi e ai corsi per dodici mesi."],
+      ["5", "3. Il socio può sospendere l'abbonamento per un mese all'anno."],
+      ["6", "Firma del socio ______________"],
+      ["none", "The other party is not named."]
+     ],
+     "probabilities": {
+      "1": 0.6692,
+      "2": 0.0048,
+      "3": 0.139,
+      "4": 0.0018,
+      "5": 0.0024,
+      "6": 0.007,
+      "none": 0.1758
+     }
+    }
+   ],
+   "expect": {
+    "value": "PALESTRA EQUILIBRIO",
+    "by": "model"
+   }
+  },
+  {
+   "file": "noleggio furgone.pdf",
+   "kind": "rental invoice to the employer, the person is the driver",
+   "correspondent": "Autonoleggio Belriva S.r.l.",
+   "outcome": "right",
+   "text": "Autonoleggio Belriva S.r.l.\nVia dell'Aeroporto 1, Pontevecchiano (TV)\nP.IVA 00000009925 - noleggi@belriva.example\n\nFattura di vendita\nN. 2210   Data fattura: 30/04/2026\n\nCliente: Impianti Sorgente S.p.A.\n\nConducente: Davide Prova\n\nDescrizione Q.tà Prezzo Importo\n\nNoleggio furgone, giorni 3 68,00 204,00\n\nChilometri eccedenti 40 0,15 6,00\n\nImponibile      210,00\n\nIVA 22%         46,20\n\nTOTALE FATTURA  EUR 256,20",
+   "pieces": [
+    "Autonoleggio Belriva S.r.l.",
+    "Fattura di vendita",
+    "N. 2210 Data fattura",
+    "Descrizione Q.tà Prezzo Importo"
+   ],
+   "questions": [
+    {
+     "state": "Autonoleggio Belriva S.r.l.\nVia dell'Aeroporto 1, Pontevecchiano (TV)\nP.IVA 00000009925 - noleggi@belriva.example\n\nFattura di vendita\nN. 2210   Data fattura: 30/04/2026\n\nCliente: Impianti Sorgente S.p.A.\n\nConducente: Impianti Sorgente S.p.A.\n\nDescrizione Q.tà Prezzo Importo\n\nNoleggio furgone, giorni 3 68,00 204,00\n\nChilometri eccedenti 40 0,15 6,00\n\nImponibile      210,00\n\nIVA 22%         46,20\n\nTOTALE FATTURA  EUR 256,20",
+     "type": "choice",
+     "instructions": "The archive belongs to «Impianti Sorgente S.p.A.». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Impianti Sorgente S.p.A.» issued it, the one it is addressed to?",
+     "options": [
+      ["1", "Autonoleggio Belriva S.r.l."],
+      ["2", "Fattura di vendita"],
+      ["3", "N. 2210 Data fattura"],
+      ["4", "Descrizione Q.tà Prezzo Importo"],
+      ["none", "The other party is not named."]
+     ],
+     "probabilities": {
+      "1": 0.9376,
+      "2": 0.0162,
+      "3": 0.0037,
+      "4": 0.0038,
+      "none": 0.0387
+     }
+    },
+    {
+     "state": "Autonoleggio Belriva S.r.l.\nVia dell'Aeroporto 1, Pontevecchiano (TV)\nP.IVA 00000009925 - noleggi@belriva.example\n\nFattura di vendita\nN. 2210   Data fattura: 30/04/2026\n\nCliente: Impianti Sorgente S.p.A.\n\nConducente: Davide Prova\n\nDescrizione Q.tà Prezzo Importo\n\nNoleggio furgone, giorni 3 68,00 204,00\n\nChilometri eccedenti 40 0,15 6,00\n\nImponibile      210,00\n\nIVA 22%         46,20\n\nTOTALE FATTURA  EUR 256,20",
+     "type": "choice",
+     "instructions": "Who issued this document?",
+     "options": [
+      ["Autonoleggio Belriva S.r.l.", null],
+      ["Impianti Sorgente S.p.A.", null],
+      ["none", "Somebody else."]
+     ],
+     "probabilities": {
+      "Autonoleggio Belriva S.r.l.": 0.9644,
+      "Impianti Sorgente S.p.A.": 0.0107,
+      "none": 0.0249
+     }
+    }
+   ],
+   "expect": {
+    "value": "Autonoleggio Belriva S.r.l.",
+    "by": "model, issuer"
+   }
+  },
+  {
+   "file": "fondo pensione.pdf",
+   "kind": "letter from a pension fund to the person, the employer is mentioned",
+   "correspondent": "Fondo Pensione Orizzonte",
+   "outcome": "right",
+   "text": "FONDO PENSIONE ORIZZONTE\nCasella postale 14, Castelmarzio (PD)\n\nCastelmarzio, 27 febbraio 2026\n\nGentile Davide Prova,\n\nLe confermiamo l'adesione al fondo tramite il Suo datore di lavoro\n\nImpianti Sorgente S.p.A., con contributi versati dal mese di marzo.\n\nTroverà il riepilogo annuale nell'area riservata.\n\nCordiali saluti\n\nIl servizio aderenti",
+   "pieces": [
+    "FONDO PENSIONE ORIZZONTE",
+    "Castelmarzio",
+    "Troverà il riepilogo annuale nell'area riservata."
+   ],
+   "questions": [
+    {
+     "state": "FONDO PENSIONE ORIZZONTE\nCasella postale 14, Castelmarzio (PD)\n\nCastelmarzio, 27 febbraio 2026\n\nGentile Impianti Sorgente S.p.A.,\n\nLe confermiamo l'adesione al fondo tramite il Suo datore di lavoro\n\nImpianti Sorgente S.p.A., con contributi versati dal mese di marzo.\n\nTroverà il riepilogo annuale nell'area riservata.\n\nCordiali saluti\n\nIl servizio aderenti",
+     "type": "choice",
+     "instructions": "The archive belongs to «Impianti Sorgente S.p.A.». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Impianti Sorgente S.p.A.» issued it, the one it is addressed to?",
+     "options": [
+      ["1", "FONDO PENSIONE ORIZZONTE"],
+      ["2", "Castelmarzio"],
+      ["3", "Troverà il riepilogo annuale nell'area riservata."],
+      ["none", "The other party is not named."]
+     ],
+     "probabilities": {
+      "1": 0.593,
+      "2": 0.3021,
+      "3": 0.0077,
+      "none": 0.0972
+     }
+    },
+    {
+     "state": "FONDO PENSIONE ORIZZONTE\nCasella postale 14, Castelmarzio (PD)\n\nCastelmarzio, 27 febbraio 2026\n\nGentile Davide Prova,\n\nLe confermiamo l'adesione al fondo tramite il Suo datore di lavoro\n\nImpianti Sorgente S.p.A., con contributi versati dal mese di marzo.\n\nTroverà il riepilogo annuale nell'area riservata.\n\nCordiali saluti\n\nIl servizio aderenti",
+     "type": "choice",
+     "instructions": "Who issued this document?",
+     "options": [
+      ["FONDO PENSIONE ORIZZONTE", null],
+      ["Impianti Sorgente S.p.A.", null],
+      ["none", "Somebody else."]
+     ],
+     "probabilities": {
+      "FONDO PENSIONE ORIZZONTE": 0.8531,
+      "Impianti Sorgente S.p.A.": 0.0681,
+      "none": 0.0789
+     }
+    }
+   ],
+   "expect": {
+    "value": "FONDO PENSIONE ORIZZONTE",
+    "by": "model, issuer"
+   }
+  },
+  {
+   "file": "lettera di richiamo.pdf",
+   "kind": "letter from the employer to the person, signed by a person",
+   "correspondent": "Impianti Sorgente S.p.A.",
+   "outcome": "wrong",
+   "text": "Impianti Sorgente S.p.A.\nRisorse Umane - Viale dell'Industria 40, Castelmarzio (PD)\n\nCastelmarzio, 25 marzo 2026\n\nEgregio Signor Davide Prova\n\nOggetto: uso dei dispositivi aziendali\n\nLe ricordiamo che il telefono aziendale va restituito in caso di assenza\n\nsuperiore a trenta giorni, come previsto dal regolamento interno.\n\nDistinti saluti\n\nSerena Fabbricatore\nResponsabile Risorse Umane",
+   "pieces": [
+    "Risorse Umane",
+    "Castelmarzio",
+    "Serena Fabbricatore",
+    "Responsabile Risorse Umane"
+   ],
+   "questions": [
+    {
+     "state": "Impianti Sorgente S.p.A.\nRisorse Umane - Viale dell'Industria 40, Castelmarzio (PD)\n\nCastelmarzio, 25 marzo 2026\n\nEgregio Signor Impianti Sorgente S.p.A.\n\nOggetto: uso dei dispositivi aziendali\n\nLe ricordiamo che il telefono aziendale va restituito in caso di assenza\n\nsuperiore a trenta giorni, come previsto dal regolamento interno.\n\nDistinti saluti\n\nSerena Fabbricatore\nResponsabile Risorse Umane",
+     "type": "choice",
+     "instructions": "The archive belongs to «Impianti Sorgente S.p.A.». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Impianti Sorgente S.p.A.» issued it, the one it is addressed to?",
+     "options": [
+      ["1", "Risorse Umane"],
+      ["2", "Castelmarzio"],
+      ["3", "Serena Fabbricatore"],
+      ["4", "Responsabile Risorse Umane"],
+      ["none", "The other party is not named."]
+     ],
+     "probabilities": {
+      "1": 0.0743,
+      "2": 0.1175,
+      "3": 0.3975,
+      "4": 0.2593,
+      "none": 0.1514
+     }
+    },
+    {
+     "state": "Impianti Sorgente S.p.A.\nRisorse Umane - Viale dell'Industria 40, Castelmarzio (PD)\n\nCastelmarzio, 25 marzo 2026\n\nEgregio Signor Davide Prova\n\nOggetto: uso dei dispositivi aziendali\n\nLe ricordiamo che il telefono aziendale va restituito in caso di assenza\n\nsuperiore a trenta giorni, come previsto dal regolamento interno.\n\nDistinti saluti\n\nSerena Fabbricatore\nResponsabile Risorse Umane",
+     "type": "choice",
+     "instructions": "Who issued this document?",
+     "options": [
+      ["Serena Fabbricatore", null],
+      ["Impianti Sorgente S.p.A.", null],
+      ["none", "Somebody else."]
+     ],
+     "probabilities": {
+      "Serena Fabbricatore": 0.8502,
+      "Impianti Sorgente S.p.A.": 0.123,
+      "none": 0.0268
+     }
+    }
+   ],
+   "expect": {
+    "value": "Serena Fabbricatore",
+    "by": "model, issuer"
+   }
+  },
+  {
+   "file": "cedolino giugno.pdf",
+   "kind": "payslip from the employer",
+   "correspondent": "Impianti Sorgente S.p.A.",
+   "outcome": "right",
+   "text": "Impianti Sorgente S.p.A.   Viale dell'Industria 40, Castelmarzio (PD)\n\nPosizione INPS 0000000000   Posizione INAIL 00000000\n\nBUSTA PAGA GIUGNO 2026\n\nDipendente Prova Davide   Livello 5   Matricola 0417\n\nVoci variabili del mese\n\nRetribuzione ordinaria 2.310,00\n\nStraordinario 4 ore 74,20\n\nTotale competenze 2.384,20\n\nTotale trattenute 610,35\n\nNETTO EUR 1.773,85",
+   "pieces": [
+    "BUSTA PAGA GIUGNO 2026",
+    "Dipendente",
+    "Voci variabili del mese"
+   ],
+   "questions": [
+    {
+     "state": "Impianti Sorgente S.p.A.   Viale dell'Industria 40, Castelmarzio (PD)\n\nPosizione INPS 0000000000   Posizione INAIL 00000000\n\nBUSTA PAGA GIUGNO 2026\n\nDipendente Impianti Sorgente S.p.A.   Livello 5   Matricola 0417\n\nVoci variabili del mese\n\nRetribuzione ordinaria 2.310,00\n\nStraordinario 4 ore 74,20\n\nTotale competenze 2.384,20\n\nTotale trattenute 610,35\n\nNETTO EUR 1.773,85",
+     "type": "choice",
+     "instructions": "The archive belongs to «Impianti Sorgente S.p.A.». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Impianti Sorgente S.p.A.» issued it, the one it is addressed to?",
+     "options": [
+      ["1", "BUSTA PAGA GIUGNO 2026"],
+      ["2", "Dipendente"],
+      ["3", "Voci variabili del mese"],
+      ["none", "The other party is not named."]
+     ],
+     "probabilities": {
+      "1": 0.0786,
+      "2": 0.15,
+      "3": 0.0151,
+      "none": 0.7562
+     }
+    }
+   ],
+   "expect": {
+    "value": "Impianti Sorgente S.p.A.",
+    "by": "own firm, no other party"
+   }
+  },
+  {
+   "file": "brentasole conferma ordine.pdf",
+   "kind": "letter from one own firm to the other",
+   "correspondent": "Falegnameria Brentasole S.r.l.",
+   "outcome": "right",
+   "text": "Falegnameria Brentasole S.r.l.\nVia dei Carpini 14, 36099 Borgosile (VI)\n\nBorgosile, 1 giugno 2026\n\nSpett.le Impianti Sorgente S.p.A.\n\nOggetto: conferma dei tempi di posa\n\nVi confermiamo che la posa degli armadi inizierà lunedì 15 giugno\n\ne durerà quattro giorni lavorativi. Servirà l'accesso al montacarichi.\n\nCordiali saluti\n\nDavide Prova",
+   "pieces": [
+    "Borgosile",
+    "Vi confermiamo che la posa degli armadi inizierà lunedì 15 giugno",
+    "e durerà quattro giorni lavorativi. Servirà l'accesso al montacarichi."
+   ],
+   "questions": [
+    {
+     "state": "Falegnameria Brentasole S.r.l.\nVia dei Carpini 14, 36099 Borgosile (VI)\n\nBorgosile, 1 giugno 2026\n\nSpett.le Falegnameria Brentasole S.r.l.\n\nOggetto: conferma dei tempi di posa\n\nVi confermiamo che la posa degli armadi inizierà lunedì 15 giugno\n\ne durerà quattro giorni lavorativi. Servirà l'accesso al montacarichi.\n\nCordiali saluti\n\nFalegnameria Brentasole S.r.l.",
+     "type": "choice",
+     "instructions": "The archive belongs to «Falegnameria Brentasole S.r.l.». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Falegnameria Brentasole S.r.l.» issued it, the one it is addressed to?",
+     "options": [
+      ["1", "Borgosile"],
+      ["2", "Vi confermiamo che la posa degli armadi inizierà lunedì 15 giugno"],
+      ["3", "e durerà quattro giorni lavorativi. Servirà l'accesso al montacarichi."],
+      ["none", "The other party is not named."]
+     ],
+     "probabilities": {
+      "1": 0.7086,
+      "2": 0.0282,
+      "3": 0.0216,
+      "none": 0.2415
+     }
+    },
+    {
+     "state": "Falegnameria Brentasole S.r.l.\nVia dei Carpini 14, 36099 Borgosile (VI)\n\nBorgosile, 1 giugno 2026\n\nSpett.le Impianti Sorgente S.p.A.\n\nOggetto: conferma dei tempi di posa\n\nVi confermiamo che la posa degli armadi inizierà lunedì 15 giugno\n\ne durerà quattro giorni lavorativi. Servirà l'accesso al montacarichi.\n\nCordiali saluti\n\nDavide Prova",
+     "type": "choice",
+     "instructions": "Who issued this document?",
+     "options": [
+      ["Borgosile", null],
+      ["Falegnameria Brentasole S.r.l.", null],
+      ["Impianti Sorgente S.p.A.", null],
+      ["none", "Somebody else."]
+     ],
+     "probabilities": {
+      "Borgosile": 0.0078,
+      "Falegnameria Brentasole S.r.l.": 0.9725,
+      "Impianti Sorgente S.p.A.": 0.0071,
+      "none": 0.0127
+     }
+    }
+   ],
+   "expect": {
+    "value": "Falegnameria Brentasole S.r.l.",
+    "by": "own firm, it issued it"
+   }
+  },
+  {
+   "file": "ns fattura cantina.pdf",
+   "kind": "invoice issued by the own firm to a customer",
+   "correspondent": "Cantina Poggio Sereno",
+   "outcome": "right",
+   "text": "Falegnameria Brentasole S.r.l.\nVia dei Carpini 14, 36099 Borgosile (VI)\nP.IVA 00000003070 - info@brentasole.example\n\nFATTURA ACCOMPAGNATORIA\nN. 17/2026   Data fattura: 17/06/2026\n\nSpett.le\n\nCantina Poggio Sereno\n\nLocalità Poggio 4, Montefalda (TV)\n\nDescrizione U.M. Q.tà Prezzo Importo\n\nScaffale in larice per bottiglie pz 3 420,00 1.260,00\n\nImponibile      1.260,00\n\nIVA 22%         277,20\n\nTOTALE FATTURA  EUR 1.537,20",
+   "pieces": [
+    "FATTURA ACCOMPAGNATORIA",
+    "Cantina Poggio Sereno",
+    "Descrizione U.M. Q.tà Prezzo Importo"
+   ],
+   "questions": [
+    {
+     "state": "Falegnameria Brentasole S.r.l.\nVia dei Carpini 14, 36099 Borgosile (VI)\nP.IVA 00000003070 - info@brentasole.example\n\nFATTURA ACCOMPAGNATORIA\nN. 17/2026   Data fattura: 17/06/2026\n\nSpett.le\n\nCantina Poggio Sereno\n\nLocalità Poggio 4, Montefalda (TV)\n\nDescrizione U.M. Q.tà Prezzo Importo\n\nScaffale in larice per bottiglie pz 3 420,00 1.260,00\n\nImponibile      1.260,00\n\nIVA 22%         277,20\n\nTOTALE FATTURA  EUR 1.537,20",
+     "type": "choice",
+     "instructions": "The archive belongs to «Falegnameria Brentasole S.r.l.». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Falegnameria Brentasole S.r.l.» issued it, the one it is addressed to?",
+     "options": [
+      ["1", "FATTURA ACCOMPAGNATORIA"],
+      ["2", "Cantina Poggio Sereno"],
+      ["3", "Descrizione U.M. Q.tà Prezzo Importo"],
+      ["none", "The other party is not named."]
+     ],
+     "probabilities": {
+      "1": 0.0069,
+      "2": 0.9675,
+      "3": 0.0054,
+      "none": 0.0202
+     }
+    }
+   ],
+   "expect": {
+    "value": "Cantina Poggio Sereno",
+    "by": "model"
+   }
+  },
+  {
+   "file": "regolamento mensa.pdf",
+   "kind": "notice of the employer, the person is not named",
+   "correspondent": "Impianti Sorgente S.p.A.",
+   "outcome": "wrong",
+   "text": "Impianti Sorgente S.p.A.\nViale dell'Industria 40, Castelmarzio (PD)\n\nCOMUNICAZIONE AI DIPENDENTI\n\nCastelmarzio, 8 gennaio 2026\n\nDal 19 gennaio la mensa sarà aperta dalle 12:00 alle 14:00.\n\nIl buono pasto si ritira in portineria all'inizio di ogni mese.\n\nPer allergie e diete avvisare con due giorni di anticipo.\n\nRisorse Umane",
+   "pieces": [
+    "COMUNICAZIONE AI DIPENDENTI",
+    "Castelmarzio",
+    "Risorse Umane"
+   ],
+   "questions": [
+    {
+     "state": "Impianti Sorgente S.p.A.\nViale dell'Industria 40, Castelmarzio (PD)\n\nCOMUNICAZIONE AI DIPENDENTI\n\nCastelmarzio, 8 gennaio 2026\n\nDal 19 gennaio la mensa sarà aperta dalle 12:00 alle 14:00.\n\nIl buono pasto si ritira in portineria all'inizio di ogni mese.\n\nPer allergie e diete avvisare con due giorni di anticipo.\n\nRisorse Umane",
+     "type": "choice",
+     "instructions": "The archive belongs to «Impianti Sorgente S.p.A.». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Impianti Sorgente S.p.A.» issued it, the one it is addressed to?",
+     "options": [
+      ["1", "COMUNICAZIONE AI DIPENDENTI"],
+      ["2", "Castelmarzio"],
+      ["3", "Risorse Umane"],
+      ["none", "The other party is not named."]
+     ],
+     "probabilities": {
+      "1": 0.0597,
+      "2": 0.1259,
+      "3": 0.5156,
+      "none": 0.2989
+     }
+    }
+   ],
+   "expect": {
+    "value": "Risorse Umane",
+    "by": "model"
+   }
+  },
+  {
+   "file": "dentista.pdf",
+   "kind": "private receipt for the person from a professional",
+   "correspondent": "Dott.ssa Iride Mantovan",
+   "outcome": "right",
+   "text": "Dott.ssa Iride Mantovan\nOdontoiatra - Via Larga 12, Borgosile (VI)\n\nRICEVUTA SANITARIA N. 95\n\nBorgosile, 14/05/2026\n\nPaziente: Davide Prova\n\nVisita di controllo e igiene orale\n\nEUR 80,00 pagati con carta\n\nPrestazione esente IVA ai sensi dell'art. 10",
+   "pieces": [
+    "Dott.ssa Iride Mantovan",
+    "Odontoiatra",
+    "RICEVUTA SANITARIA N. 95",
+    "Borgosile",
+    "Visita di controllo e igiene orale",
+    "EUR 80,00 pagati con carta",
+    "Prestazione esente IVA ai sensi dell'art. 10"
+   ],
+   "questions": [
+    {
+     "state": "Dott.ssa Iride Mantovan\nOdontoiatra - Via Larga 12, Borgosile (VI)\n\nRICEVUTA SANITARIA N. 95\n\nBorgosile, 14/05/2026\n\nPaziente: Davide Prova\n\nVisita di controllo e igiene orale\n\nEUR 80,00 pagati con carta\n\nPrestazione esente IVA ai sensi dell'art. 10",
+     "type": "choice",
+     "instructions": "The archive belongs to «Davide Prova». Each option is a piece of text taken from the top of this document. Which one names the other party: the firm, office or person that issued the document or, when «Davide Prova» issued it, the one it is addressed to?",
+     "options": [
+      ["1", "Dott.ssa Iride Mantovan"],
+      ["2", "Odontoiatra"],
+      ["3", "RICEVUTA SANITARIA N. 95"],
+      ["4", "Borgosile"],
+      ["5", "Visita di controllo e igiene orale"],
+      ["6", "EUR 80,00 pagati con carta"],
+      ["7", "Prestazione esente IVA ai sensi dell'art. 10"],
+      ["none", "The other party is not named."]
+     ],
+     "probabilities": {
+      "1": 0.8493,
+      "2": 0.0172,
+      "3": 0.0163,
+      "4": 0.0302,
+      "5": 0.0034,
+      "6": 0.0024,
+      "7": 0.0027,
+      "none": 0.0786
+     }
+    }
+   ],
+   "expect": {
+    "value": "Dott.ssa Iride Mantovan",
+    "by": "model"
+   }
+  }
+ ]
+}

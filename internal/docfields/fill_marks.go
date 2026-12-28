@@ -77,19 +77,27 @@ func typeLeaves(ctx context.Context, c *arcadedb.Client, id, newName string) err
 	return writeStamp(ctx, c, stampTypeLeft+str(rows[0]["name_key"]))
 }
 
-// typesLeft is the names typeLeaves remembers, as NameKey gives them.
-func typesLeft(ctx context.Context, c *arcadedb.Client) ([]string, error) {
+func readStamps(ctx context.Context, c *arcadedb.Client) ([]string, error) {
 	rows, err := c.Query(ctx, "SELECT id FROM "+arcadedb.DocumentFieldsStampType, nil)
 	if err != nil {
-		return nil, fmt.Errorf("read the types taken off the list: %w", err)
+		return nil, fmt.Errorf("read what was taken off the lists: %w", err)
 	}
-	var left []string
+	stamps := make([]string, 0, len(rows))
 	for _, row := range rows {
-		if name, ok := strings.CutPrefix(str(row["id"]), stampTypeLeft); ok {
-			left = append(left, name)
+		stamps = append(stamps, str(row["id"]))
+	}
+	return stamps, nil
+}
+
+// stampsOf is what the stamps with this prefix remember.
+func stampsOf(stamps []string, prefix string) []string {
+	var out []string
+	for _, stamp := range stamps {
+		if rest, ok := strings.CutPrefix(stamp, prefix); ok {
+			out = append(out, rest)
 		}
 	}
-	return left, nil
+	return out
 }
 
 // moveRows says on the indexed rows where a carried record's object is: nothing more is found on a

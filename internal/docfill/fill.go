@@ -36,20 +36,24 @@ type Paper struct {
 // Name is an entry of a person's list. Without an ID it is on no list yet.
 type Name struct{ ID, Name string }
 
-// Lists are the person's own: Types as Types gives them, and Own the names papers are made out to.
+// Lists are the person's own: Types as Types gives them, and Own the names papers are made out to, as
+// OwnNames gives them.
 type Lists struct {
 	Types          []Name
 	Correspondents []Name
 	Tags           []Name
-	Own            []string
+	Own            Own
 	Language       locale.Lang
 }
 
 // Thresholds are the probabilities from which an answer is a value. Below, it is a guess.
-type Thresholds struct{ Type, Date float64 }
+//
+// Sender is for the piece of text that names the other party, Issuer for who issued a paper that
+// writes two own names.
+type Thresholds struct{ Type, Sender, Issuer, Date float64 }
 
 // Measured are the spike's thresholds, the same for every decision model.
-var Measured = Thresholds{Type: 0.8, Date: 0.5}
+var Measured = Thresholds{Type: 0.8, Sender: 0.4, Issuer: 0.5, Date: 0.5}
 
 // Found is what a paper says about one field: Name for a label field, Date for the date.
 type Found struct {
@@ -79,8 +83,9 @@ func (r *Result) add(found Result) {
 // Recognise reads one paper. asker is nil when the model is off. An error is the asker's, and comes
 // with what the text gives without a model.
 func Recognise(ctx context.Context, asker Asker, th Thresholds, p Paper, l Lists) (Result, error) {
-	cut := stateEnd(p.Text)
-	state := p.Text[:cut]
+	text := composed(p.Text)
+	cut := stateEnd(text)
+	state := text[:cut]
 	if strings.TrimSpace(state) == "" {
 		return Result{}, nil
 	}
@@ -91,24 +96,33 @@ func Recognise(ctx context.Context, asker Asker, th Thresholds, p Paper, l Lists
 	}
 	var dates []writtenDate
 	if !slices.Contains(p.Held, docfields.FieldDocumentDate) {
-		dates = datesIn(p.Text, cut)
+		dates = datesIn(text, cut)
 	}
 	if date, cued := cuedDate(dates); cued {
 		out.Values = append(out.Values, date.found())
 	} else if len(dates) > 0 {
 		steps = append(steps, dateStep(dates, th.Date))
 	}
-	if len(steps) == 0 {
-		return out, nil
-	}
-	answers, err := ask(ctx, asker, state, steps)
-	for i, s := range steps {
-		if answers == nil {
-			out.add(s.unasked())
-		} else {
-			out.add(s.answered(answers[i]))
+	// A request carries one text, and the sender's question has its own when an own name is written in
+	// more than one way: it goes first then, because what it answers may need one question more.
+	first, later := state, []step(nil)
+	if !slices.Contains(p.Held, docfields.FieldCounterparty) {
+		from := readSender(state, l.Own)
+		if known, found := from.known(l.Correspondents, l.Own); found {
+			out.Values = append(out.Values, known)
+		} else if from.asks() {
+			if from.state != state {
+				first, steps, later = from.state, nil, steps
+			}
+			steps = append(steps, from.step(th, func(next step) { later = append(later, next) }))
 		}
 	}
+	if err := out.ask(ctx, asker, first, steps); err != nil {
+		// Nothing more is asked about a paper whose request failed.
+		_ = out.ask(ctx, nil, state, later)
+		return out, err
+	}
+	err := out.ask(ctx, asker, state, later)
 	return out, err
 }
 
@@ -123,20 +137,26 @@ func TryService(ctx context.Context, asker Asker) error {
 	return err
 }
 
-// ask puts the steps' questions in one request. No answers and no error is a model that is off.
-func ask(ctx context.Context, asker Asker, state string, steps []step) ([]decide.Answer, error) {
-	if asker == nil {
-		return nil, nil
+// ask puts the steps' questions in one request and adds what they give. asker is nil when there is no
+// model to ask.
+func (r *Result) ask(ctx context.Context, asker Asker, state string, steps []step) error {
+	var answers []decide.Answer
+	var err error
+	if asker != nil && len(steps) > 0 {
+		questions := make([]decide.Question, 0, len(steps))
+		for _, s := range steps {
+			questions = append(questions, s.question)
+		}
+		answers, err = asker.Ask(ctx, state, questions)
 	}
-	questions := make([]decide.Question, 0, len(steps))
-	for _, s := range steps {
-		questions = append(questions, s.question)
+	for i, s := range steps {
+		if asker == nil || err != nil {
+			r.add(s.unasked())
+		} else {
+			r.add(s.answered(answers[i]))
+		}
 	}
-	answers, err := asker.Ask(ctx, state, questions)
-	if err != nil {
-		return nil, err
-	}
-	return answers, nil
+	return err
 }
 
 // stateEnd is where the first stateRunes characters of text end, in bytes.

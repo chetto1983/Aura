@@ -136,7 +136,9 @@ func (s *Store) change(ctx context.Context, identityID string, recordIDs []strin
 	now := s.now()
 	sc := newScript()
 	var events []Event
+	before := make([]Fields, 0, len(records))
 	for i := range records {
+		before = append(before, Fields{RecordID: records[i].RecordID, Values: slices.Clone(records[i].Values)})
 		changed := fn(&records[i], now)
 		if len(changed) == 0 {
 			continue
@@ -148,6 +150,9 @@ func (s *Store) change(ctx context.Context, identityID string, recordIDs []strin
 		return nil
 	}
 	sc.writeEvents(events)
+	if err := settleLabels(ctx, c, sc, before, records); err != nil {
+		return err
+	}
 	if _, err := c.Script(ctx, sc.text(), sc.params); err != nil {
 		return fmt.Errorf("write document fields: %w", err)
 	}
@@ -185,7 +190,8 @@ func (s *Store) carry(ctx context.Context, identityID, fromKey, toKey string, co
 	defer lockIdentity(identityID)()
 	now := s.now()
 	sc := newScript()
-	if err := dropRecord(ctx, c, sc, toKey); err != nil {
+	dropped, err := dropRecord(ctx, c, sc, toKey)
+	if err != nil {
 		return err
 	}
 	var events []Event
@@ -218,6 +224,9 @@ func (s *Store) carry(ctx context.Context, identityID, fromKey, toKey string, co
 		return nil
 	}
 	sc.writeEvents(events)
+	if err := settleLabels(ctx, c, sc, dropped, nil); err != nil {
+		return err
+	}
 	if _, err := c.Script(ctx, sc.text(), sc.params); err != nil {
 		return fmt.Errorf("carry document fields to %s: %w", toKey, err)
 	}
@@ -226,17 +235,17 @@ func (s *Store) carry(ctx context.Context, identityID, fromKey, toKey string, co
 
 // dropRecord adds to sc the deletion of key's record, if it has one, with its notes and its
 // history: nothing reads a record's events once the record is gone, and they used to stay behind
-// under its id.
-func dropRecord(ctx context.Context, c *arcadedb.Client, sc *script, key string) error {
+// under its id. It returns the record, if any.
+func dropRecord(ctx context.Context, c *arcadedb.Client, sc *script, key string) ([]Fields, error) {
 	target, exists, err := byKey(ctx, c, key)
 	if err != nil || !exists {
-		return err
+		return nil, err
 	}
 	recordID := sc.bind(target.RecordID)
 	for _, typ := range []string{"DocumentFields", arcadedb.DocumentFieldEventType, arcadedb.DocumentNoteType} {
 		sc.add("DELETE FROM " + typ + " WHERE record_id = " + recordID)
 	}
-	return nil
+	return []Fields{target}, nil
 }
 
 func copyInto(sc *script, source Fields, toKey string, now time.Time) []Event {

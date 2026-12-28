@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/chetto1983/aura/internal/arcadedb"
+	"github.com/chetto1983/aura/internal/docfields/names"
 	"github.com/chetto1983/aura/internal/docfields/rules"
 )
 
@@ -56,18 +57,19 @@ type rule struct {
 }
 
 // passLists is what a document is matched against: the labels that carry a rule, the
-// counterparties by name and the custom fields by name.
+// counterparties by name, the custom fields by name and the person's own names.
 type passLists struct {
 	rules          []rule
-	counterparties map[string]string
+	counterparties labelIndex
 	customFields   map[string]string
+	own            func(name string) bool
 }
 
 func compileLists(labels []Label, customFields map[string]string) (passLists, error) {
-	l := passLists{counterparties: map[string]string{}, customFields: customFields}
+	l := passLists{counterparties: labelIndex{}, customFields: customFields, own: func(string) bool { return false }}
 	for _, label := range labels {
 		if label.Kind == KindCounterparty {
-			l.counterparties[NameKey(label.Name)] = label.ID
+			l.counterparties.add(label.Kind, label.Name, label.ID)
 		}
 		if label.Algorithm == "" || label.Algorithm == rules.None {
 			continue
@@ -81,15 +83,20 @@ func compileLists(labels []Label, customFields map[string]string) (passLists, er
 	return l, nil
 }
 
-// suggestions is every value the document suggests: the extractor's first, from its header pairs
-// in order, then the rules'. For a single-valued field the first one wins, in suggest.
+// suggestions is every value the document suggests: the person's rules' first, then the extractor's,
+// from its header pairs in order. For a single-valued field the first one wins, in suggest.
 func (l passLists) suggestions(doc DocumentText) []Value {
-	var out []Value
+	out := l.byRules(doc)
 	for _, pair := range doc.HeaderPairs {
 		if v, ok := l.extract(pair); ok {
 			out = append(out, v)
 		}
 	}
+	return out
+}
+
+func (l passLists) byRules(doc DocumentText) []Value {
+	var out []Value
 	text := rules.NewText(matchText(doc))
 	for _, r := range l.rules {
 		if r.matcher.Match(text) {
@@ -115,11 +122,13 @@ func (l passLists) extract(pair string) (Value, bool) {
 		}
 		v.Field, v.ValueKey = FieldDocumentDate, date
 	case slices.Contains(counterpartyKeys, name):
-		v.Field = FieldCounterparty
-		if id, known := l.counterparties[NameKey(value)]; known {
-			v.ValueKey = id
-		} else {
-			v.ValueKey, v.Display = proposedPrefix+value, value
+		party, ok := names.Bounded(value)
+		if !ok || l.own(party) {
+			return Value{}, false
+		}
+		v.Field, v.ValueKey = FieldCounterparty, l.counterparties.find(KindCounterparty, party)
+		if v.ValueKey == "" {
+			v.ValueKey, v.Display = proposedPrefix+party, party
 		}
 	case l.customFields[name] != "":
 		v.Field, v.ValueKey, v.Display = customFieldPrefix+l.customFields[name], value, value
@@ -209,14 +218,14 @@ func (s *Store) suggestRead(ctx context.Context, identityID string, c *arcadedb.
 	if err != nil {
 		return PassResult{}, docs, err
 	}
-	result, err := s.suggestAll(ctx, identityID, docs, lists)
+	result, err := s.suggestAll(ctx, identityID, docs, lists.suggestions)
 	if err != nil {
 		return result, docs, err
 	}
 	return result, docs, markPassed(ctx, c, docs)
 }
 
-// RunRule runs one label's rule over every indexed document: what saving a rule does.
+// RunRule runs one label's rule, and nothing else, over every indexed document: what saving a rule does.
 func (s *Store) RunRule(ctx context.Context, identityID, labelID string) (PassResult, error) {
 	label, err := s.label(ctx, identityID, labelID)
 	if err != nil {
@@ -239,7 +248,7 @@ func (s *Store) RunRule(ctx context.Context, identityID, labelID string) (PassRe
 		if len(docs) == 0 {
 			return total, nil
 		}
-		result, err := s.suggestAll(ctx, identityID, docs, lists)
+		result, err := s.suggestAll(ctx, identityID, docs, lists.byRules)
 		total.Documents += result.Documents
 		total.Suggested += result.Suggested
 		if err != nil {
@@ -249,10 +258,10 @@ func (s *Store) RunRule(ctx context.Context, identityID, labelID string) (PassRe
 	}
 }
 
-func (s *Store) suggestAll(ctx context.Context, identityID string, docs []DocumentText, lists passLists) (PassResult, error) {
+func (s *Store) suggestAll(ctx context.Context, identityID string, docs []DocumentText, suggestions func(DocumentText) []Value) (PassResult, error) {
 	result := PassResult{Documents: len(docs)}
 	for _, doc := range docs {
-		vs := lists.suggestions(doc)
+		vs := suggestions(doc)
 		if len(vs) == 0 {
 			continue
 		}

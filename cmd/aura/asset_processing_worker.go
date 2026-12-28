@@ -99,6 +99,7 @@ func newRuntimeAssetProcessingWorker(
 	}
 	wakes := map[string][]*identityHeat{documents.IngestionJobsChannel: {ingestion.heat}}
 	if fields := newRuntimeDocumentFields(cfg, "document fields pass"); fields != nil {
+		fields.WithOwnNames(ownNames(profilesOf(pool)))
 		fillHeat := newIdentityHeat(0)
 		pass := &runtimeTenantIngestionProcessor{
 			identities:     identity.New(pool),

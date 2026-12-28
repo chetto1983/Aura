@@ -38,7 +38,7 @@ func (s *scripted) Ask(_ context.Context, state string, qs []decide.Question) ([
 
 func italian() Lists { return Lists{Types: Types(nil, nil, locale.LangIT), Language: locale.LangIT} }
 
-func names(types []Name) []string {
+func namesOf(types []Name) []string {
 	out := make([]string, 0, len(types))
 	for _, t := range types {
 		out = append(out, t.Name)
@@ -220,7 +220,7 @@ func TestTheSampleAsksBothQuestions(t *testing.T) {
 func TestTypesAreTheStartingOnesAndThePersonsOwn(t *testing.T) {
 	assert.Equal(t, []string{"Fattura", "Ricevuta", "Preventivo", //nolint:misspell // Italian "preventivo" (quote), not "prevention".
 		"Documento di trasporto", "Contratto", "Busta paga",
-		"Estratto conto", "Polizza", "Lettera", "Manuale", "Referto medico", "Modulo fiscale"}, names(Types(nil, nil, locale.LangIT)))
+		"Estratto conto", "Polizza", "Lettera", "Manuale", "Referto medico", "Modulo fiscale"}, namesOf(Types(nil, nil, locale.LangIT)))
 	assert.Equal(t, "Invoice", Types(nil, nil, locale.LangEN)[0].Name)
 	assert.Len(t, Types(nil, nil, locale.LangEN), 12)
 
@@ -229,8 +229,8 @@ func TestTypesAreTheStartingOnesAndThePersonsOwn(t *testing.T) {
 	assert.Equal(t, Name{ID: "2", Name: "FATTURA"}, got[0], "a starting type the person has is theirs, spelled their way")
 	assert.Equal(t, Name{ID: "1", Name: "bolletta"}, got[len(got)-1])
 	assert.Len(t, got, 12, "one more of theirs, one they removed")
-	assert.NotContains(t, names(got), "Polizza")
-	assert.NotContains(t, names(got), "Nessuno di questi", "it is the answer for none")
+	assert.NotContains(t, namesOf(got), "Polizza")
+	assert.NotContains(t, namesOf(got), "Nessuno di questi", "it is the answer for none")
 	assert.Empty(t, got[1].ID, "a starting type on no list yet has no label")
 }
 
@@ -240,8 +240,8 @@ func TestAStartingTypeIsOneInBothLanguages(t *testing.T) {
 	got := Types([]Name{{ID: "1", Name: "Fattura"}}, []string{"polizza"}, locale.LangEN)
 
 	assert.Equal(t, Name{ID: "1", Name: "Fattura"}, got[0])
-	assert.NotContains(t, names(got), "Invoice")
-	assert.NotContains(t, names(got), "Insurance policy")
+	assert.NotContains(t, namesOf(got), "Invoice")
+	assert.NotContains(t, namesOf(got), "Insurance policy")
 	assert.Len(t, got, 11)
 }
 

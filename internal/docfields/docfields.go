@@ -32,6 +32,7 @@ type Store struct {
 	tenants  arcadedb.TenantClientResolver
 	now      func() time.Time
 	searches *searchMemory
+	own      OwnNames
 
 	mu      sync.Mutex
 	ensured map[string]schemaState
@@ -56,6 +57,17 @@ func New(tenants arcadedb.TenantClientResolver) *Store {
 	return &Store{tenants: tenants, now: func() time.Time { return time.Now().UTC() },
 		searches: newSearchMemory(searchMemoryTTL, searchMemoryMaxKeys), ensured: map[string]schemaState{},
 		quietAt: map[string]quietRecord{}, beforeMarked: map[string]bool{}}
+}
+
+// OwnNames gives a test of a name: whether it is the person's own, or a firm of theirs. A paper made out
+// to them names it too, and it is not the other party.
+type OwnNames func(ctx context.Context, identityID string) (own func(name string) bool, err error)
+
+// WithOwnNames gives s the own names, which RunPass asks for each time it has papers to read. Without
+// them it takes every name for the other party's.
+func (s *Store) WithOwnNames(read OwnNames) *Store {
+	s.own = read
+	return s
 }
 
 // client resolves the identity's database and prepares it: the types once, then the triggers,

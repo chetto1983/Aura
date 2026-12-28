@@ -2,13 +2,10 @@ package docfill
 
 import (
 	"slices"
-	"strings"
-	"unicode"
-
-	"golang.org/x/text/unicode/norm"
 
 	"github.com/chetto1983/aura/internal/decide"
 	"github.com/chetto1983/aura/internal/docfields"
+	"github.com/chetto1983/aura/internal/docfields/names"
 	"github.com/chetto1983/aura/internal/locale"
 )
 
@@ -68,11 +65,11 @@ func Types(own []Name, left []string, language locale.Lang) []Name {
 // typeInText is the type whose name is written first in the text, the longer one when two start
 // together.
 func typeInText(types []Name, text string) (Name, bool) {
-	written := wordsOf(text)
+	written := names.Words(text)
 	best, at, length := -1, 0, 0
 	for i, t := range types {
-		name := wordsOf(t.Name)
-		where := indexWords(written, name)
+		name := names.Words(t.Name)
+		where := names.Index(written, name)
 		if where >= 0 && (best < 0 || where < at || where == at && len(name) > length) {
 			best, at, length = i, where, len(name)
 		}
@@ -81,28 +78,4 @@ func typeInText(types []Name, text string) (Name, bool) {
 		return Name{}, false
 	}
 	return types[best], true
-}
-
-// wordsOf is the text's words in small letters and without accents.
-func wordsOf(text string) []string {
-	plain := strings.Map(func(r rune) rune {
-		if unicode.Is(unicode.Mn, r) {
-			return -1
-		}
-		return unicode.ToLower(r)
-	}, norm.NFKD.String(text))
-	return strings.FieldsFunc(plain, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
-}
-
-// indexWords is where the words of name stand one after the other in text, -1 when they do not.
-func indexWords(text, name []string) int {
-	if len(name) == 0 {
-		return -1
-	}
-	for i := 0; i+len(name) <= len(text); i++ {
-		if slices.Equal(text[i:i+len(name)], name) {
-			return i
-		}
-	}
-	return -1
 }

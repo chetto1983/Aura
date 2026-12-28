@@ -6,7 +6,6 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/chetto1983/aura/internal/arcadedb"
 	"github.com/chetto1983/aura/internal/docfields/rules"
 )
 
@@ -59,8 +58,9 @@ func (s *Store) Labels(ctx context.Context, identityID string, kind Kind) ([]Lab
 	return out, nil
 }
 
-// SaveLabel creates a label, or updates the one in.ID names. A rule is compiled before anything
-// is written, so a regex that does not parse is refused with its parser's message.
+// SaveLabel creates a label, or updates the one in.ID names, which is the person's from then on. A rule
+// is compiled before anything is written, so a regex that does not parse is refused with its parser's
+// message.
 func (s *Store) SaveLabel(ctx context.Context, identityID string, in Label) (Label, error) {
 	in.Name = strings.TrimSpace(in.Name)
 	if !validKind(in.Kind) {
@@ -79,19 +79,14 @@ func (s *Store) SaveLabel(ctx context.Context, identityID string, in Label) (Lab
 	if err != nil {
 		return Label{}, err
 	}
+	defer lockIdentity(identityID)()
 	if in.ID != "" {
 		if err := typeLeaves(ctx, c, in.ID, in.Name); err != nil {
 			return Label{}, err
 		}
 	}
-	return s.writeLabel(ctx, c, in)
-}
-
-// writeLabel writes a label that SaveLabel or Fill has checked.
-func (s *Store) writeLabel(ctx context.Context, c *arcadedb.Client, in Label) (Label, error) {
-	var err error
-	in.ID, err = saveNamed(ctx, c, "DocumentLabel", in.ID,
-		"kind = :kind, name = :name, name_key = :name_key, match_algorithm = :algorithm, match_pattern = :pattern, case_insensitive = :ci",
+	in.ID, err = saveNamed(ctx, c, "DocumentLabel", in.ID, "kind = :kind, name = :name, name_key = :name_key, "+
+		"match_algorithm = :algorithm, match_pattern = :pattern, case_insensitive = :ci, made_by_aura = false",
 		map[string]any{"kind": string(in.Kind), "name": in.Name, "name_key": NameKey(in.Name),
 			"algorithm": string(in.Algorithm), "pattern": in.Pattern, "ci": in.CaseInsensitive},
 		s.now().Format(timeLayout), fmt.Sprintf("a %s named %q already exists", in.Kind, in.Name))
@@ -101,13 +96,18 @@ func (s *Store) writeLabel(ctx context.Context, c *arcadedb.Client, in Label) (L
 	return in, nil
 }
 
-// DeleteLabel removes a label. Values that name it keep its id, and read as an unknown label.
+// DeleteLabel removes a label at the person's word. Values that name it keep its id, and read as an
+// unknown label.
 func (s *Store) DeleteLabel(ctx context.Context, identityID, id string) error {
 	c, err := s.client(ctx, identityID)
 	if err != nil {
 		return err
 	}
+	defer lockIdentity(identityID)()
 	if err := typeLeaves(ctx, c, id, ""); err != nil {
+		return err
+	}
+	if err := writeStamp(ctx, c, stampDeleted+id); err != nil {
 		return err
 	}
 	return deleteNamed(ctx, c, "DocumentLabel", id)
