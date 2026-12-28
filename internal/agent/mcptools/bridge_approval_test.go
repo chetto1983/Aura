@@ -29,7 +29,12 @@ import (
 func crmShowFixture(t *testing.T, records map[string]map[string]any, policy bridgePolicy) map[string]tools.Tool {
 	t.Helper()
 	srv, server := newInMemoryMounted(t)
-	srv.location = tools.LocationOrUTC("Europe/Rome")
+	srv.zone = func(_ context.Context, identityID string) *time.Location {
+		if identityID == newYorker {
+			return tools.LocationOrUTC("America/New_York")
+		}
+		return tools.LocationOrUTC("Europe/Rome")
+	}
 	show := func(ctx context.Context, req *sdkmcp.CallToolRequest) (*sdkmcp.CallToolResult, error) {
 		var args struct {
 			ID string `json:"id"`
@@ -67,6 +72,9 @@ func crmShowFixture(t *testing.T, records map[string]map[string]any, policy brid
 	return byName
 }
 
+// newYorker is the one identity of crmShowFixture whose clock is not Rome's.
+const newYorker = "22222222-2222-4222-8222-222222222222"
+
 func describe(t *testing.T, tool tools.Tool, args string) string {
 	t.Helper()
 	describer, ok := tool.(tools.ApprovalDescriber)
@@ -82,7 +90,7 @@ func describe(t *testing.T, tool tools.Tool, args string) string {
 
 // A CRM delete's card says which record goes, by its name and never by its id, and says so when the
 // record it read has no name to show. Two records of one name are told apart by when each was added,
-// in Aura's own zone (W49). The id it reads is the one Execute sends: the last exact "id", never a
+// in the zone of who reads the card (W49). The id it reads is the one Execute sends: the last exact "id", never a
 // key in another case.
 func TestCRMDeleteCardNamesTheRecord(t *testing.T) {
 	long := strings.Repeat("lungo ", 30)
@@ -242,17 +250,35 @@ func TestTheModelReadsWhyAnUnreadableCRMDeleteIsRefused(t *testing.T) {
 	}
 }
 
+// Two people asked about one record each read the hour on their own clock.
+func TestACRMCardIsWrittenOnTheClockOfWhoReadsIt(t *testing.T) {
+	byName := crmShowFixture(t, map[string]map[string]any{
+		"01co": {"name": "Rossi Srl", "created_at": "2026-12-27T02:20:32.000000Z"},
+	}, bridgePolicy{recipeSource: mcp.SourceRecipeCRM})
+	for identityID, want := range map[string]string{
+		"11111111-1111-4111-8111-111111111111": "azienda «Rossi Srl», aggiunta il 27/12/2026 alle 03:20",
+		newYorker:                              "azienda «Rossi Srl», aggiunta il 26/12/2026 alle 21:20",
+	} {
+		ctx := identityctx.WithIdentityID(t.Context(), identityID)
+		got, err := byName["delete-company-tool"].(tools.ApprovalDescriber).DescribeForApproval(ctx, json.RawMessage(`{"id":"01co"}`))
+		if err != nil || got != want {
+			t.Errorf("%s reads %q, %v; want %q", identityID, got, err, want)
+		}
+	}
+}
+
 // The zone the card writes a moment in reaches the CRM's mount, whose sessions are one per identity.
-func TestTheCRMMountKnowsAurasZone(t *testing.T) {
+func TestTheCRMMountKnowsItsReadersZone(t *testing.T) {
 	rome := tools.LocationOrUTC("Europe/Rome")
 	closer, _, host, err := openIdentityScopedMount(t.Context(), t.Context(), tools.NewRegistry(), "crm",
-		bridgePolicy{recipeSource: mcp.SourceRecipeCRM, identityScoped: true}, MountOptions{Location: rome}, nil, 0,
+		bridgePolicy{recipeSource: mcp.SourceRecipeCRM, identityScoped: true},
+		MountOptions{Zone: func(context.Context, string) *time.Location { return rome }}, nil, 0,
 		[]*sdkmcp.Tool{mustTool("delete-company-tool", "", nil, nil)})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = closer() }()
-	if host.location != rome {
-		t.Fatalf("the mount's zone = %v, want %v", host.location, rome)
+	if host.zone == nil || host.zone(t.Context(), "") != rome {
+		t.Fatal("the mount does not carry its option's zone")
 	}
 }

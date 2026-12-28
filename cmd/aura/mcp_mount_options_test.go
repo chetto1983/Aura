@@ -3,11 +3,14 @@ package main
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/browsercontrol"
 	"github.com/chetto1983/aura/internal/config"
+	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/mcp"
+	"github.com/chetto1983/aura/internal/runner"
 	"github.com/chetto1983/aura/internal/sandbox/usersandbox"
 )
 
@@ -31,11 +34,49 @@ func TestMCPMountOptionsCarryTheBrowserBox(t *testing.T) {
 	}
 }
 
-func TestMCPMountOptionsCarryTheDeploymentsZone(t *testing.T) {
-	handles := &runtimeToolHandles{Location: tools.LocationOrUTC("Europe/Rome")}
-	opts := mcpMountOptions(context.Background(), true, mcp.ManagedServer{URL: "https://mcp.example/mcp"}, handles)
-	if opts.Location != handles.Location {
-		t.Fatalf("mount options zone = %v, want %v", opts.Location, handles.Location)
+// A mount writes a person's card on the clock their chat reads (runner.turnLocation): the profile's
+// zone, else the deployment's; a zone that means nothing reads as UTC there, and so here.
+func TestMCPMountOptionsCarryTheClockOfThePerson(t *testing.T) {
+	const person = "11111111-1111-4111-8111-111111111111"
+	added := time.Date(2026, 12, 27, 13, 20, 0, 0, time.UTC)
+	for name, tc := range map[string]struct{ zone, want string }{
+		"a profile with a zone": {"America/New_York", "08:20"},
+		"one without":           {"", "14:20"},
+		"an unknown zone":       {"Mars/Olympus", "13:20"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			profiles := stubProfiles{zone: tc.zone}
+			clock := profileLocale{profiles: profiles, deployment: tools.LocationOrUTC("Europe/Rome")}
+			opts := mcpMountOptions(t.Context(), true, mcp.ManagedServer{URL: "https://mcp.example/mcp"}, &runtimeToolHandles{Zone: clock.Location})
+			if got := added.In(opts.Zone(t.Context(), person)).Format("15:04"); got != tc.want {
+				t.Fatalf("the card reads %s, want %s", got, tc.want)
+			}
+			chat := runner.New(runner.Deps{Timezone: "Europe/Rome", Profiles: chatProfiles{profiles}})
+			if got := added.In(chat.Location(identityctx.WithIdentityID(t.Context(), person))).Format("15:04"); got != tc.want {
+				t.Fatalf("the chat's clock reads %s, want the card's %s", got, tc.want)
+			}
+		})
+	}
+}
+
+// chatProfiles is stubProfiles as the runner reads it.
+type chatProfiles struct{ stubProfiles }
+
+func (chatProfiles) ProfileBlock(context.Context, string) string { return "" }
+
+func TestBuildRegistryWithMCP_HandsMountsTheDeploymentsZone(t *testing.T) {
+	withMemoryMCPRegistry(t)
+	_, handles, closers, err := buildRegistryWithMCP(t.Context(), &config.Config{RunDir: t.TempDir(), Timezone: "Asia/Tokyo"}, nil, nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		for _, closer := range closers {
+			_ = closer()
+		}
+	}()
+	if handles.Zone == nil || handles.Zone(t.Context(), "").String() != "Asia/Tokyo" {
+		t.Fatal("with no database the zone is not the deployment's")
 	}
 }
 

@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/chetto1983/aura/internal/approvaltext"
+	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/mcp"
 	"github.com/chetto1983/aura/internal/utf8cut"
 )
@@ -30,8 +31,8 @@ var errCRMDeleteNoID = errors.New(`a CRM delete needs the id of the record, as t
 
 // DescribeForApproval names the record a CRM delete removes, for the operator asked to approve
 // it (tools.ApprovalDescriber): "azienda «Rossi Srl», aggiunta il 27/12/2026 alle 14:20", never the
-// id, which the card then leaves out of the arguments too. The moment, in Aura's own zone, tells two
-// records of one name apart. The id is read as Execute sends it, by its exact key: a struct would also
+// id, which the card then leaves out of the arguments too. The moment, on the clock of who reads the
+// card, tells two records of one name apart. The id is read as Execute sends it, by its exact key: a struct would also
 // take "ID", and name a record other than the one deleted. The record is read with the same identity's
 // session, through the matching show tool. With no id to use, or when the record cannot be read, there
 // is no card: it would ask for the delete of a record nobody can tell, so the call is refused and the
@@ -92,8 +93,8 @@ func (b *bridgedTool) crmRecord(ctx context.Context, target CRMEntity, id string
 		return "", "", fmt.Errorf("%s answered a record with no %s to read", target.Show, target.NameField)
 	}
 	created, _ := shown.Data.Attributes["created_at"].(string)
-	if at, err := time.Parse(time.RFC3339, created); err == nil && b.srv.location != nil {
-		added = at.In(b.srv.location).Format(crmAddedLayout)
+	if at, err := time.Parse(time.RFC3339, created); err == nil && b.srv.zone != nil {
+		added = at.In(b.srv.zone(ctx, identityctx.IdentityID(ctx))).Format(crmAddedLayout)
 	}
 	return name, added, nil
 }

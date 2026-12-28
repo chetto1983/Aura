@@ -49,7 +49,7 @@ func buildRegistryWithMCP(
 		handles.BrowserBox = sandboxRouter
 	}
 	handles.Browser = &browsercontrol.Registry{}
-	handles.Location = tools.LocationOrUTC(cfg.Timezone)
+	handles.Zone = newLocale(pool, cfg).Location
 	if pool != nil {
 		handles.Admins = identity.New(pool)
 	}

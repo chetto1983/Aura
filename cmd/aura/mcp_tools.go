@@ -276,7 +276,7 @@ func mcpMountOptions(ctx context.Context, strict bool, server mcp.ManagedServer,
 		Browser:     browserControl(handles.Browser),
 		BrowserBox:  handles.BrowserBox,
 		Admins:      handles.Admins,
-		Location:    handles.Location,
+		Zone:        handles.Zone,
 	}
 }
 
