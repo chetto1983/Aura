@@ -303,7 +303,7 @@ describe('SettingsWorkspace', () => {
 
   it('gives a member the figures of their own chats, and none of the spend', async () => {
     const { asked } = draw(MEMBER, { entry: at('budget') });
-    expect(title()).toHaveTextContent('Spending and limits');
+    expect(title()).toHaveTextContent(/^Spending$/);
     expect(await screen.findByRole('heading', { name: 'Chat by chat' })).toBeInTheDocument();
     expect(screen.queryByText('Spend panel')).toBeNull();
     expect(asked.filter((path) => /\/api\/(settings($|\/llm|\/remote)|admin)/.test(path))).toEqual(

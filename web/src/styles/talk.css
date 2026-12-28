@@ -32,9 +32,15 @@
 [data-message-role] {
   position: relative;
   outline: none;
+  anchor-scope: --aura-end;
 }
 
-/* Beside the bubble and over nothing: it takes no room, so nothing moves when it shows. */
+/* The last bubble of a message is the one that keeps the name. */
+[data-message-role] .aura-bubble {
+  anchor-name: --aura-end;
+}
+
+/* Out of the way and over nothing until it is asked for. */
 [data-message-actions] {
   position: absolute;
   z-index: 10;
@@ -47,10 +53,6 @@
   pointer-events: none;
 }
 
-[data-message-role='user'] [data-message-actions] {
-  inset-inline: 0 auto;
-}
-
 /* A stopped answer has nothing to copy and only the way to ask again: it stands under the box,
    which is as wide as the column. */
 [data-message-role][data-stopped] > [data-message-actions] {
@@ -59,15 +61,43 @@
   pointer-events: auto;
 }
 
-/* A pointer on a wide screen: beside her words there is room, and a long bubble leaves it. */
+/* A pointer on a wide screen. */
 @media (pointer: fine) and (min-width: 40rem) {
+  /* Under the message, at the left, in room of its own: where a table, a card or a picture ends the
+     message nothing may be drawn over it, and a browser that cannot anchor has the same place. */
+  [data-message-role='assistant'] > [data-message-actions] {
+    position: static;
+    align-self: flex-start;
+  }
+
+  [data-message-role='user'] > [data-message-actions] {
+    inset-inline: 0 auto;
+  }
+
+  /* Beside the last bubble, at its middle, where the message ends with one. */
+  @supports (anchor-scope: --aura-end) {
+    [data-message-role='assistant']
+      > [data-message-content]:has(> :last-child > [data-status] > .aura-bubble:last-child)
+      + [data-message-actions] {
+      position: absolute;
+      position-anchor: --aura-end;
+      inset: calc(anchor(center) - 22px) auto auto anchor(right);
+    }
+
+    [data-message-role='user']:has(> .aura-bubble) > [data-message-actions] {
+      position-anchor: --aura-end;
+      inset: calc(anchor(center) - 22px) anchor(left) auto auto;
+    }
+  }
+
   [data-message-role]:hover > [data-message-actions],
   [data-message-role]:focus-within > [data-message-actions] {
     opacity: 1;
     pointer-events: auto;
   }
 
-  [data-message-role='assistant'] .aura-bubble {
+  /* Room for the actions beside a long bubble. */
+  [data-message-role] .aura-bubble {
     max-width: min(80%, 100% - 11.5rem);
   }
 }

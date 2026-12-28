@@ -115,7 +115,7 @@ describe('SettingsList', { timeout: 15_000 }, () => {
   it('gives a member the eight rows of their own, asking nothing of an admin', async () => {
     const { asked } = draw(MEMBER, ANSWERS);
     await waitFor(() => {
-      expect(labels()).toEqual([...PERSONAL, 'Security', 'Spending and limits']);
+      expect(labels()).toEqual([...PERSONAL, 'Security', 'Spending']);
     });
     await waitFor(() => {
       expect(row('Your profile')).toHaveAccessibleDescription('Ada');

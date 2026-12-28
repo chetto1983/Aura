@@ -3,7 +3,6 @@ export const shellEn = {
     primaryNav: 'Primary',
     mobileModes: 'Modes',
     navigation: 'Navigation',
-    displayWorkspace: 'Display workspace',
     chatRegion: 'Chat',
     workspace: 'Operator cockpit',
     openNavigation: 'Open navigation',
@@ -11,7 +10,6 @@ export const shellEn = {
     resizeArtifacts: 'Resize artifacts sidebar',
     resizeWorker: 'Resize agent activity panel',
     resizeArtifact: 'Resize artifact panel',
-    openRuntime: 'Open runtime status',
     closePanel: 'Close panel',
     logout: 'Sign out',
     logoutConfirm: {
@@ -39,7 +37,6 @@ export const shellIt = {
     primaryNav: 'Principale',
     mobileModes: 'Modalità',
     navigation: 'Navigazione',
-    displayWorkspace: 'Area display',
     chatRegion: 'Area chat',
     workspace: 'Cockpit operatore',
     openNavigation: 'Apri navigazione',
@@ -47,7 +44,6 @@ export const shellIt = {
     resizeArtifacts: 'Ridimensiona barra artefatti',
     resizeWorker: 'Ridimensiona pannello agenti',
     resizeArtifact: 'Ridimensiona pannello artefatto',
-    openRuntime: 'Apri stato runtime',
     closePanel: 'Chiudi pannello',
     logout: 'Disconnetti',
     logoutConfirm: {

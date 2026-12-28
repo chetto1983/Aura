@@ -23,7 +23,7 @@ import (
 // LoadHistory rehydrates the byte-identical turn history for the GET messages
 // projection. The CHAT-02 conversation-management surface (Phase 25) widens this
 // with List/SearchConversationTurns/UpdateStatus/Rename/Delete/SetTitleIfNull and a
-// read-only ListContextRotEvents (the D-11 microcompact ladder gauge marker) — all
+// read-only ListContextRotEvents (whether the chat could not be shortened) — all
 // already on the concrete *conversations.Store, declared here consumer-side so agui
 // depends only on the methods it calls, never the whole Store.
 type ConversationStore interface {

@@ -113,9 +113,9 @@ describe('SpendingPage', () => {
     serve();
     draw();
     await ready();
-    expect(await screen.findByText('Last 12 days')).toBeVisible();
+    expect(await screen.findByText('On OpenRouter, last 12 days')).toBeVisible();
     expect(screen.getByText('$5.52')).toBeVisible();
-    expect(screen.getByText('Who has spent most, all time')).toBeVisible();
+    expect(screen.getByText('On OpenRouter, who has spent most, all time')).toBeVisible();
     expect(screen.getByText('alice@example.com')).toBeVisible();
     expect(screen.getByText('$9.00')).toBeVisible();
     expect(screen.getByText(/Assigned caps total more than/)).toBeVisible();
@@ -523,9 +523,9 @@ describe('SpendingPage', () => {
     draw();
     await screen.findByLabelText('Limite mensile dei servizi');
     for (const words of [
-      'Ultimi 12 giorni',
+      'Su OpenRouter, ultimi 12 giorni',
       'Spesa',
-      'Chi ha speso di più, da sempre',
+      'Su OpenRouter, chi ha speso di più, da sempre',
       'Per ogni risposta',
       'Chiave di gestione di OpenRouter',
       'Salvata',

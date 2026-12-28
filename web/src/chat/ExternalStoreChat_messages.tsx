@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Square, Volume2 } from 'lucide-react';
+import { Pencil, RotateCcw, Square, Volume2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
   ActionBarPrimitive,
@@ -18,6 +18,7 @@ import { trustedImageDisplays } from './artifacts/trustedImageCandidates';
 import { PageChangesMessage } from './artifacts/pins/PageChangesMessage';
 import { readPageChanges } from './artifacts/pins/readPageChanges';
 import { TrustedImageGallery } from './artifacts/renderers/TrustedImageGallery';
+import { ACTION_ICON, actionProps, CopyAction } from './MessageAction';
 import { BranchPicker } from './BranchPicker';
 import { BrowserTurnCard } from './browser/BrowserTurnCard';
 import { turnBrowser } from './browser/liveBrowserSession';
@@ -52,8 +53,6 @@ interface UserMessageProps {
 }
 
 // Where the row stands and when it shows is the talk's own style (styles/talk.css).
-const MESSAGE_ACTION_CLASS =
-  'inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-[0.75rem] text-text-muted outline-none hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
 const MESSAGE_ACTION_ROW_CLASS = 'flex flex-wrap items-center';
 
 function messageAttachments(message: ThreadMessageLike): readonly Asset[] {
@@ -143,21 +142,11 @@ export function UserMessage({ oneLine, onAssetRetry, onAssetPromote }: UserMessa
               D15), so it is not offered. The changes to a page are text for the agent, with a
               selector for each part: not offered either. */}
           {!oneLine && backendSeqOf(message) !== undefined && changes === null ? (
-            <ActionBarPrimitive.Edit
-              aria-label={t('chat.action.edit')}
-              data-required-touch-target
-              className={MESSAGE_ACTION_CLASS}
-            >
-              {t('chat.action.edit')}
+            <ActionBarPrimitive.Edit {...actionProps(t('chat.action.edit'))}>
+              <Pencil {...ACTION_ICON} />
             </ActionBarPrimitive.Edit>
           ) : null}
-          <ActionBarPrimitive.Copy
-            aria-label={t('chat.action.copy')}
-            data-required-touch-target
-            className={MESSAGE_ACTION_CLASS}
-          >
-            {t('chat.action.copy')}
-          </ActionBarPrimitive.Copy>
+          <CopyAction />
           {oneLine ? null : <BranchPicker />}
         </ActionBarPrimitive.Root>
       </AuiIf>
@@ -260,23 +249,11 @@ export function AssistantMessage({
           to copy or read aloud, but keeps Regenerate, as any other turn. */}
       {answered || (interrupted !== undefined && !oneLine) ? (
         <ActionBarPrimitive.Root data-message-actions className={MESSAGE_ACTION_ROW_CLASS}>
-          {answered ? (
-            <ActionBarPrimitive.Copy
-              aria-label={t('chat.action.copy')}
-              data-required-touch-target
-              className={MESSAGE_ACTION_CLASS}
-            >
-              {t('chat.action.copy')}
-            </ActionBarPrimitive.Copy>
-          ) : null}
+          {answered ? <CopyAction /> : null}
           {/* A regenerate forks at this turn's seq too, and without one it does nothing (D15). */}
           {!oneLine && !isRecord(message) && backendSeqOf(message) !== undefined ? (
-            <ActionBarPrimitive.Reload
-              aria-label={t('chat.action.reload')}
-              data-required-touch-target
-              className={MESSAGE_ACTION_CLASS}
-            >
-              {t('chat.action.reload')}
+            <ActionBarPrimitive.Reload {...actionProps(t('chat.action.reload'))}>
+              <RotateCcw {...ACTION_ICON} />
             </ActionBarPrimitive.Reload>
           ) : null}
           {answered ? <AssistantSpeakerControl /> : null}
@@ -325,22 +302,14 @@ export function AssistantSpeakerControl() {
     <>
       {/* eslint-disable-next-line @typescript-eslint/no-deprecated */}
       <AuiIf condition={(s) => s.message.speech == null}>
-        <ActionBarPrimitive.Speak
-          aria-label={t('chat.action.speak')}
-          data-required-touch-target
-          className={MESSAGE_ACTION_CLASS}
-        >
-          <Volume2 aria-hidden="true" focusable="false" className="size-3.5" />
+        <ActionBarPrimitive.Speak {...actionProps(t('chat.action.speak'))}>
+          <Volume2 {...ACTION_ICON} />
         </ActionBarPrimitive.Speak>
       </AuiIf>
       {/* eslint-disable-next-line @typescript-eslint/no-deprecated */}
       <AuiIf condition={(s) => s.message.speech != null}>
-        <ActionBarPrimitive.StopSpeaking
-          aria-label={t('chat.action.stopSpeaking')}
-          data-required-touch-target
-          className={MESSAGE_ACTION_CLASS}
-        >
-          <Square aria-hidden="true" focusable="false" className="size-3.5 fill-current" />
+        <ActionBarPrimitive.StopSpeaking {...actionProps(t('chat.action.stopSpeaking'))}>
+          <Square {...ACTION_ICON} className="size-4 fill-current" />
         </ActionBarPrimitive.StopSpeaking>
       </AuiIf>
       {speechIsTruncated(speech) ? (

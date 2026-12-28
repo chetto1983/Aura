@@ -11,7 +11,7 @@ import {
   useConversations,
   type Conversation,
 } from '../conversations/useConversations';
-import { formatCount, formatPercent, formatUsd } from './formatNumber';
+import { formatCount, formatUsd, formatWholePercent } from './formatNumber';
 import { SettingsCard, TextRow } from './SettingsRows';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Item, ItemContent, ItemDescription, ItemTitle } from '@/components/ui/item';
@@ -76,7 +76,7 @@ function ChatRow({
   const window = useCapabilities().contextWindow ?? DEFAULT_CONTEXT_WINDOW;
   const cache = cacheHitPercent(chat.TotalCachedTokens, chat.TotalInputTokens);
   const percent = (value: number | undefined) =>
-    value === undefined ? '—' : formatPercent(value, i18n.language);
+    value === undefined ? '—' : formatWholePercent(value, i18n.language);
   const context = fill === undefined || fill === 0 ? undefined : contextPercent(fill, window);
   const unpriced = (chat.UnpricedTurns ?? 0) > 0;
   const cost = formatUsd(chat.TotalCostUSD, i18n.language);

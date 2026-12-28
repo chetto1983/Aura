@@ -179,7 +179,7 @@ describe('SpendOverview — populated', () => {
     renderOverview();
 
     expect(await screen.findByText('alice@example.com')).toBeTruthy();
-    expect(screen.getByText('Who has spent most, all time')).toBeTruthy();
+    expect(screen.getByText('On OpenRouter, who has spent most, all time')).toBeTruthy();
     expect(screen.getByText('$7.25')).toBeTruthy();
     await waitFor(() => {
       expect(screen.getByRole('listitem').textContent).toContain('Member');

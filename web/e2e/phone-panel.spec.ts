@@ -16,7 +16,7 @@ import {
   title,
 } from './support/phoneFrame';
 
-// Aura's panel on a phone: what waits first, then her day, then what the conversation is spending.
+// Aura's panel on a phone: what waits first, then her day.
 
 const HTML_ASSET = {
   id: 'html-1',

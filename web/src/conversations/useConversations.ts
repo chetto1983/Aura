@@ -26,8 +26,8 @@ export interface Conversation {
   readonly TotalCachedTokens: number;
   /** input_tokens of the most recent request-bearing turn = the CURRENT context-window
    *  fill. Distinct from the cumulative TotalInputTokens (which sums every turn and so
-   *  climbs far past the window on a long chat). The context gauge reads this on reload
-   *  so it shows real fill, not the lifetime sum (BUG-8). 0 when no request yet. */
+   *  climbs far past the window on a long chat). The nearly-full line and the settings' figures
+   *  read this, not the lifetime sum (BUG-8). 0 when no request yet. */
   readonly LastInputTokens?: number;
   readonly TotalCostUSD: number;
   /** Answers with no honest price, which TotalCostUSD leaves out. */
@@ -143,7 +143,7 @@ export function fetchConversation(
 
 /**
  * GET /api/conversations/{id} — the single row incl. session-cumulative token/cost
- * aggregates (D-10 footer reload seed). Disabled (no fetch) for an empty id.
+ * aggregates. Disabled (no fetch) for an empty id.
  */
 export function useConversation(conversationId: string) {
   return useQuery({
@@ -217,7 +217,6 @@ export function useConversationSearch(query: string) {
   });
 }
 
-/** GET /api/conversations/{id}/rot-events — microcompact markers for the gauge (D-11). */
 export function useCreateConversation() {
   const queryClient = useQueryClient();
   return useMutation({

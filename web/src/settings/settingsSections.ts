@@ -96,7 +96,10 @@ export function visiblePages(isAdmin: boolean, authula: boolean): readonly Setti
     (page) => (isAdmin || !page.adminOnly) && (authula || page.id !== 'security'),
   ).map((page) =>
     // Spending is an administrator's, but its figures chat by chat are each person's own.
-    !isAdmin && page.id === 'budget' ? { ...page, group: 'personal' as const } : page,
+    // A member has no limit to set there, so the page does not speak of one.
+    !isAdmin && page.id === 'budget'
+      ? { ...page, group: 'personal' as const, labelKey: 'settings.pages.ownSpending' }
+      : page,
   );
 }
 

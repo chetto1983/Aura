@@ -98,10 +98,34 @@ test('actions show on hover and on focus, and take no room', async ({ page, isMo
   await bubble(page, 2).hover();
   await expect.poll(() => opacity(actions(page, 2))).toBe('1');
   expect(await apart()).toBe(before);
-  // Beside the words, not over them, also where the bubble is at its widest.
-  const words = await box(bubble(page, 8));
-  await bubble(page, 8).hover();
-  expect((await box(actions(page, 8))).x).toBeGreaterThanOrEqual(words.x + words.width);
+  // Right beside the bubble, at its middle, also where the bubble is at its widest.
+  for (const seq of [2, 8]) {
+    await bubble(page, seq).hover();
+    const words = await box(bubble(page, seq));
+    const row = await box(actions(page, seq));
+    expect(Math.abs(row.x - (words.x + words.width))).toBeLessThanOrEqual(1);
+    expect(Math.abs(row.y + row.height / 2 - (words.y + words.height / 2))).toBeLessThanOrEqual(1);
+  }
+  // The person's stands at the left of their bubble, against it.
+  await bubble(page, 7).hover();
+  const mine = await box(bubble(page, 7));
+  const beside = await box(actions(page, 7));
+  expect(Math.abs(beside.x + beside.width - mine.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(beside.y + beside.height / 2 - (mine.y + mine.height / 2))).toBeLessThanOrEqual(
+    1,
+  );
+  // A message that ends with a table has them under it, at the left.
+  await message(page, 6).locator('table').hover();
+  const table = await box(message(page, 6).locator('table'));
+  const under = await box(actions(page, 6));
+  expect(under.y).toBeGreaterThanOrEqual(table.y + table.height);
+  expect(Math.abs(under.x - (await box(message(page, 6))).x)).toBeLessThanOrEqual(1);
+  // Pictures, evenly spaced.
+  const buttons = actions(page, 8).getByRole('button');
+  const boxes = await Promise.all((await buttons.all()).map((button) => box(button)));
+  expect(boxes.length).toBeGreaterThanOrEqual(2);
+  for (const [i, next] of boxes.slice(1).entries())
+    expect(next.x - ((boxes[i]?.x ?? 0) + (boxes[i]?.width ?? 0))).toBeCloseTo(0, 0);
   await page.mouse.move(0, 0);
   await actions(page, 4).getByRole('button', { name: 'Copy' }).focus();
   await expect.poll(() => opacity(actions(page, 4))).toBe('1');
@@ -118,9 +142,16 @@ test('on a phone the last message has its actions, another one when touched', as
   expect(await opacity(actions(page, 2))).toBe('0');
   await bubble(page, 2).tap();
   await expect.poll(() => opacity(actions(page, 2))).toBe('1');
-  const copy = await box(actions(page, 2).getByRole('button', { name: 'Copy' }));
-  expect(copy.height).toBeGreaterThanOrEqual(44);
-  expect(copy.y).toBeGreaterThanOrEqual((await box(bubble(page, 2))).y);
+  // A thumb's size each, side by side and none over another.
+  const touched = await actions(page, 2).getByRole('button').all();
+  const boxes = await Promise.all(touched.map((button) => box(button)));
+  for (const [i, drawn] of boxes.entries()) {
+    expect(drawn.width).toBeGreaterThanOrEqual(44);
+    expect(drawn.height).toBeGreaterThanOrEqual(44);
+    expect(drawn.y).toBeGreaterThanOrEqual((await box(bubble(page, 2))).y);
+    const before = boxes[i - 1];
+    if (before !== undefined) expect(drawn.x).toBeGreaterThanOrEqual(before.x + before.width);
+  }
   await expectNoHorizontalOverflow(page);
 });
 

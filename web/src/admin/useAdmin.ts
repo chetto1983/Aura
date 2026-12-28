@@ -78,7 +78,7 @@ export function useCapabilities({ retryEvery }: { readonly retryEvery?: number }
     // A request is on the wire: false for one paused while the browser is offline.
     fetching: query.fetchStatus === 'fetching',
     // contextWindow is undefined while loading/erroring/unwired (context_window <= 0) so
-    // footerMetrics' DEFAULT_CONTEXT_WINDOW fallback applies instead of a false 0-token gauge.
+    // footerMetrics' DEFAULT_CONTEXT_WINDOW fallback applies instead of a window of 0 tokens.
     contextWindow:
       rawWindow !== undefined && Number.isFinite(rawWindow) && rawWindow > 0
         ? rawWindow

@@ -55,7 +55,7 @@ describe('the figures of each chat', () => {
       one: 34_000,
     });
     const main = await row('Main chat');
-    expect(await main.findByText('12K tokens · cache 58.0% · context 34.0%')).toBeInTheDocument();
+    expect(await main.findByText('12K tokens · cache 58% · context 34%')).toBeInTheDocument();
     expect(main.getByText('$0.25')).toBeInTheDocument();
     const rows = screen.getAllByRole('listitem');
     expect(rows[0]).toHaveTextContent('Main chat');

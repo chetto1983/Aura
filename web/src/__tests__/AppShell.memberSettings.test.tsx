@@ -77,7 +77,7 @@ const ROWS = [
   'Mail and calendar',
   "Aura's permissions",
   'Shared links',
-  'Spending and limits',
+  'Spending',
 ];
 
 /** The header's button is there too, as is the drawer's: the list is the navigation named so. */
@@ -151,12 +151,10 @@ describe('AppShell — a member in Settings', { timeout: 15_000 }, () => {
     await findList();
     await act(() => router.navigate('/?settings=budget'));
 
-    expect(
-      await screen.findByRole('heading', { name: 'Spending and limits', level: 1 }, LAZY),
-    ).toBeTruthy();
-    expect(
-      screen.getByRole('button', { name: 'Spending and limits' }).getAttribute('aria-current'),
-    ).toBe('page');
+    expect(await screen.findByRole('heading', { name: 'Spending', level: 1 }, LAZY)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Spending' }).getAttribute('aria-current')).toBe(
+      'page',
+    );
   });
 
   it('opens the notifications on an old link to the page of the mail alerts', async () => {
