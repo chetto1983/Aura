@@ -166,6 +166,19 @@ describe('AppShell — the main chat', () => {
     });
   }, 20_000);
 
+  it('closes the share box of a chat that is left, and opens it for no other', async () => {
+    const { router } = cockpit('/');
+    fireEvent.click(await screen.findByRole('button', { name: 'Offer' }, WAIT));
+    fireEvent.click(await screen.findByRole('button', { name: 'Share conversation' }, WAIT));
+    expect(await screen.findByRole('dialog', {}, WAIT)).toBeTruthy();
+    await act(() => router.navigate(-1));
+    expect(at(router)).toBe('/');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: 'Trip' }, WAIT));
+    await screen.findByRole('button', { name: 'Share conversation' }, WAIT);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  }, 20_000);
+
   it('gives an empty page at /new, which becomes a chat with its first message', async () => {
     const { router } = cockpit('/');
     await field();

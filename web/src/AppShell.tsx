@@ -148,7 +148,7 @@ export function AppShell() {
     !phone || surfaces.navOpen || surfaces.overlayOpen,
   );
   // Not persisted: a reload starts closed (useSharePanel.ts).
-  const { shareModalState, openShare, closeShare } = useSharePanel();
+  const { shareModalState, openShare, closeShare } = useSharePanel(activeThreadId);
   const uncover = useCallback(() => {
     closeNav();
     // Either would stay over the new conversation, and Share would publish that one.
@@ -471,7 +471,7 @@ export function AppShell() {
                   {/* 37F plan 15: the conditional-mount idiom of the onboarding overlays — mounted
           only while open, so ShareModal's internal state resets to 'idle' fresh every time
           (D-01: never resumes a stale tier selection or a previous mint's state). */}
-                  {shareModalState === 'open' && mainChat === false ? (
+                  {shareModalState === 'open' ? (
                     <ShareModal threadId={activeThreadId} onClose={closeShare} />
                   ) : null}
                   <SystemUpdateLayer suppressed={onboardingOpen || firstRun.open} />

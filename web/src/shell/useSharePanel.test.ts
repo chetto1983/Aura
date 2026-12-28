@@ -8,12 +8,12 @@ import { useSharePanel } from './useSharePanel';
 
 describe('useSharePanel', () => {
   it('starts closed', () => {
-    const { result } = renderHook(() => useSharePanel());
+    const { result } = renderHook(() => useSharePanel('one'));
     expect(result.current.shareModalState).toBe('closed');
   });
 
   it('openShare sets the state to open; closeShare returns it to closed', () => {
-    const { result } = renderHook(() => useSharePanel());
+    const { result } = renderHook(() => useSharePanel('one'));
 
     act(() => {
       result.current.openShare();
@@ -27,14 +27,14 @@ describe('useSharePanel', () => {
   });
 
   it('does not persist: a remount after opening starts closed again', () => {
-    const first = renderHook(() => useSharePanel());
+    const first = renderHook(() => useSharePanel('one'));
     act(() => {
       first.result.current.openShare();
     });
     expect(first.result.current.shareModalState).toBe('open');
     first.unmount();
 
-    const second = renderHook(() => useSharePanel());
+    const second = renderHook(() => useSharePanel('one'));
     expect(second.result.current.shareModalState).toBe('closed');
   });
 
@@ -44,7 +44,7 @@ describe('useSharePanel', () => {
   });
 
   it('returns referentially stable callbacks across re-renders', () => {
-    const { result, rerender } = renderHook(() => useSharePanel());
+    const { result, rerender } = renderHook(() => useSharePanel('one'));
     const { openShare: openBefore, closeShare: closeBefore } = result.current;
     rerender();
     expect(result.current.openShare).toBe(openBefore);
