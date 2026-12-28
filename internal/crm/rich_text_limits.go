@@ -126,8 +126,3 @@ func (t *limitedText) Write(more []byte) (int, error) {
 	}
 	return t.written.Write(more)
 }
-
-// hasGrown is an answer too large for what was sent.
-func hasGrown(sent, stored string) bool {
-	return len(stored) > alwaysStored && len(stored) > mostGrowth*len(sent)
-}

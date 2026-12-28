@@ -54,6 +54,7 @@ func TestLongRichText(t *testing.T) {
 		"a long address left open":   `<p><a href="/` + strings.Repeat("a", 50_000) + `">` + strings.Repeat("<p>a", 1000),
 		"kinds of code left open":    `<p><code class="language-a"><code class="language-b"><code class="language-c"><code class="language-d">` + strings.Repeat("<p>a", 24_000),
 		"empty boxes":                `<ul data-type="taskList">` + strings.Repeat("<li>", 5000),
+		"bytes that are no letter":   "|b|c\n-|-|-\n" + strings.Repeat("||\xeb\n\xeb\xeb\n", 2500),
 		"tags without number":        strings.Repeat("<b>a</b>", mostTags),
 		"a thousand tags":            strings.Repeat("<b>", 1000) + "a",
 		"a thousand divs":            strings.Repeat("<div>", 1000) + "a",
