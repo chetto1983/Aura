@@ -517,7 +517,8 @@ type Querier interface {
 	// park cycle's pause from an older, already-resumed one.
 	ListAnsweredAwaitingInputJobs(ctx context.Context, arg ListAnsweredAwaitingInputJobsParams) ([]ListAnsweredAwaitingInputJobsRow, error)
 	// The calls that the turns from a seq on answer, up to the next turn that makes calls of its own: past it
-	// no result is for a call before the seq.
+	// no result is for a call before the seq. As a bound and not a NOT EXISTS, which reads every result to the
+	// end of the chat.
 	ListAnswersFrom(ctx context.Context, arg ListAnswersFromParams) ([]string, error)
 	ListAssetsForLibrary(ctx context.Context, arg ListAssetsForLibraryParams) ([]AuraAssets, error)
 	ListAssetsForThread(ctx context.Context, arg ListAssetsForThreadParams) ([]AuraAssets, error)

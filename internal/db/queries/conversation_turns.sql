@@ -77,19 +77,22 @@ LIMIT 1;
 
 -- name: ListAnswersFrom :many
 -- The calls that the turns from a seq on answer, up to the next turn that makes calls of its own: past it
--- no result is for a call before the seq.
+-- no result is for a call before the seq. As a bound and not a NOT EXISTS, which reads every result to the
+-- end of the chat.
 SELECT t.tool_call_id::text AS tool_call_id
 FROM aura.conversation_turns t
 WHERE t.conversation_id = $1
   AND t.seq >= sqlc.arg(from_seq)
   AND t.role = 'tool'
   AND t.tool_call_id IS NOT NULL
-  AND NOT EXISTS (
-      SELECT 1 FROM aura.conversation_turns c
+  AND t.seq < COALESCE((
+      SELECT c.seq FROM aura.conversation_turns c
       WHERE c.conversation_id = $1
-        AND c.seq >= sqlc.arg(from_seq) AND c.seq < t.seq
+        AND c.seq >= sqlc.arg(from_seq)
         AND c.role = 'assistant'
-        AND COALESCE(c.tool_calls, 'null') NOT IN ('[]', 'null'));
+        AND COALESCE(c.tool_calls, 'null') NOT IN ('[]', 'null')
+      ORDER BY c.seq
+      LIMIT 1), 2147483647);
 
 -- name: ListTurnsBetween :many
 -- One part of ListTurnsBySeq, which its column list mirrors: from_seq is in it, before_seq is not.

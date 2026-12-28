@@ -19,6 +19,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/chetto1983/aura/internal/db"
+	"github.com/chetto1983/aura/internal/db/sqlc"
 	"github.com/chetto1983/aura/internal/llm"
 )
 
@@ -241,6 +243,42 @@ func TestDisplayStretchesJoinedAreTheRestOfTheChat(t *testing.T) {
 	for _, part := range stretches {
 		if size := part.Span().Before - part.FirstSeq; size > 120 {
 			t.Errorf("the stretch from %d holds %d turns, want 120 at most", part.FirstSeq, size)
+		}
+	}
+}
+
+// The read of the answers that follow a turn gives what a walk down the chat does, whatever it starts on.
+func TestDisplayPartAnswersFromEveryTurn(t *testing.T) {
+	pool := migratedPool(t)
+	s := newStore(t, pool)
+	alone := said(llm.RoleAssistant, "a result")
+	withoutCalls := []Turn{said(llm.RoleUser, "q"), result("stray"), {Role: llm.RoleAssistant, ToolCalls: json.RawMessage("[]")}, result("later"), alone}
+	parked := []Turn{said(llm.RoleUser, "send it"), calling(t, "parked"), alone, alone, result("parked"), said(llm.RoleAssistant, "sent")}
+	for _, turns := range [][]Turn{everyShape(t, 150), withoutCalls, parked, nil} {
+		id, err := db.ParseUUID("conversation_id", longChat(t, pool, s, turns))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for seq := 1; seq <= len(turns)+2; seq++ {
+			want := []string{}
+			for _, turn := range turns[min(seq-1, len(turns)):] {
+				if turn.Role == llm.RoleAssistant && len(turn.ToolCalls) > len("[]") {
+					break
+				}
+				if turn.Role == llm.RoleTool {
+					want = append(want, turn.ToolCallID)
+				}
+			}
+			var got []string
+			if err := s.scoped(ownerCtx(), func(q *sqlc.Queries) error {
+				got, err = q.ListAnswersFrom(ownerCtx(), sqlc.ListAnswersFromParams{ConversationID: id, FromSeq: int32(seq)})
+				return err
+			}); err != nil {
+				t.Fatal(err)
+			}
+			if slices.Sort(got); !slices.Equal(got, slices.Sorted(slices.Values(want))) {
+				t.Fatalf("from %d of %d turns = %v, want %v", seq, len(turns), got, want)
+			}
 		}
 	}
 }

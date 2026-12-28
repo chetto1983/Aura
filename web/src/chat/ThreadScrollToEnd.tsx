@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { MouseEventHandler, ReactNode } from 'react';
 import { AuiIf, ThreadPrimitive } from '@assistant-ui/react';
 import { ArrowDown } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -35,7 +35,7 @@ export function BackToLatest({
   onPress,
 }: {
   readonly cardWaits: boolean;
-  readonly onPress: () => void;
+  readonly onPress: MouseEventHandler<HTMLButtonElement>;
 }): ReactNode {
   const { t } = useTranslation();
   return (
@@ -45,7 +45,7 @@ export function BackToLatest({
       className="absolute bottom-3 left-1/2 inline-flex min-h-[44px] -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border border-border bg-surface px-4 text-sm text-text shadow-md"
     >
       <ArrowDown className="size-4" aria-hidden="true" />
-      {t(cardWaits ? 'chat.presence.awaitingApproval' : 'chat.backToLatest')}
+      {t(cardWaits ? 'chat.presence.needsInput' : 'chat.backToLatest')}
     </button>
   );
 }

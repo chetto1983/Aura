@@ -401,6 +401,7 @@ export function ExternalStoreChat({
                 cameToRun={parts.cameToRun}
                 onToEnd={parts.toEnd}
                 onBackToLatest={atEnd ? undefined : parts.backToLatest}
+                input={composerInput}
               >
                 {oneLine && !historySettled ? (
                   <AuiIf condition={(s) => s.thread.isEmpty}>

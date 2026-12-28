@@ -25,6 +25,8 @@ interface ThreadViewportProps {
   readonly onToEnd?: () => void;
   /** Set on turns of the past, which have no end to follow. */
   readonly onBackToLatest?: (() => void) | undefined;
+  /** The composer's box, for the focus of a press that goes back to the latest. */
+  readonly input?: HTMLElement | null;
   readonly children: ReactNode;
 }
 
@@ -42,6 +44,7 @@ export function ThreadViewport({
   cameToRun = false,
   onToEnd,
   onBackToLatest,
+  input = null,
   children,
 }: ThreadViewportProps) {
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -91,6 +94,20 @@ export function ThreadViewport({
     };
   }, [pending, historyReady, targetId, openAt]);
 
+  // The button goes away with its press, and would leave a keyboard's focus on nothing.
+  const takesFocus = useRef(false);
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!atEnd || !takesFocus.current || viewport === null) return;
+    takesFocus.current = false;
+    if (input !== null && !input.matches(':disabled')) {
+      input.focus();
+      return;
+    }
+    viewport.tabIndex = -1;
+    viewport.focus({ preventScroll: true });
+  }, [atEnd, input]);
+
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       <ThreadPrimitive.Viewport
@@ -114,7 +131,16 @@ export function ThreadViewport({
       </ThreadPrimitive.Viewport>
       {/* Not while a card waits: the button would lie over the card's answers. */}
       {atEnd && leadCard === undefined ? <ThreadScrollToEnd onPress={onToEnd} /> : null}
-      {atEnd ? null : <BackToLatest cardWaits={leadCard !== undefined} onPress={onBackToLatest} />}
+      {atEnd ? null : (
+        <BackToLatest
+          cardWaits={leadCard !== undefined}
+          onPress={(event) => {
+            // 0 is the keyboard: a finger's press would open the phone's.
+            takesFocus.current = event.detail === 0;
+            onBackToLatest();
+          }}
+        />
+      )}
     </div>
   );
 }

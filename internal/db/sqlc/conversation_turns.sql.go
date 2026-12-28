@@ -342,12 +342,14 @@ WHERE t.conversation_id = $1
   AND t.seq >= $2
   AND t.role = 'tool'
   AND t.tool_call_id IS NOT NULL
-  AND NOT EXISTS (
-      SELECT 1 FROM aura.conversation_turns c
+  AND t.seq < COALESCE((
+      SELECT c.seq FROM aura.conversation_turns c
       WHERE c.conversation_id = $1
-        AND c.seq >= $2 AND c.seq < t.seq
+        AND c.seq >= $2
         AND c.role = 'assistant'
-        AND COALESCE(c.tool_calls, 'null') NOT IN ('[]', 'null'))
+        AND COALESCE(c.tool_calls, 'null') NOT IN ('[]', 'null')
+      ORDER BY c.seq
+      LIMIT 1), 2147483647)
 `
 
 type ListAnswersFromParams struct {
@@ -356,7 +358,8 @@ type ListAnswersFromParams struct {
 }
 
 // The calls that the turns from a seq on answer, up to the next turn that makes calls of its own: past it
-// no result is for a call before the seq.
+// no result is for a call before the seq. As a bound and not a NOT EXISTS, which reads every result to the
+// end of the chat.
 func (q *Queries) ListAnswersFrom(ctx context.Context, arg ListAnswersFromParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, listAnswersFrom, arg.ConversationID, arg.FromSeq)
 	if err != nil {

@@ -55,6 +55,8 @@ const opened = (seq: number) =>
   );
 const pill = () => screen.queryByRole('button', { name: i18n.t('chat.backToLatest') });
 const arrow = () => screen.queryByRole('button', { name: i18n.t('chat.scrollToEnd') });
+const waits = () => i18n.t('chat.presence.needsInput');
+/** A press from the keyboard: a finger's or a mouse's has a `detail`. */
 const goBack = () => {
   const button = pill();
   if (button === null) throw new Error('no way back');
@@ -209,8 +211,7 @@ describe('an old message', () => {
     await settle();
     expect(screen.queryByText('Send it?')).toBeNull();
     // The box is locked until the card is answered.
-    const waits = i18n.t('chat.presence.awaitingApproval');
-    fireEvent.click(await screen.findByRole('button', { name: waits }));
+    fireEvent.click(await screen.findByRole('button', { name: waits() }));
     await screen.findByText('Send it?');
     expect(drawn()).toEqual(from(191, 200));
   });
@@ -274,6 +275,37 @@ describe('the way back to the latest', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('puts the focus in the box when pressed from the keyboard, and not at a tap', async () => {
+    const view = open(at(101));
+    await opened(101);
+    const tapped = pill();
+    if (tapped === null) throw new Error('no way back');
+    tapped.focus();
+    fireEvent.click(tapped, { detail: 1 });
+    await screen.findByText('turn 200');
+    await settle();
+    expect(document.activeElement).toBe(document.body);
+
+    view.show(at(101, 2));
+    await opened(101);
+    pill()?.focus();
+    goBack();
+    await screen.findByText('turn 200');
+    await settle();
+    expect(document.activeElement).toBe(screen.getByPlaceholderText('Ask Aura'));
+  });
+
+  it('puts the focus on the thread when the box is locked', async () => {
+    server.approvals = [{ ...row('t-1', 'Send it?'), conversation_id: MAIN }];
+    open(at(101));
+    await opened(101);
+    const button = await screen.findByRole('button', { name: waits() });
+    button.focus();
+    fireEvent.click(button);
+    await screen.findByText('Send it?');
+    expect(document.activeElement).toBe(thread());
   });
 
   it('is a message sent, too', async () => {
