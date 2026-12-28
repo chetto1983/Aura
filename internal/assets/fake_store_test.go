@@ -116,6 +116,10 @@ func (s *fakeAssetStore) ListForThread(_ context.Context, identityID, threadID s
 	return out, nil
 }
 
+func (s *fakeAssetStore) ListInContext(ctx context.Context, identityID, threadID string) ([]Asset, error) {
+	return s.ListForThread(ctx, identityID, threadID)
+}
+
 func (s *fakeAssetStore) ListForLibrary(_ context.Context, identityID string, limit int) ([]Asset, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

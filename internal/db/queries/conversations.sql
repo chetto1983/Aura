@@ -27,11 +27,12 @@ WHERE id = $1;
 --
 -- Rows written before 0115 have context_tokens = 0, so they fall back to input_tokens:
 -- the upper bound the gauge has always shown, rather than a sudden zero. COALESCE => 0
--- when the conversation has no request-bearing turn yet.
+-- when the conversation has no request-bearing turn yet, or none since the last /clear.
 SELECT COALESCE((
     SELECT CASE WHEN context_tokens > 0 THEN context_tokens ELSE input_tokens END
     FROM aura.conversation_turns
-    WHERE conversation_id = $1 AND (context_tokens > 0 OR input_tokens > 0)
+    WHERE conversation_id = sqlc.arg(conversation_id) AND (context_tokens > 0 OR input_tokens > 0)
+      AND seq > sqlc.arg(cleared_seq)::int
     ORDER BY seq DESC
     LIMIT 1
 ), 0)::int AS last_input_tokens;
@@ -125,6 +126,23 @@ SET seen_seq = GREATEST(c.seen_seq, LEAST(sqlc.arg(seq)::int, (
         SELECT COALESCE(MAX(t.seq), 0) FROM aura.conversation_turns t WHERE t.conversation_id = c.id)))
 WHERE c.id = sqlc.arg(id)
   AND c.identity_id = sqlc.arg(identity_id);
+
+-- name: ClearConversation :one
+-- /clear: the model reads nothing up to the turn written last, on any branch. It is kept beside the chat and
+-- not in conversation_compactions, whose row the next summary of the branch overwrites and a new branch does
+-- not have. No row when the chat has no turn.
+UPDATE aura.conversations c
+SET metadata = jsonb_set(COALESCE(c.metadata, '{}'::jsonb), '{cleared}',
+                         jsonb_build_object('seq', last.seq, 'at', now()), true)
+FROM (SELECT MAX(t.seq) AS seq FROM aura.conversation_turns t WHERE t.conversation_id = sqlc.arg(id)) last
+WHERE c.id = sqlc.arg(id)
+  AND last.seq IS NOT NULL
+RETURNING last.seq::int AS cleared_seq;
+
+-- name: ClearedSeq :one
+-- The turn the last /clear stands after, 0 for none.
+SELECT COALESCE((SELECT (c.metadata->'cleared'->>'seq')::int
+                 FROM aura.conversations c WHERE c.id = $1), 0)::int AS cleared_seq;
 
 -- name: ListConversationIDsForIdentityPurge :many
 SELECT id

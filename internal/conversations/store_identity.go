@@ -46,7 +46,9 @@ func (s *Store) GetForIdentity(ctx context.Context, conversationID, identityID s
 			return fmt.Errorf("get conversation %s: %w", conversationID, gErr)
 		}
 		conv = conversationFromRow(row)
-		last, lErr := q.GetConversationLastInputTokens(ctx, id)
+		last, lErr := q.GetConversationLastInputTokens(ctx, sqlc.GetConversationLastInputTokensParams{
+			ConversationID: id, ClearedSeq: clampSeq(conv.ClearedSeq),
+		})
 		if lErr != nil {
 			return fmt.Errorf("get conversation %s last input tokens: %w", conversationID, lErr)
 		}

@@ -146,6 +146,8 @@ func (f *steerE2EConvStore) LoadManagedHistory(_ context.Context, id string, _ i
 	return f.messagesLocked(id), nil
 }
 
+func (*steerE2EConvStore) Clear(context.Context, string) (int, error) { return 0, nil }
+
 func (f *steerE2EConvStore) Compact(context.Context, string, int, conversations.ContextConfig) (conversations.CompactionResult, error) {
 	return conversations.CompactionResult{}, nil
 }

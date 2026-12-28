@@ -7,6 +7,8 @@ import { chatPresenceEn, chatPresenceIt } from './resources.presence';
 import { messageDraftEn, messageDraftIt } from './resources.messageDraft';
 import { richTextEn, richTextIt } from './resources.richText';
 import {
+  chatClearEn,
+  chatClearIt,
   chatCompactionEn,
   chatCompactionIt,
   composerEffortEn,
@@ -86,6 +88,7 @@ export const resources = {
         skillPicker: composerSkillPickerEn,
         garagePicker: composerGaragePickerEn,
         compaction: chatCompactionEn,
+        clear: chatClearEn,
         attachments: {
           add: 'Add files',
           remove: 'Remove {{name}}',
@@ -324,6 +327,7 @@ export const resources = {
         skillPicker: composerSkillPickerIt,
         garagePicker: composerGaragePickerIt,
         compaction: chatCompactionIt,
+        clear: chatClearIt,
         attachments: {
           add: 'Aggiungi file',
           remove: 'Rimuovi {{name}}',

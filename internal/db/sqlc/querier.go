@@ -96,10 +96,16 @@ type Querier interface {
 	ClaimScheduledMessageDraft(ctx context.Context, arg ClaimScheduledMessageDraftParams) (AuraMessageDrafts, error)
 	CleanupResumedOlderThan(ctx context.Context, resumedAt pgtype.Timestamptz) error
 	ClearActiveMCPProfile(ctx context.Context) error
+	// /clear: the model reads nothing up to the turn written last, on any branch. It is kept beside the chat and
+	// not in conversation_compactions, whose row the next summary of the branch overwrites and a new branch does
+	// not have. No row when the chat has no turn.
+	ClearConversation(ctx context.Context, id pgtype.UUID) (int32, error)
 	ClearExpiredReplayBody(ctx context.Context, arg ClearExpiredReplayBodyParams) (int64, error)
 	ClearGatewayToolPolicy(ctx context.Context, arg ClearGatewayToolPolicyParams) (int64, error)
 	// A good read ends the outage. last_failure_notice stays: it is told once a day.
 	ClearMailFollowsFailing(ctx context.Context, arg ClearMailFollowsFailingParams) error
+	// The turn the last /clear stands after, 0 for none.
+	ClearedSeq(ctx context.Context, id pgtype.UUID) (int32, error)
 	// Closes an open follow-up only on the deadline the sweep judged: one moved meanwhile waits for it.
 	CloseMailFollow(ctx context.Context, arg CloseMailFollowParams) (int64, error)
 	// The asset must be deliverable by BindMediaJobAssetDelivery when the job completes: owned,
@@ -282,7 +288,8 @@ type Querier interface {
 	GetConversation(ctx context.Context, id pgtype.UUID) (AuraConversations, error)
 	// The durable summary of this branch's earlier turns (migration 0096, HANDOFF 6.1).
 	// Returns pgx.ErrNoRows when the branch has never been compacted, which is the normal
-	// state of every conversation short enough to fit its window.
+	// state of every conversation short enough to fit its window, or when a later /clear stands after
+	// all that the summary tells: a compaction that was on its way can still write it.
 	GetConversationCompaction(ctx context.Context, arg GetConversationCompactionParams) (AuraConversationCompactions, error)
 	// The branch's summary together with made_at_seq, the last turn of the conversation that
 	// existed when it was written: where the compaction happened in time, and where the cockpit
@@ -290,7 +297,7 @@ type Querier interface {
 	// next one's position. updated_at, not created_at: the upsert below keeps the row's first
 	// created_at when the watermark advances. Seqs are allocated in write order
 	// (NextConversationTurnSeq), so the largest seq at or before that instant is the last turn of
-	// any branch then. Returns pgx.ErrNoRows when the branch has never been compacted. The
+	// any branch then. Returns pgx.ErrNoRows when GetConversationCompaction does. The
 	// ladder's per-turn read stays GetConversationCompaction, which does not pay for the MAX.
 	GetConversationCompactionMadeAt(ctx context.Context, arg GetConversationCompactionMadeAtParams) (GetConversationCompactionMadeAtRow, error)
 	// Owner-scoped single-conversation read (Phase 36 MUSR-01 / D-06): GetConversation with
@@ -308,8 +315,8 @@ type Querier interface {
 	//
 	// Rows written before 0115 have context_tokens = 0, so they fall back to input_tokens:
 	// the upper bound the gauge has always shown, rather than a sudden zero. COALESCE => 0
-	// when the conversation has no request-bearing turn yet.
-	GetConversationLastInputTokens(ctx context.Context, conversationID pgtype.UUID) (int32, error)
+	// when the conversation has no request-bearing turn yet, or none since the last /clear.
+	GetConversationLastInputTokens(ctx context.Context, arg GetConversationLastInputTokensParams) (int32, error)
 	GetConversationVersionForIdentity(ctx context.Context, arg GetConversationVersionForIdentityParams) (int64, error)
 	GetGatewayToolPolicy(ctx context.Context, arg GetGatewayToolPolicyParams) (string, error)
 	GetIdentityByID(ctx context.Context, id pgtype.UUID) (AuraIdentities, error)
@@ -522,6 +529,8 @@ type Querier interface {
 	ListAnswersFrom(ctx context.Context, arg ListAnswersFromParams) ([]string, error)
 	ListAssetsForLibrary(ctx context.Context, arg ListAssetsForLibraryParams) ([]AuraAssets, error)
 	ListAssetsForThread(ctx context.Context, arg ListAssetsForThreadParams) ([]AuraAssets, error)
+	// The thread's assets the model may be told of: those the chat has received since its last /clear.
+	ListAssetsInContext(ctx context.Context, arg ListAssetsInContextParams) ([]AuraAssets, error)
 	// Amendment #91 (fix-plan 1.12) display-only read: the reasoning columns for every
 	// answer-shaped assistant turn (no tool_calls payload), ordered by seq. Deliberately
 	// SEPARATE from ListTurnsBySeq so the llm.Message history rebuild can never select

@@ -35,6 +35,11 @@ export const server = {
   /** Answers the next history reads in place of the server, in order. */
   answers: [] as (() => Promise<Response>)[],
   live: undefined as string | undefined,
+  /** The turn the last /clear stands after, and what the next one answers. */
+  cleared: 0,
+  clearStatus: 200,
+  /** Has a summary of the first two turns, until a /clear stands after it. */
+  compacted: false,
   approvals: [] as Approval[],
   runs: [] as (() => Promise<Response>)[],
   sent: [] as { readonly url: string; readonly body: Record<string, unknown> }[],
@@ -47,6 +52,9 @@ export function reset() {
     asked: [],
     answers: [],
     live: undefined,
+    cleared: 0,
+    clearStatus: 200,
+    compacted: false,
     approvals: [],
     runs: [],
     sent: [],
@@ -111,6 +119,12 @@ function respond(url: string, init?: RequestInit): Promise<Response> {
     if (pathname === '/agent/run') {
       return server.runs.shift()?.() ?? Promise.resolve(new Response('busy', { status: 409 }));
     }
+    if (pathname.endsWith('/clear')) {
+      if (server.clearStatus !== 200)
+        return Promise.resolve(new Response('no', { status: server.clearStatus }));
+      server.cleared = server.turns.length;
+      return Promise.resolve(jsonResponse({ cleared_seq: server.cleared }));
+    }
     if (pathname.endsWith('/steer')) {
       const text = 'text' in body && typeof body.text === 'string' ? body.text : '';
       server.turns = [
@@ -120,11 +134,14 @@ function respond(url: string, init?: RequestInit): Promise<Response> {
     }
     return Promise.resolve(new Response('{}', { status: 202 }));
   }
+  if (pathname.endsWith('/compaction') && server.compacted && server.cleared === 0)
+    return Promise.resolve(jsonResponse({ source_turns: 2, made_at_seq: 2, summary: 's' }));
   if (/^\/api\/conversations\/[^/]+$/.test(pathname)) {
     return Promise.resolve(
       jsonResponse({
         ID: pathname.split('/').at(-1),
         TitleSet: true,
+        ...(server.cleared > 0 ? { ClearedSeq: server.cleared } : {}),
         ...(server.turns.length > 0 ? { last_seq: server.turns.length } : {}),
         ...(server.live !== undefined ? { live_run_id: server.live } : {}),
       }),

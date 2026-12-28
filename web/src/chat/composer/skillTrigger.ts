@@ -165,23 +165,23 @@ function findSkill(
  * A command is the other case: it is not a message at all, so the caller runs it and sends
  * nothing. The menu normally executes it on selection, but the text can also reach a send
  * whole — the operator typed it out and pressed Enter with the menu dismissed — and a
- * `/compact` that silently became a message to the agent would be the worst of both. */
+ * `/compact` that silently became a message to the agent would be the worst of both. It has to be
+ * the whole text: words after it would be lost with it. */
 export function resolveSlashSubmission(
   text: string,
   skills: readonly ComposerSkillRow[],
 ): { skill: string | null; command: string | null; text: string } {
   const none = { skill: null, command: null, text };
   if (!text.startsWith(SKILL_TRIGGER_CHAR)) return none;
+  const command = findCommand(text.slice(1).trimEnd());
+  if (command !== undefined) return { skill: null, command: command.name, text };
   const word = text.slice(1).split(' ')[0] ?? '';
   if (word === '') return none;
   // Exact name only. A leading '/word' that names nothing installed is a typo, and sending
   // it verbatim shows the operator their own mistake instead of quietly attaching some
   // near-miss skill to an ordinary turn.
-  const known = resolveSlashWord(word, skills);
-  if (known === undefined) return none;
-  return known.type === COMMAND_ITEM_TYPE
-    ? { skill: null, command: known.id, text }
-    : { skill: known.id, command: null, text };
+  const skill = findSkill(skills, word);
+  return skill === undefined ? none : { skill: skill.name, command: null, text };
 }
 
 /** `text` with `/name` ahead of it, where a skill has to be to count. A skill already there is

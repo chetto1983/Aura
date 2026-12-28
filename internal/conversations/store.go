@@ -158,6 +158,8 @@ type Conversation struct {
 	// jsonb (Phase 37E / D-06); "" means absent → the frontend hydrates it as auto (the
 	// adaptive policy runs unchanged, D-07). Populated by conversationFromRow.
 	ReasoningEffort string
+	// ClearedSeq is the turn the last /clear stands after: the model reads nothing up to it.
+	ClearedSeq int `json:",omitempty"`
 	// SnapshotVersion is an internal monotonic export-delete concurrency token.
 	// It is omitted from conversation.json; the exporter carries it separately.
 	SnapshotVersion   int64 `json:"-"`

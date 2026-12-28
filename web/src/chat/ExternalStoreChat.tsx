@@ -27,6 +27,11 @@ import { MomentLine } from './MomentLine';
 import { MoreMessages } from './MoreMessages';
 import { Offers } from './proposals/Offers';
 import { createAuraAttachmentAdapter } from './attachments/auraAttachmentAdapter';
+import { ClearLine } from './clear/ClearLine';
+import { ClearStatus } from './clear/ClearStatus';
+import { useThreadClear } from './clear/useThreadClear';
+import { CLEAR_COMMAND } from './composer/commands';
+import { resolveSlashSubmission } from './composer/skillTrigger';
 import { useComposerSkills } from './composer/useComposerSkills';
 import { CompactionMarker } from './compaction/CompactionMarker';
 import { CompactionStatus } from './compaction/CompactionStatus';
@@ -54,6 +59,7 @@ import { ThreadViewport } from './ExternalStoreChat_viewport';
 import { SteerNotice } from './SteerNotice';
 import { StopNotice } from './StopNotice';
 import { NotifyOffer } from './NotifyOffer';
+import { clearAnchorId } from './messageSeq';
 import type { ExternalStoreChatProps } from './ExternalStoreChat_props';
 export type { ExternalStoreChatProps } from './ExternalStoreChat_props';
 import { AutoSpeak } from './voice/AutoSpeak';
@@ -105,6 +111,16 @@ export function ExternalStoreChat({
   const attachments = useMemo(() => createAuraAttachmentAdapter({ threadId }), [threadId]);
   const skills = useComposerSkills();
   const compaction = useThreadCompaction(threadId, messages);
+  const clear = useThreadClear({ threadId, isRunningRef, usageLifecycle });
+  const { run: runClear } = clear;
+  const { runCommand: runCompaction } = compaction;
+  const runCommand = useCallback(
+    (name: string) => {
+      if (name === CLEAR_COMMAND) runClear();
+      else runCompaction(name);
+    },
+    [runClear, runCompaction],
+  );
   const reasoningCaps = useReasoningCapabilities();
   const conversation = useConversation(threadId).data;
   useConversationTitle(
@@ -233,7 +249,7 @@ export function ExternalStoreChat({
     onArtifact,
     attachments,
     skills,
-    runCommand: compaction.runCommand,
+    runCommand,
     steer,
     forgetStop: stop.dismiss,
     streamErrorText: t('chat.error.stream'),
@@ -293,6 +309,10 @@ export function ExternalStoreChat({
   // A run and its cards belong to the end of the chat, which is not on screen beside the past.
   const atEnd = parts.past === undefined;
   const onScreen = parts.past ?? messages;
+  const clearAnchor = useMemo(
+    () => clearAnchorId(onScreen, clear.clearedSeq, atEnd),
+    [onScreen, clear.clearedSeq, atEnd],
+  );
   // Which detached video jobs this thread has collected: a job's "arriving" frame is dropped
   // once its clip has been fetched, so the clip below it is the only copy on screen.
   const collectedJobs = useMemo(() => collectedJobIds(onScreen), [onScreen]);
@@ -311,6 +331,7 @@ export function ExternalStoreChat({
     historyRequestRef,
     setMessages,
     onShown,
+    onLook: clear.onLook,
   });
   const pressStop = () => {
     stop.press(approvalGroup);
@@ -428,6 +449,7 @@ export function ExternalStoreChat({
                           onRevealed={compaction.revealed}
                         />
                       ) : null}
+                      {message.id === clearAnchor ? <ClearLine reveal={clear.done} /> : null}
                     </>
                   )}
                 </ThreadPrimitive.Messages>
@@ -466,6 +488,7 @@ export function ExternalStoreChat({
                   failure={compaction.failure}
                   onDismiss={compaction.dismissFailure}
                 />
+                <ClearStatus done={clear.done} failure={clear.failure} onDismiss={clear.dismiss} />
 
                 <StopNotice
                   failed={stop.state.request === 'failed'}
@@ -495,6 +518,11 @@ export function ExternalStoreChat({
                   }
                   onSteerSubmit={(steerText) => {
                     parts.toEnd();
+                    const { command } = resolveSlashSubmission(steerText, skills);
+                    if (command !== null) {
+                      runCommand(command);
+                      return;
+                    }
                     void steer.trySend(steerText).then((steered) => {
                       if (!steered) runtime.thread.append(steerText);
                     });
@@ -503,7 +531,10 @@ export function ExternalStoreChat({
                   draftPrompt={draftPrompt}
                   onDraftPromptConsumed={onDraftPromptConsumed}
                   skills={skills}
-                  onCommand={compaction.runCommand}
+                  onCommand={(name) => {
+                    parts.toEnd();
+                    runCommand(name);
+                  }}
                   effort={effort}
                   effortLevels={reasoningCaps.levels}
                   onEffortChange={setEffort}

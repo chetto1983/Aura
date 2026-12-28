@@ -37,6 +37,7 @@ function shown(seq: number, busy = false) {
     historyRequestRef: { current: 1 },
     setMessages: vi.fn(),
     onShown,
+    onLook: () => undefined,
   };
 }
 

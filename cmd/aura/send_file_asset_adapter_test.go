@@ -52,6 +52,9 @@ func (r *recordingAssetStore) GetForIdentity(context.Context, string, string) (a
 func (r *recordingAssetStore) ListForThread(context.Context, string, string) ([]assets.Asset, error) {
 	return nil, nil
 }
+func (r *recordingAssetStore) ListInContext(context.Context, string, string) ([]assets.Asset, error) {
+	return nil, nil
+}
 func (r *recordingAssetStore) ListForLibrary(context.Context, string, int) ([]assets.Asset, error) {
 	return nil, nil
 }

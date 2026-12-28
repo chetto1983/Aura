@@ -37,6 +37,8 @@ export interface Conversation {
   /** 37E per-conversation reasoning-effort symbol persisted in metadata jsonb (empty/absent ⇒
    * "" ⇒ the selector hydrates as auto). Populated by the store's conversationFromRow. */
   readonly ReasoningEffort?: string;
+  /** The turn the last /clear stands after: the model reads nothing up to it. Absent without one. */
+  readonly ClearedSeq?: number;
   /** RFC3339 time the chat was last written to. */
   readonly LastActiveAt?: string;
   /** An answer or a result stands after the last turn the person had on screen, on any device. Only

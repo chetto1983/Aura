@@ -490,6 +490,73 @@ func (q *Queries) ListAssetsForThread(ctx context.Context, arg ListAssetsForThre
 	return items, nil
 }
 
+const listAssetsInContext = `-- name: ListAssetsInContext :many
+SELECT a.id, a.identity_id, a.source_kind, a.source_ref, a.thread_id, a.scope, a.modality, a.status, a.file_name, a.mime_type, a.declared_size_bytes, a.size_bytes, a.content_hash, a.object_bucket, a.object_key, a.object_etag, a.document_id, a.summary, a.metadata, a.error_code, a.error_message, a.created_at, a.uploaded_at, a.accepted_at, a.processed_at, a.completed_at, a.deleted_at, a.updated_at, a.tool_call_id FROM aura.assets a
+WHERE a.identity_id = $1
+  AND a.thread_id = $2
+  AND a.deleted_at IS NULL
+  AND a.created_at > COALESCE((
+      SELECT (c.metadata->'cleared'->>'at')::timestamptz FROM aura.conversations c
+      WHERE c.identity_id = a.identity_id AND c.id::text = a.thread_id), '-infinity')
+ORDER BY a.created_at ASC
+`
+
+type ListAssetsInContextParams struct {
+	IdentityID pgtype.UUID `json:"identity_id"`
+	ThreadID   string      `json:"thread_id"`
+}
+
+// The thread's assets the model may be told of: those the chat has received since its last /clear.
+func (q *Queries) ListAssetsInContext(ctx context.Context, arg ListAssetsInContextParams) ([]AuraAssets, error) {
+	rows, err := q.db.Query(ctx, listAssetsInContext, arg.IdentityID, arg.ThreadID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AuraAssets{}
+	for rows.Next() {
+		var i AuraAssets
+		if err := rows.Scan(
+			&i.ID,
+			&i.IdentityID,
+			&i.SourceKind,
+			&i.SourceRef,
+			&i.ThreadID,
+			&i.Scope,
+			&i.Modality,
+			&i.Status,
+			&i.FileName,
+			&i.MimeType,
+			&i.DeclaredSizeBytes,
+			&i.SizeBytes,
+			&i.ContentHash,
+			&i.ObjectBucket,
+			&i.ObjectKey,
+			&i.ObjectEtag,
+			&i.DocumentID,
+			&i.Summary,
+			&i.Metadata,
+			&i.ErrorCode,
+			&i.ErrorMessage,
+			&i.CreatedAt,
+			&i.UploadedAt,
+			&i.AcceptedAt,
+			&i.ProcessedAt,
+			&i.CompletedAt,
+			&i.DeletedAt,
+			&i.UpdatedAt,
+			&i.ToolCallID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listDeletingAssets = `-- name: ListDeletingAssets :many
 SELECT id, identity_id, source_kind, source_ref, thread_id, scope, modality, status, file_name, mime_type, declared_size_bytes, size_bytes, content_hash, object_bucket, object_key, object_etag, document_id, summary, metadata, error_code, error_message, created_at, uploaded_at, accepted_at, processed_at, completed_at, deleted_at, updated_at, tool_call_id FROM aura.assets
 WHERE identity_id = $1

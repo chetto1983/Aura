@@ -49,6 +49,39 @@ func (q *Queries) ClaimConversationDeleteTeardown(ctx context.Context, arg Claim
 	return result.RowsAffected(), nil
 }
 
+const clearConversation = `-- name: ClearConversation :one
+UPDATE aura.conversations c
+SET metadata = jsonb_set(COALESCE(c.metadata, '{}'::jsonb), '{cleared}',
+                         jsonb_build_object('seq', last.seq, 'at', now()), true)
+FROM (SELECT MAX(t.seq) AS seq FROM aura.conversation_turns t WHERE t.conversation_id = $1) last
+WHERE c.id = $1
+  AND last.seq IS NOT NULL
+RETURNING last.seq::int AS cleared_seq
+`
+
+// /clear: the model reads nothing up to the turn written last, on any branch. It is kept beside the chat and
+// not in conversation_compactions, whose row the next summary of the branch overwrites and a new branch does
+// not have. No row when the chat has no turn.
+func (q *Queries) ClearConversation(ctx context.Context, id pgtype.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, clearConversation, id)
+	var cleared_seq int32
+	err := row.Scan(&cleared_seq)
+	return cleared_seq, err
+}
+
+const clearedSeq = `-- name: ClearedSeq :one
+SELECT COALESCE((SELECT (c.metadata->'cleared'->>'seq')::int
+                 FROM aura.conversations c WHERE c.id = $1), 0)::int AS cleared_seq
+`
+
+// The turn the last /clear stands after, 0 for none.
+func (q *Queries) ClearedSeq(ctx context.Context, id pgtype.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, clearedSeq, id)
+	var cleared_seq int32
+	err := row.Scan(&cleared_seq)
+	return cleared_seq, err
+}
+
 const conversationDeleteCompleted = `-- name: ConversationDeleteCompleted :one
 SELECT NOT EXISTS (
   SELECT 1
@@ -309,10 +342,16 @@ SELECT COALESCE((
     SELECT CASE WHEN context_tokens > 0 THEN context_tokens ELSE input_tokens END
     FROM aura.conversation_turns
     WHERE conversation_id = $1 AND (context_tokens > 0 OR input_tokens > 0)
+      AND seq > $2::int
     ORDER BY seq DESC
     LIMIT 1
 ), 0)::int AS last_input_tokens
 `
+
+type GetConversationLastInputTokensParams struct {
+	ConversationID pgtype.UUID `json:"conversation_id"`
+	ClearedSeq     int32       `json:"cleared_seq"`
+}
 
 // The context-window FILL of the most recent request-bearing turn, for the runtime
 // footer's gauge on a reloaded conversation (no live turn to read).
@@ -325,9 +364,9 @@ SELECT COALESCE((
 //
 // Rows written before 0115 have context_tokens = 0, so they fall back to input_tokens:
 // the upper bound the gauge has always shown, rather than a sudden zero. COALESCE => 0
-// when the conversation has no request-bearing turn yet.
-func (q *Queries) GetConversationLastInputTokens(ctx context.Context, conversationID pgtype.UUID) (int32, error) {
-	row := q.db.QueryRow(ctx, getConversationLastInputTokens, conversationID)
+// when the conversation has no request-bearing turn yet, or none since the last /clear.
+func (q *Queries) GetConversationLastInputTokens(ctx context.Context, arg GetConversationLastInputTokensParams) (int32, error) {
+	row := q.db.QueryRow(ctx, getConversationLastInputTokens, arg.ConversationID, arg.ClearedSeq)
 	var last_input_tokens int32
 	err := row.Scan(&last_input_tokens)
 	return last_input_tokens, err

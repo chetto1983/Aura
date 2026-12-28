@@ -9,19 +9,22 @@
 // keys for the pinned-pill, the filter box and the two client-side quick actions went with
 // the code that read them: the pill and the hand-rolled listbox were replaced by
 // assistant-ui's TriggerPopover (which labels its own filter and needs no pill, the skill
-// riding in the message text), and `/new` + `/clear` were removed on the operator's call —
-// a menu entry for "start a new chat" beside a sidebar button that already does it, and one
-// for "empty the box you are typing in".
+// riding in the message text), and `/new` was removed on the operator's call: a menu entry for
+// "start a new chat" beside a sidebar button that already does it.
 export const composerSkillPickerEn = {
   skillsHeader: 'Skills and commands',
   cmdCompact: 'Compact',
   cmdCompactSubtitle: 'Condense the earlier turns into a summary',
+  cmdClear: 'Clear',
+  cmdClearSubtitle: 'Start fresh from the next message',
 };
 
 export const composerSkillPickerIt = {
   skillsHeader: 'Skill e comandi',
   cmdCompact: 'Compatta',
   cmdCompactSubtitle: 'Condensa i turni precedenti in un riassunto',
+  cmdClear: 'Ricomincia',
+  cmdClearSubtitle: 'Riparti da zero dal prossimo messaggio',
 };
 
 export const composerGaragePickerEn = {
@@ -76,6 +79,21 @@ export const chatCompactionIt = {
   unavailable: 'La compattazione non è configurata in questo deployment.',
   failed: 'Non è stato possibile generare il riassunto. Nella conversazione non è cambiato nulla.',
   dismiss: 'Chiudi',
+};
+
+// The `chat.clear.*` bundle: the line `/clear` leaves in the chat, and why it did not happen.
+export const chatClearEn = {
+  line: 'Aura starts fresh from here',
+  busy: 'Aura is answering. Try again when she has finished.',
+  card: 'A request is waiting for your answer. Answer it, then try again.',
+  failed: 'It did not work. Try again.',
+};
+
+export const chatClearIt = {
+  line: 'Da qui Aura riparte da zero',
+  busy: 'Aura sta rispondendo. Riprova quando ha finito.',
+  card: 'C’è una richiesta che aspetta una tua risposta. Rispondi, poi riprova.',
+  failed: 'Non è riuscito. Riprova.',
 };
 
 // The `chat.composer.effort.*` bundle (Phase 37E capability-aware reasoning-effort selector). The

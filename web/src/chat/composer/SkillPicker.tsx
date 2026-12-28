@@ -1,10 +1,22 @@
 import { useCallback, useMemo } from 'react';
 import { ComposerPrimitive, useAui } from '@assistant-ui/react';
 import type { TriggerItem } from '@assistant-ui/react';
-import { BookOpen, Scissors, Sparkles, SquareTerminal, type LucideIcon } from 'lucide-react';
+import {
+  BookOpen,
+  Eraser,
+  Scissors,
+  Sparkles,
+  SquareTerminal,
+  type LucideIcon,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { ComposerSkillRow } from './api';
-import { COMMAND_ITEM_TYPE, COMPOSER_COMMANDS, commandTriggerItem } from './commands';
+import {
+  CLEAR_COMMAND,
+  COMMAND_ITEM_TYPE,
+  COMPOSER_COMMANDS,
+  commandTriggerItem,
+} from './commands';
 import {
   SKILL_TRIGGER_CHAR,
   createSkillDirectiveFormatter,
@@ -31,7 +43,7 @@ const SKILL_ICON_FOR_TYPE: Partial<Record<string, LucideIcon>> = {
 };
 
 function iconFor(item: TriggerItem): LucideIcon {
-  if (item.type === COMMAND_ITEM_TYPE) return Scissors;
+  if (item.type === COMMAND_ITEM_TYPE) return item.id === CLEAR_COMMAND ? Eraser : Scissors;
   const skillType = item.metadata?.skillType;
   return (typeof skillType === 'string' ? SKILL_ICON_FOR_TYPE[skillType] : undefined) ?? Sparkles;
 }

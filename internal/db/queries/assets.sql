@@ -32,6 +32,17 @@ WHERE identity_id = $1
   AND deleted_at IS NULL
 ORDER BY created_at ASC;
 
+-- name: ListAssetsInContext :many
+-- The thread's assets the model may be told of: those the chat has received since its last /clear.
+SELECT a.* FROM aura.assets a
+WHERE a.identity_id = sqlc.arg(identity_id)
+  AND a.thread_id = sqlc.arg(thread_id)
+  AND a.deleted_at IS NULL
+  AND a.created_at > COALESCE((
+      SELECT (c.metadata->'cleared'->>'at')::timestamptz FROM aura.conversations c
+      WHERE c.identity_id = a.identity_id AND c.id::text = a.thread_id), '-infinity')
+ORDER BY a.created_at ASC;
+
 -- name: ListAssetsForLibrary :many
 SELECT * FROM aura.assets
 WHERE identity_id = $1

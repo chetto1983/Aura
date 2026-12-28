@@ -80,6 +80,7 @@ func (s *Server) registerConversationRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/conversations/{id}/unarchive", s.handleArchiveConversation)
 	mux.HandleFunc("POST /api/conversations/{id}/seen", s.handleSeeConversation)
 	mux.HandleFunc("POST /api/conversations/{id}/stop", s.handleStopConversation)
+	mux.HandleFunc("POST /api/conversations/{id}/clear", s.handleClearConversation)
 	mux.HandleFunc("DELETE /api/conversations/{id}", s.handleDeleteConversation)
 	// D-09 / CHAT-05 branch tree routes (plan 25-07) — list/edit/select, rides the same
 	// /api/conversations/{id}/ subtree (conversations_branch_api.go).

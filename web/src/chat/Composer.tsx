@@ -480,6 +480,8 @@ export function Composer({
               // announce a listbox popup on every ordinary message.
               disabled={approvalLocked}
               onKeyDown={(e) => {
+                // An open menu takes Enter for its row, and names itself on the box.
+                if (e.currentTarget.hasAttribute('aria-controls')) return;
                 if (steering && e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                   e.preventDefault();
                   submitSteer();

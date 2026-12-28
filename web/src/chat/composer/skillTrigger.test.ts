@@ -192,6 +192,17 @@ describe('resolveSlashSubmission', () => {
     });
   });
 
+  // The words after a command would be lost with it: together they are a message.
+  it('runs a command only when it is the whole message', () => {
+    const command = (text: string) => resolveSlashSubmission(text, SKILLS).command;
+    expect(['/clear', '/CLEAR ', '/clear\n'].map(command)).toEqual(['clear', 'clear', 'clear']);
+    expect(['/clear and tell me a story', '/clearly', 'and /clear'].map(command)).toEqual([
+      null,
+      null,
+      null,
+    ]);
+  });
+
   it('does not invent a skill for an unknown slash word', () => {
     expect(resolveSlashSubmission('/nope do something', SKILLS)).toEqual({
       skill: null,

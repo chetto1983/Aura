@@ -135,6 +135,7 @@ var httpMutationRoutes = map[string]mutationRouteMeta{
 	"POST /api/connect/whatsapp/logout":                      httpMutationMeta("whatsapp_logout"),
 	"POST /api/conversations":                                httpMutationMeta("conversation_create"),
 	"POST /api/conversations/{id}/archive":                   httpMutationMeta("conversation_archive"),
+	"POST /api/conversations/{id}/clear":                     httpMutationMeta("conversation_clear"),
 	"POST /api/conversations/{id}/compact":                   httpMutationMeta("conversation_compact"),
 	"DELETE /api/conversations/{id}":                         httpMutationMeta("conversation_delete"),
 	"POST /api/conversations/{id}/edit":                      httpMutationMeta("conversation_edit"),

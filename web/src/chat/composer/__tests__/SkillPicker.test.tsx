@@ -83,10 +83,11 @@ describe('SkillPicker selection', () => {
     expect(h.setText).not.toHaveBeenCalled();
   });
 
-  it('lists the command ahead of the skills for a bare slash', () => {
+  it('lists the commands ahead of the skills for a bare slash', () => {
     mount(vi.fn());
 
-    expect(h.listed.map((item) => item.id)).toEqual(['compact', 'skill-creator']);
+    expect(h.listed.map((item) => item.id)).toEqual(['compact', 'clear', 'skill-creator']);
+    expect(h.listed[1]?.description).toBe('Start fresh from the next message');
   });
 
   // With no executor there is nothing a command row could do, so it is not offered — and the

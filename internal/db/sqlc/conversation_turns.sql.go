@@ -27,8 +27,10 @@ func (q *Queries) CountTurns(ctx context.Context, conversationID pgtype.UUID) (i
 const getConversationCompaction = `-- name: GetConversationCompaction :one
 SELECT conversation_id, branch_id, covers_through_seq, summary, model, source_turns,
        created_at, updated_at
-FROM aura.conversation_compactions
-WHERE conversation_id = $1 AND branch_id = $2
+FROM aura.conversation_compactions c
+WHERE c.conversation_id = $1 AND c.branch_id = $2
+  AND c.covers_through_seq > COALESCE((
+      SELECT (v.metadata->'cleared'->>'seq')::int FROM aura.conversations v WHERE v.id = c.conversation_id), 0)
 `
 
 type GetConversationCompactionParams struct {
@@ -38,7 +40,8 @@ type GetConversationCompactionParams struct {
 
 // The durable summary of this branch's earlier turns (migration 0096, HANDOFF 6.1).
 // Returns pgx.ErrNoRows when the branch has never been compacted, which is the normal
-// state of every conversation short enough to fit its window.
+// state of every conversation short enough to fit its window, or when a later /clear stands after
+// all that the summary tells: a compaction that was on its way can still write it.
 func (q *Queries) GetConversationCompaction(ctx context.Context, arg GetConversationCompactionParams) (AuraConversationCompactions, error) {
 	row := q.db.QueryRow(ctx, getConversationCompaction, arg.ConversationID, arg.BranchID)
 	var i AuraConversationCompactions
@@ -64,6 +67,8 @@ SELECT c.covers_through_seq, c.summary, c.model, c.source_turns,
        ), 0)::int AS made_at_seq
 FROM aura.conversation_compactions c
 WHERE c.conversation_id = $1 AND c.branch_id = $2
+  AND c.covers_through_seq > COALESCE((
+      SELECT (v.metadata->'cleared'->>'seq')::int FROM aura.conversations v WHERE v.id = c.conversation_id), 0)
 `
 
 type GetConversationCompactionMadeAtParams struct {
@@ -85,7 +90,7 @@ type GetConversationCompactionMadeAtRow struct {
 // next one's position. updated_at, not created_at: the upsert below keeps the row's first
 // created_at when the watermark advances. Seqs are allocated in write order
 // (NextConversationTurnSeq), so the largest seq at or before that instant is the last turn of
-// any branch then. Returns pgx.ErrNoRows when the branch has never been compacted. The
+// any branch then. Returns pgx.ErrNoRows when GetConversationCompaction does. The
 // ladder's per-turn read stays GetConversationCompaction, which does not pay for the MAX.
 func (q *Queries) GetConversationCompactionMadeAt(ctx context.Context, arg GetConversationCompactionMadeAtParams) (GetConversationCompactionMadeAtRow, error) {
 	row := q.db.QueryRow(ctx, getConversationCompactionMadeAt, arg.ConversationID, arg.BranchID)

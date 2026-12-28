@@ -78,6 +78,20 @@ export function compactionAnchorId(
   return undefined;
 }
 
+/** The id of the last message drawn that was said before a /clear: the line stands under it. Undefined
+ * when none was, or when the messages are a stretch of the past (`atEnd` false) the clear came after. */
+export function clearAnchorId(
+  messages: readonly ThreadMessageLike[],
+  clearedSeq: number,
+  atEnd: boolean,
+): string | undefined {
+  const last = messages.findLastIndex(
+    (message) => (backendSeqOf(message) ?? leafSeqOf(message) ?? Infinity) <= clearedSeq,
+  );
+  const goesOn = last === messages.length - 1 && (leafSeqOf(messages[last]) ?? 0) < clearedSeq;
+  return goesOn && !atEnd ? undefined : messages[last]?.id;
+}
+
 /** The id of the visible message behind a backend turn seq, the inverse of backendSeqAt.
  * Undefined when no visible message carries it: a turn the thread does not draw, such as a
  * worker report or a tool result folded into its assistant card. */

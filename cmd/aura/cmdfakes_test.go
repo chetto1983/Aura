@@ -181,6 +181,8 @@ func (f *cmdConvFake) Compact(context.Context, string, int, conversations.Contex
 	return conversations.CompactionResult{}, conversations.ErrNothingToCompact
 }
 
+func (*cmdConvFake) Clear(context.Context, string) (int, error) { return 0, nil }
+
 func (f *cmdConvFake) SearchConversationTurns(_ context.Context, _ string, _ int) ([]conversations.SearchResult, error) {
 	return nil, nil
 }
