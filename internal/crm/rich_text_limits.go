@@ -20,6 +20,7 @@ const (
 	// mostNodes is what a text may be read into, about 50 MB.
 	mostNodes = 400_000
 	// mostCells are those of all the tables of a text: goldmark gives every row the cells of the first.
+	// A small text has fewer, for nodesIn counts five for a cell at least.
 	mostCells = 50_000
 	mostMarks = 50_000
 	// goldmark takes a time that grows with the square of the marks in one paragraph: a megabyte of
@@ -29,7 +30,9 @@ const (
 
 var emptyLine = regexp.MustCompile(`\n[ \t\r]*\n`)
 
-func isKnotted(markdown string) bool {
+// isKnotted tells whether a Markdown text asks for too much before it is read, or would be more than most
+// nodes for its tables alone.
+func isKnotted(markdown string, most int) bool {
 	if strings.Count(markdown, "\n") > mostLines || strings.Count(markdown, "<")+strings.Count(markdown, "`") > mostTags {
 		return true
 	}
@@ -38,7 +41,7 @@ func isKnotted(markdown string) bool {
 		marks := strings.Count(paragraph, "*") + strings.Count(paragraph, "_") + strings.Count(paragraph, "[")
 		work += marks * marks
 		cells += cellsIn(paragraph)
-		if work > mostMarkdownWork || cells > mostCells {
+		if work > mostMarkdownWork || cells > min(mostCells, most/5) {
 			return true
 		}
 	}
@@ -75,9 +78,18 @@ func cellsIn(paragraph string) int {
 	return lines * widest
 }
 
-// largeText is the size past which a text waits for the one before it (W44): so the most memory taken is
-// that of one, whatever is sent together. A smaller one is read into a quarter of the nodes at most.
-const largeText = 64 << 10
+// largeText is the size past which a text waits for the one before it (W44, W50): so the most memory taken
+// is that of one, whatever is sent together, and what does not wait is too small to add up.
+const largeText = 8 << 10
+
+// nodesFor is how many nodes a text of that size may be read into. A small one has what the densest that
+// people write needs, a table of one letter in each cell: four for each byte.
+func nodesFor(size int) int {
+	if size <= largeText {
+		return 4 * largeText
+	}
+	return mostNodes
+}
 
 var largeTexts = make(chan struct{}, 1)
 

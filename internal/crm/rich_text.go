@@ -34,23 +34,20 @@ const mostReadings = 10
 func storedRichText(sent string, checklists bool) (string, error) {
 	size := len(sent) // a byte that is no letter becomes three
 	sent = strings.TrimLeft(strings.ToValidUTF8(sent, "\uFFFD"), "\uFEFF")
-	isHTML := beginsWithTag.MatchString(sent)
+	isHTML, most := beginsWithTag.MatchString(sent), nodesFor(size)
 	switch {
 	case !storable(sent):
 		return "", errUnstorable
 	case size > mostText:
 		return "", errTooLong
-	case !isHTML && isKnotted(sent):
+	case !isHTML && isKnotted(sent, most):
 		return "", errTangled
 	}
 	kept := noteText
 	if checklists {
 		kept = taskText
 	}
-	kept.most = mostNodes
-	if size <= largeText {
-		kept.most /= 4
-	}
+	kept.most = most
 	stored, err := kept.read(sent, isHTML)
 	isEmpty := strings.Trim(sent, blanks) == ""
 	switch {

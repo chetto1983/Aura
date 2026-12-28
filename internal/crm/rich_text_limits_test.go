@@ -31,7 +31,7 @@ func TestLongRichText(t *testing.T) {
 		"tags in Markdown":          "a" + strings.Repeat("<a ", size/3),
 		"entities":                  strings.Repeat("&#", size/2),
 		"a table":                   strings.Repeat("| cella | altra | terza |\n", 5) + strings.Repeat("|--", 3) + "|\n" + strings.Repeat("| uno | due | tre |\n", 10_000),
-		"one line of a table":       strings.Repeat("|", 10_000) + "\n" + strings.Repeat("|-", 10_000),
+		"one line of a table":       strings.Repeat("|", 20_000) + "\n" + strings.Repeat("|-", 20_000),
 		"names of links":            strings.Repeat("[a]: b\n", 4000),
 		"blanks":                    strings.Repeat(" ", size),
 		"a megabyte of HTML":        strings.Repeat("<p>Parlato con <b>Mario</b> del quadro nuovo.</p>\n", megabyte/60),
@@ -43,7 +43,7 @@ func TestLongRichText(t *testing.T) {
 		"links left to the end":     strings.Repeat(`<p><a href="/x">t</p>`, 1000),
 		"bold never closed":         strings.Repeat("<p><b>a", 1000),
 		"a thousand unknown tags":   strings.Repeat("<font>", 1000) + "a",
-		"closed in the wrong order": strings.Repeat("<b><p><i></b>", 1000),
+		"closed in the wrong order": strings.Repeat("<b><p><i></b>", 2000),
 		"divs in divs":              strings.Repeat("<div>a", 400) + strings.Repeat("<p>b</p><b>c</b>", size/16),
 		"loose in tables":           strings.Repeat("<table>a", size/8),
 		"checklists in checklists":  strings.Repeat(`<ul data-type="taskList"><li>`, 80) + strings.Repeat("<b>a</b>", size/8),
@@ -252,23 +252,51 @@ func FuzzRichTextNodes(f *testing.F) {
 	})
 }
 
+// W50: a text that does not wait is read into what the densest one people write needs, and no more.
+func TestSmallRichText(t *testing.T) {
+	const size = 8 << 10
+	fill := func(head, line string) string { return head + strings.Repeat(line, (size-len(head))/len(line)) }
+	for name, given := range map[string]string{
+		"a table of letters":  fill("a|b|c\n-|-|-\n", "a|b|c\n"),
+		"a table half empty":  fill("|a|b|c|d|e|f|\n|-|-|-|-|-|-|\n", "|a||||||\n"),
+		"entries of a letter": fill("", "- a\n"),
+		"quotes":              fill("", "> a\n\n"),
+		"code":                fill("", "`a` "),
+		"three left open":     fill("<p><b><i><u>", "<p>Una riga di una nota."),
+	} {
+		if stored, err := storedRichText(given, true); stored == "" || err != nil {
+			t.Errorf("%s is refused: %v", name, err)
+		}
+	}
+	for name, given := range map[string]string{
+		"a table of nothing":       fill("|a|b|c|d|e|f|\n|-|-|-|-|-|-|\n", "||||||\n"),
+		"rows shorter than twelve": fill(strings.Repeat("a|", 12)+"\n"+strings.Repeat("-|", 12)+"\n", "b\n"),
+		"ten left open":            fill("<p><b><i><u><s><em><strong><small><strike><code><a href=x>", "<p>a"),
+	} {
+		if stored, err := storedRichText(given, true); stored != "" || !errors.Is(err, errTangled) {
+			t.Errorf("%s: %.60q is kept, %v", name, stored, err)
+		}
+	}
+}
+
 func TestLargeRichTextsOneAtATime(t *testing.T) {
-	large := strings.Repeat("a ", largeText)
+	const most = 8 << 10 // of a text that does not wait
+	large := strings.Repeat("a", most+1)
 	largeTexts <- struct{}{} // somebody's is being read
 	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
 	defer cancel()
 	if stored, err := readRichText(ctx, large, false); stored != "" || !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("%d bytes, %v", len(stored), err)
 	}
-	if stored, err := readRichText(ctx, "breve", false); stored != "<p>breve</p>" || err != nil {
-		t.Errorf("a short one waits: %q, %v", stored, err)
+	if stored, err := readRichText(ctx, large[1:], false); len(stored) != most+len("<p></p>") || err != nil {
+		t.Errorf("a short one waits: %d bytes, %v", len(stored), err)
 	}
 	<-largeTexts
 	for range 2 { // each leaves the turn to the next, refused or not
 		if _, err := readRichText(t.Context(), large, false); err != nil {
 			t.Error(err)
 		}
-		if _, err := readRichText(t.Context(), strings.Repeat("[", largeText+1), false); !errors.Is(err, errTangled) {
+		if _, err := readRichText(t.Context(), strings.Repeat("[", most+1), false); !errors.Is(err, errTangled) {
 			t.Error(err)
 		}
 	}
