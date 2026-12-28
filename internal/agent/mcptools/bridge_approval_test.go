@@ -29,6 +29,7 @@ import (
 func crmShowFixture(t *testing.T, records map[string]map[string]any, policy bridgePolicy) map[string]tools.Tool {
 	t.Helper()
 	srv, server := newInMemoryMounted(t)
+	srv.location = tools.LocationOrUTC("Europe/Rome")
 	show := func(ctx context.Context, req *sdkmcp.CallToolRequest) (*sdkmcp.CallToolResult, error) {
 		var args struct {
 			ID string `json:"id"`
@@ -80,22 +81,31 @@ func describe(t *testing.T, tool tools.Tool, args string) string {
 }
 
 // A CRM delete's card says which record goes, by its name and never by its id, and says so when the
-// record it read has no name to show. The id it reads is the one Execute sends: the last exact "id", never a
-// key in another case. A call it cannot read an id from is not described, so its card keeps the
-// arguments.
+// record it read has no name to show. Two records of one name are told apart by when each was added,
+// in Aura's own zone (W49). The id it reads is the one Execute sends: the last exact "id", never a
+// key in another case.
 func TestCRMDeleteCardNamesTheRecord(t *testing.T) {
 	long := strings.Repeat("lungo ", 30)
 	byName := crmShowFixture(t, map[string]map[string]any{
-		"01opp":   {"name": "Impianto fotovoltaico [aura-misura]"},
-		"01tsk":   {"title": "Richiamare Laura"},
-		"01co":    {"name": long},
-		"01deal":  {"name": long},
-		"01blank": {"name": "\u200b \u202e\n"},
-		"01marks": {"name": "<\"&>"},
-		"01empty": {"name": ""},
-		"01null":  {"title": nil},
-		"01lines": {"name": " Rossi\n\u200bSpa "},
-		"01other": {"name": "Un'altra"},
+		"01opp":       {"name": "Impianto fotovoltaico [aura-misura]"},
+		"01tsk":       {"title": "Richiamare Laura"},
+		"01co":        {"name": long},
+		"01deal":      {"name": long},
+		"01blank":     {"name": "\u200b \u202e\n"},
+		"01marks":     {"name": "<\"&>"},
+		"01empty":     {"name": ""},
+		"01null":      {"title": nil},
+		"01lines":     {"name": " Rossi\n\u200bSpa "},
+		"01other":     {"name": "Un'altra"},
+		"01wide":      {"name": "＜＞"},
+		"01winter":    {"name": "Rossi Srl", "created_at": "2026-12-27T13:20:32.000000Z"},
+		"01summer":    {"name": "Rossi Srl", "created_at": "2026-08-16T22:30:00Z"},
+		"01bare":      {"name": "", "created_at": "2026-12-27T13:20:32.000000Z"},
+		"01undated":   {"name": "Rossi Srl", "created_at": nil},
+		"01odd":       {"name": "Rossi Srl", "created_at": "ieri"},
+		"01stamp":     {"name": "Rossi Srl", "created_at": 1798377632},
+		"01longdated": {"name": long, "created_at": "2026-12-27T13:20:32.000000Z"},
+		"01ligature":  {"name": strings.Repeat("\ufdfa", 60), "created_at": "2026-12-27T13:20:32.000000Z"},
 	}, bridgePolicy{recipeSource: mcp.SourceRecipeCRM})
 
 	cases := []struct{ tool, args, want string }{
@@ -108,13 +118,13 @@ func TestCRMDeleteCardNamesTheRecord(t *testing.T) {
 		{"delete-company-tool", `{"id":"01lines"}`, "azienda «Rossi Spa»"},
 		{"delete-opportunity-tool", `{"id":"01opp","ID":"01other"}`, "trattativa «Impianto fotovoltaico [aura-misura]»"},
 		{"delete-opportunity-tool", `{"id":"01other","id":"01opp"}`, "trattativa «Impianto fotovoltaico [aura-misura]»"},
-		{"delete-opportunity-tool", `{"ID":"01opp"}`, ""},
-		{"delete-opportunity-tool", `{"id":""}`, ""},
-		{"delete-opportunity-tool", `{"id":"  "}`, ""},
-		{"delete-opportunity-tool", `{"id":7}`, ""},
-		{"delete-opportunity-tool", `{"id":{"x":"01opp"}}`, ""},
-		{"delete-note-tool", `{}`, ""},
-		{"delete-note-tool", `not json`, ""},
+		{"delete-company-tool", `{"id":"01wide"}`, "azienda senza nome"},
+		{"delete-company-tool", `{"id":"01winter"}`, "azienda «Rossi Srl», aggiunta il 27/12/2026 alle 14:20"},
+		{"delete-company-tool", `{"id":"01summer"}`, "azienda «Rossi Srl», aggiunta il 17/08/2026 alle 00:30"},
+		{"delete-opportunity-tool", `{"id":"01bare"}`, "trattativa senza nome, aggiunta il 27/12/2026 alle 14:20"},
+		{"delete-company-tool", `{"id":"01undated"}`, "azienda «Rossi Srl»"},
+		{"delete-company-tool", `{"id":"01odd"}`, "azienda «Rossi Srl»"},
+		{"delete-company-tool", `{"id":"01stamp"}`, "azienda «Rossi Srl»"},
 		{"update-opportunity-tool", `{"id":"01opp"}`, ""},
 	}
 	for _, c := range cases {
@@ -123,10 +133,16 @@ func TestCRMDeleteCardNamesTheRecord(t *testing.T) {
 		}
 	}
 
-	// The gateway's line is 120 runes after NFKC, which spells "…" as three dots.
-	for tool, args := range map[string]string{"delete-company-tool": `{"id":"01co"}`, "delete-opportunity-tool": `{"id":"01deal"}`} {
-		got := describe(t, byName[tool], args)
-		if n := len([]rune(norm.NFKC.String(got))); !strings.Contains(got, " «lungo") || !strings.HasSuffix(got, "…»") || n > 120 || n < 110 {
+	// The gateway's line is 120 runes after NFKC, which spells "…" as three dots and some letters as
+	// many: the name is what gives way, never what follows it.
+	for _, c := range []struct{ tool, id, end string }{
+		{"delete-company-tool", "01co", "…»"},
+		{"delete-opportunity-tool", "01deal", "…»"},
+		{"delete-opportunity-tool", "01longdated", "…», aggiunta il 27/12/2026 alle 14:20"},
+		{"delete-opportunity-tool", "01ligature", "…», aggiunta il 27/12/2026 alle 14:20"},
+	} {
+		got := describe(t, byName[c.tool], `{"id":"`+c.id+`"}`)
+		if n := len([]rune(norm.NFKC.String(got))); !strings.HasSuffix(got, c.end) || n > 120 || n < 110 {
 			t.Errorf("a long name fills the card's 120 runes and still closes: %q (%d runes)", got, n)
 		}
 	}
@@ -164,6 +180,19 @@ func TestACRMDeleteNobodyCouldReadIsRefused(t *testing.T) {
 				}
 			})
 		})
+	}
+}
+
+// A delete that does not say which record is refused before anyone is asked, whatever stands where its
+// id should: the server would get no id it can use, or one the card did not read.
+func TestACRMDeleteWithNoUsableIDIsRefused(t *testing.T) {
+	const want = `a CRM delete needs the id of the record, as text in the argument "id", so nobody was asked`
+	byName := crmShowFixture(t, map[string]map[string]any{"01opp": {"name": "Impianto"}}, bridgePolicy{recipeSource: mcp.SourceRecipeCRM})
+	for _, args := range []string{`{"ID":"01opp"}`, `{"id":7}`, `{"id":""}`, `{"id":" "}`, `{"id":null}`, `{"id":{"x":"01opp"}}`, `{"id":["01opp"]}`, `{}`, `null`, `[]`, `not json`, ``} {
+		got, err := byName["delete-opportunity-tool"].(tools.ApprovalDescriber).DescribeForApproval(t.Context(), json.RawMessage(args))
+		if got != "" || err == nil || err.Error() != want {
+			t.Errorf("%s described as %q, %v; want it refused with %q", args, got, err, want)
+		}
 	}
 }
 
@@ -210,5 +239,20 @@ func TestTheModelReadsWhyAnUnreadableCRMDeleteIsRefused(t *testing.T) {
 	}
 	if !strings.Contains(read, "nobody was asked. Check that it exists with crm__get-opportunity-tool") || strings.Contains(read, "not found") {
 		t.Fatalf("the model read %q, want the reason and nothing the CRM said", read)
+	}
+}
+
+// The zone the card writes a moment in reaches the CRM's mount, whose sessions are one per identity.
+func TestTheCRMMountKnowsAurasZone(t *testing.T) {
+	rome := tools.LocationOrUTC("Europe/Rome")
+	closer, _, host, err := openIdentityScopedMount(t.Context(), t.Context(), tools.NewRegistry(), "crm",
+		bridgePolicy{recipeSource: mcp.SourceRecipeCRM, identityScoped: true}, MountOptions{Location: rome}, nil, 0,
+		[]*sdkmcp.Tool{mustTool("delete-company-tool", "", nil, nil)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = closer() }()
+	if host.location != rome {
+		t.Fatalf("the mount's zone = %v, want %v", host.location, rome)
 	}
 }

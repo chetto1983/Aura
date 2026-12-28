@@ -31,6 +31,14 @@ func TestMCPMountOptionsCarryTheBrowserBox(t *testing.T) {
 	}
 }
 
+func TestMCPMountOptionsCarryTheDeploymentsZone(t *testing.T) {
+	handles := &runtimeToolHandles{Location: tools.LocationOrUTC("Europe/Rome")}
+	opts := mcpMountOptions(context.Background(), true, mcp.ManagedServer{URL: "https://mcp.example/mcp"}, handles)
+	if opts.Location != handles.Location {
+		t.Fatalf("mount options zone = %v, want %v", opts.Location, handles.Location)
+	}
+}
+
 // The live view's registry reaches every managed mount, and a nil one reaches it as a nil
 // interface: a typed nil would read as wired to the bridge and panic on its first lock.
 func TestMCPMountOptionsCarryTheBrowserControl(t *testing.T) {

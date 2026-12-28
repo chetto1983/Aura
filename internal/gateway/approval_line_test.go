@@ -7,6 +7,8 @@ import (
 	"unicode/utf8"
 
 	"golang.org/x/text/unicode/norm"
+
+	"github.com/chetto1983/aura/internal/approvaltext"
 )
 
 func TestApprovalLine(t *testing.T) {
@@ -66,7 +68,7 @@ func FuzzApprovalLine(f *testing.F) {
 		if n := utf8.RuneCountInString(out); n > maxApprovalLineRunes {
 			t.Fatalf("%d runes from %q, want at most %d", n, in, maxApprovalLineRunes)
 		}
-		if strings.ContainsAny(out, approvalStripped) || strings.ContainsAny(norm.NFKC.String(out), approvalStripped) {
+		if strings.ContainsAny(out, approvaltext.LineStripped) || strings.ContainsAny(norm.NFKC.String(out), approvaltext.LineStripped) {
 			t.Fatalf("markup survived from %q: %q", in, out)
 		}
 		if strings.Contains(out, "<tool_output") || strings.Contains(out, "</tool_output>") {

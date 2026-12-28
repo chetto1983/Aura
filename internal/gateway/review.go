@@ -166,9 +166,8 @@ var errInvalidCard = errors.New("gateway: the approval card for this call is not
 // not Strict only a message needs one (messageNeed). The card shows every argument's value, a
 // writeOnly one masked, except the id of a target it names (renderCardArgs); what runs is pinned by
 // the stored fingerprint of the whole call. The describer is asked only for a call that needs the
-// operator. Its error, like
-// errInvalidCard for a call whose card would not be valid, parks nothing: the caller refuses the
-// call with the error's text, and the call is never dispatched.
+// operator. Its error, like errInvalidCard for a call whose card would not be valid, parks nothing:
+// the caller refuses the call with the error's text, and the call is never dispatched.
 func (g *Gateway) Review(ctx context.Context, spec tools.Spec, raw json.RawMessage, key ReservationKey, describer tools.ApprovalDescriber) (Review, error) {
 	if g == nil {
 		return Review{}, nil

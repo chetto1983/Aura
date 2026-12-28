@@ -1,6 +1,8 @@
 package main
 
 import (
+	"time"
+
 	"github.com/chetto1983/aura/internal/agent/mcptools"
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/browsercontrol"
@@ -67,5 +69,7 @@ type runtimeToolHandles struct {
 	// Admins answers whether a CRM caller is an Aura administrator, on each call. Nil where
 	// there is no database, which seats everyone as a Member.
 	Admins mcptools.Administrators
+	// Location is the deployment's time zone (AURA_TIMEZONE).
+	Location *time.Location
 	mediaToolHandles
 }

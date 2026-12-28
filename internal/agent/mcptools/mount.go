@@ -80,6 +80,9 @@ type MountOptions struct {
 	// Admins tells the team CRM, on each call, whether its caller is an Aura administrator
 	// (crm_role.go). Nil seats everyone as a Member.
 	Admins Administrators
+	// Location is Aura's own time zone, which the card of a CRM delete writes a moment in
+	// (bridge_approval.go). Nil writes none.
+	Location *time.Location
 }
 
 // MountManagedServerWithOptions opens a managed MCP server (stdio or streamable
@@ -205,6 +208,7 @@ func openIdentityScopedMount(processCtx, handshakeCtx context.Context, reg *tool
 	parent.files = opts.Files
 	parent.browser = opts.Browser
 	parent.browserBox = opts.BrowserBox
+	parent.location = opts.Location
 
 	var session *sdkmcp.ClientSession
 	if advertised == nil {
@@ -257,6 +261,7 @@ func openAttachAndMount(srv *MountedServer, processCtx, handshakeCtx context.Con
 	srv.files = opts.Files
 	srv.browser = opts.Browser
 	srv.browserBox = opts.BrowserBox
+	srv.location = opts.Location
 	// Each mount attempt gets its own cancellable slice of the daemon-lifetime process
 	// context, so a mount that gives up reaps the child it spawned. Without this a stdio
 	// server that hangs during discovery outlives the mount that dropped it: the process

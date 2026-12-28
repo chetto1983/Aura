@@ -1,6 +1,7 @@
 package tools
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/chetto1983/aura/internal/approvaltext"
 	"github.com/chetto1983/aura/internal/board"
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/utf8cut"
@@ -164,8 +166,8 @@ func (t *BoardTool) requireSeen(ctx context.Context, id string) error {
 // asked to approve it (ApprovalDescriber, spec 2026-10-12): "<label> · <column>", and for a
 // move "<label> · <from> → <to>". It applies the seen check first, as Execute does, so an id
 // this conversation was not shown, which after a restart is every id, is refused before the
-// prompt rather than after it. It reads the card and its board without creating either. A
-// card that is gone has nothing to name: Execute reports it, as it always has.
+// prompt rather than after it. It reads the card and its board without creating either. A card that
+// is gone is refused there too: nobody is asked about one the board no longer has.
 func (t *BoardTool) DescribeForApproval(ctx context.Context, raw json.RawMessage) (string, error) {
 	a, err := decodeBoardArgs(raw)
 	if err != nil || t.Store == nil {
@@ -186,12 +188,13 @@ func (t *BoardTool) DescribeForApproval(ctx context.Context, raw json.RawMessage
 	}
 	card, b, err := t.Store.CardOnBoard(ctx, boardIdentity(ctx), a.ID)
 	if errors.Is(err, board.ErrNotFound) {
-		return "", nil
+		return "", fmt.Errorf("card %s is no longer on the board, so nobody was asked: run board list to see what is there", a.ID)
 	}
 	if err != nil {
 		return "", err
 	}
-	target := utf8cut.EllipsizeRunes(card.Label, boardTargetLabelRunes) + columnName(b, " · ", card.ColumnID)
+	label := cmp.Or(approvaltext.LineText(card.Label), "senza nome")
+	target := utf8cut.EllipsizeRunes(label, boardTargetLabelRunes) + columnName(b, " · ", card.ColumnID)
 	if a.Action == "move" {
 		to := a.Column
 		if to == "" {
