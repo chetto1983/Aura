@@ -1,13 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import '../../i18n/i18n'; // side-effect: initialise i18next so t() resolves keys
 import { ExternalStoreChat } from '../ExternalStoreChat';
 import { ACTIVITY_KEY } from '../../activity/activityApi';
 import { CONVERSATION_KEY, CONVERSATIONS_KEY } from '../../conversations/useConversations';
 import type { Approval } from '../../approvals/useApprovals';
-import type { RunUsageEvent } from '../runUsage';
 import {
   isHistoryURL,
   jsonResponse,
@@ -19,30 +17,16 @@ import {
   withTurnSeqs,
 } from './chatTestHarness';
 
-function usageEvents(spy: { mock: { calls: unknown[][] } }): RunUsageEvent[] {
-  return spy.mock.calls.map((call) => call[0] as RunUsageEvent);
-}
-
-function expectExactlyOneSettlement(events: readonly RunUsageEvent[], runId: number): void {
-  expect(events.filter((event) => event.runId === runId && event.phase === 'settled')).toHaveLength(
-    1,
-  );
-}
-
-function usageFrames(messageId: string, text: string, promptTokens: number) {
+function runFrames(messageId: string, text: string, run: number) {
   return [
-    { type: 'RUN_STARTED', threadId: 'conv-1', runId: `run-${String(promptTokens)}` },
+    { type: 'RUN_STARTED', threadId: 'conv-1', runId: `run-${String(run)}` },
     { type: 'TEXT_MESSAGE_START', messageId },
     { type: 'TEXT_MESSAGE_CONTENT', messageId, delta: text },
     { type: 'TEXT_MESSAGE_END', messageId },
     {
-      type: 'STATE_DELTA',
-      delta: [{ op: 'replace', path: '/prompt_tokens', value: promptTokens }],
-    },
-    {
       type: 'RUN_FINISHED',
       threadId: 'conv-1',
-      runId: `run-${String(promptTokens)}`,
+      runId: `run-${String(run)}`,
       outcome: { type: 'success' },
     },
   ];
@@ -153,8 +137,7 @@ describe('ExternalStoreChat (CHAT-01)', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    const usageSpy = vi.fn();
-    const { container } = renderChat(<ExternalStoreChat threadId="conv-1" onUsage={usageSpy} />);
+    const { container } = renderChat(<ExternalStoreChat threadId="conv-1" />);
     sendPrompt('weather?');
 
     // The assistant text renders (markdown).
@@ -191,21 +174,6 @@ describe('ExternalStoreChat (CHAT-01)', () => {
     fireEvent.click(toolButton);
     expect(screen.getByTestId('tool-body').hidden).toBe(false);
     expect(screen.getByText('sunny 25C')).toBeTruthy();
-
-    // Usage flowed to the footer seam (25-04).
-    await waitFor(() => {
-      expect(usageSpy).toHaveBeenCalled();
-    });
-    const events = usageEvents(usageSpy);
-    const runId = events.find((event) => event.phase === 'running')?.runId;
-    if (runId === undefined) throw new Error('expected a started usage run');
-    expect(events.find((event) => event.runId === runId && event.phase === 'running')?.usage).toBe(
-      undefined,
-    );
-    expectExactlyOneSettlement(events, runId);
-    expect(
-      events.find((event) => event.runId === runId && event.phase === 'settled')?.usage,
-    ).toMatchObject({ promptTokens: 120 });
   });
 
   it('routes a tool turn carrying an aura.display payload through the DisplayRouter (DISP-02)', async () => {
@@ -278,7 +246,6 @@ describe('ExternalStoreChat (CHAT-01)', () => {
     const ensureThread = vi.fn<(text: string) => Promise<string>>(() =>
       Promise.resolve('conv-created'),
     );
-    const onUsage = vi.fn();
     function FirstSendHost() {
       const [threadId, setThreadId] = useState('');
       return (
@@ -291,7 +258,6 @@ describe('ExternalStoreChat (CHAT-01)', () => {
               setThreadId(created);
               return created;
             }}
-            onUsage={onUsage}
           />
         </>
       );
@@ -325,9 +291,6 @@ describe('ExternalStoreChat (CHAT-01)', () => {
     });
     expect(ensureThread).toHaveBeenCalledWith('ciao');
     expect(runBodies[0]).toMatchObject({ threadId: 'conv-created' });
-    const runId = usageEvents(onUsage).find((event) => event.phase === 'running')?.runId;
-    if (runId === undefined) throw new Error('expected a started usage run');
-    expectExactlyOneSettlement(usageEvents(onUsage), runId);
   });
 
   // AC-5: once a turn completes (RUN_FINISHED → onNew finally), the conversation
@@ -375,7 +338,7 @@ describe('ExternalStoreChat (CHAT-01)', () => {
     });
   });
 
-  it('starts fresh usage for send, edit, and reload and settles each stream once', async () => {
+  it('shows the answer of a send, of an edit and of a regenerate', async () => {
     let streamCount = 0;
     const fetchMock = vi.fn((url: string, init?: RequestInit) => {
       if (isHistoryURL(url)) return Promise.resolve(messagesSnapshotResponse([]));
@@ -385,10 +348,10 @@ describe('ExternalStoreChat (CHAT-01)', () => {
         return Promise.resolve(
           sseResponse(
             withTurnSeqs(
-              usageFrames(
+              runFrames(
                 `message-${String(streamCount)}`,
                 `answer ${String(streamCount)}`,
-                10 * streamCount,
+                streamCount,
               ),
               2 * streamCount - 1,
               2 * streamCount,
@@ -399,8 +362,7 @@ describe('ExternalStoreChat (CHAT-01)', () => {
       return Promise.resolve(jsonResponse([]));
     });
     vi.stubGlobal('fetch', fetchMock);
-    const onUsage = vi.fn();
-    renderChat(<ExternalStoreChat threadId="conv-1" onUsage={onUsage} />);
+    renderChat(<ExternalStoreChat threadId="conv-1" />);
 
     sendPrompt('first question');
     await screen.findByText('answer 1');
@@ -412,18 +374,9 @@ describe('ExternalStoreChat (CHAT-01)', () => {
     await screen.findByText('answer 2');
     fireEvent.click(screen.getByRole('button', { name: 'Regenerate' }));
     await screen.findByText('answer 3');
-
-    const events = usageEvents(onUsage);
-    const settled = events.filter((event) => event.phase === 'settled');
-    expect(settled.map((event) => event.usage?.promptTokens)).toEqual([10, 20, 30]);
-    expect(new Set(settled.map((event) => event.runId)).size).toBe(3);
-    for (const event of settled) {
-      expectExactlyOneSettlement(events, event.runId);
-      expect(events.find((candidate) => candidate.runId === event.runId)?.usage).toBeUndefined();
-    }
   });
 
-  it('shows non-Abort stream failure and still settles the started run', async () => {
+  it('shows a stream failure that was not a Stop', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((url: string) => {
@@ -432,8 +385,7 @@ describe('ExternalStoreChat (CHAT-01)', () => {
         return Promise.resolve(jsonResponse([]));
       }),
     );
-    const onUsage = vi.fn();
-    renderChat(<ExternalStoreChat threadId="conv-1" onUsage={onUsage} />);
+    renderChat(<ExternalStoreChat threadId="conv-1" />);
     sendPrompt('fail');
 
     expect(
@@ -441,12 +393,9 @@ describe('ExternalStoreChat (CHAT-01)', () => {
         'The response stopped unexpectedly. See above what was already done before you retry the last message.',
       ),
     ).toBeTruthy();
-    const runId = usageEvents(onUsage).find((event) => event.phase === 'running')?.runId;
-    if (runId === undefined) throw new Error('expected a started usage run');
-    expectExactlyOneSettlement(usageEvents(onUsage), runId);
   });
 
-  it('settles an approval-resume stream once with its own usage', async () => {
+  it('shows the run that an answered card goes on with', async () => {
     const approval: Approval = {
       token: 'resume-token',
       conversation_id: 'conv-1',
@@ -474,48 +423,15 @@ describe('ExternalStoreChat (CHAT-01)', () => {
           );
         }
         if (url === '/agent/run' && init?.method === 'POST') {
-          return Promise.resolve(sseResponse(usageFrames('resumed', 'resumed answer', 77)));
+          return Promise.resolve(sseResponse(runFrames('resumed', 'resumed answer', 77)));
         }
         return Promise.resolve(jsonResponse([]));
       }),
     );
-    const onUsage = vi.fn();
-    renderChat(<ExternalStoreChat threadId="conv-1" onUsage={onUsage} />);
+    renderChat(<ExternalStoreChat threadId="conv-1" />);
 
     fireEvent.click(await screen.findByRole('option', { name: 'Yes' }));
     fireEvent.click(screen.getByRole('button', { name: 'Answer' }));
-    await waitFor(() => {
-      expect(usageEvents(onUsage).some((event) => event.phase === 'settled')).toBe(true);
-    });
-    const settled = usageEvents(onUsage).filter((event) => event.phase === 'settled');
-    expect(settled).toHaveLength(1);
-    expect(settled[0]?.usage?.promptTokens).toBe(77);
-  });
-
-  it('clears lifecycle usage when the thread id changes', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => Promise.resolve(messagesSnapshotResponse([]))),
-    );
-    const onUsage = vi.fn();
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const { rerender } = render(
-      <QueryClientProvider client={client}>
-        <ExternalStoreChat threadId="conv-1" onUsage={onUsage} />
-      </QueryClientProvider>,
-    );
-    await waitFor(() => {
-      expect(usageEvents(onUsage).at(-1)).toMatchObject({ phase: 'idle', usage: undefined });
-    });
-    onUsage.mockClear();
-
-    rerender(
-      <QueryClientProvider client={client}>
-        <ExternalStoreChat threadId="conv-2" onUsage={onUsage} />
-      </QueryClientProvider>,
-    );
-    await waitFor(() => {
-      expect(usageEvents(onUsage)).toEqual([{ runId: 0, phase: 'idle', usage: undefined }]);
-    });
+    expect(await screen.findByText('resumed answer')).toBeInTheDocument();
   });
 });

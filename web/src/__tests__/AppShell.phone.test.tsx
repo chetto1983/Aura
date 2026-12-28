@@ -360,22 +360,6 @@ describe('AppShell on a phone', () => {
     },
   );
 
-  it('shows the cost line in the panel on the chat, and on no other page', async () => {
-    open();
-    await titleButton();
-    const panel = () => screen.getByRole('dialog', { name: 'Activity' });
-    const openPanel = () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Activity' }));
-    };
-    openPanel();
-    expect(within(panel()).getByRole('contentinfo', { name: 'Runtime telemetry' })).toBeTruthy();
-    fireEvent.click(within(panel()).getByRole('button', { name: 'Close the activity panel' }));
-    expect(screen.queryByRole('contentinfo', { name: 'Runtime telemetry' })).toBeNull();
-    await goTo('CRM');
-    openPanel();
-    expect(within(panel()).queryByRole('contentinfo', { name: 'Runtime telemetry' })).toBeNull();
-  });
-
   it('closes the panel when a tapped notification changes the page', async () => {
     const worker = new EventTarget();
     Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: worker });

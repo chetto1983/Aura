@@ -75,6 +75,7 @@ vi.mock('../../conversations/useConversations', () => ({
   CONVERSATION_ROT_EVENTS_KEY: 'conversation-rot-events',
   CONVERSATIONS_KEY: 'conversations',
   useConversation: () => ({ data: undefined }),
+  useConversationRotEvents: () => ({ data: undefined }),
 }));
 
 vi.mock('../attachments/useAttachmentUploads', () => ({

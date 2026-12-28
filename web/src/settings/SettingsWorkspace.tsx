@@ -12,6 +12,7 @@ import { ChatGPTPlanConnection } from './ChatGPTPlanConnection';
 import { ProfilePanel } from './ProfilePanel';
 import { SecurityPanel } from './SecurityPanel';
 import { SettingsList } from './SettingsList';
+import { SpendByChat } from './SpendByChat';
 import { CardBlock, SettingsCard } from './SettingsRows';
 import { SharedLinksSection } from './SharedLinksSection';
 import { StandingApprovalsPanel } from './StandingApprovalsPanel';
@@ -97,7 +98,8 @@ function SettingsPageBody({
     case 'model':
       return <ModelsPage />;
     case 'budget':
-      return <SpendingPage />;
+      // A member has their own chats' figures, and none of what an administrator spends or sets.
+      return isAdmin ? <SpendingPage /> : <SpendByChat />;
     case 'identities':
       return <IdentityAccessPanel onCreateIdentity={onCreateIdentity} />;
     case 'channels':

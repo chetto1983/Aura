@@ -34,12 +34,10 @@ type Shared = Pick<
   | 'abortRef'
   | 'isRunningRef'
   | 'activeRunIdRef'
-  | 'usageThreadRef'
+  | 'runThreadRef'
   | 'setIsRunning'
   | 'setRunThreadId'
   | 'setMessages'
-  | 'usageLifecycle'
-  | 'prepareUsageBaseline'
   | 'invalidateRuntimeReads'
   | 'onArtifact'
   | 'streamErrorText'
@@ -93,12 +91,10 @@ export function useSend({
   abortRef,
   isRunningRef,
   activeRunIdRef,
-  usageThreadRef,
+  runThreadRef,
   setIsRunning,
   setRunThreadId,
   setMessages,
-  usageLifecycle,
-  prepareUsageBaseline,
   invalidateRuntimeReads,
   queryClient,
   onEnsureThread,
@@ -163,21 +159,20 @@ export function useSend({
       const { signal } = controller;
       let runThreadId = threadId;
       let replyId: string | undefined;
-      usageThreadRef.current = runThreadId;
+      runThreadRef.current = runThreadId;
       setRunThreadId(runThreadId);
-      const usageRunId = usageLifecycle.start();
       try {
         if (runThreadId.length === 0 && onEnsureThread !== undefined) {
           runThreadId = await onEnsureThread(text, effortRef.current);
           if (!signal.aborted) madeThreadRef.current = runThreadId;
-          usageThreadRef.current = runThreadId;
+          runThreadRef.current = runThreadId;
           setRunThreadId(runThreadId);
         }
         if (runThreadId.length === 0) {
           fail(assistantErrorMessage(createErrorText));
           return;
         }
-        if (signal.aborted || !(await prepareUsageBaseline(runThreadId, usageRunId, signal))) {
+        if (signal.aborted) {
           giveBackUnsent(runThreadId, text);
           return;
         }
@@ -213,17 +208,15 @@ export function useSend({
                 },
               }
             : {}),
-          onUpdate: (assistant, usage) => {
+          onUpdate: (assistant) => {
             replyId = assistant.id;
             first.answered(assistant.content);
-            usageLifecycle.update(usageRunId, usage);
             reply(assistant);
           },
         });
       } catch (err) {
         if (!isAbortError(err)) fail(assistantErrorMessage(streamErrorText));
       } finally {
-        usageLifecycle.settle(usageRunId);
         first.list();
         if (abortRef.current === controller) {
           isRunningRef.current = false;
@@ -247,12 +240,10 @@ export function useSend({
       abortRef,
       isRunningRef,
       activeRunIdRef,
-      usageThreadRef,
+      runThreadRef,
       setIsRunning,
       setRunThreadId,
       setMessages,
-      usageLifecycle,
-      prepareUsageBaseline,
       invalidateRuntimeReads,
       queryClient,
       onEnsureThread,

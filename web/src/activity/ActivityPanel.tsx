@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCapabilities } from '../admin/useAdmin';
 import { APPROVALS_PANEL_ATTRIBUTE } from '../chat/useApprovalFocus';
@@ -39,10 +39,8 @@ const TOUCH_ROWS = [
   '[&_[data-row-actions]]:relative [&_[data-row-actions]]:z-10',
 ].join(' ');
 
-// While a message is corrected the sheet's few lines go to it: the head scrolls with the list and
-// the cost line waits.
-const WHILE_EDITING =
-  '[&:has([data-message-editor])_header]:static [&:has([data-message-editor])_[data-panel-line]]:hidden';
+// While a message is corrected the sheet's few lines go to it: the head scrolls with the list.
+const WHILE_EDITING = '[&:has([data-message-editor])_header]:static';
 
 type PanelTab = 'activity' | 'approvals';
 
@@ -164,8 +162,8 @@ export function ActivityPanel({
   readonly onClose: () => void;
   /** Opens Strumenti on the scheduled tasks, where every task and its history are. */
   readonly onOpenBoard: () => void;
-  /** Below the phone breakpoint: one list, with the cost line at its end. */
-  readonly phone?: { readonly footer: ReactNode };
+  /** Below the phone breakpoint: one list, with no tabs. */
+  readonly phone?: boolean | undefined;
 }) {
   const { t, i18n } = useTranslation();
   const { data, isError } = useActivity();
@@ -177,7 +175,7 @@ export function ActivityPanel({
     ) : (
       <RunsTab data={data} language={i18n.language} />
     );
-  if (phone !== undefined) {
+  if (phone === true) {
     return (
       // Marked as the desktop's panel is: the thread under the sheet leaves the focus here. It
       // takes it itself once the last row is answered, since the row that had it is gone.
@@ -196,14 +194,6 @@ export function ActivityPanel({
           )}
         </div>
         <BoardLink onOpenBoard={onOpenBoard} />
-        {phone.footer === null ? null : (
-          <div
-            data-panel-line
-            className="sticky bottom-0 z-20 mt-auto border-t border-border bg-surface"
-          >
-            {phone.footer}
-          </div>
-        )}
       </div>
     );
   }

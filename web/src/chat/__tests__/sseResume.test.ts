@@ -133,7 +133,7 @@ describe('sseResume — streamRunResilient', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     const updates: ThreadMessageLike[] = [];
-    const usage = await streamRunResilient({
+    await streamRunResilient({
       threadId: 'thread-1',
       userText: 'ciao',
       signal: new AbortController().signal,
@@ -153,7 +153,6 @@ describe('sseResume — streamRunResilient', () => {
       messages: [{ id: 'fixed-id', role: 'user', content: 'ciao' }],
     });
     expect(updates.at(-1)).toEqual(foldAll(TURN_FRAMES));
-    expect(usage?.costUsd).toBe(0.0042);
   });
 
   it('reconnects after a mid-stream cut with Last-Event-ID and matches the uninterrupted control', async () => {
@@ -168,7 +167,7 @@ describe('sseResume — streamRunResilient', () => {
 
     const updates: ThreadMessageLike[] = [];
     const runIds: string[] = [];
-    const usage = await streamRunResilient({
+    await streamRunResilient({
       threadId: 'thread-1',
       userText: 'ciao',
       signal: new AbortController().signal,
@@ -188,7 +187,6 @@ describe('sseResume — streamRunResilient', () => {
     expect(new Headers(resumeInit?.headers).get('Last-Event-ID')).toBe(String(k + 1));
     expect(runIds).toEqual(['run-1']);
     expect(updates.at(-1)).toEqual(foldAll(TURN_FRAMES));
-    expect(usage?.costUsd).toBe(0.0042);
   });
 
   it('exhausted retries → incomplete + connection-lost note + snapshot refetch (§4.3)', async () => {
@@ -419,7 +417,7 @@ describe('sseResume — pre-byte POST retry recipe (§5.2)', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     const replaced: ThreadMessageLike[][] = [];
-    const usage = await streamRunResilient({
+    await streamRunResilient({
       threadId: 'thread-1',
       userText: 'ciao',
       signal: new AbortController().signal,
@@ -429,7 +427,6 @@ describe('sseResume — pre-byte POST retry recipe (§5.2)', () => {
       onUpdate: () => undefined,
     });
 
-    expect(usage).toBeUndefined();
     expect(replaced).toHaveLength(1);
     expect(replaced[0]?.[0]).toMatchObject({ role: 'user' });
     expect(fetchMock.mock.calls.filter((c) => urlOf(c).startsWith('/agent/runs/')).length).toBe(0);
@@ -442,7 +439,7 @@ describe('sseResume — attachRun (§4.2 reload-attach)', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     const updates: ThreadMessageLike[] = [];
-    const usage = await attachRun({
+    await attachRun({
       threadId: 'thread-1',
       runId: 'run-1',
       signal: new AbortController().signal,
@@ -455,7 +452,6 @@ describe('sseResume — attachRun (§4.2 reload-attach)', () => {
     expect(urlOf(call)).toBe('/agent/runs/run-1/events');
     expect(new Headers(initOf(call)?.headers).get('Last-Event-ID')).toBeNull();
     expect(updates.at(-1)).toEqual(foldAll(TURN_FRAMES));
-    expect(usage?.costUsd).toBe(0.0042);
   });
 
   it('a cut mid-attach reconnects from the acknowledged cursor', async () => {

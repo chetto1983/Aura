@@ -77,6 +77,7 @@ const ROWS = [
   'Mail and calendar',
   "Aura's permissions",
   'Shared links',
+  'Spending and limits',
 ];
 
 /** The header's button is there too, as is the drawer's: the list is the navigation named so. */

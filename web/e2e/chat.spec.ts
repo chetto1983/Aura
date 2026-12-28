@@ -449,10 +449,7 @@ test.describe('cockpit chat — core-value loop (E2E)', () => {
     health.assertClean();
   });
 
-  test('prompt -> stream -> inline approval resolve -> resume, footer updates', async ({
-    page,
-    baseURL,
-  }, testInfo) => {
+  test('prompt -> stream -> inline approval resolve -> resume', async ({ page, baseURL }) => {
     const g = golden;
     if (g === null) throw new Error('golden fixture not loaded'); // beforeAll guards this
     const health = collectBrowserHealth(page, new URL(baseURL ?? 'http://127.0.0.1:9080').origin);
@@ -492,19 +489,8 @@ test.describe('cockpit chat — core-value loop (E2E)', () => {
     await expect(page.getByText('Procedo: ecco il risultato.')).toBeVisible({ timeout: 15000 });
     tokenChunkAssertions += 1;
 
-    // 4) The runtime footer shows non-zero tokens/cost after the turn (CHAT-04). A phone has no
-    // cost line under the chat.
-    const footer = page.getByRole('contentinfo').or(page.locator('footer'));
-    const detail = footer.getByTestId('footer-visible-metrics');
-    if (testInfo.project.name.startsWith('mobile')) {
-      await expect(detail).toHaveCount(0);
-    } else {
-      await expect(detail).toBeVisible({ timeout: 15000 });
-      await expect(detail).toContainText('$', { timeout: 15000 });
-      // Non-zero token figure: the per-turn prompt+completion (120+18 or 140+22) is rendered.
-      await expect(detail).toContainText(/1[0-9]{2}/);
-    }
-    tokenChunkAssertions += 1;
+    // 4) The chat says nothing of what the turn spent: Settings does.
+    await expect(page.getByRole('contentinfo')).toHaveCount(0);
 
     // COUNTED-ASSERTION GUARD: at least one streamed-token assertion executed, so a 0-token
     // (no-op) run fails rather than passing silently.

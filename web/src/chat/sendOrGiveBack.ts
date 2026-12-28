@@ -7,7 +7,7 @@ export async function sendOrGiveBack(opts: Parameters<typeof streamRunResilient>
   let taken: boolean | undefined;
   const { onBusy } = opts;
   try {
-    return await streamRunResilient({
+    await streamRunResilient({
       ...opts,
       onUnreached: () => {
         taken = false;

@@ -3,6 +3,12 @@
 export const spendingEn = {
   spending: {
     total: 'Spending',
+    byChat: 'Chat by chat',
+    chatFigures: '{{tokens}} tokens · cache {{cache}} · context {{context}}',
+    noPrice: 'no price',
+    noChats: 'No chat yet.',
+    chatsLoading: 'Loading your chats…',
+    chatsFailed: "Couldn't read your chats. Try again.",
     lastDays: 'Last 12 days',
     topSpenders: 'Who has spent most, all time',
     cap: 'Monthly limit for services',
@@ -55,6 +61,12 @@ export const spendingEn = {
 export const spendingIt = {
   spending: {
     total: 'Spesa',
+    byChat: 'Chat per chat',
+    chatFigures: '{{tokens}} token · cache {{cache}} · contesto {{context}}',
+    noPrice: 'senza prezzo',
+    noChats: 'Ancora nessuna chat.',
+    chatsLoading: 'Carico le tue chat…',
+    chatsFailed: 'Non riesco a leggere le tue chat. Riprova.',
     lastDays: 'Ultimi 12 giorni',
     topSpenders: 'Chi ha speso di più, da sempre',
     cap: 'Limite mensile dei servizi',

@@ -463,7 +463,8 @@ test.describe('real-agent Calm Prism acceptance', () => {
       );
       await composer.press('Enter');
       const runResponse = await runResponsePromise;
-      await expect(page.getByTestId('footer-settled-status')).toContainText('Run complete', {
+      await runResponse.finished();
+      await expect(page.getByRole('button', { name: 'Stop the current response' })).toHaveCount(0, {
         timeout: 300_000,
       });
       const probe = await readCompletedProbe(page);

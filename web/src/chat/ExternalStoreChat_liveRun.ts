@@ -11,7 +11,7 @@ import type { StopRequest } from '../approvals/approvalState';
 import { fetchOpenElicitations } from '../questions/elicitationApi';
 import { attachRun } from './sseResume';
 import { showHistory } from './workers/useWorkerReportRefresh';
-import type { SteerNotice, TurnUsage } from './sseAdapter';
+import type { SteerNotice } from './sseAdapter';
 import type { ElicitationQuestion, ElicitationSignal } from './sseAdapter_elicitation';
 
 // ExternalStoreChat_liveRun — the RS-07 §4.2 reload-attach split out of
@@ -25,7 +25,7 @@ type AppendedStreamFold = (
   runThreadId: string,
   run: (
     controller: AbortController,
-    onUpdate: (assistant: ThreadMessageLike, usage: TurnUsage | undefined) => void,
+    onUpdate: (assistant: ThreadMessageLike) => void,
   ) => Promise<unknown>,
 ) => Promise<void>;
 
@@ -156,8 +156,8 @@ export function useLiveRunAttach({
           ...(onArtifact !== undefined ? { onArtifact } : {}),
           ...(onSteer !== undefined ? { onSteer } : {}),
           ...(onForm !== undefined ? { onElicitation: onForm.onSignal } : {}),
-          onUpdate: (assistant, usage) => {
-            onUpdate(assistant, usage);
+          onUpdate: (assistant) => {
+            onUpdate(assistant);
             setMessages(withoutRowsReplayedByRun);
           },
         });

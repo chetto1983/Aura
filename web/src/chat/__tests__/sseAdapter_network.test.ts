@@ -166,7 +166,7 @@ describe('sseAdapter — streamRun (POST /agent/run + AbortController)', () => {
 
     const updates: ThreadMessageLike[] = [];
     const ctrl = new AbortController();
-    const usage = await streamRun({
+    await streamRun({
       threadId: 'thread-1',
       userText: 'ciao',
       signal: ctrl.signal,
@@ -190,7 +190,7 @@ describe('sseAdapter — streamRun (POST /agent/run + AbortController)', () => {
     });
     expect(init.signal).toBe(ctrl.signal);
 
-    // Final message: a single text part with the streamed answer; usage parsed.
+    // Final message: a single text part with the streamed answer.
     const last = updates.at(-1);
     if (last === undefined) throw new Error('expected at least one onUpdate call');
     expect(last.id).toBe('fixed-id');
@@ -198,7 +198,6 @@ describe('sseAdapter — streamRun (POST /agent/run + AbortController)', () => {
     const texts = messageParts(last).filter((p) => p.type === 'text');
     expect(texts).toHaveLength(1);
     expect(texts[0]).toMatchObject({ text: 'Ciao' });
-    expect(usage).toMatchObject({ promptTokens: 100, costUsd: 0.0042 });
   });
 
   it('includes attachment ids in the /agent/run aura extension body', async () => {

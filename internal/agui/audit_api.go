@@ -107,8 +107,8 @@ func (s *Server) registerAuditRoutes(mux *http.ServeMux) {
 // wildcard is no longer expanded anywhere (RBAC-01 retired it at migration 0121, and
 // web/src/admin/adminApi.ts's hasCapability dropped its wildcard branch with it), so what is
 // returned here is the literal grant set. ContextWindow is the active model's total context
-// window (tokens, llm.Config.ContextWindow via SetContextWindow) — the cockpit footer gauge
-// (RuntimeFooter) reads it instead of hardcoding the DeepSeek-V4 1M default; 0 means unwired,
+// window (tokens, llm.Config.ContextWindow via SetContextWindow) — the cockpit's nearly-full
+// line and the settings' chat figures read it instead of hardcoding the DeepSeek-V4 1M default; 0 means unwired,
 // and the frontend keeps its own fallback.
 //
 // Name is the identity's own name — an email for a human identity, the same value the admin

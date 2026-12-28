@@ -140,8 +140,7 @@ describe('SidePanelDrawer browser tenant', () => {
 });
 
 describe('SidePanelDrawer on a phone', () => {
-  const PHONE = { footer: null };
-  const panel = (tenant: SidePanelTenant, phone?: { readonly footer: ReactNode }) => (
+  const panel = (tenant: SidePanelTenant, phone?: boolean) => (
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
         <SidePanelDrawer
@@ -151,7 +150,7 @@ describe('SidePanelDrawer on a phone', () => {
           onClose={vi.fn()}
           onOpenBoard={vi.fn()}
           onShowList={vi.fn()}
-          {...(phone === undefined ? {} : { phone })}
+          phone={phone}
         />
       </MemoryRouter>
     </QueryClientProvider>
@@ -163,7 +162,7 @@ describe('SidePanelDrawer on a phone', () => {
     ['the activity', { kind: 'activity' }, 'h-[85dvh]'],
     ['the artifact list', { kind: 'list' }, 'max-h-[85dvh]'],
   ] as const)('shows %s as a sheet from the bottom', (_, tenant, height) => {
-    render(panel(tenant, PHONE));
+    render(panel(tenant, true));
     expect(handle()).not.toBeNull();
     expect(classes()).toContain(height);
   });
@@ -172,24 +171,24 @@ describe('SidePanelDrawer on a phone', () => {
     ['one artifact', artifactFrom('list')],
     ['a worker', { kind: 'worker', childId: 'w1' } as const],
   ])('shows %s as a full page from the right', (_, tenant) => {
-    render(panel(tenant, PHONE));
+    render(panel(tenant, true));
     expect(handle()).toBeNull();
     expect(classes()).toEqual(expect.arrayContaining(['right-0', 'w-full']));
   });
 
   it('turns the same drawer from the list into the artifact, never two', () => {
-    const { rerender } = render(panel({ kind: 'list' }, PHONE));
-    rerender(panel(artifactFrom('list'), PHONE));
+    const { rerender } = render(panel({ kind: 'list' }, true));
+    rerender(panel(artifactFrom('list'), true));
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
     expect(handle()).toBeNull();
-    rerender(panel({ kind: 'list' }, PHONE));
+    rerender(panel({ kind: 'list' }, true));
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
     expect(handle()).not.toBeNull();
   });
 
   // The list and the activity carry their own title and close.
   it('gives the list one header as a sheet, and the drawer’s off a phone', () => {
-    const { unmount } = render(panel({ kind: 'list' }, PHONE));
+    const { unmount } = render(panel({ kind: 'list' }, true));
     expect(within(screen.getByRole('dialog')).queryByRole('heading')).toBeNull();
     unmount();
 

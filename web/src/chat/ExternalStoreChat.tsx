@@ -21,6 +21,7 @@ import {
 import { ThreadApprovalCards } from '../approvals/ThreadApprovalCards';
 import { ToolCallReceiptsProvider } from '../questions/ToolCallReceipts';
 import { useThreadElicitations } from '../questions/useThreadElicitations';
+import { ChatNearlyFull } from './ChatNearlyFull';
 import { Composer } from './Composer';
 import { MomentLine } from './MomentLine';
 import { MoreMessages } from './MoreMessages';
@@ -53,8 +54,6 @@ import { ThreadViewport } from './ExternalStoreChat_viewport';
 import { SteerNotice } from './SteerNotice';
 import { StopNotice } from './StopNotice';
 import { NotifyOffer } from './NotifyOffer';
-import { useRunUsageLifecycle } from './runUsage';
-import { useRunUsageBaseline } from './useRunUsageBaseline';
 import type { ExternalStoreChatProps } from './ExternalStoreChat_props';
 export type { ExternalStoreChatProps } from './ExternalStoreChat_props';
 import { AutoSpeak } from './voice/AutoSpeak';
@@ -69,9 +68,6 @@ export function ExternalStoreChat({
   threadId,
   mainChat = false,
   onEnsureThread,
-  onUsage,
-  onUsageBaseline,
-  allocateUsageRunId,
   onArtifact,
   draftPrompt,
   onDraftPromptConsumed,
@@ -102,10 +98,8 @@ export function ExternalStoreChat({
   /** The live runId of the stream this tab drives/watches — the §4.4 cancel key. */
   const activeRunIdRef = useRef<string | null>(null);
   const goesOnRef = useRef<AbortController | null>(null);
-  const usageThreadRef = useRef<string | null>(null);
+  const runThreadRef = useRef<string | null>(null);
   const madeThreadRef = useRef<string | null>(null);
-  const usageLifecycle = useRunUsageLifecycle(onUsage, allocateUsageRunId);
-  const prepareUsageBaseline = useRunUsageBaseline(onUsageBaseline);
   const composerInputRef = useRef<HTMLTextAreaElement | null>(null);
   const [composerInput, setComposerInput] = useState<HTMLTextAreaElement | null>(null);
   const attachments = useMemo(() => createAuraAttachmentAdapter({ threadId }), [threadId]);
@@ -171,7 +165,7 @@ export function ExternalStoreChat({
     threadId,
     mainChat,
     runtimeRef,
-    usageThreadRef,
+    runThreadRef,
     madeThreadRef,
     isRunningRef,
     abortRef,
@@ -180,7 +174,6 @@ export function ExternalStoreChat({
     historyAbortRef,
     setIsRunning,
     setMessages,
-    usageLifecycle,
     loadErrorText: t('chat.error.loadHistory'),
   });
 
@@ -193,12 +186,10 @@ export function ExternalStoreChat({
     isRunningRef,
     activeRunIdRef,
     goesOnRef,
-    usageThreadRef,
+    runThreadRef,
     setIsRunning,
     setRunThreadId,
     setMessages,
-    usageLifecycle,
-    prepareUsageBaseline,
     invalidateRuntimeReads,
     onArtifact,
     onElicitation: elicitations.onSignal,
@@ -211,7 +202,7 @@ export function ExternalStoreChat({
     abortRef,
     activeRunIdRef,
     goesOnRef,
-    usageThreadRef,
+    runThreadRef,
     setMessages,
     foldResumeRun,
     afterAnswer: history.afterAnswer,
@@ -232,12 +223,10 @@ export function ExternalStoreChat({
     abortRef,
     isRunningRef,
     activeRunIdRef,
-    usageThreadRef,
+    runThreadRef,
     setIsRunning,
     setRunThreadId,
     setMessages,
-    usageLifecycle,
-    prepareUsageBaseline,
     invalidateRuntimeReads,
     queryClient,
     onEnsureThread,
@@ -471,6 +460,7 @@ export function ExternalStoreChat({
               </ThreadViewport>
 
               <div className="md:px-[max(0px,calc(50%-22.25rem))]">
+                <ChatNearlyFull threadId={threadId} />
                 <CompactionStatus
                   running={compaction.running}
                   failure={compaction.failure}

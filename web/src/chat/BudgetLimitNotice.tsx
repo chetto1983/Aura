@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import type { BudgetLimit } from './sseAdapter_usage';
+import type { BudgetLimit } from './sseAdapter_delta';
 
 // BudgetLimitNotice — the visible half of a budget trip (amendment #188). The agent
 // has always ended a cut-off turn with limit_hit/steps_consumed on the wire; the

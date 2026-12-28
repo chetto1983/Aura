@@ -149,21 +149,6 @@ function RuntimeWorkspaceSkeleton() {
   );
 }
 
-function BottomDockSkeleton({ phone }: { readonly phone: boolean }) {
-  return (
-    <div className="shell-bottom-dock grid border-t border-border bg-surface max-md:empty:border-t-0">
-      {phone ? null : (
-        <div className="shell-runtime-footer flex flex-wrap items-center gap-x-6 gap-y-2 px-3 py-2 sm:px-4">
-          <SkeletonText size="xs" widths="3rem" />
-          <SkeletonText size="xs" widths="4rem" />
-          <SkeletonText size="xs" widths="3.25rem" />
-          <SkeletonBlock className="min-w-[10rem]" height={6} radius="full" />
-        </div>
-      )}
-    </div>
-  );
-}
-
 export function AppShellSkeleton({ label = 'Loading cockpit...' }: AnnouncedSkeletonProps) {
   const phone = usePhoneShell();
   return (
@@ -177,7 +162,6 @@ export function AppShellSkeleton({ label = 'Loading cockpit...' }: AnnouncedSkel
         <ChatWorkspaceSkeleton />
         <RuntimeWorkspaceSkeleton />
       </main>
-      <BottomDockSkeleton phone={phone} />
     </SkeletonPage>
   );
 }

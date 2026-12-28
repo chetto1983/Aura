@@ -7,7 +7,7 @@ function args(): ThreadHistoryArgs {
     threadId: '',
     mainChat: false,
     runtimeRef: { current: null },
-    usageThreadRef: { current: null },
+    runThreadRef: { current: null },
     madeThreadRef: { current: null },
     isRunningRef: { current: false },
     abortRef: { current: null },
@@ -16,7 +16,6 @@ function args(): ThreadHistoryArgs {
     historyAbortRef: { current: null },
     setIsRunning: vi.fn(),
     setMessages: vi.fn(),
-    usageLifecycle: { clear: vi.fn() },
     loadErrorText: 'failed',
   };
 }
@@ -39,7 +38,7 @@ describe('useThreadHistory', () => {
     await act(() => Promise.resolve());
 
     // What beginRun does before the parent hands the new id down.
-    initial.usageThreadRef.current = 'conv-new';
+    initial.runThreadRef.current = 'conv-new';
     initial.isRunningRef.current = true;
     rerender({ ...initial, threadId: 'conv-new' });
     await act(() => Promise.resolve());

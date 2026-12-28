@@ -40,16 +40,12 @@ function rememberConversation(identityId: string, target: string): void {
 /**
  * The open conversation. The address names it, except in Documenti and on a page of the mail
  * client: those keep the one that was open. Aura opened there, as a tapped mail notification does,
- * takes the one open last. `onMove` runs when the address moves it.
+ * takes the one open last.
  *
  * `openId` is '' for the empty page of `+` and, with `awaitingMain`, for a main chat the list has
  * not named yet. `open('')` opens the empty page.
  */
-export function useOpenConversation(
-  identityId: string,
-  mainId: string | undefined,
-  onMove: () => void,
-) {
+export function useOpenConversation(identityId: string, mainId: string | undefined) {
   const { id } = useParams<{ id: string }>();
   const { pathname } = useLocation();
   const elsewhere = isDocumentsAddress(pathname) || isMailAddress(pathname);
@@ -60,10 +56,7 @@ export function useOpenConversation(
   const named = elsewhere ? target : addressed;
   if (named !== lastNamed) {
     setLastNamed(named);
-    if (named !== target) {
-      setTarget(named);
-      onMove();
-    }
+    setTarget(named);
   }
   // A remembered chat may have been deleted from another device since.
   const check = elsewhere && target === remembered && target !== MAIN ? target : '';

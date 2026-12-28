@@ -35,7 +35,7 @@ describe('budget trip projection', () => {
     );
   });
 
-  it('keeps the trip on the turn and exposes it as message metadata, beside the usage', () => {
+  it('keeps the trip on the turn and exposes it as message metadata, in the delta that carries the usage', () => {
     let state = newAssistantTurn('m1');
     // The finalize path folds usage AND trip keys into ONE terminal delta.
     state = reduceFrame(
@@ -47,7 +47,6 @@ describe('budget trip projection', () => {
         { op: 'replace', path: '/steps_consumed', value: 9 },
       ]),
     );
-    expect(state.usage?.promptTokens).toBe(1200);
     expect(state.limit).toEqual({ reason: 'wallclock', stepsConsumed: 9 });
     const message = toThreadMessage(state);
     expect(message.metadata?.custom).toEqual({

@@ -199,7 +199,7 @@ test.describe('Calm Prism Chrome contracts', () => {
     health.assertClean();
   });
 
-  test('reasoning, tool, approval, typed result, artifact, and footer matrix', async ({
+  test('reasoning, tool, approval, typed result and artifact matrix', async ({
     page,
     baseURL,
   }, testInfo) => {
@@ -255,13 +255,8 @@ test.describe('Calm Prism Chrome contracts', () => {
     await errorCard.getByRole('button', { name: 'Answer' }).click();
     await expect(errorCard.getByText("Couldn't resume this run", { exact: false })).toBeVisible();
 
-    // A phone has no cost line.
-    const detail = page.getByTestId('footer-visible-metrics');
-    if (mobile) {
-      await expect(page.getByRole('contentinfo')).toBeHidden();
-    } else {
-      await expect(detail).toBeVisible();
-    }
+    // No chat says what it spends.
+    await expect(page.getByRole('contentinfo')).toHaveCount(0);
     health.assertClean();
   });
 
@@ -286,9 +281,6 @@ test.describe('Calm Prism Chrome contracts', () => {
     );
     await expectNoHorizontalOverflow(page);
 
-    const settled = page.getByTestId('footer-settled-status');
-    await expect(settled).toContainText('Run complete.');
-    await expect(settled).toHaveCount(1);
     const approval = page.getByText('Approval required', { exact: true });
     const composer = page.getByPlaceholder('Ask Aura');
     const composerHandle = await composer.elementHandle();
@@ -307,13 +299,6 @@ test.describe('Calm Prism Chrome contracts', () => {
       nodes: { name?: { value?: string }; role?: { value?: string } }[];
     };
     await cdp.detach();
-    expect(
-      accessibilityTree.nodes.filter(
-        (node) =>
-          node.role?.value === 'StaticText' &&
-          node.name?.value?.startsWith('Run complete.') === true,
-      ),
-    ).toHaveLength(1);
     const approvalIndex = accessibilityTree.nodes.findIndex(
       (node) => node.name?.value === 'Approval required',
     );

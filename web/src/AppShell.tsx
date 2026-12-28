@@ -6,7 +6,6 @@ import { PostaWorkspace } from './mail/PostaWorkspace';
 import { DocumentsPending } from './documents/DocumentsPhoneBar';
 import { BottomDock } from './shell/BottomDock';
 import { usePhoneShell } from './shell/breakpoints';
-import { useRuntimeLine } from './shell/useRuntimeLine';
 import { ConversationSidebar } from './conversations/ConversationSidebar';
 import { PhoneShellBar } from './shell/PhoneShellBar';
 import { useShellSheet } from './shell/useShellSheet';
@@ -23,7 +22,6 @@ import { useSurfaceRestore } from './shell/useSurfaceRestore';
 import { useCapabilities } from './admin/useAdmin';
 import { ShellOnboarding } from './onboarding/ShellOnboarding';
 import { useFirstRunGate } from './onboarding/useFirstRunGate';
-import { useRunUsageOwner } from './chat/useRunUsageOwner';
 import { useMainChatQuery } from './conversations/useConversations';
 import { MainChatWait } from './shell/MainChatWait';
 import { SidePanelDrawer } from './shell/ChatSidePanel';
@@ -75,16 +73,8 @@ export function AppShell() {
   // server-side by RequireCapability — but keeps a non-admin session from ever landing on a
   // control it cannot use. A non-admin asking for an admin-only page, from storage or from the
   // history, is shown the chat. PasswordChangeGate has read the capabilities before this mounts.
-  const { isAdmin, contextWindow, identityId, modules } = useCapabilities();
+  const { isAdmin, identityId, modules } = useCapabilities();
   const liveModes = visibleModes(MODES, isAdmin, modules);
-  const {
-    usageState,
-    sessionBaseline,
-    allocateUsageRunId,
-    acceptUsage,
-    acceptUsageBaseline,
-    resetUsage,
-  } = useRunUsageOwner();
   const main = useMainChatQuery();
   const mainId = main.chat?.ID;
   const {
@@ -93,7 +83,7 @@ export function AppShell() {
     address: chatAddress,
     open: setSelectedId,
     openMain,
-  } = useOpenConversation(identityId, mainId, resetUsage);
+  } = useOpenConversation(identityId, mainId);
   const { surface, setSurface: goTo, showAddress } = useRoutedSurface(liveModes, chatAddress);
   const setSurface = useAreaChoice(surface, goTo);
   const openAreaPage = useOpenAreaPage(goTo);
@@ -197,7 +187,6 @@ export function AppShell() {
   function selectThread(id: string) {
     setSelectedId(id);
     setOpenAt(undefined);
-    resetUsage();
     surfaces.closeNav();
     setSurface('chat', conversationAddress(id, mainId));
   }
@@ -223,10 +212,9 @@ export function AppShell() {
       writeUnsent(id, '');
       if (id !== selectedIdRef.current) return;
       openMain();
-      resetUsage();
       showAddress('/', { replace: true });
     },
-    [openMain, resetUsage, showAddress],
+    [openMain, showAddress],
   );
 
   const openCreateIdentity = useCallback(() => {
@@ -339,9 +327,6 @@ export function AppShell() {
                   mainId === undefined && !main.failed ? 'unknown' : activeThreadId === mainId
                 }
                 onEnsureThread={ensureThread}
-                onUsage={acceptUsage}
-                onUsageBaseline={acceptUsageBaseline}
-                allocateUsageRunId={allocateUsageRunId}
                 onArtifact={handleArtifact}
                 draftPrompt={composerDraftPrompt}
                 onDraftPromptConsumed={consumeComposerDraft}
@@ -355,12 +340,6 @@ export function AppShell() {
     </section>
   );
 
-  const runtime = useRuntimeLine(surface, phone, {
-    usageState,
-    sessionBaseline,
-    conversationId: activeThreadId,
-    windowTokens: contextWindow,
-  });
   return (
     <ScheduledTaskSheetProvider>
       <SystemUpdateProvider>
@@ -455,8 +434,7 @@ export function AppShell() {
                     </main>
                   )}
 
-                  <BottomDock>{runtime.dock}</BottomDock>
-                  {runtime.mounted}
+                  <BottomDock />
 
                   <NavigationDrawer
                     open={surfaces.navOpen}
@@ -481,7 +459,7 @@ export function AppShell() {
                     onClose={closeSidePanel}
                     onOpenBoard={openScheduledTasks}
                     onShowList={showList}
-                    phone={runtime.phone}
+                    phone={phone}
                   />
 
                   <ShellOnboarding

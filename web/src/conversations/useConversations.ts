@@ -30,6 +30,8 @@ export interface Conversation {
    *  so it shows real fill, not the lifetime sum (BUG-8). 0 when no request yet. */
   readonly LastInputTokens?: number;
   readonly TotalCostUSD: number;
+  /** Answers with no honest price, which TotalCostUSD leaves out. */
+  readonly UnpricedTurns?: number;
   /** RFC3339 created-at; drives recent-first ordering + the untitled fallback. */
   readonly CreatedAt: string;
   /** 37E per-conversation reasoning-effort symbol persisted in metadata jsonb (empty/absent ⇒

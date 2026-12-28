@@ -1,5 +1,5 @@
 import type { ThreadMessageLike } from '@assistant-ui/react';
-import type { BudgetLimit } from './sseAdapter_usage';
+import type { BudgetLimit } from './sseAdapter_delta';
 
 // messageBudgetLimit reads the budget trip sseAdapter_parts.toThreadMessage put on the
 // assistant message's metadata (amendment #188). Kept out of BudgetLimitNotice.tsx so

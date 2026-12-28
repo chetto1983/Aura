@@ -2,8 +2,7 @@
 // Install server / Save changes / Trust & approve / Stage for approval). It is decorative
 // (aria-hidden); the host button carries aria-busy so assistive tech announces the busy
 // state. border-current inherits the button's text colour (on-accent), so it reads on the
-// accent fill. The spin is disabled under prefers-reduced-motion (motion-reduce convention,
-// ContextBudgetGauge.tsx precedent).
+// accent fill. The spin is disabled under prefers-reduced-motion (motion-reduce convention).
 export function Spinner() {
   return (
     <span

@@ -41,7 +41,7 @@ export interface ThreadHistoryArgs {
   readonly mainChat: MainChat;
   /** The runtime's thread, set once the runtime exists (it is created after this hook). */
   readonly runtimeRef: RefObject<{ readonly thread: TreeImporter } | null>;
-  readonly usageThreadRef: RefObject<string | null>;
+  readonly runThreadRef: RefObject<string | null>;
   /** The chat a send of the empty page has just made. */
   readonly madeThreadRef: RefObject<string | null>;
   readonly isRunningRef: RefObject<boolean>;
@@ -52,7 +52,6 @@ export interface ThreadHistoryArgs {
   readonly historyAbortRef: RefObject<AbortController | null>;
   readonly setIsRunning: (running: boolean) => void;
   readonly setMessages: Dispatch<SetStateAction<ThreadMessageLike[]>>;
-  readonly usageLifecycle: { readonly clear: () => void };
   readonly loadErrorText: string;
 }
 
@@ -70,7 +69,7 @@ export function useThreadHistory({
   threadId,
   mainChat,
   runtimeRef,
-  usageThreadRef,
+  runThreadRef,
   madeThreadRef,
   isRunningRef,
   abortRef,
@@ -79,7 +78,6 @@ export function useThreadHistory({
   historyAbortRef,
   setIsRunning,
   setMessages,
-  usageLifecycle,
   loadErrorText,
 }: ThreadHistoryArgs): ThreadHistory {
   const [historyReadiness, setHistoryReadiness] = useState<HistoryReadiness>({
@@ -108,11 +106,10 @@ export function useThreadHistory({
   });
 
   useEffect(() => {
-    const isFirstThreadAdoption = usageThreadRef.current === threadId;
+    const isFirstThreadAdoption = runThreadRef.current === threadId;
     if (isFirstThreadAdoption) {
-      usageThreadRef.current = null;
+      runThreadRef.current = null;
     } else {
-      usageLifecycle.clear();
       if (isRunningRef.current) {
         const previousViewer = abortRef.current;
         abortRef.current = null;
@@ -205,9 +202,8 @@ export function useThreadHistory({
     };
   }, [
     threadId,
-    usageLifecycle,
     runtimeRef,
-    usageThreadRef,
+    runThreadRef,
     madeThreadRef,
     isRunningRef,
     abortRef,

@@ -164,7 +164,7 @@ describe('the answers Stop waits for', () => {
         abortRef,
         activeRunIdRef: { current: null },
         goesOnRef: { current: null },
-        usageThreadRef: { current: 'c-1' },
+        runThreadRef: { current: 'c-1' },
         setMessages: vi.fn(),
         foldResumeRun,
         afterAnswer: () => Promise.resolve(),
