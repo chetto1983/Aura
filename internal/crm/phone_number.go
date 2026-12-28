@@ -43,6 +43,9 @@ func storedPhone(entry string) (string, error) {
 
 // readPhone reads a number as it is written and, when there is one in brackets, without its zero.
 func readPhone(entry string) (number, abroad *phonenumbers.PhoneNumber, err error) {
+	if len(entry) > phonenumbers.MAX_INPUT_STRING_LENGTH {
+		return nil, nil, errNotAPhone
+	}
 	parts := international.FindStringSubmatch(strings.TrimSpace(strings.Map(seen, entry)))
 	if parts == nil {
 		return nil, nil, errNotAPhone

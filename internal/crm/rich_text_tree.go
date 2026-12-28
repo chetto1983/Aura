@@ -39,7 +39,7 @@ var asRelaticle = strings.NewReplacer("/>", ">", "&#34;", "&quot;", "&#39;", "&#
 func arranged(sanitised string) (string, error) {
 	nodes, err := html.ParseFragment(strings.NewReader(sanitised), element(atom.Body))
 	if err != nil {
-		return "", err
+		return "", errTangled
 	}
 	root := &html.Node{Type: html.DocumentNode}
 	for _, n := range nodes {
@@ -54,7 +54,11 @@ func arranged(sanitised string) (string, error) {
 	if err := html.Render(&stored, root); err != nil {
 		return "", err
 	}
-	return asRelaticle.Replace(stored.written.String()), nil
+	written := asRelaticle.Replace(stored.written.String())
+	if len(written) > mostStored {
+		return "", errTooLong
+	}
+	return written, nil
 }
 
 // arrange goes through the elements below parent. In a pre every blank counts.

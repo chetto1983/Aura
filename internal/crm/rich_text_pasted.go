@@ -14,7 +14,7 @@ var onItsLine = map[string]string{
 	"fieldset": "div", "figcaption": "div", "figure": "div", "footer": "div", "form": "div", "header": "div", "hgroup": "div",
 	"legend": "div", "main": "div", "nav": "div", "optgroup": "div", "search": "div", "section": "div",
 	"dir": "ul", "menu": "ul", "listing": "pre", "plaintext": "pre", "xmp": "pre",
-	entry: "div", "dt": entry, "dd": entry, "option": entry,
+	"dt": entry, "dd": entry, "option": entry,
 }
 
 // entry stands for an element that the next of its kind closes: people leave its end out.

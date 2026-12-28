@@ -103,13 +103,19 @@ func TestTooLongRichText(t *testing.T) {
 			t.Errorf("%s: %.60q is kept, %v", name, stored, err)
 		}
 	}
-	// What we stored goes back in, though longer than what may be sent.
-	stored, err := storedRichText(strings.Repeat("'", 200_000), false)
-	if len(stored) <= megabyte || err != nil {
-		t.Fatalf("%d bytes, %v", len(stored), err)
+	// What we stored goes back in, though longer than what may be sent, up to the last character.
+	const last = (2*megabyte - len("<p></p>")) / len("&#039;")
+	for _, count := range []int{200_000, last} {
+		stored, err := storedRichText(strings.Repeat("'", count), false)
+		if len(stored) <= megabyte || err != nil {
+			t.Fatalf("%d bytes, %v", len(stored), err)
+		}
+		if again, err := storedRichText(stored, false); again != stored || err != nil {
+			t.Errorf("a long note cannot be saved again: %v", err)
+		}
 	}
-	if again, err := storedRichText(stored, false); again != stored || err != nil {
-		t.Errorf("a long note cannot be saved again: %v", err)
+	if stored, err := storedRichText(strings.Repeat("'", last+1), false); stored != "" || !errors.Is(err, errTooLong) {
+		t.Errorf("%d bytes are stored, %v", len(stored), err)
 	}
 }
 
@@ -137,7 +143,7 @@ func checkSize(t *testing.T, given string) {
 	}
 	for _, checklists := range []bool{false, true} {
 		stored, err := storedRichText(given, checklists)
-		if err == nil && len(stored) > max(alwaysStored, mostGrowth*len(given)) || len(stored) > mostStored+mostStored/4 {
+		if err == nil && len(stored) > max(alwaysStored, mostGrowth*len(given)) || len(stored) > mostStored {
 			t.Errorf("%.300q: %d bytes in, %d stored", given, len(given), len(stored))
 		}
 	}

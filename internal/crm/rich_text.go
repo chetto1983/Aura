@@ -49,6 +49,8 @@ func storedRichText(sent string, checklists bool) (string, error) {
 	stored, err := kept.read(sent, isHTML)
 	isEmpty := strings.Trim(sent, blanks) == ""
 	switch {
+	case errors.Is(err, errTooLong) && mostGrowth*len(sent) < mostStored:
+		return "", errTangled // what is long is not what the person wrote
 	case err != nil:
 		return "", err
 	case len(sent) > mostSent && stored != sent:
@@ -96,7 +98,7 @@ func (k richText) settled(text string) (string, error) {
 		}
 		read, err := arranged(sanitised)
 		if err != nil {
-			return "", errTangled
+			return "", err
 		}
 		if read == text {
 			return text, nil

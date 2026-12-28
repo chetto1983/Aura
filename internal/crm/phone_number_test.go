@@ -102,8 +102,8 @@ func TestStoredPhone(t *testing.T) {
 		{"+39 02 7654321\x00", ""},
 		{"+", ""},
 		{"", ""},
-		{strings.Repeat("+39", 100_000), ""},
-		{"+39" + strings.Repeat(" ", 100_000) + "027654321", ""},
+		{strings.Repeat("+39", 1_000_000), ""},
+		{"+39" + strings.Repeat(" ", 1_000_000) + "027654321", ""},
 	} {
 		kept, err := storedPhone(test.written)
 		if kept != test.kept || (test.kept == "") != errors.Is(err, errNotAPhone) {

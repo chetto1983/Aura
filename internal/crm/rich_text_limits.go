@@ -122,7 +122,7 @@ type limitedText struct{ written strings.Builder }
 
 func (t *limitedText) Write(more []byte) (int, error) {
 	if t.written.Len()+len(more) > mostStored {
-		return 0, errTangled
+		return 0, errTooLong
 	}
 	return t.written.Write(more)
 }
