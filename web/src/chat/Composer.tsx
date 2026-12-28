@@ -10,6 +10,7 @@ import {
   useState,
   type MouseEvent,
   type RefObject,
+  type SyntheticEvent,
 } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -28,6 +29,7 @@ import { SkillPicker } from './composer/SkillPicker';
 import type { ComposerSkillRow } from './composer/api';
 import { registerChatSender, returnToSender } from './composer/chatSender';
 import { registerComposerAttach } from './composer/composerAttach';
+import { isInSlashWord, resolveSlashSubmission } from './composer/skillTrigger';
 import { ComposerDraftKeyContext, readUnsent } from './unsentText';
 import { useVoiceMode } from './voice/voiceModeContext';
 import { Button } from '@/components/ui/button';
@@ -235,15 +237,32 @@ export function Composer({
   const skillList = skills ?? EMPTY_SKILLS;
   const approvalHintId = useId();
 
-  // Focus + caret at the end of whatever the composer now holds. The '/' picker needs it
+  // Focus + caret at `at`, or at the end of whatever the composer now holds. The '/' picker needs it
   // after a mouse pick (see SkillPicker.execute); it is also simply where the caret belongs
   // once text has been written into the composer on the operator's behalf.
+  const focusComposer = useCallback(
+    (at?: number) => {
+      const input = composerInputRef.current;
+      if (!input) return;
+      input.focus();
+      const caret = at ?? input.value.length;
+      input.setSelectionRange(caret, caret);
+    },
+    [composerInputRef],
+  );
   const focusComposerEnd = useCallback(() => {
-    const input = composerInputRef.current;
-    if (!input) return;
-    input.focus();
-    input.setSelectionRange(input.value.length, input.value.length);
-  }, [composerInputRef]);
+    focusComposer();
+  }, [focusComposer]);
+
+  // A command sent as the whole message runs from here: once the runtime has taken the message, it
+  // has taken the attached files with it.
+  const sendCommand = (event: SyntheticEvent) => {
+    const { command } = resolveSlashSubmission(aui.composer.getState().text, skillList);
+    if (command === null || onCommand === undefined) return;
+    event.preventDefault();
+    aui.composer.setText('');
+    onCommand(command);
+  };
 
   useEffect(() => {
     if (
@@ -368,6 +387,7 @@ export function Composer({
       running={isRunning}
       stopDisabled={approvalLocked}
       sendDisabled={sendDisabled}
+      onSend={sendCommand}
       className={`${anchor}rounded-full`}
     />
   );
@@ -384,6 +404,7 @@ export function Composer({
           the two by handing Root a `render` of the dropzone replaces the form element with a
           div, and the composer then looks perfect and sends nothing. */}
       <ComposerPrimitive.Root
+        onSubmit={sendCommand}
         className={
           phone
             ? 'chat-composer relative mx-2 flex shrink-0 flex-col'
@@ -417,7 +438,7 @@ export function Composer({
               skills={skillList}
               disabled={approvalLocked}
               onCommand={onCommand}
-              onSelect={focusComposerEnd}
+              onSelect={focusComposer}
             />
             <GarageMentionPicker
               disabled={approvalLocked || isRunning}
@@ -480,11 +501,17 @@ export function Composer({
               // announce a listbox popup on every ordinary message.
               disabled={approvalLocked}
               onKeyDown={(e) => {
-                // An open menu takes Enter for its row, and names itself on the box.
-                if (e.currentTarget.hasAttribute('aria-controls')) return;
-                if (steering && e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                const box = e.currentTarget;
+                if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
+                // The highlighted row of an open menu takes it.
+                if (box.hasAttribute('aria-activedescendant')) return;
+                if (steering) {
                   e.preventDefault();
                   submitSteer();
+                } else if (isInSlashWord(box.value, box.selectionStart)) {
+                  // A menu open on a word that no row answers would swallow it.
+                  e.preventDefault();
+                  box.form?.requestSubmit();
                 }
               }}
               className={cn(

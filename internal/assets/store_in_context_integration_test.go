@@ -36,7 +36,7 @@ func TestAClearedChatDoesNotAdvertiseTheDocumentsOfBefore(t *testing.T) {
 	cleared, other := chat(), chat()
 	store := NewStore(pool)
 	service := &Service{Store: store, DocumentScope: everythingIndexed{}}
-	upload := func(thread, name string) {
+	upload := func(thread, name string) string {
 		t.Helper()
 		asset, err := store.Create(ctx, CreateRequest{
 			IdentityID: localIdentityID, SourceKind: SourceWeb, ThreadID: thread, Scope: ScopeThread,
@@ -49,6 +49,7 @@ func TestAClearedChatDoesNotAdvertiseTheDocumentsOfBefore(t *testing.T) {
 		if _, err := store.SetResult(ctx, asset.ID, localIdentityID, Result{Status: StatusComplete, DocumentID: "doc-" + name}); err != nil {
 			t.Fatal(err)
 		}
+		return asset.ID
 	}
 	advertises := func(thread, name string, want bool) {
 		t.Helper()
@@ -58,6 +59,7 @@ func TestAClearedChatDoesNotAdvertiseTheDocumentsOfBefore(t *testing.T) {
 		}
 	}
 	upload(cleared, "before.pdf")
+	chosen := upload(cleared, "chosen-before-sent-after.pdf")
 	upload(other, "elsewhere.pdf")
 	advertises(cleared, "before.pdf", true)
 
@@ -67,8 +69,16 @@ func TestAClearedChatDoesNotAdvertiseTheDocumentsOfBefore(t *testing.T) {
 	upload(cleared, "after.pdf")
 	advertises(cleared, "before.pdf", false)
 	advertises(cleared, "after.pdf", true)
+	advertises(cleared, "chosen-before-sent-after.pdf", false)
+	if err := chats.AppendTurn(ctx, conversations.AppendTurnParams{
+		ConversationID: cleared, Role: "user", Content: "read this", AttachmentIDs: []string{chosen},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	advertises(cleared, "chosen-before-sent-after.pdf", true)
+	advertises(cleared, "before.pdf", false)
 	advertises(other, "elsewhere.pdf", true)
-	if kept, err := store.ListForThread(ctx, localIdentityID, cleared); err != nil || len(kept) != 2 {
-		t.Errorf("the chat's own documents = %d, %v; want both", len(kept), err)
+	if kept, err := store.ListForThread(ctx, localIdentityID, cleared); err != nil || len(kept) != 3 {
+		t.Errorf("the chat's own documents = %d, %v; want all three", len(kept), err)
 	}
 }

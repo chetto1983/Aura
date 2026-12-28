@@ -117,8 +117,8 @@ export function useSend({
       // back out of it here rather than held in a separate pinned-chip state.
       const { skill, command, text } = resolveSlashSubmission(appendMessageText(message), skills);
       const documentScope = resolveGarageMentions(text);
-      // A command is not a message: a '/compact' typed out past a dismissed menu must run, not
-      // reach the agent as a question.
+      // A command is not a message, whoever sends it: the box runs its own before the runtime takes
+      // the text and the files (Composer), a voice transcript comes here.
       if (command !== null) {
         runCommand(command);
         return;

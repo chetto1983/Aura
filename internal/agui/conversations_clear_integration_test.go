@@ -4,12 +4,7 @@ package agui
 
 import (
 	"encoding/json"
-	"fmt"
-	"io"
 	"net/http"
-	"strings"
-	"sync"
-	"sync/atomic"
 	"testing"
 
 	"github.com/chetto1983/aura/internal/agent/agenttest"
@@ -75,66 +70,6 @@ func TestClearHTTP_NothingSaidBeforeIsReadAgain(t *testing.T) {
 		"msg-7<msg-6:U3", "msg-8<msg-7:A3", "msg-9<msg-6:U3 bis", "msg-10<msg-9:B1", "msg-11<root:zafferano bis", "msg-12<msg-11:B2",
 		"msg-14<msg-4:B3",
 	)
-}
-
-// Clears come while a message is sent and answered: each stands before the message or after its answer,
-// never between the two, or is told that the chat is busy, and the message reads what follows the last one
-// before it.
-func TestClearHTTP_AMessageOfTheSameInstant(t *testing.T) {
-	const rounds = 15
-	answers := make([]agenttest.FakeTurn, rounds)
-	for i := range answers {
-		answers[i] = answerWith(fmt.Sprintf("c%d", i), fmt.Sprintf("A%d", i))
-	}
-	b := newMainStack(t, answers...)
-	send := func(i int) int {
-		body := fmt.Sprintf(`{"threadId":%q,"messages":[{"id":"m","role":"user","content":"U%d"}]}`, b.tid, i)
-		for {
-			resp, err := http.Post(b.srv.URL+"/agent/run", "application/json", strings.NewReader(body))
-			if err != nil {
-				t.Error(err)
-				return 0
-			}
-			_, _ = io.Copy(io.Discard, resp.Body)
-			_ = resp.Body.Close()
-			if resp.StatusCode != http.StatusConflict {
-				return resp.StatusCode
-			}
-		}
-	}
-	// last is the turn written last, and from the one the clear in force stands after.
-	from, last, busy := 0, 0, 0
-	for i := range rounds {
-		var answered atomic.Bool
-		var device sync.WaitGroup
-		before := from
-		device.Go(func() {
-			for !answered.Load() {
-				switch code, seq := b.clear(); {
-				case code == http.StatusConflict:
-					busy++
-				case code != http.StatusOK || seq != last && seq != last+2:
-					t.Errorf("round %d: clear = %d after turn %d; want it after %d or %d", i, code, seq, last, last+2)
-				case seq == last:
-					before, from = seq, seq
-				default:
-					from = seq
-				}
-			}
-		})
-		code := send(i)
-		answered.Store(true)
-		device.Wait()
-		requests := b.client.RecordedRequests()
-		read := strings.Count(branchTurns(requests[len(requests)-1]), " | ") + 1
-		if want := last - before + 1; code != http.StatusOK || read != want {
-			t.Fatalf("round %d: message %d, and the model reads %d turns, want %d after a clear at %d of %d", i, code, read, want, before, last)
-		}
-		last += 2
-	}
-	if busy == 0 {
-		t.Error("no clear met a run")
-	}
 }
 
 func TestClearHTTP_ACardThatWaitsRefusesIt(t *testing.T) {

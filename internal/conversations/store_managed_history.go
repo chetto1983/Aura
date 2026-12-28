@@ -10,7 +10,6 @@ import (
 
 	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/db/sqlc"
-	"github.com/chetto1983/aura/internal/llm"
 )
 
 const (
@@ -101,13 +100,13 @@ func (s *Store) loadManagedBranchTurns(
 		if leafSeq <= managedHistoryNoBranchLeaf || leafSeq > math.MaxInt32 {
 			return nil
 		}
-		cleared, qErr := q.ClearedSeq(ctx, id)
-		if qErr != nil {
+		line := clearLine{}
+		if line.seq, qErr = q.ClearedSeq(ctx, id); qErr != nil {
 			return fmt.Errorf("load managed branch clear %s: %w", conversationID, qErr)
 		}
 		cursor := int32(leafSeq)
 		seen := make(map[int32]struct{})
-		atClear, question := false, false
+		atClear := false
 		for {
 			rows, pageErr := q.ListManagedBranchPathPage(ctx, sqlc.ListManagedBranchPathPageParams{
 				TargetConversationID: id,
@@ -130,16 +129,10 @@ func (s *Store) loadManagedBranchTurns(
 						ErrManagedHistoryPath, row.Seq, row.ParentSeq.Int32)
 				}
 				turn := managedBranchPageTurn(row)
-				// The anchor of another answer (dropEmptyAssistantTurns) asks for the question before it, which
-				// can be older than the clear.
-				if len(seen) == 1 {
-					question = isEmptyAssistantTurn(turn)
-				}
-				if row.Seq <= cleared && !question {
+				if line.stopsAt(turn) {
 					atClear = true
 					break
 				}
-				question = question && turn.Role != llm.RoleUser
 				if err := work.add(turn); err != nil {
 					return err
 				}

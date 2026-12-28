@@ -8,6 +8,7 @@ import (
 
 	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/db/sqlc"
+	"github.com/chetto1983/aura/internal/llm"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -29,6 +30,31 @@ func (s *Store) Clear(ctx context.Context, conversationID string) (int, error) {
 		return 0, fmt.Errorf("clear conversation %s: %w", conversationID, err)
 	}
 	return int(seq), nil
+}
+
+// clearLine finds where a walk from a branch's leaf to its root meets the last /clear.
+type clearLine struct {
+	// seq is the turn the clear stands after, 0 for none.
+	seq int32
+	// asked: the walk has met a message of the person's.
+	asked bool
+	// question: the walk is inside another answer, whose question can be older than the clear.
+	question bool
+}
+
+// stopsAt says that the model reads neither turn nor what is before it. The one turn before the clear it
+// may read is the question of an answer asked again since: the anchor of that answer
+// (dropEmptyAssistantTurns) is met before any message of the person's, and is itself after the clear.
+func (l *clearLine) stopsAt(turn Turn) bool {
+	if turn.Seq > int(l.seq) {
+		l.question = l.question || !l.asked && isEmptyAssistantTurn(turn)
+	} else if !l.question {
+		return true
+	}
+	if turn.Role == llm.RoleUser {
+		l.asked, l.question = true, false
+	}
+	return false
 }
 
 // clearedSeqFromMetadata is the turn the last /clear stands after, 0 for none.

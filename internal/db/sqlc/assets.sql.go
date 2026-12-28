@@ -495,9 +495,14 @@ SELECT a.id, a.identity_id, a.source_kind, a.source_ref, a.thread_id, a.scope, a
 WHERE a.identity_id = $1
   AND a.thread_id = $2
   AND a.deleted_at IS NULL
-  AND a.created_at > COALESCE((
+  AND (a.created_at > COALESCE((
       SELECT (c.metadata->'cleared'->>'at')::timestamptz FROM aura.conversations c
-      WHERE c.identity_id = a.identity_id AND c.id::text = a.thread_id), '-infinity')
+      WHERE c.identity_id = $1 AND c.id::text = $2), '-infinity')
+    OR a.id IN (
+      SELECT unnest(t.attachment_ids) FROM aura.conversations c
+      JOIN aura.conversation_turns t ON t.conversation_id = c.id
+      WHERE c.identity_id = $1 AND c.id::text = $2
+        AND t.seq > (c.metadata->'cleared'->>'seq')::int))
 ORDER BY a.created_at ASC
 `
 
@@ -506,7 +511,7 @@ type ListAssetsInContextParams struct {
 	ThreadID   string      `json:"thread_id"`
 }
 
-// The thread's assets the model may be told of: those the chat has received since its last /clear.
+// The thread's assets the model may be told of: those uploaded or sent in the chat since its last /clear.
 func (q *Queries) ListAssetsInContext(ctx context.Context, arg ListAssetsInContextParams) ([]AuraAssets, error) {
 	rows, err := q.db.Query(ctx, listAssetsInContext, arg.IdentityID, arg.ThreadID)
 	if err != nil {

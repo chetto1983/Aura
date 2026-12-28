@@ -529,7 +529,7 @@ type Querier interface {
 	ListAnswersFrom(ctx context.Context, arg ListAnswersFromParams) ([]string, error)
 	ListAssetsForLibrary(ctx context.Context, arg ListAssetsForLibraryParams) ([]AuraAssets, error)
 	ListAssetsForThread(ctx context.Context, arg ListAssetsForThreadParams) ([]AuraAssets, error)
-	// The thread's assets the model may be told of: those the chat has received since its last /clear.
+	// The thread's assets the model may be told of: those uploaded or sent in the chat since its last /clear.
 	ListAssetsInContext(ctx context.Context, arg ListAssetsInContextParams) ([]AuraAssets, error)
 	// Amendment #91 (fix-plan 1.12) display-only read: the reasoning columns for every
 	// answer-shaped assistant turn (no tool_calls payload), ordered by seq. Deliberately
@@ -656,9 +656,10 @@ type Querier interface {
 	// One page: before_id is the last row of the previous page; an id the owner does not hold
 	// compares as NULL and yields an empty page.
 	ListRecentAssets(ctx context.Context, arg ListRecentAssetsParams) ([]AuraAssets, error)
-	// The chats the person wrote in since then, with their last words and the last answer. A conversation
-	// a scheduled task opened holds no turn of theirs. A run's record (delivery_key 'run:…') is no answer
-	// to them, and may carry a stranger's words.
+	// The chats the person wrote in since then, with their last words and the last answer, both since the
+	// chat's last /clear: a chat with nothing after it gives nothing. A conversation a scheduled task opened
+	// holds no turn of theirs. A run's record (delivery_key 'run:…') is no answer to them, and may carry a
+	// stranger's words.
 	ListRecentChats(ctx context.Context, arg ListRecentChatsParams) ([]ListRecentChatsRow, error)
 	ListRecentPausedStates(ctx context.Context, limit int32) ([]AuraPausedStates, error)
 	// A completed, undelivered job is recoverable only while BindMediaJobAssetDelivery could still

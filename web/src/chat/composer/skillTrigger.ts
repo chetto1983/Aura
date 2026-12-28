@@ -45,13 +45,15 @@ function nameRank(name: string, needle: string): number {
 
 /** How well one menu row answers the query. A command is matched on the word that INVOKES it
  * (its id) as well as on its translated label, so '/comp' finds Compact in either language
- * while '/compact' stays an exact hit. */
+ * while '/compact' stays an exact hit. Not on its description: Enter would run it, and
+ * 'avvia con /start' would clear the chat. */
 function itemRank(item: TriggerItem, needle: string): number {
   if (needle === '') return RANK_EXACT_NAME;
   for (const name of [item.id, item.label]) {
     const rank = nameRank(name, needle);
     if (rank !== RANK_NO_MATCH) return rank;
   }
+  if (item.type === COMMAND_ITEM_TYPE) return RANK_NO_MATCH;
   return (item.description ?? '').toLowerCase().includes(needle)
     ? RANK_DESCRIPTION_ONLY
     : RANK_NO_MATCH;
@@ -102,6 +104,22 @@ export function createSkillTriggerAdapter(
   };
 }
 
+/** Stands for a moment where the word of a chosen command was: a character no keyboard writes. */
+const COMMAND_MARK = '\uE000';
+
+/** `text` without the mark of a command and the one space that follows it, and where the mark was.
+ * Without a mark, `text` as it is. */
+export function withoutCommandMark(text: string): { readonly text: string; readonly at: number } {
+  const at = text.indexOf(COMMAND_MARK);
+  if (at < 0) return { text, at: text.length };
+  return { text: text.slice(0, at) + text.slice(at + COMMAND_MARK.length + 1), at };
+}
+
+/** Whether the caret stands in a '/' word, which opens the menu even when no row answers it. */
+export function isInSlashWord(text: string, caret: number): boolean {
+  return /(?:^|\s)\/\S*$/.test(text.slice(0, caret));
+}
+
 /** How a chosen row is written into the message.
  *
  * The default formatter emits `:skill[pdf]` (MDX directive syntax). Aura's composer is a
@@ -111,10 +129,10 @@ export function createSkillTriggerAdapter(
  * the trigger does not start with one (triggerSelectionResource.js:34), and adding a second
  * gave `/pdf  estrai` — measured live before this was removed.
  *
- * A COMMAND is serialized the same way and then cleared by the executor, because the
- * TriggerPopover.Action behavior inserts the directive BEFORE calling onExecute and
- * `removeOnExecute` is a property of the behavior rather than of the item — one flag cannot
- * describe both halves of a menu where skills stay in the text and commands do not.
+ * A COMMAND leaves COMMAND_MARK instead, which the executor takes out (withoutCommandMark): the
+ * TriggerPopover.Action behavior inserts the directive BEFORE calling onExecute and does not say
+ * where, and `removeOnExecute` is a property of the behavior rather than of the item — one flag
+ * cannot describe both halves of a menu where skills stay in the text and commands do not.
  *
  * `parse` recognises a leading `/name` ONLY when the name is installed, so a typo stays plain
  * text the operator can see rather than a chip that lies about being a skill. */
@@ -122,7 +140,8 @@ export function createSkillDirectiveFormatter(
   skills: readonly ComposerSkillRow[],
 ): DirectiveFormatter {
   return {
-    serialize: (item) => `${SKILL_TRIGGER_CHAR}${item.id}`,
+    serialize: (item) =>
+      item.type === COMMAND_ITEM_TYPE ? COMMAND_MARK : `${SKILL_TRIGGER_CHAR}${item.id}`,
     parse: (text) => {
       const match = /^\/([^\s]+)(\s[\s\S]*)?$/.exec(text);
       const name = match?.[1];

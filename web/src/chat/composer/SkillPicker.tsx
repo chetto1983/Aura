@@ -1,4 +1,5 @@
 import { useCallback, useMemo } from 'react';
+import { flushSync } from 'react-dom';
 import { ComposerPrimitive, useAui } from '@assistant-ui/react';
 import type { TriggerItem } from '@assistant-ui/react';
 import {
@@ -21,6 +22,7 @@ import {
   SKILL_TRIGGER_CHAR,
   createSkillDirectiveFormatter,
   createSkillTriggerAdapter,
+  withoutCommandMark,
 } from './skillTrigger';
 import { cn } from '@/lib/utils';
 
@@ -54,30 +56,34 @@ export interface SkillPickerProps {
   /** Runs the chosen command by name. Absent ⇒ the composer was mounted without a thread to
    * act on, so no command is offered at all rather than offered and inert. */
   readonly onCommand?: ((name: string) => void) | undefined;
-  /** Puts focus and the caret back in the composer after a selection — see onSelect. */
-  readonly onSelect?: (() => void) | undefined;
+  /** Puts focus and the caret back in the composer after a selection, at `at` or at the end — see
+   * execute. */
+  readonly onSelect?: ((at?: number) => void) | undefined;
 }
 
 export function SkillPicker({ skills, disabled = false, onCommand, onSelect }: SkillPickerProps) {
   const { t } = useTranslation();
   const aui = useAui();
+  // Not on the function: the page makes it again at every piece of an answer, and a new list puts
+  // the highlight back on the first row.
+  const runsCommands = onCommand !== undefined;
   const commands = useMemo(
     () =>
-      onCommand === undefined
+      !runsCommands
         ? []
         : COMPOSER_COMMANDS.map((command) =>
             commandTriggerItem(command, (key) => t(`chat.skillPicker.${key}`)),
           ),
-    [onCommand, t],
+    [runsCommands, t],
   );
   const adapter = useMemo(() => createSkillTriggerAdapter(skills, commands), [skills, commands]);
   const formatter = useMemo(() => createSkillDirectiveFormatter(skills), [skills]);
 
   // The behavior primitive inserts the serialized directive and THEN calls this
   // (triggerSelectionResource: kind 'action' → insertDirective, onExecute). For a skill that
-  // is the whole point — '/pdf ' is the turn the operator sends. For a command the text is
-  // not a message, so the executor takes it back out: `removeOnExecute` would strip it for
-  // both, and the flag belongs to the behavior rather than to the item.
+  // is the whole point — '/pdf ' is the turn the operator sends. A command is no part of the
+  // message, so the executor takes its word back out, and every other word stays: the person may
+  // have written the next question already. Flushed, so that the caret goes into the new text.
   // The primitive derives "menu open" from the trigger it detects at the CURSOR, and the
   // cursor only ever moves when the textarea itself reports it (ComposerInput forwards
   // onChange/onSelect). A pick made with the MOUSE never touches the textarea, so the cursor
@@ -88,8 +94,13 @@ export function SkillPicker({ skills, disabled = false, onCommand, onSelect }: S
   const execute = useCallback(
     (item: TriggerItem) => {
       if (item.type === COMMAND_ITEM_TYPE && onCommand !== undefined) {
-        aui.composer.setText('');
+        const { text, at } = withoutCommandMark(aui.composer.getState().text);
+        flushSync(() => {
+          aui.composer.setText(text);
+        });
+        onSelect?.(at);
         onCommand(item.id);
+        return;
       }
       onSelect?.();
     },

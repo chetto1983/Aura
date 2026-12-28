@@ -157,6 +157,39 @@ func TestNoBranchGoesBackBeforeTheClear(t *testing.T) {
 	c.wantRead("a message from a page that has not seen the line", stale, roomy, "da una pagina rimasta indietro")
 }
 
+// Another answer to a question older than the clear reads that question until it is over: a card in it
+// stores turns after the anchor.
+func TestAnotherAnswerKeepsItsQuestionAcrossACard(t *testing.T) {
+	c := newClearedChat(t)
+	c.say(llm.RoleUser, "Q1")
+	c.say(llm.RoleAssistant, "A1")
+	c.say(llm.RoleUser, "Q2")
+	last := c.say(llm.RoleAssistant, "A2")
+	c.clear()
+	anchor := c.fork(last, llm.RoleAssistant, "")
+	c.wantRead("the answer begins", anchor, roomy, "Q2")
+	call := c.append(AppendTurnParams{Role: llm.RoleAssistant, ParentSeq: &anchor,
+		ToolCalls: []byte(`[{"id":"k1","type":"function","function":{"name":"ask_user","arguments":"{}"}}]`)})
+	reply := c.append(AppendTurnParams{Role: llm.RoleTool, ToolCallID: "k1", Content: "Anna Rossi", ParentSeq: &call})
+	c.wantRead("the answer goes on after its card", reply, roomy, "Q2", "", "Anna Rossi")
+	done := c.append(AppendTurnParams{Role: llm.RoleAssistant, Content: "A2 bis", ParentSeq: &reply})
+	next := c.append(AppendTurnParams{Role: llm.RoleUser, Content: "Q3", ParentSeq: &done})
+	c.wantRead("the next message", next, roomy, "", "Anna Rossi", "A2 bis", "Q3")
+
+	c.clear()
+	later := c.append(AppendTurnParams{Role: llm.RoleUser, Content: "Q4", ParentSeq: &next})
+	c.wantRead("after a second clear", later, roomy, "Q4")
+}
+
+// A clear after an answer that was cut off as it began clears its question too.
+func TestAClearAfterAnAnswerCutOffForgetsItsQuestion(t *testing.T) {
+	c := newClearedChat(t)
+	c.say(llm.RoleUser, "zafferano")
+	anchor := c.fork(c.say(llm.RoleAssistant, "zafferano sia"), llm.RoleAssistant, "")
+	c.clear()
+	c.wantRead("Aura wakes by herself", anchor, roomy)
+}
+
 // A later summary speaks only of what followed the clear, and does not take its place.
 func TestALaterSummaryKeepsTheClear(t *testing.T) {
 	c := newClearedChat(t)

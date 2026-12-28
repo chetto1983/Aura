@@ -407,6 +407,19 @@ test.describe('cockpit composer / menu — open→filter→select→send carries
       (await line.boundingBox())?.y ?? Infinity,
     );
 
+    // Chosen in the middle of a message, it takes only its own word, and the caret stays there.
+    await composer.fill('scrivi alle nove');
+    await composer.evaluate((box: HTMLTextAreaElement) => {
+      box.setSelectionRange(7, 7);
+    });
+    await composer.pressSequentially('/cle ');
+    await composer.press('ArrowLeft');
+    await expect(page.getByRole('option')).toHaveCount(1);
+    await Promise.all([page.waitForRequest('**/clear'), composer.press('Enter')]);
+    await expect(composer).toHaveValue('scrivi alle nove');
+    await composer.pressSequentially('a Mario ');
+    await expect(composer).toHaveValue('scrivi a Mario alle nove');
+
     // Opened again, the chat still shows it.
     await page.goto(`/c/${CONV_ID}`);
     await expect(line).toHaveText('Aura starts fresh from here');
