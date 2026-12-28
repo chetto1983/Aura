@@ -67,21 +67,6 @@
   box-shadow: 0 0 0 4px color-mix(in oklab, var(--color-warning) 20%, transparent);
 }
 
-.update-indicator__dot {
-  position: absolute;
-  top: 0.45rem;
-  right: 0.45rem;
-  width: 0.45rem;
-  height: 0.45rem;
-  border-radius: 50%;
-  background: var(--color-info);
-  box-shadow: 0 0 0 2px var(--color-surface);
-}
-
-.update-indicator[data-state='failed'] .update-indicator__dot {
-  background: var(--color-danger);
-}
-
 .update-banner {
   display: inline-flex;
   max-width: 42rem;

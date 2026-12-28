@@ -77,7 +77,7 @@ function open(entry: string, phone: boolean) {
   );
 }
 
-const NEW = { name: 'Menu', description: 'New' };
+const NEW = { name: 'Menu, New' };
 
 it('dots the phone’s menu button and the row in its drawer, for another chat', async () => {
   unread = ['c1', 'c2'];
@@ -96,10 +96,12 @@ it.each([
   open(at, true);
   await screen.findByText(dots === 0 ? 'the chat' : 'documents page');
   if (dots === 1) await screen.findByRole('button', NEW);
-  fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+  fireEvent.click(screen.getByRole('button', { name: dots === 0 ? 'Menu' : 'Menu, New' }));
   const drawer = within(screen.getByRole('dialog', { name: 'Aura' }));
   await drawer.findByRole('button', { name: 'Fattura' });
-  expect(screen.queryAllByTestId('unread-dot')).toHaveLength(dots * 2);
+  // The row's, and the menu button's behind the drawer.
+  expect(screen.queryAllByTestId('unread-dot')).toHaveLength(dots);
+  expect(screen.queryAllByTestId('menu-dot')).toHaveLength(dots);
 });
 
 it('dots the list of the wide page, the chat on screen apart', async () => {

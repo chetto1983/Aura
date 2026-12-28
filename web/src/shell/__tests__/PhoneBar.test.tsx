@@ -98,19 +98,32 @@ describe('PhoneBar', () => {
     expect(screen.getByRole('button', { name: 'Activity' })).toBeTruthy();
   });
 
-  it('dots the menu button and says so when an update waits', () => {
-    mount({ updateWaiting: true });
-    const menu = screen.getByRole('button', { name: 'Menu, an update is waiting' });
-    expect(menu.querySelector('[data-testid="update-dot"]')).not.toBeNull();
+  it.each([
+    ['en', { updateWaiting: true }, 'Menu, an update is waiting'],
+    ['en', { unread: true }, 'Menu, New'],
+    ['en', { unread: true, updateWaiting: true }, 'Menu, an update is waiting, New'],
+    ['it', { unread: true, updateWaiting: true }, "Menu, c'è un aggiornamento, Novità"],
+  ])(
+    'dots the menu button once, at its right end, and says what is behind it: %s %o',
+    async (lng, props, name) => {
+      await i18n.changeLanguage(lng);
+      mount(props);
+      const menu = screen.getByRole('button', { name });
+      const dots = menu.querySelectorAll('span.rounded-full');
+      expect(dots).toHaveLength(1);
+      expect(dots[0]).toHaveClass('size-[8px]', 'bg-accent-text', 'right-2.5');
+      expect(dots[0]).toHaveAttribute('aria-hidden', 'true');
+    },
+  );
+
+  it('has no dot with nothing to look at', () => {
+    mount();
+    const menu = screen.getByRole('button', { name: 'Menu' });
+    expect(menu.querySelector('span.rounded-full')).toBeNull();
   });
 
-  it('dots the menu button for a chat not looked at, beside the dot of an update', () => {
-    mount({ unread: true, updateWaiting: true });
-    const menu = screen.getByRole('button', {
-      name: 'Menu, an update is waiting',
-      description: 'New',
-    });
-    expect(menu.querySelector('[data-testid="update-dot"]')?.className).toContain('right-2.5');
-    expect(menu.querySelector('[data-testid="unread-dot"]')?.className).toContain('left-2.5');
+  it('has the one dot of the cockpit on the title too, while an agent works', () => {
+    mount({ onTitle: vi.fn(), titleBusy: true });
+    expect(screen.getByTestId('title-busy-dot')).toHaveClass('size-[8px]', 'bg-accent-text');
   });
 });

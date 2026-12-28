@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { Dot } from '@/components/Dot';
 
 /**
  * Marks what holds an answer or a result the person has not looked at. Its button has a name of its
@@ -15,11 +16,7 @@ export function UnreadDot({
   const { t } = useTranslation();
   return (
     <>
-      <span
-        aria-hidden="true"
-        data-testid="unread-dot"
-        className={`size-[8px] shrink-0 rounded-full bg-accent-text ${className}`}
-      />
+      <Dot testId="unread-dot" className={className} />
       <span id={id} className="sr-only">
         {t('conversations.unread')}
       </span>

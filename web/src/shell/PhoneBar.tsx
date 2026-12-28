@@ -1,8 +1,7 @@
 import { ChevronDown, ChevronLeft, Menu } from 'lucide-react';
-import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AgentPresence } from '../chat/presence/AgentPresence';
-import { UnreadDot } from '../conversations/UnreadDot';
+import { Dot } from '@/components/Dot';
 import { Button } from '@/components/ui/button';
 
 interface PhoneBarProps {
@@ -37,7 +36,13 @@ export function PhoneBar({
   panelOpen = false,
 }: PhoneBarProps) {
   const { t } = useTranslation();
-  const unreadId = useId();
+  // One dot whatever waits behind the menu; the name says what.
+  const menuName = [
+    t(updateWaiting ? 'phone.menuUpdate' : 'phone.menu'),
+    unread ? t('conversations.unread') : '',
+  ]
+    .filter(Boolean)
+    .join(', ');
   const auraName = [
     t('activity.toggleAria'),
     pendingCount > 0 ? t('phone.waiting', { count: pendingCount }) : '',
@@ -52,24 +57,13 @@ export function PhoneBar({
           type="button"
           variant="ghost"
           size="icon"
-          aria-label={t(updateWaiting ? 'phone.menuUpdate' : 'phone.menu')}
-          aria-describedby={unread ? unreadId : undefined}
+          aria-label={menuName}
           onClick={onMenu}
           className={EDGE_BUTTON}
         >
           <Menu aria-hidden="true" className="size-6" />
-          {updateWaiting ? (
-            <span
-              aria-hidden="true"
-              data-testid="update-dot"
-              className="absolute top-2.5 right-2.5 size-2 rounded-full bg-info"
-            />
-          ) : null}
-          {unread ? (
-            <UnreadDot
-              id={unreadId}
-              className={`absolute top-2.5 ${updateWaiting ? 'left-2.5' : 'right-2.5'}`}
-            />
+          {updateWaiting || unread ? (
+            <Dot testId="menu-dot" className="absolute top-2.5 right-2.5" />
           ) : null}
         </Button>
       ) : (
@@ -98,11 +92,7 @@ export function PhoneBar({
             <span className="relative shrink-0">
               <ChevronDown aria-hidden="true" className="size-4 text-text-muted" />
               {titleBusy ? (
-                <span
-                  aria-hidden="true"
-                  data-testid="title-busy-dot"
-                  className="absolute -top-0.5 -right-1 size-2 rounded-full bg-accent-text"
-                />
+                <Dot testId="title-busy-dot" className="absolute -top-0.5 -right-1" />
               ) : null}
             </span>
             <span className="sr-only">
