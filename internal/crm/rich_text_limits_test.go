@@ -33,7 +33,7 @@ func TestLongRichText(t *testing.T) {
 		"one line of a table":       strings.Repeat("|", 20_000) + "\n" + strings.Repeat("|-", 20_000),
 		"names of links":            strings.Repeat("[a]: b\n", 4000),
 		"blanks":                    strings.Repeat(" ", size),
-		"a megabyte of HTML":        strings.Repeat("<p>Parlato con <b>Mario</b> del quadro nuovo.</p>\n", megabyte/50),
+		"a megabyte of HTML":        strings.Repeat("<p>Parlato con <b>Mario</b> del quadro nuovo.</p>\n", megabyte/60),
 		"HTML":                      strings.Repeat("<p>a <b>b</b></p>", size/17),
 		"a table of HTML":           "<table>" + strings.Repeat("<tr><td>a<td>b", 10_000),
 		"entries without an end":    "<dl>" + strings.Repeat("<dt>a<dd>b", 10_000),
@@ -93,30 +93,36 @@ func TestLongRichText(t *testing.T) {
 	}
 }
 
+// W42: one limit, for what is sent and for what is stored, so that whatever is stored can be opened,
+// changed and saved.
 func TestTooLongRichText(t *testing.T) {
 	const megabyte = 1 << 20
+	inParagraph := megabyte - len("<p></p>")
+	for letter, last := range map[string]int{"a": inParagraph, "'": inParagraph / len("&#039;")} {
+		stored, err := storedRichText(strings.Repeat(letter, last), false)
+		if len(stored) > megabyte || len(stored) < megabyte-len("&#039;") || err != nil {
+			t.Errorf("%d of %q: %d bytes, %v", last, letter, len(stored), err)
+		}
+		if again, err := storedRichText(stored, false); again != stored || err != nil {
+			t.Errorf("%d of %q: it changes when it is saved again, %v", last, letter, err)
+		}
+		// An editor sends an apostrophe as itself, and here one letter is another.
+		changed := "<p>b" + strings.ReplaceAll(stored, "&#039;", "'")[len("<p>a"):]
+		if again, err := storedRichText(changed, false); len(again) < len(stored)-len("&#039;") || err != nil {
+			t.Errorf("%d of %q: it cannot be changed and saved, %v", last, letter, err)
+		}
+		if stored, err := storedRichText(strings.Repeat(letter, last+1), false); stored != "" || !errors.Is(err, errTooLong) {
+			t.Errorf("%d of %q: %d bytes are stored, %v", last+1, letter, len(stored), err)
+		}
+	}
 	for name, given := range map[string]string{
-		"Markdown":          strings.Repeat("a", megabyte+1),
-		"HTML":              "<div>" + strings.Repeat("a", megabyte),
-		"more than we give": "<p>" + strings.Repeat("a", 2*megabyte) + "</p>",
+		"Markdown":                   strings.Repeat(" ", megabyte+1),
+		"HTML":                       "<p>" + strings.Repeat("a", megabyte-6) + "</p>",
+		"HTML that would be shorter": "<p>a</p>" + strings.Repeat("<!-- -->", megabyte/8),
 	} {
 		if stored, err := storedRichText(given, false); stored != "" || !errors.Is(err, errTooLong) {
 			t.Errorf("%s: %.60q is kept, %v", name, stored, err)
 		}
-	}
-	// What we stored goes back in, though longer than what may be sent, up to the last character.
-	const last = (2*megabyte - len("<p></p>")) / len("&#039;")
-	for _, count := range []int{200_000, last} {
-		stored, err := storedRichText(strings.Repeat("'", count), false)
-		if len(stored) <= megabyte || err != nil {
-			t.Fatalf("%d bytes, %v", len(stored), err)
-		}
-		if again, err := storedRichText(stored, false); again != stored || err != nil {
-			t.Errorf("a long note cannot be saved again: %v", err)
-		}
-	}
-	if stored, err := storedRichText(strings.Repeat("'", last+1), false); stored != "" || !errors.Is(err, errTooLong) {
-		t.Errorf("%d bytes are stored, %v", len(stored), err)
 	}
 }
 
@@ -144,7 +150,7 @@ func checkSize(t *testing.T, given string) {
 	}
 	for _, checklists := range []bool{false, true} {
 		stored, err := storedRichText(given, checklists)
-		if err == nil && len(stored) > max(alwaysStored, mostGrowth*len(given)) || len(stored) > mostStored {
+		if err == nil && len(stored) > max(alwaysStored, mostGrowth*len(given)) || len(stored) > mostText {
 			t.Errorf("%.300q: %d bytes in, %d stored", given, len(given), len(stored))
 		}
 	}

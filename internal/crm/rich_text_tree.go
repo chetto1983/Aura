@@ -55,7 +55,7 @@ func arranged(sanitised string) (string, error) {
 		return "", err
 	}
 	written := asRelaticle.Replace(stored.written.String())
-	if len(written) > mostStored {
+	if len(written) > mostText {
 		return "", errTooLong
 	}
 	return written, nil

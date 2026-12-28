@@ -38,7 +38,7 @@ func storedRichText(sent string, checklists bool) (string, error) {
 	switch {
 	case !storable(sent):
 		return "", errUnstorable
-	case size > mostStored || !isHTML && size > mostSent:
+	case size > mostText:
 		return "", errTooLong
 	case !isHTML && isKnotted(sent):
 		return "", errTangled
@@ -50,12 +50,10 @@ func storedRichText(sent string, checklists bool) (string, error) {
 	stored, err := kept.read(sent, isHTML)
 	isEmpty := strings.Trim(sent, blanks) == ""
 	switch {
-	case errors.Is(err, errTooLong) && mostGrowth*size < mostStored:
+	case errors.Is(err, errTooLong) && mostGrowth*size < mostText:
 		return "", errTangled // what is long is not what the person wrote
 	case err != nil:
 		return "", err
-	case size > mostSent && stored != sent:
-		return "", errTooLong
 	case len(stored) > max(alwaysStored, mostGrowth*size):
 		return "", errTangled
 	case !isEmpty && !shows(stored) && (stored == "" || shows(sent)):

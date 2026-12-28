@@ -11,9 +11,9 @@ import (
 
 // A small text can ask for a great deal of work or of memory: these are read before it is done.
 const (
-	// mostSent is for a text as a person writes it. One already stored is taken back as long as it is.
-	mostSent   = 1 << 20
-	mostStored = 2 << 20
+	// mostText is for what is sent and for what is stored, so that whatever is stored can be opened,
+	// changed and saved (W42).
+	mostText = 1 << 20
 	// A text is stored in ten times its size at most, unless it is small: "-" is a list of one
 	// entry, and the entry of a checklist takes a hundred characters whatever is in it.
 	mostGrowth   = 10
@@ -117,11 +117,11 @@ func nodesIn(sanitised string) int {
 	return nodes
 }
 
-// limitedText is a text that refuses to grow past mostStored.
+// limitedText is a text that refuses to grow past mostText.
 type limitedText struct{ written strings.Builder }
 
 func (t *limitedText) Write(more []byte) (int, error) {
-	if t.written.Len()+len(more) > mostStored {
+	if t.written.Len()+len(more) > mostText {
 		return 0, errTooLong
 	}
 	return t.written.Write(more)
