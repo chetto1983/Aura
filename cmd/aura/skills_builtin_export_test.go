@@ -13,7 +13,7 @@ func TestNativeArtifactScriptsReachTheSandboxExport(t *testing.T) {
 	t.Parallel()
 	base := t.TempDir()
 	cfg := &config.Config{SkillsDir: filepath.Join(base, "active"), SkillExportDir: filepath.Join(base, "export")}
-	tool := newSkillTool(cfg, nil)
+	tool := newSkillTool(cfg, nil, nil)
 	if tool.Loader == nil {
 		t.Fatal("native skill loader not initialized")
 	}

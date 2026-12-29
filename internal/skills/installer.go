@@ -5,32 +5,31 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
 	"sort"
 	"strings"
 	"unicode/utf8"
-
-	"github.com/chetto1983/aura/internal/mcp"
 )
 
 // installer.go is the cockpit-side skills install transport (SKW-01/02, the
-// gap-filler #3 net-new piece). It runs the `npx skills` CLI inside Aura's container
-// to fetch a skill from a source field (owner/repo, URL, or local path) or to search
-// the skills.sh catalog, stages the fetched tree to a temp dir, ANSI-strips the
-// output, parses the staged SKILL.md, runs the EXISTING five-item write-boundary
-// checklist (ValidateForWrite), drops `always`, computes the canonical content hash, and hands off to
-// the write sink (Writer.WriteInstall) — which lands the staged tree in active/<name>/,
-// materializes it into the /skills mount, and records the install audit row. Since
-// amendment #97 an install is live when it returns; there is no approval step.
+// gap-filler #3 net-new piece). The `npx skills` CLI runs inside the installing
+// identity's sandbox box (issue #419) to fetch a skill from a source field
+// (owner/repo, URL, or a path in that box) or to search the skills.sh catalog; the
+// fetched tree is staged back to a daemon temp dir, its SKILL.md parsed, the
+// EXISTING five-item write-boundary checklist (ValidateForWrite) run, `always`
+// dropped, the canonical content hash computed, and the tree handed to the write
+// sink (Writer.WriteInstall) — which lands it in active/<name>/, materializes it
+// into the /skills mount, and records the install audit row. Since amendment #97
+// an install is live when it returns; there is no approval step.
 //
-// Install runs WITH install scripts PERMITTED — NO script-disabling flag is ever passed
-// (D-06/D-07, the post-D-09 amendment): Aura runs inside a container, so the container
-// IS the isolation boundary. The real controls are the approval gate (the install is
-// always RISKY supply-chain input queued for the operator), the Writer validation
-// (sanitized env, SKILL.md parse, body cap, injection-literal blocklist, sanitized
-// name/path), and the container blast boundary. An install is NEVER rendered "safe".
+// Install runs WITH install scripts PERMITTED — NO script-disabling flag is ever
+// passed (D-06/D-07, the post-D-09 amendment) — but the blast boundary is the
+// per-identity box, never the daemon container: third-party install scripts get
+// the box's filesystem, network and caches, not the daemon's volumes, compose
+// network or docker socket. There is no host fallback: without a wired box fetch
+// the install is refused. The other controls are the Writer validation (sanitized
+// env, SKILL.md parse, body cap, injection-literal blocklist, sanitized name/path).
+// An install is NEVER rendered "safe".
 //
 // External skills.sh discovery (Search) is ON by default (Claude-Code parity,
 // operator directive 2026-06-21): a normal user opens the cockpit and searches the
@@ -42,9 +41,21 @@ import (
 const externalDiscoveryEnv = "AURA_SKILLS_EXTERNAL_DISCOVERY"
 
 // CommandRunner runs one command and returns its combined stdout+stderr (ANSI not yet
-// stripped) inside dir. It is the injectable seam so tests substitute a fake `npx`
-// WITHOUT a real network call; the production runner is execCommandRunner.
+// stripped) inside dir. It is a TEST seam only: tests substitute a fake `npx` WITHOUT
+// a real network call. Production wiring never sets it — it sets Fetch/Find, which
+// run inside the identity's sandbox box (issue #419), and an Installer with neither
+// refuses to fetch rather than running third-party code in the daemon.
 type CommandRunner func(ctx context.Context, dir, name string, args ...string) (string, error)
+
+// FetchFunc fetches source for identity and materializes the fetched tree under
+// workDir/.claude/skills/<name>/ on the daemon filesystem, ready for
+// locateStagedSkill. The fetch itself — `npx skills add`, install scripts and all —
+// runs inside identity's sandbox box; only the staged tree crosses back.
+type FetchFunc func(ctx context.Context, identity, source, workDir string) error
+
+// FindFunc runs the catalog CLI fallback (`npx skills find <query>`) for identity
+// inside its sandbox box and returns the combined output for parseCatalogHits.
+type FindFunc func(ctx context.Context, identity, query string) (string, error)
 
 // Installer wraps the live Writer (the pending+audit sink) + an injectable command
 // runner (so tests fake `npx`) + the validation config (blocklist + body cap, sourced
@@ -52,6 +63,9 @@ type CommandRunner func(ctx context.Context, dir, name string, args ...string) (
 // pure). It owns the staging + transport; the gate/scoring/hash/audit are all reused.
 type Installer struct {
 	writer       *Writer
+	identity     string
+	fetch        FetchFunc
+	find         FindFunc
 	run          CommandRunner
 	catalog      *catalogSearchService
 	blocklist    []string
@@ -59,14 +73,18 @@ type Installer struct {
 	workDir      string
 }
 
-// InstallerConfig configures a NewInstaller. Run defaults to execCommandRunner (the
-// real `npx skills` subprocess) when nil; tests pass a fake. Blocklist/BodyCapBytes
-// come from config (the same values the Writer uses) so the install checklist matches
-// the model/CLI write boundary exactly. WorkDir is the base for the transient clone +
-// --copy work tree; it MUST be a spacious, exec-capable filesystem (a volume), never the
-// hardened 64M noexec /tmp tmpfs. Empty WorkDir falls back to the system temp (tests).
+// InstallerConfig configures a NewInstaller. Fetch/Find are the production box
+// transport (issue #419); Run is the test-only fake. With none of them wired the
+// install and the catalog CLI fallback fail closed — there is no daemon-side `npx`.
+// Blocklist/BodyCapBytes come from config (the same values the Writer uses) so the
+// install checklist matches the model/CLI write boundary exactly. WorkDir is the
+// base for the staged tree copied out of the box; it MUST be a spacious filesystem
+// (a volume), never the hardened 64M noexec /tmp tmpfs. Empty WorkDir falls back to
+// the system temp (tests).
 type InstallerConfig struct {
 	Writer *Writer
+	Fetch  FetchFunc
+	Find   FindFunc
 	Run    CommandRunner
 	// CatalogSearch overrides only the primary JSON transport. Nil uses skills.sh.
 	CatalogSearch CatalogSearchFunc
@@ -80,43 +98,63 @@ type InstallerConfig struct {
 // identity — or a deployment with per-identity skills switched off — returns the receiver,
 // so an unscoped install still lands in the deployment library.
 func (i *Installer) For(identity string) (*Installer, error) {
+	identity = strings.TrimSpace(identity)
 	writer, err := i.writer.For(identity)
 	if err != nil {
 		return nil, err
 	}
-	if writer == i.writer {
+	if writer == i.writer && identity == i.identity {
 		return i, nil
 	}
 	scoped := *i
 	scoped.writer = writer
+	// The fetch runs in THIS identity's box even when the write lands in the
+	// deployment library, so the identity is recorded whether or not the writer
+	// scoped.
+	scoped.identity = identity
 	return &scoped, nil
 }
 
-// NewInstaller builds an Installer from cfg, defaulting Run to the real npx runner.
+// NewInstaller builds an Installer from cfg. No transport defaults to a daemon
+// subprocess: without Fetch/Find (production) or Run (tests) the fetch paths refuse.
 func NewInstaller(cfg InstallerConfig) *Installer {
-	run := cfg.Run
-	if run == nil {
-		run = execCommandRunner
+	inst := &Installer{
+		writer:       cfg.Writer,
+		fetch:        cfg.Fetch,
+		find:         cfg.Find,
+		run:          cfg.Run,
+		blocklist:    cfg.Blocklist,
+		bodyCapBytes: cfg.BodyCapBytes,
+		workDir:      cfg.WorkDir,
 	}
 	primary := cfg.CatalogSearch
 	if primary == nil {
 		primary = newSkillsCatalogAPIClient(http.DefaultClient, skillsCatalogAPIURL).Search
 	}
-	fallback := func(ctx context.Context, query string) ([]CatalogHit, error) {
-		out, err := run(ctx, "", "npx", "skills", "find", query)
-		if err != nil {
-			return nil, fmt.Errorf("npx skills find: %w", err)
-		}
-		return parseCatalogHits(out), nil
+	// The fallback reads inst.identity at call time: Search runs on the shared
+	// installer, whose identity is empty, and the box transport resolves the
+	// caller from ctx then.
+	inst.catalog = newCatalogSearchService(primary, inst.catalogFallback, defaultCatalogSearchOptions())
+	return inst
+}
+
+// catalogFallback is the `npx skills find` arm of catalog search: in the identity's
+// box in production, through the fake runner in tests, refused otherwise.
+func (i *Installer) catalogFallback(ctx context.Context, query string) ([]CatalogHit, error) {
+	var out string
+	var err error
+	switch {
+	case i.find != nil:
+		out, err = i.find(ctx, i.identity, query)
+	case i.run != nil:
+		out, err = i.run(ctx, "", "npx", "skills", "find", query)
+	default:
+		return nil, fmt.Errorf("npx skills find: no sandbox transport is wired")
 	}
-	return &Installer{
-		writer:       cfg.Writer,
-		run:          run,
-		catalog:      newCatalogSearchService(primary, fallback, defaultCatalogSearchOptions()),
-		blocklist:    cfg.Blocklist,
-		bodyCapBytes: cfg.BodyCapBytes,
-		workDir:      cfg.WorkDir,
+	if err != nil {
+		return nil, fmt.Errorf("npx skills find: %w", err)
 	}
+	return parseCatalogHits(out), nil
 }
 
 // CheckItem is one validation-checklist item the UI renders before the operator
@@ -162,11 +200,12 @@ const previewCapBytes = 2048
 // model inside its context window — the names past the cap are counted, not listed.
 const ambiguityListCap = 10
 
-// Install fetches a skill from source via `npx skills add <source> -y` (scripts
-// PERMITTED, container-isolated — no script-disabling flag), locates the one fetched tree,
-// and installs it through InstallDir, which validates it, drops `always`, and lands it
-// active + materialized + audited. An empty/blank source is rejected with a safe error
-// before any subprocess runs.
+// Install fetches a skill from source via `npx skills add <source> -y` inside the
+// installing identity's sandbox box (scripts PERMITTED, box-isolated — no
+// script-disabling flag, issue #419), locates the one fetched tree staged back
+// from the box, and installs it through InstallDir, which validates it, drops
+// `always`, and lands it active + materialized + audited. An empty/blank source is
+// rejected with a safe error before any fetch runs.
 func (i *Installer) Install(ctx context.Context, source string, actor AuditActor) (InstallInfo, error) {
 	source = strings.TrimSpace(source)
 	if source == "" {
@@ -176,10 +215,10 @@ func (i *Installer) Install(ctx context.Context, source string, actor AuditActor
 		return InstallInfo{}, fmt.Errorf("install %q: writer not configured", source)
 	}
 
-	// The work dir holds the npx clone + the --copy materialization, which can be large (a
-	// whole skills repo cloned + copied into every detected agent layout). It MUST NOT land on
-	// the 64M noexec /tmp tmpfs (compose hardening) — i.workDir points it at a spacious volume
-	// (the run dir) in prod; an empty workDir falls back to the system temp (tests).
+	// The work dir holds the staged tree copied out of the box, which can be large. It
+	// MUST NOT land on the 64M noexec /tmp tmpfs (compose hardening) — i.workDir points
+	// it at a spacious volume (the run dir) in prod; an empty workDir falls back to the
+	// system temp (tests).
 	if i.workDir != "" {
 		if err := os.MkdirAll(i.workDir, 0o750); err != nil {
 			return InstallInfo{}, fmt.Errorf("install %q: ensure work base: %w", source, err)
@@ -191,13 +230,24 @@ func (i *Installer) Install(ctx context.Context, source string, actor AuditActor
 	}
 	defer func() { _ = os.RemoveAll(work) }()
 
-	// `--copy` materializes the fetched skill into <work>/.claude/skills/<name>/ (the newer
-	// skills CLI otherwise only symlinks into auto-detected agent layouts and leaves no local
-	// copy for locateStagedSkill to stage). Scripts PERMITTED (D-06/D-07): no script-disabling
-	// flag — the container is the blast boundary; the control is the Writer validation +
-	// injection blocklist, not script-disabling.
-	if _, err := i.run(ctx, work, "npx", "skills", "add", source, "--copy", "-y"); err != nil {
-		return InstallInfo{}, fmt.Errorf("install %q: npx skills add: %w", source, err)
+	// `--copy` materializes the fetched skill into .claude/skills/<name>/ (the newer
+	// skills CLI otherwise only symlinks into auto-detected agent layouts and leaves no
+	// local copy to stage). Scripts PERMITTED (D-06/D-07): no script-disabling flag —
+	// the identity's box is the blast boundary (issue #419); the daemon-side controls
+	// are the Writer validation + injection blocklist, not script-disabling. With no
+	// box transport wired (and no test fake) the install refuses: third-party install
+	// scripts never run in the daemon.
+	switch {
+	case i.fetch != nil:
+		if err := i.fetch(ctx, i.identity, source, work); err != nil {
+			return InstallInfo{}, fmt.Errorf("install %q: npx skills add: %w", source, err)
+		}
+	case i.run != nil:
+		if _, err := i.run(ctx, work, "npx", "skills", "add", source, "--copy", "-y"); err != nil {
+			return InstallInfo{}, fmt.Errorf("install %q: npx skills add: %w", source, err)
+		}
+	default:
+		return InstallInfo{}, fmt.Errorf("install %q: no sandbox transport is wired", source)
 	}
 
 	stagedDir, err := locateStagedSkill(work)
@@ -315,28 +365,6 @@ func previewBody(body string) string {
 		return body
 	}
 	return body[:previewCapBytes] + "\n… (truncated)"
-}
-
-// execCommandRunner is the production CommandRunner: it runs the command inside dir with
-// stdin closed (no interactive hang) and GIT_TERMINAL_PROMPT=0, capturing combined
-// stdout+stderr (spike 011 posture). On Windows the npx shim is npx.cmd. dir="" runs in
-// the current working directory.
-func execCommandRunner(ctx context.Context, dir, name string, args ...string) (string, error) {
-	if name == "npx" && runtime.GOOS == "windows" {
-		name = "npx.cmd"
-	}
-	cmd := exec.CommandContext(ctx, name, args...) // #nosec G204 -- fixed argv (npx skills add/find); source is a validated install arg, scripts permitted per D-06/D-07 (container = boundary)
-	cmd.Dir = dir
-	cmd.Stdin = nil
-	cmd.Env = execCommandEnv()
-	out, err := cmd.CombinedOutput()
-	return string(out), err
-}
-
-// execCommandEnv is npx's environment. npx runs third-party install scripts, so it gets the
-// same credential-free environment an MCP install resolver does, never Aura's own.
-func execCommandEnv() []string {
-	return append(mcp.InstallerEnv(), "GIT_TERMINAL_PROMPT=0", "DO_NOT_TRACK=1")
 }
 
 // splitLines splits s on "\n" (the ANSI-stripped output is already LF-normalized for

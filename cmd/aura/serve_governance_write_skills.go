@@ -10,6 +10,7 @@ import (
 	"github.com/chetto1983/aura/internal/agui"
 	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/identity"
+	"github.com/chetto1983/aura/internal/sandbox/usersandbox"
 	"github.com/chetto1983/aura/internal/skills"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -24,10 +25,11 @@ import (
 // install ACTIVATES directly — no approval pause, no staging ceremony, no two-step. The Writer
 // itself lands the fetched tree active + materialized + audited, so the adapter has no promotion
 // step of its own to perform. The security keep is intrinsic and invisible: the loader-level
-// injection blocklist + the five write-boundary validations run on every body. An install runs
-// `npx skills add` in the daemon's process tree, so the install and catalog routes take
-// identity.create (prd.md §3, 2026-10-10): a member's request ran it there and could read the daemon's
-// environment through /proc. A member keeps authoring skills in their own root.
+// injection blocklist + the five write-boundary validations run on every body. The fetch runs
+// `npx skills add` inside the installing identity's sandbox box (issue #419), not the daemon;
+// the install and catalog routes still take identity.create (prd.md §3, 2026-10-10) because an
+// install activates third-party instructions — supply-chain input stays an admin's call. A
+// member keeps authoring skills in their own root.
 //
 // SKW-03 restore-collision guard: the restore handler maps the provider's ErrSkillActiveExists
 // sentinel to 409 — the provider stat'd active/{name} and returned the sentinel BEFORE
@@ -356,13 +358,18 @@ func toSkillsChecklist(in []skills.CheckItem) []agui.SkillsCheckItem {
 // pool (no DB) or a missing skills dir leaves it nil → the routes answer 503. Never aborts
 // boot (the SetGovernanceProviders precedent). It reuses the SAME newSkillWriter wiring the
 // CLI + model path use, so the cockpit operates on one set of dirs.
-func buildSkillsWriteProvider(cfg *config.Config, pool *pgxpool.Pool, loaders *identityLoaders) agui.SkillsWriteProvider {
+func buildSkillsWriteProvider(cfg *config.Config, pool *pgxpool.Pool, loaders *identityLoaders, router *usersandbox.SandboxRouter) agui.SkillsWriteProvider {
 	if cfg == nil || pool == nil || cfg.SkillsDir == "" {
 		return nil
 	}
 	writer := newSkillWriter(cfg, pool)
+	// The fetch runs in the installing identity's sandbox box (issue #419),
+	// never in the daemon: install scripts get the box, not Aura's volumes.
+	transport := skillBoxTransport{router: router}
 	installer := skills.NewInstaller(skills.InstallerConfig{
 		Writer:       writer,
+		Fetch:        transport.fetchFor(),
+		Find:         transport.findFor(),
 		Blocklist:    cfg.SkillInjectionBlocklist,
 		BodyCapBytes: cfg.SkillBodyCapBytes,
 		// The clone + --copy work tree must land on a spacious, exec-capable volume, never the

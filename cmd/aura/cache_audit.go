@@ -191,7 +191,7 @@ func replayAudit(ctx context.Context, turns []fixtureTurn, errOut io.Writer) ([]
 	// the group would panic on the one name the audit was not replacing. Its spec is
 	// constant and network-free, so the re-registered tool is the production one.
 	reg := tools.Without(buildRegistry(), skillManifestName, skillManageName, "plugin_pack", "web_search")
-	registerSkillTools(reg, auditCfg, nil)                      // deferred like production
+	registerSkillTools(reg, auditCfg, nil, nil)                      // deferred like production
 	reg.Register(&tools.WebSearch{Engine: auditSearchEngine{}}) // deterministic, network-free
 
 	client := agenttest.NewFakeClient(scriptTurns(turns)...)

@@ -19,8 +19,9 @@ import (
 // SKW-01/02 install posture (Claude-Code parity, operator directive 2026-06-21): the install
 // fetches + validates + ACTIVATES directly — no approval pause, no "stage for approval"
 // two-step. The five write-boundary validations + the loader-level injection blocklist still
-// run on every body before activation (the intrinsic security keep), and the container is the
-// blast boundary (post-D-09: no --ignore-scripts). The installed skill lands in the active
+// run on every body before activation (the intrinsic security keep), and the installing
+// identity's sandbox box is the blast boundary (post-D-09: no --ignore-scripts; issue
+// #419 moved the fetch out of the daemon). The installed skill lands in the active
 // loader immediately.
 //
 // SKW-03 restore-collision guard: the restore handler maps the provider's
