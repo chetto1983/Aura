@@ -141,6 +141,9 @@ func (t skillBoxTransport) find(ctx context.Context, identity, query string) (st
 		return "", err
 	}
 	findLog := "/tmp/.aura-skill-find-" + suffix + ".log"
+	// A timeout kills the compound command before its own rm runs; this
+	// deferred, detached cleanup is what removes the log then.
+	defer t.removeBoxWork(ctx, handle, findLog)
 	command := "npx skills find " + tools.ShellQuoteArg(query) +
 		" >" + tools.ShellQuoteArg(findLog) + " 2>&1; code=$?; " +
 		"tail -c " + strconv.Itoa(skillFindOutputTail) + " " + tools.ShellQuoteArg(findLog) +

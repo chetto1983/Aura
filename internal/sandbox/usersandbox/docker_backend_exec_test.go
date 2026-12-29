@@ -199,6 +199,8 @@ func TestExec_ScrubsSecretEnv(t *testing.T) {
 		"PATH=/usr/local/bin:/usr/bin",
 		"HOME=/root",
 		"PUBLIC_URL=https://example.com",
+		"SSL_CERT_FILE=/etc/ssl/corp-ca.pem",
+		"NODE_EXTRA_CA_CERTS=/etc/ssl/corp-ca.pem",
 		"OPENROUTER_API_KEY=sk-secret",
 		"AWS_SECRET_ACCESS_KEY=abc123",
 		"GITHUB_TOKEN=ghp_xxx",
@@ -213,6 +215,8 @@ func TestExec_ScrubsSecretEnv(t *testing.T) {
 		"PATH=/usr/local/bin:/usr/bin",
 		"HOME=/root",
 		"PUBLIC_URL=https://example.com",
+		"SSL_CERT_FILE=/etc/ssl/corp-ca.pem",
+		"NODE_EXTRA_CA_CERTS=/etc/ssl/corp-ca.pem",
 	}
 	for _, kv := range wantKept {
 		if !slices.Contains(got, kv) {

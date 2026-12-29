@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"testing"
 )
@@ -89,6 +90,11 @@ func pastValidation(t *testing.T, install func() error) (err error) {
 	t.Helper()
 	defer func() {
 		if r := recover(); r != nil {
+			// Only the nil-pool audit transaction is the expected boundary;
+			// any other panic is a failure, never a validation pass.
+			if !strings.Contains(string(debug.Stack()), "db.WithTx") {
+				panic(r)
+			}
 			err = nil
 		}
 	}()

@@ -302,10 +302,24 @@ func scrubEnv(env []string) []string {
 	out := make([]string, 0, len(env))
 	for _, kv := range env {
 		k, v, ok := strings.Cut(kv, "=")
-		if !ok || secret.IsSecretEnvVar(k, v) {
+		if !ok || (!caBundleEnvKey(k) && secret.IsSecretEnvVar(k, v)) {
 			continue
 		}
 		out = append(out, kv)
 	}
 	return out
+}
+
+// caBundleEnvKey names the variables that point a tool at a public CA bundle.
+// They hold a PATH to a trust store, never a private key, and the secret
+// predicate's "cert" substring would otherwise drop them — the same exemption
+// internal/mcp's InstallerEnv applies, so a corporate-CA deployment keeps its
+// trust settings inside the box too (issue #419 review).
+func caBundleEnvKey(key string) bool {
+	switch strings.ToUpper(key) {
+	case "SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE":
+		return true
+	default:
+		return false
+	}
 }
