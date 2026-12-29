@@ -181,3 +181,29 @@ func TestExtractSkillTreePreservesWhitespaceNames(t *testing.T) {
 		t.Fatalf("whitespace name not preserved: %v", err)
 	}
 }
+
+func TestSkillBoxFindBoundsOutputAndCleansLog(t *testing.T) {
+	t.Parallel()
+	be := &fakeSkillBox{}
+	transport := skillBoxTransport{router: usersandbox.NewSandboxRouter(be, config.SandboxConfig{Image: "box:test"})}
+	out, err := transport.find(t.Context(), "identity-1", "docx")
+	if err != nil {
+		t.Fatalf("find: %v", err)
+	}
+	if out != "ok" {
+		t.Fatalf("find output = %q, want ok", out)
+	}
+	if be.resolvedIdentity != "identity-1" {
+		t.Fatalf("resolved box identity = %q, want identity-1", be.resolvedIdentity)
+	}
+	joined := strings.Join(be.commands, "\n")
+	if !strings.Contains(joined, "npx skills find 'docx'") {
+		t.Fatalf("find command missing from box execs:\n%s", joined)
+	}
+	if !strings.Contains(joined, "tail -c 262144 '/tmp/.aura-skill-find-") {
+		t.Fatalf("find output not bounded by tail -c 262144:\n%s", joined)
+	}
+	if !strings.Contains(joined, "rm -rf -- '/tmp/.aura-skill-find-") {
+		t.Fatalf("find log not cleaned up by deferred removal:\n%s", joined)
+	}
+}
