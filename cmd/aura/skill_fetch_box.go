@@ -10,6 +10,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -249,10 +250,8 @@ func extractSkillTree(r io.Reader, dest string) error {
 func stagedRelPath(name string) (string, error) {
 	// A ".." component is refused outright, not cleaned into the fence: a tree
 	// that tries to leave the skills root is not a skill tree.
-	for _, part := range strings.Split(name, "/") {
-		if part == ".." {
-			return "", fmt.Errorf("refusing staged entry %q outside the skills root", name)
-		}
+	if slices.Contains(strings.Split(name, "/"), "..") {
+		return "", fmt.Errorf("refusing staged entry %q outside the skills root", name)
 	}
 	// Whitespace is part of a file name: never trim it, or a staged resource
 	// is silently renamed and references to it break.
