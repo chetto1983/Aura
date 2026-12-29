@@ -62,6 +62,8 @@ function themePairs(themeName) {
     textOn('text-muted on surface-2', t('text-muted'), t('surface-2')),
     textOn('text-faint on bg', t('text-faint'), t('bg')),
     textOn('text-faint on surface', t('text-faint'), t('surface')),
+    textOn('text-faint on surface-2', t('text-faint'), t('surface-2')),
+    textOn('text-faint on surface-3', t('text-faint'), t('surface-3')),
     textOn('on-accent on accent', t('on-accent'), t('accent')),
     textOn('on-accent on accent-pressed', t('on-accent'), t('accent-pressed')),
     textOn('accent-text on bg', t('accent-text'), t('bg')),

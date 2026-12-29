@@ -58,7 +58,26 @@ export async function expectWholeWords(within: Locator) {
   expect(broken).toEqual([]);
 }
 
+/** Axe reads computed colours, so a surface caught mid fade-in (dialog, panel) blends
+ * every foreground toward its background and reports color-contrast failures that do
+ * not exist at rest — on a slow CI runner the 220 ms fade outlives the click that
+ * opened it. Settle finite animations first; infinite ones (pulse) never finish and
+ * are left alone. */
+export async function settleAnimations(page: Page) {
+  await page.evaluate(async () => {
+    const finite = document
+      .getAnimations()
+      .filter((animation) => animation.effect?.getTiming().iterations !== Infinity);
+    // A paused animation's `finished` never resolves: cap the wait, axe still runs.
+    await Promise.race([
+      Promise.allSettled(finite.map((animation) => animation.finished)),
+      new Promise((resolve) => setTimeout(resolve, 2_000)),
+    ]);
+  });
+}
+
 export async function expectAxeClean(page: Page, where: string) {
+  await settleAnimations(page);
   await page.addScriptTag({ path: AXE_PATH });
   const violations = await page.evaluate(async () => {
     const { axe } = window as unknown as {
