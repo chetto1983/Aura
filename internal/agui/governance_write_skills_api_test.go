@@ -61,7 +61,7 @@ func (f *fakeSkillsWrite) Install(_ context.Context, _ /*actor*/, source string)
 	}, nil
 }
 
-func (f *fakeSkillsWrite) Search(_ context.Context, q string) (SkillsCatalogResult, error) {
+func (f *fakeSkillsWrite) Search(_ context.Context, _ /*actor*/, q string) (SkillsCatalogResult, error) {
 	f.calls = append(f.calls, "search:"+q)
 	if f.failWith != nil {
 		return SkillsCatalogResult{}, f.failWith

@@ -10,6 +10,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -43,6 +44,12 @@ const (
 	skillFetchCleanupTimeout = 30 * time.Second
 	// skillFetchErrorTail bounds how much box output an error carries back.
 	skillFetchErrorTail = 2048
+	// skillFetchOutputTail / skillFindOutputTail bound, inside the box, how much
+	// CLI output crosses back to daemon memory: the full stream lands in a box
+	// log file and only its tail is printed. An install script printing forever
+	// fills its own box disk, not the daemon.
+	skillFetchOutputTail = 65536
+	skillFindOutputTail  = 262144
 )
 
 // skillBoxTransport adapts the per-identity SandboxRouter onto the skills
@@ -99,8 +106,9 @@ func (t skillBoxTransport) fetch(ctx context.Context, identity, source, workDir 
 	// the box is the blast boundary.
 	command := "mkdir -p -- " + tools.ShellQuoteArg(boxWork) +
 		" && cd -- " + tools.ShellQuoteArg(boxWork) +
-		" && npx skills add " + tools.ShellQuoteArg(source) + " --copy -y"
-	res, err := t.router.Exec(ctx, handle, usersandbox.ExecRequest{Command: command, Env: skillFetchEnv()})
+		" && { npx skills add " + tools.ShellQuoteArg(source) + " --copy -y >.aura-fetch.log 2>&1; code=$?; " +
+		"tail -c " + strconv.Itoa(skillFetchOutputTail) + " .aura-fetch.log; exit $code; }"
+	res, err := t.router.Exec(ctx, handle, usersandbox.ExecRequest{Command: command, Env: skillFetchEnv()}) // nosemgrep -- sandbox box exec, not SQL; source is shell-quoted
 	if err != nil {
 		return fmt.Errorf("sandbox exec: %w", err)
 	}
@@ -127,8 +135,17 @@ func (t skillBoxTransport) find(ctx context.Context, identity, query string) (st
 	if err != nil {
 		return "", fmt.Errorf("sandbox unavailable: %w", err)
 	}
-	res, err := t.router.Exec(ctx, handle, usersandbox.ExecRequest{
-		Command: "npx skills find " + tools.ShellQuoteArg(query),
+	suffix, err := randomHexSuffix()
+	if err != nil {
+		return "", err
+	}
+	findLog := "/tmp/.aura-skill-find-" + suffix + ".log"
+	command := "npx skills find " + tools.ShellQuoteArg(query) +
+		" >" + tools.ShellQuoteArg(findLog) + " 2>&1; code=$?; " +
+		"tail -c " + strconv.Itoa(skillFindOutputTail) + " " + tools.ShellQuoteArg(findLog) +
+		"; rm -f -- " + tools.ShellQuoteArg(findLog) + "; exit $code"
+	res, err := t.router.Exec(ctx, handle, usersandbox.ExecRequest{ // nosemgrep -- sandbox box exec, not SQL; query is shell-quoted
+		Command: command,
 		Env:     skillFetchEnv(),
 	})
 	if err != nil {
@@ -147,7 +164,7 @@ func (t skillBoxTransport) find(ctx context.Context, identity, query string) (st
 func (t skillBoxTransport) removeBoxWork(ctx context.Context, handle usersandbox.BoxHandle, boxWork string) {
 	cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), skillFetchCleanupTimeout)
 	defer cancel()
-	_, _ = t.router.Exec(cctx, handle, usersandbox.ExecRequest{
+	_, _ = t.router.Exec(cctx, handle, usersandbox.ExecRequest{ // nosemgrep -- sandbox box exec, not SQL; path is generated here and shell-quoted
 		Command: "rm -rf -- " + tools.ShellQuoteArg(boxWork),
 	})
 }
@@ -202,6 +219,9 @@ func extractSkillTree(r io.Reader, dest string) error {
 			return err
 		}
 		if rel == "" {
+			if hdr.Typeflag != tar.TypeDir {
+				return fmt.Errorf("refusing staged root entry %q of type %d", hdr.Name, hdr.Typeflag)
+			}
 			continue // the skills root itself
 		}
 		target := filepath.Join(dest, filepath.FromSlash(rel))
@@ -234,7 +254,9 @@ func stagedRelPath(name string) (string, error) {
 			return "", fmt.Errorf("refusing staged entry %q outside the skills root", name)
 		}
 	}
-	clean := path.Clean("/" + strings.TrimSpace(name))
+	// Whitespace is part of a file name: never trim it, or a staged resource
+	// is silently renamed and references to it break.
+	clean := path.Clean("/" + name)
 	rel := strings.TrimPrefix(clean, "/")
 	if rel == "skills" {
 		return "", nil
@@ -260,11 +282,11 @@ func writeStagedFile(tr *tar.Reader, target string, hdr *tar.Header) error {
 	if hdr.Mode&0o111 != 0 {
 		mode = 0o700
 	}
-	f, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode) // #nosec G304 -- target is fenced under the staging dest by stagedRelPath
+	f, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode) // #nosec G304 -- target is fenced under the staging dest by stagedRelPath // nosemgrep -- same fence
 	if err != nil {
 		return err
 	}
-	_, cerr := io.Copy(f, io.LimitReader(tr, hdr.Size))
+	_, cerr := io.Copy(f, io.LimitReader(tr, hdr.Size)) // nosemgrep -- hdr.Size is capped by the staged-tree total cap before this copy
 	closeErr := f.Close()
 	if cerr != nil {
 		return cerr

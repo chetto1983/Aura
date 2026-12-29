@@ -131,6 +131,13 @@ func TestExtractSkillTreeRefusesHostileEntries(t *testing.T) {
 	t.Parallel()
 	cases := map[string][]byte{
 		"traversal": skillTreeTar(t, map[string]string{"skills/../../escape.txt": "x"}),
+		"root symlink": func() []byte {
+			var buf bytes.Buffer
+			tw := tar.NewWriter(&buf)
+			_ = tw.WriteHeader(&tar.Header{Name: "skills", Mode: 0o777, Typeflag: tar.TypeSymlink, Linkname: "/etc"})
+			_ = tw.Close()
+			return buf.Bytes()
+		}(),
 		"symlink": func() []byte {
 			var buf bytes.Buffer
 			tw := tar.NewWriter(&buf)
@@ -160,5 +167,17 @@ func TestSkillFetchEnvCarriesNoCredential(t *testing.T) {
 	}
 	if !slices.Contains(env, "GIT_TERMINAL_PROMPT=0") || !slices.Contains(env, "DO_NOT_TRACK=1") {
 		t.Fatalf("npx environment lost its pins: %v", env)
+	}
+}
+
+func TestExtractSkillTreePreservesWhitespaceNames(t *testing.T) {
+	t.Parallel()
+	dest := filepath.Join(t.TempDir(), "skills")
+	tarball := skillTreeTar(t, map[string]string{"skills/demo/data ": "x"})
+	if err := extractSkillTree(bytes.NewReader(tarball), dest); err != nil {
+		t.Fatalf("extractSkillTree: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dest, "demo", "data ")); err != nil {
+		t.Fatalf("whitespace name not preserved: %v", err)
 	}
 }

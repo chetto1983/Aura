@@ -476,10 +476,12 @@ func TestInstallerFetchRunsAsScopedIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatalf("For: %v", err)
 	}
-	_ = pastValidation(t, func() error {
+	if err := pastValidation(t, func() error {
 		_, err := scoped.Install(t.Context(), "owner/box-skill", AuditActor{ActorID: "operator", IdentityID: "identity-9"})
 		return err
-	})
+	}); err != nil {
+		t.Fatalf("install did not reach validation: %v", err)
+	}
 	if gotIdentity != "identity-9" || gotSource != "owner/box-skill" {
 		t.Fatalf("fetch identity/source = %q/%q, want identity-9/owner/box-skill", gotIdentity, gotSource)
 	}
@@ -506,5 +508,35 @@ func TestInstallerWithoutTransportRefuses(t *testing.T) {
 	if _, err := inst.Search(t.Context(), "docx"); err == nil ||
 		!strings.Contains(err.Error(), "no sandbox transport") {
 		t.Fatalf("Search fallback without transport = %v, want a sandbox-transport refusal", err)
+	}
+}
+
+// TestInstallerSearchFallbackRunsAsCallerIdentity proves the catalog CLI fallback
+// receives the scoped caller identity, not the shared installer's empty field.
+func TestInstallerSearchFallbackRunsAsCallerIdentity(t *testing.T) {
+	t.Setenv(externalDiscoveryEnv, "")
+	w, _ := newTestWriter(t)
+	var gotIdentity string
+	inst := NewInstaller(InstallerConfig{
+		Writer: w,
+		Find: func(_ context.Context, identity, _ string) (string, error) {
+			gotIdentity = identity
+			return "owner/docx 12K installs", nil
+		},
+		CatalogSearch: func(context.Context, string) ([]CatalogHit, error) {
+			return nil, errors.New("catalog API down")
+		},
+		Blocklist:    []string{"<|im_start|>"},
+		BodyCapBytes: 32,
+	})
+	scoped, err := inst.For("identity-7")
+	if err != nil {
+		t.Fatalf("For: %v", err)
+	}
+	if _, err := scoped.Search(t.Context(), "docx"); err != nil {
+		t.Fatalf("Search: %v", err)
+	}
+	if gotIdentity != "identity-7" {
+		t.Fatalf("fallback identity = %q, want identity-7", gotIdentity)
 	}
 }

@@ -9,6 +9,8 @@ import (
 	"sort"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/chetto1983/aura/internal/identityctx"
 )
 
 // installer.go is the cockpit-side skills install transport (SKW-01/02, the
@@ -131,9 +133,8 @@ func NewInstaller(cfg InstallerConfig) *Installer {
 	if primary == nil {
 		primary = newSkillsCatalogAPIClient(http.DefaultClient, skillsCatalogAPIURL).Search
 	}
-	// The fallback reads inst.identity at call time: Search runs on the shared
-	// installer, whose identity is empty, and the box transport resolves the
-	// caller from ctx then.
+	// The fallback reads the caller identity from ctx at call time (Search stamps
+	// the scoped identity there); the shared installer's own field is empty.
 	inst.catalog = newCatalogSearchService(primary, inst.catalogFallback, defaultCatalogSearchOptions())
 	return inst
 }
@@ -143,9 +144,13 @@ func NewInstaller(cfg InstallerConfig) *Installer {
 func (i *Installer) catalogFallback(ctx context.Context, query string) ([]CatalogHit, error) {
 	var out string
 	var err error
+	identity := i.identity
+	if identity == "" {
+		identity = identityctx.IdentityID(ctx)
+	}
 	switch {
 	case i.find != nil:
-		out, err = i.find(ctx, i.identity, query)
+		out, err = i.find(ctx, identity, query)
 	case i.run != nil:
 		out, err = i.run(ctx, "", "npx", "skills", "find", query)
 	default:
@@ -267,6 +272,9 @@ func (i *Installer) Search(ctx context.Context, q string) (CatalogResult, error)
 	}
 	if utf8.RuneCountInString(q) < 2 {
 		return CatalogResult{Enabled: true, Query: q, Hits: []CatalogHit{}}, nil
+	}
+	if i.identity != "" {
+		ctx = identityctx.WithIdentityID(ctx, i.identity)
 	}
 	hits, err := i.catalog.Search(ctx, q)
 	if err != nil {

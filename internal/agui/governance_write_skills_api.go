@@ -201,7 +201,10 @@ func (s *Server) handleSkillCatalog(w http.ResponseWriter, r *http.Request) {
 	if !s.beginSkillsRead(w) {
 		return
 	}
-	res, err := s.governanceWrite.Skills.Search(r.Context(), strings.TrimSpace(r.URL.Query().Get("q")))
+	// The catalog CLI fallback runs in the caller's sandbox box, so the actor
+	// travels with the query even though the search itself writes nothing.
+	actor, _ := principalIdentityID(r)
+	res, err := s.governanceWrite.Skills.Search(r.Context(), actor, strings.TrimSpace(r.URL.Query().Get("q")))
 	if err != nil {
 		writeSkillsWriteError(w, err)
 		return

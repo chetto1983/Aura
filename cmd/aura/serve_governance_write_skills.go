@@ -191,10 +191,14 @@ func (a skillsWriteAdapter) Install(ctx context.Context, actor, source string) (
 // Search runs the catalog query (external discovery is on by default; an explicit
 // AURA_SKILLS_EXTERNAL_DISCOVERY=false opt-out disables the network fetch and returns a
 // disabled result with the toggle state explicit).
-func (a skillsWriteAdapter) Search(ctx context.Context, q string) (agui.SkillsCatalogResult, error) {
-	// Search reaches no root at all — it is a catalog query — so it stays on the shared
-	// installer rather than paying a per-actor resolution for a network fetch.
-	res, err := a.installer.Search(ctx, q)
+func (a skillsWriteAdapter) Search(ctx context.Context, actor, q string) (agui.SkillsCatalogResult, error) {
+	// The catalog CLI fallback runs inside the caller's sandbox box (issue #419),
+	// so Search resolves the per-actor installer like Install does.
+	installer, err := a.installerForActor(actor)
+	if err != nil {
+		return agui.SkillsCatalogResult{}, err
+	}
+	res, err := installer.Search(ctx, q)
 	if err != nil {
 		return agui.SkillsCatalogResult{}, err
 	}
