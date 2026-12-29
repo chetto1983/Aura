@@ -1518,7 +1518,7 @@ services:
   # runs, and the `mail` recipe is default-on in the appliance (internal/mcp/manager/runtimeset.go);
   # an explicit disable on the MCP board still wins. Pinned to a fork tag and its digest.
   aura-gofer:
-    image: ${AURA_GOFER_DEV_IMAGE:-ghcr.io/chetto1983/gofer:0.30.0-aura.1@sha256:27bbed9b53ab79220f58050ceb0cde45dac3c3813b4e671d47648a6385ec8044}
+    image: ${AURA_GOFER_DEV_IMAGE:-ghcr.io/chetto1983/gofer:0.30.0-aura.3@sha256:2379c11e367e2a02d75aa26e25d2b538e6295aa2f52149bc564e4c339fe3263f}
     pull_policy: ${AURA_GOFER_PULL_POLICY:-missing}
     container_name: aura-gofer
     restart: unless-stopped
