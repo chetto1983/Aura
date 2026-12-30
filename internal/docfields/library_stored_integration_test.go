@@ -117,11 +117,10 @@ func storedQueries(fattura Label) map[string]ListQuery {
 		"type": func(q *ListQuery) {
 			q.Fields = arcadedb.FieldFilter{Types: []string{fattura.ID}, IncludeUnreviewed: true}
 		},
-		"needs review": func(q *ListQuery) { q.NeedsReview = true },
-		"content":      func(q *ListQuery) { q.Search, q.SearchMode = "contratto", "content" },
-		"note":         func(q *ListQuery) { q.Note = "saldo" },
-		"by name":      func(q *ListQuery) { q.Sort = "file_name" },
-		"later page":   func(q *ListQuery) { q.Offset, q.Limit = 1, 2 },
+		"content":    func(q *ListQuery) { q.Search, q.SearchMode = "contratto", "content" },
+		"note":       func(q *ListQuery) { q.Note = "saldo" },
+		"by name":    func(q *ListQuery) { q.Sort = "file_name" },
+		"later page": func(q *ListQuery) { q.Offset, q.Limit = 1, 2 },
 	}
 	out := map[string]ListQuery{}
 	for _, kind := range kinds {
@@ -158,7 +157,7 @@ func TestStoredFiltersAnswerAsToday(t *testing.T) {
 	before := listAll(t, s, ctx, id, queries)
 	for name, want := range map[string]int{`"documents" inbox=false bare`: 5, `"pdf" inbox=false bare`: 3,
 		`"all" inbox=false bare`: 11, `"all" inbox=true bare`: 9, `"pdf" inbox=true bare`: 2, `"image" inbox=false bare`: 1,
-		`"all" inbox=false content`: 4, `"all" inbox=false note`: 1, `"all" inbox=false needs review`: 1} {
+		`"all" inbox=false content`: 4, `"all" inbox=false note`: 1} {
 		if got := before[name].Total; got != want {
 			t.Errorf("%s: total %d, want %d", name, got, want)
 		}

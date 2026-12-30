@@ -56,11 +56,10 @@ type DocumentDetail struct {
 // fields that must hold nothing: "type", "counterparty", "tags". Fields.IncludeUnreviewed decides,
 // for all three, whether suggestions count. Search admits a document whose name contains it or whose
 // text holds it as a phrase; SearchMode "name" or "content" asks one of the two alone. Inbox is the
-// documents filled and not confirmed yet, independently of NeedsReview suggestions.
+// documents filled and not confirmed yet, independently of what a fill proposed.
 // FileType defaults to documents; all explicitly includes media, code and unknown extensions.
 // SourceKeys and SourcePrefixes are a scope: the objects named, or any below a folder. DocumentIDs
-// narrows to known documents by the id the search returns. DuplicatesOnly keeps the documents
-// whose bytes another document also holds.
+// narrows to known documents by the id the search returns.
 // Sort is a column of sortColumns, descending with a leading "-". Counts is how much of the
 // result List counts.
 type ListQuery struct {
@@ -75,8 +74,6 @@ type ListQuery struct {
 	SourcePrefixes []string
 	DocumentIDs    []string
 	Custom         []CustomFilter
-	NeedsReview    bool
-	DuplicatesOnly bool
 	// Note searches the notes alone: a plain search never matches a note (spec A3, as paperless).
 	Note   string
 	Sort   string
@@ -255,12 +252,6 @@ func libraryPredicates(q ListQuery, params map[string]any, stored bool) []string
 		} else {
 			out = append(out, property(name)+" IS NULL")
 		}
-	}
-	if q.NeedsReview {
-		out = append(out, "df_needs_review = true")
-	}
-	if q.DuplicatesOnly {
-		out = append(out, duplicatesPredicate)
 	}
 	return append(out, workspacePredicates(q, params, stored)...)
 }

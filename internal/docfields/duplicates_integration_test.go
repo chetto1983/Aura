@@ -109,24 +109,6 @@ func TestADocumentWithoutAHashHasNoDuplicates(t *testing.T) {
 	if len(detail.Duplicates) != 0 {
 		t.Fatalf("two documents with no hash are duplicates of each other: %+v", detail.Duplicates)
 	}
-	result, err := s.List(ctx, id, ListQuery{FileType: "all", DuplicatesOnly: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if result.Total != 0 {
-		t.Fatalf("documents with no hash listed as duplicates: %v", keysOf(result.Rows))
-	}
-}
-
-func TestDuplicatesOnlyKeepsRowsThatShareAHash(t *testing.T) {
-	s, ctx, id, _ := hashLibrary(t)
-	result, err := s.List(ctx, id, ListQuery{FileType: "all", DuplicatesOnly: true, Sort: "file_name"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got, want := keysOf(result.Rows), []string{"chat/fattura.xlsx", "uploads/fattura copia.xlsx"}; !slices.Equal(got, want) || result.Total != 2 {
-		t.Fatalf("duplicates only = %v (total %d), want %v", got, result.Total, want)
-	}
 }
 
 func TestTwoCopiesIndexedTogetherAreEachOlder(t *testing.T) {

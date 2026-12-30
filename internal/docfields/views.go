@@ -37,6 +37,7 @@ func validateView(v *SavedView) error {
 	if err != nil {
 		return invalid("invalid saved view query")
 	}
+	// A view saved by an older page may name what is no longer asked: it opens, and that is ignored.
 	allowed := map[string]bool{"q": true, "note": true, "search_mode": true, "file_type": true, "inbox": true, "source_key": true, "custom": true, "type": true, "counterparty": true, "tags": true, "type_not": true, "counterparty_not": true, "tags_not": true, "unassigned": true, "tags_mode": true, "date_from": true, "date_to": true, "include_unreviewed": true, "needs_review": true, "duplicates": true, "sort": true, "offset": true, "limit": true}
 	repeated := map[string]bool{"type": true, "counterparty": true, "tags": true, "type_not": true, "counterparty_not": true, "tags_not": true, "unassigned": true, "source_key": true}
 	for key, items := range values {

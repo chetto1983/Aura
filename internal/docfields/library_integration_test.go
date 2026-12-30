@@ -66,10 +66,6 @@ func TestLibraryListFiltersSortsAndCounts(t *testing.T) {
 	if err != nil || typed.Total != 2 || !slices.Equal(keysOf(typed.Rows), []string{"chat/a.pdf", "chat/b.xlsx"}) {
 		t.Fatalf("typed = %v of %d, %v", keysOf(typed.Rows), typed.Total, err)
 	}
-	review, err := s.List(ctx, id, ListQuery{NeedsReview: true})
-	if err != nil || !slices.Equal(keysOf(review.Rows), []string{"chat/b.xlsx"}) {
-		t.Fatalf("to review = %v, %v", keysOf(review.Rows), err)
-	}
 	if _, err := s.List(ctx, id, ListQuery{Sort: "size; DROP"}); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("an unknown sort: err = %v, want ErrInvalid", err)
 	}
@@ -179,9 +175,6 @@ func TestLibrarySelectApplyAndReview(t *testing.T) {
 	}
 	if err := reviewAll(s, ctx, id, docID("chat/b.xlsx")); err != nil {
 		t.Fatal(err)
-	}
-	if review, err := s.List(ctx, id, ListQuery{NeedsReview: true}); err != nil || review.Total != 0 {
-		t.Fatalf("still to review: %v, %v", keysOf(review.Rows), err)
 	}
 }
 

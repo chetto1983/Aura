@@ -92,22 +92,17 @@ func TestListDocumentIDsNarrowTheListing(t *testing.T) {
 	}
 }
 
-func TestTheDuplicatesFilterIsAQueryAndASavedViewParameter(t *testing.T) {
-	q, err := ParseListQuery(url.Values{"duplicates": {"true"}})
-	if err != nil || !q.DuplicatesOnly {
-		t.Fatalf("duplicates=true parsed as %+v, %v", q, err)
+// A saved view or an old address may still ask for what the page no longer does: it opens, and
+// that is ignored.
+func TestWhatIsNoLongerAskedStillOpens(t *testing.T) {
+	old := url.Values{"needs_review": {"true"}, "duplicates": {"maybe"}, "q": {"pompa"}}
+	q, err := ParseListQuery(old)
+	if err != nil || q.Search != "pompa" {
+		t.Fatalf("an old address parsed as %+v, %v", q, err)
 	}
-	if _, err := ParseListQuery(url.Values{"duplicates": {"maybe"}}); !errors.Is(err, ErrInvalid) {
-		t.Fatalf("duplicates=maybe: %v", err)
-	}
-	view := SavedView{Name: "Doppioni", Version: 1, Query: "duplicates=true&file_type=all", Display: "table"}
+	view := SavedView{Name: "Doppioni", Version: 1, Query: old.Encode() + "&file_type=all", Display: "table"}
 	if err := validateView(&view); err != nil {
 		t.Fatalf("a saved view of the duplicates: %v", err)
-	}
-	params := map[string]any{}
-	predicates := libraryPredicates(ListQuery{DuplicatesOnly: true}, params, false)
-	if !slices.ContainsFunc(predicates, func(p string) bool { return strings.Contains(p, "raw_sha256 IN") }) {
-		t.Fatalf("predicates %v hold no duplicates filter", predicates)
 	}
 }
 

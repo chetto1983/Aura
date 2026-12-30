@@ -94,11 +94,7 @@ func TestWorkspaceInboxCustomAndContent(t *testing.T) {
 			t.Fatalf("%+v=%+v %v", q, r, err)
 		}
 	}
-	r, err := s.List(ctx, id, ListQuery{NeedsReview: true})
-	if err != nil || r.Total != 0 {
-		t.Fatalf("suggestions=%+v %v", r, err)
-	}
-	r, err = s.List(ctx, id, ListQuery{Custom: []CustomFilter{{Field: "custom:" + field.ID, Operator: "eq", Value: "paid"}}})
+	r, err := s.List(ctx, id, ListQuery{Custom: []CustomFilter{{Field: "custom:" + field.ID, Operator: "eq", Value: "paid"}}})
 	if err != nil || r.Total != 1 || r.Rows[0].SourceKey != "a.pdf" {
 		t.Fatalf("custom=%+v %v", r, err)
 	}
