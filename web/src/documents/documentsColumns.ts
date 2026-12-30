@@ -7,10 +7,14 @@ import { SelectCell, SelectPageCell } from './SelectionCells';
 /**
  * The list's columns (mockup 1): the selection while selecting, the name, the fields, the custom fields the
  * operator switched on, the tags and the review state. On a wide view the name takes the room the
- * others leave; on a narrow one the others alone overflow it, so the name holds a width of its own
- * and the row scrolls sideways (measured live 2026-10-18: a 17 px name on a 390 px phone). A width
- * the operator dragged a column to wins over both.
+ * others leave, and never less than its own width: where the others overflow the view, as on a phone
+ * or with several custom fields, the row scrolls sideways (measured: a 17 px name, 2026-10-18 on a
+ * 390 px phone and 2026-12-30 with six fields at 1440 px). A width the operator dragged a column to
+ * wins.
  */
+/** The least the name is given: the grid takes a flexible column's width as its minimum. */
+const NAME_WIDTH = 200;
+
 /** The widths the operator dragged the columns to, by column id. */
 export type ColumnWidths = Readonly<Record<string, number>>;
 
@@ -41,7 +45,9 @@ export function documentColumns(
       id: 'file_name',
       header: t('documents.columns.name'),
       resize: true,
-      ...(nameWidth !== undefined ? { width: nameWidth } : wide ? { flexgrow: 2 } : { width: 200 }),
+      ...(nameWidth !== undefined
+        ? { width: nameWidth }
+        : { width: NAME_WIDTH, ...(wide ? { flexgrow: 2 } : {}) }),
       sort: true,
       cell: NameCell,
     },
