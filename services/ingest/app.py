@@ -36,6 +36,7 @@ from ingest import (
     media,
     outline,
     rows,
+    scans,
     source,
 )
 from ingest.status_dedup import OnChange
@@ -567,6 +568,7 @@ def _catch_up() -> int:
     before = _bucket_keys()
     errors = _error_count(asyncio.run(_update_publishing_status()))
     code = _exit_code(audit_pass(errors, before), errors)
+    scans.forget(errors)
     if code == 0 and _DB_URL:
         asyncio.run(changes.prune_covered(_DB_URL, _S3_CONFIG.identity_id, _S3_CONFIG.bucket))
     return code

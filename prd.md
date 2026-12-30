@@ -2457,8 +2457,7 @@ sections button) were seen only in a browser with an invented server.
 (`password`, `empty`, `broken`, `no_text`, `too_long` for a scan of more than 20 pages, or nothing) instead of
 failing at every pass, and the page and `document_search` say it. It has no vector, so a search finds it by the
 words of its name (measured: a zero vector scores 0 under the dense floor) and answers it after the ranked
-documents, three at most. A scan with a blank page among written ones is read; a page's empty answer the model
-did not finish still fails the reading. Such a file is listed, renamed and trashed like any other; it is not
+documents, three at most. A scan with a blank page among written ones is read. Such a file is listed, renamed and trashed like any other; it is not
 filled, drawn or under "Da controllare". The reason is a fact about the file: a reader that fails, times out or is out of
 credit still raises, and `aura-media-index` asks `pdfinfo` before any setting or network (exit 4). Measured in
 the ingest image and a disposable ArcadeDB, not on the lab VM: Tika answers nothing and no error for a
@@ -2469,6 +2468,28 @@ tried again, as at every pass: a locked or cut one costs no call, while a scan w
 the parser fails on and poppler opens, are read by the reader of scans. **What this does not prove:** the files
 already recorded with no text (a locked or cut Word or Excel file, an empty file) keep no reason until they
 are uploaded again; a blank page the reader describes in words is not `no_text`.
+
+**A scan with a page that always fails is paid for a few times, not for ever (2026-12-30).** One failed page
+failed the whole scan, and every full pass (`AURA_INGEST_FULL_PASS_SEC`, 1,800 s) asked again for the pages
+before it: up to 20 billed calls, 48 times a day. Read in the code; that a page fails every time was not measured.
+
+- **A note per scan,** `<state>/<identity>/scans/<sha256>.json` beside CocoIndex's state (`services/ingest/scans.py`,
+  `cmd/aura-media-index/scan_note.go`), keeps each page as soon as it is read, so no page is paid for twice.
+- **An answer with nothing in it is asked for once more.** Empty again and finished, the page is blank. Empty
+  and not finished (`length`, `content_filter`), the text says "PDF page N: could not be read" and goes on.
+- **A page that gives no answer** (a timeout, a refused request, a server's error) fails the pass. After four
+  passes, no two within 25 minutes, the scan is handed over without it (exit 6): its text names the missing
+  pages, and with no page read at all it is `no_text`. Two failures in a row end a pass, and the next begins
+  with the pages not asked yet.
+- **What is no try:** 401, 402, 403, 429, 503, 529 and a connection never made. They say nothing of the file, which goes on waiting.
+- **It comes back.** The record of such a scan carries a CocoIndex data dependency (`coco.DataDep`,
+  experimental in 1.4) that ends after 1 day, then 2, 4, 8, 16 and 30: the next full pass asks for the missing
+  pages only. The same file loaded again under another name begins a round at once.
+- **Existing libraries:** the five memo fingerprints are those of before, and a pass of the new ingest over a
+  state the old one wrote extracted 0 of 4 files with 0 calls (ingest image, cocoindex 1.4.1).
+
+**What this does not prove:** a real provider's failures, and the lab VM. A single picture that always fails
+is still asked for once per full pass.
 
 **A document's picture is drawn once and kept (measured 2026-12-30).** On the lab VM
 (`aura:lab-c86905486`) the library that opens as pictures drew each one at every visit, about 1.2 s

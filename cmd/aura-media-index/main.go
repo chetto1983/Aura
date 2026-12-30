@@ -43,6 +43,9 @@ const (
 	exitCannotOpen = 4
 	// A scan with more pages than are read: as above, a fact about the file.
 	exitTooLong = 5
+	// Some pages of a scan gave no answer over several passes. stdout is what the others say, and the
+	// scan's note when to ask again.
+	exitLeftAlone = 6
 
 	// One short-lived process asks once; the TTL only bounds the cached answer inside it.
 	visionCapabilityTTL = time.Minute
@@ -52,6 +55,9 @@ type mediaRuntime struct {
 	vision    *multimodal.VisionClient
 	stt       *multimodal.STTClient
 	renderPDF func(context.Context, string, string) ([]string, error)
+	// notePath is where a scan's note is kept between passes (scan_note.go), "" for nowhere.
+	notePath string
+	now      func() time.Time
 }
 
 // primaryAcceptsImages is passed in, not probed here: the capability is resolved once at
@@ -73,6 +79,7 @@ func newMediaRuntime(
 		vision:    multimodal.NewVisionClient(visionCfg),
 		stt:       multimodal.NewSTTClient(sttCfg),
 		renderPDF: renderScannedPDFPages,
+		now:       time.Now,
 	}
 }
 
@@ -103,44 +110,6 @@ func (r mediaRuntime) derive(
 	default:
 		return "", fmt.Errorf("unsupported media kind %q", kind)
 	}
-}
-
-func (r mediaRuntime) describeScannedPDF(ctx context.Context, path string) (string, error) {
-	tmp, err := os.MkdirTemp("", "aura-scanned-pdf-")
-	if err != nil {
-		return "", fmt.Errorf("create scanned PDF workspace: %w", err)
-	}
-	defer func() { _ = os.RemoveAll(tmp) }()
-	pages, err := r.renderPDF(ctx, path, tmp)
-	if err != nil {
-		return "", err
-	}
-	if len(pages) == 0 {
-		return "", fmt.Errorf("scanned PDF rendered no pages")
-	}
-	if len(pages) > maxScannedPDFPages {
-		return "", fmt.Errorf("scanned PDF renderer returned %d pages, limit %d",
-			len(pages), maxScannedPDFPages)
-	}
-	// A page with nothing on it adds nothing, and a scan with nothing on any page has no text. An
-	// answer the model did not finish is an error, never such a page.
-	reader := r.vision.ForPages()
-	sections := make([]string, 0, len(pages))
-	for i, page := range pages {
-		// #nosec G304 -- page is produced inside the private renderer workspace.
-		raw, readErr := os.ReadFile(page)
-		if readErr != nil {
-			return "", fmt.Errorf("read scanned PDF page %d: %w", i+1, readErr)
-		}
-		text, _, visionErr := assets.DescribeImageForRetrieval(ctx, reader, raw, "image/png")
-		if visionErr != nil {
-			return "", fmt.Errorf("describe scanned PDF page %d: %w", i+1, visionErr)
-		}
-		if strings.TrimSpace(text) != "" {
-			sections = append(sections, fmt.Sprintf("PDF page %d:\n%s", i+1, text))
-		}
-	}
-	return strings.Join(sections, "\n\n"), nil
 }
 
 var (
@@ -274,11 +243,12 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	kind := fs.String("kind", "", "media kind: image, audio, or pdf")
 	name := fs.String("name", "", "original file name")
+	note := fs.String("note", "", "pdf only: the file that remembers a scan's pages between runs")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 	if fs.NArg() != 1 {
-		_, _ = fmt.Fprintln(stderr, "usage: aura-media-index -kind image|audio|pdf [-name NAME] PATH")
+		_, _ = fmt.Fprintln(stderr, "usage: aura-media-index -kind image|audio|pdf [-name NAME] [-note FILE] PATH")
 		return 2
 	}
 	// Before anything is asked of the settings or the network: a file nobody can open, or a scan
@@ -320,18 +290,25 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if fileName == "" {
 		fileName = filepath.Base(fs.Arg(0))
 	}
-	text, err := newMediaRuntime(cfg, creds, nil, acceptsImages, reader).derive(ctx, mediaKind(*kind), fs.Arg(0), fileName)
+	runtime := newMediaRuntime(cfg, creds, nil, acceptsImages, reader)
+	runtime.notePath = *note
+	text, err := runtime.derive(ctx, mediaKind(*kind), fs.Arg(0), fileName)
+	code := 0
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, err)
-		if errors.Is(err, multimodal.ErrNoVisionRoute) {
+		switch {
+		case errors.Is(err, multimodal.ErrNoVisionRoute):
 			return exitNoVisionRoute
+		case errors.Is(err, errLeftAlone):
+			code = exitLeftAlone
+		default:
+			return 1
 		}
-		return 1
 	}
 	if _, err = fmt.Fprint(stdout, text); err != nil {
 		return 1
 	}
-	return 0
+	return code
 }
 
 func main() {

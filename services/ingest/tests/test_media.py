@@ -233,5 +233,6 @@ def test_scan_budget_grows_with_the_page_cap(monkeypatch, tmp_path, file_name, m
         return "text"
 
     monkeypatch.setattr(media, "_run", record)
+    (tmp_path / file_name).write_bytes(b"x")
     media.derive(str(tmp_path / file_name), file_name, media_kind)
     assert seen["timeout"] == budget
