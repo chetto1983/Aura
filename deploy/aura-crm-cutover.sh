@@ -20,8 +20,10 @@
 # and crm-before-go.counts, the last of the copy's files to be written, holds the rows counted then
 # and the Go service's answer about the database.
 #
-# Once every appliance has updated past this release, delete this file, but for up_stack, and add
-# AURA_CRM_COPIED to RETIRED_ENV_KEYS.
+# A machine whose module has been off since before the change still has the old tables, for as long as
+# it stays off. So a later release may take AURA_CRM_COPIED out of .env only where crm_database says
+# new, never through RETIRED_ENV_KEYS, and keeps prepare_crm_cutover until every machine says so: with
+# either gone too early, the CRM turned on there would never start.
 
 RELATICLE_HELPERS=(aura-crm-worker aura-crm-scheduler)
 # No row of these is ever deleted: a record is marked, and neither CRM deletes a user on request.
@@ -205,7 +207,8 @@ crm_stays() { echo "${APPLY_ERROR}" >&2 && exit 1; }
 move_crm_to_go() {
   local done=f
   [[ "$1" == old || "$1" == new ]] || return 0
-  [[ "$1" == old && -n "$2" ]] || done=t
+  # With the key in .env the Go service may have been on the database, and Relaticle has not since.
+  { [[ "$1" == old && -n "$2" ]] && ! crm_is_copied; } || done=t
   if crm_copy_is_good "${done}"; then
     echo "crm: the copy taken before the change is good; kept."
   else
@@ -274,21 +277,22 @@ finish_crm_cutover() {
   # A copy deleted by hand, or by a tick that died, takes what stood beside it.
   before="$(in_postgres 'cd /backups && if [ -e crm-before-go.dump ]; then cat crm-before-go.counts
     else rm -f crm-before-go-files.tar crm-before-go.counts; fi' 2>/dev/null)" || return 0
-  [[ -n "${volume}${before}" ]] || return 0
   entrypoint="$(docker inspect --format '{{json .Config.Entrypoint}}' aura-crm 2>/dev/null)" || return 0
   if [[ "${entrypoint}" != "${GO_ENTRYPOINT}" ]]; then
     # Relaticle writes on, so the copy and the yes were for a night that is over.
-    ! crm_is_copied || take_back_crm_copied
+    ! crm_is_copied || take_back_crm_copied || echo "crm: AURA_CRM_COPIED stays in .env for now: it cannot be written."
     return 0
   fi
   if ! service_is_healthy aura-crm && ! stopped_on_purpose aura-crm; then
     if ! crm_is_copied; then
-      CRM_NOTICE="${CRM_STOPPED}"
+      # Old tables may be there with nothing of the change around them: an old dump, restored.
+      [[ -z "${volume}${before}" && "$(crm_database)" != old ]] || CRM_NOTICE="${CRM_STOPPED}"
     elif [[ -n "${before}" ]]; then
       CRM_NOTICE="Il nuovo CRM non risponde. ${kept}"
     fi
     return 0
   fi
+  [[ -n "${volume}${before}" ]] || return 0
 
   if [[ -n "${volume}" ]]; then
     crm_is_copied && { [[ -z "${before}" ]] || crm_copy_is_good t; } ||

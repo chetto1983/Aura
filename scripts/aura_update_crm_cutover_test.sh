@@ -79,6 +79,11 @@ restart_payload_readers() { :; }
 refresh_boxes_and_mounts() { rm -f "${MCP_RECORD}"; }
 sleep() { SECONDS=$((SECONDS + $1)); }
 flock() { :; }
+# env-full: the disk has no room for the copy of .env that sed makes.
+sed() {
+  [[ ! -e env-full || "$*" != "-i "*AURA_CRM_COPIED* ]] || { echo "sed: couldn't flush ./sedXXXXXX: No space left on device" >&2 && return 4; }
+  command sed "$@"
+}
 bash() { [[ "$1" == scripts/appliance_posture.sh ]] || fail "unexpected bash $*"; }
 
 # The machine, as files in $MACHINE: c-<name> is a container, "<state> <relaticle|go|other>";
@@ -632,8 +637,41 @@ done
   stops "the drop fails"
   expect_copy "the drop fails" "$whole"
   expect_cockpit "the drop fails" failed 'Il nuovo CRM non risponde'
+  # Relaticle has not written since, so its copy is not taken again, however old.
+  touch -d '1 day ago' backups/crm-before-go.*
+  echo 14 >db/companies
   touch refuses
   stops "the night after a drop that failed"
+  [[ "$(dumps_taken)" == 0 ]] && grep -q '^DUMP of 12 ' backups/crm-before-go.dump || fail "the copy was taken again after the Go service had the key"
   expect_cockpit "the night after a drop that failed" failed 'Motivo: the CRM database is not the one'
+)
+# An old dump restored on a new installation: nothing of the change is around it but the tables.
+(
+  machine restored-dump
+  rm -r volume files c-aura-crm-worker c-aura-crm-scheduler
+  mkdir files
+  sed -i /relaticle/d images
+  go_starts
+  [[ "$(cat c-aura-crm)" == 'restarting go' ]] || fail "on the restored tables the Go service is: $(cat c-aura-crm)"
+  idle_tick "old tables restored"
+  expect_cockpit "old tables restored" current 'Il CRM è fermo'
+  applies "the update after the restore"
+  [[ "$(dumps_taken)" == 1 && "$(cat c-aura-crm)" == 'running go' ]] || fail "the update after the restore: $(cat calls)"
+  expect_copy "the update after the restore" ''
+  expect_cockpit "the update after the restore" current ''
+  # A new installation whose service is down for another reason has nothing old to speak of.
+  echo 'restarting go' >c-aura-crm && sed -i /COPIED/d .env
+  idle_tick "a service down for another reason"
+  expect_cockpit "a service down for another reason" current ''
+)
+(
+  machine env-full
+  echo AURA_CRM_COPIED=1 >>.env
+  touch env-full
+  idle_tick "a disk with no room for .env"
+  grep -q 'crm: AURA_CRM_COPIED stays in .env for now' out || fail "nothing was logged: $(cat out)"
+  rm env-full
+  idle_tick "a disk with room again"
+  ! grep -q AURA_CRM_COPIED .env || fail "the key was not taken back once there was room"
 )
 echo "ok: a machine that restarts at any moment drops nothing before the copy, and the cockpit says when the CRM is stopped"
