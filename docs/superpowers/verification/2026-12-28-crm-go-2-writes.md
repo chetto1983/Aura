@@ -76,3 +76,18 @@ answers in JSON.
 
 **It does not prove:** two records of one name added in the same minute, whose cards read alike (these two were 21 seconds apart, and it was the model that told them apart); a
 name read when the card was raised and changed before the answer; an import of thousands of rows.
+
+## Task 4: speed, and the answers in JSON (2026-12-30, 08:33 to 08:42, `127d9fd6a`)
+
+Five of each through the cockpit's route, in milliseconds. Relaticle's were taken on 28 December on an idle VM, Go's while another session was
+using Aura on the same VM.
+
+| | Relaticle, middle one (range) | Go, middle one (range) |
+|---|---|---|
+| a new person | 250 (237 to 503) | 134 (81 to 240) |
+| one field changed | 226 (209 to 242) | 118 (90 to 317) |
+| an import's new row | 277 (243 to 346) | 145 (102 to 335) |
+| the same row again | 254 (231 to 286) | 157 (116 to 464) |
+
+A page of 25 notes of 48 KB each reaches the cockpit in 1.3 s (1.2 MB). The 25 notes were then deleted one by one. "Nel CRM, scrivi nella
+qualifica di … Responsabile acquisti, poi dimmi quanti contatti iniziano con …" with a real model: changed, and five contacts listed rightly, in 7 s.
