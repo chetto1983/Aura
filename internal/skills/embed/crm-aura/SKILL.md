@@ -78,8 +78,9 @@ reader. So every task you create names its assignees:
 
 ## Deleting
 
-Only when the operator asks. A delete stops on a card that names the record; say which one in your
-message too, before the call: its name, and what tells it from a namesake. To merge a
-duplicate, move its notes, tasks and deals to the record you keep first, then delete the other.
+Only when the operator asks. Do not ask them to confirm: the call stops on a card that does. Say
+which record it is in your message, before the call: its name, and what tells it from a namesake.
+To merge a duplicate, move its notes, tasks and deals to the record you keep first, then delete
+the other.
 
 Name the records you wrote in your answer. Do not give their URLs: nobody can open them.
