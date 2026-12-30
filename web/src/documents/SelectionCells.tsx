@@ -33,7 +33,7 @@ export function SelectPageCell() {
   return (
     <div data-action="ignore-click" className="grid h-full place-items-center">
       <Checkbox
-        aria-label={t('documents.bulk.selectPage')}
+        aria-label={t(`documents.bulk.${selection.morePages ? 'selectThisPage' : 'selectPage'}`)}
         checked={
           selection.pageState === 'all'
             ? true

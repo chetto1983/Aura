@@ -5,6 +5,7 @@ import { Files, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { DocumentsNavigation } from './DocumentsNavigation';
 import { DocumentsPhoneBar } from './DocumentsPhoneBar';
 import { useDocumentUploads } from './useDocumentUploads';
+import { useMovedWatch } from './movedAway';
 import { useIngestion, useSavedViews } from './useDocumentWorkspace';
 import { useWideView } from './useWideView';
 import type { ListPlace } from './DocumentsWorkspace';
@@ -75,13 +76,18 @@ function Surface({
   const reading = destination === 'document';
   const [drawer, setDrawer] = useState(false);
   const [compact, setCompact] = useState(false);
-  const [trashed, setTrashed] = useState<TrashOutcome | null>(null);
+  // Numbered, so that each outcome gets its own time on the screen.
+  const [trashed, setTrashed] = useState<{ outcome: TrashOutcome; at: number } | null>(null);
+  const showTrashed = useCallback((outcome: TrashOutcome) => {
+    setTrashed((last) => ({ outcome, at: (last?.at ?? 0) + 1 }));
+  }, []);
   const closeUndo = useCallback(() => {
     setTrashed(null);
   }, []);
   const views = useSavedViews(identity);
   useIngestion(identity);
   const uploads = useDocumentUploads(identity);
+  useMovedWatch(identity);
   const wide = useWideView(NARROW);
   const placeRef = useRef<ListPlace | null>(null);
   // What was seen understood goes once the person has left the list.
@@ -114,7 +120,7 @@ function Surface({
           uploads={uploads}
           placeRef={placeRef}
           onAskAura={onAskAura}
-          onTrashed={setTrashed}
+          onTrashed={showTrashed}
         />
       );
       break;
@@ -146,7 +152,7 @@ function Surface({
             void navigate(resultHref(params));
           }}
           onTrashed={(doc) => {
-            setTrashed({ moved: [doc], failed: 0 });
+            showTrashed({ moved: [doc], failed: 0 });
             void navigate(resultHref(params));
           }}
           onRenamed={(id) => {
@@ -243,8 +249,10 @@ function Surface({
       <ShortcutsSheet area={shortcutArea(listing ? 'library' : destination)} />
       {trashed && (
         <TrashUndoToast
-          key={trashed.moved[0]?.record_id ?? 'none'}
-          outcome={trashed}
+          key={trashed.at}
+          outcome={trashed.outcome}
+          // On a phone an open paper has its buttons at the bottom.
+          high={reading}
           onDone={closeUndo}
         />
       )}

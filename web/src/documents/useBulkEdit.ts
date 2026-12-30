@@ -22,6 +22,7 @@ import {
   type FilterField,
 } from './documentsApi';
 import { refreshDocuments } from './documentQueries';
+import { hideMoved, movedKeys } from './movedAway';
 import { idsInFilter, trashEach, type TrashOutcome } from './trashPicked';
 import { useTrashRefresh } from './useTrashSelection';
 import type { SelectionApi } from './documentsCellContext';
@@ -116,6 +117,17 @@ export function useBulkEdit(input: BulkEditInput) {
   const [confirm, setConfirm] = useState<ConfirmState>(CLOSED);
   const [counting, setCounting] = useState(false);
   const [trashing, setTrashing] = useState(false);
+  /** The papers of a whole filter, waiting for the person's yes. */
+  const [asked, setAsked] = useState<readonly string[] | null>(null);
+  // Which move to the trash is wanted: the cross, and leaving the page, outdate it.
+  const moveRun = useRef(0);
+  const moving = useRef(false);
+  useEffect(
+    () => () => {
+      moveRun.current++;
+    },
+    [],
+  );
   const refreshTrash = useTrashRefresh(identityId);
   // Which select-all the counts answer: a clear or a newer select-all outdates an older one.
   const selectRun = useRef(0);
@@ -151,6 +163,8 @@ export function useBulkEdit(input: BulkEditInput) {
     setSelection(null);
     setPending(NO_PENDING);
     setConfirm(CLOSED);
+    setAsked(null);
+    moveRun.current++;
     selectRun.current++;
     writeRun.current++;
     setCounting(false);
@@ -189,13 +203,14 @@ export function useBulkEdit(input: BulkEditInput) {
       isSelected,
       toggle,
       pageState,
+      morePages: total > rows.length,
       togglePage: () => {
         for (const row of rows) {
           if ((pageState === 'all') === isSelected(row.id)) toggle(row);
         }
       },
     }),
-    [isSelected, toggle, pageState, rows],
+    [isSelected, toggle, pageState, rows, total],
   );
 
   const selectedRows = selection?.kind === 'ids' ? [...selection.rows.values()] : [];
@@ -267,32 +282,57 @@ export function useBulkEdit(input: BulkEditInput) {
     }
   }
 
-  async function trashPicked() {
-    if (selection === null) return;
+  async function move(ids: readonly string[]) {
+    moving.current = true;
     setTrashing(true);
-    let outcome: TrashOutcome;
-    try {
-      let ids: readonly string[];
-      if (selection.kind === 'ids') ids = [...selection.rows.keys()];
-      else {
-        const all = await idsInFilter(filter);
-        if (all.length !== total) {
-          await recount().catch(() => undefined);
-          setTrashing(false);
-          onTrashed({ moved: [], failed: 0, changed: true });
-          return;
-        }
-        ids = all.filter((id) => !selection.exclude.includes(id));
-      }
-      outcome = await trashEach(ids);
-    } catch {
-      // The filter's documents could not be listed: none was touched.
-      outcome = { moved: [], failed: count };
-    }
+    const run = moveRun.current;
+    const outcome = await trashEach(
+      ids,
+      () => moveRun.current === run,
+      (doc) => {
+        hideMoved(queryClient, identityId, [doc]);
+      },
+    );
+    moving.current = false;
     setTrashing(false);
-    stopSelecting();
+    // A selection started since the move was stopped is the person's own.
+    if (moveRun.current === run) stopSelecting();
     onTrashed(outcome);
     await refreshTrash();
+  }
+
+  async function trashPicked() {
+    if (selection === null || moving.current) return;
+    if (selection.kind === 'ids') {
+      await move([...selection.rows.keys()]);
+      return;
+    }
+    moving.current = true;
+    setTrashing(true);
+    const run = moveRun.current;
+    let all: readonly string[] | undefined;
+    try {
+      all = await idsInFilter(filter, new Set(movedKeys(queryClient, identityId)));
+    } catch {
+      // The filter's documents could not be listed: none is touched.
+    }
+    moving.current = false;
+    setTrashing(false);
+    if (moveRun.current !== run) return;
+    if (all === undefined) {
+      stopSelecting();
+      onTrashed({ moved: [], failed: count });
+      return;
+    }
+    if (all.length !== total) {
+      await recount().catch(() => undefined);
+      onTrashed({ moved: [], failed: 0, changed: true });
+      return;
+    }
+    const ids = all.filter((id) => !selection.exclude.includes(id));
+    // More than the page shows: the person has not seen them all, so the number is asked.
+    if (ids.length > rows.length) setAsked(ids);
+    else await move(ids);
   }
 
   return {
@@ -338,6 +378,7 @@ export function useBulkEdit(input: BulkEditInput) {
       pending,
       onPendingChange: setPending,
       canApply:
+        !trashing &&
         count > 0 &&
         !counting &&
         !isEmptyDiff(diff) &&
@@ -346,6 +387,17 @@ export function useBulkEdit(input: BulkEditInput) {
         ),
       onApply: () => {
         setConfirm({ ...CLOSED, open: true, expected: count });
+      },
+    },
+    trashAsk: {
+      open: asked !== null,
+      count: asked?.length ?? 0,
+      onCancel: () => {
+        setAsked(null);
+      },
+      onConfirm: () => {
+        setAsked(null);
+        if (asked && !moving.current) void move(asked);
       },
     },
     confirm: {

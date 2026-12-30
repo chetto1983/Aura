@@ -4,7 +4,9 @@ import { Check, Clock, FileText, X } from 'lucide-react';
 import { Thumbnail } from './DocumentCard';
 import { UploadDuplicates } from './DocumentDuplicates';
 import { paperWords, titleOf, type LabelNames } from './documentsModel';
+import { useMoved } from './movedAway';
 import type { IncomingFile, useDocumentUploads } from './useDocumentUploads';
+import { useCapabilities } from '@/admin/useAdmin';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -65,7 +67,9 @@ interface IncomingRowsProps {
 export function IncomingRows({ uploads, names, onOpen }: IncomingRowsProps) {
   const { t, i18n } = useTranslation();
   const [shown, setShown] = useState(SHOWN);
-  const rows = uploads.items.slice(0, shown).map((item) => {
+  const moved = useMoved(useCapabilities().identityId);
+  const items = uploads.items.filter((item) => !moved.has(item.sourceKey ?? ''));
+  const rows = items.slice(0, shown).map((item) => {
     const words =
       item.row && paperWords(item.row, names, t('documents.unknownLabel'), i18n.language);
     return { item, words, phase: phaseOf(item, words?.correspondent) };
@@ -85,8 +89,8 @@ export function IncomingRows({ uploads, names, onOpen }: IncomingRowsProps) {
       document.removeEventListener('visibilitychange', look);
     };
   });
-  if (uploads.items.length === 0) return null;
-  const rest = uploads.items.length - rows.length;
+  if (items.length === 0) return null;
+  const rest = items.length - rows.length;
   return (
     <section aria-label={t('documents.workspace.justUploaded')} className="shrink-0 px-3 py-2">
       {uploads.lookupFailed && (

@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { fetchNeighbors, type DocumentNeighbors } from './documentNeighbors';
 import { listKey, readDocumentQuery } from './documentRoute';
+import { withoutMoved } from './movedAway';
 import { fetchTotal } from './documentsApi';
 import { useSavedViews } from './useDocumentWorkspace';
 
@@ -23,7 +24,10 @@ export function usePlace(id: string, identity: string) {
       const [found, total] = await Promise.all([
         fetchNeighbors(id, query, signal),
         // The number is a word beside a name: without it the steps still work.
-        fetchTotal(query.filter, signal).catch(() => undefined),
+        fetchTotal(query.filter, signal)
+          .then((all) => withoutMoved(client, identity, query.filter, { total: all }, signal))
+          .then((answer) => answer.total)
+          .catch(() => undefined),
       ]);
       // A change can take the paper off its own list: the way on is the one it had there.
       const held = client.getQueryData<Place>(queryKey);

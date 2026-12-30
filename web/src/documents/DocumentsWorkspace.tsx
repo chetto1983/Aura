@@ -14,6 +14,7 @@ import { PageHeading } from '../shell/PageHeading';
 import { EMPTY_FILTER, withField, type DocumentsFilter } from './documentsApi';
 import { BulkBar } from './BulkBar';
 import { BulkConfirmDialog } from './BulkConfirmDialog';
+import { TrashConfirmDialog } from './TrashConfirmDialog';
 import { FilterBar } from './FilterBar';
 import { useBulkEdit } from './useBulkEdit';
 import { readShownFields, saveDisplay, saveShownFields } from './documentsPrefs';
@@ -232,6 +233,7 @@ export default function DocumentsWorkspace({
         )}
       </div>
       <BulkConfirmDialog {...bulk.confirm} names={names} customFields={customFields} />
+      <TrashConfirmDialog {...bulk.trashAsk} />
       <div
         ref={scroller}
         data-page-scroll

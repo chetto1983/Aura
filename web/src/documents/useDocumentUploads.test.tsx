@@ -180,7 +180,7 @@ function store() {
     vi.fn((input: string, init?: RequestInit) => {
       const url = new URL(input, 'http://test');
       if (url.pathname.includes('upload')) {
-        const file = (init?.body as FormData).get('file') as File;
+        const file = (init as { body: FormData }).body.get('file') as File;
         const id = `${url.searchParams.get('id') ?? ''}${file.name}`;
         state.keys.push(id.slice(1));
         return Promise.resolve(json({ id }));

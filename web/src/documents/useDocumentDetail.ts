@@ -18,6 +18,7 @@ import {
   type TitleRefusal,
 } from './documentsApi';
 import { titleOf } from './documentsModel';
+import { hideMoved } from './movedAway';
 import { trashDocument, type TrashedDocument } from './trashApi';
 import type { DocumentListsState } from './useDocumentLists';
 import type { usePlace } from './useListPlace';
@@ -281,6 +282,7 @@ export function useDocumentDetail({
     guarded(() => {
       run(async (signal) => {
         const trashed = await trashDocument(doc.id);
+        hideMoved(client, identity, [trashed]);
         if (signal.aborted) return;
         freely(() => {
           onTrashed(trashed);
