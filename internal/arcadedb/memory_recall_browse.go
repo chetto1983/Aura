@@ -22,10 +22,13 @@ const (
 	recallBrowseIDMaxRunes     = 256
 )
 
-const recentConversationAnchorsStatement = "SELECT identity_id, conversation_id, turn_seq, role, " +
-	"content, content_hash, occurred_at, source_ref FROM " + conversationTurnType +
+// One anchor for each conversation, chosen before the limit: the last turns of all are nearly always
+// the main chat's.
+const recentConversationAnchorsStatement = "SELECT identity_id, conversation_id, max(turn_seq) AS turn_seq, " +
+	"max(occurred_at) AS last_at FROM " + conversationTurnType +
 	" WHERE identity_id = :identity_id AND deleted_at IS NULL" + recallExclusionMarker +
-	" ORDER BY occurred_at DESC, conversation_id ASC, turn_seq DESC LIMIT :recent_limit"
+	" GROUP BY identity_id, conversation_id" +
+	" ORDER BY last_at DESC, conversation_id ASC LIMIT :recent_limit"
 
 const recallConversationAfterStatement = "SELECT identity_id, conversation_id, turn_seq, role, " +
 	"content, content_hash, occurred_at, source_ref FROM " + conversationTurnType +
@@ -49,17 +52,16 @@ func (c *Client) recallRecent(ctx context.Context, request RecallRequest) (Recal
 	if err != nil {
 		return RecallResult{}, fmt.Errorf("arcadedb: recall recent conversations: %w", err)
 	}
+	if len(rows) == 0 {
+		params["recent_limit"] = 1
+		return c.emptyRecall(ctx, recentConversationAnchorsStatement, params, request.Exclude, "no_recent_conversations")
+	}
 	evidence := make([]RecallEvidence, 0, pageSize)
-	seen := make(map[string]struct{}, len(rows))
 	var drops recallDrops
 	defer func() { drops.report("recent") }()
 	for _, row := range rows {
 		anchor, ok := conversationTurnHitFromRow(row, request.IdentityID)
-		if !ok || anchor.ConversationID == "" ||
-			recallTurnExcluded(request.Exclude, anchor.ConversationID, anchor.Seq) {
-			continue
-		}
-		if _, duplicate := seen[anchor.ConversationID]; duplicate {
+		if !ok || anchor.ConversationID == "" {
 			continue
 		}
 		window, err := c.recallConversationWindow(ctx, anchor, recallWindowRadius, request.Exclude)
@@ -67,7 +69,6 @@ func (c *Client) recallRecent(ctx context.Context, request RecallRequest) (Recal
 			drops.record(err)
 			continue
 		}
-		seen[anchor.ConversationID] = struct{}{}
 		windowCopy := window
 		evidence = append(evidence, RecallEvidence{
 			Kind: RecallEvidenceConversation, Rank: len(evidence) + 1,
@@ -260,6 +261,23 @@ func (c *Client) recallCursorPage(
 			ConversationCandidates: len(turns), ConversationCount: 1,
 		},
 	}, nil
+}
+
+// emptyRecall answers a page with no turn. When the statement finds one without the exclusions, what was
+// asked for is there and was left out, and "no conversations" would be false.
+func (c *Client) emptyRecall(
+	ctx context.Context, statement string, params map[string]any, excluded []RecallExclusion, reason string,
+) (RecallResult, error) {
+	if len(excluded) > 0 {
+		rows, err := c.Query(ctx, applyRecallExclusions(statement, params, nil), params)
+		if err != nil {
+			return RecallResult{}, fmt.Errorf("arcadedb: recall what was left out: %w", err)
+		}
+		if len(rows) > 0 {
+			return activeConversationExcludedRecallResult(), nil
+		}
+	}
+	return recallConversationResult(nil, 0, reason), nil
 }
 
 func recallConversationResult(evidence []RecallEvidence, candidates int, emptyReason string) RecallResult {

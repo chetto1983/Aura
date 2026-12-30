@@ -138,6 +138,31 @@ func TestMemoryRecallLive_LongChatFromInside(t *testing.T) {
 		}
 	})
 
+	t.Run("what is only in the prompt is not called missing", func(t *testing.T) {
+		whole := []RecallExclusion{{ConversationID: longChatID}}
+		loaded := RecallRequest{Mode: RecallModePeriod, From: start.Add(time.Hour), To: start.Add(2 * time.Hour)}
+		nothing := RecallRequest{Mode: RecallModePeriod, From: start.Add(-2 * time.Hour), To: start.Add(-time.Hour)}
+		for name, test := range map[string]struct {
+			request RecallRequest
+			reason  string
+		}{
+			"a period in the prompt":    {loaded, "active_conversation_excluded"},
+			"an empty period":           {nothing, "no_conversations_in_period"},
+			"recent, with no other one": {RecallRequest{Mode: RecallModeRecent, Exclude: whole}, "active_conversation_excluded"},
+		} {
+			got := recall(t, test.request)
+			if len(got.Evidence) != 0 || !got.Abstained || got.Reason != test.reason {
+				t.Errorf("%s = %+v, want %s", name, got, test.reason)
+			}
+		}
+		elsewhere, err := client.RecallMemory(ctx, RecallRequest{
+			IdentityID: "identity-with-no-chat", Mode: RecallModeRecent, Exclude: whole,
+		})
+		if err != nil || elsewhere.Reason != "no_recent_conversations" {
+			t.Errorf("a person with no chat = %+v, %v; want no_recent_conversations", elsewhere, err)
+		}
+	})
+
 	t.Run("open and scroll", func(t *testing.T) {
 		open := RecallRequest{Mode: RecallModeOpen, ConversationID: longChatID, AnchorSeq: 4, Limit: 5}
 		for direction, anchor := range map[RecallDirection]int{RecallDirectionAfter: 4, RecallDirectionBefore: 8} {
@@ -177,4 +202,57 @@ func TestMemoryRecallLive_LongChatFromInside(t *testing.T) {
 			t.Fatalf("saffron from another chat = %+v", found)
 		}
 	})
+}
+
+// The main chat never ends and has nearly all the last turns, yet "recent" is a list of the person's
+// chats: it counts for one, by its last turn that can be read.
+func TestMemoryRecallLive_RecentListsTheChats(t *testing.T) {
+	client := disposableMemoryClient(t)
+	ctx := context.Background()
+	active, start := longChat(t, client)
+	for chat, minute := range map[string]int{"conversation-before": 3, "conversation-between": 7, "conversation-after": 100} {
+		projection := ConversationProjection{IdentityID: longChatIdentity, ConversationID: chat}
+		for seq := 1; seq <= 25; seq++ {
+			content := fmt.Sprintf("Message %d.", seq)
+			projection.Turns = append(projection.Turns, ConversationTurnProjection{
+				IdentityID: longChatIdentity, ConversationID: chat, Seq: seq,
+				Role: "user", Content: content, ContentHash: conversationContentHash(content),
+				OccurredAt: start.Add(time.Duration(minute)*time.Minute + time.Duration(seq)*time.Second),
+				SourceRef:  fmt.Sprintf("postgres://%s/turns/%d", chat, seq),
+			})
+		}
+		if err := client.ApplyConversationProjection(ctx, projection); err != nil {
+			t.Fatalf("ApplyConversationProjection: %v", err)
+		}
+	}
+	for name, test := range map[string]struct {
+		exclude []RecallExclusion
+		limit   int
+		want    []string
+	}{
+		"from the main chat": {[]RecallExclusion{active}, 0, []string{
+			"conversation-after 25", longChatID + " 8", "conversation-between 25", "conversation-before 25",
+		}},
+		"as many as asked": {[]RecallExclusion{active}, 2, []string{"conversation-after 25", longChatID + " 8"}},
+		"when none of it can be read": {[]RecallExclusion{{ConversationID: longChatID}}, 0, []string{
+			"conversation-after 25", "conversation-between 25", "conversation-before 25",
+		}},
+		"from another chat": {[]RecallExclusion{{ConversationID: "conversation-after"}}, 0, []string{
+			fmt.Sprintf("%s %d", longChatID, longChatTurns), "conversation-between 25", "conversation-before 25",
+		}},
+	} {
+		result, err := client.RecallMemory(ctx, RecallRequest{
+			IdentityID: longChatIdentity, Mode: RecallModeRecent, Limit: test.limit, Exclude: test.exclude,
+		})
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		var got []string
+		for _, evidence := range result.Evidence {
+			got = append(got, fmt.Sprintf("%s %d", evidence.Conversation.ConversationID, evidence.Conversation.AnchorSeq))
+		}
+		if !slices.Equal(got, test.want) {
+			t.Errorf("%s = %q, want %q", name, got, test.want)
+		}
+	}
 }

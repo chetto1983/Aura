@@ -52,7 +52,7 @@ func TestMemoryRecallReadsWhatLeftTheActiveConversation(t *testing.T) {
 				t.Fatalf("open = %+v after %q, want it left out", output, rec.statements)
 			}
 			_, rec = recall(t, stretches, MemoryRecallInput{Mode: "recent"}, source)
-			if last := rec.statements[1]; !strings.Contains(last, " AND conversation_id <> :excluded_conversation_id_0 ORDER BY") {
+			if last := rec.statements[1]; !strings.Contains(last, " AND conversation_id <> :excluded_conversation_id_0 GROUP BY") {
 				t.Fatalf("recent = %q, want the conversation left out", last)
 			}
 		})

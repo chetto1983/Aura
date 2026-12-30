@@ -26,13 +26,15 @@ func TestTheLadderSaysWhereThePromptBegins(t *testing.T) {
 		sum   Summarizer
 		cache compactionCache
 		want  int
+		// dropped: no summary stands for the turns before, and a line says where they are.
+		dropped bool
 	}{
 		"all of it is there":       {turns: short, cfg: roomyWindow, want: 2},
 		"a stored summary":         {turns: short, cfg: roomyWindow, sum: &fakeSummarizer{}, cache: stored, want: 4},
 		"a summary made early":     {turns: long, cfg: early, sum: &fakeSummarizer{summary: "condensed"}, want: 4},
 		"a summary at the cap":     {turns: long, cfg: small, sum: &fakeSummarizer{summary: "condensed"}, want: 4},
-		"turns dropped":            {turns: long, cfg: small, want: 4},
-		"a summary that failed":    {turns: long, cfg: small, sum: &fakeSummarizer{err: errors.New("down")}, want: 4},
+		"turns dropped":            {turns: long, cfg: small, want: 4, dropped: true},
+		"a summary that failed":    {turns: long, cfg: small, sum: &fakeSummarizer{err: errors.New("down")}, want: 4, dropped: true},
 		"no turn beside a summary": {turns: []Turn{long[0], compactionTurn("condensed", 3)}, cfg: roomyWindow, want: 0},
 		"no turn at all":           {cfg: roomyWindow, want: 0},
 	} {
@@ -49,7 +51,10 @@ func TestTheLadderSaysWhereThePromptBegins(t *testing.T) {
 				t.Fatalf("the prompt begins at turn %d, want %d", unloaded.Before, test.want)
 			}
 			// What the pointer sends the model to read is exactly what the recall may read.
-			if pointed := strings.Contains(joinContent(msgs), "[Turns 2-3 of this conversation"); pointed && (!unloaded.Has(2) || !unloaded.Has(3)) {
+			if got := strings.Contains(joinContent(msgs), "[Turns 2-3 of this conversation"); got != test.dropped {
+				t.Fatalf("the prompt points at turns 2 to 3: %v, want %v: %.200q", got, test.dropped, joinContent(msgs))
+			}
+			if test.dropped && (!unloaded.Has(2) || !unloaded.Has(3) || unloaded.Has(4)) {
 				t.Fatalf("the pointer names turns outside %+v", unloaded)
 			}
 		})

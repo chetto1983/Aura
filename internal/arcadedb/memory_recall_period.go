@@ -121,9 +121,14 @@ func (c *Client) recallPeriodPage(ctx context.Context, cursor RecallCursor, excl
 		params["after_conversation"] = cursor.ConversationID
 		params["after_seq"] = cursor.AnchorSeq
 	}
-	rows, err := c.Query(ctx, applyRecallExclusions(statement+recallPeriodOrder, params, excluded), params)
+	statement += recallPeriodOrder
+	rows, err := c.Query(ctx, applyRecallExclusions(statement, params, excluded), params)
 	if err != nil {
 		return RecallResult{}, fmt.Errorf("arcadedb: recall period: %w", err)
+	}
+	if len(rows) == 0 {
+		params["page_size"] = 1
+		return c.emptyRecall(ctx, statement, params, excluded, "no_conversations_in_period")
 	}
 	evidence := make([]RecallEvidence, 0)
 	positions := make(map[string]int)

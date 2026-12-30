@@ -81,7 +81,9 @@ func firstLoadedSeq(turns []Turn) int {
 func droppedSpan(before, after []Turn) (from, through int, ok bool) {
 	kept := make(map[int]struct{}, len(after))
 	for _, turn := range after {
-		kept[turn.Seq] = struct{}{}
+		if !isSynthetic(turn) {
+			kept[turn.Seq] = struct{}{}
+		}
 	}
 	for _, turn := range before {
 		if isSynthetic(turn) {
