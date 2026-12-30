@@ -22,7 +22,7 @@ const (
 	// it takes no entity.
 	CRMAccount = "account"
 	// CRMSummary is the workspace's counts, its pipeline by stage and its tasks due, counted by
-	// Relaticle in the person's time zone; it takes no entity.
+	// the CRM in the person's time zone; it takes no entity.
 	CRMSummary = "summary"
 	// CRMUploadURL is a signed address to PUT a file's bytes to, valid 5 minutes; it takes no
 	// entity.
@@ -33,7 +33,7 @@ const (
 )
 
 // CRMSearchArg carries a list's search text to the caller, which turns it into a filter on the
-// field that names the record. Relaticle never sees it.
+// field that names the record. The CRM never sees it.
 const CRMSearchArg = "q"
 
 // The errors the routes tell apart from a tool's own refusal (*ToolCallError) and from a failed
@@ -50,7 +50,7 @@ var (
 	ErrCRMTooLong = errors.New("the CRM write is too long")
 )
 
-// CRMAnswer is Relaticle's answer to a REST call, kept as it came, for the statuses the call
+// CRMAnswer is the CRM's answer to a REST call, kept as it came, for the statuses the call
 // expects. An upsert (POST /api/v1/{entity}/upsert): 201 created, 200 updated, 409 the value is
 // held by several records, 422 refused, 429 or 503 busy with Retry-After. A change to the stages
 // or to a custom field (/api/v1/aura/stages, /api/v1/aura/fields): 200 or 201, 403 not an Admin,
@@ -61,10 +61,9 @@ type CRMAnswer struct {
 	RetryAfter string
 }
 
-// CRMOptionChange is a choice field's whole new list of options, in order, for Relaticle's
-// SetCustomFieldOptions (docker/aura-crm/overlay/app/Http/Controllers/Aura/OptionsController.php);
-// the pipeline's stages are the deals' `stage` field. Removed names the options left out, as read
-// before the change: Relaticle refuses the change if the list moved since. Replacements maps a
+// CRMOptionChange is a choice field's whole new list of options, in order, for the CRM's
+// options route (internal/crm/crmserver); the pipeline's stages are the deals' `stage` field. Removed names the options left out, as read
+// before the change: the CRM refuses the change if the list moved since. Replacements maps a
 // removed option that records still hold to the kept option they move to.
 type CRMOptionChange struct {
 	Options      []CRMOption       `json:"options"`
@@ -73,8 +72,8 @@ type CRMOptionChange struct {
 }
 
 // CRMOption is one option of the new list: an existing one carries its id and the name it had
-// when read (Was), a new one only its name. Color, one of Relaticle's OptionColor values, recolours
-// it; left out, the option keeps its colour. Relaticle checks it against its palette. Description
+// when read (Was), a new one only its name. Color, one of the CRM's option colours, recolours
+// it; left out, the option keeps its colour. The CRM checks it against its palette. Description
 // explains the option, at most 500 characters: nil keeps the stored one, an empty string clears it.
 type CRMOption struct {
 	ID          string  `json:"id,omitempty"`
@@ -84,8 +83,8 @@ type CRMOption struct {
 	Description *string `json:"description,omitempty"`
 }
 
-// CRMFieldCreate is a new custom field for Relaticle's CreateCustomField
-// (docker/aura-crm/overlay/app/Http/Controllers/Aura/FieldsController.php): its name, its type
+// CRMFieldCreate is a new custom field for the CRM's
+// fields route (internal/crm/crmserver): its name, its type
 // and, for a choice, the choices in order.
 type CRMFieldCreate struct {
 	Name    string   `json:"name"`
@@ -95,7 +94,7 @@ type CRMFieldCreate struct {
 
 // CRMFieldUpdate renames a custom field, hides it (Active false: it leaves the schema the
 // cockpit and the agent read), shows it again, or sets a currency field's ISO code, which
-// Relaticle checks against the currencies it offers. A nil member is left as it is.
+// the CRM checks against the currencies it offers. A nil member is left as it is.
 type CRMFieldUpdate struct {
 	Name     *string `json:"name,omitempty"`
 	Active   *bool   `json:"active,omitempty"`

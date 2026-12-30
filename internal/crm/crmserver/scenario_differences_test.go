@@ -11,7 +11,7 @@ import (
 // The ways a step of a scenario may differ, for the entries of accepted. Each says what ours is to be, so
 // that anything else is still a defect.
 
-// refusedInstead is our refusal, with these words in it, of what Relaticle saved.
+// refusedInstead is our refusal, with these words in it, of what the recording saved.
 func refusedInstead(words string) func(want, got *answer) {
 	return func(want, got *answer) {
 		if !want.IsError && strings.Contains(toldBy(got), words) {
@@ -20,7 +20,7 @@ func refusedInstead(words string) func(want, got *answer) {
 	}
 }
 
-// keptAs is our save of a value, which Relaticle refused: the one row made in the table for it has this
+// keptAs is our save of a value, which the recording refused: the one row made in the table for it has this
 // JSON in the column, null when it has none.
 func keptAs(table, column, value string) func(want, got *answer) {
 	return func(want, got *answer) {
@@ -41,7 +41,7 @@ func keptAs(table, column, value string) func(want, got *answer) {
 	}
 }
 
-// swapped puts ours where Relaticle's answer and rows hold theirs, both as JSON. The rest is compared.
+// swapped puts ours where the recorded answer and rows hold theirs, both as JSON. The rest is compared.
 func swapped(pairs ...string) func(want, got *answer) {
 	ours := map[string]string{}
 	for i := 0; i < len(pairs); i += 2 {
@@ -77,7 +77,7 @@ func swapped(pairs ...string) func(want, got *answer) {
 	}
 }
 
-// withoutLine drops the history line of a field Relaticle gave a value and ours left empty.
+// withoutLine drops the history line of a field the recording gave a value and ours left empty.
 func withoutLine(code string) func(want, got *answer) {
 	return func(want, _ *answer) {
 		want.Rows = slices.DeleteFunc(want.Rows, func(row any) bool {
@@ -185,7 +185,7 @@ func historyContent(row any) string {
 	return string(written)
 }
 
-// nothingSaved is our answer that changes no row, to a call that changed rows in Relaticle. The answers
+// nothingSaved is our answer that changes no row, to a call that changed rows in the recording. The answers
 // are still compared.
 func nothingSaved(want, got *answer) {
 	if !got.IsError && len(got.Rows) == 0 {
@@ -193,14 +193,14 @@ func nothingSaved(want, got *answer) {
 	}
 }
 
-// savedNothingInstead is our answer that changes no row, to a call Relaticle failed on.
+// savedNothingInstead is our answer that changes no row, to a call that failed in the recording.
 func savedNothingInstead(want, got *answer) {
 	if want.IsError && !got.IsError && len(got.Rows) == 0 {
 		*want = *got
 	}
 }
 
-// foundInstead is our save in the one record that has the value, and in no other, where Relaticle had let a
+// foundInstead is our save in the one record that has the value, and in no other, where the recording had let a
 // second one take it and asked which of the two.
 func foundInstead(want, got *answer) {
 	asked, _ := routeBody(want)["matches"].([]any)
@@ -218,7 +218,7 @@ func foundInstead(want, got *answer) {
 	*want = *got
 }
 
-// unlinkedInstead is our removal of one link, which Relaticle refused: that row of the table goes, with its
+// unlinkedInstead is our removal of one link, which the recording refused: that row of the table goes, with its
 // line in the history, and nothing else changes.
 func unlinkedInstead(table string) func(want, got *answer) {
 	return func(want, got *answer) {
@@ -247,7 +247,7 @@ func switchesInItalian(want, _ *answer) {
 	})
 }
 
-// foundNow is the one record of that name, which Relaticle did not find.
+// foundNow is the one record of that name, which the recording did not find.
 func foundNow(name string) func(want, got *answer) {
 	return func(want, got *answer) {
 		for _, found := range append(answers(want), answers(got)...) {

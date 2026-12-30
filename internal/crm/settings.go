@@ -56,7 +56,7 @@ type Option struct {
 	Records     int     `json:"records"`
 }
 
-// defaultCurrency is a currency field's when it names none (compose.yaml gave Relaticle the same).
+// defaultCurrency is a currency field's when it names none.
 const defaultCurrency = "EUR"
 
 const currencyType = "currency"

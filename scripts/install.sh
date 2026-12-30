@@ -571,7 +571,7 @@ ensure_stt_model
 ensure_decide_model
 step "Starting the stack (this waits for every service to report healthy, then for Aura to be ready)"
 docker compose pull aura-cloudflared
-# A machine that still has Relaticle: the updater then removes what is left of it.
+# A machine that still has the old CRM: the updater then removes what is left of it.
 HEALTH_TIMEOUT_SECONDS=300
 prepare_crm_cutover
 stop_relaticle_helpers

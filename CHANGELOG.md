@@ -23,15 +23,15 @@ update.
 
 ### A team CRM the agent writes as each person
 
-- Relaticle 3.14.1 now runs on the appliance as one CRM the whole team shares. Install `crm` from
+- A CRM the whole team shares now runs on the appliance. Install `crm` from
   the cockpit's catalog. The agent reads and writes contacts, companies, deals, tasks and notes as
-  the person it works for, and Relaticle names that person as the writer of each record. Creates
+  the person it works for, and the CRM names that person as the writer of each record. Creates
   and updates run without asking; a delete waits for your card, which names the record it
-  removes. Relaticle's email tools are left out.
+  removes. The CRM's email tools are left out.
 - Each person is signed in with the token Aura already gives its own sidecars. The first time a
   person is seen, the CRM creates their user and makes them a member of the team workspace.
 - The CRM speaks Italian: field names, pipeline stages and validation errors. A few "not found"
-  messages are still in English, because Relaticle writes them in its code.
+  messages are still in English, because the CRM writes them in its code.
 - Before it adds a contact or a company, the agent looks it up by email, website or name, so asking
   twice does not make a second record.
 - A person you add can use their memory and the CRM from their first message. Until now their

@@ -12,7 +12,7 @@ import (
 	"strings"
 )
 
-// difference is one way the service answers otherwise than Relaticle, on purpose.
+// difference is one way the service answers otherwise than recorded, on purpose.
 type difference struct {
 	// reason is why, with the section of the spec or the ruling that decided it.
 	reason string
@@ -24,7 +24,7 @@ type difference struct {
 	settle func(want, got *answer)
 }
 
-// accepted is the one list of differences from Relaticle. Whatever is not here is a defect.
+// accepted is the one list of differences from the recording. Whatever is not here is a defect.
 var accepted = []difference{
 	{reason: "ids are made at each installation", files: []string{"new/*"}, settle: idsAside},
 	{reason: "R13: the words of a refusal are ours", files: []string{"records/*", "filters/*", "overview/*", "scenarios/create-*", "scenarios/settings-*"}, settle: ourRefusal},
@@ -231,7 +231,7 @@ func goneOptionsNamed(want, _ *answer) {
 	named(want.Value)
 }
 
-// toTheCent rounds Relaticle's sums of floating-point numbers, 4273.299999999999, to the cent.
+// toTheCent rounds the recorded sums of floating-point numbers, 4273.299999999999, to the cent.
 func toTheCent(want, _ *answer) {
 	for _, found := range answers(want) {
 		for _, summed := range append(rows(found), found) {
@@ -350,7 +350,7 @@ func sameTexts(want, got map[string]map[string]any, keys ...string) {
 	}
 }
 
-// ownChoiceAsExample takes our example of a choice for Relaticle's fixed one, when it is a label of the
+// ownChoiceAsExample takes our example of a choice for the recording's fixed one, when it is a label of the
 // field, alone or in a list as theirs is.
 func ownChoiceAsExample(want, got *answer) {
 	theirs := map[string]bool{`"In progress"`: true, `["Enterprise","EU"]`: true}
@@ -397,14 +397,14 @@ func noRelatedConditions(want, got *answer) {
 	}
 }
 
-// relatedConditionRefused is our refusal of a filter Relaticle takes, when it is that one.
+// relatedConditionRefused is our refusal of a filter the recording takes, when it is that one.
 func relatedConditionRefused(want, got *answer) {
 	if !want.IsError && strings.Contains(refusalText(got), "campi di un record collegato") {
 		*want = *got
 	}
 }
 
-// undeclaredRefused is our refusal of an argument Relaticle ignored, when it is that one.
+// undeclaredRefused is our refusal of an argument the recording ignores, when it is that one.
 func undeclaredRefused(want, got *answer) {
 	if !want.IsError && strings.Contains(toldBy(got), "non è accettato qui") {
 		*want = *got
@@ -440,7 +440,7 @@ func foundEscaped(_, got *answer) {
 	}
 }
 
-// answeredInstead takes our answer where Relaticle refused; TestHistoryGoesAllTheWayBack says what it
+// answeredInstead takes our answer where the recording refused; TestHistoryGoesAllTheWayBack says what it
 // holds.
 func answeredInstead(want, got *answer) {
 	if want.IsError && !got.IsError {

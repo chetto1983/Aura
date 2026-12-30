@@ -111,7 +111,7 @@ func (f field) value(stored sqlc.RecordValuesRow) (any, error) {
 	return nil, nil
 }
 
-// answeredHTML writes rich text as Relaticle answers it: an apostrophe is stored `&#039;` and read as
+// answeredHTML writes rich text as it is answered: an apostrophe is stored `&#039;` and read as
 // itself, a hard blank the other way round. The recording shows `&amp;` left as it is.
 func answeredHTML(stored string) string {
 	return tagOrQuote.ReplaceAllStringFunc(answeredMarks.Replace(stored), func(found string) string {
@@ -141,7 +141,7 @@ func (f field) list(raw []byte) ([]choice, error) {
 // errNotListed is said of a stored value that is no list of texts.
 var errNotListed = errors.New("it is not a list of texts")
 
-// listed reads what a field of several values keeps, as this service or Relaticle wrote it: a number is its
+// listed reads what a field of several values keeps, whether this service wrote it or not: a number is its
 // text, as is a yes or a no, and a null is nothing. What cannot be read at all is left out and said, the rest
 // is kept.
 func listed(raw []byte) ([]string, error) {

@@ -6,7 +6,7 @@ import (
 	"fmt"
 )
 
-// The two claims that name the person a token is minted for. Relaticle, the team CRM, signs the person
+// The two claims that name the person a token is minted for. The team CRM signs the person
 // in by them and names each record's writer (docs/superpowers/specs/2026-12-05-crm-cockpit-view-design.md
 // §2); the other resource servers ignore them.
 const (
@@ -26,7 +26,7 @@ type MCPProfile struct {
 type MCPProfileLookup func(ctx context.Context, identityID string) (MCPProfile, error)
 
 // profile is the identity's profile, or the zero one on a server built without a lookup. A lookup
-// error mints nothing: a token missing the email is one Relaticle refuses, reported as a bad token.
+// error mints nothing: a token missing the email is one the CRM refuses, reported as a bad token.
 func (s *OAuthServer) profile(ctx context.Context, identityID string) (MCPProfile, error) {
 	if s.profiles == nil {
 		return MCPProfile{}, nil

@@ -56,7 +56,7 @@ type EmailHeldByAnotherParams struct {
 	UserID string
 }
 
-// The email asked about is in lower case; an account made in Relaticle itself keeps its own as typed.
+// The email asked about is in lower case; an account that an installation already had may keep its own as typed.
 func (q *Queries) EmailHeldByAnother(ctx context.Context, arg EmailHeldByAnotherParams) (bool, error) {
 	row := q.db.QueryRow(ctx, emailHeldByAnother, arg.Email, arg.UserID)
 	var exists bool
@@ -138,7 +138,7 @@ type InsertUserParams struct {
 	Now                pgtype.Timestamp
 }
 
-// No password: nobody signs in to Relaticle's own screens with this account.
+// No password: nobody signs in with this account but through Aura's token.
 func (q *Queries) InsertUser(ctx context.Context, arg InsertUserParams) error {
 	_, err := q.db.Exec(ctx, insertUser,
 		arg.ID,
@@ -159,8 +159,7 @@ type LockIdentityParams struct {
 	Subject string
 }
 
-// The lock Relaticle's own sign-in takes (docker/aura-crm, AuraUserResolver), so that the two never
-// race for the same person.
+// One person's first sign-ins wait for each other, so that they never make two accounts.
 func (q *Queries) LockIdentity(ctx context.Context, arg LockIdentityParams) error {
 	_, err := q.db.Exec(ctx, lockIdentity, arg.Issuer, arg.Subject)
 	return err

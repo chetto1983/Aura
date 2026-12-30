@@ -26,7 +26,7 @@ type CRMTokens interface {
 	AccessToken(ctx context.Context, server string) (string, error)
 }
 
-// crmREST calls Relaticle's REST routes beside its MCP route, as the identity in ctx: the same
+// crmREST calls the CRM's REST routes beside its MCP route, as the identity in ctx: the same
 // grant, and the same role header as its MCP calls (crm_role.go), since both pass one guard.
 type crmREST struct {
 	baseURL string
@@ -50,7 +50,7 @@ func newCRMREST(baseURL, server string, tokens CRMTokens, admins Administrators)
 	}
 }
 
-// call sends payload (nil for none) to /api/v1/<route> and keeps Relaticle's answer as it came
+// call sends payload (nil for none) to /api/v1/<route> and keeps the CRM's answer as it came
 // when its status is one of expected and its body is JSON; any other answer is an error.
 func (c crmREST) call(ctx context.Context, method, route string, payload []byte, expected ...int) (mcp.CRMAnswer, error) {
 	if c.tokens == nil || c.baseURL == "" {

@@ -83,7 +83,7 @@ func TestFirstSightRace(t *testing.T) {
 	}
 }
 
-func TestFirstSightWritesWhatRelaticleWould(t *testing.T) {
+func TestFirstSightWritesTheRecordedRows(t *testing.T) {
 	t.Parallel()
 	address := crmtest.RecordedDatabase(t)
 	pool := crmtest.Open(t, address)
@@ -140,7 +140,7 @@ func TestEmailHeldByAnotherAccount(t *testing.T) {
 		t.Fatal("the refused person left something in the tables")
 	}
 
-	// An account made in Relaticle itself keeps its email as it was typed.
+	// An account an installation already had keeps its email as it was typed.
 	if _, err := pool.Exec(t.Context(), "UPDATE users SET email = 'Owner@Aura-CRM.invalid' WHERE email = 'owner@aura-crm.invalid'"); err != nil {
 		t.Fatal(err)
 	}
@@ -269,7 +269,7 @@ func TestAccount(t *testing.T) {
 }
 
 // The two services may share a database for a while, and take the same lock for the same person.
-func TestSignInWaitsForRelaticlesLock(t *testing.T) {
+func TestSignInWaitsForThePersonsLock(t *testing.T) {
 	store, pool := openStore(t)
 	other, err := pool.Acquire(t.Context())
 	if err != nil {
@@ -283,7 +283,7 @@ func TestSignInWaitsForRelaticlesLock(t *testing.T) {
 	impatient, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
 	defer cancel()
 	if _, err := store.SignIn(impatient, gina, crm.RoleMember); !errors.Is(err, context.DeadlineExceeded) {
-		t.Errorf("SignIn while Relaticle holds the lock = %v, want it to wait", err)
+		t.Errorf("SignIn while another sign-in holds the lock = %v, want it to wait", err)
 	}
 	if _, err := other.Exec(t.Context(), "SELECT pg_advisory_unlock(hashtextextended($1, 0))", lock); err != nil {
 		t.Fatal(err)

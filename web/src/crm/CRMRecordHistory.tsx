@@ -9,7 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useNow } from '@/lib/useNow';
 
-/** A record's history, from Relaticle's activity log: who changed it, when, what changed, and
+/** A record's history, from the CRM's activity log: who changed it, when, what changed, and
  * "via Aura" for a change Aura's agent made for that person rather than their own click. */
 export function CRMRecordHistory({
   entity,
@@ -112,7 +112,7 @@ function Entry({
 
 type FieldChange = CRMHistoryEntry['changes'][number];
 
-/** One changed field: Relaticle names a custom field by its name, the schema says its type. */
+/** One changed field: the CRM names a custom field by its name, the schema says its type. */
 function Change({
   entity,
   change,

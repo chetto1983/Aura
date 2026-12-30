@@ -1,7 +1,7 @@
 package crm
 
-// What an administrator does to the fields of a kind of record, in the rows Relaticle keeps and with the
-// lines it writes about them (testdata/recorded/scenarios/settings-*).
+// What an administrator does to the fields of a kind of record, in the rows of the tables and with the
+// history lines about them (testdata/recorded/scenarios/settings-*).
 
 import (
 	"context"

@@ -17,17 +17,17 @@ import (
 )
 
 const (
-	// crmMediaMaxBytes is Relaticle's own upload limit (10240 KB), so no file it stores is cut.
+	// crmMediaMaxBytes is the CRM's own upload limit (10240 KB), so no file it stores is cut.
 	crmMediaMaxBytes = 10 << 20
 	// crmFileFormMaxBytes is one file at that limit with its multipart envelope.
 	crmFileFormMaxBytes = crmMediaMaxBytes + 64<<10
-	// crmUploadPath is where Relaticle receives a file's bytes, on its MCP route (routes/ai.php).
+	// crmUploadPath is where the CRM receives a file's bytes, beside its MCP route.
 	crmUploadPath = "/mcp/uploads/"
 )
 
 var errCRMFileTooLarge = errors.New("the file is over the CRM's limit")
 
-// crmMediaHeaders are Relaticle's answer headers the browser needs: the file's type, its download
+// crmMediaHeaders are the CRM's answer headers the browser needs: the file's type, its download
 // name, and the sandboxing that keeps a served file from running as a page.
 var crmMediaHeaders = []string{
 	"Content-Type", "Content-Disposition", "Cache-Control", "Content-Security-Policy", "X-Content-Type-Options",
@@ -39,10 +39,10 @@ var (
 	crmMediaSignature = regexp.MustCompile(`^[0-9a-f]{64}$`)
 )
 
-// crmMedia opens a file a CRM rich text references, and sends one the person attaches. Relaticle answers a read with links signed
+// crmMedia opens a file a CRM rich text references, and sends one the person attaches. The CRM answers a read with links signed
 // for the address the MCP call reached, valid 30 minutes (prd.md §13, 2026-12-10): an address the
 // browser cannot reach in Compose. The daemon reaches that same address, so it forwards the signed
-// request unchanged. The signature is Relaticle's own access check; the route adds the session.
+// request unchanged. The signature is the CRM's own access check; the route adds the session.
 type crmMedia struct {
 	base   string
 	links  *regexp.Regexp
@@ -50,7 +50,7 @@ type crmMedia struct {
 }
 
 // SetCRMMedia points the media route at the CRM base the MCP calls use; empty leaves links as
-// Relaticle wrote them and the route at 503.
+// the CRM wrote them and the route at 503.
 func (s *Server) SetCRMMedia(base string) {
 	base = strings.TrimRight(base, "/")
 	if base == "" {
@@ -71,7 +71,7 @@ func (s *Server) SetCRMMedia(base string) {
 }
 
 // rewrite points every signed link in a CRM answer at the daemon's route, byte for byte, so the
-// key order and the separator Relaticle wrote (&amp; in HTML, & elsewhere) stay as they were.
+// key order and the separator the CRM wrote (&amp; in HTML, & elsewhere) stay as they were.
 func (m *crmMedia) rewrite(body []byte) []byte {
 	if m == nil {
 		return body
@@ -91,7 +91,7 @@ func (s *Server) handleCRMMedia(w http.ResponseWriter, r *http.Request) {
 		writeJSONStatus(w, http.StatusBadRequest, map[string]string{"error": "invalid_media"})
 		return
 	}
-	// Only the two signed parameters travel: Relaticle refuses a link with any other.
+	// Only the two signed parameters travel: the CRM refuses a link with any other.
 	target := m.base + "/media/" + uuid + "?expires=" + expires + "&signature=" + signature
 	req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, target, nil) //nolint:gosec // G704: the CRM sidecar's fixed base; uuid and query pattern-checked.
 	if err != nil {
@@ -107,7 +107,7 @@ func (s *Server) handleCRMMedia(w http.ResponseWriter, r *http.Request) {
 	defer func() { _ = resp.Body.Close() }()
 	switch {
 	case resp.StatusCode == http.StatusForbidden:
-		// Relaticle's signed middleware: the link expired (30 minutes) or was altered.
+		// The CRM's signature check: the link expired (30 minutes) or was altered.
 		writeJSONStatus(w, http.StatusForbidden, map[string]string{"error": "crm_media_expired"})
 	case resp.StatusCode == http.StatusNotFound:
 		writeJSONStatus(w, http.StatusNotFound, map[string]string{"error": "not_found"})
@@ -130,16 +130,16 @@ func (s *Server) handleCRMMedia(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// crmUploadTarget is create-upload-url's answer, as Relaticle 3.15.1 gave it on 2026-12-10.
+// crmUploadTarget is create-upload-url's answer, as recorded on 2026-12-10.
 type crmUploadTarget struct {
 	UploadID string            `json:"upload_id"`
 	URL      string            `json:"url"`
 	Headers  map[string]string `json:"headers"`
 }
 
-// handleCRMFileUpload is "Allega un file": the bytes go to Relaticle in its own three steps, as the
+// handleCRMFileUpload is "Allega un file": the bytes go to the CRM in its own three steps, as the
 // signed-in person, and the answer is upload-file's, a pending file that a rich text claims when it
-// links it. Relaticle judges the type, the content and its hourly limit, in its own words.
+// links it. The CRM judges the type and the content, in its own words.
 func (s *Server) handleCRMFileUpload(w http.ResponseWriter, r *http.Request) {
 	m := s.crmMedia
 	if m == nil {
@@ -193,7 +193,7 @@ func (s *Server) handleCRMFileUpload(w http.ResponseWriter, r *http.Request) {
 }
 
 // put sends the file's bytes to the address create-upload-url signed, with the headers it named.
-// Relaticle needs the length up front (ReceiveUploadController) and answers 204.
+// The length goes up front, and the CRM answers 204.
 func (m *crmMedia) put(ctx context.Context, target crmUploadTarget, body io.Reader, size int64) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPut, target.URL, body) //nolint:gosec // G704: checked against the CRM sidecar's fixed base.
 	if err != nil {

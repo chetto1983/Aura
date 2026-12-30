@@ -30,7 +30,7 @@ func base(containerURL, portEnv, defaultPort string) string {
 // default 8097).
 func Gofer() string { return base("http://aura-gofer:8090", "AURA_GOFER_PORT", "8097") }
 
-// CRM is the team CRM's base, Relaticle in docker/aura-crm, which serves MCP at /mcp (AURA_CRM_PORT,
+// CRM is the team CRM's base, cmd/aura-crm, which serves MCP at /mcp (AURA_CRM_PORT,
 // default 8098).
 func CRM() string { return base("http://aura-crm:8080", "AURA_CRM_PORT", "8098") }
 

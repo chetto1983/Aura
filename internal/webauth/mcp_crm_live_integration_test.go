@@ -29,7 +29,7 @@ const liveCRMResource = "http://127.0.0.1:8098/mcp"
 
 // The team CRM (docker/aura-crm) is one workspace every person shares, so the property
 // is not isolation: it is that each identity is signed in as its own person, by tokens Aura's
-// own plugin mints and aura serve's JWKS verifies (plan 2026-12-05-crm-relaticle-serves-aura-identities,
+// own plugin mints and aura serve's JWKS verifies (plan 2026-12-05 (CRM identities),
 // Task 1). The running image must also serve exactly the tools of this commit.
 func TestCRMLiveSignsEachIdentityIntoTheTeam(t *testing.T) {
 	ignoreExisting := goleak.IgnoreCurrent()
@@ -57,7 +57,7 @@ type liveCRMPerson struct {
 }
 
 // newLiveCRMPerson is a person no earlier run has met: the guard refuses a new subject whose email
-// a linked Relaticle user already holds, so a fixed email would fail every run after the first
+// a linked CRM user already holds, so a fixed email would fail every run after the first
 // against a CRM database that is kept.
 func newLiveCRMPerson(tag, name string) liveCRMPerson {
 	subject := uuid.NewString()

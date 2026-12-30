@@ -1,5 +1,5 @@
 // Asks the CRM's requests from a cockpit page where a person is already signed in: load this file in the
-// page, then crmEval.start(requests, {run: 'relaticle-1'}), crmEval.status(), crmEval.result().
+// page, then crmEval.start(requests, {run: 'crm-1'}), crmEval.status(), crmEval.result().
 // It makes the cockpit's own calls (web/src/chat/sseAdapter.ts, web/src/approvals/useApprovals.ts), so no
 // password, cookie or token appears here. What Aura did is read from the tables by scripts/crm_agent_eval.py.
 (() => {

@@ -8,7 +8,7 @@ import { deleteCRMField, type CRMField } from './settingsApi';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
-/** Deletes a custom field after one confirmation naming it. Relaticle refuses a shown field that
+/** Deletes a custom field after one confirmation naming it. The CRM refuses a shown field that
  * records still hold a value for, and says so: the refusal stays in the confirmation. */
 export function CRMFieldDelete({
   entity,

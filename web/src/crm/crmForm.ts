@@ -16,11 +16,11 @@ import { blankHtml } from '@/components/mailHtml';
 
 /**
  * The record panel's form: what each schema field type is edited as, the values a record starts
- * from, and the write a save sends. Relaticle reads a list field (emails, phones, links,
+ * from, and the write a save sends. The CRM reads a list field (emails, phones, links,
  * domains) as `[{id, label}]` and writes it as a list of strings; a choice is read as
  * `{id, label}` and written by its id; a rich text is written as HTML and read back as HTML; a
  * date-time takes a day alone and stores its midnight UTC, as a date does (measured 2026-12-05 on
- * Relaticle 3.14.1). A phone is written in E.164 (phone.ts); one that is not a number is written as
+ * the CRM). A phone is written in E.164 (phone.ts); one that is not a number is written as
  * typed, and unwritablePhones keeps it from being sent.
  */
 
@@ -65,7 +65,7 @@ export type Relation = 'company' | 'contact';
 const RELATION_FIELD = { company: 'company_id', contact: 'contact_id' } as const;
 
 /** The relations each entity's form picks, as its write tool takes them: a person's company; a
- * deal's company and contact person (Relaticle's create- and update-opportunity-tool). */
+ * deal's company and contact person (the CRM's create- and update-opportunity-tool). */
 export const FORM_RELATIONS: Readonly<Record<CRMKind, readonly Relation[]>> = {
   people: ['company'],
   companies: [],
@@ -74,7 +74,7 @@ export const FORM_RELATIONS: Readonly<Record<CRMKind, readonly Relation[]>> = {
   tasks: [],
 };
 
-/** The attribute that names a record (Relaticle's V1 resources): a note and a task carry a
+/** The attribute that names a record (the CRM's records): a note and a task carry a
  * title. */
 export const NAME_FIELD: Readonly<Record<CRMKind, 'name' | 'title'>> = {
   people: 'name',
@@ -89,7 +89,7 @@ export interface CRMForm {
   readonly company: CRMRelated | null;
   readonly contact: CRMRelated | null;
   /** The member a task is assigned to, or a company's owner; "" for nobody. The cockpit assigns
-   * one person to a task, though Relaticle takes several. */
+   * one person to a task, though the CRM takes several. */
   readonly assignee: string;
   readonly fields: Readonly<Record<string, FormValue>>;
 }
@@ -134,7 +134,7 @@ export function startForm(
   };
 }
 
-/** A form value as Relaticle writes it; an emptied field is null, which clears it. */
+/** A form value as the CRM writes it; an emptied field is null, which clears it. */
 function written(field: CRMSchemaField, value: FormValue): unknown {
   const kind = fieldKind(field);
   if (kind === 'list') {
@@ -199,7 +199,7 @@ export function formWrite(
   };
 }
 
-/** Whether the write carries a phone that is not a number: Relaticle would refuse the whole save. */
+/** Whether the write carries a phone that is not a number: the CRM would refuse the whole save. */
 export function unwritablePhones(write: CRMWrite, schema: CRMSchema | undefined): boolean {
   return Object.entries(write.custom_fields ?? {}).some(
     ([code, value]) =>

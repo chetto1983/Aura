@@ -3,7 +3,7 @@ import type { CRMSchema } from './crmApi';
 import { dayIn, doneOption, dueGroup, mineFilter } from './myTasks';
 
 describe('my tasks', () => {
-  it('finds the done status by the name Relaticle gives it, in any of its languages', () => {
+  it('finds the done status by the name the CRM gives it, in any of its languages', () => {
     const status = (label: string): CRMSchema => ({
       custom_fields: {
         status: {
@@ -24,7 +24,7 @@ describe('my tasks', () => {
     expect(doneOption(undefined)).toBeNull();
   });
 
-  it('asks Relaticle for the tasks assigned to the reader, less the done ones', () => {
+  it('asks the CRM for the tasks assigned to the reader, less the done ones', () => {
     expect(mineFilter('end')).toEqual({
       assigned_to_me: { $eq: true },
       custom_fields: { status: { $not_in: ['end'] } },
@@ -39,7 +39,7 @@ describe('my tasks', () => {
     expect(dayIn('America/Los_Angeles', new Date('2026-12-07T05:00:00Z'))).toBe('2026-12-06');
   });
 
-  it("groups a due day against today, with Relaticle's seven-day week", () => {
+  it("groups a due day against today, with the CRM's seven-day week", () => {
     const today = '2026-12-06';
     expect(dueGroup('2026-12-05T00:00:00.000000Z', today)).toBe('overdue');
     expect(dueGroup('2026-12-06T00:00:00.000000Z', today)).toBe('today');

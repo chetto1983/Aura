@@ -1,7 +1,6 @@
 package crm
 
-// The cleaning of the files nobody linked, which Relaticle did with a command of its own
-// (app:purge-pending-uploads). It goes by the rows alone: nothing is in the bucket without one (W75).
+// The cleaning of the files nobody linked. It goes by the rows alone: nothing is in the bucket without one (W75).
 
 import (
 	"context"

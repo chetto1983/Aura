@@ -60,7 +60,7 @@ func crmRoute(entity, verb string) (string, map[string]any, bool) {
 
 // CRMCaller runs the cockpit's CRM calls on the `crm` mount. The mount comes and goes with the
 // operator's install, so host is asked on every call. The call runs on the session of the
-// identity in ctx, as the agent's calls do (identitySessionPool): Relaticle names that person as
+// identity in ctx, as the agent's calls do (identitySessionPool): the CRM names that person as
 // the writer.
 type CRMCaller struct {
 	host func() *MountedServer
@@ -100,7 +100,7 @@ func (c CRMCaller) Call(ctx context.Context, entity, verb string, args map[strin
 }
 
 // crmCheckWrite admits only the fields the entity's write takes, each of the JSON kind its tool
-// declares; an update also carries the record's id, and a delete the id alone. Relaticle then
+// declares; an update also carries the record's id, and a delete the id alone. The CRM then
 // judges the values themselves.
 func crmCheckWrite(entity CRMEntity, verb string, args map[string]any) error {
 	writes := entity.Writes

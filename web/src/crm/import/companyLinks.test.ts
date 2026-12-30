@@ -24,7 +24,7 @@ interface Call {
 }
 
 /**
- * The daemon's routes over a CRM holding `companies`: the list answers Relaticle's filters as
+ * The daemon's routes over a CRM holding `companies`: the list answers the CRM's filters as
  * measured (a name contained in any letter case, a domain among a company's own), a create
  * answers a new id, an upsert 201. `busy` makes the first company create answer 429.
  */

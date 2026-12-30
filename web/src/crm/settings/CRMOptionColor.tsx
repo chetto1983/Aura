@@ -4,7 +4,7 @@ import { OPTION_COLORS, optionColor } from '../optionColors';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
-/** An option's colour, chosen from Relaticle's palette: a swatch that opens the twelve. */
+/** An option's colour, chosen from the CRM's palette: a swatch that opens the twelve. */
 export function CRMOptionColor({
   value,
   label,

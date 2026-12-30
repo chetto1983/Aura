@@ -18,7 +18,7 @@ export interface CRMAttaching {
   readonly onUploading: (uploading: boolean) => void;
 }
 
-/** Relaticle's own limit (UploadAllowlist::maxBytes): a larger file is not sent at all. */
+/** The CRM's own limit: a larger file is not sent at all. */
 const FILE_MAX_BYTES = 10 << 20;
 
 /** A rich text field of the form. A text holding what the editor would drop is shown, never

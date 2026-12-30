@@ -39,7 +39,7 @@ func prepare(ctx context.Context, url string, pool *pgxpool.Pool) error {
 
 // beforeMigrating holds an installation to the tables the service knows before anything in it is made
 // or dropped. On one the service never migrated, the migration would make a table that is gone anew,
-// empty, beside the records, and on one switched off since an older Relaticle it would add tables to a
+// empty, beside the records, and on one with older tables it would add tables to a
 // database that is then refused. On one that still has tables to drop, whoever made it, there is no
 // way to have them back.
 func beforeMigrating(ctx context.Context, pool *pgxpool.Pool) error {

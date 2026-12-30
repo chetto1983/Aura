@@ -1,7 +1,7 @@
 import type { CRMFilter, CRMRecord, CRMSchema } from './crmApi';
 
-/** The names Relaticle gives a task's done status in the locales it ships
- * (`TaskField::doneNames`, read 2026-12-06): its summary leaves that option out of the tasks due,
+/** The names the CRM gives a task's done status in the locales it ships
+ * (doneNames, internal/crm/pipeline.go): its summary leaves that option out of the tasks due,
  * and so does the cockpit. */
 const DONE_NAMES: ReadonlySet<string> = new Set([
   'Done',
@@ -17,7 +17,7 @@ export function doneOption(schema: CRMSchema | undefined): string | null {
   return options.find((option) => DONE_NAMES.has(option.label))?.id ?? null;
 }
 
-/** The tasks assigned to the person who reads, as Relaticle knows them (`assigned_to_me`), less
+/** The tasks assigned to the person who reads, as the CRM knows them (`assigned_to_me`), less
  * the done ones. */
 export function mineFilter(done: string | null): CRMFilter {
   const mine = { assigned_to_me: { $eq: true } };
@@ -43,7 +43,7 @@ function addDays(day: string, days: number): string {
   return date.toISOString().slice(0, 10);
 }
 
-/** Where a task falls by its due day. The week is Relaticle's own: the seven days from today
+/** Where a task falls by its due day. The week is the CRM's own: the seven days from today
  * (`CrmSummaryQuery`). The cockpit writes a due date as a day at midnight UTC, so the day is the
  * date's first ten characters. */
 export function dueGroup(due: unknown, today: string): DueGroup {
@@ -54,7 +54,7 @@ export function dueGroup(due: unknown, today: string): DueGroup {
   return day < addDays(today, 7) ? 'week' : 'later';
 }
 
-/** The tasks by due group, each group in the order the tasks came (Relaticle's, by due date). */
+/** The tasks by due group, each group in the order the tasks came (the CRM's, by due date). */
 export function groupByDue(tasks: readonly CRMRecord[], today: string): Map<DueGroup, CRMRecord[]> {
   const groups = new Map<DueGroup, CRMRecord[]>();
   for (const task of tasks) {

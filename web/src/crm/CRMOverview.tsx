@@ -23,7 +23,7 @@ interface StageRow {
   readonly amount: number;
 }
 
-/** The stages in the board's order with their colours, each with the deals Relaticle counted in
+/** The stages in the board's order with their colours, each with the deals the CRM counted in
  * it; a stage the summary names that the settings do not (renamed between the two reads) last. */
 function stageRows(
   summary: CRMSummary,
@@ -44,9 +44,9 @@ function stageRows(
   return rows;
 }
 
-/** "Panoramica": what Relaticle's summary counts (the records, the pipeline by stage, the team's
+/** "Panoramica": what the CRM's summary counts (the records, the pipeline by stage, the team's
  * tasks due) and the reader's own tasks due, each leading to the list it counts. Nothing here is
- * computed that Relaticle already computes. */
+ * computed that the CRM already computes. */
 export function CRMOverview({ onEntity, onPipeline, onMine }: Props) {
   const { t, i18n } = useTranslation();
   const currency = useCRMCurrency('opportunities', 'amount');

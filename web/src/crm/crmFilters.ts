@@ -2,10 +2,10 @@ import type { CRMEntity, CRMFilter, CRMOption, CRMSchema } from './crmApi';
 
 /**
  * The list's sort and filters, Atomic CRM's (contacts/ContactListFilter.tsx at 3db4d5b) mapped
- * onto what Relaticle 3.14.1 filters and sorts on, measured 2026-12-05 through /api/crm:
+ * onto what the CRM filters and sorts on, measured 2026-12-05 through /api/crm:
  * `updated_at` stands for Atomic's `last_seen`, each toggle field of the schema (a company's
  * ICP) is a filter of its own, each choice field (a deal's stage, tags) a group of its options,
- * and "Le mie" is Atomic's account manager: a company's `accountOwner`, the one owner Relaticle
+ * and "Le mie" is Atomic's account manager: a company's `accountOwner`, the one owner the CRM
  * keeps.
  */
 
@@ -46,8 +46,8 @@ export interface ChoiceField {
   readonly options: readonly CRMOption[];
 }
 
-/** The operator each choice type filters with, measured on Relaticle 3.14.1
- * (`CustomFieldFilterSchema::operatorsForType`): a field of one option takes `$in`, a field of
+/** The operator each choice type filters with, measured on the CRM
+ * (internal/crm/filter.go): a field of one option takes `$in`, a field of
  * several `$has_any`, and both match by option id. */
 const CHOICE_TYPES: Readonly<Record<string, boolean>> = {
   select: false,

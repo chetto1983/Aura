@@ -5,9 +5,8 @@ import { findNamed, spaced, type Found } from './nameLookup';
 /**
  * A people file's company column, turned into the company the person is linked to. A cell that
  * reads as a web address is matched on the company's domains, anything else on its name, letter
- * case aside; a company not found is created, so a second import finds it. Relaticle's own import
- * creates a company for every name, since names are not unique; here a name held by several
- * companies stops the row instead of guessing between them (spec §8).
+ * case aside; a company not found is created, so a second import finds it. Names are not unique, so
+ * a name held by several companies stops the row instead of guessing between them (spec §8).
  */
 
 /** `acme.it`, `www.acme.it`, `https://acme.it/chi-siamo`: an address, not a name. */

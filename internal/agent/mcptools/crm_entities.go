@@ -1,17 +1,16 @@
 package mcptools
 
-// CRMEntity is one kind of record in the team CRM (Relaticle, docker/aura-crm): the operator's word
-// for it on a card, its name in get-crm-schema-tool, the attribute that names a record (Relaticle's
-// app/Http/Resources/V1/*Resource.php: tasks and notes have a title, the rest a name), the tools
-// that read and write it, and the fields the cockpit may write. The delete card and the cockpit
-// both read this one table.
+// CRMEntity is one kind of record in the team CRM (cmd/aura-crm): the operator's word
+// for it on a card, its name in get-crm-schema-tool, the attribute that names a record (tasks and notes
+// have a title, the rest a name), the tools that read and write it, and the fields the cockpit may
+// write. The delete card and the cockpit both read this one table.
 type CRMEntity struct {
 	Label, SchemaType, NameField       string
 	List, Show, Create, Update, Delete string
 	// Writes is what the cockpit's create and update may carry, each with the JSON kind its tool's
 	// schema declares. An entity without it is not writable from the cockpit yet.
 	Writes map[string]crmArgKind
-	// Upsert is Relaticle's REST upsert route under /api/v1, and MatchField the custom field marked
+	// Upsert is the CRM's REST upsert route under /api/v1, and MatchField the custom field marked
 	// unique it matches on (the seeded workspace: emails, domains). Empty: no import.
 	Upsert, MatchField string
 }

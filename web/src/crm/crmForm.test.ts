@@ -12,7 +12,7 @@ import {
   unwritablePhones,
 } from './crmForm';
 
-// Field types and values as Relaticle 3.14.1's schema and records gave them on 2026-12-05.
+// Field types and values as the CRM's schema and records gave them on 2026-12-05.
 const SCHEMA: CRMSchema = {
   custom_fields: {
     job_title: { name: 'Qualifica', type: 'text' },
@@ -79,7 +79,7 @@ describe('the record form', () => {
     expect(listInputType({ name: '', type: 'domain' })).toBe('text');
   });
 
-  it('starts from the record as Relaticle reads it', () => {
+  it('starts from the record as the CRM reads it', () => {
     expect(startForm('people', PERSON, SCHEMA)).toEqual({
       name: 'Marco Ferraris',
       company: { id: 'c-1', name: 'Officine' },
@@ -130,7 +130,7 @@ describe('the record form', () => {
     expect(formWrite(fresh, { ...fresh, assignee: 'u-1' }, undefined, false, 'people')).toEqual({});
   });
 
-  it('sends only what changed, each value as Relaticle writes it', () => {
+  it('sends only what changed, each value as the CRM writes it', () => {
     const start = startForm('people', PERSON, SCHEMA);
     expect(isNoop(formWrite(start, start, SCHEMA, false, 'people'))).toBe(true);
     const edited = {

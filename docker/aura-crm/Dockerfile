@@ -35,5 +35,5 @@ COPY --from=build --chmod=0755 /out/aura-crm /usr/local/bin/aura-crm
 
 USER 65532:65532
 EXPOSE 8080
-# deploy/aura-crm-cutover.sh knows this service from Relaticle by its entrypoint.
+# deploy/aura-crm-cutover.sh tells this image from the old CRM's by its entrypoint.
 ENTRYPOINT ["/usr/local/bin/aura-crm"]

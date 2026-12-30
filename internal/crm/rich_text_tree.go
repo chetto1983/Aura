@@ -8,7 +8,7 @@ import (
 	"golang.org/x/net/html/atom"
 )
 
-// The data-type of a checklist and of its entries, as Relaticle's editor writes them.
+// The data-type of a checklist and of its entries, as the cockpit's editor writes them.
 const (
 	checklist      = "taskList"
 	checklistEntry = "taskItem"
@@ -27,12 +27,12 @@ var blocks = []atom.Atom{
 // wordsOnly are the blocks that hold no paragraph.
 var wordsOnly = []atom.Atom{atom.H1, atom.H2, atom.H3, atom.H4, atom.H5, atom.H6, atom.Pre, atom.Summary}
 
-// asRelaticle rewrites what the renderer spells otherwise: <br/>, and the characters as PHP writes
+// asStored rewrites what the renderer spells otherwise: <br/>, and the characters as the stored texts have
 // them, which a search reads (readable, in search.go). It touches nothing else, because every other
 // > and & of a text is written &gt; and &amp;.
-var asRelaticle = strings.NewReplacer("/>", ">", "&#34;", "&quot;", "&#39;", "&#039;", "&#13;", "\n")
+var asStored = strings.NewReplacer("/>", ">", "&#34;", "&quot;", "&#39;", "&#039;", "&#13;", "\n")
 
-// arranged puts sanitised HTML in Relaticle's form: every tag closed and in its place, one name for
+// arranged puts sanitised HTML in the stored form: every tag closed and in its place, one name for
 // bold, italic and strike, no blanks between blocks, a paragraph for each line that a pasted mail has
 // in a div (W28), the boxes of a checklist. The sanitiser reads
 // tag by tag and does none of it.
@@ -54,7 +54,7 @@ func arranged(sanitised string) (string, error) {
 	if err := html.Render(&stored, root); err != nil {
 		return "", err
 	}
-	written := asRelaticle.Replace(stored.written.String())
+	written := asStored.Replace(stored.written.String())
 	if len(written) > mostText {
 		return "", errTooLong
 	}
@@ -188,7 +188,7 @@ func trim(n *html.Node) {
 	}
 }
 
-// intoEntry writes an entry of a checklist as Relaticle's editor does: its box, then its paragraphs.
+// intoEntry writes an entry of a checklist: its box, then its paragraphs.
 func intoEntry(entry *html.Node) {
 	box := element(atom.Input, html.Attribute{Key: "type", Val: "checkbox"})
 	checked := "false"

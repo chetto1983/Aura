@@ -1,5 +1,5 @@
 // Package crm is the team CRM: the people of one workspace and the records they share, on the tables
-// Relaticle made (docs/superpowers/specs/2026-12-27-crm-go-design.md).
+// an installation already holds (docs/superpowers/specs/2026-12-27-crm-go-design.md).
 package crm
 
 import (

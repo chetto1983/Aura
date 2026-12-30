@@ -55,23 +55,23 @@ func (s *Server) registerCRMRoutes(mux *http.ServeMux) {
 // (internal/crm/crmserver/server.go).
 const crmRecordMaxBytes = 6*200_000 + 64<<10
 
-// crmPerPage is Relaticle's own maximum for a list tool (BaseListTool::MAX_PER_PAGE).
+// crmPerPage is the CRM's own maximum for a list tool.
 const crmPerPage = 25
 
-// crmMaxPage is Relaticle's own bound on `page` (its list tools' schema).
+// crmMaxPage is the CRM's own bound on `page` (its list tools' schema).
 const crmMaxPage = 1_000_000
 
-// crmMaxIncludes bounds `include`. Relaticle sets none; a company's panel reads six (its people,
+// crmMaxIncludes bounds `include`. The CRM sets none; a company's panel reads six (its people,
 // deals, creator, owner, and its notes and tasks counted).
 const crmMaxIncludes = 8
 
-// crmMaxFilterBytes bounds the filter the surface sends: Relaticle takes at most 20 conditions and
+// crmMaxFilterBytes bounds the filter the surface sends: the CRM takes at most 20 conditions and
 // 100 values in a list, which fit in far less.
 const crmMaxFilterBytes = 8 << 10
 
 var (
 	crmSortPattern = regexp.MustCompile(`^-?[a-z][a-z0-9_.]{0,63}$`)
-	// A relation or one of Relaticle's counts, which are camelCase (`peopleCount`).
+	// A relation or one of the CRM's counts, which are camelCase (`peopleCount`).
 	crmRelationPattern = regexp.MustCompile(`^[a-z][A-Za-z_]{0,31}$`)
 	crmIDPattern       = regexp.MustCompile(`^[0-9A-Za-z]{1,64}$`)
 )
@@ -166,7 +166,7 @@ func (s *Server) handleCRMUpdate(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleCRMDelete is the person's own delete, confirmed in the cockpit: no approval card, as for
-// their other writes (spec §7). Relaticle's delete is soft.
+// their other writes (spec §7). The CRM's delete is soft.
 func (s *Server) handleCRMDelete(w http.ResponseWriter, r *http.Request) {
 	id, ok := crmPathID(w, r)
 	if !ok {
@@ -184,7 +184,7 @@ func crmPathID(w http.ResponseWriter, r *http.Request) (string, bool) {
 	return id, true
 }
 
-// decodeCRMBody reads a write's fields as raw JSON, so the values reach Relaticle byte for byte:
+// decodeCRMBody reads a write's fields as raw JSON, so the values reach the CRM byte for byte:
 // a number, a date or an option id is never re-encoded on the way. The application/json gate is
 // the CSRF floor; the caller's table decides which fields an entity takes. A body too large has an answer of
 // its own (413 crm_too_long), for a person can make it shorter.
@@ -214,13 +214,13 @@ func (s *Server) handleCRMPipeline(w http.ResponseWriter, r *http.Request) {
 	s.answerCRM(r.Context(), w, "opportunities", mcp.CRMPipeline, nil)
 }
 
-// handleCRMSummary is the overview, as Relaticle's summary tool counts it: nothing in it names a
+// handleCRMSummary is the overview, as the CRM's summary tool counts it: nothing in it names a
 // person or a record, so it passes through.
 func (s *Server) handleCRMSummary(w http.ResponseWriter, r *http.Request) {
 	s.answerCRM(r.Context(), w, "", mcp.CRMSummary, nil)
 }
 
-// crmPage reads `page`, 1 when absent, within Relaticle's own bounds.
+// crmPage reads `page`, 1 when absent, within the CRM's own bounds.
 func crmPage(raw string) (int, error) {
 	if raw == "" {
 		return 1, nil
@@ -233,7 +233,7 @@ func crmPage(raw string) (int, error) {
 }
 
 // crmListArgs builds a list call from the query string: `page`, `sort` (`field` or `-field`),
-// `filter` (a JSON object in Relaticle's filter grammar), `include` (the singular relations a row
+// `filter` (a JSON object in the CRM's filter grammar), `include` (the singular relations a row
 // carries, such as a person's company) and `q`, a search on the field that names the record,
 // which the caller turns into a filter.
 func crmListArgs(r *http.Request) (map[string]any, error) {
@@ -269,7 +269,7 @@ func crmListArgs(r *http.Request) (map[string]any, error) {
 	return args, nil
 }
 
-// crmSort turns `name` or `-name` into Relaticle's sort object: its list tools refuse a string
+// crmSort turns `name` or `-name` into the CRM's sort object: its list tools refuse a string
 // ("Il campo sort deve essere un array", measured 2026-12-05).
 func crmSort(sort string) map[string]any {
 	if field, desc := strings.CutPrefix(sort, "-"); desc {
@@ -312,8 +312,8 @@ func (s *Server) answerCRM(ctx context.Context, w http.ResponseWriter, entity, v
 	_, _ = w.Write(s.crmMedia.rewrite(body))
 }
 
-// crmBody prefers the text when it is a JSON object. Laravel's Response::structured sends the
-// same content twice, the text with its keys in PHP's order; the SDK decodes structuredContent
+// crmBody prefers the text when it is a JSON object. The CRM sends the
+// same content twice, the text with its keys in order; the SDK decodes structuredContent
 // into a map, and marshalling it again sorts the keys. A schema's custom_fields is an object
 // whose order is the order the form shows the fields in.
 func crmBody(payload mcp.ToolPayload) json.RawMessage {

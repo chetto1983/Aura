@@ -36,8 +36,8 @@ type seedField struct {
 
 type seedChoice struct{ name, color string }
 
-// What a new installation of the CRM holds, as Relaticle made it in Italian
-// (internal/crm/testdata/recorded/new.sql). The fields of one kind are in the order people see them.
+// What a new installation of the CRM holds, in Italian, as recorded in
+// internal/crm/testdata/recorded/new.sql. The fields of one kind are in the order people see them.
 var seedFields = []seedField{
 	{entity: "company", code: "icp", name: "ICP", kind: "toggle"},
 	{entity: "company", code: "domains", name: "Domini", kind: "domain", system: true, many: true},
@@ -125,7 +125,7 @@ func seed(ctx context.Context, queries *sqlc.Queries, at pgtype.Timestamp) error
 	return nil
 }
 
-// settings is the field's settings as Relaticle writes them, the order of the names included.
+// settings is the field's settings as the rows of an installation have them, the order of the names included.
 func (f seedField) settings() []byte {
 	most := 1
 	if f.many {
@@ -136,7 +136,7 @@ func (f seedField) settings() []byte {
 		`"unique_per_entity_type":%t,"additional":[]}`, len(f.choices) > 0, f.many, most, f.many)
 }
 
-// NewID is an id as Relaticle writes them. Ids made one after the other sort in that order.
+// NewID is an id as the tables have them. Ids made one after the other sort in that order.
 func NewID() string {
 	return strings.ToLower(oklog.Make().String())
 }

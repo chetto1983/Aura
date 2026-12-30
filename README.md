@@ -69,7 +69,7 @@ What the people using it see:
 - **A morning summary.** Mail to read, deadlines and the day's tasks, at the hour you choose. Reminders and recurring jobs run on their own through one `task` tool (`at | every | cron`), and each result goes back to the conversation that asked for it.
 - **Documents with their source.** Uploaded contracts, price lists and quotes are indexed; answers cite the file and the passage. The library suggests type, counterparty and labels, finds duplicates, and has a trash you can empty. `document_open` hands the whole file to the agent for sums and conversions.
 - **Memory.** Facts about customers, contacts and agreements, each with its source and the time it holds from, in a graph you can browse. A wrong fact is corrected by saying so.
-- **CRM and board.** Companies, people, deals and tasks in a CRM (Relaticle), and a column board for each person's work. Aura updates both while you talk.
+- **CRM and board.** Companies, people, deals and tasks in a team CRM, and a column board for each person's work. Aura updates both while you talk.
 - **Office files, photos and video.** The agent creates and edits spreadsheets, Word documents, decks, PDFs, photos and video through the Craft apps, inside the person's sandbox. Pages and files it makes open beside the chat; point at a part to ask for a change, or share a page by link.
 - **The web.** Search through a bundled 4get, page reading, and a browser you can watch live (preview).
 - **Studio.** Image and video generation over OpenRouter, paid per use with your own key ([docs/STUDIO.md](docs/STUDIO.md)).

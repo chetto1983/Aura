@@ -35,8 +35,8 @@ import { Textarea } from '@/components/ui/textarea';
 
 /** "Impostazioni CRM", an entity's custom fields: an administrator adds one, renames one, hides one,
  * shows it again, deletes it, or edits a choice field's choices. A hidden field leaves the forms, the table and the agent's schema; its values
- * stay. Each change is applied at once by Relaticle, which keeps a system field's name and
- * visibility. Nobody else sees the button: Relaticle would refuse them anyway. */
+ * stay. Each change is applied at once by the CRM, which keeps a system field's name and
+ * visibility. Nobody else sees the button: the CRM would refuse them anyway. */
 export function CRMFieldSettings({ entity }: { readonly entity: CRMEntity }) {
   const { t } = useTranslation();
   const { isAdmin } = useCapabilities();

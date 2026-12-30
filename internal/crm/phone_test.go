@@ -11,7 +11,7 @@ func TestPhoneIsFoundAsItIsKept(t *testing.T) {
 		written, kept string
 		refused       error
 	}{
-		// What Relaticle kept of each when it was asked to store it.
+		// What was recorded as kept of each when it was stored.
 		{"+44 (0)20 7946 0958", "+442079460958", nil},
 		{"+44 020 7946 0959", "+442079460959", nil},
 		{"+49 (0)30 123456", "+4930123456", nil},

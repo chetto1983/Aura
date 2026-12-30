@@ -1,9 +1,8 @@
 import { httpErrorFrom, jsonRequest } from '@/api/json';
 
 /**
- * One write of an import. Relaticle allows 60 REST writes a minute on its free plan (spec §8), so
- * a busy answer waits for its Retry-After and the write is sent again, a row and a company it
- * creates alike.
+ * One write of an import. A busy answer waits for its Retry-After and the write is sent again,
+ * a row and a company it creates alike.
  */
 
 /** A row stopped for a reason of the import's own: it was stopped, the CRM stayed busy, or its

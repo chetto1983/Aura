@@ -2,10 +2,10 @@ import { crmBase, type CRMEntity } from '../crmApi';
 import { getJSON, sendJSON } from '@/api/json';
 
 /** "Impostazioni CRM": each entity's custom fields and a choice field's options, the stages among
- * them, read and changed through Relaticle's own actions. Only an Aura administrator, Relaticle's Admin, may change them;
+ * them, read and changed by the CRM. Only an Aura administrator, the CRM's Admin, may change them;
  * anyone else gets `crm_forbidden`. */
 
-/** A choice field's option as the option settings read it: Relaticle's option, with the live
+/** A choice field's option as the option settings read it: the CRM's option, with the live
  * records that hold it. The pipeline's stages are the deals' `stage` field's options. */
 export interface CRMOption {
   readonly id: string;
@@ -15,7 +15,7 @@ export interface CRMOption {
   readonly records: number;
 }
 
-/** The whole new list of options, for Relaticle's SetCustomFieldOptions: an existing option
+/** The whole new list of options, as the CRM takes it: an existing option
  * carries its id and the name it was read with, `color` a colour it takes (left out, it keeps its
  * own), `description` the text that explains it (left out, it keeps its own; empty, it has none),
  * `removed` the ids left out, `replacements` where a removed option's records move. */
@@ -34,7 +34,7 @@ export interface CRMOptionChange {
 /** A field's options, and whether it shows their colours: a colour sent turns them on. */
 export interface CRMOptions {
   readonly colors: boolean;
-  /** An encrypted field's option names are ciphertext: Relaticle refuses a description on them. */
+  /** An encrypted field's option names are ciphertext: the CRM refuses a description on them. */
   readonly encrypted: boolean;
   readonly options: readonly CRMOption[];
 }
@@ -76,11 +76,11 @@ export interface CRMField {
   readonly type: string;
   readonly active: boolean;
   readonly system: boolean;
-  /** A currency field's ISO code: its own, else the workspace's default (Relaticle's reading). */
+  /** A currency field's ISO code: its own, else the workspace's default (the CRM's reading). */
   readonly currency: string | null;
 }
 
-/** A currency a currency field may take: Relaticle's CurrencyProvider, named in its locale. */
+/** A currency a currency field may take, named in the CRM's locale. */
 export interface CRMCurrency {
   readonly code: string;
   readonly name: string;
@@ -96,7 +96,7 @@ export interface CRMFieldList {
 export const NEW_FIELD_TYPES = ['text', 'number', 'date', 'select', 'multi-select'] as const;
 export type CRMNewFieldType = (typeof NEW_FIELD_TYPES)[number];
 
-/** The types whose options the administrator edits: Relaticle's CreateCustomField::CHOICE_TYPES. */
+/** The types whose options the administrator edits: the CRM's choice types. */
 export const CHOICE_FIELD_TYPES: readonly string[] = [
   'select',
   'multi-select',
@@ -143,7 +143,7 @@ export async function updateCRMField(
   ).data;
 }
 
-/** Deletes a field with its choices and every record's value. Relaticle refuses a system field,
+/** Deletes a field with its choices and every record's value. The CRM refuses a system field,
  * and a shown one that records still hold a value for. */
 export async function deleteCRMField(entity: CRMEntity, id: string): Promise<void> {
   await sendJSON<undefined>('DELETE', `${fieldsURL(entity)}/${encodeURIComponent(id)}`);

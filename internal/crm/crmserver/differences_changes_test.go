@@ -37,7 +37,7 @@ func recordedUntouched() string {
 	return updated[:len("2006-01-02T15:04:05")]
 }
 
-// Of the changes. Where one step leaves a record otherwise than Relaticle left it, the steps after it
+// Of the changes. Where one step leaves a record otherwise than the recording has it, the steps after it
 // differ by that alone.
 func init() {
 	const theirName, ourName = " Società Àgorà & Figli ", "Società Àgorà & Figli"

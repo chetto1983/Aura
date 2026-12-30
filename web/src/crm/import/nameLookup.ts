@@ -11,7 +11,7 @@ function sameName(a: string, b: string): boolean {
 
 export interface Found {
   readonly ids: readonly string[];
-  /** Relaticle has a further page: it may hold one more. */
+  /** The CRM has a further page: it may hold one more. */
   readonly more: boolean;
 }
 

@@ -1,4 +1,4 @@
-/** Relaticle's option palette (app/Enums/OptionColor.php): the only colours its option settings
+/** The CRM's option palette: the only colours its option settings
  * accept. Each has a class that sets `--aura-option-color` (crm.css), which the board's column
  * header reads. */
 export const OPTION_COLORS = [

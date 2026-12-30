@@ -14,7 +14,7 @@ func init() {
 			files: []string{"scenarios/settings-field-choice#04"}},
 		difference{reason: "R14: no conditions on a related record's fields", settle: noRelatedConditions,
 			files: []string{"scenarios/settings-field-choice#04"}},
-		difference{reason: "options of one rank go by their ids, where Relaticle has no order", settle: tagOptionsByID,
+		difference{reason: "options of one rank go by their ids, which have no order of their own", settle: tagOptionsByID,
 			files: []string{"scenarios/settings-field-choice#04"}},
 		difference{reason: "W9: the example of a phone is one a filter and a save take", settle: reworded("+1234567890", "+390212345678"),
 			files: []string{"scenarios/settings-field-choice#04"}},
@@ -24,7 +24,7 @@ func init() {
 			files: []string{"scenarios/settings-field-codes#07", "scenarios/settings-field-codes#12"}},
 		difference{reason: "W22: a yes or no is Sì or No in the history", settle: swapped(`"Yes"`, `"Sì"`),
 			files: []string{"scenarios/settings-field-types-beyond-the-form#15"}},
-		difference{reason: "options of one rank go by their ids, where Relaticle has no order", settle: optionsByID,
+		difference{reason: "options of one rank go by their ids, which have no order of their own", settle: optionsByID,
 			files: []string{"scenarios/settings-options-of-a-field-without#03"}},
 	)
 }

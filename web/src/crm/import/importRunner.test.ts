@@ -159,7 +159,7 @@ describe('an import', () => {
     expect(sent).toHaveLength(1);
   });
 
-  it('keeps Relaticle’s reason for a refused row and goes on', async () => {
+  it('keeps the CRM’s reason for a refused row and goes on', async () => {
     stubRoutes(
       { status: 422, body: { error: 'crm_refused', message: 'Il campo nome è obbligatorio.' } },
       {

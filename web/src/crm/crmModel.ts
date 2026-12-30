@@ -21,7 +21,7 @@ export type CRMRow = Readonly<Record<string, string | number | readonly string[]
   readonly id: string;
 };
 
-/** An amount in the currency Relaticle formats its field in, when the cockpit knows it. Grouping
+/** An amount in the currency the CRM formats its field in, when the cockpit knows it. Grouping
  * is forced: Italian groups no 4-digit number by default, so 9400 stood beside 185.000. */
 export function formatAmount(amount: number, language: string, currency?: string): string {
   return amountFormat(language, currency, {
@@ -44,7 +44,7 @@ function amountFormat(
 
 /** A value a record's history shows, as its panel shows it: an amount in its currency, to the
  * cent (the history tells what was written; the pipeline rounds), a date as a day, a phone as
- * read. Anything else, or a value that does not parse, stays as Relaticle wrote it. */
+ * read. Anything else, or a value that does not parse, stays as the CRM wrote it. */
 export function historyValue(
   value: string,
   type: string | undefined,
@@ -276,15 +276,15 @@ export function dealCard(record: CRMRecord): DealCard {
   };
 }
 
-/** Relaticle's label for the deals without a stage (OpportunityAggregatesQuery). */
+/** The CRM's label for the deals without a stage (internal/crm/pipeline.go). */
 const UNSPECIFIED_STAGE = 'Unspecified';
 
 /** The pipeline's columns are the stage field's options, in the schema's order, each with the
  * count and the sum of its deals in its label: SVAR computes no summary for a column without
  * cards (kanban-store calculateSummaries), and an empty stage must still say 0. A deal without a
  * stage gets a column of its own only when one exists, or while their read failed or is read
- * again (keepNoStage): the column is where the retry is. The label counts what Relaticle counts
- * over the whole CRM when its totals are given, and the loaded cards until then. Relaticle keys
+ * again (keepNoStage): the column is where the retry is. The label counts what the CRM counts
+ * over the whole CRM when its totals are given, and the loaded cards until then. The CRM keys
  * a total by the stage's label, so two options with the same label share it. */
 export function stageColumns(
   stages: readonly CRMOption[],

@@ -48,7 +48,7 @@ func testLiveCRMActivity(t *testing.T, tokens *LiveMCPTokenIssuer, crm *pgxpool.
 		}
 	})
 	callLiveToolText(t, ctx, agent, "update-company-tool", map[string]any{"id": companyID, "name": name + " (agente)"})
-	// A custom field alone: Relaticle inserts those rows itself (LabelledChangeLog), past Spatie's hook.
+	// A custom field alone: the CRM writes those rows too.
 	domain := "cronologia-" + uuid.NewString()[:8] + ".aura-misura.test"
 	callLiveToolText(t, ctx, agent, "update-company-tool", map[string]any{"id": companyID, "custom_fields": map[string]any{"domains": []string{domain}}})
 	callLiveToolText(t, ctx, forged, "update-company-tool", map[string]any{"id": companyID, "name": name + " (altro)"})

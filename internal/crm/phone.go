@@ -10,7 +10,7 @@ import (
 var notDigits = regexp.MustCompile(`\D`)
 
 // phone writes a number a filter asks for as storedPhone keeps it. One written with a + that no country
-// has is looked for all the same and found nowhere, as Relaticle does, unless it has not even the length
+// has is looked for all the same and found nowhere, unless it has not even the length
 // of one.
 func phone(written string) (string, error) {
 	stored, err := storedPhone(written)

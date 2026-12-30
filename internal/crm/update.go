@@ -187,7 +187,7 @@ func changedValues(w Write, held holding, values []value, found *changes, saved 
 			continue
 		}
 		found.altered = append(found.altered, v)
-		// Relaticle writes no line for a no that is taken away either.
+		// A no that is taken away leaves no line either.
 		if !v.empty() || !before.empty() && before.kept.BooleanValue != (pgtype.Bool{Valid: true}) {
 			saved.change(v.field.Code, v.field.Name, v.field.Type, before.logged(), v.logged())
 		}

@@ -10,14 +10,14 @@ import (
 
 func TestCRMFieldsCallTheOverlayAsTheIdentity(t *testing.T) {
 	var calls []restCall
-	srv := relaticleREST(t, http.StatusOK, `{"data":{"fields":[]}}`, &calls)
+	srv := crmRESTServer(t, http.StatusOK, `{"data":{"fields":[]}}`, &calls)
 	fields := NewCRMFields(srv.URL, "crm", &fakeCRMTokens{token: "tok"}, &fakeAdmins{admin: map[string]bool{"operator": true}})
 	ctx := asIdentity("operator")
 
 	if _, err := fields.Fields(ctx, "companies"); err != nil {
 		t.Fatalf("read: %v", err)
 	}
-	created := relaticleREST(t, http.StatusCreated, `{"data":{}}`, &calls)
+	created := crmRESTServer(t, http.StatusCreated, `{"data":{}}`, &calls)
 	if _, err := NewCRMFields(created.URL, "crm", &fakeCRMTokens{token: "tok"}, &fakeAdmins{admin: map[string]bool{"operator": true}}).CreateField(ctx, "opportunities", mcp.CRMFieldCreate{Name: " Canale ", Type: "select", Options: []string{" Fiera", "Web "}}); err != nil {
 		t.Fatalf("create: %v", err)
 	}
@@ -49,12 +49,12 @@ func TestCRMFieldsCallTheOverlayAsTheIdentity(t *testing.T) {
 	}
 }
 
-// Relaticle's refusals come back as answers for the route to word; an unexpected status is an
+// The CRM's refusals come back as answers for the route to word; an unexpected status is an
 // error.
-func TestCRMFieldsKeepRelaticlesRefusals(t *testing.T) {
+func TestCRMFieldsKeepTheCRMsRefusals(t *testing.T) {
 	for _, status := range []int{http.StatusForbidden, http.StatusUnprocessableEntity, http.StatusTooManyRequests} {
 		var calls []restCall
-		srv := relaticleREST(t, status, `{"message":"no"}`, &calls)
+		srv := crmRESTServer(t, status, `{"message":"no"}`, &calls)
 		fields := NewCRMFields(srv.URL, "crm", &fakeCRMTokens{token: "tok"}, nil)
 		answer, err := fields.CreateField(asIdentity("carla"), "people", mcp.CRMFieldCreate{Name: "Fonte", Type: "text"})
 		if err != nil || answer.Status != status {
@@ -65,7 +65,7 @@ func TestCRMFieldsKeepRelaticlesRefusals(t *testing.T) {
 		}
 	}
 	var calls []restCall
-	srv := relaticleREST(t, http.StatusNotFound, `{"message":"gone"}`, &calls)
+	srv := crmRESTServer(t, http.StatusNotFound, `{"message":"gone"}`, &calls)
 	fields := NewCRMFields(srv.URL, "crm", &fakeCRMTokens{token: "tok"}, nil)
 	if _, err := fields.CreateField(asIdentity("carla"), "people", mcp.CRMFieldCreate{Name: "Fonte", Type: "text"}); err == nil {
 		t.Fatal("a 404 on create passed as an answer")
@@ -77,10 +77,10 @@ func TestCRMFieldsKeepRelaticlesRefusals(t *testing.T) {
 }
 
 // A delete answers 204 with no body, which is an answer, not a CRM that spoke no JSON; a field
-// Relaticle will not delete comes back as its 422.
+// the CRM will not delete comes back as its 422.
 func TestCRMFieldsDeleteThroughTheOverlay(t *testing.T) {
 	var calls []restCall
-	srv := relaticleREST(t, http.StatusNoContent, ``, &calls)
+	srv := crmRESTServer(t, http.StatusNoContent, ``, &calls)
 	fields := NewCRMFields(srv.URL, "crm", &fakeCRMTokens{token: "tok"}, &fakeAdmins{admin: map[string]bool{"operator": true}})
 	answer, err := fields.DeleteField(asIdentity("operator"), "companies", "01m95axvhm0h2mwa6pp70xfkh1")
 	if err != nil || answer.Status != http.StatusNoContent {
@@ -90,7 +90,7 @@ func TestCRMFieldsDeleteThroughTheOverlay(t *testing.T) {
 	if len(calls) != 1 || calls[0] != want {
 		t.Fatalf("calls = %+v, want %+v", calls, want)
 	}
-	refused := relaticleREST(t, http.StatusUnprocessableEntity, `{"message":"no"}`, &calls)
+	refused := crmRESTServer(t, http.StatusUnprocessableEntity, `{"message":"no"}`, &calls)
 	answer, err = NewCRMFields(refused.URL, "crm", &fakeCRMTokens{token: "tok"}, nil).DeleteField(asIdentity("operator"), "people", "01a")
 	if err != nil || answer.Status != http.StatusUnprocessableEntity {
 		t.Fatalf("refused: %+v %v", answer, err)
@@ -108,7 +108,7 @@ func TestCRMFieldsDeleteThroughTheOverlay(t *testing.T) {
 
 func TestCRMFieldsRefuseBeforeTheCall(t *testing.T) {
 	var calls []restCall
-	srv := relaticleREST(t, http.StatusOK, `{}`, &calls)
+	srv := crmRESTServer(t, http.StatusOK, `{}`, &calls)
 	fields := NewCRMFields(srv.URL, "crm", &fakeCRMTokens{token: "tok"}, nil)
 	ctx := asIdentity("operator")
 	long := string(make([]rune, 256))

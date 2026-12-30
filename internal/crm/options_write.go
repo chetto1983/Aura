@@ -230,7 +230,7 @@ func (s *Store) optionRows(ctx context.Context, c Caller, fieldID string) ([]opt
 	return options, nil
 }
 
-// apply writes the plan, with the history in the order Relaticle writes it: the options made and changed,
+// apply writes the plan, with the history in this order: the options made and changed,
 // the records moved, the options removed, the field.
 func (s *Store) apply(ctx context.Context, c Caller, o Origin, e Entity, held fieldRow, p optionsPlan) error {
 	moves, err := s.move(ctx, c, o, e, held, p)

@@ -4,8 +4,8 @@
 #
 # Why a Claude hook when lefthook's pre-push already runs payload_manifest_gate.sh: the
 # lefthook gate only runs on the WSL push recipe and answers after the push started; this
-# one answers before the command runs, from any shell. Forgotten on 2026-12-09 (Relaticle
-# 3.15.1 bump, compose.yaml edited, manifest not regenerated).
+# one answers before the command runs, from any shell. Forgotten on 2026-12-09 (a CRM
+# image bump, compose.yaml edited, manifest not regenerated).
 #
 # It reads HEAD, not the working tree: what is pushed is HEAD, and a peer's uncommitted
 # compose.yaml must not block an unrelated push. It covers the forgotten-regeneration case

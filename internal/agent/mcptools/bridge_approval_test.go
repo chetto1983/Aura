@@ -22,7 +22,7 @@ import (
 	"github.com/chetto1983/aura/internal/mcp"
 )
 
-// crmShowFixture answers Relaticle's show tools as the pinned image does, from records by id; an
+// crmShowFixture answers the CRM's show tools as recorded, from records by id; an
 // unknown id answers isError, as BaseShowTool's "not found" does. "01slow" answers nothing before the
 // call is given up and "01html" a page that is not JSON. No test here has a delete that may reach the
 // server.

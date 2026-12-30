@@ -1,7 +1,7 @@
 import { getJSON, HttpError, httpErrorFrom, sendJSON } from '@/api/json';
 
 /**
- * The team CRM as the cockpit reads it (internal/agui/crm_api.go): Relaticle's own records,
+ * The team CRM as the cockpit reads it (internal/agui/crm_api.go): the CRM's own records,
  * unchanged, through one fixed tool per entity and verb. Nothing here names a tool.
  */
 export const crmBase = '/api/crm';
@@ -19,7 +19,7 @@ export interface CRMOption {
   readonly description?: string;
 }
 
-/** A custom field's value as Relaticle returns it: a scalar, a choice, or a list of choices
+/** A custom field's value as the CRM returns it: a scalar, a choice, or a list of choices
  * (emails, domains, phone numbers). */
 export type CRMFieldValue = string | number | boolean | null | CRMOption | readonly CRMOption[];
 
@@ -48,7 +48,7 @@ export interface CRMRecord {
   readonly company?: CRMRelated | null;
   readonly contact?: CRMRelated | null;
   readonly creator?: CRMMember | null;
-  /** A task's assignees: a show carries them, a list cannot (Relaticle expands no to-many
+  /** A task's assignees: a show carries them, a list cannot (the CRM expands no to-many
    * relation on a list). */
   readonly assignees?: readonly CRMMember[];
   /** A company's owner, when it is asked for. */
@@ -63,7 +63,7 @@ export interface CRMPage {
   readonly has_more: boolean;
 }
 
-/** A workspace member as Relaticle names one: the creator of a record, a company's owner. */
+/** A workspace member as the CRM names one: the creator of a record, a company's owner. */
 export interface CRMMember {
   readonly id: string;
   readonly name: string;
@@ -88,13 +88,13 @@ export interface CRMSchema {
   readonly custom_fields: Readonly<Record<string, CRMSchemaField>>;
 }
 
-/** A condition in Relaticle's filter grammar, such as `{updated_at: {$gte: "..."}}`. */
+/** A condition in the CRM's filter grammar, such as `{updated_at: {$gte: "..."}}`. */
 export type CRMFilter = Readonly<Record<string, unknown>>;
 
 export interface CRMListQuery {
   readonly page?: number;
   readonly q?: string;
-  /** `field` or `-field`, the route turns it into Relaticle's sort object. */
+  /** `field` or `-field`, the route turns it into the CRM's sort object. */
   readonly sort?: string;
   readonly filter?: CRMFilter | null;
   readonly include?: readonly string[];
@@ -135,7 +135,7 @@ export function fetchCRMRecord(
   return getJSON<CRMShow>(`${crmBase}/${entity}/${encodeURIComponent(id)}${search}`);
 }
 
-/** The person's own CRM account, with the time zone Relaticle counts their days in, and the
+/** The person's own CRM account, with the time zone the CRM counts their days in, and the
  * workspace's members a task may be assigned to. */
 export interface CRMAccount {
   readonly user: CRMMember & { readonly timezone: string };
@@ -150,7 +150,7 @@ export const accountQuery = {
   retry: false,
 } as const;
 
-/** Relaticle's summary tool, as measured on 2026-12-06: the counts, the pipeline by stage name
+/** The CRM's summary tool, as measured on 2026-12-06: the counts, the pipeline by stage name
  * (stages without deals left out), and the team's tasks due in the reader's time zone. */
 export interface CRMSummary {
   readonly as_of: { readonly date: string; readonly timezone: string };
@@ -181,7 +181,7 @@ export function fetchCRMSchema(entity: CRMKind): Promise<CRMSchema> {
 }
 
 /** What a write sends: the name, the relation ids the entity takes, and the custom fields in
- * the shape Relaticle writes them (a list field as a list of strings, a choice by its id). */
+ * the shape the CRM writes them (a list field as a list of strings, a choice by its id). */
 export interface CRMWrite {
   readonly name?: string;
   readonly title?: string;
@@ -203,7 +203,7 @@ export function updateCRMRecord(entity: CRMKind, id: string, body: CRMWrite): Pr
   return sendJSON<CRMShow>('PATCH', `${crmBase}/${entity}/${encodeURIComponent(id)}`, body);
 }
 
-/** A stage's deals, counted and summed by Relaticle over the whole CRM. */
+/** A stage's deals, counted and summed by the CRM over the whole CRM. */
 export interface CRMStageTotal {
   readonly label: string;
   readonly count: number;
@@ -231,13 +231,13 @@ const LINK: Readonly<Record<CRMEntity, { readonly filter: string; readonly ids: 
     opportunities: { filter: 'opportunities', ids: 'opportunity_ids' },
   };
 
-/** The person's own delete, confirmed in the cockpit: Relaticle keeps the row, soft deleted, and
+/** The person's own delete, confirmed in the cockpit: the CRM keeps the row, soft deleted, and
  * neither the cockpit nor the agent can bring it back. */
 export function deleteCRMRecord(entity: CRMKind, id: string): Promise<unknown> {
   return sendJSON('DELETE', `${crmBase}/${entity}/${encodeURIComponent(id)}`);
 }
 
-/** One save in a record's history, as Relaticle's activity tool reads it back. */
+/** One save in a record's history, as the CRM's activity tool reads it back. */
 export interface CRMHistoryEntry {
   readonly at: string;
   readonly by: string;
@@ -289,7 +289,7 @@ export interface ReadProgress {
   readonly total: number;
 }
 
-/** Reads every record of a list, a page of 25 at a time (Relaticle's own maximum), however many
+/** Reads every record of a list, a page of 25 at a time (the CRM's own maximum), however many
  * pages it takes: a 429 waits in the daemon (internal/mcp/busy_retry.go), so a long read is paced,
  * not cut. It stops between pages, and inside one, when signal aborts. */
 export async function fetchAllRecords(
@@ -339,7 +339,7 @@ export function amountOf(record: CRMRecord): number {
   return typeof amount === 'number' ? amount : 0;
 }
 
-/** A close date as the day it names: Relaticle stores midnight UTC. */
+/** A close date as the day it names: the CRM stores midnight UTC. */
 export function closeDateOf(record: CRMRecord): string {
   const date = record.attributes.custom_fields.close_date;
   return typeof date === 'string' ? date.slice(0, 10) : '';

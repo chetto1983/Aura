@@ -15,14 +15,14 @@ import (
 
 const (
 	crmFieldsRoute = "aura/fields/"
-	// crmFieldNameMaxRunes is Relaticle's bound on a choice's name (options.*.name max:255), and a
-	// cap on a field's: Relaticle stops a field's own name at 50 (NAME_MAX_LENGTH) and says so in
-	// the person's language. crmFieldOptionsMax is chat.max_field_options.
+	// crmFieldNameMaxRunes bounds a choice's name, and caps a field's: the CRM stops a field's own
+	// name at 50 and says so in the person's language. crmFieldOptionsMax is the CRM's cap on a
+	// field's choices.
 	crmFieldNameMaxRunes = 255
 	crmFieldOptionsMax   = 50
 )
 
-// crmFieldEntities maps the cockpit's entities to Relaticle's morph aliases: the three whose
+// crmFieldEntities maps the cockpit's entities to the CRM's names for their kinds: the three whose
 // fields the settings edit.
 var crmFieldEntities = map[string]string{
 	"people":        "people",
@@ -37,11 +37,10 @@ var (
 	crmChoiceTypes = []string{"select", "multi-select"}
 )
 
-// crmFieldID is the shape of Relaticle's ids (ULIDs), checked before one goes into a path.
+// crmFieldID is the shape of the CRM's ids (ULIDs), checked before one goes into a path.
 var crmFieldID = regexp.MustCompile(`^[0-9a-z]{1,64}$`)
 
-// CRMFields reads an entity's custom fields and changes them through the overlay's route, which
-// runs Relaticle's own CreateCustomField, UpdateCustomField and DeleteCustomField as the identity
+// CRMFields reads an entity's custom fields and changes them over REST, as the identity
 // in ctx: only an Admin may change them.
 type CRMFields struct {
 	rest crmREST
@@ -61,7 +60,7 @@ func (f CRMFields) Fields(ctx context.Context, entity string) (mcp.CRMAnswer, er
 	return f.rest.call(ctx, http.MethodGet, crmFieldsRoute+alias, nil, http.StatusOK, http.StatusTooManyRequests)
 }
 
-// CreateField adds a field to entity. Relaticle answers 201 with the field, 403 for a Member, 422
+// CreateField adds a field to entity. The CRM answers 201 with the field, 403 for a Member, 422
 // with its reason (a name already taken, the field cap).
 func (f CRMFields) CreateField(ctx context.Context, entity string, field mcp.CRMFieldCreate) (mcp.CRMAnswer, error) {
 	alias, err := crmFieldEntity(entity)
@@ -74,7 +73,7 @@ func (f CRMFields) CreateField(ctx context.Context, entity string, field mcp.CRM
 	return f.send(ctx, http.MethodPost, crmFieldsRoute+alias, field, http.StatusCreated)
 }
 
-// UpdateField renames, hides or shows the field id of entity. Relaticle keeps a system field's
+// UpdateField renames, hides or shows the field id of entity. The CRM keeps a system field's
 // name and visibility, with a 422.
 func (f CRMFields) UpdateField(ctx context.Context, entity, id string, change mcp.CRMFieldUpdate) (mcp.CRMAnswer, error) {
 	route, err := crmFieldRoute(entity, id)
@@ -94,7 +93,7 @@ func (f CRMFields) UpdateField(ctx context.Context, entity, id string, change mc
 	return f.send(ctx, http.MethodPatch, route, change, http.StatusOK, http.StatusNotFound)
 }
 
-// DeleteField deletes the field id of entity, its choices and its values with it. Relaticle
+// DeleteField deletes the field id of entity, its choices and its values with it. The CRM
 // answers 204, and a 422 for a system field or a visible one that records still hold a value for.
 func (f CRMFields) DeleteField(ctx context.Context, entity, id string) (mcp.CRMAnswer, error) {
 	route, err := crmFieldRoute(entity, id)
@@ -122,7 +121,7 @@ func crmFieldEntity(entity string) (string, error) {
 	return alias, nil
 }
 
-// crmFieldRoute is the overlay's route of one field, its id checked before it goes into the path.
+// crmFieldRoute is the route of one field, its id checked before it goes into the path.
 func crmFieldRoute(entity, id string) (string, error) {
 	alias, err := crmFieldEntity(entity)
 	if err != nil {
@@ -143,7 +142,7 @@ func crmFieldName(raw string) (string, error) {
 }
 
 // checkFieldCreate bounds the new field and trims its names; a choice takes 1 to 50 choices, any
-// other type none. Whether the name is free stays Relaticle's to say.
+// other type none. Whether the name is free stays the CRM's to say.
 func checkFieldCreate(field *mcp.CRMFieldCreate) error {
 	name, err := crmFieldName(field.Name)
 	if err != nil {

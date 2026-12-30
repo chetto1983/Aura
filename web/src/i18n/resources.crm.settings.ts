@@ -64,7 +64,7 @@ export const choicesEn = {
   saving: 'Saving…',
 };
 
-/** Relaticle's option palette (web/src/crm/optionColors.ts), under crm.colors. */
+/** The CRM's option palette (web/src/crm/optionColors.ts), under crm.colors. */
 export const colorsEn = {
   red: 'Red',
   orange: 'Orange',

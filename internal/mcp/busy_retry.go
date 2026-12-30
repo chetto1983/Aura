@@ -11,8 +11,8 @@ import (
 	"time"
 )
 
-// busyWaitBudget is how long one MCP request waits out a server's 429s in all. Relaticle counts
-// its MCP limit per minute (120 calls per user, `throttle:mcp`), so a minute covers one window.
+// busyWaitBudget is how long one MCP request waits out a server's 429s in all. A limit counted
+// per minute is the common one, so a minute covers one window.
 const busyWaitBudget = 60 * time.Second
 
 // BusyError is a server that kept answering 429 past busyWaitBudget. RetryAfter is what it last
@@ -27,8 +27,7 @@ func (e *BusyError) Error() string {
 }
 
 // busyRetryRoundTripper waits out a 429 and sends the request again, on every HTTP MCP session.
-// A 429 is a rate limiter's refusal of a request it did not run: for the CRM this is measured
-// (Laravel's throttle middleware runs before the tool, Relaticle's routes/ai.php), so resending a
+// A 429 is taken as a rate limiter's refusal of a request it did not run, so resending a
 // tools/call that writes cannot write twice.
 type busyRetryRoundTripper struct {
 	base   http.RoundTripper
@@ -66,7 +65,7 @@ func (b *busyRetryRoundTripper) RoundTrip(req *http.Request) (*http.Response, er
 	}
 }
 
-// retryAfter reads Retry-After in either form RFC 9110 §10.2.3 allows: seconds (Laravel's) or an
+// retryAfter reads Retry-After in either form RFC 9110 §10.2.3 allows: seconds or an
 // HTTP date, counted from now. An absent, unreadable or past value waits a second.
 func retryAfter(value string, now time.Time) time.Duration {
 	value = strings.TrimSpace(value)

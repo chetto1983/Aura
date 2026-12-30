@@ -62,7 +62,7 @@ func crmErrorCode(t *testing.T, rec *httptest.ResponseRecorder) map[string]strin
 }
 
 // A failure never reads as an empty list: a refusal, a missing CRM and a broken call each have
-// their own status, and Relaticle's own words reach the person.
+// their own status, and the CRM's own words reach the person.
 func TestCRMErrorsAreNotEmptyResults(t *testing.T) {
 	refusal := mcp.DecodeToolCallError("crm", "get-people-tool", "Persona con ID [x] non trovata.")
 	for name, c := range map[string]struct {
@@ -87,7 +87,7 @@ func TestCRMErrorsAreNotEmptyResults(t *testing.T) {
 			t.Errorf("busy: Retry-After %q, want what the CRM asked", rec.Header().Get("Retry-After"))
 		}
 		if name == "refused" && body["message"] != "Persona con ID [x] non trovata." {
-			t.Errorf("refused: message %q, want Relaticle's own", body["message"])
+			t.Errorf("refused: message %q, want the CRM's own", body["message"])
 		}
 	}
 }

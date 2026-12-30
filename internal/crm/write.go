@@ -216,7 +216,7 @@ func opened(raw json.RawMessage) any {
 	return value
 }
 
-// entriesOf reads a list. An object in its place is the list of its values, as in Relaticle, in the
+// entriesOf reads a list. An object in its place is the list of its values, in the
 // order of their names.
 func entriesOf(sent any) ([]any, bool) {
 	switch sent := sent.(type) {

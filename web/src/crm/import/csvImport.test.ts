@@ -13,7 +13,7 @@ import {
   problemText,
 } from './csvImport';
 
-// The people schema as Relaticle 3.14.1's seeded Italian workspace answers it (2026-12-05), plus a
+// The people schema as the CRM's seeded Italian workspace answers it (2026-12-05), plus a
 // field of each kind the import converts.
 const PEOPLE: CRMSchema = {
   custom_fields: {

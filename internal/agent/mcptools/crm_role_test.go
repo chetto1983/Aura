@@ -101,7 +101,7 @@ func TestOnlyTheCRMHearsTheRole(t *testing.T) {
 func TestCRMUpsertSendsTheCallersRole(t *testing.T) {
 	var seen []*http.Request
 	var bodies []map[string]any
-	srv := relaticleUpsert(t, http.StatusCreated, `{"data":{"id":"x"}}`, &seen, &bodies)
+	srv := crmUpsertServer(t, http.StatusCreated, `{"data":{"id":"x"}}`, &seen, &bodies)
 	u := NewCRMUpserter(srv.URL, "crm", &fakeCRMTokens{token: "t"}, &fakeAdmins{admin: map[string]bool{"operator": true}})
 	for _, id := range []string{"operator", "carla"} {
 		if _, err := u.Upsert(asIdentity(id), "companies", "acme.it", map[string]any{"name": "Acme"}); err != nil {

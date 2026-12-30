@@ -60,7 +60,7 @@ describe('CRMWorkspace', () => {
     await screen.findByText('Marco Ferraris');
     fireEvent.click(screen.getByRole('button', { name: 'Trattative' }));
     expect(await screen.findByText('Linea di saldatura robotizzata')).toBeTruthy();
-    // An empty stage still says 0; one deal is loaded where Relaticle counts four.
+    // An empty stage still says 0; one deal is loaded where the CRM counts four.
     const header = { normalizer: (text: string) => text };
     expect(await screen.findByText('Prospezione\n0 trattative · 0', header)).toBeTruthy();
     expect(screen.getByText('Negoziazione/Revisione\n4 trattative · 500.000', header)).toBeTruthy();
@@ -287,12 +287,13 @@ describe('CRMWorkspace', () => {
     expect(await screen.findByRole('complementary', { name: 'Marco Ferraris' })).toBeTruthy();
   });
 
-  // The link names the release the appliance runs: it stayed on 3.14.1 after 9f8d939f7 moved the pin.
-  it('names no other product and links no source', async () => {
+  // The CRM is Aura's own, so there is no other program's source to offer beside it.
+  it('links no source', async () => {
     stubCRM();
     renderCRM();
     await screen.findByText('Marco Ferraris');
-    expect(screen.queryByRole('link', { name: /relaticle|modifiche di Aura/i })).toBeNull();
+    const links = screen.queryAllByRole('link').map((link) => link.getAttribute('href') ?? '');
+    expect(links.filter((href) => href.includes('github.com'))).toEqual([]);
   });
 
   it('creates a deal from the pipeline and stays on the pipeline', async () => {

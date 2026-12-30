@@ -13,7 +13,7 @@ import (
 	"github.com/chetto1983/aura/internal/mcp"
 )
 
-// uploadCRM answers each upload verb with its own payload, as Relaticle's two tools do.
+// uploadCRM answers each upload verb with its own payload, as the CRM's two tools do.
 type uploadCRM struct {
 	answers map[string]mcp.ToolPayload
 	errs    map[string]error
@@ -25,8 +25,8 @@ func (u *uploadCRM) Call(ctx context.Context, entity, verb string, args map[stri
 	return u.answers[verb], u.errs[verb]
 }
 
-// relaticleUploads stands in for Relaticle's ReceiveUploadController, recording what it got.
-type relaticleUploads struct {
+// crmUploads stands in for the CRM's upload address, recording what it got.
+type crmUploads struct {
 	status int
 	body   []byte
 	header http.Header
@@ -34,7 +34,7 @@ type relaticleUploads struct {
 	puts   int
 }
 
-func (f *relaticleUploads) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (f *crmUploads) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.puts++
 	f.header, f.length = r.Header.Clone(), r.ContentLength
 	f.body, _ = io.ReadAll(r.Body)
@@ -73,11 +73,11 @@ func uploadAnswers(base string) map[string]mcp.ToolPayload {
 	}
 }
 
-// The file goes to Relaticle in its three steps, as the person, and the answer's link is the
+// The file goes to the CRM in its three steps, as the person, and the answer's link is the
 // daemon's.
-func TestCRMFileUploadRunsRelaticlesSteps(t *testing.T) {
-	relaticle := &relaticleUploads{status: http.StatusNoContent}
-	srv := httptest.NewServer(relaticle)
+func TestCRMFileUploadRunsTheCRMsSteps(t *testing.T) {
+	uploads := &crmUploads{status: http.StatusNoContent}
+	srv := httptest.NewServer(uploads)
 	defer srv.Close()
 	crm := &uploadCRM{answers: uploadAnswers(srv.URL)}
 	rec := postFile(t, crmMediaServer(srv.URL, crm), "file", `C:\Documenti\a.pdf`, []byte("%PDF-1.4"))
@@ -89,9 +89,9 @@ func TestCRMFileUploadRunsRelaticlesSteps(t *testing.T) {
 	if rec.Body.String() != want {
 		t.Fatalf("body\n got %s\nwant %s", rec.Body, want)
 	}
-	if string(relaticle.body) != "%PDF-1.4" || relaticle.length != 8 ||
-		relaticle.header.Get("Content-Type") != "application/octet-stream" {
-		t.Fatalf("PUT got %q, length %d, type %q", relaticle.body, relaticle.length, relaticle.header.Get("Content-Type"))
+	if string(uploads.body) != "%PDF-1.4" || uploads.length != 8 ||
+		uploads.header.Get("Content-Type") != "application/octet-stream" {
+		t.Fatalf("PUT got %q, length %d, type %q", uploads.body, uploads.length, uploads.header.Get("Content-Type"))
 	}
 	for _, call := range crm.calls {
 		if call.identity != "id-1" {
@@ -128,8 +128,8 @@ func TestCRMFileUploadFailures(t *testing.T) {
 		"upload-file says": {field: "file", file: "a.pdf", size: 8, put: http.StatusNoContent, errs: map[string]error{mcp.CRMUploadFile: refusal}, status: http.StatusUnprocessableEntity, code: "crm_refused", calls: 2, puts: 1},
 	} {
 		t.Run(name, func(t *testing.T) {
-			relaticle := &relaticleUploads{status: c.put}
-			srv := httptest.NewServer(relaticle)
+			uploads := &crmUploads{status: c.put}
+			srv := httptest.NewServer(uploads)
 			defer srv.Close()
 			answers := uploadAnswers(srv.URL)
 			if c.answers != nil {
@@ -140,8 +140,8 @@ func TestCRMFileUploadFailures(t *testing.T) {
 			if rec.Code != c.status || crmErrorCode(t, rec)["error"] != c.code {
 				t.Fatalf("status %d body %s", rec.Code, rec.Body)
 			}
-			if len(crm.calls) != c.calls || relaticle.puts != c.puts {
-				t.Fatalf("calls %d puts %d", len(crm.calls), relaticle.puts)
+			if len(crm.calls) != c.calls || uploads.puts != c.puts {
+				t.Fatalf("calls %d puts %d", len(crm.calls), uploads.puts)
 			}
 		})
 	}

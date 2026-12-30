@@ -40,7 +40,7 @@ const (
 // turning shared infrastructure into an ordinary per-identity one.
 const SourceRecipeMemory = "recipe:memory"
 
-// SourceRecipeCRM marks the team CRM, Relaticle in docker/aura-crm: one workspace shared by every
+// SourceRecipeCRM marks the team CRM, cmd/aura-crm: one workspace shared by every
 // identity, each signed in by its own token.
 const SourceRecipeCRM = "recipe:crm"
 

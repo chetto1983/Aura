@@ -5,7 +5,7 @@ import { downloadBlob } from '@/lib/download';
 
 vi.mock('@/lib/download', () => ({ downloadBlob: vi.fn() }));
 
-// A person as Relaticle 3.15.1 reads it: list fields carry their values as labels.
+// A person as the CRM reads it: list fields carry their values as labels.
 const NICCOLO: CRMRecord = {
   id: 'p-1',
   attributes: {

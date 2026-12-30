@@ -188,7 +188,7 @@ func openSDKHTTP(ctx context.Context, name string, server ManagedServer, egress 
 	// identity's session, shared across many different turns) stays accurate
 	// call-to-call, which a value fixed here at connect time cannot.
 	httpClient = withContextHeaders(httpClient, o.HeaderFunc)
-	// A server that rate-limits (Relaticle: 120 MCP calls a minute per user) is waited out here,
+	// A server that rate-limits (a limit counted per minute, say) is waited out here,
 	// once for every caller: the cockpit's routes and the agent's tools alike.
 	httpClient = withBusyRetry(httpClient)
 	// Last, and after the authorization flow was built from the bare client: only requests to

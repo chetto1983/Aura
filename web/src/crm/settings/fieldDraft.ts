@@ -5,7 +5,7 @@ import {
   type CRMNewFieldType,
 } from './settingsApi';
 
-/** What keeps a new field or a rename from being sent: Relaticle would refuse the same, in its
+/** What keeps a new field or a rename from being sent: the CRM would refuse the same, in its
  * English, so the dialog says it first. */
 export type FieldProblem = 'blank' | 'duplicate' | 'choices' | 'duplicateChoice' | 'unchanged';
 

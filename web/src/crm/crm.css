@@ -10,7 +10,7 @@
 
 /* A column's header is two lines, as on Atomic CRM: the stage's whole name, which a ten-stage
    pipeline would cut short beside its figures, and under it the count and the total (the label's
-   line break, stageColumns). A band on top carries the stage's colour, one of Relaticle's palette
+   line break, stageColumns). A band on top carries the stage's colour, one of the CRM's palette
    (optionColors.ts). */
 .aura-crm-pipeline .wx-column-header {
   display: grid;

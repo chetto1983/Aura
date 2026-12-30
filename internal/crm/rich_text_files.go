@@ -1,7 +1,7 @@
 package crm
 
 // The files a formatted text links. In the database a link is `<our address>/media/<uuid>` and a picture is
-// `<img data-id="<uuid>">`, as Relaticle keeps them; an answer adds the signature that opens them.
+// `<img data-id="<uuid>">`, with no signature; an answer adds the signature that opens them.
 
 import (
 	"context"

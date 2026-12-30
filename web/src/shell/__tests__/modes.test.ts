@@ -42,7 +42,7 @@ describe('admin-mode gating (MUSR-01 / D-03)', () => {
     // The work board is the identity's own, shared with its agent: no operator privilege either.
     expect(isAdminMode('board')).toBe(false);
     expect(visibleModes(MODES, false)).toContain('board');
-    // The team CRM is every member's: Relaticle names each one as the writer of their own calls.
+    // The team CRM is every member's: the CRM names each one as the writer of their own calls.
     expect(isAdminMode('crm')).toBe(false);
     expect(visibleModes(MODES, false)).toContain('crm');
     // Every member reads their own mail: Posta is no operator privilege.

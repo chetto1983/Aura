@@ -12,7 +12,7 @@ import (
 )
 
 // CheckColumns says which of the columns the service uses are missing or of another type. An
-// installation switched off since an older Relaticle would otherwise take writes in the wrong place.
+// installation switched off since an older version of the tables would otherwise take writes in the wrong place.
 func CheckColumns(ctx context.Context, pool *pgxpool.Pool) error {
 	tables := make([]string, 0, len(usedColumns))
 	for _, used := range usedColumns {

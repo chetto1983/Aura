@@ -52,7 +52,7 @@ func exec(t *testing.T, pool *pgxpool.Pool, sql string) {
 	}
 }
 
-func TestMigrateMakesRelaticlesTables(t *testing.T) {
+func TestMigrateMakesTheRecordedTables(t *testing.T) {
 	address := crmtest.EmptyDatabase(t)
 	migrate(t, address)
 
@@ -71,7 +71,7 @@ func TestMigrateMakesRelaticlesTables(t *testing.T) {
 	}
 }
 
-// An installation has the tables and no aura_crm_migrations, because Relaticle made it.
+// An installation has the tables and no aura_crm_migrations, because the service did not make it.
 func TestMigrateLeavesAnInstallationAlone(t *testing.T) {
 	address := crmtest.RecordedDatabase(t)
 	pool := crmtest.Open(t, address)

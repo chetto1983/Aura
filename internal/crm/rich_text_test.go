@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// Where storedRichText answers otherwise than Relaticle: the step, what it keeps and why.
+// Where storedRichText answers otherwise than the recording: the step, what it keeps and why.
 var richTextDifferences = map[string]struct{ kept, reason string }{
 	"create-note-from-html/13": {
 		`<p><a href="https://esempio.example" rel="x noopener" target="_blank">a</a><a href="mailto:a@esempio.example">m</a><a href="tel:+39">t</a><a href="/dentro">d</a></p>`,
@@ -21,7 +21,7 @@ var richTextDifferences = map[string]struct{ kept, reason string }{
 	"create-note-from-other-html/4": {"<p>attributi</p><p>d</p>", "W28: a div is a paragraph"},
 	"create-note-from-other-html/5": {
 		`<img src="http://a.example/a.png" width="10" height="20" title="t" loading="lazy"><img src="data:image/png;base64,AAAA">`,
-		"W10: style is never kept, and Relaticle adds one with the sizes; attributes stay in the order they came",
+		"W10: style is never kept, and the recording adds one with the sizes; attributes stay in the order they came",
 	},
 	"create-note-from-other-html/6": {
 		`<a href="http://A.example">1</a><a href="ftp://a.example">2</a>3<a href="//a.example">4</a><a href="#a">5</a><a href="https://a.example">6</a>7`,
@@ -82,7 +82,7 @@ func TestStoredRichTextIsAsRecorded(t *testing.T) {
 	}
 }
 
-// What Relaticle gave out and got back was no change: update-a-text-read-and-sent-back.
+// What is given out and got back is no change: update-a-text-read-and-sent-back.
 func TestStoredRichTextSentBack(t *testing.T) {
 	t.Parallel()
 	const stored = "<p>Con D&#039;Amico &amp; <strong>figli</strong></p>"

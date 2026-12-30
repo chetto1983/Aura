@@ -36,8 +36,8 @@ var optionColors = []string{
 	"#266df0", "#db4beb", "#9b69ff", "#fa4b94", "#cfb701", "#a2a4a7",
 }
 
-// settableCurrencies are those the settings offer, and those some territory paid in once, which Relaticle
-// took too (SUR). ParseISO alone does not know the newest ones offered (MRU) and takes XXX.
+// settableCurrencies are those the settings offer, and those some territory paid in once, which are
+// taken too (SUR). ParseISO alone does not know the newest ones offered (MRU) and takes XXX.
 var settableCurrencies = sync.OnceValue(func() map[string]bool {
 	codes := map[string]bool{}
 	for _, offered := range Currencies(nil) {

@@ -261,7 +261,7 @@ export const crmEn = {
       events: {
         created: 'created it',
         updated: 'changed it',
-        // Relaticle's event for a save that changed custom fields only (LabelledChangeLog).
+        // The CRM's event for a save that changed custom fields only.
         custom_field_changes: 'changed it',
         deleted: 'deleted it',
         restored: 'restored it',

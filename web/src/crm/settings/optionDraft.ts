@@ -44,7 +44,7 @@ export function moveDraft(draft: readonly DraftOption[], from: number, to: numbe
   return next;
 }
 
-/** What stops a save, the first one found: a blank name, two options named alike (Relaticle
+/** What stops a save, the first one found: a blank name, two options named alike (the CRM
  * ignores case), a removed option whose records have nowhere to go, or nothing changed, colours
  * and descriptions included. */
 export function draftProblem(
@@ -73,7 +73,7 @@ export function draftProblem(
 }
 
 /** The change to send: every option in order, with a colour and a description only where they
- * change, the removed ones, and where their records go. Relaticle keeps an option's colour and
+ * change, the removed ones, and where their records go. The CRM keeps an option's colour and
  * description when none is sent; an empty description clears it. */
 export function optionChange(
   options: readonly CRMOption[],

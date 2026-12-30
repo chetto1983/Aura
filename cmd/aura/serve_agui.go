@@ -197,7 +197,7 @@ func wireAGUIServer(ctx context.Context, chat *chatEnv, store *cron.Store, sched
 	// than degrading. Best-effort, never boot-fatal.
 	aguiServer.SetMCPViews(chat.toolHandles.MCPViews, chat.cfg.MCPSandboxOrigin, chat.toolHandles.ViewCallers)
 	aguiServer.SetCRM(mcptools.NewCRMCaller(func() *mcptools.MountedServer { return chat.liveMCP.Host(mcpmanager.CRMServerName) }))
-	// The same base the CRM's MCP route is mounted on: Relaticle signs its file links for it.
+	// The same base the CRM's MCP route is mounted on: the CRM signs its file links for it.
 	aguiServer.SetCRMMedia(sidecarurl.CRM())
 	aguiServer.SetAddressBook(mcptools.NewAddressBook(func() *mcptools.MountedServer { return chat.liveMCP.Host(mcpmanager.MailServerName) }))
 	if views := chat.toolHandles.MCPViews.URIs(); len(views) > 0 {

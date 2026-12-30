@@ -60,7 +60,7 @@ func (s *Store) Upsert(ctx context.Context, c Caller, o Origin, e Entity, match 
 		return UpsertResult{}, err
 	}
 	if len(w.formatted) > 0 {
-		// Only to know Relaticle's form of a text from another text: who the record is, is asked again below.
+		// Only to know the stored form of a text from another text: who the record is, is asked again below.
 		found, err := s.holders(ctx, c, e, w.matched, "")
 		if err != nil {
 			return UpsertResult{}, err

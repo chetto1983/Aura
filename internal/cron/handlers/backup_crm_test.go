@@ -14,7 +14,7 @@ import (
 )
 
 // The team CRM's database sits in Aura's Postgres, so the nightly job dumps it too
-// (docs/superpowers/plans/2026-12-05-crm-relaticle-serves-aura-identities.md, Task 3).
+// (docs/superpowers/plans/2026-12-05 (CRM identities).md, Task 3).
 
 type recordedDumps struct {
 	mu   sync.Mutex

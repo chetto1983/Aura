@@ -335,7 +335,7 @@ type Server struct {
 	// crm runs the CRM surface's calls on the team CRM (crm_api.go). Nil until SetCRM; the CRM
 	// routes then answer 503.
 	crm CRMRecords
-	// crmUpsert imports into the CRM through Relaticle's REST upsert (crm_import_api.go).
+	// crmUpsert imports into the CRM through the CRM's REST upsert (crm_import_api.go).
 	crmUpsert CRMUpserts
 	// crmOptions reads and changes a choice field's options, the stages among them (crm_settings_api.go).
 	crmOptions CRMOptionSettings

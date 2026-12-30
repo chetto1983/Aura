@@ -76,7 +76,7 @@ git -C "$repo" archive "$rev" | tar -x -C "$build/src"
     go build -trimpath -ldflags "-s -w" -o "$build/out/aura-crm" ./cmd/aura-crm
     # The image's last stage, with the binary taken from beside it instead of from the first one.
     sed -n '/^FROM alpine/,$p' docker/aura-crm/Dockerfile | sed 's|--from=build \(.*\) /out/|\1 |' >"$build/out/Dockerfile.crm"
-    # The lab's compose.yaml may be older than the CRM's move from Relaticle, whose settings and
+    # The lab's compose.yaml may be older than the CRM's rewrite in Go, whose settings and
     # volume !override and !reset drop.
     cat >"$build/out/compose.crm.yaml" <<OVERLAY
 services:
@@ -90,6 +90,8 @@ services:
       AURA_CRM_JWKS_URL: http://aura:9080/oauth/jwks
       AURA_CRM_AUDIENCES: http://aura-crm:8080/mcp,http://127.0.0.1:8098/mcp
       AURA_CRM_BASE_URL: http://aura-crm:8080
+      # Whoever deploys here has a dump of the lab's database.
+      AURA_CRM_COPIED: "1"
       AURA_CRM_APP_KEY: \${AURA_CRM_APP_KEY:-}
       AWS_ENDPOINT: http://garage:3900
       AWS_DEFAULT_REGION: \${AURA_OBJECTSTORE_REGION:-garage}

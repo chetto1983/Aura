@@ -10,7 +10,7 @@ import (
 
 // Of the files. A file has its row from the moment it is announced and its place in the bucket from the moment
 // its bytes come, so that the hourly cleaning finds whatever stops halfway. TestThreeStepsLeaveTheRecordedRow
-// says that the row they end with is Relaticle's.
+// says that the row they end with is the recorded one.
 func init() {
 	const three, names = "scenarios/files-in-three-steps", "scenarios/files-names-in-three-steps"
 	// each is one step of the scenarios that upload one file in three steps.
@@ -85,7 +85,7 @@ func mediaRow(a *answer, change string) (before, after map[string]any) {
 	return before, after
 }
 
-// announcedFirst is the row of a file that is coming, which Relaticle does not write yet.
+// announcedFirst is the row of a file that is coming, which the recording does not have yet.
 func announcedFirst(want, got *answer) {
 	_, after := mediaRow(got, "created")
 	properties, _ := after["custom_properties"].(map[string]any)
@@ -114,14 +114,14 @@ func receivedInPlace(want, got *answer) {
 	got.Rows, want.Bucket, got.Bucket = nil, nil, nil
 }
 
-// finishedInPlace is an answer about a file that is already where Relaticle puts it only now.
+// finishedInPlace is an answer about a file that is already where the recording puts it only now.
 func finishedInPlace(want, got *answer) {
 	if _, after := mediaRow(want, "created"); after != nil && len(want.Bucket) == 2 && !got.IsError && len(got.Rows)+len(got.Bucket) == 0 {
 		want.Rows, want.Bucket = nil, nil
 	}
 }
 
-// releasedInstead is a file that is pending again where Relaticle takes it away, from its table and from the
+// releasedInstead is a file that is pending again where the recording takes it away, from its table and from the
 // bucket.
 func releasedInstead(want, got *answer) {
 	theirs := takeFiles(want, func(row, _ map[string]any) bool { return row["change"] == "deleted" })
@@ -133,7 +133,7 @@ func releasedInstead(want, got *answer) {
 	}
 }
 
-// linkedAgain is a file that Relaticle has taken away and ours still has: the record has it back, and its link
+// linkedAgain is a file that the recording has taken away and ours still has: the record has it back, and its link
 // opens.
 func linkedAgain(want, got *answer) {
 	if len(takeFiles(got, func(_, after map[string]any) bool { return after["collection_name"] == "attachments" })) == 1 {
@@ -155,7 +155,7 @@ func takeFiles(a *answer, isSuch func(row, after map[string]any) bool) (ids []st
 	return ids
 }
 
-// sinceEver takes ours, which says that a history has no first day, for Relaticle's seven.
+// sinceEver takes ours, which says that a history has no first day, for the recording's seven.
 func sinceEver(want, got *answer) {
 	gotten := answers(got)
 	for i, wanted := range answers(want) {

@@ -25,10 +25,11 @@ case "$*" in
       show="$("$FIXTURE_REPO/scripts/fetch_stt_model.sh" --artifact "$artifact" --show)"
       if grep -qx "file *$file" <<<"$show"; then awk '$1 == "sha256" {print $2}' <<<"$show"; fi
     done ;;
-  # The question the CRM's cutover asks of every machine: this one never had Relaticle.
+  # The question the CRM's cutover asks of every machine: this one never had the old CRM.
   'compose config') echo 'name: install' ;;
   'volume ls -q') echo install_aura-postgres ;;
   'ps --format {{.Names}}') echo fixture-embed ;;
+  'compose ps -q postgres') ;;
   compose\ exec\ -T\ grafana\ *) echo '{"value":[0,"1"]}' ;;
   *) echo "Unexpected Docker operation: $*" >&2; exit 1 ;;
 esac
