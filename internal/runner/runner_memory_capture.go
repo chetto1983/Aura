@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"sync"
 	"time"
@@ -14,6 +15,7 @@ import (
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/arcadedb"
 	"github.com/chetto1983/aura/internal/identityctx"
+	"github.com/chetto1983/aura/internal/redact"
 	"github.com/chetto1983/aura/internal/secret"
 	"github.com/chetto1983/aura/internal/toolinvocations"
 	"github.com/google/uuid"
@@ -64,15 +66,16 @@ type MemoryCaptureQueue struct {
 	sink MemoryCaptureSink
 	cfg  MemoryCaptureQueueConfig
 
-	mu          sync.Mutex
-	pending     []AcceptedCapture
-	next        uint64
-	completed   uint64
-	failed      uint64
-	terminalErr error
-	working     bool
-	closed      bool
-	changed     chan struct{}
+	mu        sync.Mutex
+	pending   []AcceptedCapture
+	next      uint64
+	completed uint64
+	failed    uint64 // the last capture that was lost
+	told      uint64 // the last lost capture a flush has told
+	lostErr   error
+	working   bool
+	closed    bool
+	changed   chan struct{}
 }
 
 // NewMemoryCaptureQueue constructs one bounded ordered queue.
@@ -108,10 +111,6 @@ func (q *MemoryCaptureQueue) Accept(ctx context.Context, capture AcceptedCapture
 		case q.closed:
 			q.mu.Unlock()
 			return 0, errMemoryCaptureClosed
-		case q.terminalErr != nil:
-			err := q.terminalErr
-			q.mu.Unlock()
-			return 0, err
 		case len(q.pending) < q.cfg.Capacity:
 			q.next++
 			capture.Sequence = q.next
@@ -147,7 +146,8 @@ func (q *MemoryCaptureQueue) AcceptedSequence() uint64 {
 	return q.next
 }
 
-// FlushThrough waits until every capture through sequence is durable.
+// FlushThrough waits until every capture through sequence is durable or lost. A lost one is told once,
+// by the first flush that covers it.
 func (q *MemoryCaptureQueue) FlushThrough(ctx context.Context, sequence uint64) error {
 	if q == nil || sequence == 0 {
 		return nil
@@ -158,13 +158,13 @@ func (q *MemoryCaptureQueue) FlushThrough(ctx context.Context, sequence uint64) 
 		case sequence > q.next:
 			q.mu.Unlock()
 			return fmt.Errorf("memory capture sequence %d was not accepted (watermark %d)", sequence, q.next)
-		case q.terminalErr != nil && q.failed <= sequence:
-			err := q.terminalErr
+		case q.completed >= sequence:
+			var err error
+			if q.failed > q.told {
+				q.told, err = q.failed, q.lostErr
+			}
 			q.mu.Unlock()
 			return err
-		case q.completed >= sequence:
-			q.mu.Unlock()
-			return nil
 		case q.closed && !q.working:
 			q.mu.Unlock()
 			return fmt.Errorf("memory capture queue closed before sequence %d became durable", sequence)
@@ -180,7 +180,8 @@ func (q *MemoryCaptureQueue) FlushThrough(ctx context.Context, sequence uint64) 
 	}
 }
 
-// Close stops admission, drains accepted work, and joins the queue worker.
+// Close stops admission, drains accepted work, and joins the queue worker. It returns the last capture
+// lost in the queue's life, however often it is called.
 func (q *MemoryCaptureQueue) Close(ctx context.Context) error {
 	if q == nil {
 		return nil
@@ -192,7 +193,7 @@ func (q *MemoryCaptureQueue) Close(ctx context.Context) error {
 	for {
 		q.mu.Lock()
 		if !q.working {
-			err := q.terminalErr
+			err := q.lostErr
 			q.mu.Unlock()
 			return err
 		}
@@ -224,13 +225,11 @@ func (q *MemoryCaptureQueue) run() {
 		err := q.apply(capture)
 		q.mu.Lock()
 		if err != nil {
+			// One lost capture ends there. Until 2026-12-30 it ended the queue, and every later answer
+			// of everybody failed on it until a restart.
 			q.failed = capture.Sequence
-			q.terminalErr = fmt.Errorf("memory capture sequence %d: %w", capture.Sequence, err)
-			q.pending = nil
-			q.working = false
-			q.signalLocked()
-			q.mu.Unlock()
-			return
+			q.lostErr = fmt.Errorf("memory capture sequence %d: %w", capture.Sequence, err)
+			slog.Error("runner: a memory capture is lost", "tool_call_id", redact.Line(capture.ToolCallID), "err", redact.String(err.Error()))
 		}
 		q.completed = capture.Sequence
 		q.signalLocked()

@@ -19,6 +19,7 @@ import (
 	"github.com/chetto1983/aura/internal/gateway"
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/llm"
+	"github.com/chetto1983/aura/internal/redact"
 	"github.com/chetto1983/aura/internal/toolinvocations"
 )
 
@@ -187,7 +188,11 @@ func (r *Runner) persistEvent(ctx context.Context, tr *turnTracker, ev *agent.Ev
 		if r.memoryCaptures != nil {
 			sequence = r.memoryCaptures.AcceptedSequence()
 		}
-		return r.flushMemoryCaptures(ctx, sequence)
+		if err := r.flushMemoryCaptures(ctx, sequence); err != nil {
+			// The answer is stored and the person waits for it: a slow memory costs what it would have
+			// captured, never the answer (on Telegram the error took its place, lab VM, 2026-12-30).
+			slog.Warn("runner: an answer goes out before its memory is written", "conversation_id", redact.Line(tr.convID), "err", redact.String(err.Error()))
+		}
 	}
 	return nil
 }

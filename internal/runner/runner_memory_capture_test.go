@@ -349,6 +349,45 @@ func TestMemoryCaptureTerminalBarrier(t *testing.T) {
 	})
 }
 
+// A slow or failing memory costs its capture: not the answer it belongs to, and not what comes after.
+func TestALostCaptureCostsNoAnswer(t *testing.T) {
+	r, _, _ := newTestRunner(t, nil)
+	sink := &recordingCaptureSink{err: errors.New("arcadedb unavailable")}
+	r.memoryCaptures = NewMemoryCaptureQueue(sink, MemoryCaptureQueueConfig{MaxAttempts: 1, WriteTimeout: time.Second})
+	ctx := identityctx.WithIdentityID(t.Context(), "identity-a")
+	answer := func() error {
+		return r.persistEvent(ctx, &turnTracker{convID: newConvID(t), llmRuntime: r.llmSnapshot(ctx)}, &agent.Event{
+			RequestID: uuid.New(), Timestamp: time.Now().UTC(),
+			LLMResponse: &agent.LLMResponse{Content: "done", FinishReason: "stop"},
+		})
+	}
+	if _, err := r.memoryCaptures.Accept(ctx, queueCapture("lost")); err != nil {
+		t.Fatal(err)
+	}
+	if err := answer(); err != nil {
+		t.Fatalf("a lost capture took the answer: %v", err)
+	}
+
+	slow := &recordingCaptureSink{started: make(chan struct{}), release: make(chan struct{})}
+	r.memoryCaptures.sink = slow
+	second, err := r.memoryCaptures.Accept(ctx, queueCapture("slow"))
+	if err != nil {
+		t.Fatalf("the queue ended with the lost capture: %v", err)
+	}
+	<-slow.started
+	r.memoryCaptureFlushTimeout = 20 * time.Millisecond
+	if err := answer(); err != nil {
+		t.Fatalf("a slow capture took the answer: %v", err)
+	}
+	close(slow.release)
+	if err := r.memoryCaptures.FlushThrough(ctx, second); err != nil {
+		t.Fatalf("the lost capture is told again: %v", err)
+	}
+	if got := slow.captures(); len(got) != 1 || got[0].Object != "slow" {
+		t.Fatalf("captures after the lost one = %+v", got)
+	}
+}
+
 func TestMemoryCaptureRetryDiscard(t *testing.T) {
 	sink := &recordingCaptureSink{}
 	queue := NewMemoryCaptureQueue(sink, MemoryCaptureQueueConfig{})
