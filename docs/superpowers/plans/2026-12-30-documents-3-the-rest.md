@@ -2,6 +2,8 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+**Cut on 2026-12-30** (operator: "sì, taglia così la parte 3"). Task 1 is done now, together with `documents-2-the-page`, because today a PDF with a password says "Lo sto leggendo" for ever. Tasks 2 to 6 wait for the end of the week of real use; each is done only if somebody missed it, and the ones nobody missed are dropped.
+
 **Goal:** A file that cannot be read says why, one that failed for a moment is read soon after, an electronic invoice and a photographed paper are papers like the others, one paper can be sent as a link that ends, and the person can file a paper by telling Aura.
 
 **Architecture:** The ingest (`services/ingest`, Python) learns three things about a file and writes them on its record: why it has no text, that an XML is an invoice, that a picture is a paper. The supervisor (`internal/ingestsupervisor`, Go) tries again soon after a service fails. The link has its own table and reuses the token, the end date and the ledger of the conversations' links. The chat gets one tool over the calls the page already makes.
