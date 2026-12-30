@@ -2509,7 +2509,8 @@ checksum (`src/documents/views.py`, `src/documents/conditionals.py`). Aura now k
 - **How long:** a purge, and the daily `retention_sweep`, remove every picture whose content is no
   longer in the library.
 - **In the browser:** `private, no-cache` with that key as the ETag. The 304 comes after the document
-  is found in the caller's library, and reads no stored object. A copy left in the browser is
+  is found in the caller's library, by its id and with none of its copies looked for (that reads the
+  whole library), and reads no stored object. A copy left in the browser is
   therefore not shown after a sign-out, nor to a second person.
 - **When:** once the rules pass has read a document that arrived, the worker of the fill pass draws
   its picture, one at a time and only when nobody's paper waits for its fields. The fill runs for
@@ -2520,7 +2521,9 @@ checksum (`src/documents/views.py`, `src/documents/conditionals.py`). Aura now k
   thumbnail off until a restart. `df_drawn_sha` on the indexed row is the hash a drawing was last
   tried from: one that fails is logged and not tried at every pass. What an older Aura had indexed is
   marked as tried once per library, and drawn when somebody first looks at it, as is any picture that
-  failed. A box that is suspended is started for the drawing; one that cannot be reached leaves the
+  failed: a document no app draws, or that takes the whole 30 s, rests for 15 minutes in the process
+  before it is tried again (2026-12-30), so that its card does not hold everybody's slot at each look.
+  A box that is suspended is started for the drawing; one that cannot be reached leaves the
   document due for a second try, a minute later or more. A file over 32 MiB starts no box.
 - **A first look at an old library:** the 30 s limit covers the drawing and not the wait for the slot,
   so a page of 50 fills in about a minute instead of losing what did not fit in 30 s. Aura's server and

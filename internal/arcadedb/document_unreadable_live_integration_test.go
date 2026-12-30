@@ -130,6 +130,17 @@ func TestUnreadableByNameAloneIsNotAnAbstention(t *testing.T) {
 	}
 }
 
+// An accented name goes through the index as the ingest writes it (file_names.py, name_words).
+func TestUnreadableByNameFindsAnAccentedWord(t *testing.T) {
+	client, _ := liveDocumentDatabase(t)
+	lockedPaper(t, client, "doc_city", "perché_città.pdf", "perché_città.pdf perché città pdf")
+	for question, found := range map[string]bool{"cosa dice della città?": true, "CITTÀ": true, "cosa dice della cittadina?": false} {
+		if got := askAsTheAgent(t, client, question, 5).ids(); slices.Contains(got, "doc_city") != found {
+			t.Errorf("%q answered %v", question, got)
+		}
+	}
+}
+
 // A result too long for the model drops documents from the bottom; the reason goes with the name.
 func TestUnreadableByNameKeepsItsReasonWhenTheAnswerIsCut(t *testing.T) {
 	client, _ := liveDocumentDatabase(t)
