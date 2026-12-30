@@ -30,6 +30,8 @@ export const listEn = {
     unavailable: 'Not available here',
   },
   notifications: {
+    followedOnWhatsApp:
+      "I don't tell you about followed mails on WhatsApp: I use Telegram if you linked it, otherwise Aura's chat.",
     off: "Aura can't tell you anything while it is closed.",
     what: 'What tells you',
     waits: 'Aura is waiting for your answer',
@@ -103,6 +105,8 @@ export const listIt = {
     unavailable: 'Non disponibili qui',
   },
   notifications: {
+    followedOnWhatsApp:
+      'Delle mail seguite non ti avviso su WhatsApp: uso Telegram se lo hai collegato, altrimenti la chat di Aura.',
     off: 'Aura non può avvisarti quando è chiusa.',
     what: 'Che cosa ti avvisa',
     waits: 'Aura aspetta una tua risposta',

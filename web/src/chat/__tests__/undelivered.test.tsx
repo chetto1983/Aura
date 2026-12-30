@@ -15,7 +15,7 @@ afterEach(async () => {
 
 const SAID = [
   ['it', 'Telegram', 'Non sono riuscita ad avvisarti su Telegram.', 'Copia'],
-  ['en', 'WhatsApp', "I couldn't tell you on WhatsApp.", 'Copy'],
+  ['en', 'WhatsApp', "I couldn't reach you on WhatsApp.", 'Copy'],
 ] as const;
 
 it.each(SAID)('says in %s that %s could not be told', async (language, channel, words, copy) => {

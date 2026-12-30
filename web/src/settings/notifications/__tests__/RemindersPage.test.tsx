@@ -46,6 +46,17 @@ describe('RemindersPage', () => {
     await i18n.changeLanguage('en');
   });
 
+  it('says where followed mails go only when WhatsApp is chosen', async () => {
+    await i18n.changeLanguage('it');
+    serve(STORED);
+    draw();
+    const sentence = /Delle mail seguite non ti avviso su WhatsApp/;
+    await screen.findByRole('radio', { name: 'Telegram' });
+    expect(screen.queryByText(sentence)).toBeNull();
+    fireEvent.click(choice('WhatsApp'));
+    expect(await screen.findByText(sentence)).toBeInTheDocument();
+  });
+
   // No Email: a mail later is the mail tool's send_at (plan 2026-12-14, decision 15).
   it('offers today’s five channels, with the kept one chosen', async () => {
     serve(STORED);
