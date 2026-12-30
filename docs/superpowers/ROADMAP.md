@@ -19,12 +19,14 @@ code to write waits only for a run or a measurement.
 ### In progress
 
 One permanent chat per person, the first of the three plans of its
-[spec](specs/2026-12-27-main-chat-and-call-design.md), closed on 2026-12-30 ([run](verification/2026-12-27-main-chat.md)); [background-work](plans/2026-12-30-background-work.md) comes next, five tasks, not started,
-then the call, each once the one before is live.
+[spec](specs/2026-12-27-main-chat-and-call-design.md), closed on 2026-12-30 ([run](verification/2026-12-27-main-chat.md)); [background-work](plans/2026-12-30-background-work.md) follows, with its Tasks 1 and 2 only:
+the job outside the chat, and its result once with its files.
 
 The operator agreed the order on 2026-12-27: Strumenti and the proposals, both closed that day, then one main chat
-(closed on 2026-12-30), its background work and its call (Next, 7), then a week of real use with no new page, by the operator and one more person. What nobody touched in that week is
-removed, and a new version is cut. settings-redesign-2b and the rest of Next 4 come after that week.
+(closed on 2026-12-30), its background work and its call (Next, 7), then a week of real use. On 2026-12-30 they brought
+the week forward ("non vedo più la fine"): background-work is published after its Task 2, then the week starts, with the
+operator and one more person, no new page, and fixes only for what blocks them. background-work's Tasks 3 and 4 and the
+call are done after the week, and only if they were missed in it. What nobody touched is removed, and a new version is cut. settings-redesign-2b and the rest of Next 4 come after that week.
 
 ### Security and continuity
 
@@ -104,7 +106,8 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
    into. Small. Done together with 4.
 7. **Long work in the background, and the call**: sections 2 and 3 of the
    [main chat's spec](specs/2026-12-27-main-chat-and-call-design.md), approved by the operator on 2026-12-27, one plan each. The
-   main chat they stand on closed on 2026-12-30 ([run](verification/2026-12-27-main-chat.md)). The call takes item 5 with it.
+   main chat they stand on closed on 2026-12-30 ([run](verification/2026-12-27-main-chat.md)). The call takes item 5 with it, after the week
+   of use and only if it was missed (operator, 2026-12-30).
    **The Feed page** (item 13) comes after it: every post says why, one free-text box steers it. The offers on the empty
    chat, its first part, closed on 2026-12-27 ([run](verification/2026-12-27-proposals.md)).
 8. **Goals, offers and one library** (item 14). To spec with item 13.
@@ -134,7 +137,7 @@ Agreed by the four sessions on 2026-12-27, at the operator's request. It changes
 
 | Session | Now | Then | After the week of use |
 |---|---|---|---|
-| Main chat | background-work | The call (Next 7 with 5) | settings-redesign-2b, the rail on a desktop (Next 1), Memoria and the icons (Next 4, 6) |
+| Main chat | background-work, Tasks 1 and 2 | The fixes of the week of use | What the week missed of background-work and the call (Next 7 with 5); settings-redesign-2b, the rail on a desktop (Next 1), Memoria and the icons (Next 4, 6) |
 | Idee di design | The documents part's page, then its rest (Next 2); remove-mail-alerts; the Gofer fork and its upstream PRs; what phone notifications 1 and 2 owe | embedding-burst | The Feed page (Next 7, 8); the scheduled task's card (Next 3) |
 | CRM | The CRM in the week of real use | | The CMMS, its first plan |
 | Plans and roadmap | The weekly scan, the pins and Dependabot; the rows that wait only for a measurement | vision-large-photo-resize; unified-tool-approval case 3, after asking the operator | The rest of the 100 people (Next 11) |

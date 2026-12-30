@@ -10,6 +10,11 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-27-main-chat-and-call-design.md`, section 2 and acceptance 5, with the operator's correction of 2026-12-30: no line in the chat.
 
+## Published after Task 2 (operator, 2026-12-30)
+
+Tasks 1 and 2 are reviewed, checked live and published on their own, with Task 5's review, `prd.md` and landing. A week of
+real use follows, with no new page. Tasks 3 and 4 are done after it, and only if they were missed in it.
+
 ## Global Constraints
 
 - **Nothing of a job is written in the chat** but Aura's own sentences and, at the end, her answer with its files: no line, no card, no steps (operator, 2026-12-30: "facciamo come Muse, nessuna riga nella chat").
@@ -103,7 +108,7 @@
   - `TestWorkerQuestionIsOnlyItsCard`: no turn and no steer; the card is there, on Telegram too, and its answer resumes the worker.
 - [ ] **Step 2: Read before changing** what `leftoverTurnInput` stores of a drained message (`internal/runner`). If a reload does not give the model the same report, the report stays an assistant turn, written under the wake's lock just before the answer, and the ledger says so.
 - [ ] **Step 3: Implement** the queue's filter, the wake by job, the one record, the failure's fallback, Telegram's delivery, the files in the report, `send_file{asset_id}`, the question by its card alone.
-- [ ] **Step 4: The page.** The wake's answer shows as it is written, by the live run a page already attaches to; nothing is re-read but the new turns. `useWorkerReportRefresh` goes away if nothing else needs it.
+- [ ] **Step 4: The page.** The wake's answer shows as it is written, by the live run a page already attaches to; when a run the page did not start ends, the chat is read again once, with the ids it has, so that another device's message is there too. `useWorkerReportRefresh` goes away if nothing else needs it.
 - [ ] **Step 5: Tests green, commit, lab VM:** the request of Task 1, and "Quanto fa 17 per 23?" while it runs, then a long question sent just before the job ends. One answer each, in order; the sheet opens from its card; the same from Telegram; `aura` restarted while a job runs. **Stop and evaluate.**
 
 ### Task 3: "Fermalo", and a correction
