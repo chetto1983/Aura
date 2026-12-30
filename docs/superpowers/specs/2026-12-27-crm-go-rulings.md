@@ -73,6 +73,30 @@ R are the decisions on the reads (2026-12-27), W those on the writes (2026-12-28
 - **W52.** `account_owner_id` in a row is refused; with `merge` an empty list removes nothing; at most 200 locked values a write and 1,000 values a list.
 - **W53.** One order for every write: the values it brings, then the row.
 
+## Settings: fields and stages
+
+- **W63.** A refusal is in Italian, names the field or the option by its label, and says "la lista è cambiata, ricarica" instead of chat words.
+- **W64.** A field whose name has no Latin letter or digit gets the code `campo`, `campo_1`, …, where Relaticle leaves it empty.
+- **W65.** `replacements: {id: ""}` empties the field on the records of the removed option, as Relaticle. The page never sends it, and the history keeps the old value.
+- **W66.** An option held only by deleted records goes without asking; their value is emptied with a history line, as Relaticle.
+- **W67.** Options of an encrypted field are refused (W18).
+- **W68.** Every write of values takes a shared lock on the fields of its kind: two statements more, so no deal stays on a stage that is gone.
+- **W69.** Two administrators at once on one list: names and options are protected, the order is the last one saved, since the request carries no old order.
+
+## Files
+
+- **W59.** A save never writes to the bucket: the rows of `media` are claimed in the record's own transaction.
+- **W60, W74.** A file no text links any more goes back to pending, and its 24 hours start from then (`created_at`, which the cleaning reads).
+- **W71.** A file is ours by its row and its owner, never by the address in the text: any host with `/media/<uuid>` is read, as Relaticle does, and written back with our address.
+- **W72.** A pending file belongs to who uploaded it: a colleague neither claims it nor finishes its upload.
+- **W73.** A released file remembers its record (`released_by`): a colleague who undoes puts it back there and nowhere else; who uploaded it may also link it in another record.
+- **W75.** A file has its row from `create-upload-url`: nothing is in the bucket without a row, and a row may have no object.
+- **W76.** Content that is refused is answered 204 to the PUT and refused in words by `upload-file`, as Relaticle; it is never stored.
+- **W77.** `upload-file` asked twice for one upload answers the same file.
+- **W78.** A name ends as an accepted type in both tools; the type is the content's.
+- **W79.** `GET /media/{uuid}` without a good signature is 403 whether the file exists or not. An empty PUT is 422.
+- **W80.** Relaticle's limit of 60 uploads an hour is not there.
+
 ## The card of a delete
 
 - **W48.** A record that cannot be read raises no card and is not deleted. One with no name says "senza nome".
