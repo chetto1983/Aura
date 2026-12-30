@@ -289,13 +289,6 @@ func (w *Watch) unreadable(ctx context.Context, identityID string, now time.Time
 	return err
 }
 
-func subjectOf(f Follow) string {
-	if f.Subject == "" {
-		return gofermail.NoSubject
-	}
-	return f.Subject
-}
-
 func (w *Watch) now() time.Time {
 	if w.Now == nil {
 		return time.Now().UTC()

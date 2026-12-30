@@ -5,11 +5,11 @@ import { ActionRow, ChoiceRows, SettingsCard } from '../SettingsRows';
 import { PROFILE_KEY, useProfile } from '../useProfile';
 import { Button } from '@/components/ui/button';
 
-// Where reminders and scheduled results go when a request names no channel. A choice is kept at
-// once, in the person's profile.
+// Where followed mails are told, and where reminders and scheduled results go when a request names no
+// channel. A choice is kept at once, in the person's profile.
 
-// The order a person reads them in: "ask" first, then the channels that reach them, then the two
-// that reach no one.
+// The order a person reads them in: "ask" first, then the channels, then Aura herself, which reaches
+// their devices too, and last the one that reaches no one.
 const ROUTES: readonly DefaultNotify[] = ['', 'telegram', 'whatsapp', 'stdout', 'none'];
 
 export function RemindersPage() {

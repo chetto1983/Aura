@@ -13,6 +13,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/chetto1983/aura/internal/agent"
 	"github.com/chetto1983/aura/internal/channels/telegram"
@@ -23,13 +24,9 @@ import (
 	"github.com/chetto1983/aura/internal/push"
 )
 
-// A reminder from the scheduler to the notice, on the real stores: it is told in the chat it was asked
-// for in, once however often its run is told, and that is where the notice points. With that chat
-// deleted the next one is told in the main chat, with the task gone too. The person reads its words
-// alone, the model its author. Nothing is told to another person, nor of a chat that is deleted.
-func TestAReminderReachesTheNotice(t *testing.T) {
-	homes, pool, owner, convID := taskHomes(t)
-	ctx := identityctx.WithIdentityID(t.Context(), owner)
+// phoneOf is the store of the devices, one of them the person's.
+func phoneOf(t *testing.T, pool *pgxpool.Pool, owner string) *push.Store {
+	t.Helper()
 	devices, err := push.New(pool, strings.Repeat("a", 64))
 	if err != nil {
 		t.Fatal(err)
@@ -38,12 +35,23 @@ func TestAReminderReachesTheNotice(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := devices.Save(ctx, owner, push.Device{
+	if _, err := devices.Save(t.Context(), owner, push.Device{
 		ID: uuid.NewString(), Endpoint: "https://fcm.googleapis.com/fcm/send/" + uuid.NewString(), Origin: "https://aura.example.it",
 		P256dh: base64.RawURLEncoding.EncodeToString(key.PublicKey().Bytes()), Auth: base64.RawURLEncoding.EncodeToString(make([]byte, 16)),
 	}, false); err != nil {
 		t.Fatal(err)
 	}
+	return devices
+}
+
+// A reminder from the scheduler to the notice, on the real stores: it is told in the chat it was asked
+// for in, once however often its run is told, and that is where the notice points. With that chat
+// deleted the next one is told in the main chat, with the task gone too. The person reads its words
+// alone, the model its author. Nothing is told to another person, nor of a chat that is deleted.
+func TestAReminderReachesTheNotice(t *testing.T) {
+	homes, pool, owner, convID := taskHomes(t)
+	ctx := identityctx.WithIdentityID(t.Context(), owner)
+	devices := phoneOf(t, pool, owner)
 
 	tasks := cron.New(pool)
 	spec, err := cron.ParseSchedule("every", "", 5, time.Time{}, "Europe/Rome")

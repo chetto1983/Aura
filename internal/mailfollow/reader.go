@@ -187,10 +187,10 @@ func search(ctx context.Context, c gofermail.Caller, args map[string]any, visit 
 
 // nameOf is how a party is named: the display name, else the address, on one bounded line.
 func nameOf(a gofermail.Address) string {
-	if name := gofermail.OneLine(a.Name); name != "" {
+	if name := utf8cut.OneLine(a.Name); name != "" {
 		return bounded(name)
 	}
-	return bounded(gofermail.OneLine(gofermail.BareAddress(a.Email)))
+	return bounded(utf8cut.OneLine(gofermail.BareAddress(a.Email)))
 }
 
 // ReadAnchor is the follow-up the message messageID of account starts: its conversation, headers and
@@ -213,7 +213,7 @@ func ReadAnchor(ctx context.Context, c gofermail.Caller, own map[string]bool, ac
 	}
 	return Follow{
 		Account: account, ThreadID: m.ThreadID, AnchorID: messageID, AnchorAt: at,
-		Counterpart: counterpart, Subject: bounded(gofermail.OneLine(m.Subject)),
+		Counterpart: counterpart, Subject: bounded(utf8cut.OneLine(m.Subject)),
 	}, nil
 }
 

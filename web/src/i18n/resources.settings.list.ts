@@ -21,7 +21,7 @@ export const listEn = {
     'remote-access': 'Remote access',
     backends: 'Services',
     modules: 'Modules',
-    reminders: 'Reminders and results',
+    reminders: 'Reminders, results and followed mails',
   },
   state: {
     on: 'On',
@@ -94,7 +94,7 @@ export const listIt = {
     'remote-access': 'Accesso remoto',
     backends: 'Servizi',
     modules: 'Moduli',
-    reminders: 'Promemoria e risultati',
+    reminders: 'Promemoria, risultati e mail seguite',
   },
   state: {
     on: 'Attive',

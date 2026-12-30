@@ -25,6 +25,7 @@ type fakeLiveTasks struct {
 	tasks   []cron.Task
 	created []cron.CreateTaskParams
 	moved   int
+	moveErr error
 	// lost is the task another click created between this one's read and its insert.
 	lost *cron.Task
 }
@@ -71,6 +72,9 @@ func (f *fakeLiveTasks) ResumeTask(_ context.Context, id string, now time.Time) 
 }
 
 func (f *fakeLiveTasks) SetTaskDelivery(_ context.Context, id, route, origin string, recipients []int64) error {
+	if f.moveErr != nil {
+		return f.moveErr
+	}
 	for i := range f.tasks {
 		if f.tasks[i].ID == id && (f.tasks[i].Status == "active" || f.tasks[i].Status == "paused") {
 			f.moved++
@@ -119,7 +123,7 @@ func (s *stubThreads) EnsureThread(ctx context.Context, conversationID string) e
 }
 
 func TestAnIdentityWithNoTelegramReportsInTheCockpit(t *testing.T) {
-	routes := mailRoute{accounts: stubAccounts{err: fmt.Errorf("none: %w", pgx.ErrNoRows)}, threads: &stubThreads{}}
+	routes := mailRoute{profiles: stubProfile{}, accounts: stubAccounts{err: fmt.Errorf("none: %w", pgx.ErrNoRows)}, threads: &stubThreads{}}
 	got, err := routes.DeliveryFor(context.Background(), "id-1")
 	if err != nil || got.Route != "stdout" || got.OriginConversationID != "" {
 		t.Fatalf("delivery = %+v, %v", got, err)
@@ -129,7 +133,7 @@ func TestAnIdentityWithNoTelegramReportsInTheCockpit(t *testing.T) {
 // The thread's row must exist before the first run, or homeTask reads it as deleted.
 func TestALinkedTelegramReportsInItsThreadAndTheThreadExists(t *testing.T) {
 	threads := &stubThreads{}
-	routes := mailRoute{accounts: stubAccounts{account: telegram.Account{TelegramUserID: 42}}, threads: threads}
+	routes := mailRoute{profiles: stubProfile{}, accounts: stubAccounts{account: telegram.Account{TelegramUserID: 42}}, threads: threads}
 	got, err := routes.DeliveryFor(context.Background(), "id-1")
 	if err != nil {
 		t.Fatalf("delivery: %v", err)
@@ -145,11 +149,11 @@ func TestALinkedTelegramReportsInItsThreadAndTheThreadExists(t *testing.T) {
 
 func TestADeliveryThatCannotBeFoundSaysSo(t *testing.T) {
 	broken := errors.New("broken")
-	routes := mailRoute{accounts: stubAccounts{err: broken}, threads: &stubThreads{}}
+	routes := mailRoute{profiles: stubProfile{}, accounts: stubAccounts{err: broken}, threads: &stubThreads{}}
 	if _, err := routes.DeliveryFor(context.Background(), "id-1"); !errors.Is(err, broken) {
 		t.Fatalf("err = %v", err)
 	}
-	routes = mailRoute{accounts: stubAccounts{account: telegram.Account{TelegramUserID: 42}}, threads: &stubThreads{err: broken}}
+	routes = mailRoute{profiles: stubProfile{}, accounts: stubAccounts{account: telegram.Account{TelegramUserID: 42}}, threads: &stubThreads{err: broken}}
 	if _, err := routes.DeliveryFor(context.Background(), "id-1"); !errors.Is(err, broken) {
 		t.Fatalf("err = %v", err)
 	}

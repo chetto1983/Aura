@@ -96,6 +96,12 @@ func (r conversationRecorder) CreateTaskConversation(ctx context.Context, identi
 	return id, r.store.UpdateStatus(owned, id, conversations.StatusArchived)
 }
 
+// RunRecord is the run's result in the conversation as the person reads it, "" when it is gone.
+func (r conversationRecorder) RunRecord(ctx context.Context, conversationID, identityID, runID string) (string, error) {
+	record, err := r.store.Record(identityctx.WithIdentityID(ctx, identityID), conversationID, cron.RunDeliveryKey(runID))
+	return agent.PlainRecord(record), err
+}
+
 func (r conversationRecorder) AppendAssistantTurn(ctx context.Context, conversationID, deliveryKey, text string) error {
 	if r.store == nil {
 		return nil

@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"slices"
 	"strings"
 	"time"
@@ -14,11 +15,15 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/chetto1983/aura/internal/agent/mcptools"
+	"github.com/chetto1983/aura/internal/agui"
 	"github.com/chetto1983/aura/internal/channels/telegram"
 	"github.com/chetto1983/aura/internal/cron"
+	"github.com/chetto1983/aura/internal/cron/handlers"
 	"github.com/chetto1983/aura/internal/gofermail"
 	"github.com/chetto1983/aura/internal/identityctx"
+	"github.com/chetto1983/aura/internal/mailfollow"
 	"github.com/chetto1983/aura/internal/mcp"
+	"github.com/chetto1983/aura/internal/onboarding"
 )
 
 // mailTasks is the part of *cron.Store the mail sweep's task needs.
@@ -29,14 +34,65 @@ type mailTasks interface {
 	SetTaskDelivery(ctx context.Context, id, route, origin string, recipients []int64) error
 }
 
-// rerouteMailTask moves the mail sweep's task to where the person's mail reports now: a Telegram
-// linked since it was created gets the pushes from here on.
+// rerouteMailTask moves the mail sweep's task to where the person's mail reports now: they chose
+// another place for their reminders, or linked a Telegram. When that cannot be read it stays where it is.
 func rerouteMailTask(ctx context.Context, tasks mailTasks, routes mailRoute, identityID string, task cron.Task) error {
 	delivery, err := routes.DeliveryFor(ctx, identityID)
-	if err != nil || !delivery.movedFrom(task) {
-		return err
+	if err != nil {
+		slog.Warn("mail follow-ups: where the person's mail reports could not be read; the sweep reports where it did",
+			"identity_id", identityID, "task", task.ID, "err", err)
+		return nil
+	}
+	if !delivery.movedFrom(task) {
+		return nil
 	}
 	return tasks.SetTaskDelivery(ctx, task.ID, delivery.Route, delivery.OriginConversationID, delivery.TelegramRecipients)
+}
+
+// moveMailSweep moves the person's sweep, when they have one, to where their mail reports now. A move
+// that fails is tried again by the next sweep.
+func moveMailSweep(ctx context.Context, tasks mailTasks, routes mailRoute, identityID string) {
+	live, err := tasks.ListLiveTasksOfKind(ctx, identityID, cron.KindMailFollow)
+	if err == nil && len(live) > 0 {
+		err = rerouteMailTask(ctx, tasks, routes, identityID, live[0])
+	}
+	if err != nil {
+		slog.Warn("mail follow-ups: the sweep could not be moved; it reports where it did", "identity_id", identityID, "err", err)
+	}
+}
+
+// mailMoveTimeout bounds the move a save of the profile waits for.
+const mailMoveTimeout = 5 * time.Second
+
+// mailMovingProfiles is the profile editor whose save moves the person's mail sweep.
+type mailMovingProfiles struct {
+	agui.ProfileEditor
+	move func(ctx context.Context, identityID string)
+}
+
+// Replace saves, then moves: a move that fails takes nothing from the save.
+func (p mailMovingProfiles) Replace(ctx context.Context, identityID string, a onboarding.Answers) error {
+	if err := p.ProfileEditor.Replace(ctx, identityID, a); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), mailMoveTimeout)
+	defer cancel()
+	p.move(ctx, identityID)
+	return nil
+}
+
+// routedSweep puts the sweep where the person's mail reports before each tick. The run that ticks
+// reports where it was claimed for, and the next one in the new place: that is how a choice made before
+// Aura was updated, or a Telegram linked or removed, is followed without another save.
+type routedSweep struct {
+	handlers.MailFollows
+	move func(ctx context.Context, identityID string)
+}
+
+// Tick moves, then sweeps.
+func (s routedSweep) Tick(ctx context.Context, identityID string) (mailfollow.Outcome, error) {
+	s.move(ctx, identityID)
+	return s.MailFollows.Tick(ctx, identityID)
 }
 
 // createMailTask schedules the mail sweep every five minutes, the scheduler's shortest, on the
@@ -104,6 +160,11 @@ func jsonAnswer(payload mcp.ToolPayload) string {
 	return payload.Text
 }
 
+// profileAnswers is the seam over *onboarding.ProfileStore.
+type profileAnswers interface {
+	Load(ctx context.Context, identityID string) (onboarding.Answers, bool, error)
+}
+
 // telegramAccounts is the seam over *telegram.Store.
 type telegramAccounts interface {
 	GetAccountByIdentity(ctx context.Context, identityID string) (telegram.Account, error)
@@ -137,14 +198,25 @@ func (d mailDelivery) movedFrom(task cron.Task) bool {
 		(task.OriginConversationID != d.OriginConversationID || !slices.Equal(task.TelegramRecipients, d.TelegramRecipients))
 }
 
-// mailRoute finds where a person's mail task reports: their linked Telegram thread, else the main
+// mailRoute finds where a person's mail task reports: the main chat when they want their reminders in
+// Aura, and there without a notice when they want none, else their linked Telegram thread, else the main
 // chat.
 type mailRoute struct {
+	profiles profileAnswers
 	accounts telegramAccounts
 	threads  channelThreads
 }
 
 func (r mailRoute) DeliveryFor(ctx context.Context, identityID string) (mailDelivery, error) {
+	// Load and not DefaultNotify, which reads a failure as a choice never made.
+	profile, _, err := r.profiles.Load(ctx, identityID)
+	if err != nil {
+		return mailDelivery{}, err
+	}
+	switch choice := profile.DefaultNotify; cron.NotifyRoute(choice) {
+	case cron.RouteStdout, cron.RouteNone:
+		return mailDelivery{Route: choice}, nil
+	}
 	account, err := r.accounts.GetAccountByIdentity(ctx, identityID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return mailDelivery{Route: string(cron.RouteStdout)}, nil

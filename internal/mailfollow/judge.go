@@ -23,7 +23,7 @@ func judge(f Follow, messages []Message, now time.Time, loc *time.Location) verd
 	if reply, ok := newest(messages, f, func(m Message) bool { return !m.Own && !m.Report }); ok {
 		return verdict{
 			to: StateAnswered, actions: []Action{ActionContinue},
-			line: fmt.Sprintf("«%s»: ha scritto %s.", subjectOf(f), reply.From),
+			line: about(f, "ha scritto "+short(reply.From, senderRunes)+"."),
 		}
 	}
 	report, reported := newest(messages, f, func(m Message) bool { return !m.Own && m.Report })
@@ -31,7 +31,7 @@ func judge(f Follow, messages []Message, now time.Time, loc *time.Location) verd
 		// "Non risulta": the same senders also report a delay the server is still retrying.
 		return verdict{
 			to: StateUndelivered, actions: []Action{ActionContinue},
-			line: fmt.Sprintf("«%s»: non risulta consegnata.", subjectOf(f)),
+			line: about(f, "non risulta consegnata."),
 		}
 	}
 	// Written again after the deadline, or after the report about what was sent before. The new
@@ -53,7 +53,8 @@ func judge(f Follow, messages []Message, now time.Time, loc *time.Location) verd
 	}
 	return verdict{
 		to: StateExpired, actions: []Action{ActionPrepare, ActionDrop, ActionLater},
-		line: fmt.Sprintf("«%s»: nessuna risposta da %s entro %s.", subjectOf(f), f.Counterpart, shortDate(f.Deadline.In(loc))),
+		line: about(f, fmt.Sprintf("nessuna risposta da %s entro %s.",
+			short(f.Counterpart, senderRunes), shortDate(f.Deadline.In(loc)))),
 	}
 }
 

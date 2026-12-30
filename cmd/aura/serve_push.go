@@ -132,11 +132,13 @@ type scheduledRuns struct {
 	}
 	conversations interface {
 		ConversationExists(ctx context.Context, conversationID, identityID string) (bool, error)
+		// RunRecord is the run's result as the person reads it there, "" when it is gone.
+		RunRecord(ctx context.Context, conversationID, identityID, runID string) (string, error)
 	}
 	telegram telegramLinks
 }
 
-// Run tells nothing of a run that is gone, whose conversation was deleted, or that answers in a
+// Run tells nothing of a run that is gone, whose conversation or line was deleted, or that answers in a
 // Telegram chat: there Telegram has told it, or will after the quiet hours. A run whose end could not
 // be written still reads as running: how a task ended is not known then, but a reminder's words are.
 func (s scheduledRuns) Run(ctx context.Context, identityID, runID string) (push.RunNotice, error) {
@@ -149,6 +151,9 @@ func (s scheduledRuns) Run(ctx context.Context, identityID, runID string) (push.
 	}
 	notice := push.RunNotice{ConversationID: run.OriginConversationID}
 	switch {
+	// A sweep records only what it has to tell: its record says what the others' end does.
+	case run.TaskKind == cron.KindMailFollow:
+		notice.Kind = push.RunFollowedMail
 	case run.Status == "failed":
 		notice.Kind = push.RunFailed
 	case run.Status != "completed" && (run.Status != "running" || run.TaskKind != cron.KindReminder):
@@ -159,6 +164,16 @@ func (s scheduledRuns) Run(ctx context.Context, identityID, runID string) (push.
 	inCockpit, err := s.inCockpit(ctx, identityID, notice.ConversationID)
 	if err != nil || !inCockpit {
 		return push.RunNotice{}, err
+	}
+	if notice.Kind != push.RunFollowedMail {
+		return notice, nil
+	}
+	notice.Text, err = s.conversations.RunRecord(ctx, notice.ConversationID, identityID, runID)
+	if err != nil {
+		return push.RunNotice{}, fmt.Errorf("read the run's record: %w", err)
+	}
+	if notice.Text == "" {
+		return push.RunNotice{}, nil
 	}
 	return notice, nil
 }

@@ -3,7 +3,6 @@ package mailfollow
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 
 	"github.com/chetto1983/aura/internal/gofermail"
@@ -81,7 +80,7 @@ func (w *Watch) moveThread(ctx context.Context, identityID string, f overdue) er
 func (t *told) lose(f Follow, reason, sentence string) {
 	logDropped(f, reason)
 	t.removed++
-	t.items = append(t.items, item{line: fmt.Sprintf("«%s»: %s", subjectOf(f), sentence)})
+	t.items = append(t.items, item{line: about(f, sentence)})
 }
 
 // logDropped says why a follow-up was dropped, in words that carry nothing of the mail's.

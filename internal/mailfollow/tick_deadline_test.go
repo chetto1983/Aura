@@ -401,3 +401,15 @@ func TestTickTellsAReplyOverALateReminder(t *testing.T) {
 		t.Fatalf("notice %q, row %+v", got, store.rows[0])
 	}
 }
+
+// A conversation followed before the hidden characters were dropped at the read still holds them.
+func TestTickTellsAnOldRowWithoutItsHiddenCharacters(t *testing.T) {
+	for subject, want := range map[string]string{"\u202eRicambi": "«Ricambi»", "\u202e": "«(senza oggetto)»"} {
+		row := watched(1, "a1", "t-1", subject)
+		row.Counterpart, row.Deadline = "\u2066Ada Rossi", tickNow.Add(-time.Minute)
+		w, _, _ := world(row)
+		if got := tick(t, w).Notice; !strings.HasPrefix(got, want+": nessuna risposta da Ada Rossi entro ") {
+			t.Errorf("notice %q", got)
+		}
+	}
+}

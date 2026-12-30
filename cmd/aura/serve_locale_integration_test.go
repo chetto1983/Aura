@@ -29,7 +29,7 @@ func TestQuietHoursAndFollowedMailsReadTheProfileZone(t *testing.T) {
 		t.Fatal("no quiet hours with a pool")
 	}
 	for name, zone := range map[string]func(context.Context, string) *time.Location{
-		"quiet hours": quiet.Zone, "followed mails": mailFollowHandler(chat).Watch.(*mailfollow.Watch).Zone,
+		"quiet hours": quiet.Zone, "followed mails": mailFollowHandler(chat).Watch.(routedSweep).MailFollows.(*mailfollow.Watch).Zone,
 	} {
 		if got := zone(ctx, identityID).String(); got != "Asia/Tokyo" {
 			t.Errorf("%s read %q, not the Profile's Asia/Tokyo", name, got)

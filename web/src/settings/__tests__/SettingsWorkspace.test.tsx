@@ -149,10 +149,10 @@ describe('SettingsWorkspace', () => {
       await press('Notifications');
       const section = () => screen.getByRole('region', { name: 'Notifications' });
       section().scrollTop = 200;
-      await press('Reminders and results');
+      await press('Reminders, results and followed mails');
       const focused = vi.spyOn(HTMLElement.prototype, 'focus');
       await back(router);
-      expect(row('Reminders and results')).toHaveFocus();
+      expect(row('Reminders, results and followed mails')).toHaveFocus();
       expect(section().scrollTop).toBe(200);
       expect(focused.mock.lastCall).toEqual([{ preventScroll: true }]);
       // The list is put back where it was, and the focus moves nothing there.

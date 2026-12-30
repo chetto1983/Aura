@@ -39,7 +39,8 @@ export const profileEn = {
       customInstructions: 'A sentence or two Aura should follow in every conversation.',
       vetoes:
         'Hard rules, comma-separated. These are prohibitions, not preferences — Aura is told them on every turn.',
-      defaultNotify: 'Used when you do not name a channel. Aura says which channel it used.',
+      defaultNotify:
+        'For reminders and results it applies when you name no channel. Followed mails go to Aura’s chat, or to Telegram if it is linked and you chose neither “Aura” nor “No notification”.',
     },
     defaultNotify: profileDefaultNotifyEn,
     actions: {
@@ -87,7 +88,8 @@ export const profileIt = {
       customInstructions: 'Una o due frasi che Aura deve seguire in ogni conversazione.',
       vetoes:
         'Regole dure, separate da virgola. Sono divieti, non preferenze — Aura le legge a ogni turno.',
-      defaultNotify: 'Si usa quando non indichi un canale. Aura dice quale ha usato.',
+      defaultNotify:
+        'Per promemoria e risultati vale quando non indichi un canale. Le mail seguite vanno nella chat di Aura, o su Telegram se è collegato e non hai scelto né «Aura» né «Nessuna notifica».',
     },
     defaultNotify: profileDefaultNotifyIt,
     actions: {

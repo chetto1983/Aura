@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"regexp"
+	"slices"
 )
 
 // RunNotifier queues a run for its person's devices, which are told of it by its id alone: the words
@@ -26,12 +27,13 @@ type RunNotifier interface {
 // The record names its author: measured 2026-11-28, a turn did not recognise as a job's the
 // report it found as plain assistant text. A turn that is running there is left alone: the
 // report neither enters its answer nor starts another (operator, 2026-12-27), and stands after it
-// (record_wait.go). The devices are told meanwhile: a reminder is on time.
+// (record_wait.go). The devices are told meanwhile: a reminder is on time. A followed mail's notice
+// is read from its record, so it is queued with it.
 //
 // Best-effort. The work already happened and is already on the run ledger, so a
 // failed write or push is a WARN and never a run failure.
 func (d *Dispatch) recordToOrigin(ctx context.Context, task Task, runID, summary string, runErr, undelivered error) {
-	if task.NotifyRoute == string(RouteNone) || d.deps.ConversationRecorder == nil || task.OriginConversationID == "" || suppressed(runErr) {
+	if !recorded(task) || d.deps.ConversationRecorder == nil || task.OriginConversationID == "" || suppressed(runErr) {
 		return
 	}
 	text := summary
@@ -42,25 +44,34 @@ func (d *Dispatch) recordToOrigin(ctx context.Context, task Task, runID, summary
 		return
 	}
 	note := undeliveredNote(task, undelivered)
+	withRecord := task.Kind == KindMailFollow
 	err := d.whenAnswered(ctx, task, runID, func(ctx context.Context, task Task) error {
 		err := d.record(ctx, task, runID, text, note)
 		if err != nil {
 			slog.Warn("cron: could not record the run outcome in its conversation",
 				"kind", task.Kind, "conversation", task.OriginConversationID, "err", err)
+		} else if withRecord {
+			d.queueForDevices(ctx, task, runID)
 		}
 		return err
 	})
-	if err == nil {
+	if err == nil && !withRecord {
 		d.queueForDevices(ctx, task, runID)
 	}
 }
 
+// recorded reports whether a task's result is written in its conversation. With no notification it stays
+// on the run ledger, but for a followed mail: the person asked for that news, and its sweep has it once.
+func recorded(task Task) bool {
+	return task.NotifyRoute != string(RouteNone) || task.Kind == KindMailFollow
+}
+
 // queueForDevices has the person's devices told of a result in its conversation.
-// A route that reaches a channel has told them there. A message sent, a mail sweep and the system's own
-// work are not told: only what the person waits for is. Best-effort, as the record is.
+// A route that reaches a channel has told them there. A message sent and the system's own work are not
+// told: only what the person waits for is. Best-effort, as the record is.
 func (d *Dispatch) queueForDevices(ctx context.Context, task Task, runID string) {
-	told := task.Kind == KindReminder || task.Kind == KindAgentJob || task.Kind == KindMemoryTidy
-	if d.deps.RunNotices == nil || task.NotifyRoute != string(RouteStdout) || !told {
+	told := []TaskKind{KindReminder, KindAgentJob, KindMemoryTidy, KindMailFollow}
+	if d.deps.RunNotices == nil || task.NotifyRoute != string(RouteStdout) || !slices.Contains(told, task.Kind) {
 		return
 	}
 	ctx, cancel := context.WithTimeout(ctx, completeRunTimeout)
@@ -85,13 +96,13 @@ func undeliveredNote(task Task, undelivered error) string {
 // own words, and a watch's record frames the mail already.
 func (d *Dispatch) record(ctx context.Context, task Task, runID, text, note string) error {
 	if task.Kind == KindAgentJob || task.Kind == KindMemoryTidy {
-		return d.deps.ConversationRecorder.AppendReportTurn(ctx, task.OriginConversationID, runDeliveryKey(runID), scheduledAuthor(task), text, note)
+		return d.deps.ConversationRecorder.AppendReportTurn(ctx, task.OriginConversationID, RunDeliveryKey(runID), scheduledAuthor(task), text, note)
 	}
-	return d.deps.ConversationRecorder.AppendAssistantTurn(ctx, task.OriginConversationID, runDeliveryKey(runID), scheduledRecordText(task, text+note))
+	return d.deps.ConversationRecorder.AppendAssistantTurn(ctx, task.OriginConversationID, RunDeliveryKey(runID), scheduledRecordText(task, text+note))
 }
 
-// runDeliveryKey is the delivery key of a run's record.
-func runDeliveryKey(runID string) string { return "run:" + runID }
+// RunDeliveryKey is the delivery key of a run's record.
+func RunDeliveryKey(runID string) string { return "run:" + runID }
 
 // scheduledRecordText prefixes a record with its author, so a later turn reading the history
 // does not take the report for its own words. The id is whole: it is what task action=history

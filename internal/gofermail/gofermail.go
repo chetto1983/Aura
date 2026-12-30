@@ -11,7 +11,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/chetto1983/aura/internal/mcp"
 )
@@ -210,16 +209,4 @@ func BareAddress(s string) string {
 		return strings.ToLower(strings.TrimSpace(s[open+1 : end]))
 	}
 	return strings.ToLower(s)
-}
-
-// OneLine puts mail text on one line. It also drops every control character that is not a line
-// break or a tab: Postgres text refuses U+0000, so one such byte in a subject would fail the write.
-func OneLine(s string) string {
-	s = strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) && !unicode.IsSpace(r) {
-			return -1
-		}
-		return r
-	}, s)
-	return strings.Join(strings.Fields(s), " ")
 }

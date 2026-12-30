@@ -30,8 +30,8 @@ type Answers struct {
 	CanProactiveMessage *bool
 	CustomInstructions  string
 
-	// DefaultNotify is where reminders and scheduled results go when a request names no
-	// channel: "" (not set) or a cron.ValidNotifyRoute. The editor sets it; the seed form
-	// never asks.
+	// DefaultNotify is where followed mails are told, and where reminders and scheduled
+	// results go when a request names no channel: "" (not set) or a cron.ValidNotifyRoute.
+	// The editor sets it; the seed form never asks.
 	DefaultNotify string
 }

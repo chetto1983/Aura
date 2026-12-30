@@ -51,16 +51,12 @@ describe('RemindersPage', () => {
     serve(STORED);
     draw();
     expect(await screen.findByRole('radio', { name: 'Telegram' })).toBeChecked();
-    expect(screen.getByRole('radiogroup', { name: 'Reminders and results' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('radiogroup', { name: 'Reminders, results and followed mails' }),
+    ).toBeInTheDocument();
     expect(
       screen.getAllByRole('radio').map((radio) => radio.closest('label')?.textContent),
-    ).toEqual([
-      'Ask me every time',
-      'Telegram',
-      'WhatsApp',
-      'The conversation it was scheduled from',
-      'No notification',
-    ]);
+    ).toEqual(['Ask me every time', 'Telegram', 'WhatsApp', 'Aura', 'No notification']);
   });
 
   it('keeps a choice at once, "Ask me every time" as empty, and changes nothing else', async () => {
@@ -180,5 +176,10 @@ describe('RemindersPage', () => {
     serve(STORED);
     fireEvent.click(retry);
     expect(await screen.findByRole('radio', { name: 'Chiedimi ogni volta' })).not.toBeChecked();
+    expect(
+      screen.getByText(
+        'Per promemoria e risultati vale quando non indichi un canale. Le mail seguite vanno nella chat di Aura, o su Telegram se è collegato e non hai scelto né «Aura» né «Nessuna notifica».',
+      ),
+    ).toBeInTheDocument();
   });
 });

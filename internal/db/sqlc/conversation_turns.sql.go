@@ -105,6 +105,31 @@ func (q *Queries) GetConversationCompactionMadeAt(ctx context.Context, arg GetCo
 	return i, err
 }
 
+const getTurnByDeliveryKey = `-- name: GetTurnByDeliveryKey :one
+SELECT seq, content, content_sidecar_path
+FROM aura.conversation_turns
+WHERE conversation_id = $1 AND delivery_key = $2::text
+`
+
+type GetTurnByDeliveryKeyParams struct {
+	ConversationID pgtype.UUID `json:"conversation_id"`
+	DeliveryKey    string      `json:"delivery_key"`
+}
+
+type GetTurnByDeliveryKeyRow struct {
+	Seq                int32       `json:"seq"`
+	Content            pgtype.Text `json:"content"`
+	ContentSidecarPath pgtype.Text `json:"content_sidecar_path"`
+}
+
+// One record, for the notice that quotes it.
+func (q *Queries) GetTurnByDeliveryKey(ctx context.Context, arg GetTurnByDeliveryKeyParams) (GetTurnByDeliveryKeyRow, error) {
+	row := q.db.QueryRow(ctx, getTurnByDeliveryKey, arg.ConversationID, arg.DeliveryKey)
+	var i GetTurnByDeliveryKeyRow
+	err := row.Scan(&i.Seq, &i.Content, &i.ContentSidecarPath)
+	return i, err
+}
+
 const getTurnPointers = `-- name: GetTurnPointers :one
 SELECT seq, branch_id, parent_seq, role
 FROM aura.conversation_turns

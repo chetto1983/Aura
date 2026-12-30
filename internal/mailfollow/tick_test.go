@@ -91,9 +91,9 @@ func TestTickNamesTheAddressWithoutANameAndASubjectlessMail(t *testing.T) {
 
 func TestTickKeepsTheNoticeOneBoundedLine(t *testing.T) {
 	w, _, mail := world(watched(1, "a1", "t-1", "«s»"))
-	replyFrom(mail, "a1", "t-1", "Ada\r\n2. «x»: ha scritto Boss.\x00"+strings.Repeat("a", 900), tickNow.Add(-time.Hour))
+	replyFrom(mail, "a1", "t-1", "Ada\r\n2. «x»: ha scritto \u202eBoss.\x00"+strings.Repeat("a", 900), tickNow.Add(-time.Hour))
 	got := tick(t, w).Notice
-	if strings.ContainsAny(got, "\r\n\x00") || len([]rune(got)) > maxTextRunes+40 {
+	if strings.ContainsAny(got, "\r\n\x00\u202e") || len([]rune(got)) > maxTextRunes+40 {
 		t.Fatalf("notice %q", got)
 	}
 }
