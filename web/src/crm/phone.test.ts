@@ -18,6 +18,16 @@ describe('a phone number', () => {
     expect(e164Phone('+39 1', 'IT')).toBeNull();
   });
 
+  // The library would pick the number out of the text and the rest would be gone on save.
+  it('is refused with words beside it, its extension aside', () => {
+    expect(e164Phone('324 868 2055 ufficio', 'IT')).toBeNull();
+    expect(e164Phone('tel 324 868 2055', 'IT')).toBeNull();
+    expect(e164Phone('02 7654321 int. 12 ufficio', 'IT')).toBeNull();
+    expect(e164Phone('+39 324 868 2055 ufficio')).toBeNull();
+    expect(e164Phone(' 02 7654321 int. 12 ', 'IT')).toBe('+39027654321;ext=12');
+    expect(e164Phone('(213) 373-4253', 'US')).toBe('+12133734253');
+  });
+
   it('is shown with its country code', () => {
     expect(shownPhone('0141123456', 'IT')).toBe('+39 0141 123456');
     expect(shownPhone('abc', 'IT')).toBeNull();

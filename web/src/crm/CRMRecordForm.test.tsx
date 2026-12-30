@@ -268,14 +268,15 @@ describe('CRMRecordForm', () => {
     expect(phone.getAttribute('aria-invalid')).toBe('false');
     fireEvent.blur(phone);
     expect(phone.getAttribute('aria-invalid')).toBe('true');
-    expect(screen.getByText(/prefisso internazionale/).id).toBe(
+    expect(screen.getByText(/controlla il numero e il paese/).id).toBe(
       phone.getAttribute('aria-describedby'),
     );
     expect(save.hasAttribute('disabled')).toBe(true);
     fireEvent.focus(phone);
     fireEvent.change(phone, { target: { value: '0141 123456' } });
     fireEvent.blur(phone);
-    expect((phone as HTMLInputElement).value).toBe('+39 0141 123456');
+    // The +39 is the box's own fixed text now (W62): the input holds the rest.
+    expect((phone as HTMLInputElement).value).toBe('0141 123456');
     expect(screen.getByRole('button', { name: 'Aggiungi' })).toBeTruthy();
     expect(phone.getAttribute('aria-invalid')).toBe('false');
     fireEvent.click(save);

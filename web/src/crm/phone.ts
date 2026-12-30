@@ -20,8 +20,13 @@ export function browserRegion(language = navigator.language): CountryCode | unde
   return region !== undefined && isSupportedCountry(region) ? region : undefined;
 }
 
-function readPhone(entry: string, region: CountryCode | undefined): PhoneNumber | null {
-  const number = parsePhoneNumberFromString(entry, region);
+/** The whole entry as one number. Left to itself the library picks a number out of any text,
+ * and the words around it would be lost on save. */
+export function readPhone(entry: string, region?: CountryCode): PhoneNumber | null {
+  const number = parsePhoneNumberFromString(entry.trim(), {
+    ...(region === undefined ? {} : { defaultCountry: region }),
+    extract: false,
+  });
   return number?.isValid() === true ? number : null;
 }
 

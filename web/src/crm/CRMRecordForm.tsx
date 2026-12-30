@@ -27,9 +27,9 @@ import {
 import { crmErrorText } from './crmModel';
 import { CRMAssignee } from './CRMAssignee';
 import { CRMOptionHelp } from './CRMOptionHelp';
+import { CRMPhoneList } from './CRMPhoneList';
 import { CRMRecordPicker, type PickedEntity } from './CRMRecordPicker';
 import { CRMRichInput, type CRMAttaching } from './CRMRichInput';
-import { shownPhone } from './phone';
 import { mailEditorDrops } from '@/components/mailHtml';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -341,16 +341,14 @@ function FieldInput({
           attaching={attaching}
         />
       );
-    case 'list':
-      return (
-        <ListInput
-          id={id}
-          type={listInputType(field)}
-          values={Array.isArray(value) ? (value as readonly string[]) : []}
-          onChange={onChange}
-          {...(field.type === 'phone' ? { tidy: shownPhone } : {})}
-        />
+    case 'list': {
+      const values = Array.isArray(value) ? (value as readonly string[]) : [];
+      return field.type === 'phone' ? (
+        <CRMPhoneList id={id} label={field.name} values={values} onChange={onChange} />
+      ) : (
+        <ListInput id={id} type={listInputType(field)} values={values} onChange={onChange} />
       );
+    }
     case 'toggle':
       return (
         <Switch
@@ -416,76 +414,51 @@ function FieldInput({
   }
 }
 
-/** A field that holds several values (emails, phones, links): one input each, and one more to
- * add. With tidy (a phone), an entry is rewritten as tidy reads it when the input is left, and one
- * it cannot read is flagged once the typing in it is over. */
+/** A field that holds several values (emails, links): one input each, and one more to add.
+ * Phones have their own, CRMPhoneList. */
 function ListInput({
   id,
   type,
   values,
   onChange,
-  tidy,
 }: {
   readonly id: string;
   readonly type: string;
   readonly values: readonly string[];
   readonly onChange: (values: readonly string[]) => void;
-  readonly tidy?: (entry: string) => string | null;
 }) {
   const { t } = useTranslation();
-  const [typing, setTyping] = useState<number | null>(null);
   const shown = values.length === 0 ? [''] : values;
   const replace = (index: number, entry: string) => {
     onChange(shown.map((item, at) => (at === index ? entry : item)));
   };
   return (
     <div className="flex flex-col gap-1.5">
-      {shown.map((entry, index) => {
-        const tidied = tidy === undefined || entry.trim() === '' ? entry : tidy(entry);
-        const invalid = tidied === null && typing !== index;
-        const errorId = `${id}-${String(index)}-error`;
-        return (
-          <div key={index} className="flex flex-col gap-1">
-            <div className="flex items-center gap-1.5">
-              <Input
-                {...(index === 0 ? { id } : {})}
-                type={type}
-                value={entry}
-                aria-invalid={invalid}
-                {...(invalid ? { 'aria-describedby': errorId } : {})}
-                onFocus={() => {
-                  setTyping(index);
-                }}
-                onBlur={() => {
-                  setTyping(null);
-                  if (tidied !== null && tidied !== entry) replace(index, tidied);
-                }}
-                onChange={(event) => {
-                  replace(index, event.target.value);
-                }}
-              />
-              {shown.length > 1 && (
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="ghost"
-                  aria-label={t('crm.form.remove')}
-                  onClick={() => {
-                    onChange(shown.filter((_, at) => at !== index));
-                  }}
-                >
-                  <X aria-hidden="true" />
-                </Button>
-              )}
-            </div>
-            {invalid && (
-              <p id={errorId} className="text-xs text-danger">
-                {t('crm.form.phoneInvalid')}
-              </p>
-            )}
-          </div>
-        );
-      })}
+      {shown.map((entry, index) => (
+        <div key={index} className="flex items-center gap-1.5">
+          <Input
+            {...(index === 0 ? { id } : {})}
+            type={type}
+            value={entry}
+            onChange={(event) => {
+              replace(index, event.target.value);
+            }}
+          />
+          {shown.length > 1 && (
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              aria-label={t('crm.form.remove')}
+              onClick={() => {
+                onChange(shown.filter((_, at) => at !== index));
+              }}
+            >
+              <X aria-hidden="true" />
+            </Button>
+          )}
+        </div>
+      ))}
       {/* Another entry once the last one holds something: under every empty list field it was a
           row of noise (UI audit 2026-12-08, L2). */}
       {shown.at(-1)?.trim() !== '' && (
