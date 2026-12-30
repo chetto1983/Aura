@@ -57,7 +57,8 @@ func (s *Store) SetOptions(ctx context.Context, c Caller, o Origin, e Entity, fi
 }
 
 // setOptions holds the field first and then, in the order of their ids, the records it moves: two changes of
-// one list are made one after the other, and no record is written meanwhile.
+// one list are made one after the other (stale says what the second is told), and no record is written
+// meanwhile.
 func (s *Store) setOptions(ctx context.Context, c Caller, o Origin, e Entity, column, value string, change OptionsChange) (Choices, error) {
 	var answered Choices
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
@@ -147,13 +148,14 @@ func (s *Store) plan(ctx context.Context, c Caller, held fieldRow, change Option
 		return none, err
 	}
 	if same && p.colors == nil && len(p.removed) == 0 {
-		return none, &InputError{"Nulla da modificare: il campo ha già queste opzioni in quest'ordine."}
+		return none, &InputError{fmt.Sprintf("%s: nulla da modificare, ha già queste opzioni in quest'ordine.", held.Name)}
 	}
 	return p, nil
 }
 
 // stale refuses a change made from another list than the one there is: what it removes must be exactly what
-// it leaves out, and each option it keeps must still be called what it was read as.
+// it leaves out, and each option it keeps must still be called what it was read as. The order is not
+// compared, the request carrying no old one: of two new orders the last saved wins, and no option is lost (W69).
 func (p *optionsPlan) stale(held fieldRow, change OptionsChange, current []optionRow) error {
 	changed := &InputError{fmt.Sprintf("Le opzioni di %q sono cambiate mentre le modificavi: ricaricale e riprova.", held.Name)}
 	kept := map[string]bool{}
@@ -181,8 +183,10 @@ func (p *optionsPlan) stale(held fieldRow, change OptionsChange, current []optio
 	for from, to := range change.replacements {
 		was := p.was[from]
 		switch {
+		case was.ID == "":
+			wrong.add("replacements", held.Name, "una sostituzione è per un'opzione che non c'è.")
 		case !slices.ContainsFunc(p.removed, func(o optionRow) bool { return o.ID == from }):
-			wrong.add("replacements", "Sostituzioni", "una indica un'opzione che non viene tolta.")
+			wrong.add("replacements."+from, held.Name, "%q non viene tolta, non si indica chi ne prende il posto.", was.Name)
 		case to != "" && !kept[to]:
 			wrong.add(from, was.Name, "i suoi record devono passare a un'opzione che resta.")
 		}

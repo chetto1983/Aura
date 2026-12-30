@@ -122,6 +122,12 @@ func (s *scenarios) settingsNames() {
 	}
 	s.listFields("company")
 
+	// The letters and signs that taking the accents away does not turn into Latin ones.
+	s.begin("settings-field-codes-letters")
+	for _, name := range []string{"Mail@Casa", "Chiocciola @ ufficio", "@", "Straße", "Læring Æ", "Œuvre", "Søk Ø", "Đorđe", "Łódź"} {
+		s.post(some, anna, "company", m{"name": name, "type": "text"})
+	}
+
 	s.begin("settings-field-extra-arguments")
 	s.post(some, anna, "company", m{"name": "Con codice", "type": "text", "code": "scelto_da_me", "settings": m{"encrypted": true}, "entity_type": "people"})
 	s.post(refused, anna, "task", m{"name": "Di un compito", "type": "text"})

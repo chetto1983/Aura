@@ -66,19 +66,22 @@ const mostClaims = 200
 // values that belong to one record only, the one an upsert is matched on, and the new tags. A lock before the
 // look is what keeps two writes at once from both finding nothing.
 //
-// A write that brings values first shares the lock of its kind's fields, so that no field or option goes away
+// A write of custom fields, or of a value matched on, first shares the lock of its kind's fields, so that no field or option goes away
 // under it, and reads them again: what it was checked against before the transaction may have changed.
 //
 // Every write does it first, and before it holds the row of a record: locks taken in one
 // order by everybody are never waited for in a circle. So it cannot ask what the record holds already, and
 // locks that too. A tag that somebody made meanwhile is an option in the fields of the write it answers.
 func (s *Store) bring(ctx context.Context, c Caller, e Entity, w Write) (Write, error) {
-	brings := len(w.Custom) > 0 || w.matched.value != ""
+	// An empty custom_fields brings none, yet a new record gets a row for every field.
+	brings := w.Custom != nil || w.matched.value != ""
 	if brings {
 		if err := s.shareFields(ctx, c, e); err != nil {
 			return Write{}, err
 		}
 	}
+	// Claimed by the fields as read before the transaction: one made or changed since is not claimed here.
+	// The read cannot just move up, as the one below must come after the locks on the tags.
 	claims, tags := w.brought()
 	if len(claims)+len(tags) > mostClaims {
 		return Write{}, &InputError{fmt.Sprintf("Troppi valori in una volta: tra etichette nuove e valori che sono di un record solo se ne salvano al massimo %d.", mostClaims)}

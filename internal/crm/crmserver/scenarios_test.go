@@ -27,7 +27,7 @@ func TestReplayUpdates(t *testing.T)  { replayScenarios(t, "update-") }
 func TestReplayLinks(t *testing.T)    { replayScenarios(t, "link-") }
 func TestReplayDeletes(t *testing.T)  { replayScenarios(t, "delete-") }
 func TestReplayUpserts(t *testing.T)  { replayScenarios(t, "upsert-") }
-func TestReplaySettings(t *testing.T) { replayScenarios(t, "settings-") }
+func TestReplaySettings(t *testing.T) { checkRefusedSettings(t, replayScenarios(t, "settings-")) }
 
 // A recorded scenario must not go unplayed without anybody noticing.
 func TestEveryScenarioIsAccountedFor(t *testing.T) {
@@ -100,9 +100,9 @@ func readScenario(t *testing.T, name string) scenario {
 }
 
 // replayScenarios plays the scenarios whose name begins so, each on its own copy of the recorded rows, and
-// compares every step: what is answered and the rows it changes. A step is named scenarios/<its
+// compares every step: what is answered and the rows it changes. It answers ours, by step. A step is named scenarios/<its
 // scenario>#<its number of two digits>, and a difference is accepted for steps, never for a file.
-func replayScenarios(t *testing.T, prefix string) {
+func replayScenarios(t *testing.T, prefix string) map[string]answer {
 	t.Helper()
 	t.Parallel()
 	recording := crmtest.ReadRecording(t)
@@ -127,13 +127,14 @@ func replayScenarios(t *testing.T, prefix string) {
 		}
 	})
 	if t.Failed() {
-		return
+		return nil
 	}
 	problems := compareAll(steps, ofScenarios(accepted, prefix), func(step question) (answer, error) { return answers[step.name], nil })
 	for _, problem := range problems {
 		t.Error(problem)
 	}
 	t.Logf("%s: %d recorded steps compared, %d problems", prefix, len(steps), len(problems))
+	return answers
 }
 
 // ofScenarios are the differences without the patterns of the other scenarios, which have nothing to

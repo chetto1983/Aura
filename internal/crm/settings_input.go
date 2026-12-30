@@ -4,24 +4,24 @@ package crm
 // is saved, after who asks has been checked.
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
-	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"unicode/utf8"
 
 	"golang.org/x/text/currency"
 )
 
 const (
-	fieldNameLimit    = 50
-	fieldsPerEntity   = 50
-	optionsPerField   = 50
-	descriptionLimit  = 500
-	currencyDecimals  = 2
-	currencyDisplay   = "symbol"
-	optionNameProblem = "Il nome di un'opzione "
+	fieldNameLimit   = 50
+	fieldsPerEntity  = 50
+	optionsPerField  = 50
+	descriptionLimit = 500
+	currencyDecimals = 2
+	currencyDisplay  = "symbol"
 )
 
 // The types a new field may have. A record field needs the kind it links to, which no caller sends.
@@ -36,7 +36,19 @@ var optionColors = []string{
 	"#266df0", "#db4beb", "#9b69ff", "#fa4b94", "#cfb701", "#a2a4a7",
 }
 
-var currencyCode = regexp.MustCompile(`^[A-Z]{3}$`)
+// settableCurrencies are those the settings offer, and those some territory paid in once, which Relaticle
+// took too (SUR). ParseISO alone does not know the newest ones offered (MRU) and takes XXX.
+var settableCurrencies = sync.OnceValue(func() map[string]bool {
+	codes := map[string]bool{}
+	for line := range strings.Lines(currencyTable) {
+		code, _, _ := strings.Cut(line, "\t")
+		codes[code] = true
+	}
+	for past := currency.Query(currency.Historical); past.Next(); {
+		codes[past.Unit().String()] = true
+	}
+	return codes
+})
 
 // NewField is a field to add.
 type NewField struct {
@@ -109,22 +121,30 @@ func (f *NewField) readOptions(sent any) {
 			if !isText {
 				name = ""
 			}
-			f.options = append(f.options, optionName(&f.wrong, name))
+			f.options = append(f.options, optionName(&f.wrong, name, ""))
 		}
 		distinctNames(&f.wrong, f.options)
 	}
 }
 
-// optionName is an option's name as it is kept.
-func optionName(wrong *refusals, name string) string {
+// optionCalled is how a refusal speaks of an option: by the name it was read with, or the one it is given.
+func optionCalled(was, name string) string {
+	if called := cmp.Or(strings.TrimSpace(was), strings.TrimSpace(name)); called != "" {
+		return fmt.Sprintf("%q", short(called))
+	}
+	return "un'opzione"
+}
+
+// optionName is an option's name as it is kept; was is the one it has, empty for a new one.
+func optionName(wrong *refusals, name, was string) string {
 	name = strings.TrimSpace(name)
 	switch {
 	case name == "":
-		wrong.add("options.name", "Opzioni", optionNameProblem+"non può essere vuoto.")
+		wrong.add("options.name", "Opzioni", "il nome di %s non può essere vuoto.", optionCalled(was, name))
 	case utf8.RuneCountInString(name) > nameLimit:
-		wrong.add("options.name", "Opzioni", optionNameProblem+"non può superare %d caratteri.", nameLimit)
+		wrong.add("options.name", "Opzioni", "il nome di %s non può superare %d caratteri.", optionCalled(was, name), nameLimit)
 	case !storable(name):
-		wrong.add("options.name", "Opzioni", optionNameProblem+"%s.", errNotStorable)
+		wrong.add("options.name", "Opzioni", "il nome di %s %s.", optionCalled(was, name), errNotStorable)
 	}
 	return name
 }
@@ -169,7 +189,7 @@ func ParseFieldChange(raw map[string]any) FieldChange {
 	}
 	if recurrencies {
 		value, _ := code.(string)
-		if _, err := currency.ParseISO(value); err != nil || !currencyCode.MatchString(value) {
+		if !settableCurrencies()[value] {
 			f.wrong.add("currency", "Valuta", "serve il codice di una valuta, come EUR o USD.")
 		}
 		f.currency = &value
@@ -226,22 +246,23 @@ func (s *OptionsChange) readOption(entry any) optionWanted {
 		return one
 	}
 	name, isText := sent["name"].(string)
+	was, told := sent["was"].(string)
 	if !isText && sent["name"] != nil {
-		s.wrong.add("options.name", "Opzioni", optionNameProblem+"deve essere un testo.")
+		s.wrong.add("options.name", "Opzioni", "il nome di %s deve essere un testo.", optionCalled(was, ""))
 	}
-	one.name = optionName(&s.wrong, name)
+	one.name = optionName(&s.wrong, name, was)
+	called := optionCalled(was, name)
 	if id, there := sent["id"]; there {
 		one.id, _ = id.(string)
-		was, told := sent["was"].(string)
 		if one.id == "" || !told {
-			s.wrong.add("options.was", "Opzioni", "un'opzione che c'è già va indicata con il suo id e il nome letto.")
+			s.wrong.add("options.was", "Opzioni", "%s c'è già: va indicata con il suo id e il nome letto.", called)
 		}
 		one.was = was
 	}
 	if color, there := sent["color"]; there && color != nil && color != "" {
 		value, _ := color.(string)
 		if !slices.Contains(optionColors, value) {
-			s.wrong.add("options.color", "Opzioni", "il colore di un'opzione è uno di quelli della tavolozza.")
+			s.wrong.add("options.color", "Opzioni", "il colore di %s è uno di quelli della tavolozza.", called)
 		}
 		one.color = &value
 	}
@@ -250,11 +271,11 @@ func (s *OptionsChange) readOption(entry any) optionWanted {
 		value = strings.TrimSpace(value)
 		switch {
 		case !isText && description != nil:
-			s.wrong.add("options.description", "Opzioni", "la descrizione di un'opzione deve essere un testo.")
+			s.wrong.add("options.description", "Opzioni", "la descrizione di %s deve essere un testo.", called)
 		case utf8.RuneCountInString(value) > descriptionLimit:
-			s.wrong.add("options.description", "Opzioni", "la descrizione di un'opzione può avere al massimo %d caratteri.", descriptionLimit)
+			s.wrong.add("options.description", "Opzioni", "la descrizione di %s può avere al massimo %d caratteri.", called, descriptionLimit)
 		case !storable(value):
-			s.wrong.add("options.description", "Opzioni", "la descrizione di un'opzione %s.", errNotStorable)
+			s.wrong.add("options.description", "Opzioni", "la descrizione di %s %s.", called, errNotStorable)
 		}
 		one.description = &value
 	}

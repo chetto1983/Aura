@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -316,6 +315,42 @@ func TestADeletedFieldKeepsNoValueWrittenMeanwhile(t *testing.T) {
 	}
 }
 
+// A write with `custom_fields: {}` writes a row for every field, so it waits for a delete of one.
+func TestARecordMadeWithNoValuesHasNoRowOfADeletedField(t *testing.T) {
+	store, caller, pool, _ := settled(t)
+	company := kind(t, "company")
+	id := single(t, pool, "SELECT id FROM custom_fields WHERE entity_type = 'company' AND code = 'vecchio_codice'")
+	exec(t, pool, "UPDATE custom_fields SET active = true WHERE id = '"+id+"'")
+	exec(t, pool, "UPDATE custom_field_values SET text_value = NULL WHERE custom_field_id = '"+id+"'")
+	// The delete holds the field and waits for this row.
+	release := holding(t, pool, "SELECT 1 FROM custom_field_values WHERE custom_field_id = $1 FOR UPDATE", id)
+	deletes, creates := make(chan error, 1), make(chan error, 1)
+	go func() { deletes <- store.DeleteField(t.Context(), caller, byHand, company, id) }()
+	waiting(t, pool, 1)
+	go func() {
+		_, err := store.Create(t.Context(), caller, byHand, company, write(t, company, `{"name":"Senza valori","custom_fields":{}}`))
+		creates <- err
+	}()
+	// Either it waits behind the delete, or it is through already.
+	for until := time.Now().Add(10 * time.Second); len(creates) == 0 &&
+		single(t, pool, `SELECT count(*)::text FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`) != "2"; {
+		if time.Now().After(until) {
+			t.Fatal("the create neither waits nor ends")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	release()
+	if err := <-deletes; err != nil {
+		t.Fatal(err)
+	}
+	if err := <-creates; err != nil {
+		t.Fatal(err)
+	}
+	if left := single(t, pool, "SELECT count(*)::text FROM custom_field_values WHERE custom_field_id = $1", id); left != "0" {
+		t.Errorf("%s rows of the deleted field", left)
+	}
+}
+
 func TestMovingAThousandDealsCostsTheSameStatements(t *testing.T) {
 	store, caller, pool, statements := settled(t)
 	cost := func(name string) int64 {
@@ -371,8 +406,9 @@ func TestTheStatementsOfTheSettings(t *testing.T) {
 		return second(store.SetStages(t.Context(), caller, byHand, read.change("Sopralluogo", "", "")))
 	})
 	count("delete", func() error { return store.DeleteField(t.Context(), caller, byHand, company, field.ID) })
-	names := slices.Sorted(maps.Keys(counted))
-	for _, name := range names {
-		t.Logf("%s: %d", name, counted[name])
+	// BEGIN and COMMIT counted.
+	want := map[string]int64{"create": 8, "change": 8, "options": 10, "delete": 8}
+	if !maps.Equal(counted, want) {
+		t.Errorf("statements %v, want %v", counted, want)
 	}
 }
