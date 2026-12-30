@@ -190,6 +190,10 @@ func (s *Store) moves(ctx context.Context, c Caller, e Entity, w Write, held hol
 	after := map[string]string{}
 	var all []string
 	for id, row := range held.values {
+		// An address in a plain text is no link.
+		if slices.ContainsFunc(w.fields, func(f field) bool { return f.ID == id && f.Type != richType }) {
+			continue
+		}
 		after[id] = row.TextValue.String
 		all = append(all, row.TextValue.String)
 	}

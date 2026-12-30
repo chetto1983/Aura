@@ -290,6 +290,23 @@ func TestLinksOfAnAnswerEnd(t *testing.T) {
 	}
 }
 
+// The address of a file in a plain text is a text: it neither keeps the file for the record nor takes one.
+func TestAddressInAPlainText(t *testing.T) {
+	t.Parallel()
+	f := newFiling(t, objectstore.NewFake())
+	file := f.upload("offerta.pdf", sampleOf(t, "pdf"))
+	link := `<a href="http://crm.test/media/` + file.ID + `">a</a>`
+	id := f.made("create-company-tool", asArguments(t, map[string]any{"name": "In chiaro", "custom_fields": map[string]any{"settore": link}}))
+	if f.owner(file) != f.pending() {
+		t.Errorf("the file is %s", f.owner(file))
+	}
+	f.ok("update-company-tool", asArguments(t, map[string]any{"id": id, "custom_fields": map[string]any{"profilo": file.Markdown}}))
+	f.ok("update-company-tool", asArguments(t, map[string]any{"id": id, "custom_fields": map[string]any{"profilo": nil}}))
+	if f.owner(file) != f.pending() || f.value(id, "settore", "text_value") != link {
+		t.Errorf("the file is %s, the text %s", f.owner(file), f.value(id, "settore", "text_value"))
+	}
+}
+
 // linkIn is the first link in a formatted text.
 func linkIn(t *testing.T, text string) string {
 	t.Helper()

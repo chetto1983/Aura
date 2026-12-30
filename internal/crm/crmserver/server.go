@@ -34,8 +34,10 @@ func New(store *crm.Store, cfg mcpresource.Config, verify auth.TokenVerifier) ht
 	server := NewMCP(store)
 	// A list answers whole texts, and Go writes six bytes for each of their marks.
 	cfg.JSONResponse = true
-	cfg.Large = &mcpresource.LargeCall{Tool: uploadFileTool, MaxBody: largestCall, AtOnce: filesAtOnce}
-	mux := mcpresource.Mux(cfg, verify, maxBodyBytes, server, signedIn(store))
+	// The routes have no such call: theirs is the config without it.
+	tools := cfg
+	tools.Large = &mcpresource.LargeCall{Tool: uploadFileTool, MaxBody: largestCall, AtOnce: filesAtOnce}
+	mux := mcpresource.Mux(tools, verify, maxBodyBytes, server, signedIn(store))
 	mux.Handle("/api/v1/", mcpresource.Handler(cfg, verify, maxBodyBytes, signedIn(store)(restRoutes(store))))
 	addFileRoutes(mux, store)
 	return mux
