@@ -13,6 +13,14 @@ import (
 // one, and the gate enforcing, as ci.yml's test-ledger job runs it.
 func enforceFixture(t *testing.T) (workspace, artifacts string) {
 	t.Helper()
+	// Under a hook or in a linked worktree git's variables point at the real repository: the
+	// fixture's `git init` and `git add`, and the gate's own git calls, would write into it.
+	for _, name := range []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"} {
+		t.Setenv(name, "")
+		if err := os.Unsetenv(name); err != nil {
+			t.Fatal(err)
+		}
+	}
 	workspace, artifacts = t.TempDir(), t.TempDir()
 	runner, err := os.ReadFile(filepath.Join("..", "..", "scripts", "run_script_tests.sh"))
 	if err != nil {
