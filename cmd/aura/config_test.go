@@ -90,9 +90,10 @@ func TestConfig_SetNumericValidation(t *testing.T) {
 
 func TestValidateConfigCandidateRejectsInvalidTokenCombination(t *testing.T) {
 	cfg := &llm.Config{
-		ContextWindow:   128_000,
-		MaxTokens:       4096,
-		MaxOutputTokens: 32_768,
+		ContextWindow:       128_000,
+		MaxTokens:           4096,
+		MaxTokensConfigured: true,
+		MaxOutputTokens:     32_768,
 	}
 	cases := []struct {
 		key, value string

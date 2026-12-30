@@ -77,8 +77,8 @@ func TestConfigLoadOrder(t *testing.T) {
 		if cfg.Temperature != 0.7 {
 			t.Errorf("Temperature = %v, want 0.7", cfg.Temperature)
 		}
-		if cfg.MaxTokens != 4096 {
-			t.Errorf("MaxTokens = %d, want 4096", cfg.MaxTokens)
+		if got := cfg.AnswerTokens(); got != 32768 {
+			t.Errorf("AnswerTokens = %d, want 32768", got)
 		}
 		if !cfg.AdaptiveReasoning {
 			t.Error("AdaptiveReasoning = false, want true default")

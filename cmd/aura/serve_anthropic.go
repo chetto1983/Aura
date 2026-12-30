@@ -79,8 +79,8 @@ func claudeListPrice(ctx context.Context, model string) (llm.Price, bool) {
 }
 
 // applyAnthropicCatalogModel fills the route's profile from the account's entry for the
-// model. MaxTokens has no pin flag, so a value below the client's floor (the generic
-// 4,096 default included) becomes 32,768 and one at the floor or above is the operator's.
+// model. A MaxTokens nobody chose, or one below the client's floor, becomes 32,768; one at
+// the floor or above is the operator's.
 // The output cap follows MaxTokens so the window reserves what the client sends.
 func applyAnthropicCatalogModel(cfg *llm.Config, models []llm.ModelCatalogEntry, price llm.Price, priced bool) error {
 	index := slices.IndexFunc(models, func(m llm.ModelCatalogEntry) bool { return m.ID == cfg.Model })
@@ -115,12 +115,12 @@ func applyAnthropicCatalogModel(cfg *llm.Config, models []llm.ModelCatalogEntry,
 	return nil
 }
 
-// applyAnthropicTokenLimits sets MaxTokens and the output cap. A MaxTokens below the
-// floor is not the operator's, so it takes the default, held to the effective cap (the
+// applyAnthropicTokenLimits sets MaxTokens and the output cap. A MaxTokens nobody chose, or
+// below the floor, takes the default, held to the effective cap (the
 // pinned one, else the model's own max_tokens); a cap below the floor cannot carry
 // adaptive thinking and is refused by name.
 func applyAnthropicTokenLimits(cfg *llm.Config, modelMaxOutput int) error {
-	if cfg.MaxTokens < anthropic.MinMaxTokens {
+	if !cfg.MaxTokensConfigured || cfg.MaxTokens < anthropic.MinMaxTokens {
 		capTokens, capSource := modelMaxOutput, "from the model's catalogue"
 		if cfg.MaxOutputTokensConfigured {
 			capTokens, capSource = cfg.MaxOutputTokens, "pinned"

@@ -78,7 +78,7 @@ func configShow() {
 	fmt.Printf("base_url:            %s\n", cfg.BaseURL)
 	fmt.Printf("api_key:             %s\n", apiKey)
 	fmt.Printf("temperature:         %g\n", cfg.Temperature)
-	fmt.Printf("max_tokens:          %d\n", cfg.MaxTokens)
+	fmt.Printf("max_tokens:          %d\n", cfg.AnswerTokens())
 	fmt.Printf("adaptive_reasoning:  %t\n", cfg.AdaptiveReasoning)
 	fmt.Printf("total_timeout_sec:   %d\n", int(cfg.CallTimeout()/time.Second))
 	fmt.Printf("connect_timeout_sec: %d\n", cfg.ConnectTimeoutSec)
@@ -291,7 +291,7 @@ func getConfigKey(cfg *llm.Config, key string) (string, bool) {
 	case "llm.temperature":
 		return strconv.FormatFloat(cfg.Temperature, 'g', -1, 64), true
 	case "llm.max_tokens":
-		return strconv.Itoa(cfg.MaxTokens), true
+		return strconv.Itoa(cfg.AnswerTokens()), true
 	case "llm.context_window":
 		return strconv.Itoa(cfg.ContextWindow), true
 	case "llm.max_output_tokens":
@@ -401,6 +401,7 @@ func validateConfigCandidate(cfg *llm.Config, key, value string) error {
 	switch key {
 	case "llm.max_tokens":
 		candidate.MaxTokens = parsed
+		candidate.MaxTokensConfigured = true
 	case "llm.context_window":
 		candidate.ContextWindow = parsed
 	case "llm.max_output_tokens":
