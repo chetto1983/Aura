@@ -453,3 +453,32 @@ func TestDocumentsFilterCarriesExclusionsAndSearch(t *testing.T) {
 		t.Fatalf("bulk query = %+v", q)
 	}
 }
+
+// filledStore is the fake whose documents Aura has read, or not.
+type filledStore struct{ *fakeDocumentsStore }
+
+func (f filledStore) List(context.Context, string, docfields.ListQuery) (docfields.ListResult, error) {
+	return docfields.ListResult{Rows: []docfields.DocumentRow{{ID: "d1", Fill: "filled"}, {ID: "d2"}}}, nil
+}
+
+func (f filledStore) Document(context.Context, string, string) (docfields.DocumentDetail, error) {
+	return docfields.DocumentDetail{ID: "d1", Fill: "skipped"}, nil
+}
+
+func TestDocumentsSayWhetherAuraHasReadThem(t *testing.T) {
+	server := documentsServer(filledStore{&fakeDocumentsStore{}})
+	read := func(path string) string {
+		t.Helper()
+		rec := policyRequest(t, server, http.MethodGet, path, "", documentsOwner)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s %d: %s", path, rec.Code, rec.Body)
+		}
+		return rec.Body.String()
+	}
+	if body := read("/api/documents?counts=none"); strings.Count(body, `"fill"`) != 1 || !strings.Contains(body, `"fill":"filled"`) {
+		t.Fatalf("list: %s", body)
+	}
+	if body := read("/api/documents/d1"); !strings.Contains(body, `"fill":"skipped"`) {
+		t.Fatalf("detail: %s", body)
+	}
+}

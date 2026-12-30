@@ -5,6 +5,7 @@ package docfields
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"testing"
 
@@ -277,5 +278,41 @@ func TestEachPersonHasTheirOwnLines(t *testing.T) {
 	}
 	if got := stateOf(t, New(s.tenants), ctx, a); !got.CompanyLineDismissed || got.Before != 0 {
 		t.Fatalf("a after a restart = %+v", got)
+	}
+}
+
+// The page that takes a file in asks its row whether Aura has read it: a paper the fill has not
+// reached, one it has read and left empty, and what is no paper.
+func TestARowSaysWhetherAuraHasReadIt(t *testing.T) {
+	s, ctx, id, c := indexedLibrary(t)
+	read := duePaper(t, s, ctx, id, c, "chat/read.pdf")
+	fill(t, s, ctx, id, read, nil, nil)
+	indexDocument(t, c, "chat/photo.jpg", paperAt, "")
+	runPass(t, s, ctx, id)
+	if _, err := s.FillDue(ctx, id, 10, both); err != nil {
+		t.Fatal(err)
+	}
+	indexDocument(t, c, "chat/waiting.pdf", paperAt, "Fattura")
+
+	want := map[string]string{"chat/read.pdf": "filled", "chat/photo.jpg": "skipped", "chat/waiting.pdf": ""}
+	listed, err := s.List(ctx, id, ListQuery{FileType: "all"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, row := range listed.Rows {
+		got[row.SourceKey] = row.Fill
+	}
+	if !maps.Equal(got, want) {
+		t.Fatalf("list: %v, want %v", got, want)
+	}
+	for key, fill := range want {
+		detail, err := s.Document(ctx, id, docID(key))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if detail.Fill != fill {
+			t.Errorf("%s: fill %q, want %q", key, detail.Fill, fill)
+		}
 	}
 }

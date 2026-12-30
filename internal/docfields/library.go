@@ -33,6 +33,9 @@ type DocumentRow struct {
 	Guesses     []Value    `json:"guesses,omitempty"`
 	ReviewedAt  *time.Time `json:"reviewed_at,omitempty"`
 	NeedsReview bool       `json:"needs_review"`
+	// Fill is what became of the fill pass for the document: absent while it is not read yet, "filled",
+	// "skipped" for what is no paper, or "before" for one that waits for the person's word.
+	Fill string `json:"fill,omitempty"`
 	// Match is the document's best-scoring passage, when a search looked in the text and found it there.
 	Match *PassageMatch `json:"match,omitempty"`
 }
@@ -94,7 +97,7 @@ type ListResult struct {
 	Facets Facets        `json:"facets"`
 }
 
-const documentRowColumns = "search_document_id, source_key, file_name, size_bytes, indexed_at, raw_sha256"
+const documentRowColumns = "search_document_id, source_key, file_name, size_bytes, indexed_at, raw_sha256, df_fill"
 
 // Select is every document a query admits, minus the ones excluded: what "select all in the
 // filter" applies to.
@@ -359,7 +362,7 @@ func decodeRows(rows []map[string]any) []DocumentRow {
 	for _, row := range rows {
 		size, _ := row["size_bytes"].(float64)
 		out = append(out, DocumentRow{ID: str(row["search_document_id"]), SourceKey: str(row["source_key"]),
-			FileName: str(row["file_name"]), FileType: fileTypeFromName(str(row["file_name"])), SizeBytes: int64(size), IndexedAt: str(row["indexed_at"]), RawSHA256: str(row["raw_sha256"]), Values: []Value{}})
+			FileName: str(row["file_name"]), FileType: fileTypeFromName(str(row["file_name"])), SizeBytes: int64(size), IndexedAt: str(row["indexed_at"]), RawSHA256: str(row["raw_sha256"]), Fill: str(row["df_fill"]), Values: []Value{}})
 	}
 	return out
 }
