@@ -74,7 +74,7 @@ export const FORM_RELATIONS: Readonly<Record<CRMKind, readonly Relation[]>> = {
   tasks: [],
 };
 
-/** The attribute that names a record (the CRM's records): a note and a task carry a
+/** The attribute that names a record: a note and a task carry a
  * title. */
 export const NAME_FIELD: Readonly<Record<CRMKind, 'name' | 'title'>> = {
   people: 'name',

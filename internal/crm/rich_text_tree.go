@@ -8,7 +8,7 @@ import (
 	"golang.org/x/net/html/atom"
 )
 
-// The data-type of a checklist and of its entries, as the cockpit's editor writes them.
+// The data-type of a checklist and of its entries, as the stored texts have them.
 const (
 	checklist      = "taskList"
 	checklistEntry = "taskItem"

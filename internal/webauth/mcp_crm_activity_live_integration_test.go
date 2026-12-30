@@ -25,8 +25,8 @@ type liveCRMActivity struct {
 
 // A member's click and the same member's agent write one record; its history tells them apart.
 // The cockpit's calls carry no actor; the agent's carry the run the bridge names
-// (internal/agent/mcptools/bridge_actor.go), which the overlay records only beside Aura's own
-// token (prd.md §13, 2026-12-06).
+// (internal/agent/mcptools/bridge_actor.go), which the CRM records in the history
+// (prd.md §13, 2026-12-06).
 func testLiveCRMActivity(t *testing.T, tokens *LiveMCPTokenIssuer, crm *pgxpool.Pool) {
 	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
 	defer cancel()

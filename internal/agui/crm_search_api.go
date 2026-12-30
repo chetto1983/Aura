@@ -38,9 +38,8 @@ type crmSearchHit struct {
 }
 
 // handleCRMSearch searches every record through the CRM's `search`, as the identity, which
-// matches names, emails, phones and text fields, and checks `view` on each hit. Each hit comes back
-// as the cockpit's entity and id, read from the last segment of the CRM's canonical URL: its
-// panel's address never reaches the browser.
+// matches names, emails, phones and text fields. Each hit comes back as the cockpit's entity and
+// id, read from the CRM's URL of the record: the CRM's address never reaches the browser.
 func (s *Server) handleCRMSearch(w http.ResponseWriter, r *http.Request) {
 	text := strings.TrimSpace(r.URL.Query().Get("q"))
 	if text == "" || utf8.RuneCountInString(text) > crmSearchMaxRunes {
@@ -81,10 +80,10 @@ func (s *Server) handleCRMSearch(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]any{"results": hits, "truncated": truncated})
 }
 
-// crmSearchID is the record's id, read from the canonical URL: a
-// task or a note has no page of its own, so its URL is the list's deep link carrying the id in the
-// query (`tasks?task=<id>`, `notes?tableAction=edit&tableActionRecord=<id>`); any other record's id
-// is the last segment of its path.
+// crmSearchID is the record's id, read from the CRM's URL of it: a task's and a note's URL is that
+// of their list, with the id in the query (`tasks?task=<id>`,
+// `notes?tableAction=edit&tableActionRecord=<id>`); any other record's id is the last segment of
+// its path.
 func crmSearchID(entity, raw string) string {
 	parsed, err := url.Parse(raw)
 	if err != nil {

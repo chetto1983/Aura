@@ -3,6 +3,8 @@ package crm_test
 import (
 	"errors"
 	osexec "os/exec"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/chetto1983/aura/internal/testenv"
@@ -16,7 +18,7 @@ func TestNobodyNamesRelaticle(t *testing.T) {
 		":!docs", ":!.planning", ":!prd.md",
 		":!internal/crm/testdata/recorded",
 		":!internal/crm/crmdb/migrations",
-		":!deploy/aura-crm-cutover.sh", ":!scripts/aura_update_crm_cutover_test.sh", ":!scripts/install.sh",
+		":!deploy/aura-crm-cutover.sh", ":!scripts/aura_update_crm_cutover_test.sh",
 		":!internal/crm/old_name_test.go")
 	git.Dir = "../.."
 	found, err := git.CombinedOutput()
@@ -28,5 +30,11 @@ func TestNobodyNamesRelaticle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("git grep: %v\n%s", err, found)
 	}
-	t.Errorf("the old CRM's name is still here:\n%s", found)
+	// The installer calls the removal step by its name.
+	hits := slices.DeleteFunc(strings.Split(strings.TrimSpace(string(found)), "\n"), func(hit string) bool {
+		return strings.HasPrefix(hit, "scripts/install.sh:") && strings.HasSuffix(hit, ":stop_relaticle_helpers")
+	})
+	if len(hits) > 0 {
+		t.Errorf("the old CRM's name is still here:\n%s", strings.Join(hits, "\n"))
+	}
 }

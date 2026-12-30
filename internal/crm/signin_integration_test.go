@@ -268,7 +268,7 @@ func TestAccount(t *testing.T) {
 	}
 }
 
-// The two services may share a database for a while, and take the same lock for the same person.
+// A sign-in waits for whoever holds the person's lock, another copy of the service included.
 func TestSignInWaitsForThePersonsLock(t *testing.T) {
 	store, pool := openStore(t)
 	other, err := pool.Acquire(t.Context())

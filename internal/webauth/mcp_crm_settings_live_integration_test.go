@@ -111,7 +111,7 @@ func testLiveCRMFieldSettings(t *testing.T, tokens *LiveMCPTokenIssuer, crm *pgx
 	}
 }
 
-// A currency field reads compose.yaml's default (EUR), the list it offers
+// A currency field reads the CRM's default (defaultCurrency, internal/crm/settings.go), the list it offers
 // leaves out retired currencies and funds, and a retired one the field already holds stays offered
 // so the cockpit's select can show it. A code the CRM does not know is refused, nothing written.
 func testLiveCRMFieldCurrency(t *testing.T, tokens *LiveMCPTokenIssuer, crm *pgxpool.Pool) {
@@ -183,7 +183,7 @@ func testLiveCRMFieldCurrency(t *testing.T, tokens *LiveMCPTokenIssuer, crm *pgx
 }
 
 // dropLiveCRMField removes a field the run added, with its values, when the run stops before
-// deleting it through the overlay.
+// deleting it through the CRM's route.
 func dropLiveCRMField(t *testing.T, crm *pgxpool.Pool, id string) {
 	for _, statement := range []string{
 		"DELETE FROM custom_field_values WHERE custom_field_id = $1",

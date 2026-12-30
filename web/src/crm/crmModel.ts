@@ -21,7 +21,7 @@ export type CRMRow = Readonly<Record<string, string | number | readonly string[]
   readonly id: string;
 };
 
-/** An amount in the currency the CRM formats its field in, when the cockpit knows it. Grouping
+/** An amount in the currency of its field, when the cockpit knows it. Grouping
  * is forced: Italian groups no 4-digit number by default, so 9400 stood beside 185.000. */
 export function formatAmount(amount: number, language: string, currency?: string): string {
   return amountFormat(language, currency, {

@@ -1,6 +1,6 @@
 import type { CRMFilter, CRMRecord, CRMSchema } from './crmApi';
 
-/** The names the CRM gives a task's done status in the locales it ships
+/** The names of a task's done status in the languages an installation may have been made in
  * (doneNames, internal/crm/pipeline.go): its summary leaves that option out of the tasks due,
  * and so does the cockpit. */
 const DONE_NAMES: ReadonlySet<string> = new Set([
@@ -44,7 +44,7 @@ function addDays(day: string, days: number): string {
 }
 
 /** Where a task falls by its due day. The week is the CRM's own: the seven days from today
- * (`CrmSummaryQuery`). The cockpit writes a due date as a day at midnight UTC, so the day is the
+ * (internal/crm/pipeline.go). The cockpit writes a due date as a day at midnight UTC, so the day is the
  * date's first ten characters. */
 export function dueGroup(due: unknown, today: string): DueGroup {
   if (typeof due !== 'string' || due === '') return 'none';

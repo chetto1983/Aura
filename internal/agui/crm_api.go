@@ -58,7 +58,7 @@ const crmRecordMaxBytes = 6*200_000 + 64<<10
 // crmPerPage is the CRM's own maximum for a list tool.
 const crmPerPage = 25
 
-// crmMaxPage is the CRM's own bound on `page` (its list tools' schema).
+// crmMaxPage is the CRM's own bound on `page`.
 const crmMaxPage = 1_000_000
 
 // crmMaxIncludes bounds `include`. The CRM sets none; a company's panel reads six (its people,
@@ -270,7 +270,7 @@ func crmListArgs(r *http.Request) (map[string]any, error) {
 }
 
 // crmSort turns `name` or `-name` into the CRM's sort object: its list tools refuse a string
-// ("Il campo sort deve essere un array", measured 2026-12-05).
+// ("Il campo sort deve essere un oggetto con field e direction.").
 func crmSort(sort string) map[string]any {
 	if field, desc := strings.CutPrefix(sort, "-"); desc {
 		return map[string]any{"field": field, "direction": "desc"}

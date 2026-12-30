@@ -34,7 +34,7 @@ export interface CRMOptionChange {
 /** A field's options, and whether it shows their colours: a colour sent turns them on. */
 export interface CRMOptions {
   readonly colors: boolean;
-  /** An encrypted field's option names are ciphertext: the CRM refuses a description on them. */
+  /** An encrypted field's option names are ciphertext: the CRM refuses any change of its options. */
   readonly encrypted: boolean;
   readonly options: readonly CRMOption[];
 }
@@ -76,7 +76,7 @@ export interface CRMField {
   readonly type: string;
   readonly active: boolean;
   readonly system: boolean;
-  /** A currency field's ISO code: its own, else the workspace's default (the CRM's reading). */
+  /** A currency field's ISO code: its own, else EUR (internal/crm/settings.go). */
   readonly currency: string | null;
 }
 

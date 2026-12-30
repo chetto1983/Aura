@@ -3,7 +3,7 @@ import type { CRMSchema } from './crmApi';
 import { dayIn, doneOption, dueGroup, mineFilter } from './myTasks';
 
 describe('my tasks', () => {
-  it('finds the done status by the name the CRM gives it, in any of its languages', () => {
+  it('finds the done status by its name, in any language an installation was made in', () => {
     const status = (label: string): CRMSchema => ({
       custom_fields: {
         status: {

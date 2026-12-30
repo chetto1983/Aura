@@ -29,7 +29,7 @@ func crmRESTServer(t *testing.T, status int, answer string, calls *[]restCall) *
 	return srv
 }
 
-func TestCRMStagesReadAndChangeOnTheOverlayRoute(t *testing.T) {
+func TestCRMStagesReadAndChangeOnTheirRoute(t *testing.T) {
 	var calls []restCall
 	srv := crmRESTServer(t, http.StatusOK, `{"data":{"stages":[]}}`, &calls)
 	stages := NewCRMOptions(srv.URL, "crm", &fakeCRMTokens{token: "tok"}, &fakeAdmins{admin: map[string]bool{"operator": true}})

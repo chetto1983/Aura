@@ -8,7 +8,7 @@ import (
 	"github.com/chetto1983/aura/internal/mcp"
 )
 
-func TestCRMFieldsCallTheOverlayAsTheIdentity(t *testing.T) {
+func TestCRMFieldsCallTheRoutesAsTheIdentity(t *testing.T) {
 	var calls []restCall
 	srv := crmRESTServer(t, http.StatusOK, `{"data":{"fields":[]}}`, &calls)
 	fields := NewCRMFields(srv.URL, "crm", &fakeCRMTokens{token: "tok"}, &fakeAdmins{admin: map[string]bool{"operator": true}})
@@ -78,7 +78,7 @@ func TestCRMFieldsKeepTheCRMsRefusals(t *testing.T) {
 
 // A delete answers 204 with no body, which is an answer, not a CRM that spoke no JSON; a field
 // the CRM will not delete comes back as its 422.
-func TestCRMFieldsDeleteThroughTheOverlay(t *testing.T) {
+func TestCRMFieldsDeleteThroughTheRoute(t *testing.T) {
 	var calls []restCall
 	srv := crmRESTServer(t, http.StatusNoContent, ``, &calls)
 	fields := NewCRMFields(srv.URL, "crm", &fakeCRMTokens{token: "tok"}, &fakeAdmins{admin: map[string]bool{"operator": true}})

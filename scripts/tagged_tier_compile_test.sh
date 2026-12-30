@@ -25,7 +25,7 @@ cat >"$fixture_root/good/internal/fixture/measure_test.go" <<'GO'
 
 package fixture
 GO
-cat >"$fixture_root/good/internal/fixture/oracle_test.go" <<'GO'
+cat >"$fixture_root/good/internal/fixture/large_test.go" <<'GO'
 //go:build crm_measure
 
 package fixture
