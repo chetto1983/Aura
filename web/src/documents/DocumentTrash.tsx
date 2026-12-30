@@ -101,9 +101,6 @@ export function DocumentTrash() {
             </Label>
             <div className="min-w-0 flex-1 basis-56">
               <p className="break-words font-semibold">{doc.file_name}</p>
-              <p className="break-all text-xs text-text-muted">
-                {t('documents.trash.from', { key: doc.original_key })}
-              </p>
               <p className="text-xs text-text-muted">
                 {t('documents.trash.purgeOn', {
                   trashed: day(doc.trashed_at),

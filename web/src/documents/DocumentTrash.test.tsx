@@ -50,12 +50,13 @@ it('the trash lists, restores, refuses a taken name, and purges only after the c
   renderDocuments('/documents/trash');
   const list = await screen.findByRole('list', { name: 'Cestino' });
   expect(await within(list).findByText('preventivo.pdf')).toBeTruthy();
-  expect(within(list).getByText('Da clienti/preventivo.pdf')).toBeTruthy();
+  // Where a file was kept is a key with internal ids: no line says it.
+  expect(list.textContent).not.toContain('clienti/');
 
   fireEvent.click(within(list).getByRole('button', { name: 'Ripristina listino.pdf' }));
   expect(
     await screen.findByText(
-      'Ora un altro file occupa “clienti/listino.pdf”. Rinominalo o spostalo, poi ripristina.',
+      'Ora c’è un altro file che si chiama «listino.pdf»: rinominalo in File, poi ripristina questo.',
     ),
   ).toBeTruthy();
 
@@ -77,6 +78,28 @@ it('the trash lists, restores, refuses a taken name, and purges only after the c
     expect(within(list).queryByText('preventivo.pdf')).toBeNull();
   });
   expect(await screen.findByText('Il cestino è vuoto.')).toBeTruthy();
+});
+
+it('a trash that fails says so in words, never with the server’s text', async () => {
+  stubServer();
+  renderDocuments('/documents/trash');
+  const list = await screen.findByRole('list', { name: 'Cestino' });
+  await within(list).findByText('preventivo.pdf');
+  const original = fetch;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
+      (init?.method ?? 'GET') === 'GET'
+        ? original(input, init)
+        : Promise.resolve(
+            new Response('{"error":"internal","message":"s3: NoSuchKey uploads/9f/x.pdf"}', {
+              status: 500,
+            }),
+          ),
+    ),
+  );
+  fireEvent.click(within(list).getByRole('button', { name: 'Ripristina preventivo.pdf' }));
+  expect((await screen.findByRole('alert')).textContent).toBe('Non ci sono riuscita. Riprova.');
 });
 
 it('the undo offer leaves after its window', async () => {

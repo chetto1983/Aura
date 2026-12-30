@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
 import { refreshDocuments } from './documentQueries';
-import { errorMessage } from './documentsApi';
 import { purgeDocument, restoreDocument, type TrashedDocument } from './trashApi';
 import { HttpError } from '@/api/json';
 
@@ -17,8 +16,8 @@ export function useTrashRefresh(identity: string | undefined) {
 
 export function trashError(err: unknown, doc: TrashedDocument | undefined, t: TFunction) {
   if (err instanceof HttpError && err.status === 409)
-    return t('documents.trash.taken', { key: doc?.original_key ?? '' });
-  return t('documents.trash.failed', { message: errorMessage(err) });
+    return t('documents.trash.taken', { name: doc?.file_name ?? '' });
+  return t('documents.trash.failed');
 }
 
 interface Run {

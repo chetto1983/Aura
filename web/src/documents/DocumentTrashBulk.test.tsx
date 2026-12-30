@@ -123,7 +123,7 @@ it('one failure does not stop the others, and stays selected', async () => {
   expect(screen.getByText('1 selezionato')).toBeTruthy();
 });
 
-it('restores a selection without asking, and names the key a refused restore found taken', async () => {
+it('restores a selection without asking, and names the file a refused restore found taken', async () => {
   const { server, list } = await openTrash();
   fireEvent.click(box('Seleziona preventivo.pdf'));
   fireEvent.click(box('Seleziona listino.pdf'));
@@ -131,7 +131,7 @@ it('restores a selection without asking, and names the key a refused restore fou
   expect(screen.queryByRole('dialog')).toBeNull();
   const line = await screen.findByRole('alert');
   expect(line.textContent).toBe(
-    '1 documento ripristinato. 1 non riuscito. Ora un altro file occupa “clienti/listino.pdf”. Rinominalo o spostalo, poi ripristina.',
+    '1 documento ripristinato. 1 non riuscito. Ora c’è un altro file che si chiama «listino.pdf»: rinominalo in File, poi ripristina questo.',
   );
   expect(server.writes.map((w) => w.path)).toEqual([
     '/api/documents/trash/r-libero/restore',
