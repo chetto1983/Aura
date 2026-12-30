@@ -43,8 +43,8 @@ func sweepOnTelegram(status string) *fakeLiveTasks {
 	}}}
 }
 
-// Whoever wants their reminders in Aura reads the followed mails there, a linked Telegram or not. Any
-// other choice leaves them where they were.
+// Whoever wants their reminders in Aura, or no notification, has the followed mails there, a linked
+// Telegram or not. Any other choice leaves them where they were.
 func TestFollowedMailsAreToldWhereRemindersAre(t *testing.T) {
 	thread := telegram.ThreadConversationID(42)
 	for choice, want := range map[string]mailDelivery{
@@ -52,7 +52,7 @@ func TestFollowedMailsAreToldWhereRemindersAre(t *testing.T) {
 		"":         {Route: "telegram", OriginConversationID: thread},
 		"telegram": {Route: "telegram", OriginConversationID: thread},
 		"whatsapp": {Route: "telegram", OriginConversationID: thread},
-		"none":     {Route: "telegram", OriginConversationID: thread},
+		"none":     {Route: "none"},
 	} {
 		routes, threads := choosing(choice), &stubThreads{}
 		routes.threads = threads
@@ -61,7 +61,11 @@ func TestFollowedMailsAreToldWhereRemindersAre(t *testing.T) {
 			t.Errorf("%q: %+v, %v, ensured %q; want %+v", choice, got, err, threads.ensured, want)
 		}
 		routes.accounts = noTelegram().accounts
-		if got, err := routes.DeliveryFor(t.Context(), taskOwner); err != nil || got.Route != "stdout" || got.OriginConversationID != "" {
+		alone := "stdout"
+		if choice == "none" {
+			alone = "none"
+		}
+		if got, err := routes.DeliveryFor(t.Context(), taskOwner); err != nil || got.Route != alone || got.OriginConversationID != "" {
 			t.Errorf("%q without a Telegram: %+v, %v", choice, got, err)
 		}
 	}
@@ -105,6 +109,12 @@ func TestTheChoiceMovesTheLiveSweep(t *testing.T) {
 		}
 		if tasks.tasks[1].NotifyRoute != "telegram" {
 			t.Errorf("another task moved: %+v", tasks.tasks[1])
+		}
+		for _, choice := range []string{"none", "stdout", "none"} {
+			moveMailSweep(t.Context(), tasks, choosing(choice), taskOwner)
+			if got := tasks.tasks[0]; got.NotifyRoute != choice || got.OriginConversationID != "" || got.Status != status {
+				t.Errorf("%s, moved to %s: %+v", status, choice, got)
+			}
 		}
 		moveMailSweep(t.Context(), tasks, choosing("telegram"), taskOwner)
 		if got := tasks.tasks[0]; got.NotifyRoute != "telegram" || !slices.Equal(got.TelegramRecipients, []int64{42}) {

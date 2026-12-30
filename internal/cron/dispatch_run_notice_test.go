@@ -65,6 +65,7 @@ func TestAFinishedRunIsQueuedForTheDevices(t *testing.T) {
 		"a sweep that failed":           {kind: KindMailFollow, handler: &fakeHandler{err: silentFailure{boom}}},
 		"a line that was not written":   {kind: KindMailFollow, handler: &tellingHandler{record: "«Offerta»: ha scritto Mario."}, recordErr: boom},
 		"a followed mail on Telegram":   {kind: KindMailFollow, route: RouteTelegram, handler: &tellingHandler{notice: "x", record: "x"}},
+		"a followed mail, no notices":   {kind: KindMailFollow, route: RouteNone, handler: &tellingHandler{notice: "x", record: "x"}},
 		"a system task":                 {kind: KindBackupPostgres},
 		"a system task that failed":     {kind: KindIdentityPurge, handler: &fakeHandler{err: boom}},
 	} {

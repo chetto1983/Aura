@@ -264,3 +264,29 @@ func TestARunQueuedBeforeARestartIsToldOnce(t *testing.T) {
 		t.Errorf("%d runs were told %d times", runs, n)
 	}
 }
+
+// What was queued for a person before their account was disabled is not sent to them after it, a card
+// that waits included. Their account given back, what is still fresh goes.
+func TestSweepTellsNothingToADisabledPerson(t *testing.T) {
+	s, other := newStreet(t), newStreet(t)
+	s.device("phone")
+	disabled := func(at any) {
+		t.Helper()
+		if _, err := s.pool.Exec(t.Context(), `UPDATE aura.identities SET deactivated_at = $2 WHERE id = $1`, s.person, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mail := s.finished(s.runOf(RunFollowedMail))
+	s.pause()
+	disabled(time.Now())
+	s.tells("disabled", 0)
+	other.device("tablet")
+	other.finished(other.runOf(RunFollowedMail))
+	other.sweep()
+	if n := other.told("tablet"); n != 1 {
+		t.Errorf("another person was told %d times, want 1", n)
+	}
+	disabled(nil)
+	s.tells("given back", 2)
+	s.gone(mail)
+}

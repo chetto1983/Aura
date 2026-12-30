@@ -199,7 +199,8 @@ func (d mailDelivery) movedFrom(task cron.Task) bool {
 }
 
 // mailRoute finds where a person's mail task reports: the main chat when they want their reminders in
-// Aura, else their linked Telegram thread, else the main chat.
+// Aura, and there without a notice when they want none, else their linked Telegram thread, else the main
+// chat.
 type mailRoute struct {
 	profiles profileAnswers
 	accounts telegramAccounts
@@ -207,18 +208,18 @@ type mailRoute struct {
 }
 
 func (r mailRoute) DeliveryFor(ctx context.Context, identityID string) (mailDelivery, error) {
-	inCockpit := mailDelivery{Route: string(cron.RouteStdout)}
 	// Load and not DefaultNotify, which reads a failure as a choice never made.
 	profile, _, err := r.profiles.Load(ctx, identityID)
 	if err != nil {
 		return mailDelivery{}, err
 	}
-	if profile.DefaultNotify == inCockpit.Route {
-		return inCockpit, nil
+	switch choice := profile.DefaultNotify; cron.NotifyRoute(choice) {
+	case cron.RouteStdout, cron.RouteNone:
+		return mailDelivery{Route: choice}, nil
 	}
 	account, err := r.accounts.GetAccountByIdentity(ctx, identityID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return inCockpit, nil
+		return mailDelivery{Route: string(cron.RouteStdout)}, nil
 	}
 	if err != nil {
 		return mailDelivery{}, err

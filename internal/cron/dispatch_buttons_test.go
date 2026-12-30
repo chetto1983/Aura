@@ -13,10 +13,12 @@ type offeringHandler struct {
 	fakeHandler
 	notice  string
 	buttons []NoticeButton
+	asked   bool
 }
 
 func (h *offeringHandler) Run(ctx context.Context, job Job) (string, error) {
 	if job.Offer != nil {
+		h.asked = true
 		job.Offer(h.buttons)
 	}
 	if job.Tell != nil {
@@ -105,19 +107,24 @@ func TestOfferedButtonsSurviveQuietHours(t *testing.T) {
 	}
 }
 
-// The cockpit route has no buttons to show: its conversation record is the text, and nothing is
-// offered there or anywhere else. A Telegram route with no channel that shows buttons, or one that
+// The cockpit route has no buttons to show, nor has a person who wants no notification: the conversation
+// record is the text, and nothing is offered there or anywhere else. A Telegram route with no channel that shows buttons, or one that
 // says the account is not its own, gets the text alone.
 func TestChannelWithoutButtonsGetsText(t *testing.T) {
 	t.Parallel()
-	t.Run("cockpit", func(t *testing.T) {
-		channel := &buttonChannel{}
-		recorder := &fakeConversationRecorder{}
-		dispatchOffer(t, offering(), DispatchDeps{ChannelDeliverer: channel, ButtonDeliverer: channel, ConversationRecorder: recorder}, sweepTask(RouteStdout))
-		if len(channel.calls) != 0 || len(recorder.appended) != 1 || recorder.appended[0].text != scheduledRecordText(sweepTask(RouteStdout), "framed "+offering().notice) {
-			t.Fatalf("pushes %v, records %+v", channel.calls, recorder.appended)
-		}
-	})
+	for _, route := range []NotifyRoute{RouteStdout, RouteNone} {
+		t.Run("cockpit, "+string(route), func(t *testing.T) {
+			channel, handler := &buttonChannel{}, offering()
+			recorder := &fakeConversationRecorder{}
+			dispatchOffer(t, handler, DispatchDeps{ChannelDeliverer: channel, ButtonDeliverer: channel, ConversationRecorder: recorder}, sweepTask(route))
+			if len(channel.calls) != 0 || len(recorder.appended) != 1 || recorder.appended[0].text != scheduledRecordText(sweepTask(route), "framed "+offering().notice) {
+				t.Errorf("pushes %v, records %+v", channel.calls, recorder.appended)
+			}
+			if handler.asked {
+				t.Error("the sweep offered buttons nobody is shown, and would leave out the words to answer with")
+			}
+		})
+	}
 	for name, c := range map[string]struct {
 		channel *buttonChannel
 		shows   bool

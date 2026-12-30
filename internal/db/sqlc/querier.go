@@ -92,6 +92,7 @@ type Querier interface {
 	ClaimPushEndpoint(ctx context.Context, endpointHash []byte) error
 	// ClaimPushNotice takes the notice due the longest, for one minute. No transaction stays open while
 	// it is sent: another sweep skips the row, and a sweep that died leaves it due again.
+	// A disabled person's notices are left to expire.
 	ClaimPushNotice(ctx context.Context) (ClaimPushNoticeRow, error)
 	ClaimRetentionItems(ctx context.Context, arg ClaimRetentionItemsParams) ([]AuraRetentionOperationItems, error)
 	// The fire-time claim: an approved draft whose time has come and whose review still stands.

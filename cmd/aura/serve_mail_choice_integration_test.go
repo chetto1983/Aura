@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/chetto1983/aura/internal/agent"
 	"github.com/chetto1983/aura/internal/channels/telegram"
 	"github.com/chetto1983/aura/internal/cron"
 	"github.com/chetto1983/aura/internal/cron/handlers"
@@ -21,15 +22,15 @@ import (
 
 // scriptedFollows is a sweep that tells what it is given, after during has run.
 type scriptedFollows struct {
-	notice string
-	during func()
+	notice, typed string
+	during        func()
 }
 
 func (s *scriptedFollows) Tick(context.Context, string) (mailfollow.Outcome, error) {
 	if s.during != nil {
 		s.during()
 	}
-	return mailfollow.Outcome{Notice: s.notice, Summary: "open=1"}, nil
+	return mailfollow.Outcome{Notice: s.notice, Typed: s.typed, Summary: "open=1"}, nil
 }
 
 // The choice of the settings page moves a followed mail from Telegram to the main chat and the phone,
@@ -145,4 +146,29 @@ func TestAFollowedMailFollowsTheChoiceToThePhone(t *testing.T) {
 	}
 	sweep("a choice nobody moved the sweep for", reports("before it", "telegram"), "«quattro»: ha scritto Ada.", 3, 0, 1)
 	sweep("the one after it", reports("after it", "stdout"), "«cinque»: ha scritto Ada.", 3, 1, 2)
+
+	// No notification: the line is in the main chat, with the words to answer it, and neither the phone
+	// nor Telegram is told, linked or not.
+	const asks = "«sei»: nessuna risposta da Ada entro mar 22 dic."
+	follows.typed = "Rispondi «non serve più»."
+	choose("none")
+	silent := sweep("no notification", reports("after the choice of none", "none"), asks, 3, 2, 2)
+	if turns := turnsOf(t, homes, owner, main); agent.PlainRecord(turns[len(turns)-1]) != asks+"\n\n"+follows.typed {
+		t.Errorf("the main chat says %q", turns)
+	}
+	if run, err := tasks.GetIdentityRun(ctx, owner, silent); err != nil || run.OriginConversationID != main {
+		t.Errorf("the run names %s, %v; want the main chat", run.OriginConversationID, err)
+	}
+	if err := db.WithIdentityTxRaw(ctx, pool, owner, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `DELETE FROM aura.telegram_accounts WHERE telegram_user_id = $1`, account)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	follows.typed = ""
+	sweep("no notification and no Telegram", reports("still", "none"), "«sette»: ha scritto Ada.", 3, 3, 2)
+	choose("stdout")
+	sweep("back in Aura", reports("after it", "stdout"), "«otto»: ha scritto Ada.", 3, 4, 3)
+	choose("none")
+	sweep("no notification again", reports("after it", "none"), "«nove»: ha scritto Ada.", 3, 5, 3)
 }

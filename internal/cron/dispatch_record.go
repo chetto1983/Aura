@@ -33,7 +33,7 @@ type RunNotifier interface {
 // Best-effort. The work already happened and is already on the run ledger, so a
 // failed write or push is a WARN and never a run failure.
 func (d *Dispatch) recordToOrigin(ctx context.Context, task Task, runID, summary string, runErr, undelivered error) {
-	if task.NotifyRoute == string(RouteNone) || d.deps.ConversationRecorder == nil || task.OriginConversationID == "" || suppressed(runErr) {
+	if !recorded(task) || d.deps.ConversationRecorder == nil || task.OriginConversationID == "" || suppressed(runErr) {
 		return
 	}
 	text := summary
@@ -58,6 +58,12 @@ func (d *Dispatch) recordToOrigin(ctx context.Context, task Task, runID, summary
 	if err == nil && !withRecord {
 		d.queueForDevices(ctx, task, runID)
 	}
+}
+
+// recorded reports whether a task's result is written in its conversation. With no notification it stays
+// on the run ledger, but for a followed mail: the person asked for that news, and its sweep has it once.
+func recorded(task Task) bool {
+	return task.NotifyRoute != string(RouteNone) || task.Kind == KindMailFollow
 }
 
 // queueForDevices has the person's devices told of a result in its conversation.

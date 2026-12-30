@@ -102,11 +102,13 @@ DELETE FROM aura.push_notices WHERE expires_at <= now();
 
 -- ClaimPushNotice takes the notice due the longest, for one minute. No transaction stays open while
 -- it is sent: another sweep skips the row, and a sweep that died leaves it due again.
+-- A disabled person's notices are left to expire.
 -- name: ClaimPushNotice :one
 UPDATE aura.push_notices SET due_at = now() + interval '1 minute'
 WHERE id = (
     SELECT n.id FROM aura.push_notices n
     WHERE n.due_at <= now() AND n.expires_at > now()
+      AND NOT EXISTS (SELECT 1 FROM aura.identities i WHERE i.id = n.identity_id AND i.deactivated_at IS NOT NULL)
     ORDER BY n.due_at, n.id
     LIMIT 1
     FOR UPDATE SKIP LOCKED

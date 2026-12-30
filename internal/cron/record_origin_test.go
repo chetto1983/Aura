@@ -260,3 +260,21 @@ func TestOriginRecordingFailureDoesNotFailTheRun(t *testing.T) {
 		t.Fatalf("a failed conversation write must not fail the run: %v", err)
 	}
 }
+
+// No notification is not no news: a followed mail is told once, so it is written in the chat all the
+// same. The other kinds keep their outcome on the run ledger.
+func TestOnlyAFollowedMailIsRecordedWithoutNotification(t *testing.T) {
+	t.Parallel()
+	for _, kind := range []TaskKind{KindReminder, KindAgentJob, KindMemoryTidy, KindMessage, KindProposals, KindMailFollow} {
+		recorder := &fakeConversationRecorder{}
+		h := &tellingHandler{summary: "open=1", notice: "x", record: "«Offerta»: ha scritto Mario."}
+		d, claim := newDispatchFor(t, h, kind, DispatchDeps{Store: &fakeCompleter{}, ConversationRecorder: recorder})
+		task := Task{ID: "t", Kind: kind, NotifyRoute: string(RouteNone), IdentityID: "id-1", OriginConversationID: "conv-1"}
+		if err := d.Dispatch(t.Context(), task, claim); err != nil {
+			t.Fatal(err)
+		}
+		if got := len(recorder.appended) == 1; got != (kind == KindMailFollow) {
+			t.Errorf("%s: %d records", kind, len(recorder.appended))
+		}
+	}
+}
