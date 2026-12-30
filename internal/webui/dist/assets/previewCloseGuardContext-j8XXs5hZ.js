@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-EGe-iR-J.js";import{Fa as t}from"./assistant-rendering-fw2HP2uJ.js";var e,r;function i(){return(i=n((()=>{e=t(),r=e.createContext(null)})))()}export{i as n,r as t};

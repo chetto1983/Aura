@@ -1,1 +1,0 @@
-import{n}from"./rolldown-runtime-EGe-iR-J.js";import{Oa as t}from"./assistant-rendering-DX-uQ4-s.js";var e,r;function i(){return(i=n((()=>{e=t(),r=e.createContext(null)})))()}export{i as n,r as t};
