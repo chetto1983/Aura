@@ -67,6 +67,8 @@ describe('the answer to a background job', () => {
       }),
     );
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    // The files' panel beside the chat has read its list: the answer may bring one more.
+    client.setQueryData(['assets', 'conv-1'], []);
     const chat = () => (
       <QueryClientProvider client={client}>
         <ExternalStoreChat threadId="conv-1" />
@@ -108,5 +110,6 @@ describe('the answer to a background job', () => {
     expect(screen.getByText('Me ne occupo.')).toBeTruthy();
     expect(screen.queryByText('2 / 2')).toBeNull();
     expect(attached).toBe(1);
+    expect(client.getQueryState(['assets', 'conv-1'])?.isInvalidated).toBe(true);
   });
 });

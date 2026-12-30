@@ -163,6 +163,8 @@ export function ExternalStoreChat({
       if (id.length === 0) return;
       void queryClient.invalidateQueries({ queryKey: [CONVERSATION_KEY, id] });
       void queryClient.invalidateQueries({ queryKey: [CONVERSATION_ROT_EVENTS_KEY, id] });
+      // The page may attach to a run after the frame that tells of its file (useRunSignals).
+      void queryClient.invalidateQueries({ queryKey: ['assets', id] });
     },
     [queryClient, threadId],
   );
