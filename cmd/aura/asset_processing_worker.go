@@ -116,8 +116,9 @@ func newRuntimeAssetProcessingWorker(
 				return documentFieldsPass{identityID: identityID, fields: fields, wakes: []*identityHeat{fillHeat, pictureHeat}}
 			},
 		}
+		papers := newDocumentPapers(cfg, pool, fields, fillHeat, chats)
 		workers = append(workers, newRuntimeIngestionWorker("document fields pass", pass, runtimeIngestionPollInterval),
-			newDocumentFillWorker(cfg, pool, fields, fillHeat, chats, newDocumentPictures(pool, fields, keeper, files, pictureHeat)))
+			newDocumentFillWorker(papers, newDocumentPictures(pool, fields, keeper, files, papers, pictureHeat)))
 		wakes[objectstore.ChangesChannel] = []*identityHeat{pass.heat}
 	}
 	return &runtimeProcessingWorkers{workers: workers, wakes: wakes}

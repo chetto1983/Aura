@@ -2451,8 +2451,10 @@ checksum (`src/documents/views.py`, `src/documents/conditionals.py`). Aura now k
   is found in the caller's library, and reads no stored object. A copy left in the browser is
   therefore not shown after a sign-out, nor to a second person.
 - **When:** once the rules pass has read a document that arrived, the worker of the fill pass draws
-  its picture, one at a time and only when nobody's paper waits for its fields; a paper that arrives
-  meanwhile stops the drawing, which is done later. `df_drawn_sha` on the indexed row is the hash a
+  its picture, one at a time and only when nobody's paper waits for its fields. The fill runs for
+  everybody before each picture, so a paper that arrives waits at most for the drawing under way
+  (about 1.2 s, 30 s at the limit): stopping it would kill a native process, and a kill Docker cannot
+  confirm turns every thumbnail off until a restart. `df_drawn_sha` on the indexed row is the hash a
   drawing was last tried from: one that fails is logged and not tried at every pass. What an older
   Aura had indexed is marked as tried once per library, and drawn when somebody first looks at it, as
   is any picture that failed. A box that is suspended is started for the drawing; one that cannot be

@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"testing/synctest"
 	"time"
 
 	"github.com/chetto1983/aura/internal/agui"
@@ -49,12 +48,12 @@ func shelf(names ...string) *undrawnShelf {
 	return s
 }
 
-// scriptedKeeper reads the document and answers with the error its name has, if any. A name in slow
-// draws until its context ends.
+// scriptedKeeper reads the document and answers with the error its name has, if any. drawing, when
+// set, is what happens while it draws.
 type scriptedKeeper struct {
-	errs  map[string]error
-	slow  string
-	drawn []string
+	errs    map[string]error
+	drawing func(fileName string)
+	drawn   []string
 }
 
 func (k *scriptedKeeper) Preview(ctx context.Context, identityID, fileName, contentHash string, open documents.PreviewSource) (documents.Picture, error) {
@@ -70,8 +69,10 @@ func (k *scriptedKeeper) Preview(ctx context.Context, identityID, fileName, cont
 	if data, err := io.ReadAll(body); err != nil || int64(len(data)) != size {
 		return documents.Picture{}, fmt.Errorf("read %d of %d bytes: %w", len(data), size, err)
 	}
-	if fileName == k.slow {
-		<-ctx.Done()
+	if k.drawing != nil {
+		k.drawing(fileName)
+	}
+	if ctx.Err() != nil {
 		return documents.Picture{}, ctx.Err()
 	}
 	return documents.Picture{PNG: []byte("png"), Exact: true}, nil
@@ -92,7 +93,7 @@ func (f shelfFiles) OpenSeekable(ctx context.Context, identityID, key string) (*
 }
 
 func picturePass(s *undrawnShelf, k *scriptedKeeper) *documentPicturePass {
-	return &documentPicturePass{identityID: "a", library: s, keeper: k, files: shelfFiles{}, now: time.Now}
+	return &documentPicturePass{identityID: "a", library: s, keeper: k, files: shelfFiles{}, papers: workFunc(func() int { return 0 }), now: time.Now}
 }
 
 func TestAnArrivedDocumentIsDrawnOnce(t *testing.T) {
@@ -192,11 +193,14 @@ func inTurn(papers *identityHeat, fields func(identityID string) int, passes map
 	for _, id := range ids {
 		lister.identities = append(lister.identities, identity.Identity{ID: id})
 	}
+	fill := &runtimeTenantIngestionProcessor{identities: lister, width: 1, heat: papers, worker: func(id, _ string) runtimeIngestionProcessor {
+		return workFunc(func() int { return fields(id) })
+	}}
+	for _, pass := range passes {
+		pass.papers = fill
+	}
 	return fieldsThenPictures{
-		papers: papers,
-		fields: &runtimeTenantIngestionProcessor{identities: lister, width: 1, heat: papers, worker: func(id, _ string) runtimeIngestionProcessor {
-			return workFunc(func() int { return fields(id) })
-		}},
+		fields: fill,
 		pictures: &runtimeTenantIngestionProcessor{identities: lister, width: 1, heat: newIdentityHeat(0), worker: func(id, _ string) runtimeIngestionProcessor {
 			return passes[id]
 		}},
@@ -220,29 +224,65 @@ func TestNoPictureIsDrawnWhileAPaperWaitsForItsFields(t *testing.T) {
 	}
 }
 
-// A paper that arrives during a drawing is not kept waiting: the drawing stops, and is done later.
-func TestADrawingGivesWayToAPaperThatArrives(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		logged := captureLog(t)
-		papers, s, k := newIdentityHeat(0), shelf("lungo.pdf"), &scriptedKeeper{slow: "lungo.pdf"}
-		other := shelf("altro.pdf")
-		worker := inTurn(papers, func(string) int { return 0 }, map[string]*documentPicturePass{"a": picturePass(s, k), "b": picturePass(other, k)}, "a", "b")
-		passed := make(chan error, 1)
-		go func() { _, err := worker.ProcessOnce(t.Context()); passed <- err }()
-		synctest.Wait()
-		start := time.Now()
-		papers.Wake("b")
-		if err := <-passed; err != nil || time.Since(start) != 0 {
-			t.Fatalf("the pass ended after %s, %v", time.Since(start), err)
+// A paper that arrives during a drawing waits for that one alone: the drawing is finished and kept,
+// and the paper is filled before the next picture, whoever that is of.
+func TestAPaperThatArrivesDuringADrawingIsFilledBeforeTheNextPicture(t *testing.T) {
+	papers, papersLeft := newIdentityHeat(0), 0
+	var order []string
+	mine, theirs := shelf("lungo.pdf"), shelf("altro.pdf")
+	k := &scriptedKeeper{}
+	k.drawing = func(fileName string) {
+		order = append(order, "drawn "+fileName)
+		if fileName == "lungo.pdf" {
+			papersLeft = 1
+			papers.Wake("b")
 		}
-		if len(s.tried) != 0 || len(k.drawn) != 1 || logged.Len() != 0 {
-			t.Fatalf("tried %v, drawn %v, logged %s", s.tried, k.drawn, logged)
+	}
+	worker := inTurn(papers, func(id string) int {
+		if id != "b" || papersLeft == 0 {
+			return 0
 		}
-		k.slow = ""
-		if _, err := worker.ProcessOnce(t.Context()); err != nil || len(s.tried) != 1 || len(other.tried) != 1 {
-			t.Fatalf("the next pass: %v, tried %v and %v", err, s.tried, other.tried)
+		papersLeft--
+		order = append(order, "filled")
+		return 1
+	}, map[string]*documentPicturePass{"a": picturePass(mine, k), "b": picturePass(theirs, k)}, "a", "b")
+	for range 3 {
+		if _, err := worker.ProcessOnce(t.Context()); err != nil {
+			t.Fatal(err)
 		}
-	})
+	}
+	if want := []string{"drawn lungo.pdf", "filled", "drawn altro.pdf"}; !slices.Equal(order, want) {
+		t.Fatalf("order = %v, want %v", order, want)
+	}
+	if !slices.Equal(mine.tried, []string{"chat/lungo.pdf"}) || !slices.Equal(theirs.tried, []string{"chat/altro.pdf"}) {
+		t.Fatalf("tried %v and %v, want each once", mine.tried, theirs.tried)
+	}
+}
+
+// A fill that fails does not hold the pictures back.
+func TestPicturesAreDrawnWhileTheFillFails(t *testing.T) {
+	down := errors.New("the route cannot be read")
+	s, k := shelf("nuovo.pdf"), &scriptedKeeper{}
+	p := picturePass(s, k)
+	p.papers = failingProcessor{down}
+	if n, err := p.ProcessOnce(t.Context()); n != 1 || !errors.Is(err, down) || len(s.tried) != 1 {
+		t.Fatalf("pass = %d, %v, tried %v", n, err, s.tried)
+	}
+}
+
+type failingProcessor struct{ err error }
+
+func (f failingProcessor) ProcessOnce(context.Context) (int, error) { return 0, f.err }
+
+// A daemon that stops during a drawing leaves the document due for the next start.
+func TestADrawingCutByTheShutdownStaysDue(t *testing.T) {
+	logged := captureLog(t)
+	ctx, stop := context.WithCancel(t.Context())
+	s, k := shelf("lungo.pdf"), &scriptedKeeper{}
+	k.drawing = func(string) { stop() }
+	if n, err := picturePass(s, k).ProcessOnce(ctx); n != 0 || !errors.Is(err, context.Canceled) || len(s.tried) != 0 || logged.Len() != 0 {
+		t.Fatalf("pass = %d, %v, tried %v, logged %s", n, err, s.tried, logged)
+	}
 }
 
 // The rules pass has read a photo too: it is no paper to fill, and has a picture to draw.

@@ -169,13 +169,13 @@ func listNames(labels []docfields.Label) []docfill.Name {
 	return out
 }
 
-// newDocumentFillWorker runs the fill pass over the identities heat holds, one paper of one identity
-// at a time, and pictures after it. The worker of an identity is kept for its pauses. chats is nil when
-// the installation has no chat models by person.
-func newDocumentFillWorker(cfg *config.Config, pool *pgxpool.Pool, fields *docfields.Store, heat *identityHeat, chats *runner.IdentityLLMResolver, pictures runtimeIngestionProcessor) *runtimeIngestionWorker {
+// newDocumentPapers runs the fill pass over the identities heat holds, one paper of one identity at a
+// time. The worker of an identity is kept for its pauses. chats is nil when the installation has no chat
+// models by person.
+func newDocumentPapers(cfg *config.Config, pool *pgxpool.Pool, fields *docfields.Store, heat *identityHeat, chats *runner.IdentityLLMResolver) *runtimeTenantIngestionProcessor {
 	model := &decisionModel{route: decisionRoute(cfg, pool), now: time.Now}
 	profile := profilesOf(pool)
-	papers := &runtimeTenantIngestionProcessor{
+	return &runtimeTenantIngestionProcessor{
 		identities:     identity.New(pool),
 		width:          1,
 		workerIDPrefix: "aura-document-fill",
@@ -189,7 +189,11 @@ func newDocumentFillWorker(cfg *config.Config, pool *pgxpool.Pool, fields *docfi
 			return &documentFillPass{identityID: identityID, fields: fields, model: model, chat: chat, profile: profile}
 		},
 	}
-	worker := newRuntimeIngestionWorker("document fill pass", fieldsThenPictures{fields: papers, pictures: pictures, papers: heat}, runtimeIngestionPollInterval)
+}
+
+// newDocumentFillWorker runs papers, and pictures after them.
+func newDocumentFillWorker(papers, pictures runtimeIngestionProcessor) *runtimeIngestionWorker {
+	worker := newRuntimeIngestionWorker("document fill pass", fieldsThenPictures{fields: papers, pictures: pictures}, runtimeIngestionPollInterval)
 	worker.interruptible = true
 	return worker
 }
