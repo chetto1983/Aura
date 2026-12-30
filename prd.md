@@ -2438,7 +2438,9 @@ credit still raises, and `aura-media-index` asks `pdfinfo` before any setting or
 the ingest image and a disposable ArcadeDB, not on the lab VM: Tika answers nothing and no error for a
 locked Office or PDF file and fails on a cut one; LibreOffice exits 0 with "source file could not be loaded"
 for both. An existing library reads nothing again: `process_file` and `_extract` keep their memo fingerprints,
-so only the files that were failing are read, with no model call. **What this does not prove:** the files
+so no file already recorded is read again, and none of them calls a model. The files that were failing are
+tried again, as at every pass: a locked or cut one costs no call, while a scan with nothing on it, and a PDF
+the parser fails on and poppler opens, are read by the reader of scans. **What this does not prove:** the files
 already recorded with no text (a locked or cut Word or Excel file, an empty file) keep no reason until they
 are uploaded again; a blank page the reader describes in words is not `no_text`.
 

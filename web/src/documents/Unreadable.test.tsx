@@ -67,6 +67,21 @@ describe('a file that cannot be read', () => {
     expect(await screen.findByText('Ha una password, non riesco a leggerlo')).toBeTruthy();
   });
 
+  it('asks for no check of a filled paper replaced by one that cannot be read', async () => {
+    stubServer();
+    const original = fetch;
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) =>
+      urlOf(input).endsWith('/api/documents/d-chiusa')
+        ? Promise.resolve(
+            Response.json({ ...DETAILS.d2, ...locked('password'), fill: 'filled', history: [] }),
+          )
+        : original(input, init),
+    );
+    renderDetail('d-chiusa');
+    await screen.findByRole('alert');
+    expect(screen.queryByRole('button', { name: 'Va bene, avanti' })).toBeNull();
+  });
+
   it.each(WORDS)('says why when it is opened, and can be downloaded: %s', async (reason, said) => {
     stubServer();
     const original = fetch;

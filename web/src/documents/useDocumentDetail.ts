@@ -42,7 +42,7 @@ export interface DetailNavigation {
 
 /** The papers still to check are what the server's inbox holds: filled, and not confirmed. */
 export function isWaiting(doc: DocumentDetail): boolean {
-  return doc.fill === 'filled' && doc.reviewed_at === undefined;
+  return doc.fill === 'filled' && doc.reviewed_at === undefined && doc.unreadable === undefined;
 }
 
 /** keptTitle says whether a document surely has the title it had, after saveTitle failed with err: the
