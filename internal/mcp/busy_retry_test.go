@@ -181,7 +181,7 @@ func TestBusyRetryStopsWhenTheCallerGivesUp(t *testing.T) {
 	}
 }
 
-// startThrottledSDKServer is the fixture server behind Laravel's throttle as Relaticle runs it: a
+// startThrottledSDKServer is the fixture server behind a rate limit: a
 // tools/call is refused with 429 while refusals remain, before the tool runs.
 func startThrottledSDKServer(t *testing.T, refusals int32, after string) (*httptest.Server, *atomic.Int32) {
 	t.Helper()

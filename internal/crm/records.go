@@ -51,7 +51,7 @@ func PlainJSON(value any) ([]byte, error) {
 }
 
 // Get answers one record with what was asked beside it. A name in include that means nothing is
-// ignored, as Relaticle does.
+// ignored.
 func (s *Store) Get(ctx context.Context, c Caller, e Entity, id string, include []string) (Record, error) {
 	if !isID(id) {
 		return Record{}, ErrNotFound

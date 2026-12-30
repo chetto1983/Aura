@@ -1,5 +1,5 @@
 -- The 18 of Relaticle 3.17.0's tables that Aura's CRM uses, as they are on an installation
--- (internal/crm/testdata/relaticle/structure.json, which TestMigrateMakesRelaticlesTables compares).
+-- (internal/crm/testdata/recorded/structure.json, which TestMigrateMakesTheRecordedTables compares).
 -- Where Relaticle has made them, every statement here finds its table or index and does nothing.
 
 CREATE TABLE IF NOT EXISTS users (

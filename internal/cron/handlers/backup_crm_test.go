@@ -13,8 +13,7 @@ import (
 	"github.com/chetto1983/aura/internal/sidecardb"
 )
 
-// The team CRM's database sits in Aura's Postgres, so the nightly job dumps it too
-// (docs/superpowers/plans/2026-12-05-crm-relaticle-serves-aura-identities.md, Task 3).
+// The team CRM's database sits in Aura's Postgres, so the nightly job dumps it too.
 
 type recordedDumps struct {
 	mu   sync.Mutex
@@ -119,6 +118,38 @@ func TestBackupRunAnAuraFailureStillDumpsTheCRM(t *testing.T) {
 	}
 	if !containsFileWith(dir, "aura_crm-", ".dump") {
 		t.Fatal("the CRM's dump should still have been promoted")
+	}
+}
+
+// The copy the move to the Go CRM took (deploy/aura-crm-cutover.sh) is the updater's to delete: the
+// nightly retention leaves it alone however old it is.
+func TestBackupRetentionLeavesTheCopyOfTheCutoverAlone(t *testing.T) {
+	dir := t.TempDir()
+	setBackupEnv(t, dir)
+	t.Setenv("AURA_CRM_DB_PASSWORD", "crm-secret")
+	old := time.Now().Add(-365 * 24 * time.Hour)
+	kept := []string{"crm-before-go.dump", "crm-before-go-files.tar", "crm-before-go.counts"}
+	for _, name := range append(kept, "aura_crm-20200101T000000Z.dump") {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte("old"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(path, old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var got recordedDumps
+	if _, err := fakePostgresHandler(got.dumper("")).Run(context.Background(), Job{}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	for _, name := range kept {
+		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
+			t.Errorf("the nightly backup touched %s: %v", name, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, "aura_crm-20200101T000000Z.dump")); !os.IsNotExist(err) {
+		t.Error("the retention swept nothing, so this test proves nothing")
 	}
 }
 

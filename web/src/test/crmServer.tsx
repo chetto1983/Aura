@@ -184,7 +184,7 @@ interface StagedDeal {
   };
 }
 
-/** The deals a list call asks for, as Relaticle pages them: a stage filter by option id
+/** The deals a list call asks for, as the CRM pages them: a stage filter by option id
  * (`$eq` or `$in`) or `$is_empty`, 25 a page. */
 function dealPage(url: string, deals: readonly StagedDeal[]) {
   const params = new URL(url, 'http://x').searchParams;

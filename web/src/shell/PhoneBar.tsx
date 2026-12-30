@@ -9,7 +9,8 @@ interface PhoneBarProps {
   readonly onMenu: () => void;
   /** Present on a page opened from another: an arrow takes the menu button's place. */
   readonly onBack?: (() => void) | undefined;
-  readonly updateWaiting: boolean;
+  /** What the updater has to say, when it has. */
+  readonly updateLabel: string | undefined;
   /** A chat the menu lists has a dot. */
   readonly unread?: boolean;
   readonly pendingCount: number;
@@ -27,7 +28,7 @@ export function PhoneBar({
   title,
   onMenu,
   onBack,
-  updateWaiting,
+  updateLabel,
   unread = false,
   pendingCount,
   onAura,
@@ -37,10 +38,7 @@ export function PhoneBar({
 }: PhoneBarProps) {
   const { t } = useTranslation();
   // One dot whatever waits behind the menu; the name says what.
-  const menuName = [
-    t(updateWaiting ? 'phone.menuUpdate' : 'phone.menu'),
-    unread ? t('conversations.unread') : '',
-  ]
+  const menuName = [t('phone.menu'), updateLabel, unread ? t('conversations.unread') : '']
     .filter(Boolean)
     .join(', ');
   const auraName = [
@@ -62,7 +60,7 @@ export function PhoneBar({
           className={EDGE_BUTTON}
         >
           <Menu aria-hidden="true" className="size-6" />
-          {updateWaiting || unread ? (
+          {updateLabel !== undefined || unread ? (
             <Dot testId="menu-dot" className="absolute top-2.5 right-2.5" />
           ) : null}
         </Button>

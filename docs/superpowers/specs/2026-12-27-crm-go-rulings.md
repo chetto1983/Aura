@@ -118,3 +118,8 @@ R are the decisions on the reads (2026-12-27), W those on the writes (2026-12-28
 ## The cutover
 
 - **W88.** The copy taken before it is `crm-before-go.dump`: the nightly cleaning removes every `aura_crm-*.dump` after 14 days.
+- **W89.** One copy, of the whole database, and none at the drop of the tables: nothing is written between the two. It goes once the new CRM answers and the counts hold; the
+  nightly dumps of `aura_crm` made by Relaticle stay their 14 days.
+- **W90.** The Go service starts on no database that still has Relaticle's tables until the updater has written `AURA_CRM_COPIED`. A restart of the machine in the day of the
+  update stops Posta and WhatsApp for about three minutes, and after a failed cutover the CRM waits for the night or an administrator's request.
+- **W91.** An administrator's "Aggiorna subito" within three hours of a failure uses the copy already taken: the live data has not been touched since.

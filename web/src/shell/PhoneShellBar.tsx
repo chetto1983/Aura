@@ -5,7 +5,7 @@ import { usePendingDecisions } from '../activity/usePendingDecisions';
 import { AwayChatActivity } from '../chat/presence/AwayChatActivity';
 import { activeWorkers, useWatchWorker } from '../chat/workers/workerWatchControls';
 import { displayTitle, useAnyUnread, useConversation } from '../conversations/useConversations';
-import { useUpdateCenter } from '../update/updateCenterContext';
+import { useUpdateLabel } from '../update/useUpdateLabel';
 import { useAreaBar } from './area/areaShell';
 import { MoreSheet } from './MoreSheet';
 import { PhoneBar } from './PhoneBar';
@@ -53,7 +53,7 @@ export function PhoneShellBar({
   if (conversationId !== '' && conversationId !== lastId) setLastId(conversationId);
   const { data: conversation } = useConversation(chat ? conversationId : '');
   const { workers, statuses } = useWatchWorker();
-  const update = useUpdateCenter();
+  const updateLabel = useUpdateLabel();
   const { count } = usePendingDecisions();
   const unread = useAnyUnread(chat ? conversationId : '');
   const page = useAreaBar(surface);
@@ -74,7 +74,7 @@ export function PhoneShellBar({
           title={title}
           onMenu={onMenu}
           onBack={page.onBack}
-          updateWaiting={update?.indicatorVisible === true}
+          updateLabel={updateLabel}
           unread={unread}
           pendingCount={count}
           onAura={onAura}

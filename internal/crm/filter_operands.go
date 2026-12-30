@@ -171,7 +171,7 @@ func choices(at string, of asked, operator string, operand any) ([]string, error
 	var values []string
 	one, single := operand.(string)
 	switch {
-	// Relaticle takes one source without its list, and no other choice.
+	// One source is taken without its list, and no other choice.
 	case single && (operator == "$eq" || of.kind == "enum"):
 		values = []string{strings.TrimSpace(one)}
 	case operator == "$eq":

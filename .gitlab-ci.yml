@@ -59,6 +59,8 @@ appliance-shell:
     - bash scripts/aura_image_reclaim_test.sh
     - bash scripts/aura_health_test.sh
     - bash scripts/aura_update_consent_test.sh
+    - bash scripts/aura_update_crm_cutover_test.sh
+    - bash scripts/aura_update_crm_restart_test.sh
     - bash scripts/aura_image_home_test.sh
     - bash scripts/aura_update_mcp_restart_test.sh
     - bash scripts/cloudflare_update_test.sh

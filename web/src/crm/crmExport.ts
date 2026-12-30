@@ -2,7 +2,7 @@ import { fieldText, type CRMEntity, type CRMRecord, type CRMSchema } from './crm
 import { downloadBlob } from '@/lib/download';
 
 /**
- * Atomic CRM's export, over Relaticle's records: one row per record with its name, a person's
+ * Atomic CRM's export, over the CRM's records: one row per record with its name, a person's
  * company, every schema field, and when it was added and last changed. Italian Excel splits a
  * line on `;`, so an Italian export uses it; the BOM makes Excel read the file as UTF-8.
  */

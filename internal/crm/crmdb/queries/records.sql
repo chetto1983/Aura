@@ -1,6 +1,6 @@
 -- name: WorkspaceFields :many
 -- The custom fields in use, one row per option, a field without options once. Options of one rank
--- come the first made first: Relaticle has no order for them.
+-- come the first made first: they have no order of their own.
 SELECT f.id, f.entity_type, f.code, f.name, f.type, f.validation_rules, f.settings AS field_settings,
        o.id AS option_id, o.name AS option_name, o.settings AS option_settings
   FROM custom_fields f

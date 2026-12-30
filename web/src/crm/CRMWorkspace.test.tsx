@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SEARCH_DELAY_MS } from './useSettled';
@@ -62,7 +60,7 @@ describe('CRMWorkspace', () => {
     await screen.findByText('Marco Ferraris');
     fireEvent.click(screen.getByRole('button', { name: 'Trattative' }));
     expect(await screen.findByText('Linea di saldatura robotizzata')).toBeTruthy();
-    // An empty stage still says 0; one deal is loaded where Relaticle counts four.
+    // An empty stage still says 0; one deal is loaded where the CRM counts four.
     const header = { normalizer: (text: string) => text };
     expect(await screen.findByText('Prospezione\n0 trattative · 0', header)).toBeTruthy();
     expect(screen.getByText('Negoziazione/Revisione\n4 trattative · 500.000', header)).toBeTruthy();
@@ -289,21 +287,14 @@ describe('CRMWorkspace', () => {
     expect(await screen.findByRole('complementary', { name: 'Marco Ferraris' })).toBeTruthy();
   });
 
-  // The link names the release the appliance runs: it stayed on 3.14.1 after 9f8d939f7 moved the pin.
-  it("links the CRM's source, as its licence asks, at the release docker/aura-crm pins", async () => {
-    const dockerfile = readFileSync(
-      resolve(process.cwd(), '../docker/aura-crm/Dockerfile'),
-      'utf8',
-    );
-    const pinned = /^FROM ghcr\.io\/relaticle\/relaticle:([\d.]+)@/m.exec(dockerfile)?.[1];
-    expect(pinned).toBeTruthy();
+  // The CRM is Aura's own, so there is no other program's source to offer beside it.
+  it('links no source', async () => {
     stubCRM();
     renderCRM();
-    expect(await screen.findByRole('link', { name: `Relaticle v${pinned ?? ''}` })).toHaveProperty(
-      'href',
-      `https://github.com/relaticle/relaticle/tree/v${pinned ?? ''}`,
-    );
-    expect(screen.getByRole('link', { name: 'modifiche di Aura' })).toBeTruthy();
+    await screen.findByText('Marco Ferraris');
+    const links = screen.queryAllByRole('link').map((link) => link.getAttribute('href') ?? '');
+    expect(links.filter((href) => href.includes('github.com'))).toEqual([]);
+    expect(screen.queryByRole('link', { name: /modifiche di Aura/i })).toBeNull();
   });
 
   it('creates a deal from the pipeline and stays on the pipeline', async () => {

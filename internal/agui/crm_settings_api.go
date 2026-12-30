@@ -9,7 +9,7 @@ import (
 )
 
 // CRMOptionSettings reads and changes a choice field's options, the pipeline's stages among them,
-// as the identity in ctx (internal/agent/mcptools/crm_options.go). Relaticle lets only its Admin
+// as the identity in ctx (internal/agent/mcptools/crm_options.go). The CRM lets only its Admin
 // change them, and an Aura administrator is seated Admin on each call, so these routes gate
 // nothing themselves.
 type CRMOptionSettings interface {
@@ -160,8 +160,8 @@ func (s *Server) handleCRMDeleteField(w http.ResponseWriter, r *http.Request) {
 	writeCRMSettingsAnswer(w, "fields", answer, err)
 }
 
-// writeCRMSettingsAnswer passes a list or a field through, a delete as 204, and Relaticle's refusals in the
-// cockpit's words: a Member's change is crm_forbidden, a change Relaticle refuses carries its
+// writeCRMSettingsAnswer passes a list or a field through, a delete as 204, and the CRM's refusals in the
+// cockpit's words: a Member's change is crm_forbidden, a change the CRM refuses carries its
 // reason, a field gone since it was read is not_found.
 func writeCRMSettingsAnswer(w http.ResponseWriter, what string, answer mcp.CRMAnswer, err error) {
 	if err != nil {

@@ -13,13 +13,13 @@ import (
 )
 
 const (
-	// crmSearchLimit is the hits per entity the box asks for; Relaticle allows 1 to 20.
+	// crmSearchLimit is the hits per entity the box asks for; the CRM allows 1 to 20.
 	crmSearchLimit = 5
-	// crmSearchMaxRunes is Relaticle's own bound on the text (SearchTool: max:255).
+	// crmSearchMaxRunes is the CRM's own bound on the text.
 	crmSearchMaxRunes = 255
 )
 
-// crmSearchEntity maps the type of a Relaticle hit (CrmEntity::urlType) to the cockpit's entity.
+// crmSearchEntity maps the type of a CRM hit to the cockpit's entity.
 var crmSearchEntity = map[string]string{
 	"company":     "companies",
 	"person":      "people",
@@ -32,15 +32,14 @@ type crmSearchHit struct {
 	Entity string `json:"entity"`
 	ID     string `json:"id"`
 	Title  string `json:"title"`
-	// Subtitle is a person's or a deal's company (aura.patch, SearchTool): two hits of one name
+	// Subtitle is a person's or a deal's company: two hits of one name
 	// told apart.
 	Subtitle string `json:"subtitle,omitempty"`
 }
 
-// handleCRMSearch searches every record through Relaticle's `search`, as the identity, which
-// matches names, emails, phones and text fields, and checks `view` on each hit. Each hit comes back
-// as the cockpit's entity and id, read from the last segment of Relaticle's canonical URL: its
-// panel's address never reaches the browser.
+// handleCRMSearch searches every record through the CRM's `search`, as the identity, which
+// matches names, emails, phones and text fields. Each hit comes back as the cockpit's entity and
+// id, read from the CRM's URL of the record: the CRM's address never reaches the browser.
 func (s *Server) handleCRMSearch(w http.ResponseWriter, r *http.Request) {
 	text := strings.TrimSpace(r.URL.Query().Get("q"))
 	if text == "" || utf8.RuneCountInString(text) > crmSearchMaxRunes {
@@ -81,10 +80,10 @@ func (s *Server) handleCRMSearch(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]any{"results": hits, "truncated": truncated})
 }
 
-// crmSearchID is the record's id, read as Relaticle's own CanonicalRecordUrl::parse reads it: a
-// task or a note has no page of its own, so its URL is the list's deep link carrying the id in the
-// query (`tasks?task=<id>`, `notes?tableAction=edit&tableActionRecord=<id>`); any other record's id
-// is the last segment of its path.
+// crmSearchID is the record's id, read from the CRM's URL of it: a task's and a note's URL is that
+// of their list, with the id in the query (`tasks?task=<id>`,
+// `notes?tableAction=edit&tableActionRecord=<id>`); any other record's id is the last segment of
+// its path.
 func crmSearchID(entity, raw string) string {
 	parsed, err := url.Parse(raw)
 	if err != nil {

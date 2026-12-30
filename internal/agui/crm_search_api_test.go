@@ -8,9 +8,9 @@ import (
 	"github.com/chetto1983/aura/internal/mcp"
 )
 
-// Relaticle's search answer, its URLs as CanonicalRecordUrl::build gave them on 2026-12-06: a
+// The CRM's search answer, its URLs as recorded on 2026-12-06: a
 // record's page for companies, people and deals, the list's deep link for tasks and notes, and a
-// person's or a deal's company as aura.patch adds it (2026-12-08). The
+// person's or a deal's company (2026-12-08). The
 // last three hits are what the cockpit cannot open: an unknown type, no URL, a list without its id.
 const crmSearchAnswer = `{"results":[` +
 	`{"type":"company","url":"http://127.0.0.1:8098/app/aura/companies/01co","title":"Officine Meccaniche Ferraris","snippet":"Officine Meccaniche Ferraris"},` +
@@ -40,7 +40,7 @@ func TestCRMSearchAnswersEachHitAsARecordOfTheCockpit(t *testing.T) {
 		t.Fatalf("answer\n got %s\nwant %s", got, want)
 	}
 	if strings.Contains(rec.Body.String(), "8098") {
-		t.Fatal("Relaticle's own address reached the browser")
+		t.Fatal("the CRM's own address reached the browser")
 	}
 	if len(crm.calls) != 1 || crm.calls[0].entity != "" || crm.calls[0].verb != mcp.CRMSearch || crm.calls[0].identity != "id-1" ||
 		crm.calls[0].args["query"] != "ferraris" || crm.calls[0].args["limit"] != crmSearchLimit {

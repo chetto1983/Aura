@@ -245,7 +245,7 @@ var composeServices = []string{
 	"aura", "aura-migrate", "garage-bootstrap", "docker-socket-proxy", "autoheal", "aura-tunnel-floor", "aura-cloudflared", "caddy",
 	"postgres", "garage", "arcadedb", "arcadedb-mcp", "aura-llama-embed", "aura-llama-decide",
 	"aura-ingest", "whatsapp", "fourget", "aura-stt", "aura-tts", "aura-ocr-vl",
-	"aura-gofer", "aura-crm", "aura-crm-worker", "aura-crm-scheduler", "aura-llm", "prometheus",
+	"aura-gofer", "aura-crm", "aura-llm", "prometheus",
 	"tempo-blocks-repair", "tempo", "grafana",
 }
 

@@ -120,7 +120,7 @@ func TestCatalogIncludesMailStreamableHTTPRecipe(t *testing.T) {
 	}
 }
 
-// The crm recipe is Relaticle in docker/aura-crm: an HTTP sidecar Aura ships, reached at the URL its guard
+// The crm recipe is cmd/aura-crm: an HTTP sidecar Aura ships, reached at the URL its guard
 // lists among its token audiences (AURA_CRM_AUDIENCES in compose.yaml).
 func TestCatalogIncludesCRMStreamableHTTPRecipe(t *testing.T) {
 	for inContainer, url := range map[string]string{"1": "http://aura-crm:8080/mcp", "": "http://127.0.0.1:8098/mcp"} {

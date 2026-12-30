@@ -6,7 +6,7 @@ import { HttpError } from '../api/json';
 import { Spinner } from '../components/Spinner';
 import type { SystemUpdateStatus } from './systemUpdateApi';
 import type { DeferOutcome } from './updateCenterContext';
-import { deadlinePassed, deferredUntil, impactOf, type Impact } from './updateModel';
+import { deadlinePassed, deferredUntil, impactOf, leftNotice, type Impact } from './updateModel';
 import {
   DEFER_CHOICES,
   deferTarget,
@@ -51,6 +51,7 @@ export function UpdateDecisionDialog({
   if (outcome !== undefined) {
     return <DeferredNotice outcome={outcome} now={now} onClose={onOutcomeClosed} />;
   }
+  if (leftNotice(status)) return <LastNotice text={status.error} onClose={onDismiss} />;
   return <DecisionDialog status={status} now={now} onDismiss={onDismiss} onDecided={onDecided} />;
 }
 
@@ -180,11 +181,13 @@ function DecisionDialog({
 
           <ImpactLine impact={impactOf(status, now)} language={language} />
 
-          {failed ? (
+          {failed || status.error !== '' ? (
             <Alert variant="destructive">
               <TriangleAlert aria-hidden="true" />
               <AlertDescription>
-                <p className="font-semibold text-danger">{t('update.dialog.failed')}</p>
+                {failed ? (
+                  <p className="font-semibold text-danger">{t('update.dialog.failed')}</p>
+                ) : null}
                 {status.error === '' ? null : (
                   <p className="break-words font-mono text-[12px]">{status.error}</p>
                 )}
@@ -271,6 +274,32 @@ function ImpactLine({ impact, language }: { readonly impact: Impact; readonly la
         <span className="text-[14px] text-text">{text}</span>
       </p>
     </div>
+  );
+}
+
+function LastNotice({ text, onClose }: { readonly text: string; readonly onClose: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent className="update-dialog w-[calc(100vw-2rem)] max-w-sm gap-4 p-6">
+        <DialogHeader className="gap-2 pr-10">
+          <DialogTitle>{t('update.notice.title')}</DialogTitle>
+          <DialogDescription className="break-words text-[14px] text-text-muted">
+            {text}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button type="button" onClick={onClose}>
+            {t('update.notice.ok')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

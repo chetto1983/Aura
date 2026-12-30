@@ -4,7 +4,6 @@
 export const phoneEn = {
   phone: {
     menu: 'Menu',
-    menuUpdate: 'Menu, an update is waiting',
     more: 'More',
     waiting_one: '{{count}} decision is waiting',
     waiting_other: '{{count}} decisions are waiting',
@@ -21,7 +20,6 @@ export const phoneEn = {
 export const phoneIt = {
   phone: {
     menu: 'Menu',
-    menuUpdate: "Menu, c'è un aggiornamento",
     more: 'Altro',
     waiting_one: '{{count}} decisione ti aspetta',
     waiting_other: '{{count}} decisioni ti aspettano',

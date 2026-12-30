@@ -8,7 +8,7 @@ import (
 	"github.com/chetto1983/aura/internal/mcp"
 )
 
-// who-ami-tool's answer, its shape as WhoAmiTool::handle builds it (Relaticle 3.14.1).
+// who-ami-tool's answer, its shape as recorded.
 const crmWhoAmI = `{"user":{"id":"01ca","name":"carla@aura.test","email":"carla@aura.test","timezone":"Europe/Rome"},` +
 	`"workspace":{"id":"01ws","name":"aura","role":"Member","capabilities":["read"]},` +
 	`"workspace_members":[{"id":"01op","name":"operator@aura.test","email":"operator@aura.test"},` +

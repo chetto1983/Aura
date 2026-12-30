@@ -33,7 +33,7 @@ export function keepsColumn(paging: StagePaging | undefined): boolean {
   return paging !== undefined && (paging.failed || (paging.hasMore && paging.loading));
 }
 
-/** One stage's deals, by the option's id (Relaticle takes it as well as the label, and it does
+/** One stage's deals, by the option's id (the CRM takes it as well as the label, and it does
  * not change with the language), or those without a stage. */
 export function stageFilter(stage: string): CRMFilter {
   return { custom_fields: { stage: stage === NO_STAGE ? { $is_empty: true } : { $eq: stage } } };

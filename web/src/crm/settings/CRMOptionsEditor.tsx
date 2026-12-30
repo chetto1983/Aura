@@ -31,7 +31,7 @@ interface EditorProps {
 
 /** A choice field's options, the pipeline's stages among them: an administrator renames,
  * reorders, adds, recolours where the field shows colours, and removes them, and says where a
- * removed option's records go. Relaticle applies
+ * removed option's records go. The CRM applies
  * the whole list at once, and refuses it if someone changed the options since they were read. */
 export function CRMOptionsEditor({ source, words, onDone }: EditorProps) {
   const { t } = useTranslation();
@@ -52,7 +52,7 @@ function OptionsForm({ read, source, words, onDone }: EditorProps & { readonly r
   const { t } = useTranslation();
   const client = useQueryClient();
   // The list as the dialog opened on it, which the draft edits. A refetch while it is open
-  // (another administrator's change) must not reach the save: Relaticle refuses a change made on
+  // (another administrator's change) must not reach the save: the CRM refuses a change made on
   // a list it no longer has only if the change names the list that was read.
   const [{ colors, encrypted, options: opened }] = useState(read);
   const [draft, setDraft] = useState<DraftOption[]>(() => draftOf(opened));
@@ -167,7 +167,7 @@ function OptionsForm({ read, source, words, onDone }: EditorProps & { readonly r
                 <Trash2 aria-hidden="true" />
               </Button>
             </div>
-            {/* One row that grows with the text (field-sizing-content); Relaticle keeps 500. */}
+            {/* One row that grows with the text (field-sizing-content); the CRM keeps 500. */}
             {!encrypted && (
               <Textarea
                 value={option.description}

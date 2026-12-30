@@ -47,9 +47,9 @@ func relations(t *testing.T, pool *pgxpool.Pool) map[string]string {
 	return found
 }
 
-// An installation switched off since an older Relaticle has its tables and no aura_crm_migrations. It
+// An installation switched off with older tables has its tables and no aura_crm_migrations. It
 // must be refused before the migration makes anything beside its old tables.
-func TestReadyRefusesAnOlderRelaticleUntouched(t *testing.T) {
+func TestReadyRefusesOlderTablesUntouched(t *testing.T) {
 	address := crmtest.RecordedDatabase(t)
 	pool := crmtest.Open(t, address)
 	exec(t, pool, "DROP TABLE aura_crm_migrations")
@@ -92,8 +92,8 @@ func TestReadyRefusesADatabaseWithAWholeTableGone(t *testing.T) {
 	}
 }
 
-// What the cutover finds: every table as Relaticle left it, and no migration of the service's yet.
-func TestReadyTakesARelaticleAsItIs(t *testing.T) {
+// What the cutover finds: every table as the old installation left it, and no migration of the service's yet.
+func TestReadyTakesAnOldInstallationAsItIs(t *testing.T) {
 	address := crmtest.RecordedDatabase(t)
 	pool := crmtest.Open(t, address)
 	exec(t, pool, "DROP TABLE aura_crm_migrations")

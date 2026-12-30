@@ -13,10 +13,9 @@
 # memory  rebuilds cmd/arcadedb-mcp and restarts the memory's sidecar alone. The swap is kept in
 #         /opt/aura/lab/compose.memory.yaml, which every later lab deploy reads.
 # memory-back  removes that file and brings the published sidecar back up.
-# crm     puts the CRM in Go (cmd/aura-crm) in Relaticle's place, on the same database, port and
-#         name, and restarts aura, which reads a server's tools when it mounts it. The swap is kept
-#         in /opt/aura/lab/compose.crm.yaml. Relaticle's worker and scheduler are left as they are.
-# crm-back     removes that file, brings Relaticle back up and restarts aura.
+# crm     rebuilds cmd/aura-crm and restarts the CRM alone, then aura, which reads a server's tools
+#         when it mounts it. The swap is kept in /opt/aura/lab/compose.crm.yaml.
+# crm-back     removes that file, brings the published CRM back up and restarts aura.
 #
 # memory, crm and the two ways back leave the images of aura and aura-ingest and the lab's
 # compose.yaml to the session that put them there; compose.yaml is copied only when the lab has none.
@@ -78,8 +77,9 @@ git -C "$repo" archive "$rev" | tar -x -C "$build/src"
   if [ "$target" = crm ]; then
     go build -trimpath -ldflags "-s -w" -o "$build/out/aura-crm" ./cmd/aura-crm
     # The image's last stage, with the binary taken from beside it instead of from the first one.
-    sed -n '/^FROM alpine/,$p' docker/aura-crm-go/Dockerfile | sed 's|--from=build \(.*\) /out/|\1 |' >"$build/out/Dockerfile.crm"
-    # What Relaticle needed is not merged with this: !override and !reset drop it.
+    sed -n '/^FROM alpine/,$p' docker/aura-crm/Dockerfile | sed 's|--from=build \(.*\) /out/|\1 |' >"$build/out/Dockerfile.crm"
+    # The lab's compose.yaml may be older than the CRM's rewrite in Go, whose settings and
+    # volume !override and !reset drop.
     cat >"$build/out/compose.crm.yaml" <<OVERLAY
 services:
   aura-crm:
@@ -92,6 +92,8 @@ services:
       AURA_CRM_JWKS_URL: http://aura:9080/oauth/jwks
       AURA_CRM_AUDIENCES: http://aura-crm:8080/mcp,http://127.0.0.1:8098/mcp
       AURA_CRM_BASE_URL: http://aura-crm:8080
+      # Whoever deploys here has a dump of the lab's database.
+      AURA_CRM_COPIED: "1"
       AURA_CRM_APP_KEY: \${AURA_CRM_APP_KEY:-}
       AWS_ENDPOINT: http://garage:3900
       AWS_DEFAULT_REGION: \${AURA_OBJECTSTORE_REGION:-garage}

@@ -10,8 +10,8 @@ import (
 	"github.com/chetto1983/aura/internal/redact"
 )
 
-// writeCRMError keeps the failures apart, so the surface never shows a failure as an empty list:
-// Relaticle refused the call (422, with its own message, in Italian), the CRM is not there (503),
+// writeCRMError keeps the failures apart, so the surface never shows a failure as an empty list.
+// The CRM refused the call (422, with its own message, in Italian), the CRM is not there (503),
 // it stayed busy past the transport's wait (429, with Retry-After), the write is over the CRM's limit
 // (413), or the call did not reach it (502).
 func writeCRMError(w http.ResponseWriter, entity, verb string, err error) {

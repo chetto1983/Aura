@@ -136,7 +136,7 @@ var (
 	taskText = richText{policy: withChecklists(keptHTML()), markdown: newMarkdown(boxes{})}
 )
 
-// keptHTML are the elements and the attributes Relaticle keeps, with the names arranged changes.
+// keptHTML are the elements and the attributes that are kept, with the names arranged changes.
 // style is not among them (W10).
 func keptHTML() *bluemonday.Policy {
 	p := bluemonday.NewPolicy()

@@ -111,7 +111,7 @@ assert re.fullmatch(r"[0-9a-f]{40}", report["candidate_commit"])
 PY
 
 args="$(cat "$TMP/go-test-26798.args")"
-for required in '-coverpkg=./internal/...' './internal/...' './cmd/aura/...' '-test.gocoverdir='; do
+for required in '-coverpkg=./internal/...' './internal/...' './cmd/aura/...' './cmd/aura-crm/...' '-test.gocoverdir='; do
   if [[ "$args" != *"$required"* ]]; then
     printf 'FAIL: coverage test invocation is missing %s: %s\n' "$required" "$args" >&2
     exit 1

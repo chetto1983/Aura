@@ -69,7 +69,7 @@ echo "==> coverage gate: internal/* >= ${MIN}% (tags: ${TAGS})"
 # after Phase 4 added identity/askuser/conversations/runner). Fail loud — never
 # discard the test output, or a real failure looks like a coverage miss.
 if ! bash scripts/go_test_ledger.sh coverage-gate -tags "${TAGS}" -p 1 -count=1 -covermode=atomic \
-  -coverpkg=./internal/... ./internal/... ./cmd/aura/... \
+  -coverpkg=./internal/... ./internal/... ./cmd/aura/... ./cmd/aura-crm/... \
   -args -test.gocoverdir="${COVDIR}" > "${PROFILE}.testlog" 2>&1; then
   echo "FAIL: integration coverage test run failed (see output below)" >&2
   cat "${PROFILE}.testlog" >&2

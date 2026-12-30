@@ -1,6 +1,5 @@
 -- name: LockIdentity :exec
--- The lock Relaticle's own sign-in takes (docker/aura-crm, AuraUserResolver), so that the two never
--- race for the same person.
+-- One person's first sign-ins wait for each other, so that they never make two accounts.
 SELECT pg_advisory_xact_lock(hashtextextended('aura-identity ' || sqlc.arg(issuer)::text || ' ' || sqlc.arg(subject)::text, 0));
 
 -- name: FindPerson :one
@@ -13,11 +12,11 @@ SELECT w.id AS workspace_id, u.id AS user_id, u.name, u.email, u.timezone, m.rol
  WHERE w.slug = $3;
 
 -- name: EmailHeldByAnother :one
--- The email asked about is in lower case; an account made in Relaticle itself keeps its own as typed.
+-- The email asked about is in lower case; an account that an installation already had may keep its own as typed.
 SELECT EXISTS (SELECT 1 FROM users WHERE lower(email) = $1 AND id <> sqlc.arg(user_id));
 
 -- name: InsertUser :exec
--- No password: nobody signs in to Relaticle's own screens with this account.
+-- No password: nobody signs in with this account but through Aura's token.
 INSERT INTO users (id, name, email, email_verified_at, current_workspace_id, created_at, updated_at)
 VALUES ($1, $2, $3, sqlc.arg(now), $4, sqlc.arg(now), sqlc.arg(now));
 

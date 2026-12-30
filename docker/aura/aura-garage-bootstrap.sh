@@ -54,7 +54,7 @@ fi
 garage bucket allow --read --write --owner "$bucket" --key "$access_key" >/dev/null
 log "bucket $bucket key is ready"
 
-# The team CRM's files (Relaticle's media library): its own bucket and key, which Aura's nightly
+# The team CRM's files (what is attached to its records): its own bucket and key, which Aura's nightly
 # object backup also reads. Without the key the CRM has no bucket, and nothing is created.
 crm_bucket="${AURA_CRM_OBJECTSTORE_BUCKET:-aura-crm}"
 crm_access_key="${AURA_CRM_OBJECTSTORE_ACCESS_KEY:-}"

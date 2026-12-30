@@ -30,7 +30,7 @@ import { HttpError } from '@/api/json';
 import i18n from '@/i18n/i18n';
 import { localDay } from '@/lib/day';
 
-// Fixtures in the shape Relaticle 3.14.1 answered on 2026-12-05 through /api/crm.
+// Fixtures in the shape recorded on 2026-12-05 through /api/crm.
 const PERSON: CRMRecord = {
   id: '01m939jmk5t7fp7aa8he4zch2q',
   attributes: {
@@ -293,7 +293,7 @@ describe('the CRM values', () => {
     expect(narrow('opportunities')).toEqual(['name', 'amount']);
   });
 
-  it('formats an amount in the currency Relaticle names, grouped at every size, and a day', () => {
+  it('formats an amount in the currency the CRM names, grouped at every size, and a day', () => {
     expect(formatAmount(185000, 'it')).toBe('185.000');
     expect(formatAmount(9400, 'it')).toBe('9.400');
     expect(formatAmount(9400, 'en')).toBe('9,400');
@@ -309,7 +309,7 @@ describe('the CRM values', () => {
     expect(historyValue('2027-01-15', 'date', 'it')).toBe('15 gen 2027');
     expect(historyValue('2027-01-15 00:00:00', 'date', 'it')).toBe('15 gen 2027');
     expect(historyValue('+393397440232', 'phone', 'it')).toBe('+39 339 744 0232');
-    // What does not parse as its type stays as Relaticle wrote it.
+    // What does not parse as its type stays as the CRM wrote it.
     expect(historyValue('n/d', 'currency', 'it', 'EUR')).toBe('n/d');
     expect(historyValue('', 'currency', 'it', 'EUR')).toBe('');
     expect(historyValue('domani', 'date', 'it')).toBe('domani');
@@ -340,7 +340,7 @@ describe('the pipeline', () => {
     const summary = (count: number, amount: number) => `${String(count)}/${String(amount)}`;
     expect(stageColumns(stages, [card], summary, 'none').map((c) => c.id)).toEqual(['pro', 'neg']);
     const columns = stageColumns(stages, [card, stageless], summary, 'none');
-    // Until Relaticle's totals are in, a label counts the loaded cards; an empty stage says 0.
+    // Until the CRM's totals are in, a label counts the loaded cards; an empty stage says 0.
     expect(columns.map((c) => c.label)).toEqual([
       'Prospezione\n0/0',
       'Negoziazione/Revisione\n1/185000',
@@ -348,7 +348,7 @@ describe('the pipeline', () => {
     ]);
   });
 
-  it('counts a stage as Relaticle does over the whole CRM once its totals are in', () => {
+  it('counts a stage as the CRM does over the whole CRM once its totals are in', () => {
     const card = dealCard(DEAL);
     const stageless = dealCard({
       ...DEAL,

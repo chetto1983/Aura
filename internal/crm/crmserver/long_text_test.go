@@ -98,13 +98,13 @@ func TestAPageOfTheLongestNotesArrives(t *testing.T) {
 	t.Logf("%s: %d bytes as text, %d as JSON", line, len(page.Text), len(page.Structured))
 }
 
-// A text longer than ours that Relaticle kept is read whole, and stays when a save or an import's row sends it
+// A text longer than ours that an old installation kept is read whole, and stays when a save or an import's row sends it
 // back as it was read. Changed, it has to become short enough.
-func TestALongerTextOfRelaticleStays(t *testing.T) {
+func TestALongerStoredTextStays(t *testing.T) {
 	t.Parallel()
 	c := newChanging(t)
 	long := strings.Repeat("<p>L&#039;altra riga</p>\n", 15_000)
-	note := c.made("create-note-tool", `{"title":"Di Relaticle","custom_fields":{"body":"corta"}}`)
+	note := c.made("create-note-tool", `{"title":"Di prima","custom_fields":{"body":"corta"}}`)
 	company := c.saved(http.StatusCreated, "companies", "lunga.example", `"name":"Lunga Srl","custom_fields":{"profilo":"corta"}`)
 	for _, id := range []string{note, company} {
 		c.run(`UPDATE custom_field_values SET text_value = $2 WHERE entity_id = $1 AND text_value = '<p>corta</p>'`, id, long)

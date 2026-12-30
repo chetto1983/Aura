@@ -25,13 +25,15 @@ source "$repo_root/deploy/aura-image-update.sh"
 source "$repo_root/deploy/aura-update-consent.sh"
 # shellcheck source=/dev/null
 source "$repo_root/deploy/aura-health.sh"
+# shellcheck source=/dev/null
+source "$repo_root/deploy/aura-crm-cutover.sh"
 eval "$(declare -f stale_boxes | sed '1s/^stale_boxes/updater_stale_boxes/')"
 # shellcheck disable=SC2034 # read by the sourced apply_update
 HEALTH_TIMEOUT_SECONDS=30
 readyz_probe='exec aura curl -fsS --max-time 3 http://127.0.0.1:9080/readyz'
 
 # Out of scope here: aura_image_update_test.sh, aura_update_consent_test.sh and
-# aura_image_home_test.sh drive these.
+# aura_image_home_test.sh drive these, and aura_update_crm_cutover_test.sh the CRM's.
 record_status() { :; }
 on_apply_exit() { :; }
 image_revision() { :; }
@@ -47,6 +49,8 @@ remove_superseded_images() { :; }
 remove_orphan_volumes() { :; }
 retire_pim() { :; }
 retire_searxng() { :; }
+prepare_crm_cutover() { :; }
+finish_crm_cutover() { :; }
 image_id() { echo image-id; }
 # The real one where the sandbox is unpinned: it must not reach docker at all.
 stale_boxes() { if [[ "${PINS}" == 0 ]]; then updater_stale_boxes; else echo "${STALE}"; fi; }
@@ -108,6 +112,7 @@ docker() {
     'compose up -d --pull missing aura') [[ "${AURA_RECREATE}" != 1 ]] || recreate aura ;;
     'compose up -d --pull missing') for svc in ${UP_RECREATES}; do recreate "$svc"; done ;;
     'compose restart aura') tick >started-aura ;;
+    'ps --format {{.Names}}' | 'compose ps -aq aura-crm') ;;
     'compose exec -T aura aura version' | 'rm -f aura-box-'* | 'rm -f aura-egress-'* | "$readyz_probe") ;;
     *) fail "unexpected docker $*" ;;
   esac

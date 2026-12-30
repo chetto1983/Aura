@@ -275,6 +275,18 @@ describe('UpdateDecisionDialog', () => {
     });
   });
 
+  // The next tick calls the failed build pending again, a few minutes later, and keeps the reason.
+  it('still says why the last attempt stopped once the build is pending again', async () => {
+    const said = 'Il CRM non è stato aggiornato: non è riuscita la copia dei suoi dati.';
+    stubDaemon(adminPending({ error: said }));
+    renderCenter();
+
+    const dialog = await openDialog();
+
+    expect(within(dialog).getByRole('alert').textContent).toBe(said);
+    expect(button(dialog, 'Update now')).toBeTruthy();
+  });
+
   it('shows a failure without a reason as the heading alone', async () => {
     stubDaemon(adminPending({ state: 'failed', error: '' }));
     renderCenter();

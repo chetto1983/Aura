@@ -210,11 +210,6 @@ export const crmEn = {
       stopped: 'Export stopped: no file.',
       failedAt: 'Export stopped at {{done}} of {{total}}: {{reason}}',
     },
-    source: {
-      label: 'CRM source (AGPLv3):',
-      upstream: 'Relaticle v{{version}}',
-      overlay: "Aura's changes",
-    },
     pipeline: {
       summary_one: '{{count}} deal · {{amount}}',
       summary_other: '{{count}} deals · {{amount}}',
@@ -259,14 +254,14 @@ export const crmEn = {
     },
     history: {
       title: 'History',
-      none: 'No changes in the last 30 days.',
+      none: 'No changes yet.',
       more: 'Older changes',
       viaAura: 'via Aura',
       viaAuraHint: "Made by Aura's agent for {{name}}",
       events: {
         created: 'created it',
         updated: 'changed it',
-        // Relaticle's event for a save that changed custom fields only (LabelledChangeLog).
+        // The CRM's event for a save that changed custom fields only.
         custom_field_changes: 'changed it',
         deleted: 'deleted it',
         restored: 'restored it',
@@ -489,11 +484,6 @@ export const crmIt = {
       stopped: 'Esportazione fermata: nessun file.',
       failedAt: 'Esportazione interrotta a {{done}} di {{total}}: {{reason}}',
     },
-    source: {
-      label: 'Sorgente del CRM (AGPLv3):',
-      upstream: 'Relaticle v{{version}}',
-      overlay: 'modifiche di Aura',
-    },
     pipeline: {
       summary_one: '{{count}} trattativa · {{amount}}',
       summary_other: '{{count}} trattative · {{amount}}',
@@ -538,7 +528,7 @@ export const crmIt = {
     },
     history: {
       title: 'Cronologia',
-      none: 'Nessuna modifica negli ultimi 30 giorni.',
+      none: 'Nessuna modifica finora.',
       more: 'Modifiche precedenti',
       viaAura: 'via Aura',
       viaAuraHint: "Fatta dall'agente di Aura per conto di {{name}}",

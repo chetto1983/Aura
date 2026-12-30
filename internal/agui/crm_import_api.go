@@ -8,7 +8,7 @@ import (
 	"github.com/chetto1983/aura/internal/mcp"
 )
 
-// CRMUpserts creates or updates a record through Relaticle's REST upsert, matched on the entity's
+// CRMUpserts creates or updates a record through the CRM's REST upsert, matched on the entity's
 // unique field (internal/agent/mcptools/crm_upsert.go), as the identity in ctx.
 type CRMUpserts interface {
 	Upsert(ctx context.Context, entity, value string, args map[string]any) (mcp.CRMAnswer, error)
@@ -47,8 +47,8 @@ func (s *Server) handleCRMUpsert(w http.ResponseWriter, r *http.Request) {
 	writeCRMAnswer(w, answer)
 }
 
-// writeCRMAnswer keeps each of Relaticle's answers apart, so the import counts a row as
-// created, updated, a duplicate to merge, refused with Relaticle's reason, or to retry.
+// writeCRMAnswer keeps each of the CRM's answers apart, so the import counts a row as
+// created, updated, a duplicate to merge, refused with the CRM's reason, or to retry.
 func writeCRMAnswer(w http.ResponseWriter, answer mcp.CRMAnswer) {
 	var said struct {
 		Message string   `json:"message"`
@@ -68,7 +68,7 @@ func writeCRMAnswer(w http.ResponseWriter, answer mcp.CRMAnswer) {
 	}
 }
 
-// writeCRMBody passes Relaticle's JSON answer through with its status.
+// writeCRMBody passes the CRM's JSON answer through with its status.
 func writeCRMBody(w http.ResponseWriter, answer mcp.CRMAnswer) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -76,7 +76,7 @@ func writeCRMBody(w http.ResponseWriter, answer mcp.CRMAnswer) {
 	_, _ = w.Write(answer.Body)
 }
 
-// writeCRMBusy is a busy CRM, with the wait Relaticle named, one second if none.
+// writeCRMBusy is a busy CRM, with the wait the CRM named, one second if none.
 func writeCRMBusy(w http.ResponseWriter, answer mcp.CRMAnswer) {
 	retry := answer.RetryAfter
 	if retry == "" {

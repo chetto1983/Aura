@@ -25,8 +25,8 @@ cat >"$fixture_root/good/internal/fixture/measure_test.go" <<'GO'
 
 package fixture
 GO
-cat >"$fixture_root/good/internal/fixture/oracle_test.go" <<'GO'
-//go:build crm_oracle
+cat >"$fixture_root/good/internal/fixture/large_test.go" <<'GO'
+//go:build crm_measure
 
 package fixture
 GO
@@ -47,7 +47,7 @@ package main
 GO
 
 actual="$(AURA_TAGGED_SOURCE_ROOT="$fixture_root/good" bash "$gate" --list)"
-expected=$'crm_oracle\ndb_integration\nmeasure\npaid_live'
+expected=$'crm_measure\ndb_integration\nmeasure\npaid_live'
 if [[ "$actual" != "$expected" ]]; then
   printf 'tagged-tier-compile-test: unexpected tags\nexpected:\n%s\nactual:\n%s\n' \
     "$expected" "$actual" >&2
@@ -55,7 +55,7 @@ if [[ "$actual" != "$expected" ]]; then
 fi
 
 plan="$(AURA_TAGGED_SOURCE_ROOT="$fixture_root/good" bash "$gate" --plan)"
-if [[ "$plan" != $'internal/fixture\tcrm_oracle,db_integration,measure,paid_live' ]]; then
+if [[ "$plan" != $'internal/fixture\tcrm_measure,db_integration,measure,paid_live' ]]; then
   printf 'tagged-tier-compile-test: unexpected package plan: %q\n' "$plan" >&2
   exit 1
 fi

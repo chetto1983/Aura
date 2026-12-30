@@ -51,7 +51,7 @@ func TestEveryRecordedFolderIsAccountedFor(t *testing.T) {
 	}
 }
 
-// question is one recorded call, with what Relaticle answered.
+// question is one recorded call, with its recorded answer.
 type question struct {
 	Person    string          `json:"person"`
 	Role      string          `json:"role"`
@@ -76,7 +76,7 @@ type answer struct {
 	Bucket  []any
 }
 
-// replay asks the service what Relaticle was asked in one folder of the recording, over HTTP, on the
+// replay asks the service what was asked in one folder of the recording, over HTTP, on the
 // recorded rows and at the recorded moment, and compares every answer.
 func replay(t *testing.T, folder string) {
 	t.Helper()

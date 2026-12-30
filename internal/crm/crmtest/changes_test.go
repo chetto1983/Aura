@@ -1,4 +1,4 @@
-//go:build db_integration || crm_oracle
+//go:build db_integration
 
 package crmtest
 

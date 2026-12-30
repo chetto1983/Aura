@@ -19,7 +19,7 @@ import (
 	"github.com/chetto1983/aura/internal/crm/crmdb"
 )
 
-// The collections of media, as Relaticle names them.
+// The collections of media, by the names their rows have.
 const (
 	pending  = "pending-uploads"
 	attached = "attachments"
@@ -269,7 +269,7 @@ func newObjectName(kind fileType) string {
 	return strings.ToUpper(crmdb.NewID()) + "." + kind.extension
 }
 
-// objectKey is where Relaticle keeps a file.
+// objectKey is where a file is kept in the bucket.
 func objectKey(id, object string) string { return "uploads/" + id + "/" + object }
 
 // OpenedFile is a file being read. Its Body is to be closed.

@@ -159,7 +159,7 @@ func (s *Store) deals(ctx context.Context, c Caller, fields customFields, by str
 	return rows, total, nil
 }
 
-// doneNames are the names of the status that marks a task done, in the languages Relaticle ships;
+// doneNames are the names of the status that marks a task done, in the languages an installation may have been made in;
 // the cockpit reads the same (web/src/crm/myTasks.ts).
 var doneNames = []string{"Done", "Erledigt", "Hecha", "Terminé", "Completata"}
 

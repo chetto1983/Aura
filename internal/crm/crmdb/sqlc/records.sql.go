@@ -177,7 +177,7 @@ type WorkspaceFieldsRow struct {
 }
 
 // The custom fields in use, one row per option, a field without options once. Options of one rank
-// come the first made first: Relaticle has no order for them.
+// come the first made first: they have no order of their own.
 func (q *Queries) WorkspaceFields(ctx context.Context, workspaceID pgtype.Text) ([]WorkspaceFieldsRow, error) {
 	rows, err := q.db.Query(ctx, workspaceFields, workspaceID)
 	if err != nil {

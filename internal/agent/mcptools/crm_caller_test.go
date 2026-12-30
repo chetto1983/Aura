@@ -25,31 +25,31 @@ func recipePolicy(t *testing.T, name string) bridgePolicy {
 	return managedBridgePolicy(entry.Server)
 }
 
-// crmMount serves the pinned Relaticle tool list from an echoing fixture, bridged with policy.
+// crmMount serves the CRM's tool list from an echoing fixture, bridged with policy.
 func crmMount(t *testing.T, policy bridgePolicy) *MountedServer {
 	t.Helper()
-	pinned := pinnedCRMTools(t)
-	srv, _ := newInMemoryMounted(t, pinned...)
-	srv.trackBridgedTools(bridgeToolsWithPolicy("crm", srv, pinned, time.Second, policy))
+	served := servedCRMTools(t)
+	srv, _ := newInMemoryMounted(t, served...)
+	srv.trackBridgedTools(bridgeToolsWithPolicy("crm", srv, served, time.Second, policy))
 	return srv
 }
 
-// Every tool the table routes to is one the pinned image serves.
+// Every tool the table routes to is one the CRM serves.
 func TestCRMTableNamesOnlyServedTools(t *testing.T) {
 	served := map[string]bool{}
-	for _, name := range toolNames(pinnedCRMTools(t)) {
+	for _, name := range toolNames(servedCRMTools(t)) {
 		served[name] = true
 	}
 	for entityName, e := range crmEntities {
 		for _, name := range []string{e.List, e.Show, e.Create, e.Update, e.Delete} {
 			if !served[name] {
-				t.Errorf("%s: %s is not in the pinned tool list", entityName, name)
+				t.Errorf("%s: %s is not in the CRM's tool list", entityName, name)
 			}
 		}
 	}
 	for _, name := range append([]string{crmSchemaTool, crmAggregateTool, crmActivityTool}, slices.Collect(maps.Values(crmWorkspaceTools))...) {
 		if !served[name] {
-			t.Errorf("%s is not in the pinned tool list", name)
+			t.Errorf("%s is not in the CRM's tool list", name)
 		}
 	}
 }
@@ -81,9 +81,9 @@ func TestCRMRoutesReachOnlyTheirTool(t *testing.T) {
 		{"people", mcp.CRMSchema, map[string]any{"entity_type": "company"}, crmSchemaTool, map[string]any{"entity_type": "people"}},
 		{"opportunities", mcp.CRMPipeline, map[string]any{"group_by": "company"}, crmAggregateTool, map[string]any{"group_by": "stage"}},
 		{"companies", mcp.CRMHistory, map[string]any{"record_id": "01co", "page": 2, "record_type": "people", "days": 1},
-			crmActivityTool, map[string]any{"record_id": "01co", "page": float64(2), "record_type": "company", "days": float64(30)}},
+			crmActivityTool, map[string]any{"record_id": "01co", "page": float64(2), "record_type": "company", "days": float64(1)}},
 		{"notes", mcp.CRMHistory, map[string]any{"record_id": "01no"},
-			crmActivityTool, map[string]any{"record_id": "01no", "record_type": "note", "days": float64(30)}},
+			crmActivityTool, map[string]any{"record_id": "01no", "record_type": "note"}},
 		{"people", mcp.CRMCreate, map[string]any{"name": json.RawMessage(`"Laura"`), "company_id": "01co"},
 			"create-people-tool", map[string]any{"company_id": "01co", "name": "Laura"}},
 		{"companies", mcp.CRMUpdate, map[string]any{"id": "01co", "account_owner_id": nil,

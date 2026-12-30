@@ -96,7 +96,7 @@ export function CRMMyTasks({
   );
 }
 
-/** A task, the record it belongs to under its title (UI audit 2026-12-08, M7): Relaticle's list
+/** A task, the record it belongs to under its title (UI audit 2026-12-08, M7): the CRM's list
  * does not expand a task's to-many links, so each row reads its own, as a click would. */
 function MyTask({
   task,

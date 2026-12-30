@@ -9,7 +9,7 @@ import (
 	"golang.org/x/net/html"
 )
 
-// onItsLine are the elements a browser puts on a line of their own and Relaticle does not keep, with
+// onItsLine are the elements a browser puts on a line of their own and are not kept, with
 // what is read in their place (W38). A caption is one too: loose in a table, it goes before it.
 var onItsLine = map[string]string{
 	"address": "div", "article": "div", "aside": "div", "caption": "div", "center": "div", "dialog": "div", "dl": "div",

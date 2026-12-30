@@ -8,6 +8,11 @@ export function awaitsDecision(
   return status?.can_decide === true && (status.state === 'pending' || status.state === 'failed');
 }
 
+/** No build waits, but the last update left an admin something to read. */
+export function leftNotice(status: SystemUpdateStatus | undefined): boolean {
+  return status?.can_decide === true && status.state === 'current' && status.error !== '';
+}
+
 /** The instant a deferral still holds the build back, or undefined when none does. */
 export function deferredUntil(status: SystemUpdateStatus, now: number): number | undefined {
   const until = parseTime(status.deferred_until);

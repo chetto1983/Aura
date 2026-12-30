@@ -68,7 +68,7 @@ func born(t *testing.T, pool *pgxpool.Pool) []string {
 				if known, isID := names[text]; isID {
 					text = known
 				}
-				// Nobody signs in as the owner: the recorder emptied Relaticle's random password.
+				// Nobody signs in as the owner: the recording has the owner's random password emptied.
 				if there && (columns[i].Name != "password" || text != "") {
 					said += " " + columns[i].Name + "=" + text
 				}
@@ -92,10 +92,10 @@ func migrated(t *testing.T) (*pgxpool.Pool, string) {
 
 var bornAt = time.Date(2026, 12, 27, 10, 30, 0, 700e6, time.UTC)
 
-func TestSeedWritesTheRowsRelaticleDoes(t *testing.T) {
+func TestSeedWritesTheRecordedRows(t *testing.T) {
 	// A test has one throwaway database, so each side is a test of its own.
 	var want, got []string
-	t.Run("relaticle", func(t *testing.T) {
+	t.Run("recorded", func(t *testing.T) {
 		pool, _ := migrated(t)
 		exec(t, pool, string(crmtest.File(t, "new.sql")))
 		want = born(t, pool)
@@ -112,7 +112,7 @@ func TestSeedWritesTheRowsRelaticleDoes(t *testing.T) {
 		}
 	})
 	if len(want) != bornRows {
-		t.Fatalf("Relaticle's installation just born has %d rows, not the %d this test was written on", len(want), bornRows)
+		t.Fatalf("the recorded installation just born has %d rows, not the %d this test was written on", len(want), bornRows)
 	}
 	for _, row := range want {
 		if !slices.Contains(got, row) {
@@ -121,7 +121,7 @@ func TestSeedWritesTheRowsRelaticleDoes(t *testing.T) {
 	}
 	for _, row := range got {
 		if !slices.Contains(want, row) {
-			t.Errorf("not Relaticle's: %s", row)
+			t.Errorf("not in the recording: %s", row)
 		}
 	}
 }

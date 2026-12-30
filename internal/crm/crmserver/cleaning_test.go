@@ -77,8 +77,8 @@ func (f filing) attach(file crm.StoredFile) string {
 	return f.made("create-note-tool", noteWith(f.t, file.Markdown))
 }
 
-// relaticleRow is a pending file as Relaticle left it before the change, with its object in the bucket.
-func (f filing) relaticleRow(properties string) (id, key string) {
+// oldPendingRow is a pending file as an old installation left it, with its object in the bucket.
+func (f filing) oldPendingRow(properties string) (id, key string) {
 	f.t.Helper()
 	id = uuid.NewString()
 	key = "uploads/" + id + "/01MAWK000000000000000000AC.pdf"
@@ -117,7 +117,7 @@ func TestCleaning(t *testing.T) {
 	f.aged(never, day+time.Hour)
 	theirs := map[string]string{}
 	for _, properties := range []string{"[]", "{}", "null", `{"released_by":"note 01"}`} {
-		id, key := f.relaticleRow(properties)
+		id, key := f.oldPendingRow(properties)
 		theirs[id] = key
 	}
 	oldKey := f.object(old.ID)
@@ -136,7 +136,7 @@ func TestCleaning(t *testing.T) {
 	}
 	for id, key := range theirs {
 		if f.has(id) || f.isKept(key) {
-			t.Errorf("a file Relaticle left pending stays: row %t, object %t", f.has(id), f.isKept(key))
+			t.Errorf("a file an old installation left pending stays: row %t, object %t", f.has(id), f.isKept(key))
 		}
 	}
 	for what, id := range map[string]string{"pending for 23 hours": recent.ID, "linked": linked.ID, "of a deleted note": ofDeleted.ID, "released 23 hours ago": released.ID} {

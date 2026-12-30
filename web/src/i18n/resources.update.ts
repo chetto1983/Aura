@@ -45,6 +45,10 @@ export const updateEn = {
       clamped: 'That is as far as it can go: the update has to be installed by then.',
       ok: 'OK',
     },
+    notice: {
+      title: 'Notice from the last update',
+      ok: 'OK',
+    },
     banner: 'Aura is updating in a few seconds: save what you are writing',
     overlay: {
       title: 'Aura is updating…',
@@ -98,6 +102,10 @@ export const updateIt = {
       title: 'Aggiornamento rimandato',
       body: 'Nessun riavvio prima di {{day}} alle {{time}}.',
       clamped: "Più in là non si può: entro quell'ora l'aggiornamento va installato.",
+      ok: 'Va bene',
+    },
+    notice: {
+      title: "Un avviso dall'ultimo aggiornamento",
       ok: 'Va bene',
     },
     banner: 'Aura si aggiorna tra pochi secondi: salva quello che stai scrivendo',

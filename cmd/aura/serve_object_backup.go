@@ -74,7 +74,7 @@ func newObjectBucketWalk(ctx context.Context, cfg *config.Config, pool *pgxpool.
 }
 
 // crmBuckets is the team CRM's bucket when the deployment gave it a key (plan 3 of the CRM,
-// Task 1): Relaticle writes its files there, and Aura holds the same key to back them up.
+// Task 1): the CRM writes its files there, and Aura holds the same key to back them up.
 func crmBuckets(ctx context.Context, cfg *config.Config) ([]objectbackup.Bucket, error) {
 	access, secret := cfg.CRMObjectStoreAccessKey, cfg.CRMObjectStoreSecretKey
 	if access == "" && secret == "" {

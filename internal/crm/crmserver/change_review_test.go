@@ -33,8 +33,8 @@ func shownFields(t *testing.T, said string) (attributes map[string]any, labels f
 	}
 }
 
-// A list Relaticle wrote with a number or a null among its texts loses nothing: the number is its text.
-func TestAListRelaticleWroteLosesNothing(t *testing.T) {
+// A stored list with a number or a null among its texts loses nothing: the number is its text.
+func TestAnOlderListLosesNothing(t *testing.T) {
 	t.Parallel()
 	c := newChanging(t)
 	id := c.made("create-company-tool", `{"name":"Elenco strano","custom_fields":{"etichette":["Cliente"]}}`)
@@ -96,7 +96,7 @@ func TestAnotherWorkspacesRecordsAreNotThere(t *testing.T) {
 	}
 }
 
-// Clearing the company's owner with an empty text, which Relaticle failed on, says who it was.
+// Clearing the company's owner with an empty text says who it was.
 func TestAnOwnerClearedByAnEmptyText(t *testing.T) {
 	t.Parallel()
 	c := newChanging(t)

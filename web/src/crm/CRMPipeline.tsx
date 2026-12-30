@@ -54,7 +54,7 @@ interface DealContextValue {
 const DealContext = createContext<DealContextValue>({ today: '', open: () => undefined });
 
 /** A deal on the pipeline: what it is worth, whose it is, and when it should close. A close date
- * already past is in red, on a closed deal too: Relaticle's stage options carry no won or lost
+ * already past is in red, on a closed deal too: the CRM's stage options carry no won or lost
  * meaning the schema exposes (only a colour, in its own database). */
 function DealCardContent(props: { readonly card: KanbanCard }) {
   const card = props.card as DealCard;
@@ -108,7 +108,7 @@ interface Props {
 }
 
 /** The deals by stage: SVAR Kanban, each stage read by pages as its column scrolls, with its
- * count and total from Relaticle in its header. A deal dropped on another stage moves there, and
+ * count and total from the CRM in its header. A deal dropped on another stage moves there, and
  * only its stage is written. */
 export function CRMPipeline({ stages, onOpen }: Props) {
   const { t, i18n } = useTranslation();

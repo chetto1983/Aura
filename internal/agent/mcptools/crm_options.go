@@ -14,12 +14,12 @@ import (
 const (
 	crmStagesRoute = "aura/stages"
 	// crmOptionsMax bounds the list well above any field, so a body cannot grow without end;
-	// Relaticle applies its own, lower bound (CustomFieldDefinitionValidator::maxOptions).
+	// the CRM applies its own, lower bound.
 	crmOptionsMax = 100
 )
 
-// CRMOptions reads and changes a choice field's options through the overlay's routes, which run
-// Relaticle's own SetCustomFieldOptions as the identity in ctx: only an Admin may change them. The
+// CRMOptions reads and changes a choice field's options over REST, as the identity in ctx:
+// only an Admin may change them. The
 // pipeline's stages are the deals' `stage` field, with a route of their own.
 type CRMOptions struct {
 	rest crmREST
@@ -62,7 +62,7 @@ func (o CRMOptions) read(ctx context.Context, route string, expected ...int) (mc
 	return o.rest.call(ctx, http.MethodGet, route, nil, append(expected, http.StatusOK, http.StatusTooManyRequests)...)
 }
 
-// set sends the whole new list. Relaticle answers 200 with the list as it now is, 403 for a
+// set sends the whole new list. The CRM answers 200 with the list as it now is, 403 for a
 // Member, 422 with its reason for a change it refuses (a stale list, a field with no options).
 func (o CRMOptions) set(ctx context.Context, route string, change mcp.CRMOptionChange, expected ...int) (mcp.CRMAnswer, error) {
 	if err := checkOptionChange(&change); err != nil {
@@ -77,7 +77,7 @@ func (o CRMOptions) set(ctx context.Context, route string, change mcp.CRMOptionC
 }
 
 // checkOptionChange bounds the change and trims its names; what a valid list is stays
-// Relaticle's to say. Removed is sent as a list even when empty: Relaticle requires it.
+// the CRM's to say. Removed is sent as a list even when empty: the CRM requires it.
 func checkOptionChange(change *mcp.CRMOptionChange) error {
 	if len(change.Options) == 0 || len(change.Options) > crmOptionsMax || len(change.Removed) > crmOptionsMax {
 		return fmt.Errorf("%w: options", mcp.ErrCRMBadArgument)

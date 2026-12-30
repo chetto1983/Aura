@@ -37,7 +37,7 @@ func addUpsertRoutes(mux *http.ServeMux, store *crm.Store) {
 	}
 }
 
-// writeRow answers a record as the route did in Relaticle, without the link that the tools give.
+// writeRow answers a record without the link that the tools give.
 func writeRow(w http.ResponseWriter, status int, saved crm.Record) {
 	writeJSON(w, status, map[string]any{"data": map[string]any{"id": saved.ID, "type": saved.Type, "attributes": saved.Attributes}})
 }
@@ -52,7 +52,7 @@ func upsert(r *http.Request, store *crm.Store, caller crm.Caller, entity crm.Ent
 	if err != nil {
 		return none, err
 	}
-	// No import names the colleague responsible, and Relaticle did not read it here.
+	// No import names the colleague responsible, so it is not read here.
 	accepted := slices.DeleteFunc(append(entity.Accepted(), "match", "merge"), func(name string) bool { return name == "account_owner_id" })
 	slices.Sort(accepted)
 	if err := args.declaredOnly(accepted); err != nil {
@@ -98,7 +98,7 @@ func (a arguments) match(field string) (string, error) {
 }
 
 // withoutBlanks is a value of a file: a text without the blanks at its edges, and none when nothing is left,
-// as Relaticle's route reads it. The tools take a text as it is written.
+// as a file's values are read. The tools take a text as it is written.
 func withoutBlanks(sent any) any {
 	switch sent := sent.(type) {
 	case string:
@@ -122,7 +122,7 @@ func withoutBlanks(sent any) any {
 }
 
 // deadlockDetected is Postgres' code for a circle of waits. None is made here: a writer that is not this
-// service, as Relaticle until the cutover, could.
+// service could.
 const deadlockDetected = "40P01"
 
 func refuseRow(w http.ResponseWriter, r *http.Request, entity crm.Entity, err error) {

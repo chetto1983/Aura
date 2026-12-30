@@ -12,9 +12,9 @@ import (
 	"github.com/chetto1983/aura/internal/crm/crmtest"
 )
 
-// TestSeedIsWhatRelaticleMakes asks a database seeded by Go what an installation of Relaticle just
+// TestSeedIsWhatWasRecorded asks a database seeded by Go what the recorded installation just
 // born was asked: the schema of the five kinds, the stages and the fields.
-func TestSeedIsWhatRelaticleMakes(t *testing.T) {
+func TestSeedIsWhatWasRecorded(t *testing.T) {
 	t.Parallel()
 	recording := crmtest.ReadRecording(t)
 	pool, err := crmdb.Ready(t.Context(), crmtest.EmptyDatabase(t))

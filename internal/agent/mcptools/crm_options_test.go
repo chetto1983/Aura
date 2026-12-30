@@ -16,8 +16,8 @@ type restCall struct {
 	method, path, auth, role, body string
 }
 
-// relaticleREST answers an overlay route with status and body, recording each call.
-func relaticleREST(t *testing.T, status int, answer string, calls *[]restCall) *httptest.Server {
+// crmRESTServer answers a REST route with status and body, recording each call.
+func crmRESTServer(t *testing.T, status int, answer string, calls *[]restCall) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)
@@ -29,9 +29,9 @@ func relaticleREST(t *testing.T, status int, answer string, calls *[]restCall) *
 	return srv
 }
 
-func TestCRMStagesReadAndChangeOnTheOverlayRoute(t *testing.T) {
+func TestCRMStagesReadAndChangeOnTheirRoute(t *testing.T) {
 	var calls []restCall
-	srv := relaticleREST(t, http.StatusOK, `{"data":{"stages":[]}}`, &calls)
+	srv := crmRESTServer(t, http.StatusOK, `{"data":{"stages":[]}}`, &calls)
 	stages := NewCRMOptions(srv.URL, "crm", &fakeCRMTokens{token: "tok"}, &fakeAdmins{admin: map[string]bool{"operator": true}})
 
 	if answer, err := stages.Stages(asIdentity("operator")); err != nil || answer.Status != http.StatusOK {
@@ -49,7 +49,7 @@ func TestCRMStagesReadAndChangeOnTheOverlayRoute(t *testing.T) {
 			t.Fatalf("call = %+v", call)
 		}
 	}
-	// Relaticle requires `removed` even when nothing is removed, and the names arrive trimmed.
+	// The CRM requires `removed` even when nothing is removed, and the names arrive trimmed.
 	const want = `{"options":[{"id":"01a","name":"Contatto","was":"Prospezione"},{"name":"Nuova"}],"removed":[]}`
 	if calls[1].body != want {
 		t.Fatalf("body %s\nwant %s", calls[1].body, want)
@@ -59,7 +59,7 @@ func TestCRMStagesReadAndChangeOnTheOverlayRoute(t *testing.T) {
 // An absent description keeps the stored one, an empty one clears it: the two must not merge on the wire.
 func TestCRMOptionChangeOmitsAnAbsentDescription(t *testing.T) {
 	var calls []restCall
-	srv := relaticleREST(t, http.StatusOK, `{"data":{"options":[]}}`, &calls)
+	srv := crmRESTServer(t, http.StatusOK, `{"data":{"options":[]}}`, &calls)
 	stages := NewCRMOptions(srv.URL, "crm", &fakeCRMTokens{token: "tok"}, &fakeAdmins{admin: map[string]bool{"operator": true}})
 	cleared, text := "", "Ricerca di un nuovo cliente."
 	change := mcp.CRMOptionChange{Options: []mcp.CRMOption{
@@ -81,7 +81,7 @@ func TestCRMOptionChangeOmitsAnAbsentDescription(t *testing.T) {
 // A choice field's options take the field's own route; its id and entity are checked first.
 func TestCRMFieldOptionsReadAndChangeOnTheFieldsRoute(t *testing.T) {
 	var calls []restCall
-	srv := relaticleREST(t, http.StatusOK, `{"data":{"options":[]}}`, &calls)
+	srv := crmRESTServer(t, http.StatusOK, `{"data":{"options":[]}}`, &calls)
 	options := NewCRMOptions(srv.URL, "crm", &fakeCRMTokens{token: "tok"}, &fakeAdmins{admin: map[string]bool{"operator": true}})
 	ctx := asIdentity("operator")
 	if _, err := options.FieldOptions(ctx, "companies", "01fld"); err != nil {
@@ -99,7 +99,7 @@ func TestCRMFieldOptionsReadAndChangeOnTheFieldsRoute(t *testing.T) {
 	if len(calls) != len(want) || calls[0] != want[0] || calls[1] != want[1] {
 		t.Fatalf("calls = %+v, want %+v", calls, want)
 	}
-	gone := relaticleREST(t, http.StatusNotFound, `{"message":"gone"}`, &calls)
+	gone := crmRESTServer(t, http.StatusNotFound, `{"message":"gone"}`, &calls)
 	if answer, err := NewCRMOptions(gone.URL, "crm", &fakeCRMTokens{token: "tok"}, nil).FieldOptions(ctx, "people", "01fld"); err != nil || answer.Status != http.StatusNotFound {
 		t.Fatalf("a field gone: %+v %v", answer, err)
 	}
@@ -111,11 +111,11 @@ func TestCRMFieldOptionsReadAndChangeOnTheFieldsRoute(t *testing.T) {
 	}
 }
 
-func TestCRMStagesKeepRelaticlesRefusals(t *testing.T) {
+func TestCRMStagesKeepTheCRMsRefusals(t *testing.T) {
 	change := mcp.CRMOptionChange{Options: []mcp.CRMOption{{Name: "Nuova"}}}
 	for _, status := range []int{http.StatusForbidden, http.StatusUnprocessableEntity, http.StatusTooManyRequests} {
 		var calls []restCall
-		srv := relaticleREST(t, status, `{"message":"no"}`, &calls)
+		srv := crmRESTServer(t, status, `{"message":"no"}`, &calls)
 		answer, err := NewCRMOptions(srv.URL, "crm", &fakeCRMTokens{token: "t"}, nil).SetStages(context.Background(), change)
 		if err != nil || answer.Status != status || string(answer.Body) != `{"message":"no"}` {
 			t.Errorf("%d: %+v %v", status, answer, err)
@@ -123,7 +123,7 @@ func TestCRMStagesKeepRelaticlesRefusals(t *testing.T) {
 	}
 	for _, status := range []int{http.StatusInternalServerError, http.StatusNotFound} {
 		var calls []restCall
-		srv := relaticleREST(t, status, `{}`, &calls)
+		srv := crmRESTServer(t, status, `{}`, &calls)
 		if _, err := NewCRMOptions(srv.URL, "crm", &fakeCRMTokens{token: "t"}, nil).SetStages(context.Background(), change); err == nil {
 			t.Errorf("%d passed as an answer", status)
 		}
@@ -132,7 +132,7 @@ func TestCRMStagesKeepRelaticlesRefusals(t *testing.T) {
 
 func TestCRMStagesRefuseABadListBeforeTheCall(t *testing.T) {
 	var calls []restCall
-	srv := relaticleREST(t, http.StatusOK, `{}`, &calls)
+	srv := crmRESTServer(t, http.StatusOK, `{}`, &calls)
 	stages := NewCRMOptions(srv.URL, "crm", &fakeCRMTokens{token: "t"}, nil)
 	many := make([]mcp.CRMOption, crmOptionsMax+1)
 	for i := range many {

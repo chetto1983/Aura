@@ -13,10 +13,10 @@ import (
 	"github.com/chetto1983/aura/internal/mcp"
 )
 
-// crmMatchMaxRunes is Relaticle's bound on match.value (ResolvesUpsertMatch::MAX_MATCH_VALUE_LENGTH).
+// crmMatchMaxRunes bounds match.value.
 const crmMatchMaxRunes = 255
 
-// CRMUpserter creates or updates a record through Relaticle's REST upsert, matched on the
+// CRMUpserter creates or updates a record through the CRM's REST upsert, matched on the
 // entity's unique field. The browser sends the value; the route and the field come from the table.
 type CRMUpserter struct {
 	rest crmREST
@@ -28,7 +28,7 @@ func NewCRMUpserter(baseURL, server string, tokens CRMTokens, admins Administrat
 	return CRMUpserter{rest: newCRMREST(baseURL, server, tokens, admins)}
 }
 
-// Upsert sends args, matched on value, to the entity's upsert route. Relaticle's answer comes back
+// Upsert sends args, matched on value, to the entity's upsert route. The CRM's answer comes back
 // as it came for 2xx, 409, 422, 429 and 503; anything else is an error.
 func (u CRMUpserter) Upsert(ctx context.Context, entity, value string, args map[string]any) (mcp.CRMAnswer, error) {
 	e, ok := crmEntities[entity]
@@ -45,8 +45,8 @@ func (u CRMUpserter) Upsert(ctx context.Context, entity, value string, args map[
 	body := make(map[string]any, len(args)+2)
 	maps.Copy(body, args)
 	body["match"] = map[string]string{"field": e.MatchField, "value": value}
-	// A matched record keeps the emails and phones the file lacks, as in Relaticle's own import:
-	// merge is aura.patch's, upstream's upsert replaces the list.
+	// A matched record keeps the emails and phones the file lacks: without
+	// merge the upsert replaces the list.
 	body["merge"] = true
 	payload, err := crmPayload(body)
 	if err != nil {

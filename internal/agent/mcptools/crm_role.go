@@ -9,8 +9,8 @@ import (
 	"github.com/chetto1983/aura/internal/identityctx"
 )
 
-// crmRoleHeader carries the caller's role to the team CRM, whose guard seats it as Relaticle's
-// Admin or Member on that call (docker/aura-crm/overlay/app/Auth/AuraUserResolver.php). It is read
+// crmRoleHeader carries the caller's role to the team CRM, which seats the person as
+// Admin or Member on that call (internal/crm/crmserver). It is read
 // per request, as LibreChat resolves {{LIBRECHAT_USER_ROLE}} per request
 // (packages/api/src/utils/env.ts), and never put in the token, which lives 12 hours: a role
 // withdrawn in Aura holds from the next call (prd.md §13, 2026-12-06).

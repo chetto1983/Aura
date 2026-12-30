@@ -63,10 +63,9 @@ var trustedRecipeActions = map[string]map[string]mcpActionClass{
 
 // authoritativeRecipeActions are the tables that are their source's whole policy: a server's hints neither
 // raise nor lower a tool they name, and a tool they do not name fails closed (tableToolRisk). Craft's,
-// whose servers call even their reads destructive, and the CRM's, whose server calls its updates so.
+// whose servers call even their reads destructive, and the memory's.
 var authoritativeRecipeActions = func() map[string]map[string]mcpActionClass {
 	tables := maps.Clone(craftRecipeActions)
-	tables[mcp.SourceRecipeCRM] = crmRecipeActions
 	tables[mcp.SourceRecipeMemory] = trustedRecipeActions[mcp.SourceRecipeMemory]
 	return tables
 }()

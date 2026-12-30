@@ -31,7 +31,7 @@ interface Props {
   readonly onPage: (page: number) => void;
 }
 
-/** One entity's list: SVAR Grid over a page of Relaticle's records, and the pager under it. */
+/** One entity's list: SVAR Grid over a page of the CRM's records, and the pager under it. */
 export function CRMTable({
   entity,
   page,

@@ -1,7 +1,7 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Ellipsis } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useUpdateCenter } from '../update/updateCenterContext';
+import { useUpdateLabel } from '../update/useUpdateLabel';
 import { DrawerPages } from './DrawerPages';
 import { PHONE_DRAWER_PAGES, type SurfaceIntent } from './modes';
 import { NewChatButton } from './NewChatButton';
@@ -27,7 +27,7 @@ export function PhoneDrawer({
   children,
 }: PhoneDrawerProps) {
   const { t } = useTranslation();
-  const updateWaiting = useUpdateCenter()?.indicatorVisible === true;
+  const updateLabel = useUpdateLabel();
   const [searching, setSearching] = useState(false);
   const escapeRef = useRef<(() => boolean) | null>(null);
 
@@ -47,12 +47,12 @@ export function PhoneDrawer({
     >
       <Ellipsis aria-hidden="true" />
       {t('phone.more')}
-      {updateWaiting ? (
+      {updateLabel === undefined ? null : (
         <>
           <Dot />
-          <span className="sr-only">, {t('update.indicator.pending')}</span>
+          <span className="sr-only">, {updateLabel}</span>
         </>
-      ) : null}
+      )}
     </Button>
   );
   const newChat = (

@@ -14,7 +14,7 @@ type crmMember struct {
 }
 
 // handleCRMAccount is the person's own CRM account and the workspace's members, through
-// Relaticle's who-ami-tool: the cockpit assigns a new task to its writer, offers the colleagues it
+// the CRM's who-ami-tool: the cockpit assigns a new task to its writer, offers the colleagues it
 // may be assigned to, and groups the tasks by due date in the person's time zone. The members'
 // emails and the token's abilities stay in the daemon.
 func (s *Server) handleCRMAccount(w http.ResponseWriter, r *http.Request) {

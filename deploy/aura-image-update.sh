@@ -46,9 +46,8 @@ RETIRED_ENV_KEYS=(POSTGRES_IMAGE AURA_EMBED_IMAGE AURA_EMBED_MODEL_PATH AURA_EMB
   AURA_PIM_EXTERNAL_BASE_URL AURA_PIM_MCP_IMAGE AURA_PIM_MCP_PORT AURA_PIM_MCP_DEV_IMAGE AURA_PIM_MCP_PULL_POLICY
   AURA_PIM_MCP_TRUSTED_ISSUERS AURA_PIM_MCP_OAUTH_RESOURCE AURA_WHATSAPP_MCP_IMAGE ARCADEDB_OPTS_MEMORY)
 # Services refreshed after aura: the repo-built ones on the edge channel's moving tags, and the
-# two forks (whatsapp, aura-gofer) on compose.yaml's release pins. The CRM's worker and
-# scheduler follow aura-crm, which migrates its database when it starts.
-SIDECARS=(arcadedb-mcp whatsapp aura-gofer aura-crm aura-crm-worker aura-crm-scheduler caddy aura-ingest aura-cloudflared)
+# two forks (whatsapp, aura-gofer) on compose.yaml's release pins.
+SIDECARS=(arcadedb-mcp whatsapp aura-gofer aura-crm caddy aura-ingest aura-cloudflared)
 # The ones aura mounts as MCP servers, internal/mcp/manager/catalog.go's HTTP recipes.
 MCP_SIDECARS=(arcadedb-mcp whatsapp aura-gofer aura-crm)
 # The systemd units the payload ships and a host may have installed.
@@ -63,6 +62,7 @@ IMAGE_HOME=ghcr.io/chetto1983
 CONSENT_LIB=deploy/aura-update-consent.sh
 IMAGE_HOME_LIB=deploy/aura-image-home.sh
 HEALTH_LIB=deploy/aura-health.sh
+CRM_CUTOVER_LIB=deploy/aura-crm-cutover.sh
 
 container_image_id() {
   local container_id
@@ -143,7 +143,7 @@ sync_payload() {
     [[ "$(file_sha256 "${INSTALL_DIR}/${rel}")" == "${sum}" ]] || changed+=("${rel}")
   done <"${work}/payload_manifest.txt"
   # This tick already sourced the old libraries; only a fresh process reads the new.
-  for rel in "${CONSENT_LIB}" "${IMAGE_HOME_LIB}" "${HEALTH_LIB}"; do
+  for rel in "${CONSENT_LIB}" "${IMAGE_HOME_LIB}" "${HEALTH_LIB}" "${CRM_CUTOVER_LIB}"; do
     [[ " ${changed[*]} " != *" ${rel} "* ]] || UPDATER_CHANGED=1
   done
 
@@ -367,10 +367,8 @@ pull_sidecar() {
   pull_retrying docker compose pull "$1" >/dev/null 2>&1 || echo "$1: pull failed (local-only pin or registry unreachable); skipped."
 }
 
-# GHCR stalls one request now and then: on the lab VM, 2026-10-10, five pulls ended in
-# "timeout awaiting response headers" while the requests around them took 0.3 s. One more try
-# keeps the image from waiting for the next tick, and keeps a pull main cannot skip from
-# failing the whole tick.
+# GHCR stalls one request now and then (lab VM, 2026-10-10: five pulls ended in "timeout awaiting
+# response headers"). One more try keeps the image from waiting, and the tick from failing.
 pull_retrying() {
   "$@" && return 0
   sleep 10
@@ -490,6 +488,7 @@ apply_update() {
   bash scripts/appliance_posture.sh .env
 
   record_mcp_sidecars
+  prepare_crm_cutover
 
   # The tick already pulled every moving tag. `--pull missing` overrides the services'
   # `pull_policy: always`, so the apply never asks the registry again for an image it holds:
@@ -500,21 +499,19 @@ apply_update() {
   if [[ -n "$(docker compose ps -q arcadedb-mcp)" ]]; then
     docker compose up -d --pull missing aura
   else
-    docker compose up -d --pull missing
+    up_stack
   fi
   wait_aura
 
   after="$(container_image_id aura)"
   echo "aura: ${before} -> ${after}"
-  # Provenance is checkable, not asserted: the edge image stamps VCS_REF, so the
-  # running commit is read from the binary rather than trusted from the tag.
+  # The running commit, which the edge image stamps in the binary, not trusted from the tag.
   docker compose exec -T aura aura version || true
 
   # A changed payload can move any service — a pin, a mount, a flag — so the whole stack is
-  # brought to it the way aura.service brings it up at boot: enabled profiles only, and a
-  # service is recreated only when its image or configuration differs.
+  # brought to it; a service is recreated only when its image or configuration differs.
   if [[ -f payload_manifest.txt ]] && ! cmp -s payload_manifest.txt "${APPLIED_MANIFEST}"; then
-    docker compose up -d --pull missing
+    up_stack
     wait_aura
     restart_payload_readers
     rm -f "${PENDING_PAYLOAD}"
@@ -526,6 +523,7 @@ apply_update() {
   for svc in "${SIDECARS[@]}"; do
     update_sidecar "${svc}"
   done
+  finish_crm_cutover
 
   refresh_boxes_and_mounts
   retire_pim
@@ -536,7 +534,7 @@ apply_update() {
   remove_orphan_volumes
   image_id "$(env_value AURA_IMAGE)" >"$(update_dir)/applied-image" || true
   RUNNING_REV="$(image_revision "$(container_image_id aura)")"
-  AVAILABLE_REV='' AVAILABLE_BUILT=0 PENDING_SINCE=0 APPLY_AT=0 DEADLINE=0 DEFERRED_UNTIL=0 DEFERRED_BY='' UPDATE_ERROR=''
+  AVAILABLE_REV='' AVAILABLE_BUILT=0 PENDING_SINCE=0 APPLY_AT=0 DEADLINE=0 DEFERRED_UNTIL=0 DEFERRED_BY='' UPDATE_ERROR="${CRM_NOTICE}"
   record_status current
   trap - EXIT
   echo "Aura image update completed; the appliance is healthy."
@@ -569,6 +567,8 @@ main() {
   source "${IMAGE_HOME_LIB}"
   # shellcheck source=deploy/aura-health.sh
   source "${HEALTH_LIB}"
+  # shellcheck source=deploy/aura-crm-cutover.sh
+  source "${CRM_CUTOVER_LIB}"
   ensure_update_channel
 
   # Downloading changes nothing that runs, so it happens on every tick and "update now" only
@@ -582,6 +582,7 @@ main() {
   done
   pull_sandbox_images
   fetch_image_homes
+  finish_crm_cutover
 
   # An updater that re-executed itself mid-apply carries on: the decision was already made.
   if [[ -n "${AURA_IMAGE_UPDATE_REEXEC:-}" ]]; then

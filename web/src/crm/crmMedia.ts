@@ -1,7 +1,7 @@
-// The daemon serves a CRM file at /api/crm/media/<uuid>, signed by Relaticle for 30 minutes
+// The daemon serves a CRM file at /api/crm/media/<uuid>, signed by the CRM for 30 minutes
 // (internal/agui/crm_media_api.go). The rich text editor keeps only web addresses (MAIL_HREF), so
 // the daemon's links become absolute on this origin before it opens them. A write sends them back
-// absolute, and Relaticle stores any /media/<uuid> link as its own stable one.
+// absolute, and the CRM stores any /media/<uuid> link as its own stable one.
 
 const MEDIA_PATH = '/api/crm/media/';
 

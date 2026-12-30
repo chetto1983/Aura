@@ -3,6 +3,22 @@
 Notable changes to Aura, newest first. Each section is also the text of its
 [GitHub release](https://github.com/chetto1983/Aura/releases); the full history is in git.
 
+## Unreleased
+
+### The team CRM is Aura's own
+
+- The CRM of v1.3.0 was Relaticle, a program of its own beside Aura. A service of Aura's takes its
+  place, on the same database. The agent works on it as before, and the cockpit has pages for
+  contacts, companies, deals, tasks and the CRM's settings.
+- The first update that brings it moves the data by itself. It copies the CRM's database and files,
+  asks the new service whether it can use them, and only then changes over. It then removes
+  Relaticle and the copy. If the change cannot be made, the update stops, Relaticle stays as it was,
+  and the cockpit says why.
+- The copy stays, and the cockpit names it, when records are missing after the change or when
+  Relaticle held data the new CRM does not use. It is `crm-before-go.dump`, in the backup directory.
+- Files uploaded to the CRM are now in the backup. [Backup and restore](docs/BACKUP-RESTORE.md)
+  says how to restore them.
+
 ## v1.3.0 — 2026-12-07
 
 About 1980 commits since v1.2.0 of 2026-10-25. The team gets a CRM the agent writes as each

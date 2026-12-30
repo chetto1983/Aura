@@ -5,7 +5,7 @@ import { crmErrorText } from './crmModel';
 import { Select } from '@/components/ui/select';
 
 /** A task's assignee: the person who writes first, then the workspace's members by name, or
- * nobody. Relaticle refuses anyone outside the workspace. */
+ * nobody. The CRM refuses anyone outside the workspace. */
 export function CRMAssignee({
   id,
   value,

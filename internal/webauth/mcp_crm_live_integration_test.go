@@ -10,8 +10,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -23,15 +21,16 @@ import (
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 	"go.uber.org/goleak"
 
+	"github.com/chetto1983/aura/internal/crm/crmserver"
 	"github.com/chetto1983/aura/internal/testenv"
 )
 
 const liveCRMResource = "http://127.0.0.1:8098/mcp"
 
-// The team CRM (Relaticle, docker/aura-crm) is one workspace every person shares, so the property
+// The team CRM (docker/aura-crm) is one workspace every person shares, so the property
 // is not isolation: it is that each identity is signed in as its own person, by tokens Aura's
-// own plugin mints and aura serve's JWKS verifies (plan 2026-12-05-crm-relaticle-serves-aura-identities,
-// Task 1). The running image must also serve exactly the tools the CRM risk tables pin.
+// own plugin mints and aura serve's JWKS verifies.
+// The running image must also serve exactly the tools of this commit.
 func TestCRMLiveSignsEachIdentityIntoTheTeam(t *testing.T) {
 	ignoreExisting := goleak.IgnoreCurrent()
 	t.Cleanup(func() { goleak.VerifyNone(t, ignoreExisting) })
@@ -42,7 +41,7 @@ func TestCRMLiveSignsEachIdentityIntoTheTeam(t *testing.T) {
 	a := newLiveCRMPerson("a", "Misura A")
 	b := newLiveCRMPerson("b", "Misura B")
 
-	t.Run("the image serves the pinned tools", func(t *testing.T) { testLiveCRMTools(t, a.session(t, tokens)) })
+	t.Run("the image serves this commit's tools", func(t *testing.T) { testLiveCRMTools(t, a.session(t, tokens)) })
 	t.Run("a token that names nobody is refused", func(t *testing.T) { testLiveCRMRefusals(t, tokens, a) })
 	t.Run("racing first calls make one person", func(t *testing.T) { testLiveCRMFirstSightRace(t, tokens, crm) })
 	t.Run("two people write the same records", func(t *testing.T) { testLiveCRMTeam(t, tokens, crm, a, b) })
@@ -58,7 +57,7 @@ type liveCRMPerson struct {
 }
 
 // newLiveCRMPerson is a person no earlier run has met: the guard refuses a new subject whose email
-// a linked Relaticle user already holds, so a fixed email would fail every run after the first
+// a linked CRM user already holds, so a fixed email would fail every run after the first
 // against a CRM database that is kept.
 func newLiveCRMPerson(tag, name string) liveCRMPerson {
 	subject := uuid.NewString()
@@ -89,10 +88,8 @@ func openLiveCRMDatabase(t *testing.T) *pgxpool.Pool {
 	return pool
 }
 
-// The tools the running image lists are the ones testdata/crm/relaticle.json pins, which the risk and
-// hidden tables are checked against (bridge_risk_crm_test.go). A Relaticle bump that adds a tool turns
-// this red before the tool reaches a turn, where it would run as destructive. No email tool is listed,
-// and one called by name is refused: the guard's token carries no email grant.
+// The image serves the tools of this commit, whose risk mcptools checks (TestCrmNeedsNoTable), and refuses
+// a name it does not know.
 func testLiveCRMTools(t *testing.T, session *sdkmcp.ClientSession) {
 	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
 	defer cancel()
@@ -104,36 +101,37 @@ func testLiveCRMTools(t *testing.T, session *sdkmcp.ClientSession) {
 	for _, tool := range listed.Tools {
 		served = append(served, tool.Name)
 	}
-	// Each server words a tool it does not have its own way.
-	pinned, unknown := pinnedCRMToolNames(t), "not found"
-	if os.Getenv("AURA_CRM_LIVE_SERVER") == "go" {
-		unknown = "unknown tool"
-		// The two of Relaticle's that the service in Go drops.
-		pinned = slices.DeleteFunc(pinned, func(name string) bool { return name == "fetch" || name == "list-custom-fields-tool" })
+	if want := committedCRMToolNames(t); !slices.Equal(slices.Sorted(slices.Values(served)), want) {
+		t.Fatalf("the image serves %v\nthis commit serves %v", slices.Sorted(slices.Values(served)), want)
 	}
-	if !slices.Equal(slices.Sorted(slices.Values(served)), pinned) {
-		t.Fatalf("the image serves %v\nthe tables pin %v", slices.Sorted(slices.Values(served)), pinned)
-	}
-	if _, err := session.CallTool(ctx, &sdkmcp.CallToolParams{Name: "list-emails-tool", Arguments: map[string]any{}}); err == nil || !strings.Contains(err.Error(), unknown) {
-		t.Fatalf("an email tool called by name answered %v, want %s", err, unknown)
+	if _, err := session.CallTool(ctx, &sdkmcp.CallToolParams{Name: "list-emails-tool", Arguments: map[string]any{}}); err == nil || !strings.Contains(err.Error(), "unknown tool") {
+		t.Fatalf("a tool the CRM does not have answered %v", err)
 	}
 }
 
-func pinnedCRMToolNames(t *testing.T) []string {
+func committedCRMToolNames(t *testing.T) []string {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join("..", "agent", "mcptools", "testdata", "crm", "relaticle.json"))
+	ours, theirs := sdkmcp.NewInMemoryTransports()
+	server, err := crmserver.NewMCP(nil).Connect(t.Context(), theirs, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var tools []struct{ Name string }
-	if err := json.Unmarshal(raw, &tools); err != nil {
+	defer func() { _ = server.Close() }()
+	session, err := sdkmcp.NewClient(&sdkmcp.Implementation{Name: "test", Version: "1"}, nil).Connect(t.Context(), ours, nil)
+	if err != nil {
 		t.Fatal(err)
 	}
-	names := make([]string, 0, len(tools))
-	for _, tool := range tools {
+	defer func() { _ = session.Close() }()
+	listed, err := session.ListTools(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := make([]string, 0, len(listed.Tools))
+	for _, tool := range listed.Tools {
 		names = append(names, tool.Name)
 	}
-	return slices.Sorted(slices.Values(names))
+	slices.Sort(names)
+	return names
 }
 
 // A token Aura minted for another resource, one with no person in it, and one signed by a key aura
@@ -264,19 +262,6 @@ func testLiveCRMFirstSightRace(t *testing.T, tokens *LiveMCPTokenIssuer, crm *pg
 	}
 	if users != 1 || links != 1 {
 		t.Fatalf("users %d, links %d, want one of each", users, links)
-	}
-	if os.Getenv("AURA_CRM_LIVE_SERVER") == "go" {
-		return
-	}
-	var personalTokens int
-	err = crm.QueryRow(t.Context(), `
-		SELECT count(*) FROM personal_access_tokens p JOIN aura_identities i ON i.user_id = p.tokenable_id
-		 WHERE i.subject = $1 AND p.name = 'aura'`, person.subject).Scan(&personalTokens)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if personalTokens != 1 {
-		t.Fatalf("tokens %d, want one", personalTokens)
 	}
 }
 

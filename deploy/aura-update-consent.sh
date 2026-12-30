@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # The cockpit's side of deploy/aura-image-update.sh: what an appliance tick tells Aura about a
 # pending update, and what it reads back before restarting anything. The updater sources this
-# file from INSTALL_DIR/deploy, where the payload that carries both of them installs it, so the
-# two always come from the same commit; a tick that replaces this file re-executes the updater.
+# file from INSTALL_DIR/deploy, where the payload that carries both of them installs it; a tick that
+# replaces this file re-executes the updater. The updater itself is installed last, so on a machine
+# that stopped in between this file runs under an older one, and has to bring it to its next install:
+# whatever that one may not have is given a value, or asked for with `declare -F`, before it is used.
 #
 # INSTALL_DIR/update is bind-mounted into aura (compose.yaml) and read by internal/hostupdate.
 # One writer per file: this script writes status, Aura writes request (an admin's decision)
@@ -13,6 +15,9 @@
 
 # The systemd unit that wakes the updater the moment the cockpit writes a request.
 REQUEST_PATH_UNIT=aura-update-request.path
+
+# deploy/aura-crm-cutover.sh's, which an updater older than the CRM's cutover does not source.
+: "${CRM_NOTICE:=}" "${APPLY_ERROR:=}"
 
 update_dir() { printf '%s/update' "${INSTALL_DIR}"; }
 
@@ -62,18 +67,22 @@ load_status() {
   DEFERRED_UNTIL="$(valid_or "$(kv_value "${file}" deferred_until)" "${epoch}" 0)"
   DEFERRED_BY="$(valid_or "$(kv_value "${file}" deferred_by)" '^[0-9a-f-]{0,36}$' '')"
   HANDLED_REQUEST="$(valid_or "$(kv_value "${file}" handled_request)" "${hex}" '')"
+  FAILED_IMAGE="$(kv_value "${file}" failed_image)"
   UPDATE_ERROR="$(kv_value "${file}" error)"
+  # A notice is said anew by every tick, for as long as there is a reason; an apply's error stays.
+  [[ "${UPDATE_ERROR}" != "$(kv_value "${file}" notice)" ]] || UPDATE_ERROR=''
 }
 
 record_status() {
   local dir tmp
   dir="$(update_dir)"
+  [[ "$1" != current ]] || FAILED_IMAGE=''
   install -d -m 0755 "${dir}"
   tmp="$(mktemp "${dir}/.status.XXXXXX")"
   printf '%s\n' "state=$1" "running_rev=${RUNNING_REV}" "available_rev=${AVAILABLE_REV}" \
     "available_built=${AVAILABLE_BUILT}" "pending_since=${PENDING_SINCE}" "apply_at=${APPLY_AT}" "deadline=${DEADLINE}" \
     "deferred_until=${DEFERRED_UNTIL}" "deferred_by=${DEFERRED_BY}" \
-    "handled_request=${HANDLED_REQUEST}" "error=${UPDATE_ERROR//$'\n'/ }" "checked_at=$(date +%s)" >"${tmp}"
+    "handled_request=${HANDLED_REQUEST}" "error=${UPDATE_ERROR//$'\n'/ }" "notice=${CRM_NOTICE}" "failed_image=${FAILED_IMAGE}" "checked_at=$(date +%s)" >"${tmp}"
   chmod 0644 "${tmp}"
   mv -f "${tmp}" "${dir}/status"
 }
@@ -256,7 +265,7 @@ decide_update() {
   RUNNING_REV="$(image_revision "${running}")"
   if ! update_pending; then
     ! read_request 2>/dev/null || HANDLED_REQUEST="${REQ_ID}"
-    AVAILABLE_REV='' AVAILABLE_BUILT=0 PENDING_SINCE=0 APPLY_AT=0 DEADLINE=0 DEFERRED_UNTIL=0 DEFERRED_BY='' UPDATE_ERROR=''
+    AVAILABLE_REV='' AVAILABLE_BUILT=0 PENDING_SINCE=0 APPLY_AT=0 DEADLINE=0 DEFERRED_UNTIL=0 DEFERRED_BY='' UPDATE_ERROR="${CRM_NOTICE}"
     record_status current
     return 1
   fi
@@ -264,6 +273,7 @@ decide_update() {
     pending | failed | applying) ((PENDING_SINCE > 0)) || PENDING_SINCE="${now}" ;;
     *) PENDING_SINCE="${now}" APPLY_AT=0 DEFERRED_UNTIL=0 DEFERRED_BY='' ;;
   esac
+  [[ -z "${CRM_NOTICE}" ]] || UPDATE_ERROR="${CRM_NOTICE}"
   ((APPLY_AT > 0)) || APPLY_AT="$(next_apply_at "${PENDING_SINCE}")"
   DEADLINE=$((PENDING_SINCE + MAX_DEFER_SECONDS))
   AVAILABLE_REV="$(image_revision "${tag}")"
@@ -280,8 +290,11 @@ decide_update() {
     esac
   fi
   # Consent means nothing once aura already runs the new image: a reboot's `compose up -d`
-  # pulled it under the old payload, and the two must not live apart past this tick.
-  if [[ -z "${reason}" && -n "${tag}" && "${running}" == "${tag}" && "${tag}" != "$(applied_image)" ]]; then
+  # pulled it under the old payload, and the two must not live apart past this tick. Unless the
+  # apply has failed on that image: every tick would cover the cockpit to fail again, so the
+  # retry is the night's, with its postponement and its running jobs.
+  if [[ -z "${reason}" && -n "${tag}" && "${running}" == "${tag}" && "${tag}" != "$(applied_image)" &&
+    "${tag}" != "${FAILED_IMAGE}" ]]; then
     reason="aura already runs it (the host restarted)"
   fi
   if [[ -z "${reason}" ]] && ((now >= APPLY_AT + NIGHT_SECONDS)); then
@@ -302,8 +315,13 @@ decide_update() {
 # UPDATE_AT every tick would otherwise retry it, all through the day. An admin can retry now.
 on_apply_exit() {
   (($1 != 0)) || return 0
-  UPDATE_ERROR="the update stopped with exit code $1; see journalctl -u aura-image-update"
+  if declare -F finish_crm_cutover >/dev/null; then
+    finish_crm_cutover
+    [[ -z "${APPLY_ERROR}" ]] || APPLY_ERROR+=" $(crm_meanwhile)"
+  fi
+  UPDATE_ERROR="${APPLY_ERROR:-${CRM_NOTICE:-the update stopped with exit code $1; see journalctl -u aura-image-update}}"
   APPLY_AT="$(next_apply_at "$(date +%s)")"
+  FAILED_IMAGE="$(image_id "$(env_value AURA_IMAGE)" || true)"
   record_status failed || true
 }
 

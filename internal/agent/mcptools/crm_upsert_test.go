@@ -24,8 +24,8 @@ func (f *fakeCRMTokens) AccessToken(_ context.Context, server string) (string, e
 	return f.token, f.err
 }
 
-// relaticleUpsert answers like Relaticle 3.14.1's upsert, measured on 2026-12-05.
-func relaticleUpsert(t *testing.T, status int, answer string, seen *[]*http.Request, bodies *[]map[string]any) *httptest.Server {
+// crmUpsertServer answers as an upsert was recorded on 2026-12-05.
+func crmUpsertServer(t *testing.T, status int, answer string, seen *[]*http.Request, bodies *[]map[string]any) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)
@@ -48,7 +48,7 @@ func relaticleUpsert(t *testing.T, status int, answer string, seen *[]*http.Requ
 func TestCRMUpsertReachesOnlyItsRoute(t *testing.T) {
 	var seen []*http.Request
 	var bodies []map[string]any
-	srv := relaticleUpsert(t, http.StatusCreated, `{"data":{"id":"01m93etvmvdz7c4mpgvednhtfm"}}`, &seen, &bodies)
+	srv := crmUpsertServer(t, http.StatusCreated, `{"data":{"id":"01m93etvmvdz7c4mpgvednhtfm"}}`, &seen, &bodies)
 	tokens := &fakeCRMTokens{token: "tok-operator"}
 	u := NewCRMUpserter(srv.URL+"/", "crm", tokens, nil)
 
@@ -77,7 +77,7 @@ func TestCRMUpsertReachesOnlyItsRoute(t *testing.T) {
 	if match["field"] != "emails" || match["value"] != "Grace@Navy.mil" {
 		t.Fatalf("match = %v", bodies[0]["match"])
 	}
-	// An import adds to a contact's emails and phones, as Relaticle's own import does (aura.patch).
+	// An import adds to a contact's emails and phones, rather than replacing the lists.
 	if bodies[0]["merge"] != true {
 		t.Fatalf("merge = %v, want true", bodies[0]["merge"])
 	}
@@ -103,7 +103,7 @@ func TestCRMUpsertReachesOnlyItsRoute(t *testing.T) {
 func TestCRMUpsertRefusesBeforeTheCall(t *testing.T) {
 	var seen []*http.Request
 	var bodies []map[string]any
-	srv := relaticleUpsert(t, http.StatusCreated, `{}`, &seen, &bodies)
+	srv := crmUpsertServer(t, http.StatusCreated, `{}`, &seen, &bodies)
 	u := NewCRMUpserter(srv.URL, "crm", &fakeCRMTokens{token: "t"}, nil)
 	cases := map[string]struct {
 		value string
@@ -129,7 +129,7 @@ func TestCRMUpsertRefusesBeforeTheCall(t *testing.T) {
 func TestCRMUpsertWithoutAGrantIsNoCRM(t *testing.T) {
 	var seen []*http.Request
 	var bodies []map[string]any
-	srv := relaticleUpsert(t, http.StatusCreated, `{}`, &seen, &bodies)
+	srv := crmUpsertServer(t, http.StatusCreated, `{}`, &seen, &bodies)
 	u := NewCRMUpserter(srv.URL, "crm", &fakeCRMTokens{err: mcp.ErrOAuthAuthorizationRequired}, nil)
 	_, err := u.Upsert(context.Background(), "people", "a@b.it", map[string]any{"name": "x"})
 	if !errors.Is(err, mcp.ErrCRMUnavailable) {
@@ -143,7 +143,7 @@ func TestCRMUpsertWithoutAGrantIsNoCRM(t *testing.T) {
 	}
 }
 
-func TestCRMUpsertKeepsRelaticlesAnswer(t *testing.T) {
+func TestCRMUpsertKeepsTheCRMsAnswer(t *testing.T) {
 	cases := []struct {
 		status  int
 		answer  string
@@ -160,7 +160,7 @@ func TestCRMUpsertKeepsRelaticlesAnswer(t *testing.T) {
 	for _, c := range cases {
 		var seen []*http.Request
 		var bodies []map[string]any
-		srv := relaticleUpsert(t, c.status, c.answer, &seen, &bodies)
+		srv := crmUpsertServer(t, c.status, c.answer, &seen, &bodies)
 		answer, err := NewCRMUpserter(srv.URL, "crm", &fakeCRMTokens{token: "t"}, nil).
 			Upsert(context.Background(), "people", "a@b.it", map[string]any{"name": "x"})
 		if c.wantErr {
@@ -205,7 +205,7 @@ func TestCRMUpsertSendsMarkupAsItWasTyped(t *testing.T) {
 func TestCRMUpsertSaysARowIsTooLong(t *testing.T) {
 	var seen []*http.Request
 	var bodies []map[string]any
-	srv := relaticleUpsert(t, http.StatusRequestEntityTooLarge, "request body too large\n", &seen, &bodies)
+	srv := crmUpsertServer(t, http.StatusRequestEntityTooLarge, "request body too large\n", &seen, &bodies)
 	_, err := NewCRMUpserter(srv.URL, "crm", &fakeCRMTokens{token: "t"}, nil).
 		Upsert(t.Context(), "people", "a@b.it", map[string]any{"name": "x"})
 	if !errors.Is(err, mcp.ErrCRMTooLong) {

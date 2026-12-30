@@ -22,8 +22,10 @@ const (
 
 type config struct {
 	databaseURL, baseURL, listen, timezone string
-	resource                               mcpresource.Config
-	files                                  filesConfig
+	// copied is somebody's word that the database was copied: the first start drops tables for good.
+	copied   bool
+	resource mcpresource.Config
+	files    filesConfig
 }
 
 // filesConfig is where the files of the CRM are and what their links are signed with. The
@@ -53,6 +55,7 @@ func configFromEnv() (config, error) {
 		baseURL:  strings.TrimRight(required("AURA_CRM_BASE_URL"), "/"),
 		listen:   optional("AURA_CRM_LISTEN", defaultListen),
 		timezone: optional("AURA_CRM_TIMEZONE", "UTC"),
+		copied:   optional("AURA_CRM_COPIED", "") == "1",
 	}
 	if len(wrong) > 0 {
 		return config{}, errors.Join(wrong...)

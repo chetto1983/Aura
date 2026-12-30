@@ -18,8 +18,6 @@ import (
 // flag to leave them out. The agent's eyes are the headless renders each server keeps (render_page,
 // render_slide, render_preview, render_frame; a sheet through GridCraft's file.exportPdf).
 //
-// The CRM's are Relaticle's email tools (crmEmailTools).
-//
 // The browser's are agent-browser's experimental flows (0.45): flow_run replays a saved task by sending its
 // recorded requests straight to the site with the session's cookies, past the per-call URL and argument
 // checks of bridge_browser_arguments.go.
@@ -30,7 +28,6 @@ var hiddenTools = map[string][]string{
 	mcp.CraftRecipeSource("filmcraft"): {
 		"ui_click", "ui_control", "ui_drag", "ui_elements", "ui_inspect", "ui_key", "ui_screenshot", "ui_type",
 	},
-	mcp.SourceRecipeCRM: crmEmailTools,
 	mcpmanager.BrowserRecipeSource: {
 		"agent_browser_flow_list", "agent_browser_flow_run", "agent_browser_flow_save", "agent_browser_flow_steps",
 	},

@@ -44,8 +44,8 @@ export function CRMImportSummary({ entity, result, rows, file }: Props) {
     if (outcome.status !== 'failed') return '';
     if (outcome.code === 'problems')
       return problemText(byLine.get(outcome.line)?.problems ?? [], t);
-    // The import's own reasons and Relaticle's duplicates read in the person's language; any other
-    // refusal keeps Relaticle's sentence, already in the workspace's.
+    // The import's own reasons and the CRM's duplicates read in the person's language; any other
+    // refusal keeps the CRM's sentence, already in the workspace's.
     return t(`crm.import.reasons.${outcome.code}`, {
       context: entity,
       value: outcome.message,

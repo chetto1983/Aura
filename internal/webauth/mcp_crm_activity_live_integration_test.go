@@ -25,8 +25,8 @@ type liveCRMActivity struct {
 
 // A member's click and the same member's agent write one record; its history tells them apart.
 // The cockpit's calls carry no actor; the agent's carry the run the bridge names
-// (internal/agent/mcptools/bridge_actor.go), which the overlay records only beside Aura's own
-// token (prd.md §13, 2026-12-06).
+// (internal/agent/mcptools/bridge_actor.go), which the CRM records in the history
+// (prd.md §13, 2026-12-06).
 func testLiveCRMActivity(t *testing.T, tokens *LiveMCPTokenIssuer, crm *pgxpool.Pool) {
 	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
 	defer cancel()
@@ -48,7 +48,7 @@ func testLiveCRMActivity(t *testing.T, tokens *LiveMCPTokenIssuer, crm *pgxpool.
 		}
 	})
 	callLiveToolText(t, ctx, agent, "update-company-tool", map[string]any{"id": companyID, "name": name + " (agente)"})
-	// A custom field alone: Relaticle inserts those rows itself (LabelledChangeLog), past Spatie's hook.
+	// A custom field alone: the CRM writes those rows too.
 	domain := "cronologia-" + uuid.NewString()[:8] + ".aura-misura.test"
 	callLiveToolText(t, ctx, agent, "update-company-tool", map[string]any{"id": companyID, "custom_fields": map[string]any{"domains": []string{domain}}})
 	callLiveToolText(t, ctx, forged, "update-company-tool", map[string]any{"id": companyID, "name": name + " (altro)"})

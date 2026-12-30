@@ -236,7 +236,7 @@ func TestStrictManagedEgressAllowsTheMailRecipeAuthorityOnly(t *testing.T) {
 	}
 }
 
-// The crm recipe (Relaticle) dials a private Compose address like Gofer; a look-alike source gets nothing.
+// The crm recipe dials a private Compose address like Gofer; a look-alike source gets nothing.
 func TestStrictManagedEgressAllowsTheCRMRecipeAuthorityOnly(t *testing.T) {
 	res := fakeResolver{ips: map[string][]netip.Addr{"aura-crm": mustAddrs(t, "172.18.0.8")}}
 	for source, want := range map[string]bool{SourceRecipeCRM: true, "recipe:crm-sync": false, "recipe:crmx": false} {

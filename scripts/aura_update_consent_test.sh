@@ -29,6 +29,8 @@ source "$repo_root/deploy/aura-image-update.sh"
 source "$repo_root/deploy/aura-update-consent.sh"
 # shellcheck source=deploy/aura-image-home.sh
 source "$repo_root/deploy/aura-image-home.sh"
+# deploy/aura-crm-cutover.sh is not sourced, as by an updater older than it: such an updater sources
+# this commit's consent library when a machine stopped halfway through installing the payload.
 [[ "$UPDATE_AT" == 03:00 && "$NIGHT_SECONDS" == 10800 && "$MAX_DEFER_SECONDS" == 86400 && "$ACTIVITY_STALE_SECONDS" == 180 ]] ||
   fail "default policy is $UPDATE_AT/$NIGHT_SECONDS/$MAX_DEFER_SECONDS/$ACTIVITY_STALE_SECONDS"
 for given in 25:00 3:00 '03:00;reboot' ''; do
@@ -214,6 +216,42 @@ activity 30 30 4
 decides apply "aura already runs the new image after a reboot"
 grep -q 'host restarted' "$fixture/decide.out" || fail "the reboot case was not named: $(cat "$fixture/decide.out")"
 echo "ok: once a reboot started the new image, the rest of the update applies without asking"
+
+# It covers the cockpit for everybody, so once it has failed on an image it waits for the night too.
+fails_to_apply() {
+  (
+    trap 'on_apply_exit $?' EXIT
+    record_status applying
+    exit 7
+  )
+  [[ "$(status state)" == failed ]] || fail "a failed apply recorded $(cat "$INSTALL_DIR/update/status")"
+}
+fails_to_apply
+retry="$(status apply_at)"
+activity 30 3600 0
+for later in "one tick" "two ticks"; do
+  decides wait "$later after the apply of a running image failed"
+  [[ "$(status state)" == pending && "$(status apply_at)" == "$retry" && "$(status error)" == *"exit code 7"* ]] ||
+    fail "$later after the failure the cockpit reads $(cat "$INSTALL_DIR/update/status")"
+done
+request 33334444555566667777888899990000 apply 0
+decides apply "an admin asked again after the failure"
+fails_to_apply
+decides wait "the tick after the admin's attempt failed too"
+night_came
+activity 30 30 4
+decides wait "the night after the failure, with work running"
+activity 30 3600 0
+decides apply "the night after the failure, with nothing running"
+grep -q 'nothing is running' "$fixture/decide.out" || fail "the retry of the night was not named: $(cat "$fixture/decide.out")"
+fails_to_apply
+TAG=([ghcr.io/example/aura:edge]=sha256:n3wer)
+decides wait "a newer build, not yet running"
+CONTAINER_IMAGE=([aura-id]=sha256:n3wer)
+decides apply "a reboot onto a build that never failed"
+record_status current
+[[ -z "$(status failed_image)" ]] || fail "a finished apply left the failure on record: $(cat "$INSTALL_DIR/update/status")"
+echo "ok: an apply that failed on the image aura already runs waits for the night or an admin"
 
 reset_host
 RUNNING[caddy]=caddy-id

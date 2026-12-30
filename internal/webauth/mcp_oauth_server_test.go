@@ -66,8 +66,8 @@ func TestIssueFirstPartyTokenForTheMailEdge(t *testing.T) {
 	}
 }
 
-// The crm recipe dials sidecarurl.CRM()+"/mcp", and Relaticle's guard accepts either spelling with or
-// without the slash. Relaticle's root is its panel, never a token audience.
+// The crm recipe dials sidecarurl.CRM()+"/mcp", and the CRM accepts either spelling with or
+// without the slash. The CRM's root is never a token audience.
 func TestAllowedMCPResourceAcceptsCRM(t *testing.T) {
 	for resource, want := range map[string]bool{
 		"http://aura-crm:8080/mcp":     true,

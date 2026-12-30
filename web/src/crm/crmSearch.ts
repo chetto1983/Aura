@@ -1,7 +1,7 @@
 import { crmBase, fetchCRMRecord, type CRMEntity, type CRMKind } from './crmApi';
 import { getJSON } from '@/api/json';
 
-/** A record Relaticle's search found: the daemon gives its entity and id, never Relaticle's URL. */
+/** A record the CRM's search found: the daemon gives its entity and id, never the CRM's URL. */
 export interface CRMSearchHit {
   readonly entity: CRMKind;
   readonly id: string;

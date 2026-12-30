@@ -20,7 +20,7 @@ import { Input } from '@/components/ui/input';
 /** The order the hits are grouped in. */
 const GROUPS: readonly CRMKind[] = ['people', 'companies', 'opportunities', 'tasks', 'notes'];
 
-/** One box for every record, through Relaticle's own search: names, emails, phones, note bodies
+/** One box for every record, through the CRM's own search: names, emails, phones, note bodies
  * and task descriptions. A person, a company or a deal opens its panel; a task or a note opens
  * the record it belongs to. */
 export function CRMGlobalSearch({

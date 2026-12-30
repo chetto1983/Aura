@@ -1,0 +1,1 @@
+-- Nothing to undo: the rows are gone, and the updater deletes its copy once the service is checked.

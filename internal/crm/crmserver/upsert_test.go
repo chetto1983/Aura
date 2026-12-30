@@ -122,7 +122,7 @@ func TestOldDuplicatesAsk(t *testing.T) {
 }
 
 // The same row sent again changes no row of any table, whatever is in it; nor does it when what it says was
-// kept by Relaticle in a form of its own.
+// kept by an old installation in a form of its own.
 func TestTheSameRowTwice(t *testing.T) {
 	t.Parallel()
 	c := newChanging(t)
@@ -147,7 +147,7 @@ func TestTheSameRowTwice(t *testing.T) {
 	c.run(`UPDATE custom_field_values SET text_value = '<div>Ciao</div>' WHERE entity_id = $1 AND text_value = '<p>Ciao</p>'`, company)
 	before := crmtest.Rows(t, c.pool)
 	c.saved(http.StatusOK, "companies", "due-volte.example", `"name":"Due Volte Srl","custom_fields":{"profilo":"<p>Ciao</p>"}`)
-	c.untouched(before, "a text in Relaticle's own form is sent again")
+	c.untouched(before, "a text in the older form is sent again")
 }
 
 // The value a row was matched on is always kept, whether the lists are added to or replaced, and a list the
@@ -198,7 +198,7 @@ func TestAMergeGoesPastTheLimit(t *testing.T) {
 	}
 }
 
-// A tag that a record holds and that is no option, as Relaticle left some, stays as it is when a row adds
+// A tag that a record holds and that is no option, as some older rows do, stays as it is when a row adds
 // another.
 func TestAMergeLeavesTheTagsThereAre(t *testing.T) {
 	t.Parallel()

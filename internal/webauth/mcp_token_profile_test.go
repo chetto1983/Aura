@@ -36,7 +36,7 @@ func (acceptingRefreshStore) StoreInitialRefreshToken(context.Context, string, s
 	return nil
 }
 
-// Every path that mints an Aura MCP token carries the identity's email and name: Relaticle signs the
+// Every path that mints an Aura MCP token carries the identity's email and name: the CRM signs the
 // person in by them and names each record's writer (spec 2026-12-05 §2). The self-issued grant and the
 // browser's code exchange are the two paths; the claim shape is one function, so they cannot differ.
 func TestMCPTokenClaimsCarryIdentityProfile(t *testing.T) {
@@ -75,7 +75,7 @@ func TestMCPTokenClaimsCarryIdentityProfile(t *testing.T) {
 }
 
 // A person with no display name is named by the email; an identity that is not a person (a service or a
-// channel) has no profile, so its tokens carry neither claim and Relaticle refuses them.
+// channel) has no profile, so its tokens carry neither claim and the CRM refuses them.
 func TestMCPTokenClaimsProfileEdges(t *testing.T) {
 	if claims := mcpTokenClaims(profileResource, "mcp:tools", profileIdentity, MCPProfile{Email: "ada@example.test"}); claims[mcpNameClaim] != "ada@example.test" {
 		t.Errorf("name = %#v, want the email", claims[mcpNameClaim])
@@ -89,7 +89,7 @@ func TestMCPTokenClaimsProfileEdges(t *testing.T) {
 	}
 }
 
-// A profile that cannot be read mints no token: a token without the email would be one Relaticle refuses,
+// A profile that cannot be read mints no token: a token without the email would be one the CRM refuses,
 // diagnosed as an authentication fault it is not.
 func TestIssueFirstPartyTokenFailsWhenTheProfileCannotBeRead(t *testing.T) {
 	jwtStub := &stubIssuer{}

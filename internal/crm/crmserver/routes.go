@@ -1,6 +1,6 @@
 package crmserver
 
-// The routes Aura asks over REST, at the paths Relaticle served them: here the reads of the settings,
+// The routes Aura asks over REST, under /api/v1: here the reads of the settings,
 // their changes in rest_settings.go.
 
 import (
@@ -19,7 +19,7 @@ const (
 	onlyAdmins = "Solo un amministratore può cambiare i campi e le opzioni del CRM."
 )
 
-// settled are the kinds of record whose fields the settings show, as Relaticle's route did.
+// settled are the kinds of record whose fields the settings show, and no others.
 func settled(name string) (crm.Entity, bool) {
 	entity, ok := crm.EntityOf(name)
 	return entity, ok && name != "task" && name != "note"

@@ -42,7 +42,7 @@ linters:
       threshold: 100
 
     misspell:
-      # Relaticle's table of what a note is about.
+      # The table of what a note is about.
       ignore-rules:
         - noteable
 

@@ -1,6 +1,6 @@
 package crm
 
-// The rows a save leaves in the history, in the form Relaticle gives them.
+// The rows a save leaves in the history, in the form of the rows an installation already holds.
 
 import (
 	"context"

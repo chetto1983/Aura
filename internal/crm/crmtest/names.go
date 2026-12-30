@@ -1,4 +1,4 @@
-//go:build db_integration || crm_oracle
+//go:build db_integration
 
 package crmtest
 
@@ -16,12 +16,12 @@ import (
 var (
 	ulid = regexp.MustCompile(`\b0[0-9a-hjkmnp-tv-z]{25}\b`)
 	uuid = regexp.MustCompile(`\b[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\b`)
-	// moment is a time in any of the forms Relaticle and Postgres write it.
+	// moment is a time in any of the forms the service and Postgres write it.
 	moment = regexp.MustCompile(`\b(\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d)(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)?`)
 	digit  = regexp.MustCompile(`\d`)
 	// ciphered is an encrypted value of Laravel's: `{"iv":` and the rest, in base64.
 	ciphered = regexp.MustCompile(`eyJpdiI6[A-Za-z0-9+/=]+`)
-	// upload is what create-upload-url calls a file still to come: Relaticle's three parts, or ours, the
+	// upload is what create-upload-url calls a file still to come: three parts in the recording, or ours, the
 	// uuid it will have with the end of its name.
 	upload = regexp.MustCompile(`\b(?:0[0-9A-Z]{25}\.0[0-9A-Z]{25}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\.[\w.-]+`)
 	// object is an id in capitals with the end of a name after it: a file in the bucket. Alone it is the

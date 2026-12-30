@@ -37,7 +37,7 @@ type Member struct {
 	Email string `json:"email"`
 }
 
-// roles is how each role is called and what it may do, in the names Relaticle gives.
+// roles is how each role is called and what it may do, in the words the account answer carries.
 var roles = map[Role]struct {
 	label        string
 	capabilities []string

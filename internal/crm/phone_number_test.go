@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// Where storedPhone answers otherwise than Relaticle: the step, what it keeps and why.
+// Where storedPhone answers otherwise than the recording: the step, what it keeps and why.
 var phoneDifferences = map[string]string{
 	// W9: a number that is not valid as written is tried once without the zero in brackets.
 	"create-phones-refused/0":  "+393350000000",
@@ -36,7 +36,7 @@ func TestStoredPhoneIsAsRecorded(t *testing.T) {
 		if ours, ok := phoneDifferences[write.at]; ok {
 			differences++
 			if !write.refused || kept != ours || err != nil {
-				t.Errorf("%s: %q: %q, %v, want %q where Relaticle refuses", write.at, written, kept, err, ours)
+				t.Errorf("%s: %q: %q, %v, want %q where the recording refuses", write.at, written, kept, err, ours)
 			}
 			continue
 		}

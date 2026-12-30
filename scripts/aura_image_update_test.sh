@@ -88,6 +88,12 @@ LIB
 fetch_image_homes() { echo fetched >>"$INSTALL_DIR/fetched"; }
 move_image_registry() { :; }
 LIB
+  # aura_update_crm_cutover_test.sh drives the real cutover.
+  cat >"$INSTALL_DIR/deploy/aura-crm-cutover.sh" <<'LIB'
+CRM_NOTICE=''
+prepare_crm_cutover() { :; }
+finish_crm_cutover() { :; }
+LIB
   # aura_health_test.sh and the apply cases below drive the real waits.
   cat >"$INSTALL_DIR/deploy/aura-health.sh" <<'LIB'
 wait_healthy() { :; }
@@ -149,6 +155,7 @@ LIB
 fetch_image_homes() { :; }
 LIB
   : >"$INSTALL_DIR/deploy/aura-health.sh"
+  echo 'finish_crm_cutover() { :; }' >"$INSTALL_DIR/deploy/aura-crm-cutover.sh"
   steps="$fixture/reclaim-steps"
   remove_superseded_images() { echo reclaim >>"$steps"; }
   pull_sidecar() { echo "pull $1" >>"$steps"; }
@@ -176,6 +183,10 @@ apply_case() { # <memory: running|stopped> <readyz: ready|never>
   (
     # shellcheck source=deploy/aura-update-consent.sh
     source "$repo_root/deploy/aura-update-consent.sh"
+    # shellcheck source=deploy/aura-crm-cutover.sh
+    source "$repo_root/deploy/aura-crm-cutover.sh"
+    prepare_crm_cutover() { :; }
+    finish_crm_cutover() { :; }
     INSTALL_DIR="$fixture/apply-$memory-$readyz"
     HEALTH_TIMEOUT_SECONDS=30
     mkdir -p "$INSTALL_DIR/update"
@@ -202,6 +213,7 @@ apply_case() { # <memory: running|stopped> <readyz: ready|never>
     docker() {
       case "$*" in
         'compose ps -q arcadedb-mcp') [[ "$memory" == stopped ]] || echo memory-id ;;
+        'ps --format {{.Names}}' | 'compose ps -aq aura-crm') ;;
         'compose up -d --pull missing aura' | 'compose up -d --pull missing') echo "docker $*" >>steps ;;
         "$readyz_probe")
           echo "docker $*" >>steps

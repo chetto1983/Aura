@@ -6,7 +6,7 @@ import { spaced } from './nameLookup';
 
 /**
  * An import's file: read with papaparse (delimiter guessed, `;` from Italian Excel included),
- * its columns mapped onto the CRM's fields, each row turned into the write Relaticle takes, or
+ * its columns mapped onto the CRM's fields, each row turned into the write the CRM takes, or
  * into the problems that keep it from being sent. The upsert matches a person on their email
  * and a company on its domain (spec §8): the first value of that field is the row's match.
  */
@@ -68,7 +68,7 @@ const TYPE_WORDS: Readonly<Record<string, readonly string[]>> = {
   link: ['linkedin', 'profilo linkedin'],
 };
 
-/** Words for the fields Relaticle seeds, by code (the Italian workspace names job_title "Qualifica"). */
+/** Words for the fields the CRM seeds, by code (the Italian workspace names job_title "Qualifica"). */
 const CODE_WORDS: Readonly<Record<string, readonly string[]>> = {
   job_title: ['ruolo', 'posizione', 'mansione', 'titolo', 'job title', 'title'],
 };

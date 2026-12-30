@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/dialog';
 
 /** "Impostazioni CRM", the pipeline's stages, edited as the deals' `stage` field's options.
- * Nobody but an administrator sees the button: Relaticle would refuse anyone else anyway. */
+ * Nobody but an administrator sees the button: the CRM would refuse anyone else anyway. */
 export function CRMStageSettings() {
   const { t } = useTranslation();
   const { isAdmin } = useCapabilities();

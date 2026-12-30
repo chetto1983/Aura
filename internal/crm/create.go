@@ -187,7 +187,7 @@ func (s *Store) named(ctx context.Context, c Caller, points map[string][]string,
 	return names, nil
 }
 
-// addValues writes a row for every field in use, those without a value too, as Relaticle does as soon as a
+// addValues writes a row for every field in use, those without a value too, as soon as a
 // write has custom fields.
 func (s *Store) addValues(ctx context.Context, c Caller, e Entity, id string, values []value) error {
 	if len(values) == 0 {

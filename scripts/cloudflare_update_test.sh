@@ -18,14 +18,16 @@ cp "$repo_root/deploy/aura-image-update.sh" "$fixture/payload/deploy/aura-image-
 cp "$repo_root/deploy/aura-update-consent.sh" "$fixture/payload/deploy/aura-update-consent.sh"
 cp "$repo_root/deploy/aura-image-home.sh" "$fixture/payload/deploy/aura-image-home.sh"
 cp "$repo_root/deploy/aura-health.sh" "$fixture/payload/deploy/aura-health.sh"
+cp "$repo_root/deploy/aura-crm-cutover.sh" "$fixture/payload/deploy/aura-crm-cutover.sh"
 cp "$repo_root/scripts/appliance_posture.sh" "$fixture/payload/scripts/appliance_posture.sh"
 cp "$repo_root/compose.yaml" "$fixture/payload/compose.yaml"
 (cd "$fixture/payload" && sha256sum compose.yaml deploy/aura-image-update.sh deploy/aura-update-consent.sh \
-  deploy/aura-image-home.sh deploy/aura-health.sh scripts/appliance_posture.sh >payload_manifest.txt)
+  deploy/aura-image-home.sh deploy/aura-health.sh deploy/aura-crm-cutover.sh scripts/appliance_posture.sh >payload_manifest.txt)
 # The updater sources its libraries from the payload an earlier tick installed.
 install -D -m 0755 "$repo_root/deploy/aura-update-consent.sh" "$INSTALL_DIR/deploy/aura-update-consent.sh"
 install -D -m 0755 "$repo_root/deploy/aura-image-home.sh" "$INSTALL_DIR/deploy/aura-image-home.sh"
 install -D -m 0755 "$repo_root/deploy/aura-health.sh" "$INSTALL_DIR/deploy/aura-health.sh"
+install -D -m 0755 "$repo_root/deploy/aura-crm-cutover.sh" "$INSTALL_DIR/deploy/aura-crm-cutover.sh"
 printf 'persisted PostgreSQL settings' >"$fixture/postgres-volume"
 printf 'derived runtime projection' >"$fixture/aura-cloudflared-state"
 cat >"$fixture/bin/docker" <<'STUB'
@@ -62,6 +64,8 @@ case "$*" in
       *Labels*) echo 9b66e6af91503e7954d9b6ca92fc02e5156d11d0 ;;
       *) exit 1 ;;
     esac ;;
+  'compose config') echo 'name: aura' ;;
+  'volume ls -q'|'ps --format {{.Names}}'|'compose exec -T postgres sh -c '*) ;;
   'compose config --images'|'images --no-trunc --format {{.Repository}} {{.Tag}} {{.ID}}'|'image prune --force') ;;
   'volume prune --force --filter label=com.docker.volume.anonymous') ;;
   *) echo 'Unexpected Docker mutation' >&2; exit 1 ;;

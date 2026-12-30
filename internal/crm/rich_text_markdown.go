@@ -14,7 +14,7 @@ import (
 	"github.com/yuin/goldmark/util"
 )
 
-// newMarkdown reads CommonMark and tables, as Relaticle does, and shows the HTML inside as text. It
+// newMarkdown reads CommonMark and tables, and shows the HTML inside as text. It
 // has no names for addresses, "[Stato]: aperto", because that is a line a person wrote and would go.
 func newMarkdown(more ...goldmark.Extender) goldmark.Markdown {
 	reader := parser.NewParser(parser.WithBlockParsers(parser.DefaultBlockParsers()...), parser.WithInlineParsers(parser.DefaultInlineParsers()...))
@@ -52,7 +52,7 @@ func (boxes) Extend(m goldmark.Markdown) {
 		parser.WithASTTransformers(util.Prioritized(boxesToAttributes{}, 0)))
 }
 
-// boxInBullets reads a box where Relaticle does: not in a numbered list, and not in [x](address).
+// boxInBullets says where a box is read: not in a numbered list, and not in [x](address).
 type boxInBullets struct{ parser.InlineParser }
 
 var box = regexp.MustCompile(`^\[[ xX]\](?:\s|$)`)

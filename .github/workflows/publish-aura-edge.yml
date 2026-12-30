@@ -163,9 +163,7 @@ jobs:
           cache-from: type=registry,ref=ghcr.io/${{ github.repository_owner }}/aura-ingest:buildcache
           cache-to: type=registry,ref=ghcr.io/${{ github.repository_owner }}/aura-ingest:buildcache,mode=max,ignore-error=true
 
-      # Relaticle with Aura's overlay (docker/aura-crm): the published upstream image, pinned by
-      # digest, so nothing is compiled here and the build takes the upstream's single platform.
-      # APT_WEEK refreshes its Debian packages, as it does ingest's.
+      # The team CRM (cmd/aura-crm). APT_WEEK refreshes its Alpine packages.
       - name: Build and push the team CRM
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:

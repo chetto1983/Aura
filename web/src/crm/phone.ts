@@ -7,10 +7,9 @@ import {
 } from 'libphonenumber-js/max';
 
 /**
- * Relaticle validates each phone with laravel-phone's `phone:AUTO` rule (custom-fields 3.18.5,
- * PhoneFieldType): libphonenumber reads the number on its own, so only one written with its
- * country code passes (measured 2026-12-08). A number written without one is Italian (W61), here
- * as in the service, and is written in E.164, the form Relaticle stores.
+ * The CRM validates each phone on its own (internal/crm/phone_number.go): only a number written
+ * with its country code is read as it is (measured 2026-12-08). A number written without one is
+ * Italian (W61), here as in the service, and is written in E.164, the form the CRM stores.
  */
 export const HOME: CountryCode = 'IT';
 
@@ -125,7 +124,7 @@ export function isTwoPhones(entry: string, region: CountryCode = HOME): boolean 
   return judge(entry, region) === 'two';
 }
 
-/** The number as Relaticle stores it (`+390141123456`, `;ext=12` kept), null when it is not one
+/** The number as the CRM stores it (`+390141123456`, `;ext=12` kept), null when it is not one
  * phone number. */
 export function e164Phone(entry: string, region: CountryCode = HOME): string | null {
   const number = readPhone(entry, region);
@@ -139,7 +138,7 @@ export function shownPhone(entry: string, region: CountryCode = HOME): string | 
   return readPhone(entry, region)?.formatInternational(extensionWords()) ?? null;
 }
 
-/** A stored value as a person reads it: each E.164 number in it ("+39…, +49…", Relaticle's
+/** A stored value as a person reads it: each E.164 number in it ("+39…, +49…", the CRM's
  * history label) in its international form, any other text as it is. */
 export function readablePhones(text: string): string {
   return text

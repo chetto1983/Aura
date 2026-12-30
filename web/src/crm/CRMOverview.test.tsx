@@ -42,7 +42,7 @@ describe('CRMOverview', () => {
     expect(rows[1]?.className ?? '').not.toContain('aura-option');
   });
 
-  it("counts the reader's own tasks by due day, and the team's as Relaticle does", async () => {
+  it("counts the reader's own tasks by due day, and the team's as the CRM does", async () => {
     await openOverview();
     const tasks = screen.getByRole('region', { name: 'Le mie attività in scadenza' });
     expect(await within(tasks).findByRole('button', { name: 'Scadute 1' })).toBeTruthy();

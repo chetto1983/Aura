@@ -10,7 +10,7 @@ import (
 // recordedUntouched is when the company of update-with-the-same-values was last saved before the
 // scenario, as the recording at hand says: the answer to its first step, which changes nothing.
 func recordedUntouched() string {
-	raw, err := os.ReadFile(filepath.Join("..", "testdata", "relaticle", "scenarios", "update-with-the-same-values.json"))
+	raw, err := os.ReadFile(filepath.Join("..", "testdata", "recorded", "scenarios", "update-with-the-same-values.json"))
 	if err != nil {
 		panic(err)
 	}
@@ -37,7 +37,7 @@ func recordedUntouched() string {
 	return updated[:len("2006-01-02T15:04:05")]
 }
 
-// Of the changes. Where one step leaves a record otherwise than Relaticle left it, the steps after it
+// Of the changes. Where one step leaves a record otherwise than the recording has it, the steps after it
 // differ by that alone.
 func init() {
 	const theirName, ourName = " Società Àgorà & Figli ", "Società Àgorà & Figli"

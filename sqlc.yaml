@@ -24,8 +24,8 @@ sql:
         output_models_file_name: models.go
         output_querier_file_name: querier.go
         omit_unused_structs: false
-  # The team CRM's own database (cmd/aura-crm). Only the models its queries return: the tables are
-  # Relaticle's, and most of their columns serve things Aura does not use.
+  # The team CRM's own database (cmd/aura-crm). Only the models its queries return: the tables are an
+  # older installation's, and most of their columns serve things Aura does not use.
   - name: aura_crm
     engine: postgresql
     schema: internal/crm/crmdb/migrations

@@ -199,7 +199,7 @@ func columnsOf(claims []claim) (fields, values []string) {
 }
 
 // newTags are the tags among the values that are no option of their field yet. One that the record holds
-// all the same, as Relaticle left some, stays as it is.
+// all the same, as some older rows do, stays as it is.
 func newTags(values []value, held holding) []claim {
 	var tags []claim
 	for _, v := range values {

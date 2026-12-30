@@ -112,11 +112,11 @@ func TestCRMStagesRefusalsKeepTheirMeaning(t *testing.T) {
 		status int
 		want   string
 	}{
-		"a Member":          {mcp.CRMAnswer{Status: http.StatusForbidden, Body: json.RawMessage(`{"message":"Only workspace owners and admins"}`)}, nil, http.StatusForbidden, `{"error":"crm_forbidden"}`},
-		"Relaticle refuses": {mcp.CRMAnswer{Status: http.StatusUnprocessableEntity, Body: json.RawMessage(`{"message":"Ci sono ancora record su «Prospezione»","errors":{}}`)}, nil, http.StatusUnprocessableEntity, `{"error":"crm_refused","message":"Ci sono ancora record su «Prospezione»"}`},
-		"busy":              {mcp.CRMAnswer{Status: http.StatusTooManyRequests, Body: json.RawMessage(`{}`), RetryAfter: "9"}, nil, http.StatusTooManyRequests, `{"error":"crm_busy"}`},
-		"a bad list":        {mcp.CRMAnswer{}, mcp.ErrCRMBadArgument, http.StatusBadRequest, ""},
-		"no CRM":            {mcp.CRMAnswer{}, mcp.ErrCRMUnavailable, http.StatusServiceUnavailable, `{"error":"crm_unavailable"}`},
+		"a Member":        {mcp.CRMAnswer{Status: http.StatusForbidden, Body: json.RawMessage(`{"message":"Only workspace owners and admins"}`)}, nil, http.StatusForbidden, `{"error":"crm_forbidden"}`},
+		"the CRM refuses": {mcp.CRMAnswer{Status: http.StatusUnprocessableEntity, Body: json.RawMessage(`{"message":"Ci sono ancora record su «Prospezione»","errors":{}}`)}, nil, http.StatusUnprocessableEntity, `{"error":"crm_refused","message":"Ci sono ancora record su «Prospezione»"}`},
+		"busy":            {mcp.CRMAnswer{Status: http.StatusTooManyRequests, Body: json.RawMessage(`{}`), RetryAfter: "9"}, nil, http.StatusTooManyRequests, `{"error":"crm_busy"}`},
+		"a bad list":      {mcp.CRMAnswer{}, mcp.ErrCRMBadArgument, http.StatusBadRequest, ""},
+		"no CRM":          {mcp.CRMAnswer{}, mcp.ErrCRMUnavailable, http.StatusServiceUnavailable, `{"error":"crm_unavailable"}`},
 	} {
 		rec := crmSend(t, crmStagesServer(&stubStages{answer: c.answer, err: c.err}), http.MethodPut, "/api/crm/settings/stages", "application/json", change)
 		if rec.Code != c.status {

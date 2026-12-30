@@ -22,7 +22,7 @@ func crmMediaServer(base string, records CRMRecords) http.Handler {
 	return s.Mux()
 }
 
-// A read's signed links reach the browser on the daemon's route, with the separator Relaticle
+// A read's signed links reach the browser on the daemon's route, with the separator the CRM
 // wrote and the answer's key order intact; a stable link and another host's link are left alone.
 func TestCRMMediaLinksPointAtTheDaemon(t *testing.T) {
 	base := "http://aura-crm:8080"
@@ -45,7 +45,7 @@ func TestCRMMediaLinksPointAtTheDaemon(t *testing.T) {
 	}
 }
 
-// Without a media base the answer is Relaticle's, untouched.
+// Without a media base the answer is the CRM's, untouched.
 func TestCRMMediaUnsetLeavesAnswers(t *testing.T) {
 	text := `{"a":"http://aura-crm:8080/media/` + testMediaUUID + `?expires=1&signature=` + testMediaSig + `"}`
 	rec := crmGet(t, crmServer(&stubCRM{payload: mcp.ToolPayload{Text: text}}), "id-1", "/api/crm/notes/01abc")
@@ -69,7 +69,7 @@ func TestCRMMediaForwardsTheSignedRequest(t *testing.T) {
 		w.Header().Set("Cache-Control", "no-store, private")
 		w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Set-Cookie", "relaticle_session=x")
+		w.Header().Set("Set-Cookie", "crm_session=x")
 		_, _ = w.Write([]byte("%PDF-1.4 body"))
 	}))
 	defer crm.Close()
@@ -96,9 +96,9 @@ func TestCRMMediaForwardsTheSignedRequest(t *testing.T) {
 	}
 }
 
-// Relaticle's answers other than the file keep their meaning: an expired link, a missing file, a
-// redirect never followed, a file larger than any Relaticle stores.
-func TestCRMMediaRelaticleAnswers(t *testing.T) {
+// The CRM's answers other than the file keep their meaning: an expired link, a missing file, a
+// redirect never followed, a file larger than any the CRM stores.
+func TestCRMMediaOtherAnswers(t *testing.T) {
 	for name, c := range map[string]struct {
 		handler http.HandlerFunc
 		status  int

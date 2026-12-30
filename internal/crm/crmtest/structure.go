@@ -1,4 +1,4 @@
-//go:build db_integration || crm_oracle
+//go:build db_integration
 
 package crmtest
 
@@ -10,7 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-// Tables are the 18 of Relaticle's 85 that Aura's use of the CRM touches, each after the tables it
+// Tables are the 18 that Aura's use of the CRM touches, each after the tables it
 // refers to.
 var Tables = []string{
 	"users", "workspaces", "workspace_user", "aura_identities",

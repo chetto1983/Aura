@@ -22,8 +22,6 @@ fails. Missed jobs participate in scheduler recovery.
 
 Files uploaded into the CRM (the agent's uploads and attachments) are written to Garage's
 `aura-crm` bucket, so `backup_objects` copies them with the other buckets (see Objects).
-Company and workspace logos stay on the `aura-crm-storage` volume, outside the backup:
-Relaticle pins them to its `public` disk.
 
 ArcadeDB reads [backup.json](../docker/arcadedb/backup.json) at startup. Its defaults
 apply to every database, including identity databases created later. Native
@@ -136,7 +134,7 @@ database when they are missing. Aura starts a stopped container of a module that
 turn the module off first, and not the containers by hand:
 
 1. In Settings, Modules, turn the CRM off. Wait until this prints nothing:
-   `docker compose ps -q aura-crm aura-crm-worker aura-crm-scheduler`.
+   `docker compose ps -q aura-crm`.
 2. Restore the chosen dump as its own role:
 
 ```bash
@@ -145,9 +143,25 @@ docker compose exec -T -e PGPASSWORD="$AURA_CRM_DB_PASSWORD" postgres \
   --clean --if-exists --no-owner --no-acl /backups/aura_crm-YYYYMMDDTHHMMSSZ.dump
 ```
 
-3. Turn the CRM on again.
+3. Only for a dump from before the CRM in Go (the night of the change, or earlier): it holds 66
+   tables the CRM no longer uses. Drop the CRM's own list of what it has already done, so that its
+   next start brings the database to the new shape:
 
-Measured on 2026-12-05 in a cloud container, on Postgres 18.7 and Relaticle 3.14.1:
+```bash
+docker compose exec -T -e PGPASSWORD="$AURA_CRM_DB_PASSWORD" postgres \
+  psql -h 127.0.0.1 -U aura_crm -d aura_crm -c 'DROP TABLE IF EXISTS aura_crm_migrations'
+```
+
+   That start drops those tables for good, and the only copy of them is the dump you restored: keep it.
+   It asks for `AURA_CRM_COPIED=1` in `.env`. An installation that went through the change has it. On
+   another, add it and run `docker compose up --no-start aura-crm`; without it the CRM does not start,
+   and the next update of Aura copies the database and adds it.
+4. Turn the CRM on again.
+
+Step 3 was measured on 2026-12-30, on Postgres 18.7 with synthetic records: without it the restored CRM
+starts with all its records and the 66 tables stay; with it they go, and the records are all there.
+
+The rest was measured on 2026-12-05 in a cloud container, on Postgres 18.7 and the CRM Aura had then, Relaticle 3.14.1:
 - the nightly job dumped five records written through MCP;
 - both containers were then removed, and the dump was restored into a new Postgres,
   where `aura db migrate` had made the role and database, in 1.7 s;
