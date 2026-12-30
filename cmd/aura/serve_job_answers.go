@@ -13,6 +13,7 @@ import (
 	"github.com/chetto1983/aura/internal/conversations"
 	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/db/sqlc"
+	"github.com/chetto1983/aura/internal/locale"
 	"github.com/chetto1983/aura/internal/redact"
 	"github.com/chetto1983/aura/internal/runner"
 	"github.com/chetto1983/aura/internal/steer"
@@ -24,16 +25,17 @@ type jobInbox struct {
 	pool  *pgxpool.Pool
 	queue *steer.PostgresStore
 	conv  *conversations.Store
+	words locale.Locale
 }
 
 var _ runner.JobInbox = jobInbox{}
 
 // jobInboxOrNil is nil without a queue: a nil store in the interface would not read as nil.
-func jobInboxOrNil(pool *pgxpool.Pool, queue *steer.PostgresStore, conv *conversations.Store) runner.JobInbox {
+func jobInboxOrNil(pool *pgxpool.Pool, queue *steer.PostgresStore, conv *conversations.Store, words locale.Locale) runner.JobInbox {
 	if pool == nil || queue == nil || conv == nil {
 		return nil
 	}
-	return jobInbox{pool: pool, queue: queue, conv: conv}
+	return jobInbox{pool: pool, queue: queue, conv: conv, words: words}
 }
 
 // Job is what the job's answer is made from. A job whose answer was stored by a daemon that stopped
@@ -50,7 +52,7 @@ func (j jobInbox) Job(ctx context.Context, identityID, convID, fanoutKey string)
 	if answered {
 		return runner.JobResult{}, false, j.Settle(ctx, identityID, convID, fanoutKey, true)
 	}
-	answer, err := swarm.AnswerJob(bodies)
+	answer, err := swarm.AnswerJob(bodies, locale.Report(ctx, j.words))
 	return runner.JobResult(answer), err == nil, err
 }
 

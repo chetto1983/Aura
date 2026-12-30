@@ -26,9 +26,10 @@ var errRowAlreadyExpired = errors.New("steer: row already expired")
 var errRowHeld = errors.New("steer: row held behind an open parked turn")
 
 // Sweeper expires due steers (D-07/D-08): the TTL is already baked into each row's own
-// expires_at at Push time (steer.PostgresStore.Push), with one readable conversation trace per expired row, written in the SAME transaction that
-// marks it expired. Follows internal/runner/approval_expiry.go's shape exactly: list
-// due candidates, loop, commit each outcome, count, never drive a model turn.
+// expires_at at Push time (steer.PostgresStore.Push), with one readable conversation trace
+// per expired row, written in the SAME transaction that marks it expired. Follows
+// internal/runner/approval_expiry.go's shape exactly: list due candidates, loop, commit each
+// outcome, count, never drive a model turn.
 type Sweeper struct {
 	pool *pgxpool.Pool
 	conv *conversations.Store

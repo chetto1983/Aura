@@ -18,6 +18,7 @@ import (
 	"github.com/chetto1983/aura/internal/channels/telegram"
 	"github.com/chetto1983/aura/internal/conversations"
 	"github.com/chetto1983/aura/internal/llm"
+	"github.com/chetto1983/aura/internal/locale"
 	"github.com/chetto1983/aura/internal/runner"
 	"github.com/chetto1983/aura/internal/steer"
 )
@@ -111,7 +112,7 @@ func TestResultSurvivesARestart(t *testing.T) {
 		if err != nil || len(jobs) != 1 {
 			t.Fatalf("ended jobs %v, %v", jobs, err)
 		}
-		inbox := jobInboxOrNil(c.pool, c.queue, c.homes.store)
+		inbox := jobInboxOrNil(c.pool, c.queue, c.homes.store, tidyLocale{lang: locale.LangIT})
 		job, owed, err := inbox.Job(c.ctx, c.owner, c.convID, jobs[0].FanoutKey)
 		if err != nil || !owed {
 			t.Fatalf("owed %v, %v", owed, err)

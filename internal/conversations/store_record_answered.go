@@ -9,8 +9,8 @@ import (
 )
 
 // RecordIsAnswered reports that the record stored under deliveryKey is in the conversation and that
-// Aura answered it, with no message of the person in between: an answer to that message is not one
-// to the record.
+// Aura answered it, with no message of the person and no other record in between: an answer to those
+// is not one to the record.
 func (s *Store) RecordIsAnswered(ctx context.Context, conversationID, deliveryKey string) (bool, error) {
 	id, err := db.ParseUUID("conversation_id", conversationID)
 	if err != nil {

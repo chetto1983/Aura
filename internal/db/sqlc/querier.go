@@ -905,8 +905,8 @@ type Querier interface {
 	// a repeat is a zero-row update, as SetConversationTitleIfNull's is.
 	RecordConversationTurnTeacherLabel(ctx context.Context, arg RecordConversationTurnTeacherLabelParams) (int64, error)
 	// Whether Aura answered the record that carries a delivery key: a last word of hers (no calls, not
-	// broken off) stands after it with no message of the person in between. A record from outside is no
-	// answer; the message that stands in for one carries the key with ':said'.
+	// broken off) stands after it with no message of the person and no other record in between. A record
+	// from outside is no answer; the message that stands in for one carries the key with ':said'.
 	RecordIsAnswered(ctx context.Context, arg RecordIsAnsweredParams) (bool, error)
 	RecordRetentionArtifactResult(ctx context.Context, arg RecordRetentionArtifactResultParams) (int64, error)
 	// One finished run's effect on its task, in one statement: a success resets the failure count;

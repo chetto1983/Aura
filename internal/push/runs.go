@@ -30,9 +30,9 @@ const (
 	JobFailed
 )
 
-// RunNotice is a scheduled run, or a background job, as a notice tells it. ConversationID is where its result was written,
-// empty when there is nothing to tell any more. Text is a reminder's own words; no other kind shows
-// any.
+// RunNotice is a scheduled run, or a background job, as a notice tells it. ConversationID is where its
+// result was written, empty when there is nothing to tell any more. Text is a reminder's own words; no
+// other kind shows any.
 type RunNotice struct {
 	ConversationID string
 	Kind           RunKind
@@ -66,10 +66,10 @@ func (s *Store) QueueRun(ctx context.Context, identityID, runID string) error {
 	return nil
 }
 
-// tellRun tells a run or a job. A reminder is told always, like an alarm clock: whoever is at the cockpit may
-// have another page of it open. A finished or failed task, or job, is not told while its person uses the
-// cockpit, where its result waits. A finished one waits for the end of the quiet hours; a reminder
-// and a failure do not.
+// tellRun tells a run or a job. A reminder is told always, like an alarm clock: whoever is at the
+// cockpit may have another page of it open. A finished or failed task, or job, is not told while its
+// person uses the cockpit, where its result waits. A finished one waits for the end of the quiet hours;
+// a reminder and a failure do not.
 func (w sweeper) tellRun(ctx context.Context, notice sqlc.ClaimPushNoticeRow) (quietUntil time.Time, err error) {
 	owed, err := w.owed(ctx, notice)
 	if err != nil || len(owed) == 0 {

@@ -259,8 +259,8 @@ SELECT MAX(chain.seq)::int AS seq FROM chain;
 
 -- name: RecordIsAnswered :one
 -- Whether Aura answered the record that carries a delivery key: a last word of hers (no calls, not
--- broken off) stands after it with no message of the person in between. A record from outside is no
--- answer; the message that stands in for one carries the key with ':said'.
+-- broken off) stands after it with no message of the person and no other record in between. A record
+-- from outside is no answer; the message that stands in for one carries the key with ':said'.
 SELECT EXISTS (
     SELECT 1
     FROM aura.conversation_turns record
@@ -275,7 +275,7 @@ SELECT EXISTS (
       AND NOT EXISTS (
           SELECT 1 FROM aura.conversation_turns message
           WHERE message.conversation_id = record.conversation_id
-            AND message.role = 'user'
+            AND (message.role = 'user' OR message.delivery_key IS NOT NULL)
             AND message.seq > record.seq AND message.seq < answer.seq
       )
 )::boolean AS answered;

@@ -27,6 +27,7 @@ import (
 	"github.com/chetto1983/aura/internal/identity"
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/llm"
+	"github.com/chetto1983/aura/internal/locale"
 	"github.com/chetto1983/aura/internal/objectstore"
 	"github.com/chetto1983/aura/internal/runner"
 	"github.com/chetto1983/aura/internal/steer"
@@ -101,7 +102,7 @@ func (c *jobChat) boots(model llm.Client) {
 	reg.Register(&tools.SendFile{Library: c.files, Assets: c.files})
 	reg.Register(meanwhile(func() { c.during() }))
 	reg.Register(makesFile{c.files})
-	inbox := jobInboxOrNil(c.pool, c.queue, c.homes.store)
+	inbox := jobInboxOrNil(c.pool, c.queue, c.homes.store, tidyLocale{lang: locale.LangIT})
 	if c.inbox != nil {
 		inbox = c.inbox(inbox)
 	}

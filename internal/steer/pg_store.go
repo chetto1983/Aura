@@ -43,9 +43,9 @@ func NewPostgresStore(pool *pgxpool.Pool, cfg Config) *PostgresStore {
 }
 
 // Push enqueues text for conv, tagged with source (the channel that produced it — the
-// cockpit HTTP route, the Telegram dispatch path, or one of Aura's own). Validates in order — empty/whitespace, oversize,
-// per-conversation capacity — returning a distinct sentinel for each so a caller never
-// has to string-match. A refused Push never touches the queue.
+// cockpit HTTP route, the Telegram dispatch path, or one of Aura's own). Validates in order —
+// empty/whitespace, oversize, per-conversation capacity — returning a distinct sentinel for
+// each so a caller never has to string-match. A refused Push never touches the queue.
 //
 // Push's signature carries neither a context.Context nor an identity: it is called
 // verbatim as (conv, source, text string) error by internal/agui/server_run_steer.go and
@@ -188,7 +188,7 @@ func (s *PostgresStore) drain(ctx context.Context, conv string, scope workerScop
 
 // Hold keeps conv's queued rows from expiring while a parked turn of conv is open (D24): the
 // steer waits for the turn to close rather than lapsing, or being skipped by Drain, while the
-// operator decides. A worker's row keeps its expiry.
+// operator decides. A job's result has no expiry to hold.
 func (s *PostgresStore) Hold(ctx context.Context, conv string) error {
 	if s == nil || s.pool == nil {
 		return fmt.Errorf("steer: hold: store is not configured")

@@ -56,7 +56,7 @@ func (p delegationWakeProcessor) ProcessOnce(ctx context.Context) (int, error) {
 func newDelegationDelivery(chat *chatEnv, reg *channels.Registry, cockpit func(ctx context.Context, identityID, conversationID, fanoutKey string) (bool, error)) *swarm.DelegationDelivery {
 	chats := conversationRecorder{store: chat.conv, runner: chat.run, telegram: telegram.New(chat.pool)}
 	delivery := &swarm.DelegationDelivery{Recorder: chats}
-	inbox := jobInboxOrNil(chat.pool, chat.steer, chat.conv)
+	inbox := jobInboxOrNil(chat.pool, chat.steer, chat.conv, chat.locale())
 	if inbox == nil || cockpit == nil {
 		return delivery
 	}

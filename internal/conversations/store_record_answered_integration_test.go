@@ -25,16 +25,17 @@ func TestARecordIsAnsweredByAurasOwnLastWordAlone(t *testing.T) {
 		after []AppendTurnParams
 		want  bool
 	}{
-		"nothing after it":        {nil, false},
-		"her answer":              {[]AppendTurnParams{{}}, true},
-		"her answer after a call": {[]AppendTurnParams{{ToolCalls: calls}, {Role: llm.RoleTool, ToolCallID: "c1"}, {}}, true},
-		"a call alone":            {[]AppendTurnParams{{ToolCalls: calls}, {Role: llm.RoleTool, ToolCallID: "c1"}}, false},
-		"a broken answer":         {[]AppendTurnParams{{Interrupted: InterruptedTimeout}}, false},
-		"another record":          {[]AppendTurnParams{{DeliveryKey: "run:1"}}, false},
-		"another job's words":     {[]AppendTurnParams{{DeliveryKey: "f-aaaaaaaaaaaaaaaa:said"}}, false},
-		"its own words":           {[]AppendTurnParams{{DeliveryKey: key + ":said"}}, true},
-		"the answer to a message": {[]AppendTurnParams{{Role: llm.RoleUser}, {}}, false},
-		"her answer, then a talk": {[]AppendTurnParams{{}, {Role: llm.RoleUser}, {}}, true},
+		"nothing after it":          {nil, false},
+		"her answer":                {[]AppendTurnParams{{}}, true},
+		"her answer after a call":   {[]AppendTurnParams{{ToolCalls: calls}, {Role: llm.RoleTool, ToolCallID: "c1"}, {}}, true},
+		"a call alone":              {[]AppendTurnParams{{ToolCalls: calls}, {Role: llm.RoleTool, ToolCallID: "c1"}}, false},
+		"a broken answer":           {[]AppendTurnParams{{Interrupted: InterruptedTimeout}}, false},
+		"another record":            {[]AppendTurnParams{{DeliveryKey: "run:1"}}, false},
+		"another job's words":       {[]AppendTurnParams{{DeliveryKey: "f-aaaaaaaaaaaaaaaa:said"}}, false},
+		"the answer to another job": {[]AppendTurnParams{{DeliveryKey: "f-aaaaaaaaaaaaaaaa"}, {}}, false},
+		"its own words":             {[]AppendTurnParams{{DeliveryKey: key + ":said"}}, true},
+		"the answer to a message":   {[]AppendTurnParams{{Role: llm.RoleUser}, {}}, false},
+		"her answer, then a talk":   {[]AppendTurnParams{{}, {Role: llm.RoleUser}, {}}, true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			tr := newTree(t)

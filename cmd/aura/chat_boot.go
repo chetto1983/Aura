@@ -544,7 +544,7 @@ func assembleChatEnv(
 		// plan 02) — avoids the classic Go nil-interface trap (D-06).
 		Steer:           runner.SteerInboxOrNil(steerInbox),
 		SteerHold:       runner.SteerHolderOrNil(steerInbox),
-		Jobs:            jobInboxOrNil(pool, steerInbox, convStore),
+		Jobs:            jobInboxOrNil(pool, steerInbox, convStore, newLocale(pool, cfg)),
 		BackgroundCalls: toolHandles.BackgroundCalls,
 	}
 	wireChatReasoningMemory(&deps, reasoningMemory)

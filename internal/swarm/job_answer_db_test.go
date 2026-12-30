@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/chetto1983/aura/internal/documents"
+	"github.com/chetto1983/aura/internal/locale"
 	"github.com/chetto1983/aura/internal/steer"
 )
 
@@ -71,7 +72,7 @@ func TestAJobOfThreeIsOneAnswerWhenItsLastWorkerEnds(t *testing.T) {
 	if err != nil || len(bodies) != 3 {
 		t.Fatalf("%d results, %v, want three", len(bodies), err)
 	}
-	answer, err := AnswerJob(bodies)
+	answer, err := AnswerJob(bodies, locale.LangIT)
 	if err != nil {
 		t.Fatal(err)
 	}

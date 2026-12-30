@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/chetto1983/aura/internal/agent"
+	"github.com/chetto1983/aura/internal/locale"
 	"github.com/chetto1983/aura/internal/steer"
 )
 
@@ -27,7 +28,7 @@ func queuedReports(t *testing.T, reports ...ChildReport) []string {
 
 func answerOf(t *testing.T, reports ...ChildReport) JobAnswer {
 	t.Helper()
-	answer, err := AnswerJob(queuedReports(t, reports...))
+	answer, err := AnswerJob(queuedReports(t, reports...), locale.LangIT)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,12 +106,12 @@ func TestAnEmptyReportStillHasAnAnswer(t *testing.T) {
 
 func TestAReportThatCannotBeReadIsAFailure(t *testing.T) {
 	for _, body := range []string{"not json", "[]", "null", `{"summary":"x"}`} {
-		answer, err := AnswerJob([]string{body})
+		answer, err := AnswerJob([]string{body}, locale.LangIT)
 		if err != nil || !strings.Contains(answer.Line, "did not work") {
 			t.Errorf("%s: %q, %v; want the person told it did not work", body, answer.Line, err)
 		}
 	}
-	if _, err := AnswerJob(nil); err == nil {
+	if _, err := AnswerJob(nil, locale.LangIT); err == nil {
 		t.Error("a job with no reports has an answer")
 	}
 }
@@ -136,6 +137,26 @@ func TestWhatIsSaidWhenTheModelFails(t *testing.T) {
 				t.Errorf("the worker's words are stored bare: %q", said)
 			}
 		})
+	}
+}
+
+// Whoever does not read Italian is told in English, in every case.
+func TestWhatIsSaidIsInThePersonsLanguage(t *testing.T) {
+	done := partDone
+	done.Summary = ""
+	for want, parts := range map[string][]ChildReport{
+		"In Documents: confronto.xlsx.":                                  {done},
+		"The job “Prezzi” is finished.":                                  {{Status: StatusOK}},
+		"The job “Prezzi” did not work. Do you want me to try again?":    {{Status: StatusFailed}},
+		"One part did not work: “voli”. Do you want me to try it again?": {{Status: StatusOK}, {Status: StatusFailed, Goal: "voli"}},
+		"Some parts did not work: “a”, “b”. Do you want me to try them again?": {
+			{Status: StatusOK}, {Status: StatusFailed, Goal: "a"}, {Status: StatusFailed, Goal: "b"},
+		},
+	} {
+		answer, err := AnswerJob(queuedReports(t, parts...), locale.LangEN)
+		if err != nil || answer.Said != want {
+			t.Errorf("said %q, %v; want %q", answer.Said, err, want)
+		}
 	}
 }
 

@@ -1730,7 +1730,7 @@ Measured once branches were wired (2026-10-27):
   - The snapshot had three leaves and two roots.
 - **One cockpit defect found by the run.** The read after a run could undo a branch switch made
   in the second before it landed.
-  - The read is `useWorkerReportRefresh`. It fires on the coordinator status, which the watch
+  - The read is `useRunRefresh` (`useWorkerReportRefresh` until 2026-12-30). It fires on the coordinator status, which the watch
     stream reports for every run.
   - A switch now advances `historyRequestRef` the way a send does.
 - **Mutation**:

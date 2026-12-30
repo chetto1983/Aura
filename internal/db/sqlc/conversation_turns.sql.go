@@ -1208,7 +1208,7 @@ SELECT EXISTS (
       AND NOT EXISTS (
           SELECT 1 FROM aura.conversation_turns message
           WHERE message.conversation_id = record.conversation_id
-            AND message.role = 'user'
+            AND (message.role = 'user' OR message.delivery_key IS NOT NULL)
             AND message.seq > record.seq AND message.seq < answer.seq
       )
 )::boolean AS answered
@@ -1220,8 +1220,8 @@ type RecordIsAnsweredParams struct {
 }
 
 // Whether Aura answered the record that carries a delivery key: a last word of hers (no calls, not
-// broken off) stands after it with no message of the person in between. A record from outside is no
-// answer; the message that stands in for one carries the key with ':said'.
+// broken off) stands after it with no message of the person and no other record in between. A record
+// from outside is no answer; the message that stands in for one carries the key with ':said'.
 func (q *Queries) RecordIsAnswered(ctx context.Context, arg RecordIsAnsweredParams) (bool, error) {
 	row := q.db.QueryRow(ctx, recordIsAnswered, arg.ConversationID, arg.DeliveryKey)
 	var answered bool
