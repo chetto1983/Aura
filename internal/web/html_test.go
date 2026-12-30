@@ -140,6 +140,22 @@ func TestExtractMarkdown_ALongListIsNotAReflist(t *testing.T) {
 	}
 }
 
+// Every "Notes" goes with what is under it. The page is read once: one search for each took minutes on the last case.
+func TestWithoutReferences(t *testing.T) {
+	for name, tc := range map[string]struct{ md, want string }{
+		"its smaller headings go too": {"a\n## Notes\nx\n### 1\ny\n## Next\nb", "a\n## Next\nb"},
+		"one after the other":         {"a\n### Notes\nx\n## References\ny\n### z\n# Next\nb", "a\n# Next\nb"},
+		"the last section":            {"a\n## notes \nx", "a\n"},
+		"only the word alone":         {"a\n## Notes on wood\nx", "a\n## Notes on wood\nx"},
+		"no heading":                  {"a", "a"},
+		"very many":                   {strings.Repeat("## Notes\nx\n## Next\n", 50_000), strings.Repeat("## Next\n", 50_000)},
+	} {
+		if got := withoutReferences(tc.md); got != tc.want {
+			t.Errorf("%s: %.80q, want %.80q", name, got, tc.want)
+		}
+	}
+}
+
 // TestExtractMarkdown_LowContentAfterCleanup exercises the post-cleanup low_content
 // re-evaluation: a page whose readable body is short once the references tail is
 // truncated must be flagged low_content even though the raw page had a Node.

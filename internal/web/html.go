@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -22,11 +23,11 @@ const lowContentRunes = 250
 // (not natural-language prose), so a regex over it is safe.
 var citationAnchorRe = regexp.MustCompile(`\[(?:[^\[\]\\]|\\.)*\]\(#cite_(?:note|ref)[^)]*\)`)
 
-// referencesHeadingRe matches a markdown heading whose text is exactly one of the
-// reference section words. Its section is the citations bulk and is dropped.
-var referencesHeadingRe = regexp.MustCompile(`(?im)^(#{1,6})\s+(?:References|Notes|Citations|Bibliography)\s*$`)
+// headingRe matches a markdown heading; its groups are the hashes and the text.
+var headingRe = regexp.MustCompile(`(?m)^(#{1,6})[ \t]+(.*)$`)
 
-var headingRe = regexp.MustCompile(`(?m)^(#{1,6})\s`)
+// referencesTitles are the section words, lower case, whose section is the citations bulk and is dropped.
+var referencesTitles = []string{"references", "notes", "citations", "bibliography"}
 
 // converterCommentRe matches the `<!--THE END-->` HTML-comment artifact the
 // markdown converter emits around list boundaries; it is noise, never content.
@@ -101,20 +102,26 @@ func cleanMarkdown(md string) string {
 // withoutReferences drops each references section, up to the next heading of its
 // level or above: a page can go on after its "Notes".
 func withoutReferences(md string) string {
-	for {
-		loc := referencesHeadingRe.FindStringSubmatchIndex(md)
-		if loc == nil {
-			return md
+	var kept strings.Builder
+	from, dropped := 0, 0 // dropped is the level of the section being left out, 0 for none
+	for _, h := range headingRe.FindAllStringSubmatchIndex(md, -1) {
+		level := h[3] - h[2]
+		if dropped > 0 && level > dropped {
+			continue
 		}
-		level, end := loc[3]-loc[2], len(md)
-		for _, next := range headingRe.FindAllStringSubmatchIndex(md[loc[1]:], -1) {
-			if next[3]-next[2] <= level {
-				end = loc[1] + next[0]
-				break
+		if slices.Contains(referencesTitles, strings.ToLower(strings.TrimSpace(md[h[4]:h[5]]))) {
+			if dropped == 0 {
+				kept.WriteString(md[from:h[0]])
 			}
+			dropped = level
+		} else if dropped > 0 {
+			from, dropped = h[0], 0
 		}
-		md = md[:loc[0]] + md[end:]
 	}
+	if dropped == 0 {
+		kept.WriteString(md[from:])
+	}
+	return kept.String()
 }
 
 // dropReflists removes a wiki's list of citations, known by its items' cite_note ids: readability can drop
