@@ -158,6 +158,31 @@ describe('the title', () => {
   });
 });
 
+describe('a title changed twice', () => {
+  it('keeps a note that is not added yet through both', async () => {
+    const { path } = await open();
+    await typeNote('Richiamare Zanetti');
+    showDetails();
+    for (const [name, at] of [
+      ['Fattura marzo', 'd2-bis'],
+      ['Fattura aprile', 'd2-bis-bis'],
+    ] as const) {
+      type(name);
+      fireEvent.click(button('Salva'));
+      await title(name);
+      expect(path()).toBe(`/documents/document/${at}`);
+      await waitFor(() => {
+        expect(screen.queryByRole('button', { name: 'Salva' })).toBeNull();
+      });
+    }
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Note' }), { button: 0 });
+    expect(await screen.findByLabelText('Nuova nota')).toHaveProperty(
+      'value',
+      'Richiamare Zanetti',
+    );
+  });
+});
+
 describe('a title that is refused', () => {
   it.each([
     ['title_empty', '', 'Scrivi un titolo: un documento non può restare senza.'],
