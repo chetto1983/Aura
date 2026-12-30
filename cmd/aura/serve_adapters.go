@@ -27,6 +27,7 @@ import (
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/messagedrafts"
 	"github.com/chetto1983/aura/internal/onboarding"
+	"github.com/chetto1983/aura/internal/sandbox/usersandbox"
 	"github.com/chetto1983/aura/internal/skilladapters"
 	"github.com/chetto1983/aura/internal/skills"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -291,8 +292,8 @@ func taskStorePool(ts *cronTaskStore) *pgxpool.Pool {
 // plugin_pack is registered beside them because a pack IS a group of skills plus the
 // connectors that ship alongside. Its plugin backend is bound later, at serve boot, once the
 // registry, the library and the live mount exist (wireAGUIServer).
-func registerSkillTools(reg *tools.Registry, cfg *config.Config, writerPool *pgxpool.Pool) (*tools.SkillManageTool, *tools.PackTool) {
-	skillTool := newSkillTool(cfg, writerPool)
+func registerSkillTools(reg *tools.Registry, cfg *config.Config, writerPool *pgxpool.Pool, router *usersandbox.SandboxRouter) (*tools.SkillManageTool, *tools.PackTool) {
+	skillTool := newSkillTool(cfg, writerPool, router)
 	manageTool := &tools.SkillManageTool{Skills: skillTool}
 	reg.Register(skillTool)
 	reg.Register(manageTool)
@@ -313,7 +314,7 @@ func skillInstallHook(manage *tools.SkillManageTool) func(context.Context, strin
 	return manage.Skills.InstallSource
 }
 
-func newSkillTool(cfg *config.Config, writerPool *pgxpool.Pool) *tools.SkillTool {
+func newSkillTool(cfg *config.Config, writerPool *pgxpool.Pool, router *usersandbox.SandboxRouter) *tools.SkillTool {
 	if cfg == nil || cfg.SkillsDir == "" {
 		return &tools.SkillTool{}
 	}
@@ -337,8 +338,13 @@ func newSkillTool(cfg *config.Config, writerPool *pgxpool.Pool) *tools.SkillTool
 		w := newSkillWriter(cfg, writerPool)
 		// The model's install path is the SAME Installer the cockpit uses — one fetch +
 		// validate + audit implementation, not a second one that could drift.
+		// The fetch runs in the installing identity's sandbox box (issue #419),
+		// never in the daemon: install scripts get the box, not Aura's volumes.
+		transport := skillBoxTransport{router: router}
 		installer := skills.NewInstaller(skills.InstallerConfig{
 			Writer:       w,
+			Fetch:        transport.fetchFor(),
+			Find:         transport.findFor(),
 			Blocklist:    cfg.SkillInjectionBlocklist,
 			BodyCapBytes: cfg.SkillBodyCapBytes,
 			WorkDir:      cfg.RunDir,

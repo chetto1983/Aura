@@ -19,8 +19,9 @@ import (
 // SKW-01/02 install posture (Claude-Code parity, operator directive 2026-06-21): the install
 // fetches + validates + ACTIVATES directly — no approval pause, no "stage for approval"
 // two-step. The five write-boundary validations + the loader-level injection blocklist still
-// run on every body before activation (the intrinsic security keep), and the container is the
-// blast boundary (post-D-09: no --ignore-scripts). The installed skill lands in the active
+// run on every body before activation (the intrinsic security keep), and the installing
+// identity's sandbox box is the blast boundary (post-D-09: no --ignore-scripts; issue
+// #419 moved the fetch out of the daemon). The installed skill lands in the active
 // loader immediately.
 //
 // SKW-03 restore-collision guard: the restore handler maps the provider's
@@ -200,7 +201,10 @@ func (s *Server) handleSkillCatalog(w http.ResponseWriter, r *http.Request) {
 	if !s.beginSkillsRead(w) {
 		return
 	}
-	res, err := s.governanceWrite.Skills.Search(r.Context(), strings.TrimSpace(r.URL.Query().Get("q")))
+	// The catalog CLI fallback runs in the caller's sandbox box, so the actor
+	// travels with the query even though the search itself writes nothing.
+	actor, _ := principalIdentityID(r)
+	res, err := s.governanceWrite.Skills.Search(r.Context(), actor, strings.TrimSpace(r.URL.Query().Get("q")))
 	if err != nil {
 		writeSkillsWriteError(w, err)
 		return

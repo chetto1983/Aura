@@ -333,7 +333,7 @@ func TestSkillsProvidersCarryACapabilitySource(t *testing.T) {
 	name := "wr-" + uuid.Must(uuid.NewV7()).String()[:8]
 	_, _, _, pool := buildSkillsInstall(t, cfg, name, "wiring fixture body")
 
-	provider := buildSkillsWriteProvider(cfg, pool, nil)
+	provider := buildSkillsWriteProvider(cfg, pool, nil, nil)
 	adapter, ok := provider.(skillsWriteAdapter)
 	if !ok {
 		t.Fatalf("write provider is %T, want skillsWriteAdapter", provider)
