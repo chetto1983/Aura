@@ -64,9 +64,12 @@ it('accepts a file drop and keeps successful uploads waiting across document des
 });
 
 function mount(path = '/documents') {
-  const router = createMemoryRouter([{ path: '/documents/*', element: <DocumentsSurface /> }], {
-    initialEntries: [path],
-  });
+  const router = createMemoryRouter(
+    [{ path: '/documents/*', element: <DocumentsSurface onAskAura={vi.fn()} /> }],
+    {
+      initialEntries: [path],
+    },
+  );
   const result = render(
     <QueryClientProvider client={documentsClient()}>
       <RouterProvider router={router} />

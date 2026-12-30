@@ -46,7 +46,7 @@ func TestWorkspaceContentSearchPagesAndSelection(t *testing.T) {
 	if err != nil || len(selected) != 61 {
 		t.Fatalf("selection=%d %v", len(selected), err)
 	}
-	name, err := s.List(ctx, id, ListQuery{Search: "Cedar"})
+	name, err := s.List(ctx, id, ListQuery{Search: "Cedar", SearchMode: "name"})
 	if err != nil || name.Total != 0 {
 		t.Fatalf("name=%+v %v", name, err)
 	}

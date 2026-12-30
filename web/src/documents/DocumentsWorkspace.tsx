@@ -39,7 +39,14 @@ function moveRowFocus(delta: 1 | -1) {
   row?.scrollIntoView({ block: 'nearest' });
 }
 
-export default function DocumentsWorkspace({ upload }: { readonly upload?: ReactNode }) {
+export default function DocumentsWorkspace({
+  upload,
+  onAskAura,
+}: {
+  readonly upload?: ReactNode;
+  /** Writes a question in the main chat, unsent. */
+  readonly onAskAura: (question: string) => void;
+}) {
   const { t } = useTranslation();
   const { identityId } = useCapabilities();
   const { pathname, search } = useLocation();
@@ -69,6 +76,8 @@ export default function DocumentsWorkspace({ upload }: { readonly upload?: React
     enabled: !!identityId,
   });
   const { rows, total, facets } = page;
+  // A page past the end is empty too, and there the search did find.
+  const notFound = total === 0 ? filter.search.trim() : '';
   const bulk = useBulkEdit({ rows, total, filter, facets, recount: page.recount });
   const open = (id: string) => {
     void navigate(documentHref(id, pathname, query));
@@ -227,8 +236,22 @@ export default function DocumentsWorkspace({ upload }: { readonly upload?: React
         </p>
       ) : rows.length === 0 ? (
         <div className="grid flex-1 place-content-center gap-3 p-6 text-center">
-          <h2 className="font-display text-xl">{t('documents.workspace.empty')}</h2>
+          <h2 className="line-clamp-4 font-display text-xl wrap-anywhere">
+            {notFound === ''
+              ? t('documents.workspace.empty')
+              : t('documents.workspace.noneFound', { search: notFound })}
+          </h2>
           <p className="text-sm text-text-muted">{t('documents.workspace.emptyHint')}</p>
+          {notFound !== '' && (
+            <Button
+              className="min-h-[44px]"
+              onClick={() => {
+                onAskAura(t('documents.workspace.askAuraQuestion', { search: notFound }));
+              }}
+            >
+              {t('documents.workspace.askAura')}
+            </Button>
+          )}
           <Button
             variant="outline"
             onClick={() => {

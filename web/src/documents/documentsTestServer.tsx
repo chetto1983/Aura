@@ -462,16 +462,18 @@ export function documentsClient(retry: number | false = false) {
 /** renderDocuments opens the cockpit's documents; retry is what the app's query client retries,
  * which a query that sets its own retry must not follow. */
 export function renderDocuments(path = '/documents/library', retry: number | false = false) {
-  const router = createMemoryRouter([{ path: '/documents/*', element: <DocumentsSurface /> }], {
-    initialEntries: [path],
-  });
+  const onAskAura = vi.fn();
+  const router = createMemoryRouter(
+    [{ path: '/documents/*', element: <DocumentsSurface onAskAura={onAskAura} /> }],
+    { initialEntries: [path] },
+  );
   const client = documentsClient(retry);
   const view = render(
     <QueryClientProvider client={client}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  return { ...view, router, client };
+  return { ...view, router, client, onAskAura };
 }
 
 /** renderDetail opens one document's detail on its own, with the callbacks it reports to. */

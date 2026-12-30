@@ -234,11 +234,11 @@ func TestLibraryListExcludesUnassignedAndSearches(t *testing.T) {
 	if err != nil || !slices.Equal(keysOf(notUrgent.Rows), []string{"chat/a.pdf", "chat/c.txt"}) {
 		t.Fatalf("not urgent = %v, %v", keysOf(notUrgent.Rows), err)
 	}
-	found, err := s.List(ctx, id, ListQuery{Search: "B.XL", Fields: arcadedb.FieldFilter{IncludeUnreviewed: true}})
+	found, err := s.List(ctx, id, ListQuery{Search: "B.XL", SearchMode: "name", Fields: arcadedb.FieldFilter{IncludeUnreviewed: true}})
 	if err != nil || !slices.Equal(keysOf(found.Rows), []string{"chat/b.xlsx"}) {
 		t.Fatalf("search = %v, %v", keysOf(found.Rows), err)
 	}
-	if literal, err := s.List(ctx, id, ListQuery{Search: "%"}); err != nil || literal.Total != 0 {
+	if literal, err := s.List(ctx, id, ListQuery{Search: "%", SearchMode: "name"}); err != nil || literal.Total != 0 {
 		t.Fatalf("a %% in the search matched as a wildcard: %v, %v", keysOf(literal.Rows), err)
 	}
 	all, err := s.List(ctx, id, ListQuery{Fields: arcadedb.FieldFilter{IncludeUnreviewed: true}})

@@ -93,20 +93,74 @@ func workspacePredicates(q ListQuery, params map[string]any, stored bool) []stri
 	return out
 }
 
+const (
+	admitsNothing = "1 = 0"
+	// Not LIKE: it has no way to write a backslash at the end of what it looks for (26.12.1, QueryHelper.like).
+	nameHoldsIt = "file_name.toLowerCase().indexOf(:search) > -1"
+	textHoldsIt = "source_key IN :content_keys"
+)
+
+// asValue asks a condition as the value of an if(), which the planner leaves whole: an OR in the WHERE it
+// splits into blocks, each beside the other filters. Measured 2026-12-30 on 26.12.1, a word that 20,000
+// documents hold, inside a folder: the page in 0.9 s, and 0.2 s asked so.
+func asValue(condition string) string { return "if((" + condition + "), true, false) = true" }
+
+// searchPredicate is what q's search admits, "" when it has none, and the text's matches when it
+// looked there: one reading of the passages, or the one remembered from the last minutes while the
+// library has not changed.
+func (s *Store) searchPredicate(ctx context.Context, identityID string, c *arcadedb.Client, q ListQuery, params map[string]any) (string, *contentHits, error) {
+	search := strings.TrimSpace(q.Search)
+	if search == "" {
+		return "", nil, nil
+	}
+	if q.SearchMode != "content" {
+		params["search"] = strings.ToLower(search)
+	}
+	if q.SearchMode == "name" {
+		return nameHoldsIt, nil, nil
+	}
+	ingested, err := hasIndexedDocuments(ctx, c)
+	if err != nil {
+		return "", nil, err
+	}
+	if !ingested {
+		return admitsNothing, nil, nil
+	}
+	version, err := readLibraryVersion(ctx, c)
+	if err != nil {
+		return "", nil, err
+	}
+	phrase := lucenePhrase(search)
+	hits, err := s.searches.hits(ctx, identityID, phrase, version, s.now(), func(ctx context.Context) (contentHits, error) {
+		return readContentHits(ctx, c, phrase)
+	})
+	if err != nil {
+		return "", nil, err
+	}
+	params["content_keys"] = hits.keys
+	switch {
+	case q.SearchMode != "content":
+		return asValue(nameHoldsIt + " OR " + textHoldsIt), &hits, nil
+	case len(hits.keys) == 0:
+		return admitsNothing, &hits, nil
+	}
+	return textHoldsIt, &hits, nil
+}
+
 // lucenePhrase quotes a search as one Lucene phrase, so SEARCH_INDEX matches it literally
 // (https://docs.arcadedb.com/arcadedb/how-to/data-modeling/full-text-index).
 func lucenePhrase(search string) string {
 	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(strings.TrimSpace(search)) + `"`
 }
 
-// PassageMatch is where a content search matched a document: the passage's text, and its place
+// PassageMatch is where a search matched a document: the passage's text, and its place
 // as the document search cites it, chars=<start>-<end> or ordinal=<n>.
 type PassageMatch struct {
 	Text    string `json:"text"`
 	Locator string `json:"locator"`
 }
 
-// contentHits is one reading of a content search: the documents holding the phrase, by key, each
+// contentHits is one reading of the text for a search: the documents holding the phrase, by key, each
 // with the record id of its best passage.
 type contentHits struct {
 	keys []string
@@ -157,9 +211,9 @@ func readLibraryVersion(ctx context.Context, c *arcadedb.Client) (libraryVersion
 	return libraryVersion{passages: int64(passages), latest: str(rows[0]["latest"])}, nil
 }
 
-// withMatches gives each row of a content search the passage hits names for it; any other search
-// leaves rows without one. A remembered record id may since hold another document's passage, as
-// after a re-ingest, so a passage counts only for the document it was asked for.
+// withMatches gives each row the passage hits names for it; a row found by its name alone has none.
+// A remembered record id may since hold another document's passage, as after a re-ingest, so a passage
+// counts only for the document it was asked for.
 func withMatches(ctx context.Context, c *arcadedb.Client, rows []DocumentRow, hits *contentHits) error {
 	if hits == nil || len(rows) == 0 {
 		return nil
@@ -169,6 +223,9 @@ func withMatches(ctx context.Context, c *arcadedb.Client, rows []DocumentRow, hi
 		if rid, ok := hits.best[row.SourceKey]; ok {
 			asked[rid] = row.SourceKey
 		}
+	}
+	if len(asked) == 0 {
+		return nil
 	}
 	passages, err := c.Query(ctx,
 		"SELECT @rid AS rid, source_key, text, ordinal, char_start, char_end FROM Passage WHERE @rid IN :rids",

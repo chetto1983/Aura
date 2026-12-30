@@ -68,19 +68,6 @@ export function FilterBar(props: FilterBarProps) {
 
   const advanced = (
     <>
-      <Select
-        size="sm"
-        className="min-h-[44px] w-auto md:min-h-8"
-        aria-label={t('documents.workspace.searchMode')}
-        value={filter.searchMode}
-        options={['content', 'name'].map((value) => ({
-          value,
-          label: t(`documents.workspace.${value}`),
-        }))}
-        onValueChange={(value) => {
-          onChange({ ...filter, searchMode: value === 'name' ? 'name' : 'content' });
-        }}
-      />
       <CustomFilters
         fields={customFields}
         filter={filter}

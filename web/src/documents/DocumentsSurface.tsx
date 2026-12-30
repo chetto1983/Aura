@@ -42,18 +42,22 @@ function shortcutArea(destination: string): ShortcutArea {
   return 'global';
 }
 
-export default function DocumentsSurface({ mobileMenu }: { readonly mobileMenu?: ReactNode }) {
+interface DocumentsSurfaceProps {
+  readonly mobileMenu?: ReactNode;
+  /** Writes a question in the main chat, unsent. */
+  readonly onAskAura: (question: string) => void;
+}
+
+export default function DocumentsSurface(props: DocumentsSurfaceProps) {
   // The cockpit mounts only with /api/me answered, so the identity is known here.
   const { identityId } = useCapabilities();
-  return <Surface key={identityId} identity={identityId} mobileMenu={mobileMenu} />;
+  return <Surface key={identityId} identity={identityId} {...props} />;
 }
 function Surface({
   identity,
   mobileMenu,
-}: {
-  readonly identity: string;
-  readonly mobileMenu?: ReactNode;
-}) {
+  onAskAura,
+}: DocumentsSurfaceProps & { readonly identity: string }) {
   const { t } = useTranslation();
   const { pathname } = useLocation();
   const navigate = useNavigate();
@@ -94,7 +98,7 @@ function Surface({
       break;
     case 'library':
     case 'inbox':
-      content = <DocumentsWorkspace upload={uploadButton} />;
+      content = <DocumentsWorkspace upload={uploadButton} onAskAura={onAskAura} />;
       break;
     case 'processing':
       content = (

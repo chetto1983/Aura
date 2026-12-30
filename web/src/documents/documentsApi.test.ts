@@ -10,9 +10,9 @@ import {
 } from './documentsApi';
 
 describe('documentsQuery', () => {
-  it('explicitly requests Documents and content search for the default library', () => {
+  it('explicitly requests Documents for the default library', () => {
     expect(documentsQuery(EMPTY_FILTER, { sort: '', offset: 0, limit: 50 })).toBe(
-      'file_type=documents&search_mode=content&offset=0&limit=50',
+      'file_type=documents&offset=0&limit=50',
     );
   });
 
@@ -109,7 +109,6 @@ describe('bulkApply', () => {
           needs_review: false,
           duplicates: false,
           file_type: 'documents',
-          search_mode: 'content',
           inbox: false,
           custom: [],
         },
@@ -134,7 +133,6 @@ it('keeps an equal-sized media selection on the same GET and bulk filter', async
   const filter = {
     ...EMPTY_FILTER,
     fileType: 'video' as const,
-    searchMode: 'content' as const,
     inbox: true,
     custom: [{ field: 'custom:invoice', operator: 'eq' as const, value: 'Cedar' }],
   };
@@ -149,7 +147,7 @@ it('keeps an equal-sized media selection on the same GET and bulk filter', async
   expect(sent).toMatchObject({
     selection: {
       expected_count: 2,
-      filter: { file_type: 'video', search_mode: 'content', inbox: true, custom: filter.custom },
+      filter: { file_type: 'video', inbox: true, custom: filter.custom },
     },
   });
   vi.unstubAllGlobals();

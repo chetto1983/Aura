@@ -31,7 +31,7 @@ func hasIndexedDocuments(ctx context.Context, c *arcadedb.Client) (bool, error) 
 	rows, err := c.Query(ctx, "SELECT name FROM schema:types WHERE name = :name",
 		map[string]any{"name": arcadedb.IndexedDocumentType})
 	if err != nil {
-		return false, fmt.Errorf("read the pass state: %w", err)
+		return false, fmt.Errorf("look for indexed documents: %w", err)
 	}
 	return len(rows) > 0, nil
 }

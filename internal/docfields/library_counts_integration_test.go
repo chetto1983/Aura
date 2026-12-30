@@ -148,9 +148,9 @@ func TestLibraryCountsMatchTheScan(t *testing.T) {
 			{"to review", ListQuery{NeedsReview: true}, 1},
 			{"inbox", ListQuery{Inbox: true}, 6},
 			{"duplicates", ListQuery{DuplicatesOnly: true}, 2},
-			{"a name search", ListQuery{Search: "a"}, 7},
+			{"a name search", ListQuery{Search: "a", SearchMode: "name"}, 7},
 			{"a later page by name", ListQuery{Sort: "file_name", Offset: 1, Limit: 2}, 7},
-			{"nothing", ListQuery{Search: "nessuno"}, 0},
+			{"nothing", ListQuery{Search: "nessuno", SearchMode: "name"}, 0},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				sc, err := s.libraryScope(ctx, id, tc.q)
@@ -232,7 +232,7 @@ func TestLibraryCountsFallBackWhenAFieldHoldsMoreValues(t *testing.T) {
 
 func TestLibraryCountsFallBackWhenTheServerRefuses(t *testing.T) {
 	s, ctx, id, c, _ := countsLibrary(t)
-	sc, err := s.libraryScope(ctx, id, ListQuery{Search: "chat"})
+	sc, err := s.libraryScope(ctx, id, ListQuery{Search: "chat", SearchMode: "name"})
 	if err != nil {
 		t.Fatal(err)
 	}

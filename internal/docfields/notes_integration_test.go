@@ -39,9 +39,9 @@ func TestANoteIsSearchableOnlyThroughTheNoteFilter(t *testing.T) {
 	if got := list(ListQuery{Note: "Zanetti"}); !slices.Equal(got, []string{"chat/fattura.pdf"}) {
 		t.Fatalf("note filter = %v, want the noted document", got)
 	}
-	for _, mode := range []string{"name", "content"} {
+	for _, mode := range []string{"", "name", "content"} {
 		if got := list(ListQuery{Search: "Zanetti", SearchMode: mode}); len(got) != 0 {
-			t.Fatalf("a %s search matched the note: %v", mode, got)
+			t.Fatalf("a %q search matched the note: %v", mode, got)
 		}
 	}
 	detail, err := s.Document(ctx, id, docID("chat/fattura.pdf"))

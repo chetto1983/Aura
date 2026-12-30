@@ -91,7 +91,7 @@ func neighborsByPlace(ctx context.Context, c *arcadedb.Client, where string, par
 	if !null {
 		p["at_value"] = at[0]["at_value"]
 	}
-	before, after := precedes(expr, desc, null, "<"), precedes(expr, !desc, null, ">")
+	before, after := asValue(precedes(expr, desc, null, "<")), asValue(precedes(expr, !desc, null, ">"))
 	position, _, err := countOnly(ctx, c, where+" AND "+before, p)
 	if err != nil {
 		return Neighbors{}, err

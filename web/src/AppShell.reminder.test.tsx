@@ -10,8 +10,8 @@ import { FOLLOW, serve, snapshot, urlOf } from './test/activityServer';
 import { mediaQueryList } from './test/mediaQuery';
 import { DESKTOP_QUERY } from './shell/breakpoints';
 
-// "Prepara il sollecito" in the Activity panel reaches the composer of the right conversation and
-// sends nothing. The chat stub shows what the composer was handed; the composer's own handling of a
+// "Prepara il sollecito" in the Activity panel, and "Chiedi ad Aura" in Documenti, reach the composer
+// of the right conversation and send nothing. The chat stub shows what the composer was handed; the composer's own handling of a
 // draft is Composer's.
 
 const { createConversation } = vi.hoisted(() => ({
@@ -42,6 +42,18 @@ vi.mock('./conversations/useConversations', async () => ({
   CONVERSATIONS_KEY: 'conversations',
   useCreateConversation: () => ({ mutateAsync: createConversation, isPending: false }),
 }));
+vi.mock('./documents/DocumentsSurface', () => ({
+  default: ({ onAskAura }: { readonly onAskAura: (question: string) => void }) => (
+    <button
+      type="button"
+      onClick={() => {
+        onAskAura('Dove trovo «zefiro»?');
+      }}
+    >
+      Chiedi ad Aura
+    </button>
+  ),
+}));
 vi.mock('./approvals/ThreadApprovalCards', () => ({ ThreadApprovalCards: () => null }));
 vi.mock('./conversations/ConversationSidebar', () => ({ ConversationSidebar: () => null }));
 vi.mock('./shell/BottomDock', () => ({
@@ -52,14 +64,14 @@ vi.mock('./shell/MobileAppSidebar', () => ({
 }));
 vi.mock('./shell/ShellHeader', () => ({ ShellHeader: () => <header /> }));
 
-function renderShell(isDesktop: boolean) {
+function renderShell(isDesktop: boolean, address = '/c/conv-1') {
   window.matchMedia = (query: string) =>
     mediaQueryList(query, isDesktop && query === DESKTOP_QUERY);
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <MemoryRouter initialEntries={['/c/conv-1']}>
+      <MemoryRouter initialEntries={[address]}>
         <Routes>
           <Route path="*" element={<AppShell />} />
         </Routes>
@@ -136,5 +148,18 @@ describe('AppShell — preparing a reminder from the Activity panel', () => {
     expect(screen.getByTestId('chat')).toHaveTextContent(
       JSON.stringify(['conv-a', SENTENCE, true]),
     );
+  });
+});
+
+describe('AppShell — asking Aura from Documenti', () => {
+  it('opens the main chat, whichever was open last, with the question and sends nothing', async () => {
+    follow(null);
+    localStorage.setItem('aura.shell.conversation.undefined', 'conv-1');
+    renderShell(true, '/documents/library?q=zefiro');
+    fireEvent.click(await screen.findByRole('button', { name: 'Chiedi ad Aura' }));
+    expect(await screen.findByTestId('chat')).toHaveTextContent(
+      JSON.stringify(['main-1', 'Dove trovo «zefiro»?', true]),
+    );
+    expect(fetchMock.mock.calls.map(([input]) => urlOf(input))).not.toContain('/agent/run');
   });
 });

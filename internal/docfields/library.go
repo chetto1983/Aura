@@ -33,7 +33,7 @@ type DocumentRow struct {
 	Guesses     []Value    `json:"guesses,omitempty"`
 	ReviewedAt  *time.Time `json:"reviewed_at,omitempty"`
 	NeedsReview bool       `json:"needs_review"`
-	// Match is, in a content search, the document's best-scoring passage.
+	// Match is the document's best-scoring passage, when a search looked in the text and found it there.
 	Match *PassageMatch `json:"match,omitempty"`
 }
 
@@ -48,8 +48,9 @@ type DocumentDetail struct {
 // ListQuery filters, orders and pages the library. Fields holds the label ids a document must
 // hold, Exclude the ones it must not (its types, counterparties and tags), and Unassigned the
 // fields that must hold nothing: "type", "counterparty", "tags". Fields.IncludeUnreviewed decides,
-// for all three, whether suggestions count. SearchMode selects filename matching or the content
-// index. Inbox is the documents filled and not confirmed yet, independently of NeedsReview suggestions.
+// for all three, whether suggestions count. Search admits a document whose name contains it or whose
+// text holds it as a phrase; SearchMode "name" or "content" asks one of the two alone. Inbox is the
+// documents filled and not confirmed yet, independently of NeedsReview suggestions.
 // FileType defaults to documents; all explicitly includes media, code and unknown extensions.
 // SourceKeys and SourcePrefixes are a scope: the objects named, or any below a folder. DocumentIDs
 // narrows to known documents by the id the search returns. DuplicatesOnly keeps the documents
@@ -179,7 +180,7 @@ func (s *Store) ApplyToDocuments(ctx context.Context, identityID string, documen
 }
 
 // scope is a query resolved against an identity's library: its client, its filter and the
-// filter's parameters, and the content search's matches when it has one.
+// filter's parameters, and the matches of a search that looked in the text.
 type scope struct {
 	client *arcadedb.Client
 	where  string
@@ -188,9 +189,7 @@ type scope struct {
 }
 
 // libraryScope resolves the identity's client and the query's predicate, in the stored form once
-// the library is complete. A query is refused before any database is resolved. A content search
-// reads the passages here, once, or takes them from the identity's searches of the last minutes
-// while its library has not changed, and the predicate names the documents it found.
+// the library is complete. A query is refused before any database is resolved.
 func (s *Store) libraryScope(ctx context.Context, identityID string, q ListQuery) (scope, error) {
 	params := map[string]any{}
 	where, err := arcadedb.FieldPredicate(q.Fields, params)
@@ -209,38 +208,19 @@ func (s *Store) libraryScope(ctx context.Context, identityID string, q ListQuery
 		return scope{}, err
 	}
 	predicates := append([]string{where}, libraryPredicates(q, params, stored)...)
-	if q.SearchMode != "content" || strings.TrimSpace(q.Search) == "" {
-		return scope{client: c, where: strings.Join(predicates, " AND "), params: params}, nil
-	}
-	rows, err := c.Query(ctx, "SELECT name FROM schema:types WHERE name = :name", map[string]any{"name": arcadedb.IndexedDocumentType})
+	search, hits, err := s.searchPredicate(ctx, identityID, c, q, params)
 	if err != nil {
 		return scope{}, err
 	}
-	if len(rows) == 0 {
-		return scope{client: c, where: "1 = 0", params: params}, nil
+	if search != "" {
+		predicates = append(predicates, search)
 	}
-	version, err := readLibraryVersion(ctx, c)
-	if err != nil {
-		return scope{}, err
-	}
-	phrase := lucenePhrase(q.Search)
-	hits, err := s.searches.hits(ctx, identityID, phrase, version, s.now(), func(ctx context.Context) (contentHits, error) {
-		return readContentHits(ctx, c, phrase)
-	})
-	if err != nil {
-		return scope{}, err
-	}
-	if len(hits.keys) == 0 {
-		return scope{client: c, where: "1 = 0", params: params, hits: &hits}, nil
-	}
-	params["content_keys"] = hits.keys
-	predicates = append(predicates, "source_key IN :content_keys")
-	return scope{client: c, where: strings.Join(predicates, " AND "), params: params, hits: &hits}, nil
+	return scope{client: c, where: strings.Join(predicates, " AND "), params: params, hits: hits}, nil
 }
 
 // libraryPredicates are the list's own filters beside the search's: exclusions, empty fields, the
-// name search and the review state, the file type and the inbox read from what is stored when
-// stored is true. A document holding no value passes an exclusion.
+// review state, the file type and the inbox read from what is stored when stored is true. A document
+// holding no value passes an exclusion.
 func libraryPredicates(q ListQuery, params map[string]any, stored bool) []string {
 	property := func(name string) string {
 		if q.Fields.IncludeUnreviewed {
@@ -269,10 +249,6 @@ func libraryPredicates(q ListQuery, params map[string]any, stored bool) []string
 		} else {
 			out = append(out, property(name)+" IS NULL")
 		}
-	}
-	if search := strings.TrimSpace(q.Search); search != "" && q.SearchMode != "content" {
-		params["search"] = "%" + arcadedb.EscapeLike(strings.ToLower(search)) + "%"
-		out = append(out, "file_name.toLowerCase() LIKE :search")
 	}
 	if q.NeedsReview {
 		out = append(out, "df_needs_review = true")

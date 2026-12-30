@@ -239,6 +239,14 @@ export function AppShell() {
     requestComposerDraft(text, true);
   }
 
+  // A search of Documenti that found nothing: the person sends the question, or changes it.
+  function askInMainChat(question: string) {
+    openMain();
+    setOpenAt(undefined);
+    setSurface('chat', '/');
+    requestComposerDraft(question, true);
+  }
+
   // No swipe opens the navigation from `lg` up: CSS hides it there.
   const edgeSwipe = useEdgeSwipe(sideIsDesktop ? {} : { onLeftEdge: surfaces.openNav });
 
@@ -311,7 +319,10 @@ export function AppShell() {
           ) : surface === 'governance' ? (
             <GovernanceWorkspace />
           ) : surface === 'documents' ? (
-            <DocumentsSurface mobileMenu={phone ? undefined : mobileNavButton} />
+            <DocumentsSurface
+              mobileMenu={phone ? undefined : mobileNavButton}
+              onAskAura={askInMainChat}
+            />
           ) : surface === 'board' ? (
             <BoardWorkspace onDiscuss={discussCard} />
           ) : surface === 'crm' ? (

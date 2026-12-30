@@ -85,6 +85,44 @@ describe('DocumentsWorkspace', () => {
     });
   });
 
+  it.each(['', '&search_mode=name', '&search_mode=content'])(
+    'searches the name and the text at once, with no mode to choose, from an address with "%s"',
+    async (mode) => {
+      await act(() => i18n.changeLanguage('it'));
+      const { lists } = stubServer();
+      renderDocuments(`/documents/library?q=fattura${mode}`);
+      await screen.findByText('fattura_2026_044.pdf');
+      const asked = lists.find((params) => params.get('q') === 'fattura');
+      expect(asked).toBeDefined();
+      expect(asked?.has('search_mode')).toBe(false);
+      expect(screen.queryByRole('combobox', { name: 'Cerca in' })).toBeNull();
+    },
+  );
+
+  it('says what it did not find, and hands the question to Aura', async () => {
+    await act(() => i18n.changeLanguage('it'));
+    const { library } = stubServer();
+    library.page = { rows: [], total: 0, facets: {} };
+    const { onAskAura } = renderDocuments('/documents/library?q=%20zefiro%20');
+    expect(
+      await screen.findByRole('heading', { name: 'Nessun documento con «zefiro»' }),
+    ).toBeTruthy();
+    expect(onAskAura).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Chiedi ad Aura' }));
+    expect(onAskAura.mock.calls).toEqual([
+      ['Nei miei documenti non trovo «zefiro». Mi aiuti a cercarlo?'],
+    ]);
+  });
+
+  it('offers no question about an empty library, or about spaces', async () => {
+    await act(() => i18n.changeLanguage('it'));
+    const { library } = stubServer();
+    library.page = { rows: [], total: 0, facets: {} };
+    renderDocuments('/documents/library?q=%20%20');
+    expect(await screen.findByText('Nessun documento corrisponde a questa vista.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Chiedi ad Aura' })).toBeNull();
+  });
+
   it('counts the documents to review, and shows them on a click', async () => {
     await act(() => i18n.changeLanguage('it'));
     const { lists } = stubServer(7);

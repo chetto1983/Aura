@@ -18,7 +18,8 @@ type oneTenant struct{ c *arcadedb.Client }
 
 func (o oneTenant) For(context.Context, string) (*arcadedb.Client, error) { return o.c, nil }
 
-// statementsOf is a store over a server that answers every statement with no rows and keeps them.
+// statementsOf is a store over a server that keeps every statement, and answers no rows to the ones it
+// does not know.
 func statementsOf(t *testing.T) (s *Store, c *arcadedb.Client, asked func() []string) {
 	t.Helper()
 	var mu sync.Mutex
@@ -29,11 +30,18 @@ func statementsOf(t *testing.T) (s *Store, c *arcadedb.Client, asked func() []st
 		mu.Lock()
 		statements = append(statements, body.Command)
 		mu.Unlock()
-		if strings.Contains(body.Command, "schema:types") {
+		switch {
+		case strings.Contains(body.Command, "schema:types"):
 			_, _ = io.WriteString(w, `{"result":[{"name":"IndexedDocument"}]}`)
-			return
+		case body.Command == libraryVersionStatement:
+			_, _ = io.WriteString(w, `{"result":[{"passages":3,"latest":"2026-12-30 10:00:00.000"}]}`)
+		case strings.Contains(body.Command, "AS at_value"):
+			_, _ = io.WriteString(w, `{"result":[{"source_key":"chat/a.pdf","at_value":"2026-12-30"}]}`)
+		case strings.Contains(body.Command, "count(*) AS total"):
+			_, _ = io.WriteString(w, `{"result":[{"total":1}]}`)
+		default:
+			_, _ = io.WriteString(w, `{"result":[]}`)
 		}
-		_, _ = io.WriteString(w, `{"result":[]}`)
 	}))
 	t.Cleanup(srv.Close)
 	c, err := arcadedb.New(arcadedb.Config{BaseURL: srv.URL, Database: "aura", User: "root", Password: "pw"})

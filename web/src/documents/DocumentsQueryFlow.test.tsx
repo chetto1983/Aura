@@ -6,7 +6,7 @@ import i18n from '@/i18n/i18n';
 afterEach(() => {
   vi.unstubAllGlobals();
 });
-it('keeps late content results out of a newer filename query and recovers from empty/error states', async () => {
+it('keeps late content results out of a newer query and recovers from empty/error states', async () => {
   await act(() => i18n.changeLanguage('en'));
   const server = stubServer();
   const original = fetch;
@@ -42,7 +42,7 @@ it('keeps late content results out of a newer filename query and recovers from e
     expect(requestSignal).toBeDefined();
   });
   fireEvent.change(input, { target: { value: 'new' } });
-  expect(await screen.findByText('No documents match this view.')).toBeTruthy();
+  expect(await screen.findByText('No document with “new”')).toBeTruthy();
   await act(async () => {
     finish(new Response(JSON.stringify(PAGE)));
     await Promise.resolve();
@@ -58,8 +58,6 @@ it('keeps late content results out of a newer filename query and recovers from e
     expect(oldCounts).toHaveLength(2);
   });
   expect(oldCounts[1]).toBe('facets');
-  fireEvent.keyDown(screen.getByRole('combobox', { name: 'Search in' }), { key: 'ArrowDown' });
-  fireEvent.click(await screen.findByRole('option', { name: 'Filename' }));
   fireEvent.change(input, { target: { value: 'retry' } });
   expect(await screen.findByRole('alert')).toBeTruthy();
   retry = true;
@@ -113,7 +111,6 @@ it('keeps custom equality/unassigned chips and confirms a custom bulk value on t
     selection: {
       filter: {
         file_type: 'video',
-        search_mode: 'content',
         custom: [{ field: 'custom:cf-numero', operator: 'eq', value: 'Cedar' }],
       },
     },

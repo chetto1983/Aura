@@ -113,7 +113,6 @@ export interface CustomFilter {
  * fields that must be empty. */
 export interface DocumentsFilter {
   readonly fileType: FileType;
-  readonly searchMode: 'name' | 'content';
   readonly inbox: boolean;
   readonly custom: readonly CustomFilter[];
   readonly include: PerField;
@@ -122,6 +121,7 @@ export interface DocumentsFilter {
   readonly tagsMode: 'any' | 'all';
   readonly dateFrom: string;
   readonly dateTo: string;
+  /** Words of a document's name, or a phrase of its text. */
   readonly search: string;
   readonly needsReview: boolean;
   /** True keeps the documents whose bytes another document also holds. */
@@ -134,7 +134,6 @@ const NO_VALUES: PerField = { type: [], counterparty: [], tags: [] };
 
 export const EMPTY_FILTER: DocumentsFilter = {
   fileType: 'documents',
-  searchMode: 'content',
   inbox: false,
   custom: [],
   include: NO_VALUES,
@@ -171,7 +170,6 @@ export function documentsQuery(filter: DocumentsFilter, page: DocumentsPageReque
   if (filter.duplicates) params.set('duplicates', 'true');
   if (!filter.includeUnreviewed) params.set('include_unreviewed', 'false');
   params.set('file_type', filter.fileType);
-  params.set('search_mode', filter.searchMode);
   if (filter.inbox) params.set('inbox', 'true');
   if (filter.custom.length) params.set('custom', JSON.stringify(filter.custom));
   if (page.sort !== '') params.set('sort', page.sort);
@@ -328,7 +326,6 @@ export function filterBody(filter: DocumentsFilter): Record<string, unknown> {
     needs_review: filter.needsReview,
     duplicates: filter.duplicates,
     file_type: filter.fileType,
-    search_mode: filter.searchMode,
     inbox: filter.inbox,
     custom: filter.custom,
   };

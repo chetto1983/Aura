@@ -64,7 +64,6 @@ export function readDocumentQuery(search: string): DocumentQuery {
     filter: {
       ...EMPTY_FILTER,
       fileType: FILE_TYPES.find((value) => value === kind) ?? 'documents',
-      searchMode: params.get('search_mode') === 'name' ? 'name' : 'content',
       search: params.get('q') ?? '',
       inbox: params.get('inbox') === 'true',
       needsReview: params.get('needs_review') === 'true',

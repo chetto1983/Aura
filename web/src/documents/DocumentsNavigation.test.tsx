@@ -43,9 +43,12 @@ async function mountPinnedViews() {
   });
   const client = documentsClient();
   client.setQueryData(['documents-views', 'other-identity'], [{ id: 'private-view' }]);
-  const router = createMemoryRouter([{ path: '/documents/*', element: <DocumentsSurface /> }], {
-    initialEntries: ['/documents/library?q=Cedar&display=cards'],
-  });
+  const router = createMemoryRouter(
+    [{ path: '/documents/*', element: <DocumentsSurface onAskAura={vi.fn()} /> }],
+    {
+      initialEntries: ['/documents/library?q=Cedar&display=cards'],
+    },
+  );
   render(
     <QueryClientProvider client={client}>
       <RouterProvider router={router} />

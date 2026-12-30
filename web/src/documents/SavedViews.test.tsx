@@ -31,9 +31,12 @@ it('persists a query without UI-only keys, reopens it in a fresh session, and ed
     }),
   );
   const mount = (path: string) => {
-    const router = createMemoryRouter([{ path: '/documents/*', element: <DocumentsSurface /> }], {
-      initialEntries: [path],
-    });
+    const router = createMemoryRouter(
+      [{ path: '/documents/*', element: <DocumentsSurface onAskAura={vi.fn()} /> }],
+      {
+        initialEntries: [path],
+      },
+    );
     return {
       ...render(
         <QueryClientProvider client={documentsClient()}>
