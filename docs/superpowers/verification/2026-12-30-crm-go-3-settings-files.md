@@ -22,3 +22,22 @@ On the workstation, 282 steps of settings changes were recorded from Relaticle 3
 
 **It does not prove** two administrators at the same moment on the VM (database tests cover it), a stage removed with many deals on it (1,000 in a
 test: 12 statements), nor a person who is no administrator: the live tests on the workstation cover that one.
+
+## Tasks 1b and 1c: a phone with its country (2026-12-30, 11:40 to 12:00, `44b817f04`)
+
+With a lab build of Aura of the same commit, in the operator's Chrome (Italian).
+
+| What was done | What happened |
+|---|---|
+| a new contact, `3248682055` typed in the phone | the box starts from Italy and spaces the number while it is typed: +39 324 868 2055 |
+| "svizz" in the list of countries | Svizzera +41, the number typed before stays |
+| `02 7654321 (12)` in a second box | red box, "Scrivi un numero per casella, e un interno come int. 12.", Salva off; written with "int. 12" it is taken |
+| `+41446681800` in a third box | the flag turns Swiss, the code leaves the number |
+| saved with three phones | **refused**: a phone takes one value, a setting of Relaticle's; the message was below what is seen. Both changed after (W70) |
+| "cambia il telefono di …: adesso è 3248682055, senza interno. Poi dimmi chi ha il numero 324 868 2055" with a real model | 12 s, no refusal: the number changed, the contact found |
+| Relaticle back: the same contact opened, its phone changed in the new box to a Swiss number | it reads what Go and Aura wrote, and saves; the history tells the four changes |
+
+**Seen beside it:** after a country is chosen the focus stays on the flag, and "ext. 12" is English: both changed after. After a swap Relaticle's tools
+came back in about 90 s, for the known reason (`lateMountSchedule`, part 5).
+
+**It does not prove** the box on a real phone (the operator's was not connected), nor Safari.
