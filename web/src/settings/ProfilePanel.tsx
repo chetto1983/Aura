@@ -35,6 +35,7 @@ import { Textarea } from '@/components/ui/textarea';
 const TIME_ZONES: readonly string[] = Intl.supportedValuesOf('timeZone');
 
 const HINTS: Partial<Record<FieldName, string>> = {
+  company: 'profile.hints.company',
   customInstructions: 'profile.hints.customInstructions',
   vetoes: 'profile.hints.vetoes',
   ...Object.fromEntries(PROFILE_CARDS.more.map((field) => [field, 'profile.hints.list'])),

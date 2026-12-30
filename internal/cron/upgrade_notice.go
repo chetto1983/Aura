@@ -92,13 +92,14 @@ func (d *Dispatch) NotifyConsentUpgrade(ctx context.Context) (notified int, err 
 }
 
 // tellUpgrade pushes the notice the way a run's outcome is pushed, the origin channel first and
-// then the task's route, and copies it into the conversation the task answers in. Route none
+// then the task's route, and copies it into the conversation the task is told in. Route none
 // sends nothing and copies nothing. It returns an error only for a notice no push reached that a
 // retry could still deliver; a partial or permanent failure settles it, and is logged.
 func (d *Dispatch) tellUpgrade(ctx context.Context, task Task) error {
 	if task.NotifyRoute == string(RouteNone) {
 		return nil
 	}
+	task = d.moveHome(ctx, task)
 	text := upgradeNoticeText(task)
 	pushCtx, cancel := context.WithTimeout(ctx, upgradeNoticePushTimeout)
 	retry, undelivered := d.pushUpgradeNotice(pushCtx, task, text)
@@ -153,8 +154,8 @@ func (p recipientPushes) retryable() bool {
 	return len(p.unowned) > 0 || slices.ContainsFunc(p.failed, func(miss failedPush) bool { return !permanent(miss.err) })
 }
 
-// copyUpgradeNotice writes the notice into the task's conversation once per process, where an
-// operator who scheduled it from the cockpit reads it: a stdout route pushes nowhere they look.
+// copyUpgradeNotice writes the notice into the task's conversation once per process, where its
+// person reads it: a stdout route pushes nowhere they look.
 // A failed push is said so beside it, as on a run's record; one a retry may still deliver says so
 // too, since the copy is not rewritten when it lands. It is Aura's own text, so it is recorded
 // plain, not in a report's envelope. Best-effort, like a run's record.
@@ -169,10 +170,14 @@ func (d *Dispatch) copyUpgradeNotice(ctx context.Context, task Task, text string
 	if retry {
 		note = fmt.Sprintf("\n\nNot delivered via %s yet, Aura will try again: %v", task.NotifyRoute, undelivered)
 	}
-	if err := d.deps.ConversationRecorder.AppendAssistantTurn(ctx, task.OriginConversationID, "upgrade:"+task.ID, scheduledRecordText(task, text+note)); err != nil {
-		slog.Warn("cron: could not record the upgrade notice in the task's conversation",
-			"task", task.ID, "conversation", task.OriginConversationID, "err", err)
-	}
+	_ = d.whenAnswered(ctx, task, "", func(ctx context.Context, task Task) error {
+		err := d.deps.ConversationRecorder.AppendAssistantTurn(ctx, task.OriginConversationID, "upgrade:"+task.ID, scheduledRecordText(task, text+note))
+		if err != nil {
+			slog.Warn("cron: could not record the upgrade notice in the task's conversation",
+				"task", task.ID, "conversation", task.OriginConversationID, "err", err)
+		}
+		return err
+	})
 }
 
 // upgradeNoticeText is the operator's notice: which task stopped, why, and the way back.

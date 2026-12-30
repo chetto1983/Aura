@@ -3,7 +3,9 @@ package agui
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/chetto1983/aura/internal/arcadedb"
 	"github.com/chetto1983/aura/internal/assets"
@@ -33,7 +35,12 @@ type documentsStore interface {
 	DeleteNote(ctx context.Context, identityID, documentID, noteID string) error
 	TrashList(ctx context.Context, identityID string) ([]docfields.TrashedDocument, error)
 	ApplyToDocuments(ctx context.Context, identityID string, documentIDs []string, d docfields.Diff) error
-	ReviewDocuments(ctx context.Context, identityID string, documentIDs []string) error
+	ReviewDocument(ctx context.Context, identityID, documentID string, shown []docfields.ValueRef) (confirmed bool, err error)
+	LookAgain(ctx context.Context, identityID string, changed docfields.Change) error
+	FillState(ctx context.Context, identityID string, countWaiting bool) (docfields.FillState, error)
+	FillBefore(ctx context.Context, identityID string) error
+	DismissCompanyLine(ctx context.Context, identityID string) error
+	FieldsChangedAt(ctx context.Context, identityID string) (string, error)
 	Labels(ctx context.Context, identityID string, kind docfields.Kind) ([]docfields.Label, error)
 	SaveLabel(ctx context.Context, identityID string, in docfields.Label) (docfields.Label, error)
 	DeleteLabel(ctx context.Context, identityID, id string) error
@@ -55,6 +62,7 @@ func (s *Server) registerDocumentRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PATCH "+documentsBase+"/{id}", s.documentsRoute(s.handleDocumentPatch))
 	mux.HandleFunc("POST "+documentsBase+"/{id}/review", s.documentsRoute(s.handleDocumentReview))
 	s.registerDocumentListRoutes(mux)
+	s.registerDocumentFillRoutes(mux)
 	s.registerDocumentWorkspaceRoutes(mux)
 	s.registerDocumentPreviewRoutes(mux)
 	s.registerDocumentNoteRoutes(mux)
@@ -192,11 +200,45 @@ func (s *Server) handleDocumentPatch(w http.ResponseWriter, r *http.Request, sto
 	if !decodeDocumentsBody(w, r, &diff) {
 		return
 	}
+	diff.OwnPage = true
 	writeDocumentsDone(w, store.ApplyToDocuments(r.Context(), identityID, []string{r.PathValue("id")}, diff))
 }
 
+// handleDocumentReview confirms what the page showed, and says whether the document is confirmed: a value
+// that changed meanwhile is not, and keeps it to be checked.
 func (s *Server) handleDocumentReview(w http.ResponseWriter, r *http.Request, store documentsStore, identityID string) {
-	writeDocumentsDone(w, store.ReviewDocuments(r.Context(), identityID, []string{r.PathValue("id")}))
+	var body struct {
+		Shown []docfields.ValueRef `json:"shown"`
+	}
+	if !decodeDocumentsBody(w, r, &body) {
+		return
+	}
+	if body.Shown == nil {
+		writeJSONStatus(w, http.StatusBadRequest, map[string]string{"error": "invalid", "message": "say which values were shown"})
+		return
+	}
+	confirmed, err := store.ReviewDocument(r.Context(), identityID, r.PathValue("id"), body.Shown)
+	if err != nil {
+		writeDocumentsError(w, err)
+		return
+	}
+	writeJSON(w, map[string]bool{"ok": true, "confirmed": confirmed})
+}
+
+// lookAgainTimeout is what a database that does not answer may add to the save of a label or a profile.
+const lookAgainTimeout = 5 * time.Second
+
+// lookAgain makes the papers that wait to be checked due again. What the person changed is saved by then:
+// a page closed meanwhile does not stop it, and a failure is logged and not answered.
+func (s *Server) lookAgain(ctx context.Context, identityID string, changed docfields.Change) {
+	if s.documents == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), lookAgainTimeout)
+	defer cancel()
+	if err := s.documents.LookAgain(ctx, identityID, changed); err != nil {
+		slog.Warn("documents are not looked at again", "identity", identityID, "changed", changed, "err", sanitizeErr(err))
+	}
 }
 
 // decodeDocumentsBody is the write boundary every Documenti route crosses: JSON only, and no

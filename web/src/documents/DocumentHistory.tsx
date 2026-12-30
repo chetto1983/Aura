@@ -27,7 +27,10 @@ export function DocumentHistory({ doc, names }: DocumentHistoryProps) {
     const action = t(`documents.detail.action.${event.action}`);
     if (event.action === 'reviewed') return `${action} ${actor(event)} · ${when(event.at)}`;
     const value = `${names.field(event.field)}: ${names.value(event.field, event.value_key)}`;
-    return `${value} — ${action} ${actor(event)} · ${when(event.at)}`;
+    // "recognised by Aura" says it was set: the verb before it would say it twice.
+    const recognised = event.action === 'set' && sourceOf(event.actor) === 'aura';
+    const how = recognised ? t('documents.detail.recognised') : `${action} ${actor(event)}`;
+    return `${value} — ${how} · ${when(event.at)}`;
   };
 
   return (

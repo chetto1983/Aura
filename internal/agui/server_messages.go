@@ -20,13 +20,13 @@ import (
 	"github.com/chetto1983/aura/internal/approvaltext"
 	"github.com/chetto1983/aura/internal/conversations"
 	"github.com/chetto1983/aura/internal/toolapprovals"
-	"github.com/chetto1983/aura/internal/toolinvocations"
 	"github.com/google/uuid"
 )
 
 // handleMessages resolves the thread (404) and returns the persisted conversation as a
 // MESSAGES_SNAPSHOT JSON body (one-shot read, NOT SSE — OQ2): every turn of every branch,
-// each projected to an events.Message that names the message it continues.
+// each projected to an events.Message that names the message it continues. The query can ask for a part
+// of it (server_history_part.go).
 func (s *Server) handleMessages(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	// A malformed thread id (non-UUID) is definitionally not an existing thread —
@@ -40,6 +40,11 @@ func (s *Server) handleMessages(w http.ResponseWriter, r *http.Request) {
 	// The canonical form: the ledger and pause rows carry it, and the snapshot compares
 	// their conversation id with this one as a string.
 	id := parsed.String()
+	cut, err := historyCut(r.URL.Query())
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
 	// Owner-scoped thread resolution (MUSR-01 / D-06): a foreign/absent thread is 404 before
 	// the history read, so a MESSAGES_SNAPSHOT never leaks another identity's conversation.
 	if _, err := s.conv.GetForIdentity(ctx, id, scopedIdentityID(ctx)); err != nil {
@@ -50,31 +55,25 @@ func (s *Server) handleMessages(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "thread lookup failed", http.StatusInternalServerError)
 		return
 	}
-	turns, err := s.conv.LoadDisplayTurns(scopedCtx(ctx), id)
+	part, err := s.loadHistoryPart(scopedCtx(ctx), id, cut)
 	if err != nil {
 		http.Error(w, sanitizeErr(err), http.StatusInternalServerError)
 		return
 	}
-	var facts []toolinvocations.Event
-	if s.toolInvocations != nil {
-		if listed, listErr := s.toolInvocations.ListByConversation(scopedCtx(ctx), id); listErr != nil {
-			warnSnapshotRead("agui: list tool invocations (serving snapshot without MCP displays)", id, listErr)
-		} else {
-			facts = listed
-		}
-	}
+	span := part.Span()
+	facts := s.historyFacts(scopedCtx(ctx), id, cut, part.Turns)
 	w.Header().Set("Content-Type", "application/json")
 	// D-06: emit the display-aware MESSAGES_SNAPSHOT — each tool-result turn re-derives
 	// its DisplayPayload through the SAME normalizer the live stream uses, so a reopened
 	// thread renders typed displays identically to live. The envelope is byte-compatible
 	// with the SDK MESSAGES_SNAPSHOT plus the additive per-tool-call `display` key the
 	// cockpit replay reads.
-	snap := projectDisplaySnapshotWithFacts(turns, id, facts, s.closedToolCalls(ctx, id))
+	snap := projectDisplaySnapshotWithFacts(part.Turns, id, facts, s.closedToolCalls(ctx, id))
 	// Amendment #91 (fix-plan 1.12) display rehydration: merge the persisted per-turn
 	// CoT onto the assistant answer messages so the ReasoningDrawer survives reload.
 	// Fail-soft: reasoning is additive display data — a read failure degrades to a
 	// drawer-less snapshot (the NULL-column posture), never a 500 for the whole thread.
-	if reasonings, rerr := s.conv.ListTurnReasoning(scopedCtx(ctx), id); rerr != nil {
+	if reasonings, rerr := s.conv.ListTurnReasoning(scopedCtx(ctx), id, span); rerr != nil {
 		warnSnapshotRead("agui: list turn reasoning (serving snapshot without it)", id, rerr)
 	} else {
 		attachTurnReasoning(&snap, reasonings)
@@ -82,7 +81,7 @@ func (s *Server) handleMessages(w http.ResponseWriter, r *http.Request) {
 	// Migration 0116: what each user turn was actually sent with. Fail-soft for the same
 	// reason reasoning is — it is additive display data, and the degrade is a transcript
 	// without its attachment cards rather than a 500 for the whole thread.
-	if attached, aErr := s.conv.ListTurnAttachments(scopedCtx(ctx), id); aErr != nil {
+	if attached, aErr := s.conv.ListTurnAttachments(scopedCtx(ctx), id, span); aErr != nil {
 		warnSnapshotRead("agui: list turn attachments (serving snapshot without them)", id, aErr)
 	} else {
 		attachTurnAttachments(&snap, attached)
@@ -97,14 +96,14 @@ func (s *Server) handleMessages(w http.ResponseWriter, r *http.Request) {
 	}
 	// Migration 0163: the calls that never ran. Fail-soft like the rest: without it such a
 	// call reads as the result it is stored as.
-	if held, hErr := s.conv.ListHeldToolTurns(scopedCtx(ctx), id); hErr != nil {
+	if held, hErr := s.conv.ListHeldToolTurns(scopedCtx(ctx), id, span); hErr != nil {
 		warnSnapshotRead("agui: list held tool turns (serving snapshot without them)", id, hErr)
 	} else {
 		markHeldToolTurns(&snap, held)
 	}
 	// Migration 0164: why a round ended with no answer, as a code the cockpit translates.
 	// Fail-soft: without it such a turn reads as the English text it is stored as.
-	if interrupted, iErr := s.conv.ListInterruptedTurns(scopedCtx(ctx), id); iErr != nil {
+	if interrupted, iErr := s.conv.ListInterruptedTurns(scopedCtx(ctx), id, span); iErr != nil {
 		warnSnapshotRead("agui: list interrupted turns (serving snapshot without them)", id, iErr)
 	} else {
 		markInterruptedTurns(&snap, interrupted)
@@ -114,6 +113,9 @@ func (s *Server) handleMessages(w http.ResponseWriter, r *http.Request) {
 	markParkedCalls(&snap, parked)
 	// After the reasoning merge: a placeholder is an empty answer with no reasoning (D6).
 	hideMessages(&snap, regeneratePlaceholder)
+	if cut != nil {
+		snap.showPart(part)
+	}
 	if err := json.NewEncoder(w).Encode(snap); err != nil {
 		slog.Warn("agui: encode messages snapshot", "err", err)
 	}

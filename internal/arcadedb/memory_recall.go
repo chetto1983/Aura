@@ -67,7 +67,7 @@ const hydrateRecallTurnsStatement = "SELECT @rid, identity_id, conversation_id, 
 const recallConversationWindowStatement = "SELECT identity_id, conversation_id, turn_seq, role, " +
 	"content, content_hash, occurred_at, source_ref FROM " + conversationTurnType +
 	" WHERE identity_id = :identity_id AND conversation_id = :conversation_id" +
-	" AND deleted_at IS NULL AND turn_seq BETWEEN :from_seq AND :to_seq ORDER BY turn_seq"
+	" AND deleted_at IS NULL" + recallExclusionMarker + " AND turn_seq BETWEEN :from_seq AND :to_seq ORDER BY turn_seq"
 
 // RecallMemory executes one identity-scoped unified recall operation.
 func (c *Client) RecallMemory(ctx context.Context, request RecallRequest) (RecallResult, error) {
@@ -82,11 +82,11 @@ func (c *Client) RecallMemory(ctx context.Context, request RecallRequest) (Recal
 		(!request.From.IsZero() || !request.To.IsZero()) {
 		return RecallResult{}, fmt.Errorf("arcadedb: from/to require period mode or its scroll cursor")
 	}
-	exclusions, err := canonicalRecallExclusions(request.ExcludeConversationIDs)
+	exclusions, err := canonicalRecallExclusions(request.Exclude)
 	if err != nil {
 		return RecallResult{}, err
 	}
-	request.ExcludeConversationIDs = exclusions
+	request.Exclude = exclusions
 	var (
 		result    RecallResult
 		recallErr error
@@ -154,19 +154,19 @@ func (c *Client) recallSemantic(ctx context.Context, request RecallRequest) (Rec
 		floorsReason = limits.bindDenseFloors(params, dense.space)
 	}
 	facts, turns, degraded, err := c.rankRecallKinds(
-		ctx, factStatement, turnStatement, params, request.ExcludeConversationIDs,
+		ctx, factStatement, turnStatement, params, request.Exclude,
 	)
 	if err != nil && path == retrievalPathHybrid {
 		path, reason = retrievalPathLexical, reasonFusionFailed
 		facts, turns, degraded, err = c.rankRecallKinds(
-			ctx, recallFactLexicalStatement, recallTurnLexicalStatement, params, request.ExcludeConversationIDs,
+			ctx, recallFactLexicalStatement, recallTurnLexicalStatement, params, request.Exclude,
 		)
 	}
 	if err != nil {
 		return RecallResult{}, fmt.Errorf("arcadedb: unified memory recall: %w", err)
 	}
 	exact, exactErr := c.exactMemoryRIDs(ctx, []string{recallFactLexicalStatement, recallTurnLexicalStatement},
-		params, request.ExcludeConversationIDs, QueryExactTerms(query))
+		params, request.Exclude, QueryExactTerms(query))
 	if exactErr != nil {
 		degraded = JoinReasons(degraded, reasonExactTermsFailed)
 	}
@@ -200,7 +200,7 @@ func (c *Client) rankRecallKinds(
 	ctx context.Context,
 	factStatement, turnStatement string,
 	params map[string]any,
-	excluded []string,
+	excluded []RecallExclusion,
 ) ([]recallRankedRID, []recallRankedRID, string, error) {
 	factRows, factErr := c.Query(ctx, applyRecallExclusions(factStatement, params, excluded), params)
 	turnRows, turnErr := c.Query(ctx, applyRecallExclusions(turnStatement, params, excluded), params)
@@ -289,7 +289,7 @@ func (c *Client) hydrateRecallRanking(
 		rids[index] = ranked[index].rid
 	}
 	facts, factErr := c.hydrateRecallFacts(ctx, rids, request.AsOf)
-	turns, turnErr := c.hydrateRecallTurns(ctx, request.IdentityID, rids, request.ExcludeConversationIDs)
+	turns, turnErr := c.hydrateRecallTurns(ctx, request.IdentityID, rids, request.Exclude)
 	if factErr != nil && turnErr != nil {
 		return RecallResult{}, fmt.Errorf("arcadedb: hydrate recall facts: %v; turns: %w", factErr, turnErr)
 	}
@@ -307,7 +307,6 @@ func (c *Client) hydrateRecallRanking(
 	evidence := make([]RecallEvidence, 0, min(len(ranked), limit))
 	seenProse := make(map[string]struct{}, len(ranked))
 	seenConversations := make(map[string]struct{})
-	excludedConversations := recallExcludedConversationSet(request.ExcludeConversationIDs)
 	var drops recallDrops
 	defer func() { drops.report(path) }()
 	for index, item := range ranked {
@@ -336,9 +335,6 @@ func (c *Client) hydrateRecallRanking(
 		if !ok || !IdentifiersMatch(identifiers, turn.Content) {
 			continue
 		}
-		if _, excluded := excludedConversations[turn.ConversationID]; excluded {
-			continue
-		}
 		if _, duplicate := factProse[normalizedRecallProse(turn.Content)]; duplicate {
 			continue
 		}
@@ -348,7 +344,7 @@ func (c *Client) hydrateRecallRanking(
 		if !admitted.canAdmitTurn(quota) {
 			continue
 		}
-		window, err := c.recallConversationWindow(ctx, turn, recallWindowRadius)
+		window, err := c.recallConversationWindow(ctx, turn, recallWindowRadius, request.Exclude)
 		if err != nil {
 			drops.record(err)
 			continue
@@ -411,23 +407,20 @@ func (c *Client) hydrateRecallTurns(
 	ctx context.Context,
 	identityID string,
 	rids []string,
-	excludedConversationIDs []string,
+	excluded []RecallExclusion,
 ) (map[string]ConversationTurnHit, error) {
 	params := map[string]any{
 		"identity_id": identityID, "rids": rids,
 	}
-	statement := applyRecallExclusions(hydrateRecallTurnsStatement, params, excludedConversationIDs)
+	statement := applyRecallExclusions(hydrateRecallTurnsStatement, params, excluded)
 	rows, err := c.Query(ctx, statement, params)
 	if err != nil {
 		return nil, err
 	}
 	hits := make(map[string]ConversationTurnHit, len(rows))
-	excluded := recallExcludedConversationSet(excludedConversationIDs)
 	for _, row := range rows {
-		if hit, ok := conversationTurnHitFromRow(row, identityID); ok {
-			if _, blocked := excluded[hit.ConversationID]; blocked {
-				continue
-			}
+		hit, ok := conversationTurnHitFromRow(row, identityID)
+		if ok && !recallTurnExcluded(excluded, hit.ConversationID, hit.Seq) {
 			hits[fmt.Sprintf("%v", row["@rid"])] = hit
 		}
 	}
@@ -438,13 +431,15 @@ func (c *Client) recallConversationWindow(
 	ctx context.Context,
 	anchor ConversationTurnHit,
 	radius int,
+	excluded []RecallExclusion,
 ) (RecallConversationWindow, error) {
 	fromSeq := max(1, anchor.Seq-radius)
 	toSeq := anchor.Seq + radius
-	rows, err := c.Query(ctx, recallConversationWindowStatement, map[string]any{
+	params := map[string]any{
 		"identity_id": anchor.IdentityID, "conversation_id": anchor.ConversationID,
 		"from_seq": fromSeq, "to_seq": toSeq,
-	})
+	}
+	rows, err := c.Query(ctx, applyRecallExclusions(recallConversationWindowStatement, params, excluded), params)
 	if err != nil {
 		return RecallConversationWindow{}, err
 	}

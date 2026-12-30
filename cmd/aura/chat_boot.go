@@ -383,7 +383,7 @@ func assembleChatEnv(
 	operations := idempotency.New(pool, idempotency.Config{})
 	gw.SetOperationRegistry(operations)
 	// The durable half of the approval scopes (amendment #127). Without it the gateway keeps
-	// the two in-memory scopes and an "always" accept degrades to "for this conversation" —
+	// the two in-memory scopes and an "always" accept degrades to the widest of them its chat has —
 	// the honest failure, not a silent one.
 	gw.SetGrantStore(approvalgrants.New(pool))
 	// The narrowing half: an identity's ask/deny policies outrank grants and tiers.

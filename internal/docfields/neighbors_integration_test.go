@@ -59,9 +59,10 @@ func neighborsLibrary(t *testing.T) (*Store, context.Context, string, Label) {
 			reviewed = append(reviewed, docID(key))
 		}
 	}
-	if err := s.ReviewDocuments(ctx, id, reviewed); err != nil {
+	if err := reviewAll(s, ctx, id, reviewed...); err != nil {
 		t.Fatal(err)
 	}
+	markFilled(t, c)
 	return s, ctx, id, fattura
 }
 
@@ -164,7 +165,7 @@ func TestNeighborsAfterTheListShrank(t *testing.T) {
 	// "Reviewed, save and next" in the inbox: the next one moves one place up from the address.
 	inbox := ListQuery{FileType: "all", Inbox: true, Sort: "file_name"}
 	before := listIDs(t, s, ctx, id, inbox)
-	if err := s.ReviewDocuments(ctx, id, []string{before[4]}); err != nil {
+	if err := reviewAll(s, ctx, id, before[4]); err != nil {
 		t.Fatal(err)
 	}
 	after := listIDs(t, s, ctx, id, inbox)
@@ -178,7 +179,7 @@ func TestNeighborsOfADocumentTheFilterRefuses(t *testing.T) {
 	s, ctx, id, _ := neighborsLibrary(t)
 	inbox := ListQuery{FileType: "all", Inbox: true}
 	reviewed := listIDs(t, s, ctx, id, ListQuery{FileType: "all"})[0]
-	if err := s.ReviewDocuments(ctx, id, []string{reviewed}); err != nil {
+	if err := reviewAll(s, ctx, id, reviewed); err != nil {
 		t.Fatal(err)
 	}
 	other, otherCtx, otherID, _ := indexedLibrary(t)

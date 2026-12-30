@@ -28,6 +28,9 @@ type Querier interface {
 	// it is, so this can never move someone's attachment between conversations.
 	AdoptAssetIntoThread(ctx context.Context, arg AdoptAssetIntoThreadParams) (AuraAssets, error)
 	AdvanceCloudflareRemoteAccess(ctx context.Context, arg AdvanceCloudflareRemoteAccessParams) (AuraCloudflareRemoteAccess, error)
+	// The keys of the files Aura delivered to the identity. Their rows do not say whether she wrote them, so
+	// the document fill pass reads none; a row already deleted is still of a file of hers.
+	AgentObjectKeys(ctx context.Context, identityID pgtype.UUID) ([]string, error)
 	// total_cost_usd is the sum of the priced turns: sum() skips a NULL cost, the unknown one
 	// (migration 0161), and unpriced_turns counts those rows so a reader never shows the
 	// priced sum as the whole day's.
@@ -96,10 +99,16 @@ type Querier interface {
 	ClaimScheduledMessageDraft(ctx context.Context, arg ClaimScheduledMessageDraftParams) (AuraMessageDrafts, error)
 	CleanupResumedOlderThan(ctx context.Context, resumedAt pgtype.Timestamptz) error
 	ClearActiveMCPProfile(ctx context.Context) error
+	// /clear: the model reads nothing up to the turn written last, on any branch. It is kept beside the chat and
+	// not in conversation_compactions, whose row the next summary of the branch overwrites and a new branch does
+	// not have. No row when the chat has no turn.
+	ClearConversation(ctx context.Context, id pgtype.UUID) (int32, error)
 	ClearExpiredReplayBody(ctx context.Context, arg ClearExpiredReplayBodyParams) (int64, error)
 	ClearGatewayToolPolicy(ctx context.Context, arg ClearGatewayToolPolicyParams) (int64, error)
 	// A good read ends the outage. last_failure_notice stays: it is told once a day.
 	ClearMailFollowsFailing(ctx context.Context, arg ClearMailFollowsFailingParams) error
+	// The turn the last /clear stands after, 0 for none.
+	ClearedSeq(ctx context.Context, id pgtype.UUID) (int32, error)
 	// Closes an open follow-up only on the deadline the sweep judged: one moved meanwhile waits for it.
 	CloseMailFollow(ctx context.Context, arg CloseMailFollowParams) (int64, error)
 	// The asset must be deliverable by BindMediaJobAssetDelivery when the job completes: owned,
@@ -282,7 +291,8 @@ type Querier interface {
 	GetConversation(ctx context.Context, id pgtype.UUID) (AuraConversations, error)
 	// The durable summary of this branch's earlier turns (migration 0096, HANDOFF 6.1).
 	// Returns pgx.ErrNoRows when the branch has never been compacted, which is the normal
-	// state of every conversation short enough to fit its window.
+	// state of every conversation short enough to fit its window, or when a later /clear stands after
+	// all that the summary tells: a compaction that was on its way can still write it.
 	GetConversationCompaction(ctx context.Context, arg GetConversationCompactionParams) (AuraConversationCompactions, error)
 	// The branch's summary together with made_at_seq, the last turn of the conversation that
 	// existed when it was written: where the compaction happened in time, and where the cockpit
@@ -290,15 +300,15 @@ type Querier interface {
 	// next one's position. updated_at, not created_at: the upsert below keeps the row's first
 	// created_at when the watermark advances. Seqs are allocated in write order
 	// (NextConversationTurnSeq), so the largest seq at or before that instant is the last turn of
-	// any branch then. Returns pgx.ErrNoRows when the branch has never been compacted. The
+	// any branch then. Returns pgx.ErrNoRows when GetConversationCompaction does. The
 	// ladder's per-turn read stays GetConversationCompaction, which does not pay for the MAX.
 	GetConversationCompactionMadeAt(ctx context.Context, arg GetConversationCompactionMadeAtParams) (GetConversationCompactionMadeAtRow, error)
 	// Owner-scoped single-conversation read (Phase 36 MUSR-01 / D-06): GetConversation with
 	// an identity_id owner predicate. A miss is the caller's 404 (read hides existence).
 	// Routed through db.WithIdentityTx so the RLS owner policy backstops a forgotten filter.
 	GetConversationForIdentity(ctx context.Context, arg GetConversationForIdentityParams) (AuraConversations, error)
-	// The context-window FILL of the most recent request-bearing turn, for the runtime
-	// footer's gauge on a reloaded conversation (no live turn to read).
+	// The context-window FILL of the most recent request-bearing turn, for the cockpit's word
+	// that a chat is nearly full and the chats' figures in Settings (no live turn to read).
 	//
 	// context_tokens is the occupancy: the prompt of the round's FINAL call. input_tokens is
 	// the BILL: the sum of every call in the round, because the provider charges each one and
@@ -307,9 +317,11 @@ type Querier interface {
 	// 353,321 against a 256,000 window (migration 0115).
 	//
 	// Rows written before 0115 have context_tokens = 0, so they fall back to input_tokens:
-	// the upper bound the gauge has always shown, rather than a sudden zero. COALESCE => 0
-	// when the conversation has no request-bearing turn yet.
-	GetConversationLastInputTokens(ctx context.Context, conversationID pgtype.UUID) (int32, error)
+	// the upper bound the fill has always been, rather than a sudden zero. COALESCE => 0
+	// when the conversation has no request-bearing turn yet, or none since the last /clear or summary:
+	// the next request is not the one those turns measured.
+	// A summary on one branch speaks for all of them.
+	GetConversationLastInputTokens(ctx context.Context, arg GetConversationLastInputTokensParams) (int32, error)
 	GetConversationVersionForIdentity(ctx context.Context, arg GetConversationVersionForIdentityParams) (int64, error)
 	GetGatewayToolPolicy(ctx context.Context, arg GetGatewayToolPolicyParams) (string, error)
 	GetIdentityByID(ctx context.Context, id pgtype.UUID) (AuraIdentities, error)
@@ -468,6 +480,11 @@ type Querier interface {
 	//   so "was this workspace edited after its last passing verification" is one column.
 	InsertVerificationEvent(ctx context.Context, arg InsertVerificationEventParams) (InsertVerificationEventRow, error)
 	IsMainConversation(ctx context.Context, id pgtype.UUID) (bool, error)
+	// The last turn before a seq that made calls, or no row: a result written later may answer it.
+	LastCallsBefore(ctx context.Context, arg LastCallsBeforeParams) ([]LastCallsBeforeRow, error)
+	// The last turn before a seq that is not a tool's result, 0 when there is none: a part of the history
+	// never begins between a call and its result (store_display_part.go).
+	LastTurnNotAResultBefore(ctx context.Context, arg LastTurnNotAResultBeforeParams) (int32, error)
 	// The per-identity half, run inside WithIdentityTx: conversations are owner-only (migration
 	// 0089), so a table-wide max from the daemon pool reads NULL. last_active_at moves with every
 	// turn (equal to the newest conversation_turns.created_at on the lab VM, 2026-09-24), so a
@@ -511,8 +528,14 @@ type Querier interface {
 	// identical across every one of those pauses, so only the fresh token disambiguates THIS
 	// park cycle's pause from an older, already-resumed one.
 	ListAnsweredAwaitingInputJobs(ctx context.Context, arg ListAnsweredAwaitingInputJobsParams) ([]ListAnsweredAwaitingInputJobsRow, error)
+	// The calls that the turns from a seq on answer, up to the next turn that makes calls of its own: past it
+	// no result is for a call before the seq. As a bound and not a NOT EXISTS, which reads every result to the
+	// end of the chat.
+	ListAnswersFrom(ctx context.Context, arg ListAnswersFromParams) ([]string, error)
 	ListAssetsForLibrary(ctx context.Context, arg ListAssetsForLibraryParams) ([]AuraAssets, error)
 	ListAssetsForThread(ctx context.Context, arg ListAssetsForThreadParams) ([]AuraAssets, error)
+	// The thread's assets the model may be told of: those uploaded or sent in the chat since its last /clear.
+	ListAssetsInContext(ctx context.Context, arg ListAssetsInContextParams) ([]AuraAssets, error)
 	// Amendment #91 (fix-plan 1.12) display-only read: the reasoning columns for every
 	// answer-shaped assistant turn (no tool_calls payload), ordered by seq. Deliberately
 	// SEPARATE from ListTurnsBySeq so the llm.Message history rebuild can never select
@@ -520,7 +543,7 @@ type Querier interface {
 	// filter); the snapshot merge pairs each row with the message of the same seq.
 	// The tool_calls filter mirrors turnToMessage's Go semantics: rows whose tool_calls
 	// decode to zero calls ('[]'/'null') count as answer-shaped there too.
-	ListAssistantTurnReasoning(ctx context.Context, conversationID pgtype.UUID) ([]ListAssistantTurnReasoningRow, error)
+	ListAssistantTurnReasoning(ctx context.Context, arg ListAssistantTurnReasoningParams) ([]ListAssistantTurnReasoningRow, error)
 	ListBoardCards(ctx context.Context, boardID pgtype.UUID) ([]AuraBoardCards, error)
 	ListBoardColumnCards(ctx context.Context, arg ListBoardColumnCardsParams) ([]AuraBoardCards, error)
 	ListBoardViews(ctx context.Context, identityID pgtype.UUID) ([]AuraBoardViews, error)
@@ -539,14 +562,19 @@ type Querier interface {
 	// the 'local' sentinel owns has no upgraded_paused event (0166), so it is left out here; so is
 	// one whose owner was deactivated, who can no longer ask Aura in chat as the notice says.
 	ListConsentPausedAgentJobs(ctx context.Context) ([]AuraSchedulerTasks, error)
+	// The newest summary that failed and still counts, which is all the cockpit asks: nothing from before the
+	// chat's last summary or its last /clear, which put what failed then behind the chat.
+	// A summary on one branch speaks for all of them.
 	ListContextRotEvents(ctx context.Context, conversationID pgtype.UUID) ([]AuraContextRotEvents, error)
 	// Every branch's durable summary, for the raw export alongside ListTurnDump.
 	ListConversationCompactions(ctx context.Context, conversationID pgtype.UUID) ([]ListConversationCompactionsRow, error)
 	ListConversationIDsForIdentityPurge(ctx context.Context, identityID pgtype.UUID) ([]pgtype.UUID, error)
 	ListConversations(ctx context.Context, includeArchived bool) ([]AuraConversations, error)
 	// Owner-scoped conversation list (Phase 36 MUSR-01): ListConversations restricted to one
-	// identity. identity_id is NOT NULL (0005) so every conversation is attributable.
-	ListConversationsForIdentity(ctx context.Context, arg ListConversationsForIdentityParams) ([]AuraConversations, error)
+	// identity. identity_id is NOT NULL (0005) so every conversation is attributable. A chat is unread
+	// when Aura's words stand after the last turn its person had on screen, or a card that waits for them:
+	// a turn that only holds calls is her work still going on. Long words are in the sidecar file.
+	ListConversationsForIdentity(ctx context.Context, arg ListConversationsForIdentityParams) ([]ListConversationsForIdentityRow, error)
 	// The Activity panel's decided cards in [from, to). The columns are named: execute_args is the raw
 	// call, unmasked, and is never read here. What the panel shows of the arguments is the card's own
 	// rendering, writeOnly values masked, kept in the card's pause (resume_context); a pause purged by
@@ -582,7 +610,7 @@ type Querier interface {
 	// Display-only read, separate from ListTurnsBySeq like the two above: the tool turns that
 	// answer a call held behind a parked one (migration 0163), which the snapshot shows as not
 	// run. Sparse: a thread with no held call costs no row.
-	ListHeldToolTurns(ctx context.Context, conversationID pgtype.UUID) ([]int32, error)
+	ListHeldToolTurns(ctx context.Context, arg ListHeldToolTurnsParams) ([]int32, error)
 	ListIdentities(ctx context.Context) ([]AuraIdentities, error)
 	ListIdentityAudit(ctx context.Context, arg ListIdentityAuditParams) ([]AuraIdentityAudit, error)
 	// The names an identity has authorized, for `aura mcp login --status` and the cockpit's
@@ -594,7 +622,7 @@ type Querier interface {
 	// no answer, with the reason code the cockpit translates (migration 0164). The model reads the
 	// English content of the same rows through ListTurnsBySeq, which never selects the code. Sparse:
 	// a thread with no interrupted round costs no row.
-	ListInterruptedTurns(ctx context.Context, conversationID pgtype.UUID) ([]ListInterruptedTurnsRow, error)
+	ListInterruptedTurns(ctx context.Context, arg ListInterruptedTurnsParams) ([]ListInterruptedTurnsRow, error)
 	ListLLMProviderRoutes(ctx context.Context) ([]AuraLlmProviderRoutes, error)
 	// A one-shot whose time passed while it waited for approval (spec 2026-11-05 Part 3, items 5-6).
 	// No age floor: a task stuck before this existed is taken on the first pass.
@@ -636,8 +664,10 @@ type Querier interface {
 	// One page: before_id is the last row of the previous page; an id the owner does not hold
 	// compares as NULL and yields an empty page.
 	ListRecentAssets(ctx context.Context, arg ListRecentAssetsParams) ([]AuraAssets, error)
-	// The chats the person wrote in since then, with their last words and the last answer. A conversation
-	// a scheduled task opened holds no turn of theirs.
+	// The chats the person wrote in since then, with their last words and the last answer, both since the
+	// chat's last /clear: a chat with nothing after it gives nothing. A conversation a scheduled task opened
+	// holds no turn of theirs. A run's record (delivery_key 'run:…') is no answer to them, and may carry a
+	// stranger's words.
 	ListRecentChats(ctx context.Context, arg ListRecentChatsParams) ([]ListRecentChatsRow, error)
 	ListRecentPausedStates(ctx context.Context, limit int32) ([]AuraPausedStates, error)
 	// A completed, undelivered job is recoverable only while BindMediaJobAssetDelivery could still
@@ -683,12 +713,16 @@ type Querier interface {
 	// leave the 120 the line shows after its spaces are folded, and "…" says more was cut.
 	ListToolApprovalTitles(ctx context.Context, arg ListToolApprovalTitlesParams) ([]ListToolApprovalTitlesRow, error)
 	ListToolApprovalsOfTurn(ctx context.Context, arg ListToolApprovalsOfTurnParams) ([]AuraToolApprovals, error)
+	// The rows of ListToolInvocationsByConversation, which its column list mirrors, for some of its calls.
+	ListToolInvocationsByCalls(ctx context.Context, arg ListToolInvocationsByCallsParams) ([]AuraToolInvocations, error)
 	ListToolInvocationsByConversation(ctx context.Context, conversationID pgtype.UUID) ([]AuraToolInvocations, error)
 	// The owner's raw export (prd.md §7): every persisted column of every turn, all branches,
 	// in seq order. Separate from ListTurnsBySeq because that one feeds the llm.Message
 	// rebuild, which must never select reasoning; and never pair-repaired, because the orphaned
 	// tool result of an interrupted run is exactly what a debugging owner needs to see.
 	ListTurnDump(ctx context.Context, conversationID pgtype.UUID) ([]ListTurnDumpRow, error)
+	// One part of ListTurnsBySeq, which its column list mirrors: from_seq is in it, before_seq is not.
+	ListTurnsBetween(ctx context.Context, arg ListTurnsBetweenParams) ([]ListTurnsBetweenRow, error)
 	// D-09 (CHAT-05): the deterministic leaf->root path walk. Given a selected leaf seq,
 	// follow parent_seq up to the root, then return the turns in root->leaf (seq ASC) order
 	// so the head (system seq=1 + the always-block) is byte-identical to the linear case —
@@ -714,7 +748,7 @@ type Querier interface {
 	// ListAssistantTurnReasoning is: the llm.Message history rebuild must never select it.
 	// Sparse: a long conversation with one attachment costs one row, which the snapshot puts on
 	// the message of the same seq.
-	ListUserTurnAttachments(ctx context.Context, conversationID pgtype.UUID) ([]ListUserTurnAttachmentsRow, error)
+	ListUserTurnAttachments(ctx context.Context, arg ListUserTurnAttachmentsParams) ([]ListUserTurnAttachmentsRow, error)
 	ListWorkerSteers(ctx context.Context, arg ListWorkerSteersParams) ([]AuraSteerQueue, error)
 	LockConversationForTurnAppend(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error)
 	// The person's notices held by quiet hours, locked in one order so two saves of the window take
@@ -969,6 +1003,8 @@ type Querier interface {
 	// shows its reason code translated, never its text, which is the model's English record. A turn
 	// that predates the column has NULL and stays searchable. The filters stay here, before the LIMIT.
 	SearchConversationTurns(ctx context.Context, arg SearchConversationTurnsParams) ([]SearchConversationTurnsRow, error)
+	// seen_seq alone: last_active_at would move the chat in the list and the version of its snapshot.
+	SeeConversationForIdentity(ctx context.Context, arg SeeConversationForIdentityParams) (int64, error)
 	// The page was opened: the person's row, made by their first opening.
 	SeeProposals(ctx context.Context, arg SeeProposalsParams) (AuraProposals, error)
 	SetBoardCardPosition(ctx context.Context, arg SetBoardCardPositionParams) error
@@ -977,12 +1013,15 @@ type Querier interface {
 	SetIdentityQuietHours(ctx context.Context, arg SetIdentityQuietHoursParams) error
 	SetInstallationLicence(ctx context.Context, arg SetInstallationLicenceParams) (int64, error)
 	SetModuleOff(ctx context.Context, arg SetModuleOffParams) (int64, error)
+	// InsertRun copied the chat the task was asked for in; the run is told in this one.
+	SetRunConversation(ctx context.Context, arg SetRunConversationParams) error
 	// Move a live task's delivery: its route, the conversation it answers in and the Telegram users it
-	// pushes to. A NULL conversation lets the task open its own at its next run (task_home.go).
+	// pushes to. A NULL conversation is a task told in the main chat (task_home.go).
 	SetTaskDeliveryRow(ctx context.Context, arg SetTaskDeliveryRowParams) (int64, error)
-	// Move a task into the conversation it answers in from now on, when the one it was
-	// scheduled from was deleted. A cancelled task's outbox already targets its origin.
-	// The run that moved it copied the old conversation when it opened, and answers in the new one too.
+	// Move a task to the conversation it answers in from now on (task_home.go). A cancelled task's outbox
+	// already targets its origin. A run that is on its way copied the old conversation, and names the new
+	// one too. The call that made the task belongs to the old one: a provider may give the same id to a
+	// call of the new one, which must make a task of its own.
 	SetTaskOriginRow(ctx context.Context, arg SetTaskOriginRowParams) (int64, error)
 	// The scope that took effect for an accepted call: a session or always grant can record less
 	// than the operator chose (gateway.RecordGrant), and the call's reservation reports this one.
@@ -1008,8 +1047,8 @@ type Querier interface {
 	// (internal/agui/credit_ledger.go) reads this at full stored scale and rounds only at
 	// the display boundary.
 	SumIdentitySpendSince(ctx context.Context, arg SumIdentitySpendSinceParams) (any, error)
-	// The task's current conversation comes first: dispatch re-homes a task after its run copied the
-	// old one at claim. Once the task is gone, the run's copy (0184) still names where it was scheduled.
+	// The conversation says which channel may push. The task's comes first: a changed delivery
+	// (SetTaskDeliveryRow) moves it after a run. Once the task is gone, the run's own (0184) stands in.
 	SweepDueNotifications(ctx context.Context, arg SweepDueNotificationsParams) ([]SweepDueNotificationsRow, error)
 	TouchTelegramLastSeen(ctx context.Context, telegramUserID int64) error
 	// A compare-and-swap on the state. A NULL deadline or line_at leaves the column as it is.
@@ -1066,8 +1105,7 @@ type Querier interface {
 	// payload, notify route, and the recomputed first fire. Guarded to active/pending/paused rows
 	// so a cancelled/completed task is not silently revived; a paused task stays paused. A delivery
 	// that names a conversation or recipients moves them with the route, and NULL keeps the task's
-	// own: the cockpit edit knows neither, and a task may have opened its conversation by itself
-	// (internal/cron/task_home.go). As with approval, a pending one-shot's deadline
+	// own: the cockpit edit knows neither. As with approval, a pending one-shot's deadline
 	// closes edits while it waits for the expiry scan.
 	UpdateTaskScheduleRow(ctx context.Context, arg UpdateTaskScheduleRowParams) (int64, error)
 	// A notice is owed while the task is still paused for its consent, the upgrade paused it, and no

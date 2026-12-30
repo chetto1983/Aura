@@ -13,8 +13,9 @@ import {
 } from './useConversations';
 
 /** What a conversation list holds, however it is laid out: the archive filter, the search, the
- *  selection and the delete that waits for its question. */
-export function useConversationList(onDeleted?: (id: string) => void) {
+ *  selection and the delete that waits for its question. The chat on screen has no dot, whatever was
+ *  written in it since the last look (useWrittenElsewhere). */
+export function useConversationList(onDeleted?: (id: string) => void, onScreenId = '') {
   const [includeArchived, setIncludeArchived] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<Conversation | null>(null);
   const [query, setQuery] = useState('');
@@ -22,7 +23,12 @@ export function useConversationList(onDeleted?: (id: string) => void) {
   const searching = trimmed.length > 0;
 
   // A hit in an archived thread stays listed while searching.
-  const { data, isPending, isError } = useConversations(includeArchived || searching);
+  const {
+    data: listed,
+    isPending,
+    isLoadingError,
+  } = useConversations(includeArchived || searching);
+  const data = listed?.map((conv) => (conv.ID === onScreenId ? { ...conv, Unread: false } : conv));
   const search = useConversationSearch(query);
   const rename = useRenameConversation();
   const archive = useArchiveConversation();
@@ -50,7 +56,8 @@ export function useConversationList(onDeleted?: (id: string) => void) {
     trimmed,
     searching,
     isPending,
-    isError,
+    // One look that fails leaves the list as it was: the next is on its way.
+    isError: isLoadingError,
     search,
     matches,
     main,

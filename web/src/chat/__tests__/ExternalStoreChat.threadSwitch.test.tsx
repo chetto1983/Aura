@@ -81,7 +81,7 @@ describe('ExternalStoreChat thread ownership', () => {
       'fetch',
       vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
         const url = requestURL(input);
-        if (url.startsWith('/threads/') && url.endsWith('/messages')) {
+        if (url.startsWith('/threads/') && url.endsWith('/messages?from=1')) {
           const threadId = url.split('/')[2] ?? '';
           historyReads.push(threadId);
           return Promise.resolve(messagesSnapshot(threadId));

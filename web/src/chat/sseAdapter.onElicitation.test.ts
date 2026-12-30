@@ -185,7 +185,7 @@ describe('reattach list and replay reconciliation', () => {
               ? new Response('replay gone', { status: 410 })
               : new Response(stream.readable),
           );
-        if (url.endsWith('/messages')) return Promise.resolve(Response.json([]));
+        if (url.endsWith('/messages?from=1')) return Promise.resolve(Response.json([]));
         return Promise.resolve(Response.json({ live_run_id: 'run-1' }));
       }),
     );

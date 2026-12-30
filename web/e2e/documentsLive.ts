@@ -119,7 +119,17 @@ export async function reviewAs(page: Page, id: string, wanted: Wanted): Promise<
   if (set.length + remove.length > 0) {
     await api(page, 'PATCH', `/api/documents/${encodeURIComponent(id)}`, { set, remove });
   }
-  await api(page, 'POST', `/api/documents/${encodeURIComponent(id)}/review`);
+  const shown = [
+    ...Object.entries(wanted.single).map(([field, value_key]) => ({ field, value_key })),
+    ...wanted.tags.map((value_key) => ({ field: 'tag', value_key })),
+  ];
+  const { confirmed } = await api<{ confirmed: boolean }>(
+    page,
+    'POST',
+    `/api/documents/${encodeURIComponent(id)}/review`,
+    { shown },
+  );
+  if (!confirmed) throw new Error(`${id} changed while it was reviewed`);
 }
 
 const readToolOutput = 'read_tool_output';

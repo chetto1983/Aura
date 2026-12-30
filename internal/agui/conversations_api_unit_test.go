@@ -44,15 +44,19 @@ func (e *errConvStore) LoadDisplayTurns(context.Context, string) ([]conversation
 	return nil, e.err
 }
 
-func (e *errConvStore) ListHeldToolTurns(context.Context, string) ([]int, error) {
+func (e *errConvStore) LoadDisplayPart(context.Context, string, conversations.DisplayCut) (conversations.DisplayPart, error) {
+	return conversations.DisplayPart{}, e.err
+}
+
+func (e *errConvStore) ListHeldToolTurns(context.Context, string, conversations.SeqSpan) ([]int, error) {
 	return nil, e.err
 }
 
-func (e *errConvStore) ListInterruptedTurns(context.Context, string) ([]conversations.InterruptedTurn, error) {
+func (e *errConvStore) ListInterruptedTurns(context.Context, string, conversations.SeqSpan) ([]conversations.InterruptedTurn, error) {
 	return nil, e.err
 }
 
-func (e *errConvStore) ListTurnAttachments(context.Context, string) ([]conversations.TurnAttachments, error) {
+func (e *errConvStore) ListTurnAttachments(context.Context, string, conversations.SeqSpan) ([]conversations.TurnAttachments, error) {
 	return nil, e.err
 }
 
@@ -60,7 +64,7 @@ func (e *errConvStore) LoadDump(context.Context, string) (conversations.Dump, er
 	return conversations.Dump{}, e.err
 }
 
-func (e *errConvStore) ListTurnReasoning(context.Context, string) ([]conversations.TurnReasoning, error) {
+func (e *errConvStore) ListTurnReasoning(context.Context, string, conversations.SeqSpan) ([]conversations.TurnReasoning, error) {
 	return nil, e.err
 }
 
@@ -123,6 +127,10 @@ func (e *errConvStore) UpdateStatusForIdentity(context.Context, string, string, 
 }
 
 func (e *errConvStore) RenameForIdentity(context.Context, string, string, string) (int64, error) {
+	return 0, e.err
+}
+
+func (e *errConvStore) SeeForIdentity(context.Context, string, string, int) (int64, error) {
 	return 0, e.err
 }
 
@@ -323,6 +331,12 @@ func TestConversationsAPI_BadRequests(t *testing.T) {
 	code, body := req(t, srv, http.MethodPost, "/api/conversations/"+goodID+"/rename", `{not json`)
 	if code != http.StatusBadRequest {
 		t.Errorf("malformed rename body: status = %d, want 400: %s", code, body)
+	}
+
+	for _, bad := range []string{"", `{not json`, `{}`, `{"seq":0}`, `{"seq":-1}`, `{"seq":"2"}`, `{"seq":1e30}`} {
+		if code, body = req(t, srv, http.MethodPost, "/api/conversations/"+goodID+"/seen", bad); code != http.StatusBadRequest {
+			t.Errorf("seen %q: status = %d, want 400: %s", bad, code, body)
+		}
 	}
 
 	code, body = req(t, srv, http.MethodGet, "/api/conversations/search?q=", "")

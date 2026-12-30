@@ -32,7 +32,7 @@ func TestListInterruptedTurnsReturnsTheCodeOfEachMarkedTurn(t *testing.T) {
 		}
 	}
 
-	got, err := s.ListInterruptedTurns(ctx, convID)
+	got, err := s.ListInterruptedTurns(ctx, convID, SeqSpan{})
 	if err != nil {
 		t.Fatalf("ListInterruptedTurns: %v", err)
 	}
@@ -43,7 +43,7 @@ func TestListInterruptedTurnsReturnsTheCodeOfEachMarkedTurn(t *testing.T) {
 		Content: "x", Interrupted: InterruptedReason("the run was stopped")}); err == nil {
 		t.Fatal("AppendTurn stored a phrase as the reason; only a bounded code is accepted")
 	}
-	if _, err := s.ListInterruptedTurns(ctx, "not-a-uuid"); err == nil {
+	if _, err := s.ListInterruptedTurns(ctx, "not-a-uuid", SeqSpan{}); err == nil {
 		t.Fatal("ListInterruptedTurns accepted a malformed conversation id")
 	}
 }

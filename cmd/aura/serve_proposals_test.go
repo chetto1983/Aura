@@ -66,8 +66,8 @@ func TestWhoMayNotRunAuraIsOfferedAndScheduledNothing(t *testing.T) {
 		for _, tasks := range []*fakeLiveTasks{{}, {tasks: []cron.Task{{ID: "p", Kind: cron.KindProposals, Status: "paused"}}}} {
 			page := pageOver(tasks, &openedPage{items: []proposals.Item{{ID: "a"}}})
 			page.mayRun = c.mayRun
-			if items, err := page.Read(context.Background(), taskOwner); !errors.Is(err, c.err) || len(items) != 0 {
-				t.Errorf("%s: items = %+v, %v", name, items, err)
+			if got, err := page.Read(context.Background(), taskOwner); !errors.Is(err, c.err) || len(got.Items) != 0 {
+				t.Errorf("%s: items = %+v, %v", name, got, err)
 			}
 			if len(tasks.created) != 0 || len(tasks.tasks) == 1 && tasks.tasks[0].Status != "paused" {
 				t.Errorf("%s: created %d, tasks %+v", name, len(tasks.created), tasks.tasks)
@@ -80,9 +80,9 @@ func TestTheFirstOpeningSchedulesTheLooks(t *testing.T) {
 	tasks, store := &fakeLiveTasks{}, &openedPage{items: []proposals.Item{{ID: "a"}}}
 	page := pageOver(tasks, store)
 	for range 2 {
-		items, err := page.Read(context.Background(), taskOwner)
-		if err != nil || len(items) != 1 {
-			t.Fatalf("items = %+v, %v", items, err)
+		got, err := page.Read(context.Background(), taskOwner)
+		if err != nil || len(got.Items) != 1 {
+			t.Fatalf("items = %+v, %v", got, err)
 		}
 	}
 	if len(tasks.created) != 1 {
@@ -110,9 +110,9 @@ func TestThePageIsAnsweredWhateverTheSchedulerSays(t *testing.T) {
 		"it cannot be read":       brokenTasks{err: errors.New("connection refused")},
 		"paused with its account": paused,
 	} {
-		items, err := pageOver(tasks, &openedPage{items: []proposals.Item{{ID: "a"}}}).Read(context.Background(), taskOwner)
-		if err != nil || len(items) != 1 {
-			t.Errorf("%s: %+v, %v", name, items, err)
+		got, err := pageOver(tasks, &openedPage{items: []proposals.Item{{ID: "a"}}}).Read(context.Background(), taskOwner)
+		if err != nil || len(got.Items) != 1 {
+			t.Errorf("%s: %+v, %v", name, got, err)
 		}
 	}
 	if paused.tasks[0].Status != "active" || len(paused.created) != 0 {

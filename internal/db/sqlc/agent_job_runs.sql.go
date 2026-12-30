@@ -290,3 +290,18 @@ func (q *Queries) ScanStaleRuns(ctx context.Context, secs float64) ([]ScanStaleR
 	}
 	return items, nil
 }
+
+const setRunConversation = `-- name: SetRunConversation :exec
+UPDATE aura.agent_job_runs SET origin_conversation_id = $2 WHERE id = $1
+`
+
+type SetRunConversationParams struct {
+	ID                   pgtype.UUID `json:"id"`
+	OriginConversationID pgtype.UUID `json:"origin_conversation_id"`
+}
+
+// InsertRun copied the chat the task was asked for in; the run is told in this one.
+func (q *Queries) SetRunConversation(ctx context.Context, arg SetRunConversationParams) error {
+	_, err := q.db.Exec(ctx, setRunConversation, arg.ID, arg.OriginConversationID)
+	return err
+}

@@ -6,14 +6,13 @@ import { stubNoCompaction } from './support/compactionRoute';
 // REAL rebuilt cockpit bundle served by `aura serve` (the freshly-baked internal/webui/dist
 // embed). It proves the full flow — open the '/' menu, filter, select a skill, send — and
 // asserts the intercepted POST /agent/run body carries `aura.skill` equal to the selected
-// skill name (the WEBSKILL-02 wire proof), plus the one COMMAND in the menu: '/compact' POSTs
-// the compaction and draws the in-chat marker, and fires no run.
+// skill name (the WEBSKILL-02 wire proof), plus the two COMMANDS in the menu, which fire no run:
+// '/compact' POSTs the compaction and draws the in-chat marker, '/clear' draws the line from which
+// the model starts afresh.
 //
 // The pinned-pill assertions went with the pill: a selected skill is written INTO the message
 // ('/skill-creator …') by the library's directive formatter, so the transcript shows the turn
-// the operator sent. The `/new` and `/clear` quick actions were removed on the operator's
-// call — one duplicated the sidebar's new-chat button, the other emptied the box you are
-// typing in — so the two tests that drove them are gone rather than skipped.
+// the operator sent.
 //
 // Golden-replay, NOT a live agent turn (plan prohibition): GET /api/composer/skills and the
 // /agent/run SSE are BOTH mocked at the page-network layer (mirroring artifacts.spec.ts /
@@ -153,7 +152,7 @@ async function installComposerRoutes(page: Page) {
   await page.route('**/api/approvals', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
   );
-  await page.route('**/threads/*/messages', (route) =>
+  await page.route('**/threads/*/messages*', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -271,7 +270,7 @@ test.describe('cockpit composer / menu — open→filter→select→send carries
     // A two-turn transcript, so the marker has a message to sit under: the snapshot ids
     // (msg-1, msg-2) are what the client reads back as backendSeq, and the mocked POST
     // answers made_at_seq=2 — the second turn, the last one when it was made.
-    await page.route('**/threads/*/messages', (route) =>
+    await page.route('**/threads/*/messages*', (route) =>
       route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -330,5 +329,99 @@ test.describe('cockpit composer / menu — open→filter→select→send carries
     domAssertions += 1;
 
     expect(domAssertions).toBeGreaterThanOrEqual(6);
+  });
+
+  test('the /clear command, typed whole, draws its line and sends no message', async ({ page }) => {
+    test.setTimeout(120_000);
+    const tracker = trackRequests(page);
+    await installComposerRoutes(page);
+    const told = ['quali skill hai', 'skill-creator e pdf-extract'];
+    let cleared = 0;
+    await page.route('**/threads/*/messages*', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          type: 'MESSAGES_SNAPSHOT',
+          messages: told.map((content, i) => ({
+            id: `msg-${String(i + 1)}`,
+            role: i % 2 === 0 ? 'user' : 'assistant',
+            content,
+          })),
+        }),
+      }),
+    );
+    await page.route(new RegExp(`/api/conversations/${CONV_ID}$`), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ID: CONV_ID,
+          Title: 'Skills',
+          TitleSet: true,
+          last_seq: 2,
+          ClearedSeq: cleared,
+        }),
+      }),
+    );
+    await page.route('**/api/conversations/*/seen', (route) => route.fulfill({ status: 204 }));
+    await page.route(`**/api/conversations/${CONV_ID}/clear`, (route) => {
+      cleared = 2;
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ cleared_seq: cleared }),
+      });
+    });
+
+    await gotoAuthenticated(page, `/c/${CONV_ID}`);
+    const composer = page.getByPlaceholder('Ask Aura');
+    const answer = page.getByText('skill-creator e pdf-extract');
+    await expect(answer).toBeVisible({ timeout: 10000 });
+    const line = page.locator('[data-clear-line]');
+    await expect(line).toHaveCount(0);
+
+    await composer.fill('/');
+    await expect(
+      page.getByRole('option', { name: 'Clear Start fresh from the next message' }),
+    ).toBeVisible();
+    await composer.fill('/clear');
+    await composer.press('Escape');
+    await expect(page.getByRole('listbox')).toHaveCount(0);
+    const before = await answer.boundingBox();
+    await composer.press('Enter');
+
+    await expect(line).toHaveText('Aura starts fresh from here');
+    await expect(line).toBeInViewport({ ratio: 1 });
+    await expect(composer).toHaveValue('');
+    expect((await answer.boundingBox())?.y).toBe(before?.y);
+    expect(tracker.runCount).toBe(0);
+
+    // The next message is an ordinary one, under the line.
+    await composer.fill('e adesso?');
+    await composer.press('Enter');
+    const next = page.getByText('On it.');
+    await expect(next).toBeVisible({ timeout: 10000 });
+    expect(tracker.runCount).toBe(1);
+    expect((await next.boundingBox())?.y).toBeGreaterThan(
+      (await line.boundingBox())?.y ?? Infinity,
+    );
+
+    // Chosen in the middle of a message, it takes only its own word, and the caret stays there.
+    await composer.fill('scrivi alle nove');
+    await composer.evaluate((box: HTMLTextAreaElement) => {
+      box.setSelectionRange(7, 7);
+    });
+    await composer.pressSequentially('/cle ');
+    await composer.press('ArrowLeft');
+    await expect(page.getByRole('option')).toHaveCount(1);
+    await Promise.all([page.waitForRequest('**/clear'), composer.press('Enter')]);
+    await expect(composer).toHaveValue('scrivi alle nove');
+    await composer.pressSequentially('a Mario ');
+    await expect(composer).toHaveValue('scrivi a Mario alle nove');
+
+    // Opened again, the chat still shows it.
+    await page.goto(`/c/${CONV_ID}`);
+    await expect(line).toHaveText('Aura starts fresh from here');
   });
 });

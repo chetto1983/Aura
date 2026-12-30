@@ -38,7 +38,32 @@ export interface IngestionState {
   readonly errors: number;
 }
 
-export async function fetchIngestion(signal?: AbortSignal): Promise<IngestionState | null> {
-  return (await getJSON<{ indexing: IngestionState | null }>(`${documentsBase}/ingestion`, signal))
-    .indexing;
+export interface IngestionAnswer {
+  readonly indexing: IngestionState | null;
+  /** When the fields of a document last changed. */
+  readonly fields_at?: string;
+}
+
+export function fetchIngestion(signal?: AbortSignal): Promise<IngestionAnswer> {
+  return getJSON<IngestionAnswer>(`${documentsBase}/ingestion`, signal);
+}
+
+/** What the lines over the documents say. */
+export interface FillState {
+  /** The papers from before that are still empty. */
+  readonly before: number;
+  /** Papers wait and the profile names no company. */
+  readonly needs_company: boolean;
+}
+
+export function fetchFill(signal?: AbortSignal): Promise<FillState> {
+  return getJSON<FillState>(`${documentsBase}/fill`, signal);
+}
+
+export async function fillBefore(): Promise<void> {
+  await sendJSON('POST', `${documentsBase}/fill/before`);
+}
+
+export async function dismissCompanyLine(): Promise<void> {
+  await sendJSON('POST', `${documentsBase}/fill/company-line`);
 }

@@ -67,16 +67,18 @@ func storedLibrary(t *testing.T) (*Store, context.Context, string, *arcadedb.Cli
 	if err != nil {
 		t.Fatal(err)
 	}
+	onTheLists(t, s, ctx, id, "lbl-urgente")
 	if _, err := s.Suggest(ctx, id, photo.RecordID, []Value{{Field: FieldTag, ValueKey: "lbl-urgente", SetBy: "rule:lbl-urgente"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.ReviewDocuments(ctx, id, ids("b.pdf", "LEGGIMI", "c.tar.gz")); err != nil {
+	if err := reviewAll(s, ctx, id, ids("b.pdf", "LEGGIMI", "c.tar.gz")...); err != nil {
 		t.Fatal(err)
 	}
 	reopen(t, c, storedKey("c.tar.gz"))
 	if _, err := s.AddNote(ctx, id, docID(storedKey("x.docx.bak")), "pagato il saldo"); err != nil {
 		t.Fatal(err)
 	}
+	markFilled(t, c)
 	return s, ctx, id, c, fattura
 }
 
@@ -202,7 +204,7 @@ func TestStoredFiltersFollowARenameAndAReview(t *testing.T) {
 	if keys := listedKeys(t, s, ctx, id, inbox); !slices.Contains(keys, reviewed) {
 		t.Fatalf("inbox = %v, want %s in it", keys, reviewed)
 	}
-	if err := s.ReviewDocuments(ctx, id, []string{docID(reviewed)}); err != nil {
+	if err := reviewAll(s, ctx, id, docID(reviewed)); err != nil {
 		t.Fatal(err)
 	}
 	if keys := listedKeys(t, s, ctx, id, inbox); slices.Contains(keys, reviewed) || len(keys) != 8 {

@@ -4,7 +4,7 @@ import { Spinner } from '../components/Spinner';
 
 // Spinner test — the in-flight indicator is purely decorative: it must be aria-hidden (the
 // host button carries aria-busy for assistive tech) and must disable its spin under
-// prefers-reduced-motion (the motion-reduce convention shared with ContextBudgetGauge).
+// prefers-reduced-motion.
 describe('Spinner', () => {
   it('renders a decorative, aria-hidden spinner', () => {
     render(<Spinner />);

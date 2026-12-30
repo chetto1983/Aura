@@ -496,7 +496,7 @@ func bootServe(ctx context.Context, channelOverride func(name string) (enabled, 
 		time.Duration(chat.cfg.DelegationResultTTLSec)*time.Second,
 	)
 	assetProcessingWorker := newRuntimeAssetProcessingWorker(
-		chat.cfg, chat.pool, chat.assets, chat.cfg.AssetProcessingConcurrent,
+		chat.cfg, chat.pool, chat.assets, chat.cfg.AssetProcessingConcurrent, identityLLMResolver(chat),
 	)
 	// The delegation claim loop's delivery concern (plan 51-10, SWARM-03/09)
 	// carries three legs: the SC#1 conversation record, the SAME steer inbox
@@ -536,6 +536,7 @@ func bootServe(ctx context.Context, channelOverride func(name string) (enabled, 
 		chatEnv:                   chat,
 		store:                     store,
 		scheduler:                 scheduler,
+		dispatch:                  dispatch,
 		httpSrv:                   httpSrv,
 		beginWebShutdown:          aguiServer.BeginShutdown,
 		waitWebBackground:         aguiServer.WaitBackground,

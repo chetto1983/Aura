@@ -136,11 +136,17 @@ func (f *steerE2EConvStore) LoadDisplayTurns(_ context.Context, id string) ([]co
 	return linearTurns(f.messagesLocked(id)), nil
 }
 
+func (f *steerE2EConvStore) LoadDisplayPart(context.Context, string, conversations.DisplayCut) (conversations.DisplayPart, error) {
+	panic("steerE2EConvStore: LoadDisplayPart is not on this path")
+}
+
 func (f *steerE2EConvStore) LoadManagedHistory(_ context.Context, id string, _ int, _ conversations.ContextConfig) ([]llm.Message, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.messagesLocked(id), nil
 }
+
+func (*steerE2EConvStore) Clear(context.Context, string) (int, error) { return 0, nil }
 
 func (f *steerE2EConvStore) Compact(context.Context, string, int, conversations.ContextConfig) (conversations.CompactionResult, error) {
 	return conversations.CompactionResult{}, nil
@@ -166,6 +172,9 @@ func (f *steerE2EConvStore) Rename(context.Context, string, string) error { retu
 func (f *steerE2EConvStore) RenameForIdentity(context.Context, string, string, string) (int64, error) {
 	return 1, nil
 }
+func (f *steerE2EConvStore) SeeForIdentity(context.Context, string, string, int) (int64, error) {
+	return 1, nil
+}
 func (f *steerE2EConvStore) SetTitleIfNull(context.Context, string, string) error { return nil }
 func (f *steerE2EConvStore) Delete(context.Context, string) error                 { return nil }
 func (f *steerE2EConvStore) DeleteForIdentity(context.Context, string, string) (int64, error) {
@@ -174,14 +183,14 @@ func (f *steerE2EConvStore) DeleteForIdentity(context.Context, string, string) (
 func (f *steerE2EConvStore) ListContextRotEvents(context.Context, string) ([]conversations.RotEvent, error) {
 	return nil, nil
 }
-func (f *steerE2EConvStore) ListHeldToolTurns(context.Context, string) ([]int, error) {
+func (f *steerE2EConvStore) ListHeldToolTurns(context.Context, string, conversations.SeqSpan) ([]int, error) {
 	return nil, nil
 }
-func (f *steerE2EConvStore) ListInterruptedTurns(context.Context, string) ([]conversations.InterruptedTurn, error) {
+func (f *steerE2EConvStore) ListInterruptedTurns(context.Context, string, conversations.SeqSpan) ([]conversations.InterruptedTurn, error) {
 	return nil, nil
 }
 
-func (f *steerE2EConvStore) ListTurnAttachments(context.Context, string) ([]conversations.TurnAttachments, error) {
+func (f *steerE2EConvStore) ListTurnAttachments(context.Context, string, conversations.SeqSpan) ([]conversations.TurnAttachments, error) {
 	return nil, nil
 }
 
@@ -189,7 +198,7 @@ func (f *steerE2EConvStore) LoadDump(context.Context, string) (conversations.Dum
 	return conversations.Dump{}, nil
 }
 
-func (f *steerE2EConvStore) ListTurnReasoning(context.Context, string) ([]conversations.TurnReasoning, error) {
+func (f *steerE2EConvStore) ListTurnReasoning(context.Context, string, conversations.SeqSpan) ([]conversations.TurnReasoning, error) {
 	return nil, nil
 }
 func (f *steerE2EConvStore) UpdateReasoningEffortForIdentity(context.Context, string, string, string) (int64, error) {

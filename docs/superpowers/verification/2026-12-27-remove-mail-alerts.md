@@ -33,10 +33,21 @@ In the ten minutes after the start the scheduler ran `mail_follow`, `memory_embe
 | "Utile" pressed on an alert of that morning in Telegram | "Avviso non più disponibile", at once |
 | a mail to follow, asked in chat with a deadline four minutes away | in the panel under "Aura aspetta"; Aura said the notice comes on Monday at 9, as deadlines are told on working days only |
 
+## The notice, on 2026-12-30
+
+The lab VM was off from 2026-12-28 shortly after 8:00 to 2026-12-30 at 8:30, so the deadline's own 9:00 went by with nobody running. At 9:01 of the next working
+day it was up, Aura told it on Telegram: "«[aura-misura] prova risposta»: nessuna risposta da … entro dom 27 dic.", with its three buttons.
+
+| What was pressed | What happened |
+|---|---|
+| "Rimandami tra 3 giorni" (by mistake) | the mail is followed again |
+| "Non serve più" | the mail is no longer followed |
+
+The two copies of the test mail are in the Trash, the test chat is deleted, and so is the database copy taken before the migration.
+
 ## What this does not prove
 
-- **A followed mail that is told.** The deadline above falls on 2026-12-28 at 9:00, and an answer from the
-  operator's other account does not count as one. The sweep's reads were seen, its notice was not.
+- **A notice for an answer that arrives:** an answer from the operator's other account does not count as one.
 - **An installation with a notice held for the quiet hours.** Here all five were already delivered: the
   held case is covered by the migration's test only.
 - **An outage of the alerts open at the update,** covered by a test only.

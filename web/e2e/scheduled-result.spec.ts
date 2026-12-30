@@ -21,7 +21,7 @@ async function openThread(page: Page) {
       json: { ID: CONV_ID, Title: 'Reminders', TitleSet: true, last_seq: messages.length },
     }),
   );
-  await page.route('**/threads/*/messages', (route) =>
+  await page.route('**/threads/*/messages*', (route) =>
     route.fulfill({ json: { type: 'MESSAGES_SNAPSHOT', messages } }),
   );
   await openCalmPrism(page);

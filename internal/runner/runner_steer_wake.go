@@ -98,24 +98,20 @@ func (r *Runner) WakeWithSteer(
 
 // LockThread waits for the conversation's run lock until ctx ends: the wake's
 // counterpart to TryLockThread, which an operator's run uses to answer 409 instead.
-// A wake queues behind the turn in progress, and still drains cleanly on daemon
+// A wake queues behind the turn in progress, or the deletion, and still drains cleanly on daemon
 // shutdown while a foreground turn owns the lock. A host that registers the wake as
 // a run (agui) takes the lock here and hands WakeWithSteer the ctx that says so.
 func (r *Runner) LockThread(ctx context.Context, convID string) (func(), error) {
-	mu := r.lockForThread(ctx, convID)
-	if mu.TryLock() {
-		return mu.Unlock, nil
-	}
 	ticker := time.NewTicker(10 * time.Millisecond)
 	defer ticker.Stop()
 	for {
+		if unlock, free := r.TryLockThread(ctx, convID); free {
+			return unlock, nil
+		}
 		select {
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		case <-ticker.C:
-			if mu.TryLock() {
-				return mu.Unlock, nil
-			}
 		}
 	}
 }

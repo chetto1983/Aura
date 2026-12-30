@@ -72,7 +72,7 @@ func (a shareConvAdapter) GetForIdentity(ctx context.Context, convID, identityID
 		return share.ConvMeta{}, err
 	}
 	createdAt, _ := time.Parse(time.RFC3339, conv.CreatedAt)
-	return share.ConvMeta{Title: conv.Title, Model: conv.Model, CreatedAt: createdAt}, nil
+	return share.ConvMeta{Title: conv.Title, Model: conv.Model, CreatedAt: createdAt, Main: conv.Kind == conversations.KindMain}, nil
 }
 
 func (a shareConvAdapter) LoadLatestBranch(ctx context.Context, convID string) (share.Branch, error) {

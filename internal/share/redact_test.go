@@ -38,7 +38,7 @@ func TestAShareShowsAScheduledRecordWithoutItsTaskID(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BuildSnapshot: %v", err)
 	}
-	if got := snap.Turns[0].Text; got != "⏰ Call Anna" {
+	if got := snap.Turns[0].Text; got != "Call Anna" {
 		t.Fatalf("assistant turn = %q", got)
 	}
 	if got := snap.Turns[1].Text; got != record {

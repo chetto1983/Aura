@@ -8,6 +8,22 @@ import (
 	"path/filepath"
 )
 
+// readSidecars puts back the content of every turn whose row spilled it. The path in the row only says
+// that it did: the read is made from the run dir, the conversation and the seq (LOOP-05 / D-08).
+func (s *Store) readSidecars(conversationID string, turns []Turn) error {
+	for i := range turns {
+		if turns[i].ContentSidecarPath == "" {
+			continue
+		}
+		data, err := s.readTurnSidecar(conversationID, turns[i].Seq)
+		if err != nil {
+			return fmt.Errorf("%s seq %d: read sidecar: %w", conversationID, turns[i].Seq, err)
+		}
+		turns[i].Content = string(data)
+	}
+	return nil
+}
+
 func (s *Store) readTurnSidecar(conversationID string, seq int) ([]byte, error) {
 	return s.readTurnSidecarReserved(conversationID, seq, 0, nil)
 }

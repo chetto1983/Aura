@@ -14,22 +14,23 @@ export type ShareModalState = 'closed' | 'open';
 export interface SharePanelState {
   /** 'closed' initially and never persisted — a reload always starts closed. */
   readonly shareModalState: ShareModalState;
-  /** Opens the share modal for the active thread. */
+  /** Opens the share modal for the chat on screen; it closes with that chat. */
   readonly openShare: () => void;
   /** Closes the share modal. */
   readonly closeShare: () => void;
 }
 
-export function useSharePanel(): SharePanelState {
-  const [shareModalState, setShareModalState] = useState<ShareModalState>('closed');
+export function useSharePanel(threadId: string): SharePanelState {
+  const [sharedId, setSharedId] = useState<string | null>(null);
+  if (sharedId !== null && sharedId !== threadId) setSharedId(null);
 
   const openShare = useCallback(() => {
-    setShareModalState('open');
-  }, []);
+    setSharedId(threadId);
+  }, [threadId]);
 
   const closeShare = useCallback(() => {
-    setShareModalState('closed');
+    setSharedId(null);
   }, []);
 
-  return { shareModalState, openShare, closeShare };
+  return { shareModalState: sharedId === threadId ? 'open' : 'closed', openShare, closeShare };
 }

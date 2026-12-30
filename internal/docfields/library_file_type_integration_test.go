@@ -136,6 +136,7 @@ func TestLibraryFileTypeComposesWithContentAndMetadata(t *testing.T) {
 	for _, key := range []string{"contract.PDF", "contract.PNG", "contract.MP4", "contract.MP3", "contract.GO", "other.PDF"} {
 		indexDocument(t, c, key, "2026-10-21 10:00:00.000", "Cedar contract")
 	}
+	markFilled(t, c)
 	label, err := s.SaveLabel(ctx, id, Label{Kind: KindType, Name: "Contract"})
 	if err != nil {
 		t.Fatal(err)
@@ -170,7 +171,7 @@ func TestLibraryFileTypeComposesWithContentAndMetadata(t *testing.T) {
 	if err != nil || result.Total != 1 {
 		t.Fatalf("name composition=%+v %v", result, err)
 	}
-	if err = s.ReviewDocuments(ctx, id, ids[:1]); err != nil {
+	if err = reviewAll(s, ctx, id, ids[:1]...); err != nil {
 		t.Fatal(err)
 	}
 	result, err = s.List(ctx, id, q)

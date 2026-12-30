@@ -5,9 +5,10 @@ import { ArrowLeft, ArrowRight, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { PageHeading } from '../shell/PageHeading';
 import { DetailFields } from './DetailFields';
-import { formDiff, formWithDiff } from './detailModel';
+import { formDiff, formWithDiff, shownOf } from './detailModel';
 import { detailNames } from './detailNames';
 import { DocumentHistory } from './DocumentHistory';
+import { refreshDocuments } from './documentQueries';
 import { DocumentContent } from './DocumentContent';
 import { DocumentDuplicates } from './DocumentDuplicates';
 import { DocumentNotes } from './DocumentNotes';
@@ -20,7 +21,6 @@ import {
   reviewDocument,
   errorMessage,
   type DocumentDetail as Detail,
-  type FieldValue,
   type FieldsDiff,
 } from './documentsApi';
 import { trashDocument, type TrashedDocument } from './trashApi';
@@ -96,6 +96,13 @@ function DetailPage({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [fileDirty, setFileDirty] = useState(false);
+  // The document as it stood when a saved change could not be read back: nothing is left to save,
+  // and the page keeps what was saved until the document is read again.
+  const [unread, setUnread] = useState<Detail | null>(null);
+  if (unread && unread !== doc) {
+    setUnread(null);
+    setDiff(EMPTY_DIFF);
+  }
   const [tab, setTab] = useState('details');
   const wide = useWideView('(max-width: 1023px)');
   const [pending, setPending] = useState<(() => void) | null>(null);
@@ -109,24 +116,23 @@ function DetailPage({
       controller.abort();
     };
   }, []);
-  const dirty = !isEmptyDiff(diff);
+  const form = formWithDiff(doc, diff);
+  // Read against what the document holds now: a field the person cleared may have been filled
+  // again since, and what Save sends must still leave it empty.
+  const change = formDiff(doc, form, diff);
+  const dirty = !unread && !isEmptyDiff(change);
   const blocker = useBlocker(() => !allowNavigation.current && (dirty || fileDirty || busy));
   useBeforeUnload((event) => {
     if (dirty || fileDirty || busy) event.preventDefault();
   });
   const shown = detailNames(lists.names, lists.customFields, t, i18n.language);
-  const form = formWithDiff(doc, diff);
   const asking = pending !== null || blocker.state === 'blocked';
 
   const refresh = () =>
     Promise.all([
       client.invalidateQueries({ queryKey: ['document', identity, doc.id] }),
-      client.invalidateQueries({ queryKey: ['documents', identity] }),
+      refreshDocuments(client, identity),
       client.invalidateQueries({ queryKey: ['documents-content', identity, doc.id] }),
-      client.invalidateQueries({
-        predicate: (query) =>
-          query.queryKey[0] === 'documents-labels' && query.queryKey[2] === identity,
-      }),
     ]);
   const run = (work: (signal: AbortSignal) => Promise<void>) => {
     const signal = lifetime.current?.signal;
@@ -160,16 +166,28 @@ function DetailPage({
       });
     else action();
   };
+  /** confirm reviews the page as it stands once the change is saved, and answers what to tell the
+   * person when the document is not confirmed. */
+  const confirm = async (signal: AbortSignal) => {
+    try {
+      const seen = shownOf(formWithDiff(doc, change));
+      const confirmed = await reviewDocument(doc.id, seen, signal);
+      return confirmed ? '' : t('documents.detail.changedMeanwhile');
+    } catch (err) {
+      if (!dirty) throw err;
+      return t('documents.detail.savedNotConfirmed', { message: errorMessage(err) });
+    }
+  };
   const save = (next: boolean) => {
     const work = () => {
       run(async (signal) => {
         const active = () => !signal.aborted;
-        if (dirty) await patchDocument(doc.id, diff, signal);
+        if (dirty) await patchDocument(doc.id, change, signal);
         if (!active()) return;
-        if (next) await reviewDocument(doc.id, signal);
+        const unconfirmed = next ? await confirm(signal) : '';
         if (!active()) return;
-        setDiff(EMPTY_DIFF);
-        if (next) {
+        if (next && unconfirmed === '') {
+          setDiff(EMPTY_DIFF);
           allowNavigation.current = true;
           try {
             go(neighbors.data?.next);
@@ -177,22 +195,23 @@ function DetailPage({
             allowNavigation.current = false;
           }
           void refresh();
-        } else await refresh();
+        } else {
+          setError(unconfirmed);
+          await refresh();
+          // What was typed stays while the page could not read the document again: the old value under
+          // "the change is saved" would say it is not.
+          const read = client.getQueryState(['document', identity, doc.id])?.status === 'success';
+          if (active() && read) setDiff(EMPTY_DIFF);
+          else if (active() && dirty) {
+            setUnread(doc);
+            setError(unconfirmed || t('documents.detail.savedNotRead'));
+          }
+        }
       });
     };
     // Ask before any metadata/review request: cancel must leave both drafts untouched.
     if (next && fileDirty) setPending(() => work);
     else work();
-  };
-  const reject = (value: FieldValue) => {
-    run(async (signal) => {
-      await patchDocument(
-        doc.id,
-        { set: [], remove: [{ field: value.field, value_key: value.value_key }] },
-        signal,
-      );
-      if (!signal.aborted) await refresh();
-    });
   };
   const toTrash = () => {
     guarded(() => {
@@ -400,9 +419,9 @@ function DetailPage({
                       doc={doc}
                       form={form}
                       onChange={(next) => {
-                        setDiff(formDiff(doc, next));
+                        setUnread(null);
+                        setDiff(formDiff(doc, next, diff));
                       }}
-                      onReject={reject}
                       lists={lists.lists}
                       customFields={lists.customFields}
                       names={shown}

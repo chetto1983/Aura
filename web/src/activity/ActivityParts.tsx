@@ -4,6 +4,7 @@ import { ChevronDown } from 'lucide-react';
 import { Link, useLocation } from 'react-router';
 import { conversationLink } from '../shell/useRoutedSurface';
 import { FollowedLinkContext } from './followedLinkContext';
+import { TASK_OPENER_ATTRIBUTE } from './scheduledTaskSheetContext';
 
 // The pieces both tabs of the Activity panel are built from: an entry, a headed section, a day's
 // list with its empty and capped lines, and the snapshot's loading and error lines.
@@ -14,6 +15,7 @@ export function Entry({
   meta,
   line,
   conversationId,
+  opens,
   clampTitle = false,
   clampLine = false,
   children,
@@ -24,6 +26,8 @@ export function Entry({
   readonly line: string;
   /** Makes the title a link to this conversation. */
   readonly conversationId?: string;
+  /** Makes the title a button that opens the row's task. */
+  readonly opens?: { readonly taskId: string; readonly onOpen: () => void };
   /** Cuts the title at two lines, for a title whose length nothing bounds to the column. */
   readonly clampTitle?: boolean;
   /** Cuts the second line at two lines, for one that carries a sender's own words. */
@@ -38,7 +42,16 @@ export function Entry({
       <span aria-hidden="true" className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${led}`} />
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-2">
-          {conversationId === undefined ? (
+          {opens !== undefined ? (
+            <button
+              type="button"
+              {...{ [TASK_OPENER_ATTRIBUTE]: opens.taskId }}
+              onClick={opens.onOpen}
+              className={`${titleClass} rounded-sm text-left underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring`}
+            >
+              {title}
+            </button>
+          ) : conversationId === undefined ? (
             <span className={titleClass}>{title}</span>
           ) : (
             <Link

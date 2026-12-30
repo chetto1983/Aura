@@ -7,6 +7,7 @@ package conversations
 import (
 	"context"
 	"fmt"
+	"math"
 
 	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/db/sqlc"
@@ -34,10 +35,24 @@ type InterruptedTurn struct {
 	Reason InterruptedReason
 }
 
+// SeqSpan bounds a read to the turns from From on and before Before; the zero value is every turn.
+type SeqSpan struct{ From, Before int }
+
+func (s SeqSpan) bounds() (from, before int32) {
+	if s.Before <= 0 {
+		return clampSeq(s.From), math.MaxInt32
+	}
+	return clampSeq(s.From), clampSeq(s.Before)
+}
+
 // ListHeldToolTurns returns the seq of every tool turn that answers a call that never ran
-// (migration 0163), in seq order.
-func (s *Store) ListHeldToolTurns(ctx context.Context, conversationID string) ([]int, error) {
-	rows, err := listConversationRows(ctx, s, "held tool turns", conversationID, (*sqlc.Queries).ListHeldToolTurns)
+// of the span (migration 0163), in seq order.
+func (s *Store) ListHeldToolTurns(ctx context.Context, conversationID string, span SeqSpan) ([]int, error) {
+	from, before := span.bounds()
+	rows, err := listConversationRows(ctx, s, "held tool turns", conversationID,
+		func(q *sqlc.Queries, ctx context.Context, id pgtype.UUID) ([]int32, error) {
+			return q.ListHeldToolTurns(ctx, sqlc.ListHeldToolTurnsParams{ConversationID: id, FromSeq: from, BeforeSeq: before})
+		})
 	if err != nil {
 		return nil, err
 	}
@@ -48,11 +63,15 @@ func (s *Store) ListHeldToolTurns(ctx context.Context, conversationID string) ([
 	return seqs, nil
 }
 
-// ListInterruptedTurns returns every assistant turn written for a round that ended with no
+// ListInterruptedTurns returns every assistant turn of the span written for a round that ended with no
 // answer, with its reason code (migration 0164), in seq order. A turn that predates the column
 // is not returned: its reason survives only in its text, which is never parsed.
-func (s *Store) ListInterruptedTurns(ctx context.Context, conversationID string) ([]InterruptedTurn, error) {
-	rows, err := listConversationRows(ctx, s, "interrupted turns", conversationID, (*sqlc.Queries).ListInterruptedTurns)
+func (s *Store) ListInterruptedTurns(ctx context.Context, conversationID string, span SeqSpan) ([]InterruptedTurn, error) {
+	from, before := span.bounds()
+	rows, err := listConversationRows(ctx, s, "interrupted turns", conversationID,
+		func(q *sqlc.Queries, ctx context.Context, id pgtype.UUID) ([]sqlc.ListInterruptedTurnsRow, error) {
+			return q.ListInterruptedTurns(ctx, sqlc.ListInterruptedTurnsParams{ConversationID: id, FromSeq: from, BeforeSeq: before})
+		})
 	if err != nil {
 		return nil, err
 	}
@@ -73,7 +92,7 @@ func (s *Store) LoadBranchHistory(ctx context.Context, conversationID string, le
 	if err != nil {
 		return nil, nil, err
 	}
-	interrupted, err := s.ListInterruptedTurns(ctx, conversationID)
+	interrupted, err := s.ListInterruptedTurns(ctx, conversationID, SeqSpan{})
 	if err != nil {
 		return nil, nil, err
 	}

@@ -18,6 +18,10 @@ type recordingMCPFacts struct {
 	err   error
 }
 
+func (r *recordingMCPFacts) ListByCalls(ctx context.Context, id string, _ []string) ([]toolinvocations.Event, error) {
+	return r.ListByConversation(ctx, id)
+}
+
 func (r *recordingMCPFacts) ListByConversation(context.Context, string) ([]toolinvocations.Event, error) {
 	r.calls++
 	return nil, r.err

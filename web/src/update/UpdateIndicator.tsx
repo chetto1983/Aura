@@ -1,7 +1,9 @@
 import { CircleArrowUp } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useUpdateCenter } from './updateCenterContext';
+import { Dot } from '@/components/Dot';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 
 // The way back to a dismissed or postponed update decision: quiet by design, it only reopens
 // the dialog and never decides anything itself.
@@ -28,7 +30,12 @@ export function UpdateIndicator({ onOpen }: { readonly onOpen?: () => void }) {
       <CircleArrowUp aria-hidden="true" />
       {/* Narrower, the words take the room of the last pages' names in the header. */}
       <span className="hidden min-[100rem]:inline">{label}</span>
-      <span className="update-indicator__dot" aria-hidden="true" />
+      <Dot
+        className={cn(
+          'absolute top-[0.45rem] right-[0.45rem] ring-2 ring-surface',
+          failed && 'bg-danger',
+        )}
+      />
     </Button>
   );
 }

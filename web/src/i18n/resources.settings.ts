@@ -179,7 +179,7 @@ export const settingsEn = {
     help: {
       maxTokens: 'Per-request cap on the answer sent to the provider (max_tokens).',
       contextWindow:
-        'Total tokens the model can hold; the budget ladder and the footer gauge use it.',
+        'Total tokens the model can hold. The budget ladder and the line that says a chat is nearly full use it.',
       maxOutputTokens:
         'Tokens reserved for the answer when budgeting the prompt — the reservation, not the cap.',
       openRouterManagementKey:
@@ -418,7 +418,7 @@ export const settingsIt = {
     help: {
       maxTokens: 'Tetto per richiesta sulla risposta inviato al provider (max_tokens).',
       contextWindow:
-        'Token totali che il modello può tenere; la scala dei budget e l’indicatore nel footer lo usano.',
+        'Token totali che il modello può tenere. Li usano la scala dei budget e l’avviso che una chat è quasi piena.',
       maxOutputTokens:
         'Token riservati alla risposta quando si calcola il budget del prompt — la riserva, non il tetto.',
       openRouterManagementKey:

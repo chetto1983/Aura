@@ -30,16 +30,18 @@ func (s *script) add(statement string) { s.statements = append(s.statements, sta
 
 func (s *script) text() string { return strings.Join(s.statements, ";\n") }
 
-// writeFields replaces a record's values, rejections, review and filterable projection. The
-// triggers copy the projection onto the passages.
+// writeFields replaces a record's values, the guesses they leave open, rejections, review and
+// filterable projection. The triggers copy the projection onto the passages.
 func (s *script) writeFields(f *Fields, now time.Time) {
+	f.settleGuesses()
 	p := f.projection()
 	reviewed := any(nil)
 	if f.ReviewedAt != nil {
 		reviewed = f.ReviewedAt.Format(timeLayout)
 	}
 	s.add("UPDATE DocumentFields SET " +
-		"values = " + s.bind(encodeValues(f.Values)) + ", rejections = " + s.bind(encodeRefs(f.Rejections)) +
+		"values = " + s.bind(encodeValues(f.Values)) + ", guesses = " + s.bind(encodeValues(f.Guesses)) +
+		", rejections = " + s.bind(encodeRefs(f.Rejections)) +
 		", reviewed_at = " + s.bind(reviewed) + ", reviewed_by = " + s.bind(reviewedBy(f)) +
 		", type = " + s.bind(orNil(p.Type)) + ", type_ok = " + s.bind(orNil(p.TypeOK)) +
 		", counterparty = " + s.bind(orNil(p.Counterparty)) + ", counterparty_ok = " + s.bind(orNil(p.CounterpartyOK)) +
@@ -118,12 +120,17 @@ func decodeFields(row map[string]any) Fields {
 	for _, item := range list(row["values"]) {
 		f.Values = append(f.Values, decodeValue(item))
 	}
+	for _, item := range list(row["guesses"]) {
+		f.Guesses = append(f.Guesses, decodeValue(item))
+	}
 	for _, item := range list(row["rejections"]) {
 		f.Rejections = append(f.Rejections, ValueRef{Field: str(item["field"]), ValueKey: str(item["value_key"])})
 	}
 	if at, err := time.Parse(timeLayout, str(row["reviewed_at"])); err == nil {
 		f.ReviewedAt = &at
 	}
+	// An older Aura leaves the guesses as they were when it writes the rest.
+	f.settleGuesses()
 	return f
 }
 

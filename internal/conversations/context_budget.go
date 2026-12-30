@@ -9,7 +9,10 @@ import "fmt"
 // The reserves come from internal/llm rather than being restated here: two copies of the
 // same arithmetic is how the ladder and the request guard come to disagree about what fits.
 
-import "github.com/chetto1983/aura/internal/llm"
+import (
+	"github.com/chetto1983/aura/internal/activesources"
+	"github.com/chetto1983/aura/internal/llm"
+)
 
 // ContextConfig carries the L1/L2 inputs. ContextWindow + MaxOutputTokens come
 // from llm.Config (04-01); ToolEvictAfterTurns from config.Config
@@ -36,6 +39,9 @@ type ContextConfig struct {
 	// would spend a recall and return nothing. Zero means unknown, which claims nothing —
 	// the honest failure of a watermark is to under-report.
 	ProjectedThroughSeq int
+	// Unloaded, when set, receives the turns of the conversation that the model does not have
+	// in front of it and that the person has not cleared. LoadManagedHistory writes it.
+	Unloaded *activesources.Readable
 	// OpenToolCalls are the calls of a parked turn the continuation is about to run (D20):
 	// their results are still to come, so the repair gives them no crash stand-in.
 	OpenToolCalls map[OpenCall]struct{}

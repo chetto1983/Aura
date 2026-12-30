@@ -112,20 +112,27 @@ func TestTheUpgradeNoticeNeverBlocksTheBoot(t *testing.T) {
 	}
 }
 
-// The notice also lands in the conversation the task answers in, as Aura's own text.
+// The notice also lands where the task answers, as Aura's own text: the chat it was asked for in, or
+// the main one with that chat gone, and then the task moves with it.
 func TestTheUpgradeNoticeIsRecordedWhereTheTaskAnswers(t *testing.T) {
 	t.Parallel()
-	task := upgradedTask("task-1", string(RouteStdout), "report settimanale")
-	task.OriginConversationID = "conv-1"
-	recorder := &fakeConversationRecorder{}
-	d := NewDispatch(nil, DispatchDeps{Store: &fakeCompleter{}, Notifier: &captureNotifier{}, ConversationRecorder: recorder,
-		UpgradeNotices: &fakeUpgradeNotices{tasks: []Task{task}, recorded: map[string]int{}}})
-	if notified, err := d.NotifyConsentUpgrade(context.Background()); notified != 1 || err != nil {
-		t.Fatalf("notify = %d, %v", notified, err)
-	}
-	if len(recorder.appended) != 1 || recorder.appended[0].conversationID != "conv-1" || recorder.appended[0].deliveryKey != "upgrade:task-1" ||
-		recorder.appended[0].text != "[Scheduled task agent_job task-1]\n\n"+upgradeNoticeText(task) {
-		t.Fatalf("recorded %+v", recorder.appended)
+	for origin, want := range map[string]string{"living": "living", "deleted": "main"} {
+		task := upgradedTask("task-1", string(RouteStdout), "report settimanale")
+		task.OriginConversationID = origin
+		recorder, origins := &fakeConversationRecorder{}, &fakeTaskOrigins{}
+		d := NewDispatch(nil, DispatchDeps{Store: &fakeCompleter{}, Notifier: &captureNotifier{}, ConversationRecorder: recorder,
+			TaskConversations: &fakeTaskConversations{listed: map[string]bool{"living": true}}, TaskOrigins: origins,
+			UpgradeNotices: &fakeUpgradeNotices{tasks: []Task{task}, recorded: map[string]int{}}})
+		if notified, err := d.NotifyConsentUpgrade(context.Background()); notified != 1 || err != nil {
+			t.Fatalf("notify = %d, %v", notified, err)
+		}
+		if len(recorder.appended) != 1 || recorder.appended[0].conversationID != want || recorder.appended[0].deliveryKey != "upgrade:task-1" ||
+			recorder.appended[0].text != "[Scheduled task agent_job task-1]\n\n"+upgradeNoticeText(task) {
+			t.Fatalf("with its chat %s, recorded %+v", origin, recorder.appended)
+		}
+		if moved := origins.set["task-1"]; (moved == "main") != (want == "main") {
+			t.Errorf("with its chat %s, the task moved to %q", origin, moved)
+		}
 	}
 }
 

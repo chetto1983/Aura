@@ -97,10 +97,12 @@ func markUnansweredUserTurns(turns []Turn) []Turn {
 // the question would read as the answer the retry is asking for. The stored turn stays, since
 // the branch tree hangs on it.
 func dropEmptyAssistantTurns(turns []Turn) []Turn {
-	return slices.DeleteFunc(slices.Clone(turns), func(turn Turn) bool {
-		return turn.Role == llm.RoleAssistant && turn.Content == "" &&
-			turn.ContentSidecarPath == "" && len(turn.ToolCalls) == 0
-	})
+	return slices.DeleteFunc(slices.Clone(turns), isEmptyAssistantTurn)
+}
+
+func isEmptyAssistantTurn(turn Turn) bool {
+	return turn.Role == llm.RoleAssistant && turn.Content == "" &&
+		turn.ContentSidecarPath == "" && len(turn.ToolCalls) == 0
 }
 
 // isPlainUserTurn excludes the synthetic user-role turns this package injects. They are

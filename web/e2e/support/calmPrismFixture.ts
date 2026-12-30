@@ -268,7 +268,7 @@ export async function installCalmPrismFixture(
   await page.route(`**/api/conversations/${id}`, (route) =>
     json(route, conversationRecord(id, empty ? 'Starter fixture' : 'Calm Prism review')),
   );
-  await page.route('**/threads/*/messages', (route) =>
+  await page.route('**/threads/*/messages*', (route) =>
     json(route, empty ? { type: 'MESSAGES_SNAPSHOT', messages: [] } : fixtureSnapshot()),
   );
   await page.route('**/api/conversations/*/rot-events', (route) => json(route, []));
@@ -276,6 +276,7 @@ export async function installCalmPrismFixture(
   await page.route('**/api/conversations/*/title', (route) =>
     json(route, { title: 'Calm Prism review' }),
   );
+  await page.route('**/api/conversations/*/seen', (route) => route.fulfill({ status: 204 }));
   await stubNoCompaction(page);
   await page.route(/\/api\/assets\?thread_id=/, (route) =>
     json(route, empty ? [] : fixtureAssets()),

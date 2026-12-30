@@ -90,7 +90,8 @@ describe('PhoneDrawer', () => {
 
   it('says on Altro that an update waits', () => {
     mount({ updateWaiting: true });
-    expect(screen.getByRole('button', { name: /^More.*Update/ })).toBeTruthy();
+    const more = screen.getByRole('button', { name: /^More.*Update/ });
+    expect(more.querySelector('span.rounded-full')).toHaveClass('size-[8px]', 'bg-accent-text');
   });
 
   it('takes the pages away while the list searches, and brings them back', () => {

@@ -40,6 +40,10 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+// ErrMainConversation refuses a link to the main chat: it never ends, so its snapshot is everything
+// ever said in it.
+var ErrMainConversation = errors.New("share: the main conversation is not shared whole")
+
 // ErrShareNotFound is returned for a foreign or absent share id/token/conversation: the
 // handler's uniform 404 (never 403, never a distinguishable body — a read hides foreign
 // existence, mirroring conversations.ErrConversationNotFound / D-06).

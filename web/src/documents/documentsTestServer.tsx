@@ -146,6 +146,49 @@ export const DETAILS: Readonly<Record<string, Detail>> = {
     duplicates: [],
     history: [],
   },
+  /** A letter filled in part: the rest is what Aura was not sure of. */
+  d4: {
+    ...row('d4', 'lettera_2026_007.pdf', [value('document_date', '2026-05-02', 'extractor')], true),
+    guesses: [
+      value('type', 't-contratto', 'classifier'),
+      value('type', 'new:Lettera', 'classifier'),
+      value('counterparty', 'new:Verdi SpA', 'extractor'),
+      value('document_date', '2026-05-02', 'extractor'),
+      value('tag', 'g-ricambi', 'classifier'),
+    ],
+    rejections: [],
+    duplicates: [],
+    history: [
+      {
+        field: 'document_date',
+        value_key: '2026-05-02',
+        action: 'set',
+        actor: 'extractor',
+        at: '2026-10-18T10:00:00Z',
+      },
+      {
+        field: 'tag',
+        value_key: 'g-ricambi',
+        action: 'set',
+        actor: 'classifier',
+        at: '2026-10-18T10:01:00Z',
+      },
+      {
+        field: 'tag',
+        value_key: 'g-ricambi',
+        action: 'removed',
+        actor: 'extractor',
+        at: '2026-10-18T10:02:00Z',
+      },
+      {
+        field: 'type',
+        value_key: 't-contratto',
+        action: 'set',
+        actor: 'llm',
+        at: '2026-10-18T10:03:00Z',
+      },
+    ],
+  },
   /** The same bytes as d2, uploaded after it: its copy is not older, so it does not warn. */
   d9: {
     ...row('d9', 'fattura_2026_044 copia.pdf', [], true),
@@ -216,6 +259,11 @@ async function neighborsIn(url: URL, id: string): Promise<Response> {
   return json({ position, previous: rows[position - 1]?.id, next: rows[position + 1]?.id });
 }
 
+/** labelReads counts the times the page has asked for a list of names. */
+export const labelReads = () =>
+  vi.mocked(fetch).mock.calls.filter(([input]) => urlOf(input).includes('/api/documents/labels?'))
+    .length;
+
 /** gate holds the list requests a test names until it opens them again, or answers them 503. */
 export function gate(holds: (params: URLSearchParams) => boolean) {
   const original = fetch;
@@ -271,6 +319,7 @@ export function stubServer(
     page: PAGE,
     ignoreCounts: false,
   };
+  const fill = { before: 0, needs_company: false };
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -279,6 +328,7 @@ export function stubServer(
       if (url.pathname === '/api/me')
         return json({ identity_id: 'documents-test', capabilities: [] });
       if (url.pathname === '/api/documents/ingestion') return json({ indexing: null });
+      if (url.pathname === '/api/documents/fill' && method === 'GET') return json(fill);
       if (url.pathname === '/api/documents/views' && method === 'GET') return json({ views: [] });
       const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined;
       const noted = /^\/api\/documents\/d2\/notes(?:\/([^/]+))?$/.exec(url.pathname);
@@ -320,6 +370,7 @@ export function stubServer(
         if (url.pathname.startsWith('/api/documents/custom-fields') && method !== 'DELETE') {
           return json({ id: 'cf-new', ...(body as object) });
         }
+        if (url.pathname.endsWith('/review')) return json({ ok: true, confirmed: true });
         return json({ ok: true });
       }
       if (url.pathname === '/api/documents/labels') {
@@ -349,7 +400,7 @@ export function stubServer(
       return counted(library.page, counts, library.ignoreCounts);
     }),
   );
-  return { lists, requests, posts, writes, trash, library };
+  return { lists, requests, posts, writes, trash, library, fill };
 }
 
 /** The trash the stub starts with: "occupato" was deleted from a name another file holds now. */

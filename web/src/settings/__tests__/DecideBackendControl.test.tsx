@@ -71,6 +71,13 @@ function option(name: string): HTMLElement {
 }
 
 describe('DecideBackendControl', () => {
+  it('says that the chat model reads too, also with this one off', () => {
+    renderControl('off', true);
+    expect(
+      screen.getByText(/What stays empty is asked to the chat model, even when this one is off\./),
+    ).toBeTruthy();
+  });
+
   it('offers the local model only where it is installed', () => {
     renderControl('', false);
     expect(option('Local').hasAttribute('disabled')).toBe(true);
@@ -122,9 +129,7 @@ describe('DecideBackendControl', () => {
     expect(option('OpenRouter')).toBeChecked();
     fireEvent.click(screen.getByLabelText('Decision model'));
     expect(screen.getByRole('option', { name: /liquid\/d1\.2/ })).toBeTruthy();
-    expect(
-      screen.getByText('What the model reads of a document would go to OpenRouter.'),
-    ).toBeTruthy();
+    expect(screen.getByText('The beginning of each document is sent to OpenRouter.')).toBeTruthy();
   });
 
   it('writes a chosen model', () => {
@@ -135,6 +140,19 @@ describe('DecideBackendControl', () => {
     fireEvent.click(screen.getByRole('option', { name: /liquid\/d1\.2/ }));
     expect(writes).toEqual(['AURA_DECIDE_MODEL=liquid/d1.2']);
   });
+
+  // Until a model is picked nothing is chosen, so the list shows none: not the way to switch off.
+  it.each([false, true])(
+    'shows no model as chosen right after off (sidecar %s)',
+    (localSidecar) => {
+      const writes = renderControl('off', localSidecar);
+      fireEvent.click(option('OpenRouter'));
+      const picker = screen.getByLabelText('Decision model');
+      expect(picker.textContent).toContain('Select model');
+      expect(picker.textContent).not.toMatch(/Turn the decision model off|Use the local model/);
+      expect(writes).toEqual([]);
+    },
+  );
 
   it('switching off writes off', () => {
     const writes = renderControl('liquid/d1.1', true);

@@ -58,6 +58,22 @@ func offloadPointerTurn(conversationID string, fromSeq, throughSeq int) Turn {
 	}
 }
 
+// isSynthetic reports a turn the ladder made: its seq is a marker, not a place in the conversation.
+func isSynthetic(t Turn) bool {
+	return isAlwaysBlock(t) || isCompaction(t) || isOffloadPointer(t)
+}
+
+// firstLoadedSeq is the first turn of the conversation in what the model is sent, 0 for none. The
+// persisted system turn is no part of what was said.
+func firstLoadedSeq(turns []Turn) int {
+	for _, turn := range turns {
+		if turn.Role != llm.RoleSystem && !isSynthetic(turn) {
+			return turn.Seq
+		}
+	}
+	return 0
+}
+
 // droppedSpan reports the range of real turn sequences present in before and absent from
 // after. Synthetic turns are ignored: the always-block and a compaction summary carry
 // seqs that are markers rather than positions in the conversation, and a pointer that
@@ -65,10 +81,12 @@ func offloadPointerTurn(conversationID string, fromSeq, throughSeq int) Turn {
 func droppedSpan(before, after []Turn) (from, through int, ok bool) {
 	kept := make(map[int]struct{}, len(after))
 	for _, turn := range after {
-		kept[turn.Seq] = struct{}{}
+		if !isSynthetic(turn) {
+			kept[turn.Seq] = struct{}{}
+		}
 	}
 	for _, turn := range before {
-		if isAlwaysBlock(turn) || isCompaction(turn) || isOffloadPointer(turn) {
+		if isSynthetic(turn) {
 			continue
 		}
 		if _, survives := kept[turn.Seq]; survives {

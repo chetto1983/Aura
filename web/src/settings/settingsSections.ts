@@ -74,7 +74,7 @@ export const SETTINGS_PAGES: readonly SettingsPageDef[] = [
   personal('sharing', Link),
   personal('security', ShieldCheck),
   admin('model', Cpu),
-  admin('budget', Wallet),
+  { ...admin('budget', Wallet), adminOnly: false },
   admin('identities', Users),
   admin('channels', Send),
   admin('remote-access', Cloud),
@@ -94,6 +94,12 @@ export const SETTINGS_AREA: Area<SettingsPageId> = {
 export function visiblePages(isAdmin: boolean, authula: boolean): readonly SettingsPageDef[] {
   return SETTINGS_PAGES.filter(
     (page) => (isAdmin || !page.adminOnly) && (authula || page.id !== 'security'),
+  ).map((page) =>
+    // Spending is an administrator's, but its figures chat by chat are each person's own.
+    // A member has no limit to set there, so the page does not speak of one.
+    !isAdmin && page.id === 'budget'
+      ? { ...page, group: 'personal' as const, labelKey: 'settings.pages.ownSpending' }
+      : page,
   );
 }
 

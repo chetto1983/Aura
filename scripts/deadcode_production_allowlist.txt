@@ -30,9 +30,3 @@ github.com/chetto1983/aura/internal/sandbox/usersandbox.DockerBackend.SpoolDir  
 github.com/chetto1983/aura/internal/skills.Writer.Owner                                cmd/aura tests assert which identity a writer writes as
 github.com/chetto1983/aura/internal/swarm.DelegationClaimLoop.Wait                     tests join in-flight workers; the daemon never waits
 github.com/chetto1983/aura/internal/utf8cut.Ellipsize                                  only internal/agenteval truncates with it
-
-# The decision model, with no caller since the important-mail alerts went: its route, its setting and
-# its sidecar stay for the documents, which will ask it.
-github.com/chetto1983/aura/internal/decide                                             kept for the documents, operator 2026-12-27
-github.com/chetto1983/aura/internal/settings.DecideRoute                               kept for the documents, operator 2026-12-27
-github.com/chetto1983/aura/cmd/aura.bootDecideLookup                                   kept for the documents, operator 2026-12-27: the fallback DecideRoute reads

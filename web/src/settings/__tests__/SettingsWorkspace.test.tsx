@@ -288,7 +288,7 @@ describe('SettingsWorkspace', () => {
     expect(asked).toContain('GET /api/settings/remote-access');
   });
 
-  it.each(['model', 'budget', 'backends'])(
+  it.each(['model', 'backends'])(
     'shows a member the list for the admin page %s, and asks nothing of an admin',
     async (id) => {
       const { asked } = draw(MEMBER, { entry: at(id) });
@@ -300,4 +300,14 @@ describe('SettingsWorkspace', () => {
       ).toEqual([]);
     },
   );
+
+  it('gives a member the figures of their own chats, and none of the spend', async () => {
+    const { asked } = draw(MEMBER, { entry: at('budget') });
+    expect(title()).toHaveTextContent(/^Spending$/);
+    expect(await screen.findByRole('heading', { name: 'Chat by chat' })).toBeInTheDocument();
+    expect(screen.queryByText('Spend panel')).toBeNull();
+    expect(asked.filter((path) => /\/api\/(settings($|\/llm|\/remote)|admin)/.test(path))).toEqual(
+      [],
+    );
+  });
 });

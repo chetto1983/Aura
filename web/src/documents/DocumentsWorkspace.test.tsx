@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { renderDocuments, stubServer } from './documentsTestServer';
+import { PAGE, renderDocuments, stubServer } from './documentsTestServer';
 import i18n from '@/i18n/i18n';
 
 afterEach(() => {
@@ -8,22 +8,40 @@ afterEach(() => {
 });
 
 describe('DocumentsWorkspace', () => {
-  it('shows each value under its column, marked when the operator did not set it', async () => {
+  it('shows each value under its column, with no mark for who set it', async () => {
     await act(() => i18n.changeLanguage('it'));
     stubServer();
     renderDocuments();
     const suggested = (await screen.findByText('fattura_2026_044.pdf')).closest('.wx-row');
     if (!(suggested instanceof HTMLElement)) throw new Error('no row for the suggested invoice');
-    expect(within(suggested).getByText('regola')).toBeTruthy();
-    expect(within(suggested).getByText('estrattore')).toBeTruthy();
+    expect(within(suggested).getByRole('button', { name: 'Fattura' })).toBeTruthy();
+    expect(within(suggested).getByText('14/04/2026')).toBeTruthy();
+    expect(within(suggested).queryByText(/regola|estrattore/)).toBeNull();
     expect(within(suggested).getByText('Da rivedere')).toBeTruthy();
     const reviewed = screen.getByText('fattura_2026_031.pdf').closest('.wx-row');
     if (!(reviewed instanceof HTMLElement)) throw new Error('no row for the reviewed invoice');
     expect(within(reviewed).getByRole('button', { name: 'Gialli Import' })).toBeTruthy();
     expect(within(reviewed).getByText('27/03/2026')).toBeTruthy();
-    expect(within(reviewed).queryByText('regola')).toBeNull();
     expect(within(reviewed).getByText('Rivisto')).toBeTruthy();
     expect(screen.getByText('24 documenti')).toBeTruthy();
+  });
+
+  it('shows a name on no list yet without its prefix', async () => {
+    await act(() => i18n.changeLanguage('it'));
+    const { library } = stubServer();
+    const invoice = PAGE.rows[1];
+    if (!invoice) throw new Error('Missing document fixture');
+    const proposed = {
+      field: 'counterparty',
+      value_key: 'new:Verdi SpA',
+      set_by: 'extractor',
+      accepted: false,
+      set_at: '2026-10-18T10:00:00Z',
+    };
+    library.page = { ...PAGE, rows: [{ ...invoice, values: [proposed] }] };
+    renderDocuments();
+    expect(await screen.findByText('Verdi SpA')).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/new:|suggerita/);
   });
 
   it('counts each value of a list in the result, with Include, Exclude and Non assegnata', async () => {

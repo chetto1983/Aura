@@ -243,6 +243,15 @@ describe('ExternalStoreChat — D-10 composer contract (component level)', () =>
     ).toBeTruthy();
     expect(screen.queryByText(/The turn already finished/)).toBeNull();
     expect(threadText('too late to redirect')).toBeTruthy();
+
+    // It speaks of that message, so the next one takes it away.
+    sendPrompt('and one more');
+    await waitFor(() => {
+      expect(runBodies).toHaveLength(3);
+    });
+    expect(
+      screen.queryByText('Delivered as a new message once the previous turn ended.'),
+    ).toBeNull();
   });
 
   // The run's POST is still in flight, so the redirect control shows before RUN_STARTED has

@@ -10,11 +10,13 @@ import (
 	"sync"
 	"time"
 
+	"github.com/chetto1983/aura/internal/assets"
 	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/documents"
 	"github.com/chetto1983/aura/internal/identity"
 	"github.com/chetto1983/aura/internal/objectstore"
+	"github.com/chetto1983/aura/internal/runner"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -56,6 +58,8 @@ type runtimeIngestionWorker struct {
 	name      string
 	processor runtimeIngestionProcessor
 	interval  time.Duration
+	// interruptible cancels the pass in flight when the worker stops, for one that loses nothing by it.
+	interruptible bool
 
 	wg   sync.WaitGroup
 	stop chan struct{}
@@ -67,6 +71,7 @@ func newRuntimeAssetProcessingWorker(
 	pool *pgxpool.Pool,
 	accepted acceptedAssetProcessor,
 	batchSize int,
+	chats *runner.IdentityLLMResolver,
 ) *runtimeProcessingWorkers {
 	if pool == nil || accepted == nil {
 		return &runtimeProcessingWorkers{}
@@ -97,16 +102,19 @@ func newRuntimeAssetProcessingWorker(
 	}
 	wakes := map[string][]*identityHeat{documents.IngestionJobsChannel: {ingestion.heat}}
 	if fields := newRuntimeDocumentFields(cfg, "document fields pass"); fields != nil {
+		fields.WithOwnNames(ownNames(profilesOf(pool))).WithDelivered(assets.NewStore(pool).AgentObjectKeys)
+		fillHeat := newIdentityHeat(0)
 		pass := &runtimeTenantIngestionProcessor{
 			identities:     identity.New(pool),
 			width:          1,
 			workerIDPrefix: "aura-document-fields",
 			heat:           newIdentityHeat(documentFieldsWindow),
 			worker: func(identityID, _ string) runtimeIngestionProcessor {
-				return documentFieldsPass{identityID: identityID, fields: fields}
+				return documentFieldsPass{identityID: identityID, fields: fields, fill: fillHeat}
 			},
 		}
-		workers = append(workers, newRuntimeIngestionWorker("document fields pass", pass, runtimeIngestionPollInterval))
+		workers = append(workers, newRuntimeIngestionWorker("document fields pass", pass, runtimeIngestionPollInterval),
+			newDocumentFillWorker(cfg, pool, fields, fillHeat, chats))
 		wakes[objectstore.ChangesChannel] = []*identityHeat{pass.heat}
 	}
 	return &runtimeProcessingWorkers{workers: workers, wakes: wakes}
@@ -316,6 +324,18 @@ func (w *runtimeIngestionWorker) Start(ctx context.Context) {
 		return
 	}
 	w.wg.Go(func() {
+		if w.interruptible {
+			interrupted, cancel := context.WithCancel(ctx)
+			defer cancel()
+			w.wg.Go(func() {
+				select {
+				case <-w.stop:
+					cancel()
+				case <-interrupted.Done():
+				}
+			})
+			ctx = interrupted
+		}
 		ticker := time.NewTicker(w.interval)
 		defer ticker.Stop()
 		w.processOnce(ctx)

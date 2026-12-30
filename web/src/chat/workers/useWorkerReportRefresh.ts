@@ -1,49 +1,42 @@
 import { useEffect, useRef, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import type { ThreadMessageLike } from '@assistant-ui/react';
 import { keepLiveTimes } from '../liveTimes';
-import { lastSeqOf } from '../messageSeq';
-import { fetchThreadHistory } from '../threadHistory';
+import { backendSeqOf, lastSeqOf } from '../messageSeq';
+import { fetchThreadHistory, putOnScreen } from '../threadHistory';
 import { useWatchWorker } from './workerWatchControls';
 
-// Live turns have client IDs; snapshots have database IDs. Replacing the IDs of
-// the same turns makes assistant-ui create edit branches. Match the user messages
-// by position (including repeated prompts), never by text alone, up to the first that
-// differs, and every assistant message after each by position: a resumed turn holds two
-// live (the paused call, then the resume), and a snapshot may hold more than the live turn.
+// The history has database ids and the live messages their own: a turn that changed id would become
+// a branch in the runtime. A message is the turn whose number it has, wherever that stands now:
+// another device may have written before it. One without a number (its run reported none, or it
+// redirected a run) is told by its place after the last turn found: the next user message, if its
+// words are the same, or the assistant message right after, since a resumed turn holds two live.
+// Past a user message with other words only a number tells.
 export function preserveMessageIDs(
   previous: readonly ThreadMessageLike[],
   snapshot: ThreadMessageLike[],
 ): ThreadMessageLike[] {
-  const users = (messages: readonly ThreadMessageLike[]) =>
-    messages.flatMap((message, index) => (message.role === 'user' ? [index] : []));
-  const before = users(previous),
-    after = users(snapshot);
-  const differs = before.findIndex(
-    (index, i) =>
-      JSON.stringify(previous[index]?.content) !==
-      JSON.stringify(snapshot[after[i] ?? -1]?.content),
-  );
-  const same = differs === -1 ? before : before.slice(0, differs);
-  if (same.length === 0 && before.length > 0) return snapshot;
-  const aliases = new Map<number, string>();
-  same.forEach((index, i) => {
-    const target = after[i];
-    if (target === undefined) return;
-    const id = previous[index]?.id;
-    if (id !== undefined) aliases.set(target, id);
-    for (
-      let step = 1;
-      previous[index + step]?.role === 'assistant' && snapshot[target + step]?.role === 'assistant';
-      step++
-    ) {
-      const assistantID = previous[index + step]?.id;
-      if (assistantID !== undefined) aliases.set(target + step, assistantID);
+  const numbered = new Map(snapshot.map((message, index) => [backendSeqOf(message), index]));
+  const ids = new Map<number, string>();
+  let found = -1;
+  let lost = false;
+  for (const message of previous) {
+    const seq = backendSeqOf(message);
+    let at = seq === undefined ? undefined : numbered.get(seq);
+    if (at === undefined && lost) continue;
+    lost = false;
+    if (at === undefined && message.role === 'user') {
+      at = snapshot.findIndex(({ role }, index) => index > found && role === 'user');
+      lost = JSON.stringify(snapshot[at]?.content) !== JSON.stringify(message.content);
+      if (lost) continue;
+    } else if (at === undefined) {
+      at = found + 1;
+      if (found < 0 || snapshot[at]?.role !== 'assistant') continue;
     }
-  });
-  return snapshot.map((message, index) => {
-    const id = aliases.get(index);
-    return id === undefined ? message : { ...message, id };
-  });
+    found = at;
+    if (message.id !== undefined) ids.set(at, message.id);
+  }
+  if (ids.size === 0) return snapshot;
+  return snapshot.map((message, index) => ({ ...message, id: ids.get(index) ?? message.id }));
 }
 
 /** The history in place of what the thread shows, with what only this tab saw. */
@@ -54,6 +47,15 @@ export function withHistory(
   const matched = preserveMessageIDs(previous, history);
   // The history itself when the turns do not match: nothing in them can be told the same.
   return matched === history ? history : keepLiveTimes(previous, matched);
+}
+
+/** Puts the history on screen, in place of what the thread shows. */
+export function showHistory(
+  setMessages: Dispatch<SetStateAction<ThreadMessageLike[]>>,
+  history: ThreadMessageLike[],
+): void {
+  putOnScreen(history);
+  setMessages((previous) => withHistory(previous, history));
 }
 
 export function useWorkerReportRefresh({
@@ -102,7 +104,7 @@ export function useWorkerReportRefresh({
         if (controller.signal.aborted || historyRequestRef.current !== generation) return;
         applied.current = key;
         if (historySeqRef !== undefined) historySeqRef.current = lastSeqOf(messages);
-        setMessages((previous) => withHistory(previous, messages));
+        showHistory(setMessages, messages);
       })
       .catch(() => undefined);
     return () => {

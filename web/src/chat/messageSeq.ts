@@ -66,16 +66,35 @@ export function turnSeqsFromDelta(ops: readonly JSONPatchOp[]): {
  * the compaction was made, the one at or before madeAtSeq. Undefined when nothing is
  * compacted, or when that point falls before the first visible message — a thread scrolled to
  * a window that starts past it draws no marker rather than one at the top pretending to mark
- * a moment that is not on screen. */
+ * a moment that is not on screen, and so does a stretch of the past (`atEnd` false) that ends
+ * before it. */
 export function compactionAnchorId(
   messages: readonly ThreadMessageLike[],
   madeAtSeq: number,
+  atEnd = true,
 ): string | undefined {
   for (let index = messages.length - 1; index >= 0; index--) {
     const seq = backendSeqAt(messages, index);
-    if (seq !== undefined && seq <= madeAtSeq) return messages[index]?.id;
+    // Said this way round, a read that names no turn marks nothing.
+    if (!(seq !== undefined && seq <= madeAtSeq)) continue;
+    const goesOn = index === messages.length - 1 && (leafSeqOf(messages[index]) ?? 0) < madeAtSeq;
+    return goesOn && !atEnd ? undefined : messages[index]?.id;
   }
   return undefined;
+}
+
+/** The id of the last message drawn that was said before a /clear: the line stands under it. Undefined
+ * when none was, or when the messages are a stretch of the past (`atEnd` false) the clear came after. */
+export function clearAnchorId(
+  messages: readonly ThreadMessageLike[],
+  clearedSeq: number,
+  atEnd: boolean,
+): string | undefined {
+  const last = messages.findLastIndex(
+    (message) => (backendSeqOf(message) ?? leafSeqOf(message) ?? Infinity) <= clearedSeq,
+  );
+  const goesOn = last === messages.length - 1 && (leafSeqOf(messages[last]) ?? 0) < clearedSeq;
+  return goesOn && !atEnd ? undefined : messages[last]?.id;
 }
 
 /** The id of the visible message behind a backend turn seq, the inverse of backendSeqAt.

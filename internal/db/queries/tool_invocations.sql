@@ -24,6 +24,17 @@ FROM aura.tool_invocations
 WHERE conversation_id = $1
 ORDER BY seq ASC, ts ASC, id ASC;
 
+-- name: ListToolInvocationsByCalls :many
+-- The rows of ListToolInvocationsByConversation, which its column list mirrors, for some of its calls.
+SELECT id, conversation_id, request_id, tool_call_id, tool_name, event_kind, seq, ts,
+       started_at, ended_at, duration_ms,
+       args_raw, args_bytes,
+       status, error, result_preview, preview_bytes, result_bytes, result_truncated,
+       result_sidecar_path, exit_code, meta
+FROM aura.tool_invocations
+WHERE conversation_id = $1 AND tool_call_id = ANY(sqlc.arg(tool_call_ids)::text[])
+ORDER BY seq ASC, ts ASC, id ASC;
+
 -- name: GetToolInvocationEnd :one
 SELECT id, conversation_id, request_id, tool_call_id, tool_name, event_kind, seq, ts,
        started_at, ended_at, duration_ms,

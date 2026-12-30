@@ -28,12 +28,7 @@ type LibraryLists struct {
 // LibraryLists counts the whole library, every file type, suggestions included: the counts the
 // cockpit's lists page shows, and the values a search filter admits by default.
 func (s *Store) LibraryLists(ctx context.Context, identityID string) (LibraryLists, error) {
-	sc, err := s.libraryScope(ctx, identityID, ListQuery{FileType: "all"})
-	if err != nil {
-		return LibraryLists{}, err
-	}
-	// Only the counts are read, and a page of one row costs them nothing.
-	library, _, _, err := readLibrary(ctx, sc.client, sc.where, sc.params, libraryPage{order: "source_key", limit: 1}, facetTop)
+	held, err := s.libraryCounts(ctx, identityID)
 	if err != nil {
 		return LibraryLists{}, err
 	}
@@ -46,9 +41,38 @@ func (s *Store) LibraryLists(ctx context.Context, identityID string) (LibraryLis
 		return LibraryLists{}, err
 	}
 	var out LibraryLists
-	out.Types, out.OmittedTypes = listed(types, library.Facets["type"])
-	out.Tags, out.OmittedTags = listed(tags, library.Facets["tags"])
+	out.Types, out.OmittedTypes = listed(types, held["type"])
+	out.Tags, out.OmittedTags = listed(tags, held["tags"])
 	return out, nil
+}
+
+// libraryCounts is how many documents of the whole library hold each label.
+func (s *Store) libraryCounts(ctx context.Context, identityID string) (Facets, error) {
+	sc, err := s.libraryScope(ctx, identityID, ListQuery{FileType: "all"})
+	if err != nil {
+		return nil, err
+	}
+	// Only the counts are read, and a page of one row costs them nothing.
+	library, _, _, err := readLibrary(ctx, sc.client, sc.where, sc.params, libraryPage{order: "source_key", limit: 1}, facetTop)
+	return library.Facets, err
+}
+
+// maxFillTags is how many tags a paper is asked about: each is a question of its own.
+const maxFillTags = 30
+
+// FillTags are the tags a paper is asked about: the person's, the most used when they are too many. One
+// nobody holds yet counts as any other.
+func (s *Store) FillTags(ctx context.Context, identityID string) ([]Label, error) {
+	tags, err := s.Labels(ctx, identityID, KindTag)
+	if err != nil || len(tags) <= maxFillTags {
+		return tags, err
+	}
+	held, err := s.libraryCounts(ctx, identityID)
+	if err != nil {
+		return nil, err
+	}
+	slices.SortStableFunc(tags, func(a, b Label) int { return cmp.Compare(held["tags"][b.ID], held["tags"][a.ID]) })
+	return tags[:maxFillTags], nil
 }
 
 // listed names the labels some document holds, most documents first and ties by name. A count

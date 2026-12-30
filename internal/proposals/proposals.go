@@ -1,5 +1,5 @@
-// Package proposals keeps what Aura would start from today for a person, shown on their empty chat
-// (docs/superpowers/specs/2026-12-27-proposals-design.md).
+// Package proposals keeps what Aura would start from today for a person, shown under the last message
+// of their main chat (docs/superpowers/specs/2026-12-27-proposals-design.md).
 package proposals
 
 import (

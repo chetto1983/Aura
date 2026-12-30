@@ -43,7 +43,7 @@ vi.mock('@assistant-ui/react', () => {
     },
   );
   return {
-    useAui: () => ({ composer: { setText: h.setText } }),
+    useAui: () => ({ composer: { getState: () => ({ text: '\uE000 ' }), setText: h.setText } }),
     ComposerPrimitive: {
       TriggerPopover: Popover,
       TriggerPopoverItems: () => null,
@@ -56,21 +56,23 @@ const SKILLS: readonly ComposerSkillRow[] = [
   { name: 'skill-creator', description: 'Create a new skill', type: 'instruction' },
 ];
 
-function mount(onCommand?: (name: string) => void) {
+function mount(onCommand?: (name: string) => void, onSelect?: (at?: number) => void) {
   h.setText.mockClear();
   h.onExecute = undefined;
-  return render(<SkillPicker skills={SKILLS} onCommand={onCommand} />);
+  return render(<SkillPicker skills={SKILLS} onCommand={onCommand} onSelect={onSelect} />);
 }
 
 describe('SkillPicker selection', () => {
   it('runs a chosen command and takes its text back out of the composer', () => {
     const onCommand = vi.fn();
-    mount(onCommand);
+    const onSelect = vi.fn();
+    mount(onCommand, onSelect);
 
     h.onExecute?.({ id: 'compact', type: 'command', label: 'Compact' });
 
     expect(onCommand).toHaveBeenCalledWith('compact');
     expect(h.setText).toHaveBeenCalledWith('');
+    expect(onSelect).toHaveBeenCalledWith(0);
   });
 
   it('leaves a chosen skill written into the message', () => {
@@ -83,10 +85,11 @@ describe('SkillPicker selection', () => {
     expect(h.setText).not.toHaveBeenCalled();
   });
 
-  it('lists the command ahead of the skills for a bare slash', () => {
+  it('lists the commands ahead of the skills for a bare slash', () => {
     mount(vi.fn());
 
-    expect(h.listed.map((item) => item.id)).toEqual(['compact', 'skill-creator']);
+    expect(h.listed.map((item) => item.id)).toEqual(['compact', 'clear', 'skill-creator']);
+    expect(h.listed[1]?.description).toBe('Start fresh from the next message');
   });
 
   // With no executor there is nothing a command row could do, so it is not offered — and the

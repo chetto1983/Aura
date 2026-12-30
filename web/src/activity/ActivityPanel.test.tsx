@@ -39,16 +39,15 @@ const WAITING = {
 };
 
 describe('ActivityPanel on a phone', () => {
-  const FOOTER = { footer: <div data-testid="runtime-line">costo</div> };
   const EXPIRED = { ...FOLLOW, id: 7, state: 'expired' as const, conversation_id: null };
   const headings = () => screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
 
   function open(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
-    renderPanel(vi.fn(), client, FOOTER);
+    renderPanel(vi.fn(), client, true);
     return client;
   }
 
-  it('is one list under Aura’s name, with what waits first and the cost last', async () => {
+  it('is one list under Aura’s name, with what waits first', async () => {
     serve(snapshot({}, { approvals: [APPROVAL] }), { approvals: [WAITING], grants: [GRANT] });
     open();
     await screen.findByRole('heading', { name: 'Autorizzazioni attive' });
@@ -66,9 +65,7 @@ describe('ActivityPanel on a phone', () => {
       'Approvazioni · Oggi',
       'Approvazioni · Ieri',
     ]);
-    const line = screen.getByTestId('runtime-line');
-    const board = screen.getByRole('button', { name: 'Vedi tutte le attività' });
-    expect(board.compareDocumentPosition(line)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(screen.getByRole('button', { name: 'Vedi tutte le attività' })).toBeInTheDocument();
   });
 
   it('says how many wait, and nothing at all when none does', async () => {
@@ -100,28 +97,12 @@ describe('ActivityPanel on a phone', () => {
     expect(screen.queryByText('Aura', { selector: 'span' })).toBeNull();
   });
 
-  it('keeps the cost line at the bottom of the sheet while it scrolls', async () => {
-    serve(snapshot());
-    open();
-    const line = await screen.findByTestId('runtime-line');
-    expect(line.parentElement?.className.split(' ')).toEqual(
-      expect.arrayContaining(['sticky', 'bottom-0']),
-    );
-  });
-
   it('lets the head drag the sheet, and names her from the strings', async () => {
     serve(snapshot());
     open();
     const head = (await screen.findByRole('heading', { level: 2 })).closest('header');
     expect(head).toHaveAttribute('data-sheet-handle');
     expect(head?.className.split(' ')).toContain('touch-none');
-  });
-
-  it('ends with no ruled box when there is no cost line', async () => {
-    serve(snapshot());
-    renderPanel(vi.fn(), undefined, { footer: null });
-    const board = await screen.findByRole('button', { name: 'Vedi tutte le attività' });
-    expect(board.closest('footer')?.nextElementSibling).toBeNull();
   });
 
   it('offers a member no board link', async () => {

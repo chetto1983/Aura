@@ -235,11 +235,19 @@ export interface SnapshotMessage {
   /** Migration 0116: the asset ids this USER turn was sent with. Absent on turns that
    *  predate the column, which is the only case the positional fold still covers. */
   readonly attachmentIds?: unknown;
+  /** Aura wrote this message by herself (a run's result, a notice): no run can write it again. */
+  readonly record?: unknown;
+  /** When the turn was stored, RFC 3339. Only on a read that names its part. */
+  readonly createdAt?: unknown;
 }
 
 export interface MessagesSnapshotFrame {
   readonly type?: unknown;
   readonly messages?: unknown;
+  /** The first turn of the part read, and whether the chat has turns before it. */
+  readonly firstSeq?: unknown;
+  readonly earlier?: unknown;
+  readonly later?: unknown;
 }
 
 // ---------------------------------------------------------------------------
@@ -248,7 +256,7 @@ export interface MessagesSnapshotFrame {
 
 /**
  * Surface a non-OK response as a human-readable error (WR-03). The backend sends
- * meaningful, ALREADY-sanitized text bodies (e.g. "thread already has an in-flight run"
+ * meaningful, ALREADY-sanitized text bodies (e.g. "conversation busy"
  * on 409, "diverge_seq must be a positive turn seq" on 400, sanitizeErr-redacted 500s);
  * collapsing every failure to a bare "HTTP <status>" hides the cause from the operator —
  * the only viewer. Read the body and prefer it; fall back to the status when it is empty

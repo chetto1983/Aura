@@ -8,8 +8,13 @@ import type {
 } from './documentsApi';
 import { FILTER_FIELDS } from './documentsApi';
 
-/** A label id read from a proposed counterparty: a name the extractor found on no list. */
-export const PROPOSED_PREFIX = 'new:';
+const PROPOSED_PREFIX = 'new:';
+
+/** proposedName is the name inside a key that names a label on no list yet ("new:<name>"), and
+ * undefined for any other key. No page shows the key itself. */
+export function proposedName(key: string): string | undefined {
+  return key.startsWith(PROPOSED_PREFIX) ? key.slice(PROPOSED_PREFIX.length) : undefined;
+}
 
 /** The label kind a filter field takes its values from. */
 export const KIND_OF: Readonly<Record<FilterField, LabelKind>> = {

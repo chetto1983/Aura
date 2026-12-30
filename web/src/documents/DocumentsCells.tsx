@@ -3,31 +3,17 @@ import { Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { ICellProps } from '@svar-ui/react-grid';
 import { DocumentMatch } from './DocumentMatch';
-import { sourceOf, type DocumentRow, type FieldValue, type FilterField } from './documentsApi';
+import type { DocumentRow, FieldValue, FilterField } from './documentsApi';
 import {
   DocumentsCellContext,
   FILTER_VALUE_ACTION,
   OPEN_DOCUMENT_ACTION,
 } from './documentsCellContext';
-import { displayDate, PROPOSED_PREFIX, valuesFor } from './documentsModel';
+import { displayDate, proposedName, valuesFor } from './documentsModel';
 
 type CellAction = ICellProps['onAction'];
 
-function SourceMark({ value }: { readonly value: FieldValue }) {
-  const { t } = useTranslation();
-  const source = sourceOf(value.set_by);
-  if (source === null || value.accepted) return null;
-  return (
-    <span
-      title={value.evidence}
-      className="ml-1.5 shrink-0 rounded-md border border-warning/50 px-1.5 text-[11px] leading-5 text-warning"
-    >
-      {t(`documents.source.${source}`)}
-    </span>
-  );
-}
-
-/** A label value: its name, a click that filters by it, and the mark of its source. */
+/** A label value: its name and, for a label on a list, a click that filters by it. */
 function LabelValue({
   value,
   field,
@@ -39,13 +25,8 @@ function LabelValue({
 }) {
   const { t } = useTranslation();
   const names = useContext(DocumentsCellContext);
-  if (value.value_key.startsWith(PROPOSED_PREFIX)) {
-    return (
-      <span className="text-text-muted">
-        {t('documents.proposed', { name: value.value_key.slice(PROPOSED_PREFIX.length) })}
-      </span>
-    );
-  }
+  const proposed = proposedName(value.value_key);
+  if (proposed !== undefined) return <span className="truncate">{proposed}</span>;
   const name = names?.[field].get(value.value_key) ?? t('documents.unknownLabel');
   return (
     <span className="inline-flex min-w-0 items-center">
@@ -59,7 +40,6 @@ function LabelValue({
       >
         {name}
       </button>
-      <SourceMark value={value} />
     </span>
   );
 }
@@ -109,12 +89,7 @@ export function DateCell({ row }: ICellProps) {
   const { i18n } = useTranslation();
   const [value] = valuesFor(row as unknown as DocumentRow, 'document_date');
   if (value === undefined) return <span className="text-text-muted">—</span>;
-  return (
-    <span className="inline-flex items-center tabular-nums">
-      {displayDate(value.value_key, i18n.language)}
-      <SourceMark value={value} />
-    </span>
-  );
+  return <span className="tabular-nums">{displayDate(value.value_key, i18n.language)}</span>;
 }
 
 /** A custom field's value, the column's id being "custom:<id>". */
@@ -125,12 +100,7 @@ export function CustomCell({ row, column }: ICellProps) {
     typeof value.value === 'string' || typeof value.value === 'number'
       ? value.value
       : value.value_key;
-  return (
-    <span className="inline-flex items-center">
-      {String(shown)}
-      <SourceMark value={value} />
-    </span>
-  );
+  return <span>{String(shown)}</span>;
 }
 
 export function StatusCell({ row }: ICellProps) {

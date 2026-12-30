@@ -69,7 +69,6 @@ vi.mock('../conversations/ConversationSidebar', () => ({
   ConversationSidebar: () => <p>Conversation navigation</p>,
 }));
 vi.mock('../shell/ChatWorkspaceControls', () => ({ ChatWorkspaceControls: () => null }));
-vi.mock('../chat/RuntimeFooter', () => ({ RuntimeFooter: () => null }));
 vi.mock('../shell/BottomDock', () => ({ BottomDock: () => null }));
 vi.mock('../shell/Drawer', () => ({ Drawer: () => null }));
 vi.mock('../shell/ChatSidePanel', () => ({

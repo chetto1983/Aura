@@ -96,7 +96,7 @@ func (d *Dispatch) expireLapsed(ctx context.Context, task Task) {
 		var err error
 		home, err = d.resolveTaskHome(ctx, task)
 		if err != nil {
-			return // Retry before closing the original conversation's pause.
+			return // Retry before closing the pause where the task was asked for.
 		}
 		notifyAfter, _ = d.deferral(ctx, task, nil)
 	}

@@ -14,12 +14,13 @@ import (
 
 // fakeProposals keeps each identity's proposals apart, as RLS does.
 type fakeProposals struct {
-	items map[string][]proposals.Item
-	err   error
+	items  map[string][]proposals.Item
+	looked map[string]time.Time
+	err    error
 }
 
-func (f *fakeProposals) Read(_ context.Context, identityID string) ([]proposals.Item, error) {
-	return f.items[identityID], f.err
+func (f *fakeProposals) Read(_ context.Context, identityID string) (proposals.Page, error) {
+	return proposals.Page{Items: f.items[identityID], LookedAt: f.looked[identityID]}, f.err
 }
 
 func (f *fakeProposals) Leave(_ context.Context, identityID, id string) (bool, error) {
@@ -38,7 +39,9 @@ func proposalsServer(service proposalsService) *Server {
 
 func TestProposalsAreTheCallersAndLeaveThePage(t *testing.T) {
 	until := time.Date(2026, 12, 27, 14, 0, 0, 0, time.UTC)
-	s := proposalsServer(&fakeProposals{items: map[string][]proposals.Item{"alice": {{
+	// The page folds the offers by comparing this with the person's last message.
+	looked := time.Date(2026, 12, 27, 6, 30, 0, 0, time.UTC)
+	s := proposalsServer(&fakeProposals{looked: map[string]time.Time{"alice": looked}, items: map[string][]proposals.Item{"alice": {{
 		ID: "a1", Icon: "mail", Title: "Posso rispondere", Reason: "Aspetta.", Button: "Prepara", Until: &until,
 	}}}})
 	get := func(identity string) string {
@@ -52,7 +55,8 @@ func TestProposalsAreTheCallersAndLeaveThePage(t *testing.T) {
 		return callFollows(s, http.MethodPost, "/api/proposals/a1/leave", identity, "").Code
 	}
 
-	want := `{"items":[{"id":"a1","icon":"mail","title":"Posso rispondere","reason":"Aspetta.","button":"Prepara"}]}`
+	want := `{"items":[{"id":"a1","icon":"mail","title":"Posso rispondere","reason":"Aspetta.","button":"Prepara"}],` +
+		`"lookedAt":"2026-12-27T06:30:00Z"}`
 	if got := get("alice"); got != want {
 		t.Fatalf("alice reads %s, want %s", got, want)
 	}
@@ -65,7 +69,7 @@ func TestProposalsAreTheCallersAndLeaveThePage(t *testing.T) {
 	if first, second := leave("alice"), leave("alice"); first != http.StatusNoContent || second != http.StatusNotFound {
 		t.Fatalf("alice leaves it: %d, then %d", first, second)
 	}
-	if got := get("alice"); got != `{"items":[]}` {
+	if got := get("alice"); got != `{"items":[],"lookedAt":"2026-12-27T06:30:00Z"}` {
 		t.Fatalf("alice reads %s after it", got)
 	}
 }

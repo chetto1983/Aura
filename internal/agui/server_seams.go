@@ -88,7 +88,7 @@ func (s *Server) SetDataProxy(data DataFetcher) { s.data = data }
 func (s *Server) SetGraphView(gv GraphView) { s.graph = gv }
 
 // SetContextWindow wires the active model's context window (tokens) so GET /api/me can
-// report it to the cockpit footer gauge. Set by the daemon composition root after NewServer
+// report it to the cockpit. Set by the daemon composition root after NewServer
 // from llm.Config.ContextWindow; until set it stays 0 (existing NewServer callers/tests
 // unchanged, D-A2-02 narrow seam).
 func (s *Server) SetContextWindow(tokens int) {

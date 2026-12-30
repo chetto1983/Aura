@@ -85,12 +85,9 @@ export function DocumentLabelPicker({
       if (active()) setBusy(false);
     }
   };
-  const found = labels.filter((label) =>
-    label.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()),
-  );
-  const exists = labels.some(
-    (label) => label.name.toLocaleLowerCase() === search.trim().toLocaleLowerCase(),
-  );
+  const typed = search.trim().toLocaleLowerCase();
+  const found = labels.filter((label) => label.name.toLocaleLowerCase().includes(typed));
+  const exists = labels.some((label) => label.name.toLocaleLowerCase() === typed);
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -119,7 +116,8 @@ export function DocumentLabelPicker({
           />
           <CommandList label={name}>
             <CommandEmpty>{t('documents.lists.empty')}</CommandEmpty>
-            {kind !== 'tag' && (
+            {/* Enter takes the first row: with text typed that is a name, never the empty one. */}
+            {kind !== 'tag' && typed === '' && (
               <CommandItem
                 onSelect={() => {
                   select('');
@@ -140,7 +138,7 @@ export function DocumentLabelPicker({
                 {label.name}
               </CommandItem>
             ))}
-            {search.trim() && !exists && (
+            {typed !== '' && !exists && (
               <CommandItem
                 value="create-new-label"
                 disabled={busy}

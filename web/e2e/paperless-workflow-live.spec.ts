@@ -128,7 +128,7 @@ test.describe('Paperless document workflow on the real backend', () => {
             response.request().method() === 'POST' &&
             new URL(response.url()).pathname === `/api/documents/${pdf.id}/review`,
         );
-        await page.getByRole('button', { name: 'Reviewed, save and next', exact: true }).click();
+        await page.getByRole('button', { name: 'Looks good, next', exact: true }).click();
         expect((await reviewResponse).status()).toBe(200);
         const reviewed = await api<LiveRow>(page, 'GET', `/api/documents/${pdf.id}`);
         expect(reviewed.reviewed_at).toBeTruthy();

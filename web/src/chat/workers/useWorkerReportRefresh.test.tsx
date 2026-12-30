@@ -13,7 +13,10 @@ vi.mock('./workerWatchControls', () => ({
     coordinator,
   }),
 }));
-vi.mock('../threadHistory', () => ({ fetchThreadHistory: vi.fn() }));
+vi.mock('../threadHistory', async (original) => ({
+  ...(await original<object>()),
+  fetchThreadHistory: vi.fn(),
+}));
 const messages: ThreadMessageLike[] = [
   { role: 'assistant', content: [{ type: 'text', text: 'Worker result: 99' }] },
 ];
@@ -201,4 +204,45 @@ it('keeps the live id of every assistant message of a resumed turn', () => {
     'paused',
     'resumed',
   ]);
+});
+
+describe('messages that know their number', () => {
+  const turn = (id: string, seq?: number, content = 'same words'): ThreadMessageLike => ({
+    id,
+    role: seq !== undefined && seq % 2 === 0 ? 'assistant' : 'user',
+    content,
+    ...(seq === undefined ? {} : { metadata: { custom: { backendSeq: seq } } }),
+  });
+  const stored = (...seqs: number[]) => seqs.map((seq) => turn(`msg-${String(seq)}`, seq));
+  const ids = (before: ThreadMessageLike[], after: ThreadMessageLike[]) =>
+    preserveMessageIDs(before, after).map(({ id }) => id);
+
+  // The other device wrote 3 and 4, in the same words, before this one's 5 and 6.
+  it('are found where they stand now, not where they stood', () => {
+    expect(
+      ids([...stored(1, 2), turn('mine', 5), turn('answer', 6)], stored(1, 2, 3, 4, 5, 6)),
+    ).toEqual(['msg-1', 'msg-2', 'msg-3', 'msg-4', 'mine', 'answer']);
+  });
+
+  it('are found under earlier turns the page did not show', () => {
+    expect(ids([turn('mine', 5), turn('answer', 6)], stored(3, 4, 5, 6))).toEqual([
+      'msg-3',
+      'msg-4',
+      'mine',
+      'answer',
+    ]);
+  });
+
+  it('place the one after them that knows none, and find the thread again past other words', () => {
+    const before = [turn('u', 1), turn('a', 2), turn('redirect', undefined, 'other'), turn('b', 6)];
+    expect(ids(before, stored(1, 2, 5, 6))).toEqual(['u', 'a', 'msg-5', 'b']);
+    const same = [turn('u', 1), turn('a', 2), turn('redirect')];
+    expect(ids(same, stored(1, 2, 5, 6))).toEqual(['u', 'a', 'redirect', 'msg-6']);
+  });
+
+  it('stay when the answer a Stop took away is gone', () => {
+    expect(
+      ids([turn('u', 1), turn('a', 2), turn('v', 3), turn('gone', 4)], stored(1, 2, 3)),
+    ).toEqual(['u', 'a', 'v']);
+  });
 });

@@ -3,7 +3,7 @@ import { api, documentsNamed, ensureLabel, openDocuments, type LiveRow } from '.
 
 // The Documenti view on the live stack (Task 13 step 3 of
 // docs/superpowers/plans/2026-10-18-document-fields.md): the list, a filter, a bulk edit with its
-// confirmation, and a review with "Rivisto, salva e avanti", at a desktop and a phone width, with
+// confirmation, and a review with "Va bene, avanti", at a desktop and a phone width, with
 // a screenshot of every view attached. It runs against the dev stack's library, whose generated
 // invoices fattura_2026_0323, _0386 and _0267 a rule of the run's own picks out. Everything the
 // run writes is taken back at its end.
@@ -168,7 +168,7 @@ test.describe('the Documenti view, live', () => {
           }
           await shot(page, testInfo, `${device.name}-03-filtrato`);
 
-          // "Rivisto, salva e avanti" opens the next document in the list's order, the indexing
+          // "Va bene, avanti" opens the next document in the list's order, the indexing
           // order, which nothing fixes: the reviewed invoice is the first shown, so it has a next
           // one, and the other two take the bulk edit.
           const placed = await Promise.all(
@@ -205,8 +205,8 @@ test.describe('the Documenti view, live', () => {
 
           await list.getByRole('button', { name: reviewedName, exact: true }).click();
           await expect(page.getByRole('heading', { name: reviewedName })).toBeVisible();
-          const use = page.getByRole('button', { name: `Usa il suggerimento ${typeName}` });
-          await expect(use).toBeVisible();
+          // The rule's type stands in the field already, unconfirmed: the review confirms it.
+          await expect(page.getByRole('combobox', { name: 'Tipo' })).toHaveText(typeName);
           // On a phone the sheet is offered as a download: the craft editors are made for a desktop.
           // Elsewhere the preview is GridCraft (/apps/gridcraft/): its own loader leaves once the app
           // runs, and the workbook it is sent then paints on its canvas, which the DOM cannot
@@ -224,17 +224,12 @@ test.describe('the Documenti view, live', () => {
             await page.waitForTimeout(1_500);
           }
           await shot(page, testInfo, `${device.name}-07-dettaglio`);
-          await use.click();
-          await expect(
-            page.getByRole('button', { name: 'Salva dettagli', exact: true }),
-          ).toBeEnabled();
-          await shot(page, testInfo, `${device.name}-08-dettaglio-modificato`);
           // The detail is the section holding its review button: the shell's own navigation
           // carries a "Documenti" too.
           const detail = page
             .locator('section')
-            .filter({ has: page.getByRole('button', { name: 'Rivisto, salva e avanti' }) });
-          await detail.getByRole('button', { name: 'Rivisto, salva e avanti' }).click();
+            .filter({ has: page.getByRole('button', { name: 'Va bene, avanti' }) });
+          await detail.getByRole('button', { name: 'Va bene, avanti' }).click();
           await expect(page.getByRole('heading', { name: reviewedName })).toBeHidden();
           const next = new RegExp(bulkNames.join('|'));
           await expect(detail.getByRole('heading', { name: next })).toBeVisible();

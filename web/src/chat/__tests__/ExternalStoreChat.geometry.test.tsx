@@ -199,12 +199,10 @@ describe('ExternalStoreChat message geometry', () => {
 
     const actionRows = Array.from(container.querySelectorAll('[data-message-actions]'));
     expect(actionRows).toHaveLength(2);
+    // When a row shows and where it stands is CSS, asked in the browser (e2e/talk-bubbles.spec.ts).
     for (const row of actionRows) {
       expect(row.classList.contains('flex-wrap')).toBe(true);
-      expect(row.classList.contains('opacity-0')).toBe(true);
-      expect(row.classList.contains('hover:opacity-100')).toBe(true);
-      expect(row.classList.contains('focus-within:opacity-100')).toBe(true);
-      expect(row.classList.contains('[@media(pointer:coarse)]:opacity-100')).toBe(true);
+      expect(row.parentElement?.hasAttribute('data-message-role')).toBe(true);
     }
 
     expectRequiredTouchTarget(screen.getByRole('button', { name: 'Edit' }));
@@ -274,7 +272,7 @@ describe('ExternalStoreChat message geometry', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((url: unknown) => {
-        if (url === '/threads/conv-1/messages') {
+        if (url === '/threads/conv-1/messages?from=1') {
           // The agent file rides its send_file call's display (migration 0126), the only
           // place a reopened thread renders it.
           const messages = [
@@ -337,7 +335,7 @@ describe('ExternalStoreChat message geometry', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((url: unknown) => {
-        if (url === '/threads/conv-1/messages') {
+        if (url === '/threads/conv-1/messages?from=1') {
           return Promise.resolve(
             messagesSnapshotResponse([
               {

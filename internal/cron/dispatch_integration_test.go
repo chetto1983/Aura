@@ -327,8 +327,8 @@ func TestDispatchPendingNotificationIdentityRoundTrip(t *testing.T) {
 		t.Fatalf("origin conversation did not round-trip through the durable owner: got %q, want %q", got.OriginConversationID, wantConversation)
 	}
 
-	// Dispatch re-homes a task after its run copied the old conversation: the owed push follows
-	// the task to its new home.
+	// Dispatch moves a task whose chat is gone after its run copied that chat (task_home.go): the owed
+	// push follows the task to its new home.
 	const rehomed = "22222222-2222-2222-2222-222222222222"
 	if err := s.SetTaskOrigin(ctx, task.ID, rehomed); err != nil {
 		t.Fatalf("SetTaskOrigin: %v", err)

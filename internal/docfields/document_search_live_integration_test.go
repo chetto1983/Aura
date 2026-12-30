@@ -14,6 +14,90 @@ import (
 	"github.com/chetto1983/aura/internal/identityctx"
 )
 
+// A paper filled when it arrived is found by its type and its month with the arguments the model
+// gives by default, and named as not confirmed yet; a guess is found by nothing.
+func TestDocumentSearchFindsAFilledPaper(t *testing.T) {
+	store, ctx, id, _ := docfields.OfficeLibrary(t)
+	docfields.OfficePaper(t, store, id, "chat/d.pdf")
+	if _, err := store.RunPass(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	due, err := store.FillDue(ctx, id, 10, docfields.Models{Decision: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, doc := range due {
+		if doc.SourceKey != "chat/d.pdf" {
+			continue
+		}
+		letter, quote := docfields.Proposed(docfields.FieldType, "Lettera"), docfields.Proposed(docfields.FieldCounterparty, "Gialli")
+		letter.SetBy, quote.SetBy = docfields.SetByClassifier, docfields.SetByClassifier
+		date := docfields.Value{Field: docfields.FieldDocumentDate, ValueKey: "2026-04-14", SetBy: docfields.SetByExtractor}
+		if err := store.Fill(ctx, id, doc, docfields.Filling{Values: []docfields.Value{letter, date}, Guesses: []docfields.Value{quote}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tool := &tools.DocumentSearch{Library: &scopeEcho{}, Fields: store}
+	call := tools.WithToolCallContext(identityctx.WithIdentityID(ctx, id), "session", "call", t.TempDir(), 1<<20)
+	result, err := tool.Execute(call, json.RawMessage(`{"type":["lettera"],"date_from":"2026-04-01","date_to":"2026-04-30"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out liveSearch
+	if err := json.Unmarshal([]byte(result.Preview), &out); err != nil {
+		t.Fatal(err)
+	}
+	c := docfields.DocID("chat/d.pdf")
+	if fields := out.DocumentFields[c]; !slices.Equal(out.ids(), []string{c}) || fields.Type == nil ||
+		*fields.Type != (docfields.NamedValue{Name: "Lettera"}) || fields.Counterparty != nil {
+		t.Fatalf("found %v with %+v", out.ids(), fields)
+	}
+	if out.Lists == nil || !slices.Contains(out.Lists.Types, docfields.ListedName{Name: "Lettera", Documents: 1}) {
+		t.Fatalf("library lists = %+v", out.Lists)
+	}
+}
+
+// Who a paper is from is found the same way, by the name on the list however the paper writes it.
+func TestDocumentSearchFindsAPaperByWhoItIsFrom(t *testing.T) {
+	store, ctx, id, _ := docfields.OfficeLibrary(t)
+	docfields.OfficePaper(t, store, id, "chat/d.pdf")
+	if _, err := store.RunPass(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	due, err := store.FillDue(ctx, id, 10, docfields.Models{Decision: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, doc := range due {
+		sender := docfields.Proposed(docfields.FieldCounterparty, map[string]string{
+			"chat/d.pdf": "Legnami Valdorsa S.r.l.", "chat/a.pdf": "LEGNAMI VALDORSA SRL"}[doc.SourceKey])
+		if sender.Display == "" {
+			continue
+		}
+		sender.SetBy = docfields.SetByClassifier
+		if err := store.Fill(ctx, id, doc, docfields.Filling{Values: []docfields.Value{sender}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tool := &tools.DocumentSearch{Library: &scopeEcho{}, Fields: store}
+	call := tools.WithToolCallContext(identityctx.WithIdentityID(ctx, id), "session", "call", t.TempDir(), 1<<20)
+	result, err := tool.Execute(call, json.RawMessage(`{"counterparty":["legnami valdorsa s.r.l."]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out liveSearch
+	if err := json.Unmarshal([]byte(result.Preview), &out); err != nil {
+		t.Fatal(err)
+	}
+	a, c := docfields.DocID("chat/a.pdf"), docfields.DocID("chat/d.pdf")
+	if got := out.ids(); !slices.Equal(slices.Sorted(slices.Values(got)), []string{a, c}) {
+		t.Fatalf("found %v", got)
+	}
+	if from := out.DocumentFields[a].Counterparty; from == nil || *from != (docfields.NamedValue{Name: "Legnami Valdorsa S.r.l."}) {
+		t.Fatalf("named as %+v, want the name on the list, not confirmed", from)
+	}
+}
+
 // scopeEcho stands in for the ranked retrieval, which needs Postgres and the embedder: it returns
 // the documents it was scoped to, so what document_search adds around it comes from the store.
 type scopeEcho struct {

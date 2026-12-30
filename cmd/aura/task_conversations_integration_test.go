@@ -4,13 +4,18 @@ package main
 
 import (
 	"context"
+	"slices"
+	"sync"
 	"testing"
 
+	"github.com/chetto1983/aura/internal/channels/telegram"
 	"github.com/chetto1983/aura/internal/conversations"
+	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/identity"
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/runner"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -28,14 +33,14 @@ func taskHomes(t *testing.T) (homes conversationRecorder, pool *pgxpool.Pool, ow
 	if _, err := conv.Create(ctx, conversations.CreateParams{ID: convID, IdentityID: owner, Model: "test"}); err != nil {
 		t.Fatal(err)
 	}
-	return conversationRecorder{store: conv, runner: runner.New(runner.Deps{Conv: conv, Identity: identity.New(pool)})}, pool, owner, convID
+	return conversationRecorder{
+		store: conv, runner: runner.New(runner.Deps{Conv: conv, Identity: identity.New(pool)}), telegram: telegram.New(pool),
+	}, pool, owner, convID
 }
 
-// TestTaskConversationsSeeADeletedConversationAndOpenAnOwnedOne drives the adapter the cron
-// dispatch uses when a task's conversation was deleted (internal/cron/task_home.go): a
-// conversation soft-deleted from the cockpit or removed outright counts as gone, and the
-// replacement belongs to the task's identity and carries the task's title.
-func TestTaskConversationsSeeADeletedConversationAndOpenAnOwnedOne(t *testing.T) {
+// A conversation soft-deleted from the cockpit or removed outright counts as gone, and the one a quiet
+// job opens to work in belongs to the task's identity, has the task's title and is in the archive.
+func TestTaskConversationsSeeADeletedConversationAndOpenAnArchivedOne(t *testing.T) {
 	homes, pool, owner, convID := taskHomes(t)
 	conv, ctx := homes.store, identityctx.WithIdentityID(t.Context(), owner)
 
@@ -55,7 +60,7 @@ func TestTaskConversationsSeeADeletedConversationAndOpenAnOwnedOne(t *testing.T)
 		t.Fatalf("a conversation removed outright: exists=%v err=%v", exists, err)
 	}
 
-	id, err := homes.CreateTaskConversation(t.Context(), owner, "⏰ le notizie del giorno")
+	id, err := homes.CreateTaskConversation(t.Context(), owner, "Riordino della memoria")
 	if err != nil {
 		t.Fatalf("CreateTaskConversation: %v", err)
 	}
@@ -63,46 +68,66 @@ func TestTaskConversationsSeeADeletedConversationAndOpenAnOwnedOne(t *testing.T)
 	if err != nil {
 		t.Fatalf("the task's conversation is not the task identity's: %v", err)
 	}
-	if got.Title != "⏰ le notizie del giorno" || got.Status != conversations.StatusActive {
-		t.Fatalf("the task's conversation is %q/%q, want the task's title and active", got.Title, got.Status)
+	if got.Title != "Riordino della memoria" || got.Status != conversations.StatusArchived {
+		t.Fatalf("the task's conversation is %q/%q, want the task's title and archived", got.Title, got.Status)
 	}
 }
 
-// The memory tidy's conversation waits in the archive and comes back with its report. The shelf
-// moves nothing else: not another person's conversation, and not one deleted during the run.
-func TestTheShelfArchivesAndBringsBackOnlyItsOwnersConversation(t *testing.T) {
+// Every run of a person's is told in the same main chat, two that need it in the same second included,
+// and a stranger's account does not make a chat a channel's thread.
+func TestTwoRunsAtOnceMakeOneMainChat(t *testing.T) {
 	homes, _, owner, convID := taskHomes(t)
+	ids := make([]string, 8)
+	var runs sync.WaitGroup
+	for i := range ids {
+		runs.Go(func() {
+			var err error
+			if ids[i], err = homes.MainConversation(t.Context(), owner); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	runs.Wait()
+	if slices.Sort(ids); ids[0] == "" || ids[0] != ids[len(ids)-1] || ids[0] == convID {
+		t.Errorf("the runs are told in %q", ids)
+	}
+	if _, err := homes.MainConversation(t.Context(), "local"); err == nil {
+		t.Error("the installation has a main chat")
+	}
+}
+
+// Only the thread of an account the person links is a channel's. /clear deletes it, and it comes back
+// under the id the person's next message reaches.
+func TestAClearedTelegramThreadComesBack(t *testing.T) {
+	homes, pool, owner, convID := taskHomes(t)
 	ctx := identityctx.WithIdentityID(t.Context(), owner)
-	status := func(step, want string) {
+	account := int64(uuid.New().ID())
+	thread := telegram.ThreadConversationID(account)
+	kept := func(step, conversationID string, want bool) {
 		t.Helper()
-		got, err := homes.store.GetForIdentity(ctx, convID, owner)
-		if err != nil || got.Status != want {
-			t.Errorf("%s: status = %q, %v, want %q", step, got.Status, err, want)
+		if got, err := homes.KeepChannelThread(t.Context(), conversationID, owner); err != nil || got != want {
+			t.Errorf("%s: a channel's thread = %t, %v, want %t", step, got, err, want)
 		}
 	}
-	if err := homes.ShelveTaskConversation(ctx, convID, owner); err != nil {
-		t.Fatalf("ShelveTaskConversation: %v", err)
+	kept("not linked", thread, false)
+	if exists, err := homes.ConversationExists(ctx, thread, owner); err != nil || exists {
+		t.Errorf("a thread nobody links was made: %t, %v", exists, err)
 	}
-	status("shelved", conversations.StatusArchived)
-
-	stranger := uuid.NewString()
-	if err := homes.ShowTaskConversation(t.Context(), convID, stranger); err == nil {
-		t.Error("another identity's conversation was shown")
-	}
-	status("after a stranger's call", conversations.StatusArchived)
-
-	if err := homes.ShowTaskConversation(ctx, convID, owner); err != nil {
-		t.Fatalf("ShowTaskConversation: %v", err)
-	}
-	status("shown", conversations.StatusActive)
-
-	if err := homes.store.UpdateStatus(ctx, convID, conversations.StatusDeleted); err != nil {
+	if err := db.WithIdentityTxRaw(ctx, pool, owner, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, "INSERT INTO aura.telegram_accounts (telegram_user_id, identity_id) VALUES ($1, $2)", account, owner)
+		return err
+	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := homes.ShowTaskConversation(ctx, convID, owner); err != nil {
-		t.Fatalf("show a deleted conversation: %v", err)
+	kept("linked, never written in", thread, true)
+	kept("another chat", convID, false)
+	if err := homes.store.Delete(ctx, thread); err != nil {
+		t.Fatal(err)
 	}
-	status("deleted during the run", conversations.StatusDeleted)
+	kept("cleared", thread, true)
+	if exists, err := homes.ConversationExists(ctx, thread, owner); err != nil || !exists {
+		t.Errorf("the cleared thread is back: %t, %v", exists, err)
+	}
 }
 
 // An open chat learns of a scheduled run's record from the seq of the turn written last, whichever

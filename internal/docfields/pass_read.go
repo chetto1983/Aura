@@ -37,11 +37,18 @@ func hasIndexedDocuments(ctx context.Context, c *arcadedb.Client) (bool, error) 
 }
 
 // documentsDue reads the documents no pass has read at their current indexed_at, oldest first.
-// No index answers it: it scans the type, as the watermark's range did, in half the time
-// (2026-10-23, 26.10.1, nothing due: 17.8 ms over 4,000 documents and 72 ms over 40,000, against
-// 34.8 ms and 134.5 ms).
+// No index answers it: it scans the type, asked as admittedBy says.
 func documentsDue(ctx context.Context, c *arcadedb.Client, limit int) ([]DocumentText, error) {
-	return readDocuments(ctx, c, documentsDueWhere, map[string]any{}, "indexed_at, source_key", limit)
+	return readDocuments(ctx, c, admittedBy(documentTextColumns, documentsDueWhere, ""), map[string]any{}, "indexed_at, source_key", limit)
+}
+
+// admittedBy is what follows FROM to read the indexed rows a condition admits, among those of scope, a
+// WHERE clause or "". The condition is a column of a subquery and not a WHERE: there the planner split an
+// AND of ORs into many blocks over the indexed_at index, and in a library where thousands of documents had
+// been deleted the fill pass's next paper took seconds, and with 20,000 more than the client's 30 s,
+// against milliseconds in one scan (measured 2026-12-30 on 26.12.1).
+func admittedBy(columns, condition, scope string) string {
+	return fmt.Sprintf("(SELECT %s, if((%s), true, false) AS due FROM %s%s) WHERE due = true", columns, condition, arcadedb.IndexedDocumentType, scope)
 }
 
 // markPassed marks each document as read at the indexed_at the pass read it at. A document indexed
@@ -64,30 +71,34 @@ func markPassed(ctx context.Context, c *arcadedb.Client, docs []DocumentText) er
 // documentsFrom reads the documents whose key sorts after the given one: the whole library, a
 // page at a time.
 func documentsFrom(ctx context.Context, c *arcadedb.Client, afterKey string, limit int) ([]DocumentText, error) {
-	return readDocuments(ctx, c, "source_key > :from_key", map[string]any{"from_key": afterKey}, "source_key", limit)
+	return readDocuments(ctx, c, arcadedb.IndexedDocumentType+" WHERE source_key > :from_key", map[string]any{"from_key": afterKey}, "source_key", limit)
 }
 
-func readDocuments(ctx context.Context, c *arcadedb.Client, where string, params map[string]any, order string, limit int) ([]DocumentText, error) {
-	rows, err := c.Query(ctx, fmt.Sprintf("SELECT %s FROM %s WHERE %s ORDER BY %s LIMIT %d",
-		documentTextColumns, arcadedb.IndexedDocumentType, where, order, limit), params)
+// readDocuments reads documents with their text; from is what follows FROM, up to the order.
+func readDocuments(ctx context.Context, c *arcadedb.Client, from string, params map[string]any, order string, limit int) ([]DocumentText, error) {
+	rows, err := c.Query(ctx, fmt.Sprintf("SELECT %s FROM %s ORDER BY %s LIMIT %d", documentTextColumns, from, order, limit), params)
 	if err != nil {
 		return nil, fmt.Errorf("read indexed documents: %w", err)
 	}
-	docs := make([]DocumentText, 0, len(rows))
-	byKey := make(map[string]int, len(rows))
-	for _, row := range rows {
-		doc := DocumentText{SourceKey: str(row["source_key"]), FileName: str(row["file_name"]), Card: str(row["card"]),
-			IndexedAt: str(row["indexed_at"])}
-		for _, pair := range listOf(row["header_pairs"]) {
-			doc.HeaderPairs = append(doc.HeaderPairs, str(pair))
-		}
-		byKey[doc.SourceKey] = len(docs)
-		docs = append(docs, doc)
-	}
-	if len(docs) == 0 {
+	if len(rows) == 0 {
 		return nil, nil
 	}
+	docs := make([]DocumentText, 0, len(rows))
+	byKey := make(map[string]int, len(rows))
+	for i, row := range rows {
+		docs = append(docs, decodeDocumentText(row))
+		byKey[docs[i].SourceKey] = i
+	}
 	return docs, readPassages(ctx, c, docs, byKey)
+}
+
+// decodeDocumentText reads a document's row, without its text.
+func decodeDocumentText(row map[string]any) DocumentText {
+	doc := DocumentText{SourceKey: str(row["source_key"]), FileName: str(row["file_name"]), Card: str(row["card"]), IndexedAt: str(row["indexed_at"])}
+	for _, pair := range listOf(row["header_pairs"]) {
+		doc.HeaderPairs = append(doc.HeaderPairs, str(pair))
+	}
+	return doc
 }
 
 // readPassages fills each document's text with its passages, in order. No response holds more
@@ -137,7 +148,7 @@ func readPassages(ctx context.Context, c *arcadedb.Client, docs []DocumentText, 
 			continue
 		}
 		if n > passagePage {
-			if err := readLongPassages(ctx, c, key, func() bool { return sizes[byKey[key]] >= maxPassText }, take); err != nil {
+			if err := readLongPassages(ctx, c, key, passagePage, func() bool { return sizes[byKey[key]] >= maxPassText }, take); err != nil {
 				return err
 			}
 			continue
@@ -172,18 +183,18 @@ func passageCounts(ctx context.Context, c *arcadedb.Client, keys []string) (map[
 	return counts, nil
 }
 
-// readLongPassages reads one document's passages a page at a time, by ordinal, until full says the
-// document has the text the pass matches or none is left.
-func readLongPassages(ctx context.Context, c *arcadedb.Client, key string, full func() bool, take func([]map[string]any)) error {
+// readLongPassages reads one document's passages, page of them at a time, by ordinal, until full says
+// the document has the text its pass reads or none is left.
+func readLongPassages(ctx context.Context, c *arcadedb.Client, key string, page int, full func() bool, take func([]map[string]any)) error {
 	after := any(-1)
 	for !full() {
 		rows, err := c.Query(ctx, fmt.Sprintf("SELECT source_key, ordinal, text FROM Passage WHERE source_key = :k AND ordinal > :from_ordinal "+
-			"ORDER BY ordinal LIMIT %d", passagePage), map[string]any{"k": key, "from_ordinal": after})
+			"ORDER BY ordinal LIMIT %d", page), map[string]any{"k": key, "from_ordinal": after})
 		if err != nil {
-			return fmt.Errorf("read passages of %s: %w", key, err)
+			return fmt.Errorf("read the passages of a long document: %w", err)
 		}
 		take(rows)
-		if len(rows) < passagePage {
+		if len(rows) < page {
 			return nil
 		}
 		after = rows[len(rows)-1]["ordinal"]
@@ -191,7 +202,7 @@ func readLongPassages(ctx context.Context, c *arcadedb.Client, key string, full 
 	return nil
 }
 
-// passLists reads the identity's labels and custom fields, with the rules compiled.
+// passLists reads the identity's labels, custom fields and own names, with the rules compiled.
 func (s *Store) passLists(ctx context.Context, identityID string) (passLists, error) {
 	c, err := s.client(ctx, identityID)
 	if err != nil {
@@ -213,7 +224,14 @@ func (s *Store) passLists(ctx context.Context, identityID string) (passLists, er
 	for _, row := range rows {
 		custom[str(row["name_key"])] = str(row["id"])
 	}
-	return compileLists(labels, custom)
+	lists, err := compileLists(labels, custom)
+	if err != nil || s.own == nil {
+		return lists, err
+	}
+	if lists.own, err = s.own(ctx, identityID); err != nil {
+		return passLists{}, fmt.Errorf("read the own names: %w", err)
+	}
+	return lists, nil
 }
 
 // label reads one label by id.

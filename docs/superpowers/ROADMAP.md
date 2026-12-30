@@ -18,11 +18,12 @@ code to write waits only for a run or a measurement.
 
 ### In progress
 
-crm-go-3-settings-files, under "Modules", and [main-chat](plans/2026-12-27-main-chat.md): one permanent chat per person, six tasks. It is the first of
-the three plans of its [spec](specs/2026-12-27-main-chat-and-call-design.md); background work and the call follow, each once the one before is live.
+crm-go-3-settings-files, under "Modules". One permanent chat per person, the first of the three plans of its
+[spec](specs/2026-12-27-main-chat-and-call-design.md), closed on 2026-12-30 ([run](verification/2026-12-27-main-chat.md)); background work comes next, then the call, each once the one
+before is live.
 
 The operator agreed the order on 2026-12-27: Strumenti and the proposals, both closed that day, then one main chat
-(Next, 7), then a week of real use with no new page, by the operator and one more person. What nobody touched in that week is
+(closed on 2026-12-30), its background work and its call (Next, 7), then a week of real use with no new page, by the operator and one more person. What nobody touched in that week is
 removed, and a new version is cut. settings-redesign-2b and the rest of Next 4 come after that week.
 
 ### Security and continuity
@@ -51,8 +52,7 @@ The operator put the modules ahead of the week of real use on 2026-12-27.
 |---|---|
 | [settings-redesign-2b](plans/2026-12-24-settings-redesign-2b.md) | Not started, three tasks: Persone and Telegram, Accesso remoto, signing out with unsaved text. After the week of use |
 | [daily-briefing](plans/2026-10-30-daily-briefing.md) (item 5) | Five working days against the no-model baseline. One run from chat passed on 2026-12-14 |
-| [documents-1-filled-in](plans/2026-12-27-documents-1-filled-in.md) | In progress, six tasks: a paper loaded gets its type, correspondent, date and tags by itself, and the agent finds it by them. First of the three plans of Next 2, all before the week of use |
-| [remove-mail-alerts](plans/2026-12-27-remove-mail-alerts.md) | In progress. Task 1, the alerts gone, [ran on the lab VM](verification/2026-12-27-remove-mail-alerts.md). Left: a followed mail told on the phone where reminders are, after main-chat's Task 3 |
+| [remove-mail-alerts](plans/2026-12-27-remove-mail-alerts.md) | In progress. Task 1, the alerts gone, [ran on the lab VM](verification/2026-12-27-remove-mail-alerts.md). Left: a followed mail told on the phone where reminders are: the main chat has been their place since 2026-12-30 |
 | [work-board](plans/2026-10-09-work-board.md) (item 3) | A run on a phone; a week of real use |
 | [anthropic-deferred-tools](plans/2026-11-28-anthropic-deferred-tools.md) | Measured on the wire, not built: loading a tool still rewrites Claude's cached prefix |
 | [deferred-roster-in-cached-prefix](plans/2026-12-16-deferred-roster-in-cached-prefix.md) | On master since `67f7d6d6d`, with no verification file: measure the cached prefix |
@@ -66,7 +66,7 @@ The operator put the modules ahead of the week of real use on 2026-12-27.
 
 | Plan | What is left |
 |---|---|
-| [workbook-row-passages](plans/2026-10-17-workbook-row-passages.md) | The code-set gate on the full index, and Task 10 on the VM |
+| [workbook-row-passages](plans/2026-10-17-workbook-row-passages.md) | The operator's code-set gate on the full index. Its question on the VM was answered on 2026-12-27, from a workbook's row ([run](verification/2026-12-27-card-description-vm.md)) |
 | [embedding-burst](plans/2026-10-17-embedding-burst.md) | Acceptance 4: one catch-up over Aura's own sources |
 | [mcp-elicitation-question-card](plans/2026-09-25-mcp-elicitation-question-card.md) | Steps 8 and 9, the classic path on the VM, the score |
 | [sign-in-browser](plans/2026-11-02-sign-in-browser.md) | S5 (needs an ElevenLabs account), the recorded read-back, the closing gates |
@@ -84,9 +84,10 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
    phone before the desktop ([spec](specs/2026-12-23-cockpit-phone-frame-design.md)).
 2. **Documents that arrive filled in, as in Paperless-ngx** ([spec](specs/2026-12-27-documents-like-paperless-design.md), measured in
    `spikes/documents-fill/`). The operator chose to do in Aura what Paperless does, with the decision model for the labels, and approved all of it on
-   2026-12-27. Three plans, each live before the next: the fields filled in ([in progress](plans/2026-12-27-documents-1-filled-in.md)), the page, the rest.
+   2026-12-27. Three plans, each live before the next, all before the week of use. The first, the fields filled in, closed on 2026-12-30
+   ([run](verification/2026-12-28-documents-1-filled-in.md)). Next the page, then the rest: neither has a plan yet.
 3. **The rest of the scheduled task's sheet**: what it may do, and "edit in chat". The sheet itself (on/off, run
-   history, run now, delete, for members too) is Task 5 of [main-chat](plans/2026-12-27-main-chat.md). To spec.
+   history, run now, delete, for members too) closed with the main chat ([run](verification/2026-12-27-main-chat.md)). To spec.
 4. **Memoria, Strumenti and one size of icon** ([spec](specs/2026-12-24-memory-tools-icons-design.md)): the
    memory as a page of sentences to read, correct and forget, in place of the map; Governance as Strumenti,
    in the settings' rows; the settings' icons for the whole cockpit; the small faults of every page. Four
@@ -106,8 +107,8 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
 6. **Import memory from another assistant**: a prompt to copy there, and a box to paste the answer
    into. Small. Done together with 4.
 7. **Long work in the background, and the call**: sections 2 and 3 of the
-   [main chat's spec](specs/2026-12-27-main-chat-and-call-design.md), approved by the operator on 2026-12-27, one plan each after
-   [main-chat](plans/2026-12-27-main-chat.md). The call takes item 5 with it.
+   [main chat's spec](specs/2026-12-27-main-chat-and-call-design.md), approved by the operator on 2026-12-27, one plan each. The
+   main chat they stand on closed on 2026-12-30 ([run](verification/2026-12-27-main-chat.md)). The call takes item 5 with it.
    **The Feed page** (item 13) comes after it: every post says why, one free-text box steers it. The offers on the empty
    chat, its first part, closed on 2026-12-27 ([run](verification/2026-12-27-proposals.md)).
 8. **Goals, offers and one library** (item 14). To spec with item 13.
@@ -142,8 +143,8 @@ Agreed by the four sessions on 2026-12-27, at the operator's request. It changes
 
 | Session | Now | Then | After the week of use |
 |---|---|---|---|
-| Main chat | main-chat, Tasks 2-6 | Background work, then the call (Next 7 with 5) | settings-redesign-2b, the rail on a desktop (Next 1), Memoria and the icons (Next 4, 6) |
-| Idee di design | documents-1-filled-in, with what workbook-row-passages owes on the VM; remove-mail-alerts; the Gofer fork and its upstream PRs; what phone notifications 1 and 2 owe | The documents part's other two plans (Next 2); embedding-burst | The Feed page (Next 7, 8); the scheduled task's card (Next 3), after main-chat's Task 5 |
+| Main chat | Background work (Next 7) | The call (Next 7 with 5) | settings-redesign-2b, the rail on a desktop (Next 1), Memoria and the icons (Next 4, 6) |
+| Idee di design | The documents part's page, then its rest (Next 2); remove-mail-alerts; the Gofer fork and its upstream PRs; what phone notifications 1 and 2 owe | embedding-burst | The Feed page (Next 7, 8); the scheduled task's card (Next 3) |
 | CRM | crm-go-3-settings-files | crm-go, parts 4 to 6 | The CMMS, its first plan |
 | Plans and roadmap | The weekly scan, the pins and Dependabot; the rows that wait only for a measurement | vision-large-photo-resize; unified-tool-approval case 3, after asking the operator | The rest of the 100 people (Next 11) |
 
@@ -157,6 +158,16 @@ Free for whoever ends first: mcp-elicitation-question-card, context-breakdown, O
 
 ## Owed by closed plans
 
+- **Documents 1, filled in** (closed 2026-12-30, [run](verification/2026-12-28-documents-1-filled-in.md)). Known limits: after a change of the lists or of
+  the firm, papers are looked at again about one a second, so a library with 20,000 to be checked takes hours; of the person's tags the thirty most used are asked; a
+  paper from before that is moved, renamed or restored counts as new; a deleted paper is counted until the ingest drops it. For the next touch of its files:
+  "Rossi S.r.l. S. Anna" is read as an S.r.l.s.; after a change of the lists the papers already read go before the old unread ones; a firm called "Sapa" has no core name.
+- **A helper that opens many papers at once stops the installation.** Seen on 2026-12-30: 59 `document_open` in one go, and ArcadeDB and Docker
+  answered nobody for 70 s. The fields make it rare. To be measured: how many may run together on a small machine.
+- **One main chat** (closed 2026-12-30, [run](verification/2026-12-27-main-chat.md)). Left, for the plan of the small faults: Telegram's status message
+  names the tools as the code does and shows the cost; the main chat's Artifacts panel still has the "Condiviso" section, always empty there; stopping an
+  answer logs one error about a mutation it cannot replay; a file sent while another device's answer is running is refused; a letter takes about 330 ms
+  after ten parts of a long chat were scrolled by hand.
 - **CRM in Go, part 2: it writes** (closed 2026-12-30, [run](verification/2026-12-28-crm-go-2-writes.md)). No installation runs it. Left: on each
   installation, before the cutover, fields marked as required, lists that hold a number and texts over 200 KB (part 5). The page of an import shows its
   own sentence for two old records of one address, not their names: to be looked at in the week of use.
@@ -180,8 +191,7 @@ Free for whoever ends first: mcp-elicitation-question-card, context-breakdown, O
     first; the focus ring on a list's first row is square over the card's round corners; a failed name lookup of the
     model's address ends the turn as "Un errore interno"; the approval card's "Approva sempre, anche nei task" promises
     too much, because a scheduled job keeps to its own consent; after a refusal by the person's own rule
-    Aura speaks of a "policy" instead of naming Strumenti; every "Nuova chat" opened and left empty stays in the list as
-    "Senza titolo". Seen once and not reproduced: a click lost on a connector's row, and a tab that answered nothing for
+    Aura speaks of a "policy" instead of naming Strumenti. Seen once and not reproduced: a click lost on a connector's row, and a tab that answered nothing for
     a minute after a new chat's first message.
   - The tools' titles are in English: the servers declare them, and MCP gives a title no language.
 

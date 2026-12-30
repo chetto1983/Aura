@@ -1,6 +1,10 @@
 import { useCallback, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  CONVERSATION_KEY,
+  CONVERSATION_ROT_EVENTS_KEY,
+} from '../../conversations/useConversations';
+import {
   CompactionError,
   NO_COMPACTION,
   compactConversation,
@@ -89,6 +93,9 @@ export function useCompaction(threadId: string, branch: BranchOnScreen): Compact
   const mutation = useMutation({
     mutationFn: (request: CompactionRequest) => compactConversation(request.threadId, request.leaf),
     onSuccess: (result, request) => {
+      // The summary puts the chat's fill and its failures behind it.
+      for (const key of [CONVERSATION_KEY, CONVERSATION_ROT_EVENTS_KEY])
+        void queryClient.invalidateQueries({ queryKey: [key, request.threadId] });
       const queryKey = [COMPACTION_KEY, request.threadId, request.leaf ?? null];
       if (result.made_at_seq <= 0) {
         // The server could not place this summary (a concurrent compaction won, or the

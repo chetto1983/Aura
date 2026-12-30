@@ -10,6 +10,8 @@ import (
 // provenance. The conversation ownership gate runs before this reader is called.
 type ToolInvocationReader interface {
 	ListByConversation(context.Context, string) ([]toolinvocations.Event, error)
+	// ListByCalls is the same read for the calls of one part of a long chat.
+	ListByCalls(ctx context.Context, conversationID string, callIDs []string) ([]toolinvocations.Event, error)
 }
 
 // SetToolInvocationReader wires the existing ledger for display replay.

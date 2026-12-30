@@ -155,12 +155,14 @@ func TestDocumentFieldsCompleteInBatches(t *testing.T) {
 	assertComplete(t, c, true)
 	assertCount(t, c, "DocumentFieldsStamp", 1)
 
+	mustCommand(t, c, "INSERT INTO DocumentFieldsStamp SET id = 'fill'")
 	mustCommand(t, c, "DROP TRIGGER df_ext_document")
 	mustCommand(t, c, "CREATE TRIGGER df_ext_document AFTER UPDATE ON TYPE IndexedDocument EXECUTE SQL 'SELECT 1'")
 	if ready, err := c.EnsureDocumentFieldsTriggers(ctx); err != nil || !ready {
 		t.Fatalf("ready %v, err %v", ready, err)
 	}
-	assertCount(t, c, "DocumentFieldsStamp", 0)
+	assertCount(t, c, "DocumentFieldsStamp WHERE id = 'library'", 0)
+	assertCount(t, c, "DocumentFieldsStamp WHERE id = 'fill'", 1)
 	assertComplete(t, c, false)
 }
 

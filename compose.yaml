@@ -1103,7 +1103,7 @@ services:
       start_period: 300s
 
   # The optional local decision model (Liquid AI d1-3B, LFM Open License 1.0): it answers when
-  # AURA_DECIDE_MODEL is empty. It is kept to sort documents, nothing asks it yet, and it is
+  # AURA_DECIDE_MODEL is empty. It fills in the documents that arrive (internal/docfill), and it is
   # installed only on request -- the profile is off unless scripts/install_env.sh
   # (ensure_decide_model) adds localdecide to COMPOSE_PROFILES and writes AURA_DECIDE_BASE_URL.
   # aura does not depend on it. The llama.cpp build is aura-llama-embed's, pinned

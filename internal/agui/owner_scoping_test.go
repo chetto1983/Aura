@@ -63,6 +63,10 @@ func (o *ownerConvStore) RenameForIdentity(_ context.Context, id, identity, _ st
 	return o.ownedRows(id, identity), nil
 }
 
+func (o *ownerConvStore) SeeForIdentity(_ context.Context, id, identity string, _ int) (int64, error) {
+	return o.ownedRows(id, identity), nil
+}
+
 func (o *ownerConvStore) UpdateReasoningEffortForIdentity(_ context.Context, id, identity, _ string) (int64, error) {
 	return o.ownedRows(id, identity), nil
 }
@@ -122,6 +126,7 @@ func TestConversationsAPI_ForeignMutateIs404(t *testing.T) {
 		{http.MethodPost, "/api/conversations/" + goodID + "/archive", ""},
 		{http.MethodPost, "/api/conversations/" + goodID + "/unarchive", ""},
 		{http.MethodPost, "/api/conversations/" + goodID + "/rename", `{"title":"x"}`},
+		{http.MethodPost, "/api/conversations/" + goodID + "/seen", `{"seq":1}`},
 	}
 	for _, c := range cases {
 		if code, body := req(t, srv, c.method, c.path, c.body); code != http.StatusNotFound {

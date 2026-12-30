@@ -35,25 +35,28 @@ func countsLibrary(t *testing.T) (*Store, context.Context, string, *arcadedb.Cli
 	for _, key := range []string{"chat/d.pdf", "chat/e.docx", "chat/foto.png", "chat/f.txt", "uploads/f copia.txt"} {
 		indexDocument(t, c, key, "2026-10-18 13:00:00.000", key)
 	}
+	acme := saved(t, s, ctx, id, Label{Kind: KindCounterparty, Name: "Acme"}).ID
+	uno, due := saved(t, s, ctx, id, Label{Kind: KindTag, Name: "Uno"}).ID, saved(t, s, ctx, id, Label{Kind: KindTag, Name: "Due"}).ID
 	tag := func(key string) Value { return Value{Field: FieldTag, ValueKey: key} }
 	for _, edit := range []struct {
 		key  string
 		diff Diff
 	}{
-		{"chat/d.pdf", Diff{Set: []Value{{Field: FieldCounterparty, ValueKey: "lbl-acme"}, tag("lbl-uno"), tag("lbl-due")}}},
-		{"chat/e.docx", Diff{Set: []Value{tag("lbl-uno")}}},
-		{"chat/e.docx", Diff{Remove: []ValueRef{tag("lbl-uno").ref()}}},
+		{"chat/d.pdf", Diff{Set: []Value{{Field: FieldCounterparty, ValueKey: acme}, tag(uno), tag(due)}}},
+		{"chat/e.docx", Diff{Set: []Value{tag(uno)}}},
+		{"chat/e.docx", Diff{Remove: []ValueRef{tag(uno).ref()}}},
 	} {
 		if err := s.ApplyToDocuments(ctx, id, []string{docID(edit.key)}, edit.diff); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := s.ReviewDocuments(ctx, id, []string{docID("chat/a.pdf")}); err != nil {
+	if err := reviewAll(s, ctx, id, docID("chat/a.pdf")); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := c.Command(ctx, "UPDATE IndexedDocument SET raw_sha256 = 'aaa1' WHERE source_key IN ['chat/f.txt', 'uploads/f copia.txt']", nil); err != nil {
 		t.Fatal(err)
 	}
+	markFilled(t, c)
 	return s, ctx, id, c, fattura
 }
 
@@ -140,7 +143,7 @@ func TestLibraryCountsMatchTheScan(t *testing.T) {
 			{"none", ListQuery{}, 7},
 			{"every file", ListQuery{FileType: "all"}, 8},
 			{"a type", ListQuery{Fields: arcadedb.FieldFilter{Types: []string{fattura.ID}}}, 2},
-			{"a counterparty", ListQuery{Fields: arcadedb.FieldFilter{Counterparties: []string{"lbl-acme"}}}, 1},
+			{"a counterparty", ListQuery{Fields: arcadedb.FieldFilter{Counterparties: []string{counterpartyNamed(t, s, id, "Acme")[0].ID}}}, 1},
 			{"no tags", ListQuery{Unassigned: []string{"tags"}, Fields: arcadedb.FieldFilter{IncludeUnreviewed: true}}, 5},
 			{"to review", ListQuery{NeedsReview: true}, 1},
 			{"inbox", ListQuery{Inbox: true}, 6},
@@ -189,7 +192,7 @@ func TestLibraryCountsFollowAnEditAtOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	from, to := fattura.ID, "lbl-ordine"
+	from, to := fattura.ID, saved(t, s, ctx, id, Label{Kind: KindType, Name: "Ordine"}).ID
 	for i := range 10 {
 		if err := s.ApplyToDocuments(ctx, id, []string{docID("chat/a.pdf")}, Diff{Set: []Value{{Field: FieldType, ValueKey: to}}}); err != nil {
 			t.Fatal(err)
@@ -211,7 +214,7 @@ func TestLibraryCountsFollowAnEditAtOnce(t *testing.T) {
 
 func TestLibraryCountsFallBackWhenAFieldHoldsMoreValues(t *testing.T) {
 	s, ctx, id, c, _ := countsLibrary(t)
-	if err := s.ApplyToDocuments(ctx, id, []string{docID("chat/c.txt")}, Diff{Set: []Value{{Field: FieldType, ValueKey: "lbl-ordine"}}}); err != nil {
+	if err := s.ApplyToDocuments(ctx, id, []string{docID("chat/c.txt")}, Diff{Set: []Value{{Field: FieldType, ValueKey: saved(t, s, ctx, id, Label{Kind: KindType, Name: "Ordine"}).ID}}}); err != nil {
 		t.Fatal(err)
 	}
 	sc, err := s.libraryScope(ctx, id, ListQuery{})

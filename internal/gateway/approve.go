@@ -46,6 +46,19 @@ func responderPresent(ctx context.Context) bool {
 // Headless agent roots must fail closed instead of creating an unanswerable draft.
 func HasResponder(ctx context.Context) bool { return responderPresent(ctx) }
 
+type noSessionScopeCtxKey struct{}
+
+// WithoutSessionScope marks ctx as a chat that never ends, a person's main one: "for this
+// conversation" would last for good there, so no card offers it and no accept is recorded with it.
+func WithoutSessionScope(ctx context.Context) context.Context {
+	return context.WithValue(ctx, noSessionScopeCtxKey{}, true)
+}
+
+func sessionScopeOff(ctx context.Context) bool {
+	off, _ := ctx.Value(noSessionScopeCtxKey{}).(bool)
+	return off
+}
+
 // describeTarget asks the tool what the parked call acts on and returns the answer through
 // approvalLine, ready to show on the card.
 func describeTarget(ctx context.Context, d tools.ApprovalDescriber, rawArgs json.RawMessage) (string, error) {

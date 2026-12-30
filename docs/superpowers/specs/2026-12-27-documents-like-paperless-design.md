@@ -196,21 +196,25 @@ Three plans, each tried on the lab VM before the next.
 1. **Filled in.** First Aura's own text of the invented papers is put through the spike's questions, before any code. Then the pass fills the fields;
    today's pages show them as values, with the guesses as buttons; the other look at "Da controllare"; the agent finds by them. The same day on the lab
    VM settles what `workbook-row-passages` still owes there; its code-set gate and `embedding-burst` stay as they are.
-2. **The page.** One page, the open document, the phone, the words, what goes away.
-3. **The rest.** Why a file could not be read (the ingest reports only counts today, so this starts there), then its row; the photographs of papers; the
+2. **The page.** One page, the open document, the phone, the words, what goes away. **One search over the file's name and its content together:** in the first
+   plan's run the search of "Da esaminare" looked in the content alone, and a paper was not found by its own name.
+3. **The rest.** Why a file could not be read (the ingest reports only counts today, so this starts there), then its row, and a second try soon after a
+   momentary failure: in the first plan's run four papers of 59 waited for the next full pass, up to half an hour, because the hosted embedding had timed out.
+   **Electronic invoices are papers** (`.xml`, `.xml.p7m`; operator, 2026-12-30), read with a library: Truelite's `python-a38` first (Apache-2.0,
+   Python, where the ingest is), `invopop/gobl.it.sdi` second (Go); whether each opens a signed `.p7m` is checked before choosing. The photographs of papers; the
    link with an end date, under the same switch and longest duration as the public links of a conversation; setting the fields from the chat. If it is
    more than six tasks it is two plans.
 
 ## How we know it works
 
 1. **The numbers of the spike hold on the lab VM,** within three papers for each field and with no more than two wrong values for each, on the 59
-   invented papers that are not photographs (the three photographs with the third plan), loaded through the cockpit into an empty library of a test identity. Aura reads the text of a paper in her own way, and the
+   invented papers that are not photographs (the three photographs with the third plan), loaded through the cockpit into the operator's own library on the lab VM, as good as empty. Aura reads the text of a paper in her own way, and the
    spike read Paperless's: this is where that shows. If a field misses, it is measured again before the second plan.
 2. **The agent, asked twenty questions of the "which documents" kind** ("le fatture di Valdorsa di aprile"), names the right set, with fewer
    calls than on the same library with the fields empty.
 3. **A new person,** with the decision model on, loads five of their own papers and finds them filled in, having written only their firm in the profile.
 4. On the phone every control is at least 44 px and the paper is on the first screen.
-5. A second identity sees nothing of the first.
+5. A second identity sees nothing of the first: by the tests on a real database, and live with a synthetic one deleted after.
 
 What it will not prove: real papers, until the operator puts theirs in. The invented ones are short and clean, and always carry the sender's
 name in letters.

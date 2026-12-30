@@ -47,6 +47,10 @@ func validateWorkspaceQuery(q ListQuery) error {
 	return nil
 }
 
+// inboxFilled keeps out of the inbox what no fill pass has seen: a paper still to fill, and those
+// from before.
+const inboxFilled = "df_fill = '" + fillFilled + "'"
+
 func workspacePredicates(q ListQuery, params map[string]any, stored bool) []string {
 	var out []string
 	if predicate := fileTypePredicate(q.FileType, params, stored); predicate != "" {
@@ -59,9 +63,9 @@ func workspacePredicates(q ListQuery, params map[string]any, stored bool) []stri
 	}
 	switch {
 	case q.Inbox && stored:
-		out = append(out, "df_reviewed_at IS NULL")
+		out = append(out, "df_reviewed_at IS NULL", inboxFilled)
 	case q.Inbox:
-		out = append(out, "source_key NOT IN (SELECT source_key FROM DocumentFields WHERE reviewed_at IS NOT NULL)")
+		out = append(out, "source_key NOT IN (SELECT source_key FROM DocumentFields WHERE reviewed_at IS NOT NULL)", inboxFilled)
 	}
 	if scope := arcadedb.SourcePredicate(q.SourceKeys, q.SourcePrefixes, params); scope != "" {
 		out = append(out, scope)
@@ -133,10 +137,10 @@ func readContentHits(ctx context.Context, c *arcadedb.Client, phrase string) (co
 	return hits, nil
 }
 
-// libraryVersionStatement answered in 16-18 ms on 100,000 documents, 47 ms cold (measured
-// 2026-12-14), against 1-8 s for the reading it saves.
+// libraryVersionStatement costs far less than the reading it saves, 1-8 s on 100,000 documents (measured
+// 2026-12-14). The newest stamp is read over a subquery, as the pass's gate reads it (pass_gate.go).
 const libraryVersionStatement = "SELECT $p[0].n AS passages, $d[0].at AS latest" +
-	" LET $p = (SELECT count(*) AS n FROM Passage), $d = (SELECT max(indexed_at) AS at FROM IndexedDocument)"
+	" LET $p = (SELECT count(*) AS n FROM Passage), $d = (SELECT max(indexed_at) AS at FROM (SELECT indexed_at FROM IndexedDocument))"
 
 func readLibraryVersion(ctx context.Context, c *arcadedb.Client) (libraryVersion, error) {
 	rows, err := c.Query(ctx, libraryVersionStatement, nil)

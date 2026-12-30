@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCapabilities } from '../admin/useAdmin';
 import { APPROVALS_PANEL_ATTRIBUTE } from '../chat/useApprovalFocus';
@@ -12,6 +12,8 @@ import { rowLine, rowTitle, rowTone, timeOf, TONE_LED } from './activityWords';
 import { ApprovalsTab, DecidedDays, GrantsSection } from './ApprovalsTab';
 import { PanelHead } from './PanelHead';
 import { PendingSection } from './PendingSection';
+import { useOpenScheduledTask } from './scheduledTaskSheetContext';
+import { openedFrom } from './scheduledTaskState';
 import { useActivity } from './useActivity';
 import { usePendingDecisions } from './usePendingDecisions';
 import { WaitingSection } from './WaitingSection';
@@ -30,15 +32,15 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 const TOUCH_ROWS = [
   '[&_[data-row]]:relative [&_[data-row]]:min-h-[2.875rem]',
   '[&_[data-row]_a]:after:absolute [&_[data-row]_a]:after:inset-0',
+  '[&_[data-row]_[data-task-opener]]:static',
+  '[&_[data-row]_[data-task-opener]]:after:absolute [&_[data-row]_[data-task-opener]]:after:inset-0',
   '[&_[data-row]_button]:relative [&_[data-row]_button]:z-10',
   '[&_[data-row]_button~p]:relative [&_[data-row]_button~p]:z-10',
   '[&_[data-row-actions]]:relative [&_[data-row-actions]]:z-10',
 ].join(' ');
 
-// While a message is corrected the sheet's few lines go to it: the head scrolls with the list and
-// the cost line waits.
-const WHILE_EDITING =
-  '[&:has([data-message-editor])_header]:static [&:has([data-message-editor])_[data-panel-line]]:hidden';
+// While a message is corrected the sheet's few lines go to it: the head scrolls with the list.
+const WHILE_EDITING = '[&:has([data-message-editor])_header]:static';
 
 type PanelTab = 'activity' | 'approvals';
 
@@ -54,12 +56,24 @@ function UpcomingEntry({
   readonly language: string;
 }) {
   const { t } = useTranslation();
+  const open = useOpenScheduledTask();
+  const opened = openedFrom(task);
   return (
     <Entry
       led={ledClass(task.Status)}
       title={taskName(task, t)}
       meta={runWords(task.NextRunAt, task.TZ, language)}
       line={task.Status === 'pending_approval' ? t('governance.scheduler.awaiting') : ''}
+      {...(opened === undefined
+        ? {}
+        : {
+            opens: {
+              taskId: task.ID,
+              onOpen: () => {
+                open(opened);
+              },
+            },
+          })}
     />
   );
 }
@@ -148,8 +162,8 @@ export function ActivityPanel({
   readonly onClose: () => void;
   /** Opens Strumenti on the scheduled tasks, where every task and its history are. */
   readonly onOpenBoard: () => void;
-  /** Below the phone breakpoint: one list, with the cost line at its end. */
-  readonly phone?: { readonly footer: ReactNode };
+  /** Below the phone breakpoint: one list, with no tabs. */
+  readonly phone?: boolean | undefined;
 }) {
   const { t, i18n } = useTranslation();
   const { data, isError } = useActivity();
@@ -161,7 +175,7 @@ export function ActivityPanel({
     ) : (
       <RunsTab data={data} language={i18n.language} />
     );
-  if (phone !== undefined) {
+  if (phone === true) {
     return (
       // Marked as the desktop's panel is: the thread under the sheet leaves the focus here. It
       // takes it itself once the last row is answered, since the row that had it is gone.
@@ -180,19 +194,15 @@ export function ActivityPanel({
           )}
         </div>
         <BoardLink onOpenBoard={onOpenBoard} />
-        {phone.footer === null ? null : (
-          <div
-            data-panel-line
-            className="sticky bottom-0 z-20 mt-auto border-t border-border bg-surface"
-          >
-            {phone.footer}
-          </div>
-        )}
       </div>
     );
   }
   return (
-    <div {...{ [APPROVALS_PANEL_ATTRIBUTE]: '' }} className="flex h-full min-h-0 flex-col">
+    <div
+      {...{ [APPROVALS_PANEL_ATTRIBUTE]: '' }}
+      tabIndex={-1}
+      className="flex h-full min-h-0 flex-col outline-none"
+    >
       <PanelHead onClose={onClose} />
       <Tabs
         value={tab}

@@ -59,7 +59,8 @@ func TestTurnReasoning_PersistedForDisplayNeverInHistory(t *testing.T) {
 		{ConversationID: convID, Seq: 5, Role: llm.RoleAssistant, Content: "autumn moonlight…",
 			Reasoning: cot, ReasoningDurationMS: 1500},
 		{ConversationID: convID, Seq: 6, Role: llm.RoleUser, Content: "another"},
-		{ConversationID: convID, Seq: 7, Role: llm.RoleAssistant, Content: "winter stillness…"}, // no reasoning → NULL
+		{ConversationID: convID, Seq: 7, Role: llm.RoleAssistant, Content: "winter stillness…",
+			DeliveryKey: "run-result:7"}, // no reasoning → NULL; a record Aura wrote
 	}
 	for _, p := range turns {
 		if err := s.AppendTurn(ctx, p); err != nil {
@@ -69,7 +70,7 @@ func TestTurnReasoning_PersistedForDisplayNeverInHistory(t *testing.T) {
 
 	// (a) Display-only read: one row per answer-shaped assistant turn, seq order,
 	// reasoning + duration on the bearing row, empty on the NULL row.
-	rows, err := s.ListTurnReasoning(ctx, convID)
+	rows, err := s.ListTurnReasoning(ctx, convID, SeqSpan{})
 	if err != nil {
 		t.Fatalf("ListTurnReasoning: %v", err)
 	}
@@ -81,6 +82,10 @@ func TestTurnReasoning_PersistedForDisplayNeverInHistory(t *testing.T) {
 	}
 	if rows[1].Seq != 7 || rows[1].Reasoning != "" || rows[1].DurationMS != 0 {
 		t.Errorf("row[1] = %+v, want seq 7 with no reasoning (NULL degrade)", rows[1])
+	}
+
+	if rows[0].Record || !rows[1].Record {
+		t.Errorf("Record = %v, %v, want only the turn with a delivery key", rows[0].Record, rows[1].Record)
 	}
 
 	// (b) NULL mapping: "" / 0 persist as SQL NULL, never empty-string/0 values.

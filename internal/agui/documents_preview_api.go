@@ -92,14 +92,19 @@ func writePreviewError(w http.ResponseWriter, err error) {
 
 func (s *Server) handleDocumentIngestion(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "private, no-store")
-	if s.documentIngestion == nil {
+	if s.documentIngestion == nil || s.documents == nil {
 		writeJSONStatus(w, http.StatusServiceUnavailable, map[string]string{"error": "documents_unavailable"})
 		return
 	}
-	state, err := s.documentIngestion.IngestState(r.Context(), scopedIdentityID(r.Context()))
+	identityID := scopedIdentityID(r.Context())
+	state, err := s.documentIngestion.IngestState(r.Context(), identityID)
+	fieldsAt := ""
+	if err == nil {
+		fieldsAt, err = s.documents.FieldsChangedAt(r.Context(), identityID)
+	}
 	if err != nil {
 		writeJSONStatus(w, http.StatusInternalServerError, map[string]string{"error": "ingestion_unavailable"})
 		return
 	}
-	writeJSON(w, map[string]any{"indexing": state})
+	writeJSON(w, map[string]any{"indexing": state, "fields_at": fieldsAt})
 }

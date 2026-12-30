@@ -49,19 +49,21 @@ it('refreshes only the current identity when an observed ingest snapshot changes
 
 function ingestionFixture(initial: IngestionState | null) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const keys = ['documents', 'document', 'documents-content'];
-  for (const key of keys) {
-    for (const identity of ['alice', 'bob']) {
-      client.setQueryData([key, identity, 'cached'], { total: 0 });
-    }
-  }
+  const keys = (identity: string) => [
+    ['documents', identity, 'cached'],
+    ['document', identity, 'cached'],
+    ['documents-content', identity, 'cached'],
+    ['documents-labels', 'counterparty', identity],
+  ];
+  for (const key of [...keys('alice'), ...keys('bob')]) client.setQueryData(key, { total: 0 });
   let snapshot = initial;
+  let fieldsAt = '';
   let failed = false;
   vi.stubGlobal('fetch', () =>
     Promise.resolve(
       failed
         ? new Response(JSON.stringify({ error: 'temporarily unavailable' }), { status: 503 })
-        : new Response(JSON.stringify({ indexing: snapshot })),
+        : new Response(JSON.stringify({ indexing: snapshot, fields_at: fieldsAt })),
     ),
   );
   const wrapper = ({ children }: { children: ReactNode }) => (
@@ -73,18 +75,45 @@ function ingestionFixture(initial: IngestionState | null) {
     observe(value: IngestionState | null) {
       snapshot = value;
     },
+    fill(at: string) {
+      fieldsAt = at;
+    },
     fail(value: boolean) {
       failed = value;
     },
     expectInvalidation(identity: string, invalidated: boolean) {
-      for (const key of keys) {
-        expect(client.getQueryState([key, identity, 'cached'])?.isInvalidated).toBe(invalidated);
+      for (const key of keys(identity)) {
+        expect(client.getQueryState(key)?.isInvalidated).toBe(invalidated);
       }
     },
   };
 }
 
 const ready: IngestionState = { status: 'ready', in_progress: 0, finished: 1, errors: 0 };
+
+it('gives the page the same answer while the server says the same', async () => {
+  const fixture = ingestionFixture(ready);
+  let renders = 0;
+  const { result } = renderHook(
+    () => {
+      renders += 1;
+      return useIngestion('alice');
+    },
+    { wrapper: fixture.wrapper },
+  );
+  await waitFor(() => {
+    expect(result.current.data).toEqual(ready);
+  });
+  const [answer, drawn] = [result.current, renders];
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  await act(async () => {
+    await answer.refetch();
+    // TanStack tells its observers on a later tick.
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  });
+  expect(result.current).toBe(answer);
+  expect(renders).toBe(drawn);
+});
 
 it.each([
   { from: null, to: ready, transition: 'empty to indexed' },
@@ -95,7 +124,7 @@ it.each([
     const fixture = ingestionFixture(from);
     const { result } = renderHook(() => useIngestion('alice'), { wrapper: fixture.wrapper });
     await waitFor(() => {
-      expect(result.current.isSuccess).toBe(true);
+      expect(result.current.data).not.toBeUndefined();
     });
     fixture.expectInvalidation('alice', false);
     fixture.observe(to);
@@ -107,11 +136,26 @@ it.each([
   },
 );
 
+it('refreshes a paper and its names when it is filled after the ingest has finished', async () => {
+  const fixture = ingestionFixture(ready);
+  const { result } = renderHook(() => useIngestion('alice'), { wrapper: fixture.wrapper });
+  await waitFor(() => {
+    expect(result.current.data).toEqual(ready);
+  });
+  fixture.fill('2026-12-28T10:00:00Z');
+  await act(() => result.current.refetch());
+  await waitFor(() => {
+    fixture.expectInvalidation('alice', true);
+  });
+  expect(result.current.data).toEqual(ready);
+  fixture.expectInvalidation('bob', false);
+});
+
 it('keeps cached documents fresh across repeated successful empty snapshots', async () => {
   const fixture = ingestionFixture(null);
   const { result } = renderHook(() => useIngestion('alice'), { wrapper: fixture.wrapper });
   await waitFor(() => {
-    expect(result.current.isSuccess).toBe(true);
+    expect(result.current.data).not.toBeUndefined();
   });
   await act(() => result.current.refetch());
   fixture.expectInvalidation('alice', false);
@@ -143,7 +187,7 @@ it('starts a separate observation when identity changes after an empty snapshot'
     wrapper: fixture.wrapper,
   });
   await waitFor(() => {
-    expect(result.current.isSuccess).toBe(true);
+    expect(result.current.data).not.toBeUndefined();
   });
   fixture.observe(ready);
   rerender({ identity: 'bob' });

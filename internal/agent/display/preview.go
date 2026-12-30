@@ -59,6 +59,11 @@ func NormalizeToolPreview(in PreviewInput, reg *Registry) (Payload, bool) {
 			return normalizeSidecarPreview(in)
 		}
 	}
+	if in.ToolName == "task" {
+		if p, ok := normalizeScheduledTask(in); ok {
+			return p, true
+		}
+	}
 	if in.ToolName == "task" || in.ToolName == "skill" || in.ToolName == "plugin_pack" {
 		return normalizeNativeList(in)
 	}

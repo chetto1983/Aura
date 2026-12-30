@@ -211,6 +211,9 @@ func (m *memConvStore) Compact(context.Context, string, int, conversations.Conte
 	return conversations.CompactionResult{}, conversations.ErrNothingToCompact
 }
 
+// Clear satisfies the /clear seam, which no command drives.
+func (*memConvStore) Clear(context.Context, string) (int, error) { return 0, nil }
+
 // messagesLocked rebuilds the loop messages from the persisted turns (the same
 // shape conversations.Store.LoadHistory yields). Caller holds the lock.
 func (m *memConvStore) messagesLocked(id string) ([]llm.Message, error) {

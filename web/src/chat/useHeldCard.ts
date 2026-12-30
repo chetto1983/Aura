@@ -73,6 +73,9 @@ function holdLeadCard(viewport: HTMLElement): () => void {
     viewport.addEventListener(input, release, options);
   }
   viewport.addEventListener('scroll', onScroll, options);
+  // With reduced motion every property eases for 1 ms (motion.css): the margin the card gets as the
+  // messages are drawn above it moves it without changing any size.
+  viewport.addEventListener('transitionend', place, options);
   drawn.observe(viewport, { childList: true });
   place();
   watch();

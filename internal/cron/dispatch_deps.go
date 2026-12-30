@@ -24,29 +24,25 @@ type DispatchDeps struct {
 	// ButtonDeliverer shows a told notice's answer buttons on Telegram. Nil, or a channel that does not
 	// own the account, sends the text alone.
 	ButtonDeliverer ButtonDeliverer
-	// ConversationRecorder writes a finished run's outcome back into the conversation
-	// the task was scheduled from. It is the cron-LOCAL consumer-declared interface the
-	// composition root adapts *conversations.Store onto, mirroring ChannelDeliverer —
-	// cron imports neither conversations nor config. Nil → no-op.
+	// ConversationRecorder writes a finished run's outcome into the conversation it is told in. It
+	// is the cron-LOCAL consumer-declared interface the composition root adapts
+	// *conversations.Store onto, mirroring ChannelDeliverer — cron imports neither conversations
+	// nor config. Nil → no-op.
 	//
-	// It exists because a push is not a record. Measured 2026-08-26: an operator
-	// scheduled a reminder from the COCKPIT, the run completed, and the result went to
-	// Telegram — the only channel in the tree implementing Deliverer — while the cockpit
-	// conversation ended at "scheduled ✅" and never learned the outcome. The origin was
-	// on the task all along (origin_conversation_id) and only the approval-pause path
-	// read it. LibreChat's rule (D-00): the conversation IS the channel.
+	// It exists because a push is not a record. Measured 2026-08-26: an operator scheduled a
+	// reminder from the COCKPIT, the run completed, and the result went to Telegram — the only
+	// channel in the tree implementing Deliverer — while the cockpit never learned the outcome.
 	ConversationRecorder ConversationRecorder
-	// Steer carries a finished agent_job's record to the turn its owner is running in the origin
-	// conversation, which never re-reads the store mid-turn (dispatch_record.go). Nil → the
-	// record alone, read on the next turn.
-	Steer ReportSteerer
 	// RunNotices tells the person's devices of a result written in its conversation. Nil → nobody.
 	RunNotices RunNotifier
-	// TaskConversations and TaskOrigins move a task whose conversation was deleted, or an
-	// agent_job that never had one, into one of its own (task_home.go). TaskOrigins defaults
-	// from Store; either nil → the task keeps its origin, deleted or absent.
+	// TaskConversations and TaskOrigins find the chat a task's result goes in (task_home.go).
+	// TaskOrigins defaults from Store; either nil → the task keeps its origin,
+	// deleted or absent.
 	TaskConversations TaskConversations
 	TaskOrigins       TaskOriginSetter
+	// Turns has a result wait for the answer that runs in its chat (record_wait.go). Nil → it is
+	// written as soon as its job ends.
+	Turns ConversationTurns
 	// OutcomeRecorder counts failed runs and pauses a task after
 	// AURA_SCHEDULER_PAUSE_AFTER_FAILURES of them. Nil → defaulted from Store in NewDispatch
 	// when the concrete *Store is supplied; still nil means no counting and no auto-pause.

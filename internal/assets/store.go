@@ -89,6 +89,20 @@ func (s *Store) ByObjectKey(ctx context.Context, identityID, objectKey string) (
 	})
 }
 
+// AgentObjectKeys are the object keys of the files Aura delivered to the identity.
+func (s *Store) AgentObjectKeys(ctx context.Context, identityID string) (keys []string, err error) {
+	pgIdentityID, err := db.ParseUUID("identity_id", identityID)
+	if err != nil {
+		return nil, err
+	}
+	err = s.withIdentity(ctx, identityID, func(q *sqlc.Queries) error {
+		var queryErr error
+		keys, queryErr = q.AgentObjectKeys(ctx, pgIdentityID)
+		return queryErr
+	})
+	return keys, err
+}
+
 // GetForIdentity returns a non-deleted asset by asset and identity id.
 func (s *Store) GetForIdentity(ctx context.Context, id, identityID string) (Asset, error) {
 	return s.scopedTarget(ctx, id, identityID,
@@ -108,6 +122,20 @@ func (s *Store) ListForThread(ctx context.Context, identityID, threadID string) 
 	}
 	return s.scopedRows(ctx, identityID, func(q *sqlc.Queries) ([]sqlc.AuraAssets, error) {
 		return q.ListAssetsForThread(ctx, sqlc.ListAssetsForThreadParams{
+			IdentityID: pgIdentityID,
+			ThreadID:   threadID,
+		})
+	})
+}
+
+// ListInContext is ListForThread without what the chat held before its last /clear.
+func (s *Store) ListInContext(ctx context.Context, identityID, threadID string) ([]Asset, error) {
+	pgIdentityID, err := db.ParseUUID("identity_id", identityID)
+	if err != nil {
+		return nil, err
+	}
+	return s.scopedRows(ctx, identityID, func(q *sqlc.Queries) ([]sqlc.AuraAssets, error) {
+		return q.ListAssetsInContext(ctx, sqlc.ListAssetsInContextParams{
 			IdentityID: pgIdentityID,
 			ThreadID:   threadID,
 		})

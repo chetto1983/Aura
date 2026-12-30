@@ -98,7 +98,7 @@ export function approvalsFetch(
       runRequests.push(init ?? {});
       return Promise.resolve(sseResponse());
     }
-    if (url === '/threads/c-1/messages') return Promise.resolve(historyResponse(history));
+    if (url === '/threads/c-1/messages?from=1') return Promise.resolve(historyResponse(history));
     if (url.startsWith('/api/assets?')) return Promise.resolve(json([]));
     if (url === '/api/composer/skills') return Promise.resolve(json({ skills: [] }));
     if (url === '/api/composer/reasoning-capabilities') {

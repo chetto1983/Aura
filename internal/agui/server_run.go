@@ -42,7 +42,8 @@ func (s *Server) handleRun(w http.ResponseWriter, r *http.Request) {
 	}
 	// Owner-scoped thread resolution (MUSR-01 / D-06): a thread the caller does not own is
 	// 404 (hide existence) — B can neither read nor DRIVE a turn on A's conversation.
-	if _, err := s.conv.GetForIdentity(ctx, in.ThreadID, scopedIdentityID(ctx)); err != nil {
+	conv, err := s.conv.GetForIdentity(ctx, in.ThreadID, scopedIdentityID(ctx))
+	if err != nil {
 		if errors.Is(err, conversations.ErrConversationNotFound) {
 			http.Error(w, "thread not found", http.StatusNotFound)
 			return
@@ -111,7 +112,7 @@ func (s *Server) handleRun(w http.ResponseWriter, r *http.Request) {
 	// but the turn runs on a context.WithoutCancel producer that survives client
 	// disconnect — see server_run_detach.go. A nil registry keeps today's exact tail.
 	if s.runs != nil {
-		s.handleRunDetached(w, r, ctx, in, req.Aura.ParentSeq, userMsg, modelUserMsg)
+		s.handleRunDetached(w, r, ctx, in, conv.Kind, req.Aura.ParentSeq, userMsg, modelUserMsg)
 		return
 	}
 
@@ -124,7 +125,7 @@ func (s *Server) handleRun(w http.ResponseWriter, r *http.Request) {
 	ctx = runner.WithThreadLockHeld(ctx)
 	// Under the lock: no run can append or pause between the check and the turn.
 	var branchOK bool
-	if ctx, branchOK = s.continueBranch(ctx, w, in.ThreadID, req.Aura.ParentSeq); !branchOK {
+	if ctx, branchOK = s.continueBranch(ctx, w, in.ThreadID, conv.Kind, req.Aura.ParentSeq); !branchOK {
 		return
 	}
 

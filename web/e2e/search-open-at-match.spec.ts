@@ -50,7 +50,7 @@ test.describe('a search hit opens its thread on the match', () => {
     conversationId = (JSON.parse(created.text) as { ID: string }).ID;
 
     const turns = Array.from({ length: TURNS }, (_, i) => snapshotTurn(i + 1));
-    await page.route(`**/threads/${conversationId}/messages`, (route) =>
+    await page.route(`**/threads/${conversationId}/messages*`, (route) =>
       route.fulfill({
         status: 200,
         contentType: 'application/json',

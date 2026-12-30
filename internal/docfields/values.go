@@ -15,8 +15,8 @@ const (
 	customFieldPrefix = "custom:"
 )
 
-// Who set a value. A rule is "rule:<label id>". The CHECK-equivalent lives in validSetBy;
-// classifier and llm are reserved for phases 2 and 3 and nothing writes them yet.
+// Who set a value. A rule is "rule:<label id>", the classifier is the decision model and llm the
+// person's chat model. The CHECK-equivalent lives in validSetBy.
 const (
 	SetByOperator   = "operator"
 	SetByExtractor  = "extractor"
@@ -63,6 +63,9 @@ type ValueRef struct {
 type Diff struct {
 	Set    []Value    `json:"set"`
 	Remove []ValueRef `json:"remove"`
+	// OwnPage says that it was made on the page of the one document, where what it removes was seen. A bulk
+	// edit names what its whole selection showed. No request can say it.
+	OwnPage bool `json:"-"`
 }
 
 // Event is one entry of a document's history, and phase 2's training data.
@@ -84,6 +87,9 @@ type Fields struct {
 	Values     []Value    `json:"values"`
 	Rejections []ValueRef `json:"rejections"`
 	ReviewedAt *time.Time `json:"reviewed_at,omitempty"`
+	// Guesses are what a paper may be when nothing was sure enough for a value, best first. They are
+	// apart from Values because every filter, count and projection reads those.
+	Guesses []Value `json:"guesses,omitempty"`
 }
 
 // Projection is what the triggers copy onto the indexed rows. The OK columns hold only what the
@@ -102,7 +108,16 @@ func singleValued(field string) bool { return field != FieldTag }
 
 func (v Value) ref() ValueRef { return ValueRef{Field: v.Field, ValueKey: v.ValueKey} }
 
+// named reports whether v carries the name of its label.
+func (v Value) named() bool { return listOfField[v.Field] != "" && v.Display != nil }
+
 func (v Value) reviewed() bool { return v.SetBy == SetByOperator || v.Accepted }
+
+// ByAura reports whether Aura read v on the paper and nobody confirmed it: a later reading may change
+// it. What the person, a rule of theirs or a copy gave is not.
+func (v Value) ByAura() bool {
+	return !v.reviewed() && (v.SetBy == SetByExtractor || v.SetBy == SetByClassifier || v.SetBy == SetByLLM)
+}
 
 // value returns the value a single-valued field holds, or the zero Value.
 func (f *Fields) value(field string) Value {
@@ -131,7 +146,32 @@ func (f *Fields) apply(d Diff, actor string, now time.Time) []Event {
 	for _, ref := range d.Remove {
 		events = append(events, f.remove(ref, actor, now)...)
 	}
+	if actor == SetByOperator {
+		// A field the person cleared is empty also of the value that took the place of the one they saw.
+		for _, ref := range d.Remove {
+			if singleValued(ref.Field) && !d.sets(ref.Field) {
+				events = append(events, f.remove(f.value(ref.Field).ref(), actor, now)...)
+			}
+		}
+	}
 	return events
+}
+
+// refuse keeps the person's refusal of values they saw and took off, for those that had gone before: Aura
+// had withdrawn them, and would find them again.
+func (f *Fields) refuse(seen []ValueRef, now time.Time) []Event {
+	var events []Event
+	for _, ref := range seen {
+		if !f.rejected(ref) && f.index(ref) < 0 {
+			f.Rejections = append(f.Rejections, ref)
+			events = append(events, f.event(ref, ActionRejected, SetByOperator, nil, nil, now))
+		}
+	}
+	return events
+}
+
+func (d Diff) sets(field string) bool {
+	return slices.ContainsFunc(d.Set, func(v Value) bool { return v.Field == field })
 }
 
 func (f *Fields) set(v Value, actor string, now time.Time) []Event {
@@ -182,21 +222,74 @@ func (f *Fields) remove(ref ValueRef, actor string, now time.Time) []Event {
 	return events
 }
 
-// suggest adds the values a rule or the extractor proposes, into empty single fields and as
-// absent tags only, never over a held value and never a rejected one. It returns the history of
-// what it added.
+// refuses reports whether the person took v off f, under its key or its name.
+func (f *Fields) refuses(v Value) bool {
+	name, named := strings.CutPrefix(v.ValueKey, proposedPrefix)
+	if !named {
+		name, named = v.Display.(string)
+	}
+	return f.rejected(v.ref()) || named && listOfField[v.Field] != "" && f.refusedName(v.Field, name)
+}
+
+// over reports whether v takes the place of held: the person's rules come before what Aura read.
+func (v Value) over(held Value) bool {
+	return strings.HasPrefix(v.SetBy, setByRulePrefix) && held.ByAura()
+}
+
+// placeOf is the index of the value that stands where v goes, its single field's or the same tag, or -1.
+func (f *Fields) placeOf(v Value) int {
+	return slices.IndexFunc(f.Values, func(h Value) bool {
+		return h.Field == v.Field && (singleValued(v.Field) || h.ValueKey == v.ValueKey)
+	})
+}
+
+// takes reports whether a found value has room: its place is free, or held by a value it goes over, and
+// the person did not refuse it.
+func (f *Fields) takes(v Value) bool {
+	i := f.placeOf(v)
+	return v.SetBy != SetByOperator && !f.refuses(v) && (i < 0 || v.over(f.Values[i]))
+}
+
+// settleGuesses drops the guesses a value, or the person's refusal, has answered, and all of a
+// confirmed document's.
+func (f *Fields) settleGuesses() {
+	if f.ReviewedAt != nil {
+		f.Guesses = nil
+		return
+	}
+	f.Guesses = slices.DeleteFunc(f.Guesses, func(g Value) bool { return !f.takes(g) })
+}
+
+// suggest adds the values a rule or the extractor proposes, into empty single fields and as absent tags,
+// a rule's also over what Aura read, and never a rejected one. It returns the history of what it added.
 func (f *Fields) suggest(vs []Value, now time.Time) []Event {
 	var events []Event
 	for _, v := range vs {
-		if v.SetBy == SetByOperator || f.rejected(v.ref()) || f.index(v.ref()) >= 0 {
-			continue
-		}
-		if singleValued(v.Field) && f.value(v.Field).Field != "" {
+		if !f.takes(v) {
 			continue
 		}
 		v.SetAt = now
-		f.Values = append(f.Values, v)
-		events = append(events, f.event(v.ref(), ActionSet, v.SetBy, nil, &f.Values[len(f.Values)-1], now))
+		var before *Value
+		if i := f.placeOf(v); i >= 0 {
+			before = copyValue(&f.Values[i])
+			f.Values[i] = v
+		} else {
+			f.Values = append(f.Values, v)
+		}
+		events = append(events, f.event(v.ref(), ActionSet, v.SetBy, before, &v, now))
+	}
+	return events
+}
+
+// accept takes the values among refs as the person's word.
+func (f *Fields) accept(refs []ValueRef, now time.Time) []Event {
+	var events []Event
+	for i := range f.Values {
+		if v := &f.Values[i]; !v.reviewed() && slices.Contains(refs, v.ref()) {
+			held := *v
+			v.Accepted = true
+			events = append(events, f.event(v.ref(), ActionAccepted, SetByOperator, &held, v, now))
+		}
 	}
 	return events
 }
@@ -207,6 +300,7 @@ func (f *Fields) markReviewed(now time.Time) []Event {
 		f.Values[i].Accepted = true
 	}
 	f.ReviewedAt = &now
+	f.settleGuesses()
 	return []Event{f.event(ValueRef{}, ActionReviewed, SetByOperator, nil, nil, now)}
 }
 

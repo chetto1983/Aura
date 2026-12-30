@@ -17,7 +17,12 @@ beforeEach(() => {
   calls.length = 0;
 });
 
-function mount({ voice = true, on = false, workers = [] as readonly DisplayChildReport[] } = {}) {
+function mount({
+  voice = true,
+  on = false,
+  share = true,
+  workers = [] as readonly DisplayChildReport[],
+} = {}) {
   const state = {
     caps: { tts: voice, stt: voice },
     voiceMode: on,
@@ -37,7 +42,7 @@ function mount({ voice = true, on = false, workers = [] as readonly DisplayChild
         <ConversationSheet
           open
           onClose={onClose}
-          onShareOpen={onShareOpen}
+          onShareOpen={share ? onShareOpen : undefined}
           onShowList={onShowList}
         />
       </WorkerWatchContext.Provider>
@@ -70,6 +75,13 @@ describe('ConversationSheet', () => {
     mount({ voice: false, workers: [worker('a', 'ok')] });
     expect(screen.queryByRole('button', { name: /Voice mode/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /agent/i })).toBeNull();
+  });
+
+  it('offers no share where the chat cannot be shared, and the other rows stay', () => {
+    mount({ share: false });
+    // The handle and the closing cross have no words.
+    const rows = screen.getAllByRole('button').map((row) => row.textContent);
+    expect(rows.filter((words) => words !== '')).toEqual(['Voice mode off', 'Artifacts']);
   });
 
   it('opens the last agent at work', () => {

@@ -44,6 +44,7 @@ func conversationFromRow(r sqlc.AuraConversations) Conversation {
 		c.LastActiveAt = r.LastActiveAt.Time.UTC().Format("2006-01-02T15:04:05Z")
 	}
 	c.ReasoningEffort = reasoningEffortFromMetadata(r.Metadata)
+	c.ClearedSeq = clearedSeqFromMetadata(r.Metadata)
 	return c
 }
 
@@ -109,6 +110,7 @@ func turnFromRow(r sqlc.ListTurnsBySeqRow) Turn {
 		InputTokens:        int(r.InputTokens),
 		OutputTokens:       int(r.OutputTokens),
 		CachedTokens:       int(r.CachedTokens),
+		CreatedAt:          r.CreatedAt.Time,
 	}
 }
 

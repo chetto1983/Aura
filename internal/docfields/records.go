@@ -37,6 +37,23 @@ func (s *Store) Record(ctx context.Context, identityID, sourceKey string) (Field
 	return f, err
 }
 
+// FieldsChangedAt is when the fields of a document last changed, or "" before any has some. A page that
+// is open compares it: a paper is filled after the ingest has finished with it.
+func (s *Store) FieldsChangedAt(ctx context.Context, identityID string) (string, error) {
+	c, err := s.client(ctx, identityID)
+	if err != nil {
+		return "", err
+	}
+	rows, err := c.Query(ctx, "SELECT max(updated_at) AS at FROM DocumentFields", nil)
+	if err != nil {
+		return "", fmt.Errorf("read when document fields changed: %w", err)
+	}
+	if len(rows) == 0 {
+		return "", nil
+	}
+	return str(rows[0]["at"]), nil
+}
+
 func byKey(ctx context.Context, c *arcadedb.Client, sourceKey string) (Fields, bool, error) {
 	rows, err := c.Query(ctx, "SELECT FROM DocumentFields WHERE source_key = :k", map[string]any{"k": sourceKey})
 	if err != nil {
@@ -74,58 +91,51 @@ func (s *Store) ApplyDiff(ctx context.Context, identityID string, recordIDs []st
 	if err := validateDiff(d); err != nil {
 		return err
 	}
-	return s.change(ctx, identityID, recordIDs, func(f *Fields, now time.Time) []Event { return f.apply(d, actor, now) })
+	return s.change(ctx, identityID, recordIDs, func(_ *arcadedb.Client, _ *script, f *Fields, now time.Time) ([]Event, error) {
+		events := f.apply(d, actor, now)
+		// Of a selection, what one document does not hold was seen on another.
+		if actor == SetByOperator && d.OwnPage {
+			events = append(events, f.refuse(d.Remove, now)...)
+		}
+		return events, nil
+	})
 }
 
 // Suggest adds the values a rule or the extractor proposes to one record, and returns how many it
-// added: never over a held value, never a rejected one.
+// added: a rule's goes over what Aura read, and nothing else over a held value, or a rejected one back.
 func (s *Store) Suggest(ctx context.Context, identityID, recordID string, vs []Value) (int, error) {
-	for _, v := range vs {
-		if v.SetBy == SetByOperator || !validSetBy(v.SetBy) {
-			return 0, invalid("a suggestion comes from a rule or the extractor, not %q", v.SetBy)
-		}
-	}
-	if err := validateDiff(Diff{Set: vs}); err != nil {
+	if err := validateFound(vs); err != nil {
 		return 0, err
 	}
 	added := 0
-	err := s.change(ctx, identityID, []string{recordID}, func(f *Fields, now time.Time) []Event {
-		events := f.suggest(vs, now)
+	err := s.change(ctx, identityID, []string{recordID}, func(c *arcadedb.Client, sc *script, f *Fields, now time.Time) (events []Event, err error) {
+		if slices.ContainsFunc(vs, Value.named) {
+			lists, err := readPersonLists(ctx, c)
+			if err != nil {
+				return nil, err
+			}
+			events, _ = lists.settle(sc, f, Filling{Values: vs}, now)
+		} else {
+			// A rule may have run while its label was deleted.
+			live, err := withoutDead(ctx, c, vs)
+			if err != nil {
+				return nil, err
+			}
+			events = f.suggest(live, now)
+		}
 		added = len(events)
-		return events
+		return events, nil
 	})
 	return added, err
 }
 
-// MarkReviewed accepts every value on the records: a reviewed document's suggestions weigh as the
-// operator's, and a proposed name among them becomes a label of its list.
-func (s *Store) MarkReviewed(ctx context.Context, identityID string, recordIDs []string) error {
-	c, err := s.client(ctx, identityID)
-	if err != nil {
-		return err
-	}
-	records, err := load(ctx, c, recordIDs)
-	if err != nil {
-		return err
-	}
-	var refs []ValueRef
-	for _, f := range records {
-		for _, v := range f.Values {
-			refs = append(refs, v.ref())
-		}
-	}
-	adopted, err := s.adoptProposals(ctx, identityID, refs)
-	if err != nil {
-		return err
-	}
-	return s.change(ctx, identityID, recordIDs, func(f *Fields, now time.Time) []Event {
-		return append(f.adopt(adopted, now), f.markReviewed(now)...)
-	})
-}
+// edit changes one record and returns its history, or none when it left the record as it was. It runs
+// under the identity's lock, and the labels it makes go in the script.
+type edit func(*arcadedb.Client, *script, *Fields, time.Time) ([]Event, error)
 
 // change loads the records, applies fn to each and writes the ones it changed, with their
 // history, in one script.
-func (s *Store) change(ctx context.Context, identityID string, recordIDs []string, fn func(*Fields, time.Time) []Event) error {
+func (s *Store) change(ctx context.Context, identityID string, recordIDs []string, fn edit) error {
 	if len(recordIDs) == 0 {
 		return invalid("no document named")
 	}
@@ -141,8 +151,13 @@ func (s *Store) change(ctx context.Context, identityID string, recordIDs []strin
 	now := s.now()
 	sc := newScript()
 	var events []Event
+	before := make([]Fields, 0, len(records))
 	for i := range records {
-		changed := fn(&records[i], now)
+		before = append(before, Fields{RecordID: records[i].RecordID, Values: slices.Clone(records[i].Values)})
+		changed, err := fn(c, sc, &records[i], now)
+		if err != nil {
+			return err
+		}
 		if len(changed) == 0 {
 			continue
 		}
@@ -153,6 +168,9 @@ func (s *Store) change(ctx context.Context, identityID string, recordIDs []strin
 		return nil
 	}
 	sc.writeEvents(events)
+	if err := settleLabels(ctx, c, sc, before, records, now); err != nil {
+		return err
+	}
 	if _, err := c.Script(ctx, sc.text(), sc.params); err != nil {
 		return fmt.Errorf("write document fields: %w", err)
 	}
@@ -190,10 +208,12 @@ func (s *Store) carry(ctx context.Context, identityID, fromKey, toKey string, co
 	defer lockIdentity(identityID)()
 	now := s.now()
 	sc := newScript()
-	if err := dropRecord(ctx, c, sc, toKey); err != nil {
+	dropped, err := dropRecord(ctx, c, sc, toKey)
+	if err != nil {
 		return err
 	}
 	var events []Event
+	var copies []Fields
 	if fromKey != "" {
 		source, found, err := byKey(ctx, c, fromKey)
 		if err != nil {
@@ -202,7 +222,9 @@ func (s *Store) carry(ctx context.Context, identityID, fromKey, toKey string, co
 		switch {
 		case !found:
 		case copied:
-			events = append(events, copyInto(sc, source, toKey, now)...)
+			var dup Fields
+			dup, events = copyInto(sc, source, toKey, now)
+			copies = append(copies, dup)
 		default:
 			sc.add("UPDATE DocumentFields SET source_key = " + sc.bind(toKey) + ", updated_at = " + sc.bind(now.Format(timeLayout)) +
 				" WHERE record_id = " + sc.bind(source.RecordID))
@@ -216,10 +238,16 @@ func (s *Store) carry(ctx context.Context, identityID, fromKey, toKey string, co
 			events = append(events, source.event(ValueRef{Field: "source_key", ValueKey: toKey}, ActionMoved, SetByOperator, nil, nil, now))
 		}
 	}
+	if s.state(identityID) >= schemaReady {
+		sc.moveRows(fromKey, toKey, copied)
+	}
 	if len(sc.statements) == 0 {
 		return nil
 	}
 	sc.writeEvents(events)
+	if err := settleLabels(ctx, c, sc, dropped, copies, now); err != nil {
+		return err
+	}
 	if _, err := c.Script(ctx, sc.text(), sc.params); err != nil {
 		return fmt.Errorf("carry document fields to %s: %w", toKey, err)
 	}
@@ -228,26 +256,30 @@ func (s *Store) carry(ctx context.Context, identityID, fromKey, toKey string, co
 
 // dropRecord adds to sc the deletion of key's record, if it has one, with its notes and its
 // history: nothing reads a record's events once the record is gone, and they used to stay behind
-// under its id.
-func dropRecord(ctx context.Context, c *arcadedb.Client, sc *script, key string) error {
+// under its id. It returns the record, if any.
+func dropRecord(ctx context.Context, c *arcadedb.Client, sc *script, key string) ([]Fields, error) {
 	target, exists, err := byKey(ctx, c, key)
 	if err != nil || !exists {
-		return err
+		return nil, err
 	}
 	recordID := sc.bind(target.RecordID)
 	for _, typ := range []string{"DocumentFields", arcadedb.DocumentFieldEventType, arcadedb.DocumentNoteType} {
 		sc.add("DELETE FROM " + typ + " WHERE record_id = " + recordID)
 	}
-	return nil
+	return []Fields{target}, nil
 }
 
-func copyInto(sc *script, source Fields, toKey string, now time.Time) []Event {
-	dup := Fields{RecordID: uuid.NewString(), SourceKey: toKey}
-	for _, v := range source.Values {
-		v.SetBy, v.Accepted, v.SetAt = SetByCopied, false, now
-		v.Evidence = "copied from " + source.SourceKey
-		dup.Values = append(dup.Values, v)
+func copyInto(sc *script, source Fields, toKey string, now time.Time) (Fields, []Event) {
+	copies := func(vs []Value) []Value {
+		out := make([]Value, 0, len(vs))
+		for _, v := range vs {
+			v.SetBy, v.Accepted, v.SetAt = SetByCopied, false, now
+			v.Evidence = "copied from " + source.SourceKey
+			out = append(out, v)
+		}
+		return out
 	}
+	dup := Fields{RecordID: uuid.NewString(), SourceKey: toKey, Values: copies(source.Values), Guesses: copies(source.Guesses)}
 	sc.add("INSERT INTO DocumentFields SET source_key = " + sc.bind(toKey) + ", record_id = " + sc.bind(dup.RecordID) +
 		", created_at = " + sc.bind(now.Format(timeLayout)))
 	sc.writeFields(&dup, now)
@@ -255,7 +287,7 @@ func copyInto(sc *script, source Fields, toKey string, now time.Time) []Event {
 	for i := range dup.Values {
 		events = append(events, dup.event(dup.Values[i].ref(), ActionSet, SetByCopied, nil, &dup.Values[i], now))
 	}
-	return events
+	return dup, events
 }
 
 // History returns a record's events, oldest first.
@@ -273,6 +305,16 @@ func (s *Store) History(ctx context.Context, identityID, recordID string) ([]Eve
 		out = append(out, decodeEvent(row))
 	}
 	return out, nil
+}
+
+// validateFound checks values nobody chose: each says what found it, and is not the operator's.
+func validateFound(vs []Value) error {
+	for _, v := range vs {
+		if v.SetBy == SetByOperator || !validSetBy(v.SetBy) {
+			return invalid("a suggestion comes from a rule or the extractor, not %q", v.SetBy)
+		}
+	}
+	return validateDiff(Diff{Set: vs})
 }
 
 // validateDiff checks every field and key before anything is read.

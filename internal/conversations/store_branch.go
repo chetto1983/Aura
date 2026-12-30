@@ -88,19 +88,10 @@ func (s *Store) loadBranchTurns(ctx context.Context, conversationID string, leaf
 	}
 	out := make([]Turn, 0, len(rows))
 	for _, r := range rows {
-		t := turnFromRow(branchPathRowAsSeqRow(r))
-		if t.ContentSidecarPath != "" {
-			// Reconstruct-don't-trust: the DB path is a did-spill flag; the fenced
-			// os.Root read is reconstructed from (runDir, convID, seq) — shared with
-			// loadTurns so both loaders converge on one model (LOOP-05 / D-08).
-			data, rerr := s.readTurnSidecar(conversationID, t.Seq)
-			if rerr != nil {
-				return nil, fmt.Errorf("load branch turns %s seq %d: read sidecar: %w",
-					conversationID, t.Seq, rerr)
-			}
-			t.Content = string(data)
-		}
-		out = append(out, t)
+		out = append(out, turnFromRow(branchPathRowAsSeqRow(r)))
+	}
+	if err := s.readSidecars(conversationID, out); err != nil {
+		return nil, fmt.Errorf("load branch turns %w", err)
 	}
 	return out, nil
 }

@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { CommandRefusal } from '../composer/CommandRefusal';
 import type { CompactionFailure } from './api';
 
 // CompactionStatus — what `/compact` says while it works, and when it did not happen.
@@ -25,19 +26,5 @@ export function CompactionStatus({ running, failure, onDismiss }: CompactionStat
     );
   }
   if (failure === undefined) return null;
-  return (
-    <p
-      role="alert"
-      className="flex items-center gap-2 px-3 py-1 text-[0.75rem] text-warning sm:px-4"
-    >
-      {t(`chat.compaction.${failure}`)}
-      <button
-        type="button"
-        onClick={onDismiss}
-        className="underline underline-offset-2 hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-      >
-        {t('chat.compaction.dismiss')}
-      </button>
-    </p>
-  );
+  return <CommandRefusal reason={t(`chat.compaction.${failure}`)} onDismiss={onDismiss} />;
 }

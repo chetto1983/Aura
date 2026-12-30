@@ -26,6 +26,8 @@ import (
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/llm"
 	"github.com/chetto1983/aura/internal/runner"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func answerWith(id, text string) agenttest.FakeTurn {
@@ -82,13 +84,34 @@ type branchStack struct {
 	srv    *httptest.Server
 	client *agenttest.FakeClient
 	tid    string
+	owner  string
 }
 
 func newBranchStack(t *testing.T, answers ...agenttest.FakeTurn) *branchStack {
 	t.Helper()
 	pool := migratedPool(t)
 	store := conversations.New(pool, conversations.Config{RunDir: t.TempDir(), TurnCapBytes: 65536})
-	tid := seedConversation(t, store, pool, nil)
+	return branchStackOn(t, pool, store, seedConversation(t, store, pool, nil), localIdentityID, answers...)
+}
+
+// newMainStack is a branchStack on the main chat of a person of its own.
+func newMainStack(t *testing.T, answers ...agenttest.FakeTurn) *branchStack {
+	t.Helper()
+	pool := migratedPool(t)
+	owner := uuid.NewString()
+	if _, err := pool.Exec(ownerCtx(), "INSERT INTO aura.identities (id, name, kind) VALUES ($1, $2, 'user')", owner, "main-"+owner); err != nil {
+		t.Fatal(err)
+	}
+	store := conversations.New(pool, conversations.Config{RunDir: t.TempDir(), TurnCapBytes: 65536})
+	main, err := store.EnsureMain(identityctx.WithIdentityID(t.Context(), owner), owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return branchStackOn(t, pool, store, main.ID, owner, answers...)
+}
+
+func branchStackOn(t *testing.T, pool *pgxpool.Pool, store *conversations.Store, tid, owner string, answers ...agenttest.FakeTurn) *branchStack {
+	t.Helper()
 	client := agenttest.NewFakeClient(answers...)
 	reg := tools.NewRegistry()
 	reg.Register(tools.TextResponse{})
@@ -108,12 +131,14 @@ func newBranchStack(t *testing.T, answers ...agenttest.FakeTurn) *branchStack {
 	})
 	// RequireAuth puts the owner on every request in production; the runner's own store
 	// reads are scoped by it.
-	mux := NewServer(run, store, ServerConfig{}).Mux()
+	server := NewServer(run, store, ServerConfig{})
+	server.SetApprovalStore(pauses)
+	mux := server.Mux()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		mux.ServeHTTP(w, r.WithContext(identityctx.WithIdentityID(r.Context(), localIdentityID)))
+		mux.ServeHTTP(w, r.WithContext(identityctx.WithIdentityID(r.Context(), owner)))
 	}))
 	t.Cleanup(srv.Close)
-	return &branchStack{t: t, store: store, srv: srv, client: client, tid: tid}
+	return &branchStack{t: t, store: store, srv: srv, client: client, tid: tid, owner: owner}
 }
 
 // send posts a message from the turn parentSeq, or from none when it is 0, and wants its seqs back.
@@ -145,7 +170,7 @@ func (b *branchStack) edit(seq int, text, want string) {
 // record writes a scheduled run's result, as the scheduler does (cmd/aura's conversationRecorder).
 func (b *branchStack) record(text string) {
 	b.t.Helper()
-	ctx := identityctx.WithIdentityID(b.t.Context(), localIdentityID)
+	ctx := identityctx.WithIdentityID(b.t.Context(), b.owner)
 	if err := b.store.AppendTurn(ctx, conversations.AppendTurnParams{
 		ConversationID: b.tid, Role: llm.RoleAssistant, Content: text, DeliveryKey: "run:" + text,
 	}); err != nil {

@@ -190,6 +190,66 @@ func (q *Queries) ListInFlightToolInvocationsBefore(ctx context.Context, started
 	return items, nil
 }
 
+const listToolInvocationsByCalls = `-- name: ListToolInvocationsByCalls :many
+SELECT id, conversation_id, request_id, tool_call_id, tool_name, event_kind, seq, ts,
+       started_at, ended_at, duration_ms,
+       args_raw, args_bytes,
+       status, error, result_preview, preview_bytes, result_bytes, result_truncated,
+       result_sidecar_path, exit_code, meta
+FROM aura.tool_invocations
+WHERE conversation_id = $1 AND tool_call_id = ANY($2::text[])
+ORDER BY seq ASC, ts ASC, id ASC
+`
+
+type ListToolInvocationsByCallsParams struct {
+	ConversationID pgtype.UUID `json:"conversation_id"`
+	ToolCallIds    []string    `json:"tool_call_ids"`
+}
+
+// The rows of ListToolInvocationsByConversation, which its column list mirrors, for some of its calls.
+func (q *Queries) ListToolInvocationsByCalls(ctx context.Context, arg ListToolInvocationsByCallsParams) ([]AuraToolInvocations, error) {
+	rows, err := q.db.Query(ctx, listToolInvocationsByCalls, arg.ConversationID, arg.ToolCallIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AuraToolInvocations{}
+	for rows.Next() {
+		var i AuraToolInvocations
+		if err := rows.Scan(
+			&i.ID,
+			&i.ConversationID,
+			&i.RequestID,
+			&i.ToolCallID,
+			&i.ToolName,
+			&i.EventKind,
+			&i.Seq,
+			&i.Ts,
+			&i.StartedAt,
+			&i.EndedAt,
+			&i.DurationMs,
+			&i.ArgsRaw,
+			&i.ArgsBytes,
+			&i.Status,
+			&i.Error,
+			&i.ResultPreview,
+			&i.PreviewBytes,
+			&i.ResultBytes,
+			&i.ResultTruncated,
+			&i.ResultSidecarPath,
+			&i.ExitCode,
+			&i.Meta,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listToolInvocationsByConversation = `-- name: ListToolInvocationsByConversation :many
 SELECT id, conversation_id, request_id, tool_call_id, tool_name, event_kind, seq, ts,
        started_at, ended_at, duration_ms,

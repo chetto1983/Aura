@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/chetto1983/aura/internal/cron"
+	"github.com/chetto1983/aura/internal/docfields"
 	"github.com/chetto1983/aura/internal/onboarding"
 )
 
@@ -111,11 +112,17 @@ func (s *Server) handleProfilePut(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, sanitizeErr(err), http.StatusBadRequest)
 		return
 	}
-	if err := s.profiles.Replace(r.Context(), identityID, answersOf(doc)); err != nil {
+	was, _, loadErr := s.profiles.Load(r.Context(), identityID)
+	is := answersOf(doc)
+	if err := s.profiles.Replace(r.Context(), identityID, is); err != nil {
 		writeJSONStatus(w, http.StatusBadGateway, map[string]string{"error": sanitizeErr(err)})
 		return
 	}
-	writeJSON(w, profileDocOf(answersOf(doc)))
+	// The papers are read against the person's name and firms.
+	if loadErr != nil || was.Name != is.Name || was.Company != is.Company {
+		s.lookAgain(r.Context(), identityID, docfields.ChangedProfile)
+	}
+	writeJSON(w, profileDocOf(is))
 }
 
 func (s *Server) profileRequester(w http.ResponseWriter, r *http.Request) (string, bool) {

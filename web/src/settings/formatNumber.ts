@@ -50,6 +50,11 @@ export function formatPercent(
   });
 }
 
+/** `percent` in percent units, for a figure nobody reads to the decimal. */
+export function formatWholePercent(percent: number, language: string): string {
+  return format(percent / 100, language, { style: 'percent', maximumFractionDigits: 0 });
+}
+
 export function formatCount(value: number, language: string): string {
   return format(value, language, { notation: 'compact', maximumFractionDigits: 1 });
 }

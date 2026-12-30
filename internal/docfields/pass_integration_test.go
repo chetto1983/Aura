@@ -52,7 +52,7 @@ func indexDocument(t *testing.T, c *arcadedb.Client, key, at, text string, pairs
 		t.Fatal(err)
 	}
 	mergePassage(t, c, key+"#0", key)
-	if _, err := c.Command(context.Background(), "UPDATE Passage SET text = :text WHERE passage_key = :p",
+	if _, err := c.Command(context.Background(), "UPDATE Passage SET text = :text, ordinal = 0 WHERE passage_key = :p",
 		map[string]any{"text": text, "p": key + "#0"}); err != nil {
 		t.Fatal(err)
 	}
@@ -153,8 +153,9 @@ func TestPassReadsADocumentThatBecameVisibleLate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v := late.value(FieldCounterparty); v.ValueKey != proposedPrefix+"Rossi SRL" {
-		t.Fatalf("counterparty = %+v, want the extractor's Rossi SRL", v)
+	rossi := counterpartyNamed(t, s, id, "Rossi SRL")
+	if v := late.value(FieldCounterparty); len(rossi) != 1 || v.ValueKey != rossi[0].ID {
+		t.Fatalf("counterparty = %+v, labels %+v, want the extractor's Rossi SRL", v, rossi)
 	}
 }
 
@@ -220,6 +221,7 @@ func TestConcurrentWritesKeepEveryChange(t *testing.T) {
 	var wg sync.WaitGroup
 	errs := make(chan error, 10)
 	for i := range 10 {
+		onTheLists(t, s, ctx, id, fmt.Sprintf("lbl-%d", i))
 		wg.Go(func() {
 			tag := Value{Field: FieldTag, ValueKey: fmt.Sprintf("lbl-%d", i), SetBy: "rule:lbl"}
 			if i%2 == 0 {

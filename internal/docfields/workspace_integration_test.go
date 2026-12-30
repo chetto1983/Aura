@@ -77,6 +77,7 @@ func TestWorkspaceInboxCustomAndContent(t *testing.T) {
 	}
 	indexDocument(t, c, "a.pdf", "2026-10-21 10:00:00.000", "Cedar")
 	indexDocument(t, c, "b.pdf", "2026-10-21 10:00:00.001", "Maple")
+	markFilled(t, c)
 	field, err := s.SaveCustomField(ctx, id, CustomField{Name: "Status", DataType: CustomText})
 	if err != nil {
 		t.Fatal(err)
@@ -84,7 +85,7 @@ func TestWorkspaceInboxCustomAndContent(t *testing.T) {
 	if err = s.ApplyToDocuments(ctx, id, []string{docID("a.pdf")}, Diff{Set: []Value{{Field: "custom:" + field.ID, ValueKey: "paid"}}}); err != nil {
 		t.Fatal(err)
 	}
-	if err = s.ReviewDocuments(ctx, id, []string{docID("a.pdf")}); err != nil {
+	if err = reviewAll(s, ctx, id, docID("a.pdf")); err != nil {
 		t.Fatal(err)
 	}
 	for _, q := range []ListQuery{{Inbox: true}, {Custom: []CustomFilter{{Field: "custom:" + field.ID, Operator: "unassigned"}}}} {

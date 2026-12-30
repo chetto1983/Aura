@@ -167,6 +167,7 @@ func conversationRowValues(id, identity pgtype.UUID, status, model string, title
 		pgtype.Timestamptz{}, // DeleteLeaseExpiresAt
 		int32(2),             // UnpricedTurns
 		"chat",               // Kind
+		int32(0),             // SeenSeq
 	}
 }
 

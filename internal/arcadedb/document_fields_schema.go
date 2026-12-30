@@ -17,7 +17,8 @@ const (
 	DocumentFieldEventType  = "DocumentFieldEvent"
 	DocumentSavedViewType   = "DocumentSavedView"
 	DocumentNoteType        = "DocumentNote"
-	// DocumentFieldsStampType holds the mark of a complete library: one row, id "library".
+	// DocumentFieldsStampType holds what was done once to a library, a row for each: "library" is the
+	// mark of a complete one, the others are docfields's (fill_marks.go).
 	DocumentFieldsStampType = "DocumentFieldsStamp"
 )
 

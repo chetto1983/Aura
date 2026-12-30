@@ -17,6 +17,7 @@ import (
 	"github.com/chetto1983/aura/internal/agui"
 	"github.com/chetto1983/aura/internal/approvalgrants"
 	"github.com/chetto1983/aura/internal/approvalpolicies"
+	"github.com/chetto1983/aura/internal/assets"
 	"github.com/chetto1983/aura/internal/board"
 	"github.com/chetto1983/aura/internal/chatgptplan"
 	"github.com/chetto1983/aura/internal/config"
@@ -154,7 +155,7 @@ func wireAGUIServer(ctx context.Context, chat *chatEnv, store *cron.Store, sched
 	if follows := mailFollowAnswers(chat); follows != nil {
 		aguiServer.SetMailFollows(follows)
 	}
-	// What Aura would start from today, on the empty chat.
+	// What Aura would start from today, under the main chat's last message.
 	if page := newProposalsPage(chat); page != nil {
 		aguiServer.SetProposals(page)
 	}
@@ -168,7 +169,7 @@ func wireAGUIServer(ctx context.Context, chat *chatEnv, store *cron.Store, sched
 	}
 	// The Documenti view: the library with the fields the operator keeps on each document.
 	if fields := newRuntimeDocumentFields(chat.cfg, "documents API"); fields != nil {
-		aguiServer.SetDocumentFieldsStore(fields)
+		aguiServer.SetDocumentFieldsStore(fields.WithDelivered(assets.NewStore(chat.pool).AgentObjectKeys))
 	}
 	// Wire the DISP-05/D-09 image-proxy fetcher: a fresh web.Client reusing the SAME
 	// SSRF-hardened transport web_search/web_fetch use (hostname blocklist → DNS-pin →

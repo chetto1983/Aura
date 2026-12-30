@@ -196,3 +196,11 @@ func (g *Gateway) EvictSession(convID string) {
 	g.approvals.Evict(convID)
 	g.unconfirmed.evict(convID)
 }
+
+// ForgetSessionGrants drops a conversation's session grants alone. Its unconfirmed sends stay: they
+// are what stops a message from going twice.
+func (g *Gateway) ForgetSessionGrants(convID string) {
+	if g != nil {
+		g.approvals.Evict(convID)
+	}
+}

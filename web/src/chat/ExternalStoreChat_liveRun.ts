@@ -10,7 +10,8 @@ import {
 import type { StopRequest } from '../approvals/approvalState';
 import { fetchOpenElicitations } from '../questions/elicitationApi';
 import { attachRun } from './sseResume';
-import type { SteerNotice, TurnUsage } from './sseAdapter';
+import { showHistory } from './workers/useWorkerReportRefresh';
+import type { SteerNotice } from './sseAdapter';
 import type { ElicitationQuestion, ElicitationSignal } from './sseAdapter_elicitation';
 
 // ExternalStoreChat_liveRun — the RS-07 §4.2 reload-attach split out of
@@ -24,7 +25,7 @@ type AppendedStreamFold = (
   runThreadId: string,
   run: (
     controller: AbortController,
-    onUpdate: (assistant: ThreadMessageLike, usage: TurnUsage | undefined) => void,
+    onUpdate: (assistant: ThreadMessageLike) => void,
   ) => Promise<unknown>,
 ) => Promise<void>;
 
@@ -145,7 +146,9 @@ export function useLiveRunAttach({
           runId,
           signal: controller.signal,
           connectionLostNote: t('chat.error.connectionLost'),
-          onSnapshotReplace: setMessages,
+          onSnapshotReplace: (history) => {
+            showHistory(setMessages, history);
+          },
           onTerminal: () => {
             terminal.observed = true;
             onForm?.cancel();
@@ -153,8 +156,8 @@ export function useLiveRunAttach({
           ...(onArtifact !== undefined ? { onArtifact } : {}),
           ...(onSteer !== undefined ? { onSteer } : {}),
           ...(onForm !== undefined ? { onElicitation: onForm.onSignal } : {}),
-          onUpdate: (assistant, usage) => {
-            onUpdate(assistant, usage);
+          onUpdate: (assistant) => {
+            onUpdate(assistant);
             setMessages(withoutRowsReplayedByRun);
           },
         });
@@ -232,11 +235,13 @@ export function useLiveRunAttach({
  * siblings stay where the snapshot drew them. Returns the same array when nothing changes.
  */
 export function withoutRowsReplayedByRun(messages: ThreadMessageLike[]): ThreadMessageLike[] {
-  const replayed = messages.at(-1);
+  // Not always the last: a message that joined the run stands after its turn.
+  const at = messages.findLastIndex(({ role }) => role === 'assistant');
+  const replayed = messages[at];
   if (replayed === undefined) return messages;
   const replayedIds = toolCallIds(replayed);
   if (replayedIds.size === 0) return messages;
-  const earlier = messages.slice(0, -1);
+  const earlier = messages.slice(0, at);
   const isReplayed = (part: MessagePart) =>
     part.type === 'tool-call' &&
     typeof part.toolCallId === 'string' &&
@@ -248,7 +253,7 @@ export function withoutRowsReplayedByRun(messages: ThreadMessageLike[]): ThreadM
     return content.length === 0 ? [] : [{ ...message, content }];
   });
   const unchanged = kept.length === earlier.length && kept.every((m, i) => m === earlier[i]);
-  return unchanged ? messages : [...kept, replayed];
+  return unchanged ? messages : [...kept, ...messages.slice(at)];
 }
 
 type MessagePart = Exclude<ThreadMessageLike['content'], string>[number];

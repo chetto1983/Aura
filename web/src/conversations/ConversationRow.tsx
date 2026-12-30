@@ -5,8 +5,9 @@ import { useTranslation } from 'react-i18next';
 import { ariaInvalid } from '../a11y/aria';
 import { useCloseRequest } from '../shell/useCloseRequest';
 import { exportConversationMarkdown } from './exportConversation';
-import { displayTitle, isArchived, type Conversation } from './useConversations';
+import { describedBy, displayTitle, isArchived, type Conversation } from './useConversations';
 import { RowTime } from './RowTime';
+import { UnreadDot } from './UnreadDot';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -80,6 +81,7 @@ export function ConversationRow({
   const { t } = useTranslation();
   const snippetId = useId();
   const timeId = useId();
+  const unreadId = useId();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
@@ -212,7 +214,7 @@ export function ConversationRow({
               onDoubleClick={startEditing}
               aria-current={selected ? 'true' : undefined}
               aria-label={label}
-              aria-describedby={snippet ? snippetId : conv.LastActiveAt ? timeId : undefined}
+              aria-describedby={snippet ? snippetId : describedBy(conv, timeId, unreadId)}
               className={`${
                 snippet ? 'h-auto flex-col items-stretch gap-0.5' : 'h-[44px]'
               } min-h-[44px] min-w-0 justify-start rounded-md px-2 py-1.5 text-left text-[13px] font-medium text-text hover:bg-transparent`}
@@ -228,6 +230,7 @@ export function ConversationRow({
                 {!snippet && conv.LastActiveAt ? (
                   <RowTime at={conv.LastActiveAt} id={timeId} />
                 ) : null}
+                {!snippet && conv.Unread ? <UnreadDot id={unreadId} /> : null}
               </span>
               {snippet ? (
                 <span

@@ -3,8 +3,14 @@
 export const spendingEn = {
   spending: {
     total: 'Spending',
-    lastDays: 'Last 12 days',
-    topSpenders: 'Who has spent most, all time',
+    byChat: 'Chat by chat',
+    chatFigures: '{{tokens}} tokens · cache {{cache}} · context {{context}}',
+    noPrice: 'no price',
+    noChats: 'No chat yet.',
+    chatsLoading: 'Loading your chats…',
+    chatsFailed: "Couldn't read your chats. Try again.",
+    lastDays: 'On OpenRouter, last 12 days',
+    topSpenders: 'On OpenRouter, who has spent most, all time',
     cap: 'Monthly limit for services',
     capHelp: 'In dollars, for voice, search and reading pictures.',
     managementKey: 'OpenRouter management key',
@@ -55,8 +61,14 @@ export const spendingEn = {
 export const spendingIt = {
   spending: {
     total: 'Spesa',
-    lastDays: 'Ultimi 12 giorni',
-    topSpenders: 'Chi ha speso di più, da sempre',
+    byChat: 'Chat per chat',
+    chatFigures: '{{tokens}} token · cache {{cache}} · contesto {{context}}',
+    noPrice: 'senza prezzo',
+    noChats: 'Ancora nessuna chat.',
+    chatsLoading: 'Carico le tue chat…',
+    chatsFailed: 'Non riesco a leggere le tue chat. Riprova.',
+    lastDays: 'Su OpenRouter, ultimi 12 giorni',
+    topSpenders: 'Su OpenRouter, chi ha speso di più, da sempre',
     cap: 'Limite mensile dei servizi',
     capHelp: 'In dollari, per voce, ricerca e lettura delle immagini.',
     managementKey: 'Chiave di gestione di OpenRouter',

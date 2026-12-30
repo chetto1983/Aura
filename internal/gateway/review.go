@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strconv"
 
 	"github.com/chetto1983/aura/internal/agent/tools"
@@ -206,8 +207,13 @@ func (g *Gateway) Review(ctx context.Context, spec tools.Spec, raw json.RawMessa
 		return Review{Tier: n.tier}, errInvalidCard
 	}
 	options := scopeOptions(n.subject, n.policy)
-	if !GrantsApply(g.profile) {
+	switch {
+	case !GrantsApply(g.profile):
 		options = options[:1] // RecordGrant keeps nothing longer than once here
+	case sessionScopeOff(ctx):
+		options = slices.DeleteFunc(options, func(o ScopeOption) bool {
+			return o.Value == scopeOptionValue(ScopeSession, n.subject)
+		})
 	}
 	return Review{
 		Needed:        true,

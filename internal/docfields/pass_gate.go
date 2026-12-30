@@ -12,10 +12,12 @@ import (
 // under an older stamp changes neither the count nor the maximum; this read is what finds it.
 const dueReadEvery = 5 * time.Minute
 
-// librarySignature is what the pass reads before its due read: the documents and the newest stamp.
-// count(*) needs no index and max() answers from the indexed_at index the triggers create, about
-// 1 ms each where the due read scans the type (2026-12-18, 20,000 documents: 9.7 ms; prd.md §11,
-// 2026-12-18).
+// librarySignature is what the pass reads before its due read: the documents and the newest stamp. The
+// stamp is read over a subquery, a scan as the due read is: max() of the type itself answered from the
+// indexed_at index, over its deleted entries too, and took 1.3 s with 80 of 20,000 documents left. It is
+// the lighter of the two scans, having one column to read: the whole signature takes 56 ms against the due
+// read's 180 over 20,000 living documents, 12 against 31 over 5,000, and with 80 of 20,000 left both take
+// 1-2 ms (medians, measured 2026-12-30 on 26.12.1).
 type librarySignature struct {
 	documents   int
 	lastIndexed string
@@ -40,7 +42,7 @@ func librarySignatureOf(ctx context.Context, c *arcadedb.Client) (librarySignatu
 	if err != nil {
 		return librarySignature{}, err
 	}
-	newest, err := c.Query(ctx, "SELECT max(indexed_at) AS m FROM "+arcadedb.IndexedDocumentType, nil)
+	newest, err := c.Query(ctx, "SELECT max(indexed_at) AS m FROM (SELECT indexed_at FROM "+arcadedb.IndexedDocumentType+")", nil)
 	if err != nil {
 		return librarySignature{}, err
 	}

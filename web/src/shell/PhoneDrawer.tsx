@@ -6,6 +6,7 @@ import { DrawerPages } from './DrawerPages';
 import { PHONE_DRAWER_PAGES, type SurfaceIntent } from './modes';
 import { NewChatButton } from './NewChatButton';
 import { PhoneDrawerContext } from './phoneDrawerContext';
+import { Dot } from '@/components/Dot';
 import { Button } from '@/components/ui/button';
 
 interface PhoneDrawerProps {
@@ -48,7 +49,7 @@ export function PhoneDrawer({
       {t('phone.more')}
       {updateWaiting ? (
         <>
-          <span aria-hidden="true" className="size-2 rounded-full bg-info" />
+          <Dot />
           <span className="sr-only">, {t('update.indicator.pending')}</span>
         </>
       ) : null}

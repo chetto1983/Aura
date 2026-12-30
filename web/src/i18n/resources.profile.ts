@@ -34,6 +34,8 @@ export const profileEn = {
     },
     hints: {
       list: 'Comma-separated.',
+      company:
+        'If your papers are made out to more than one company, write them all, separated by commas.',
       customInstructions: 'A sentence or two Aura should follow in every conversation.',
       vetoes:
         'Hard rules, comma-separated. These are prohibitions, not preferences — Aura is told them on every turn.',
@@ -80,6 +82,8 @@ export const profileIt = {
     },
     hints: {
       list: 'Separati da virgola.',
+      company:
+        'Se le tue carte sono intestate a più ditte, scrivile tutte, separate da una virgola.',
       customInstructions: 'Una o due frasi che Aura deve seguire in ogni conversazione.',
       vetoes:
         'Regole dure, separate da virgola. Sono divieti, non preferenze — Aura le legge a ogni turno.',

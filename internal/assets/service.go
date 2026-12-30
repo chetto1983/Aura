@@ -26,6 +26,9 @@ type StoreBackend interface {
 	// key, which is what a duplicate-key insert means: the object is ingested already.
 	ByObjectKey(context.Context, string, string) (Asset, error)
 	ListForThread(context.Context, string, string) ([]Asset, error)
+	// ListInContext(ctx, identityID, threadID) lists what the model may be told of: the thread's
+	// assets since its last /clear.
+	ListInContext(context.Context, string, string) ([]Asset, error)
 	ListForLibrary(context.Context, string, int) ([]Asset, error)
 	// ListRecent(ctx, identityID, beforeID, modalities, limit) lists one page of the identity's
 	// usable assets of those kinds from any thread or none, newest first: what a Studio offers

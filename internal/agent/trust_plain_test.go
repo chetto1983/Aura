@@ -71,7 +71,7 @@ func TestAPersonReadsAScheduledRecordWithoutItsAuthorLine(t *testing.T) {
 	lookalike := "[Scheduled task reminder " + recordID + "]\n\nnot a record"
 	job := "[Scheduled task agent_job " + recordID + "]\n"
 	for record, want := range map[string]string{
-		lookalike:                          "⏰ not a record",
+		lookalike:                          "not a record",
 		job + "\n" + framed + "\n\nA note": report + "\n\nA note",
 		job + framed:                       report,
 		job + "\n" + FrameUntrustedPromptContent(steer.SourceScheduler, lookalike): lookalike,

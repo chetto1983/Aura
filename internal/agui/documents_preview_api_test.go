@@ -111,13 +111,17 @@ func (f *apiIngestionReader) IngestState(_ context.Context, identity string) (*a
 }
 func TestDocumentIngestionPreservesNativeState(t *testing.T) {
 	reader := &apiIngestionReader{}
-	s := documentsServer(nil)
+	store := &fakeDocumentsStore{}
+	s := documentsServer(store)
 	s.SetDocumentIngestionReader(reader)
 	for _, state := range []*arcadedb.IngestState{nil, {Status: "running", ObservedAt: "now", InProgress: 5, Finished: 20, Errors: 3}, {Status: "ready", ObservedAt: "then", Errors: 2}} {
 		reader.state = state
 		code, body := documentsRequest(t, s, "GET", "/api/documents/ingestion", "")
 		if code != 200 || reader.identity != documentsOwner {
 			t.Fatalf("status=%d identity=%s", code, reader.identity)
+		}
+		if body["fields_at"] != "2026-12-28T10:00:00Z" || store.identity != documentsOwner {
+			t.Fatalf("fields_at = %v of %s", body["fields_at"], store.identity)
 		}
 		if state == nil {
 			if value, ok := body["indexing"]; !ok || value != nil {
@@ -130,7 +134,11 @@ func TestDocumentIngestionPreservesNativeState(t *testing.T) {
 			t.Fatalf("state altered: %v", v)
 		}
 	}
-	reader.err = errors.New("read failed")
+	store.missing = []string{documentsOwner}
+	if code, _ := documentsRequest(t, s, "GET", "/api/documents/ingestion", ""); code != 500 {
+		t.Fatal(code)
+	}
+	reader.err, store.missing = errors.New("read failed"), nil
 	if code, _ := documentsRequest(t, s, "GET", "/api/documents/ingestion", ""); code != 500 {
 		t.Fatal(code)
 	}

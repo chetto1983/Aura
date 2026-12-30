@@ -5,8 +5,10 @@ import { COMMAND_ITEM_TYPE } from './commands';
 import {
   createSkillDirectiveFormatter,
   createSkillTriggerAdapter,
+  isInSlashWord,
   rankTriggerItems,
   resolveSlashSubmission,
+  withoutCommandMark,
 } from './skillTrigger';
 
 // skillTrigger.test — the two things Aura contributes to the library's '/' popover: which
@@ -192,6 +194,17 @@ describe('resolveSlashSubmission', () => {
     });
   });
 
+  // The words after a command would be lost with it: together they are a message.
+  it('runs a command only when it is the whole message', () => {
+    const command = (text: string) => resolveSlashSubmission(text, SKILLS).command;
+    expect(['/clear', '/CLEAR ', '/clear\n'].map(command)).toEqual(['clear', 'clear', 'clear']);
+    expect(['/clear and tell me a story', '/clearly', 'and /clear'].map(command)).toEqual([
+      null,
+      null,
+      null,
+    ]);
+  });
+
   it('does not invent a skill for an unknown slash word', () => {
     expect(resolveSlashSubmission('/nope do something', SKILLS)).toEqual({
       skill: null,
@@ -217,6 +230,21 @@ describe('commands in the menu', () => {
 
     expect(names(adapter.search?.('compact') ?? [])).toEqual(['compact']);
     expect(names(adapter.search?.('compat') ?? [])).toEqual(['compact']);
+    expect(adapter.search?.('riassunto')).toEqual([]);
+    expect(adapter.search?.('turni')).toEqual([]);
+  });
+
+  it('leaves a mark in place of a chosen command, which comes out with its space', () => {
+    const mark = createSkillDirectiveFormatter(SKILLS).serialize(COMPACT_ITEM);
+    expect(withoutCommandMark(`scrivi ${mark} a Mario`)).toEqual({ text: 'scrivi a Mario', at: 7 });
+    expect(withoutCommandMark('scrivi')).toEqual({ text: 'scrivi', at: 6 });
+  });
+
+  it('knows the word a menu is open on', () => {
+    const at = (text: string) => isInSlashWord(text, text.length);
+    expect(['/', 'guarda /srv/dati', 'a\n/x'].map(at)).toEqual([true, true, true]);
+    expect(['', 'e/o', '/pdf ', 'ciao'].map(at)).toEqual([false, false, false, false]);
+    expect(isInSlashWord('ciao /x', 3)).toBe(false);
   });
 
   it('parses a leading command into a mention of its own type', () => {

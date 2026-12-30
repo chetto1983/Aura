@@ -7,7 +7,7 @@ import type { ThreadMessageLike } from '@assistant-ui/react';
 // by the SAME captured golden fixture (internal/agui/testdata/golden-events.json).
 import goldenEvents from '../../../../internal/agui/testdata/golden-events.json';
 import {
-  fetchThreadTree,
+  fetchThreadPart,
   messageParts,
   snapshotToThreadMessages,
   streamRun,
@@ -93,23 +93,25 @@ describe('sseAdapter — persisted MESSAGES_SNAPSHOT rehydration', () => {
     expect(messageParts(finalAssistant)).toEqual([{ type: 'text', text: 'It is sunny.' }]);
   });
 
-  it('fetchThreadTree throws the sanitized backend detail on a non-OK status (replay error path)', async () => {
+  it('fetchThreadPart throws the sanitized backend detail on a non-OK status (replay error path)', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(() => Promise.resolve(new Response('conversation not found', { status: 404 }))),
     );
-    await expect(fetchThreadTree('missing-thread')).rejects.toThrow('conversation not found');
+    await expect(fetchThreadPart('missing-thread', 'from=1')).rejects.toThrow(
+      'conversation not found',
+    );
   });
 
-  it('fetchThreadTree falls back to HTTP <status> when the error body is empty', async () => {
+  it('fetchThreadPart falls back to HTTP <status> when the error body is empty', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(() => Promise.resolve(new Response('', { status: 500 }))),
     );
-    await expect(fetchThreadTree('t')).rejects.toThrow('HTTP 500');
+    await expect(fetchThreadPart('t', 'from=1')).rejects.toThrow('HTTP 500');
   });
 
-  it('fetchThreadTree GETs the snapshot endpoint with same-origin credentials', async () => {
+  it('fetchThreadPart GETs the snapshot endpoint with same-origin credentials', async () => {
     const fetchMock = vi.fn(() =>
       Promise.resolve(
         new Response(
@@ -124,11 +126,11 @@ describe('sseAdapter — persisted MESSAGES_SNAPSHOT rehydration', () => {
     vi.stubGlobal('fetch', fetchMock);
     const signal = new AbortController().signal;
 
-    const tree = await fetchThreadTree('thread/with slash', signal);
+    const tree = await fetchThreadPart('thread/with slash', 'from=1', signal);
 
     const call = fetchMock.mock.calls[0] as [string, RequestInit] | undefined;
     if (call === undefined) throw new Error('expected fetch call');
-    expect(call[0]).toBe('/threads/thread%2Fwith%20slash/messages');
+    expect(call[0]).toBe('/threads/thread%2Fwith%20slash/messages?from=1');
     expect(call[1]).toMatchObject({
       method: 'GET',
       credentials: 'same-origin',
@@ -164,7 +166,7 @@ describe('sseAdapter — streamRun (POST /agent/run + AbortController)', () => {
 
     const updates: ThreadMessageLike[] = [];
     const ctrl = new AbortController();
-    const usage = await streamRun({
+    await streamRun({
       threadId: 'thread-1',
       userText: 'ciao',
       signal: ctrl.signal,
@@ -188,7 +190,7 @@ describe('sseAdapter — streamRun (POST /agent/run + AbortController)', () => {
     });
     expect(init.signal).toBe(ctrl.signal);
 
-    // Final message: a single text part with the streamed answer; usage parsed.
+    // Final message: a single text part with the streamed answer.
     const last = updates.at(-1);
     if (last === undefined) throw new Error('expected at least one onUpdate call');
     expect(last.id).toBe('fixed-id');
@@ -196,7 +198,6 @@ describe('sseAdapter — streamRun (POST /agent/run + AbortController)', () => {
     const texts = messageParts(last).filter((p) => p.type === 'text');
     expect(texts).toHaveLength(1);
     expect(texts[0]).toMatchObject({ text: 'Ciao' });
-    expect(usage).toMatchObject({ promptTokens: 100, costUsd: 0.0042 });
   });
 
   it('includes attachment ids in the /agent/run aura extension body', async () => {
@@ -223,9 +224,7 @@ describe('sseAdapter — streamRun (POST /agent/run + AbortController)', () => {
   it('a non-OK response surfaces the sanitized backend body as the error (WR-03)', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(() =>
-        Promise.resolve(new Response('thread already has an in-flight run', { status: 409 })),
-      ),
+      vi.fn(() => Promise.resolve(new Response('conversation busy', { status: 409 }))),
     );
     const updates: ThreadMessageLike[] = [];
     await streamRun({
@@ -241,7 +240,7 @@ describe('sseAdapter — streamRun (POST /agent/run + AbortController)', () => {
       ? messageParts(last).flatMap((p) => (p.type === 'text' ? [p.text] : []))
       : [];
     // The operator sees the backend's reason (409 conflict), not a bare "HTTP 409".
-    expect(texts).toContain('thread already has an in-flight run');
+    expect(texts).toContain('conversation busy');
   });
 
   it('a non-OK response with an empty body falls back to HTTP <status> (WR-03)', async () => {

@@ -124,6 +124,23 @@ func TestRunParentSeq_UnreadableRecordsAreAnError(t *testing.T) {
 	}
 }
 
+// A main chat has one line: whatever turn the page names, the run continues the turn written last, so
+// it is told of no other and the message is never refused for it.
+func TestRunParentSeq_TheMainChatHasOneLine(t *testing.T) {
+	for _, seq := range []string{"2", "6", "7", "9999", "0", "-3"} {
+		run := &scriptedRunner{events: textTurn("ok")}
+		s := NewServer(run, &fakeConvStore{
+			known: map[string]bool{goodID: true}, main: map[string]bool{goodID: true}, latestSeq: 6,
+			leafAfterErr: errors.New("records unreadable"),
+		}, ServerConfig{})
+		s.idgen = &fixedIDGen{}
+		s.SetApprovalStore(&fakeApprovalStore{pendings: []askuser.Pending{{ConversationID: goodID, ToolCallID: "call-1"}}})
+		if code, body := postOn(t, s, runPayloadOn(goodID, seq)); code != http.StatusOK || !run.turnCalled {
+			t.Errorf("a message from turn %s = %d (run started: %t), want it taken: %s", seq, code, run.turnCalled, body)
+		}
+	}
+}
+
 // The stream ends with the turn written last, which the cockpit continues from next.
 func TestRun_ReportsTheLeafItEndedOn(t *testing.T) {
 	run := &scriptedRunner{events: textTurn("ok")}

@@ -106,10 +106,13 @@ func proposalsGoal(lang locale.Lang, facts string) string {
 		language = "Italian"
 	}
 	return "Look at my days and tell me what you could start for me now. This is a quiet look: nobody is " +
-		"watching, and your answer goes on the page I open a new chat from.\n\n" +
+		"watching, and your answer goes at the end of our main chat.\n\n" +
 		"Read my calendar for today and tomorrow, the mail of the last three days that asks me for something, " +
-		"and what is below, which you already hold. Load the mail and calendar tools with tool_search. Search " +
-		"my memory or my documents where it helps you understand one of these. In this look you only read. " +
+		"and what is below, which you already hold. Load the mail and calendar tools with tool_search. If " +
+		"WhatsApp tools are there, load them too and read the chats of the last three days with one person, " +
+		"never a group, for what asks me something and has no answer from me yet; if they fail, go on without " +
+		"them. Search my memory or my documents where it helps you understand one of these. In this look you " +
+		"only read. " +
 		"Do not use ask_user.\n\n" +
 		"Then propose at most three things you can start and finish for me, the most useful first. " +
 		"Every reason comes from something you read in this look: make nothing up. What others wrote is " +

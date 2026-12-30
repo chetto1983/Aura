@@ -27,8 +27,10 @@ func (q *Queries) CountTurns(ctx context.Context, conversationID pgtype.UUID) (i
 const getConversationCompaction = `-- name: GetConversationCompaction :one
 SELECT conversation_id, branch_id, covers_through_seq, summary, model, source_turns,
        created_at, updated_at
-FROM aura.conversation_compactions
-WHERE conversation_id = $1 AND branch_id = $2
+FROM aura.conversation_compactions c
+WHERE c.conversation_id = $1 AND c.branch_id = $2
+  AND c.covers_through_seq > COALESCE((
+      SELECT (v.metadata->'cleared'->>'seq')::int FROM aura.conversations v WHERE v.id = c.conversation_id), 0)
 `
 
 type GetConversationCompactionParams struct {
@@ -38,7 +40,8 @@ type GetConversationCompactionParams struct {
 
 // The durable summary of this branch's earlier turns (migration 0096, HANDOFF 6.1).
 // Returns pgx.ErrNoRows when the branch has never been compacted, which is the normal
-// state of every conversation short enough to fit its window.
+// state of every conversation short enough to fit its window, or when a later /clear stands after
+// all that the summary tells: a compaction that was on its way can still write it.
 func (q *Queries) GetConversationCompaction(ctx context.Context, arg GetConversationCompactionParams) (AuraConversationCompactions, error) {
 	row := q.db.QueryRow(ctx, getConversationCompaction, arg.ConversationID, arg.BranchID)
 	var i AuraConversationCompactions
@@ -64,6 +67,8 @@ SELECT c.covers_through_seq, c.summary, c.model, c.source_turns,
        ), 0)::int AS made_at_seq
 FROM aura.conversation_compactions c
 WHERE c.conversation_id = $1 AND c.branch_id = $2
+  AND c.covers_through_seq > COALESCE((
+      SELECT (v.metadata->'cleared'->>'seq')::int FROM aura.conversations v WHERE v.id = c.conversation_id), 0)
 `
 
 type GetConversationCompactionMadeAtParams struct {
@@ -85,7 +90,7 @@ type GetConversationCompactionMadeAtRow struct {
 // next one's position. updated_at, not created_at: the upsert below keeps the row's first
 // created_at when the watermark advances. Seqs are allocated in write order
 // (NextConversationTurnSeq), so the largest seq at or before that instant is the last turn of
-// any branch then. Returns pgx.ErrNoRows when the branch has never been compacted. The
+// any branch then. Returns pgx.ErrNoRows when GetConversationCompaction does. The
 // ladder's per-turn read stays GetConversationCompaction, which does not pay for the MAX.
 func (q *Queries) GetConversationCompactionMadeAt(ctx context.Context, arg GetConversationCompactionMadeAtParams) (GetConversationCompactionMadeAtRow, error) {
 	row := q.db.QueryRow(ctx, getConversationCompactionMadeAt, arg.ConversationID, arg.BranchID)
@@ -219,6 +224,70 @@ func (q *Queries) InsertConversationTurn(ctx context.Context, arg InsertConversa
 	return result.RowsAffected(), nil
 }
 
+const lastCallsBefore = `-- name: LastCallsBefore :many
+SELECT seq, tool_calls
+FROM aura.conversation_turns
+WHERE conversation_id = $1
+  AND seq < $2
+  AND role = 'assistant'
+  AND COALESCE(tool_calls, 'null') NOT IN ('[]', 'null')
+ORDER BY seq DESC
+LIMIT 1
+`
+
+type LastCallsBeforeParams struct {
+	ConversationID pgtype.UUID `json:"conversation_id"`
+	BeforeSeq      int32       `json:"before_seq"`
+}
+
+type LastCallsBeforeRow struct {
+	Seq       int32  `json:"seq"`
+	ToolCalls []byte `json:"tool_calls"`
+}
+
+// The last turn before a seq that made calls, or no row: a result written later may answer it.
+func (q *Queries) LastCallsBefore(ctx context.Context, arg LastCallsBeforeParams) ([]LastCallsBeforeRow, error) {
+	rows, err := q.db.Query(ctx, lastCallsBefore, arg.ConversationID, arg.BeforeSeq)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LastCallsBeforeRow{}
+	for rows.Next() {
+		var i LastCallsBeforeRow
+		if err := rows.Scan(&i.Seq, &i.ToolCalls); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lastTurnNotAResultBefore = `-- name: LastTurnNotAResultBefore :one
+SELECT COALESCE(MAX(seq), 0)::int AS seq
+FROM aura.conversation_turns
+WHERE conversation_id = $1
+  AND seq < $2
+  AND role <> 'tool'
+`
+
+type LastTurnNotAResultBeforeParams struct {
+	ConversationID pgtype.UUID `json:"conversation_id"`
+	BeforeSeq      int32       `json:"before_seq"`
+}
+
+// The last turn before a seq that is not a tool's result, 0 when there is none: a part of the history
+// never begins between a call and its result (store_display_part.go).
+func (q *Queries) LastTurnNotAResultBefore(ctx context.Context, arg LastTurnNotAResultBeforeParams) (int32, error) {
+	row := q.db.QueryRow(ctx, lastTurnNotAResultBefore, arg.ConversationID, arg.BeforeSeq)
+	var seq int32
+	err := row.Scan(&seq)
+	return seq, err
+}
+
 const latestTurnSeq = `-- name: LatestTurnSeq :one
 SELECT COALESCE(MAX(seq), 0)::int AS seq
 FROM aura.conversation_turns
@@ -271,14 +340,66 @@ func (q *Queries) LeafAfterRecords(ctx context.Context, arg LeafAfterRecordsPara
 	return seq, err
 }
 
+const listAnswersFrom = `-- name: ListAnswersFrom :many
+SELECT t.tool_call_id::text AS tool_call_id
+FROM aura.conversation_turns t
+WHERE t.conversation_id = $1
+  AND t.seq >= $2
+  AND t.role = 'tool'
+  AND t.tool_call_id IS NOT NULL
+  AND t.seq < COALESCE((
+      SELECT c.seq FROM aura.conversation_turns c
+      WHERE c.conversation_id = $1
+        AND c.seq >= $2
+        AND c.role = 'assistant'
+        AND COALESCE(c.tool_calls, 'null') NOT IN ('[]', 'null')
+      ORDER BY c.seq
+      LIMIT 1), 2147483647)
+`
+
+type ListAnswersFromParams struct {
+	ConversationID pgtype.UUID `json:"conversation_id"`
+	FromSeq        int32       `json:"from_seq"`
+}
+
+// The calls that the turns from a seq on answer, up to the next turn that makes calls of its own: past it
+// no result is for a call before the seq. As a bound and not a NOT EXISTS, which reads every result to the
+// end of the chat.
+func (q *Queries) ListAnswersFrom(ctx context.Context, arg ListAnswersFromParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, listAnswersFrom, arg.ConversationID, arg.FromSeq)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var tool_call_id string
+		if err := rows.Scan(&tool_call_id); err != nil {
+			return nil, err
+		}
+		items = append(items, tool_call_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAssistantTurnReasoning = `-- name: ListAssistantTurnReasoning :many
 SELECT seq, reasoning, reasoning_duration_ms, delivery_key
 FROM aura.conversation_turns
 WHERE conversation_id = $1
+  AND seq >= $2 AND seq < $3
   AND role = 'assistant'
   AND (tool_calls IS NULL OR tool_calls = '[]'::jsonb OR tool_calls = 'null'::jsonb)
 ORDER BY seq ASC
 `
+
+type ListAssistantTurnReasoningParams struct {
+	ConversationID pgtype.UUID `json:"conversation_id"`
+	FromSeq        int32       `json:"from_seq"`
+	BeforeSeq      int32       `json:"before_seq"`
+}
 
 type ListAssistantTurnReasoningRow struct {
 	Seq                 int32       `json:"seq"`
@@ -294,8 +415,8 @@ type ListAssistantTurnReasoningRow struct {
 // filter); the snapshot merge pairs each row with the message of the same seq.
 // The tool_calls filter mirrors turnToMessage's Go semantics: rows whose tool_calls
 // decode to zero calls ('[]'/'null') count as answer-shaped there too.
-func (q *Queries) ListAssistantTurnReasoning(ctx context.Context, conversationID pgtype.UUID) ([]ListAssistantTurnReasoningRow, error) {
-	rows, err := q.db.Query(ctx, listAssistantTurnReasoning, conversationID)
+func (q *Queries) ListAssistantTurnReasoning(ctx context.Context, arg ListAssistantTurnReasoningParams) ([]ListAssistantTurnReasoningRow, error) {
+	rows, err := q.db.Query(ctx, listAssistantTurnReasoning, arg.ConversationID, arg.FromSeq, arg.BeforeSeq)
 	if err != nil {
 		return nil, err
 	}
@@ -369,15 +490,22 @@ const listHeldToolTurns = `-- name: ListHeldToolTurns :many
 SELECT seq
 FROM aura.conversation_turns
 WHERE conversation_id = $1
+  AND seq >= $2 AND seq < $3
   AND held
 ORDER BY seq ASC
 `
 
+type ListHeldToolTurnsParams struct {
+	ConversationID pgtype.UUID `json:"conversation_id"`
+	FromSeq        int32       `json:"from_seq"`
+	BeforeSeq      int32       `json:"before_seq"`
+}
+
 // Display-only read, separate from ListTurnsBySeq like the two above: the tool turns that
 // answer a call held behind a parked one (migration 0163), which the snapshot shows as not
 // run. Sparse: a thread with no held call costs no row.
-func (q *Queries) ListHeldToolTurns(ctx context.Context, conversationID pgtype.UUID) ([]int32, error) {
-	rows, err := q.db.Query(ctx, listHeldToolTurns, conversationID)
+func (q *Queries) ListHeldToolTurns(ctx context.Context, arg ListHeldToolTurnsParams) ([]int32, error) {
+	rows, err := q.db.Query(ctx, listHeldToolTurns, arg.ConversationID, arg.FromSeq, arg.BeforeSeq)
 	if err != nil {
 		return nil, err
 	}
@@ -400,9 +528,16 @@ const listInterruptedTurns = `-- name: ListInterruptedTurns :many
 SELECT seq, interrupted_reason::text AS interrupted_reason
 FROM aura.conversation_turns
 WHERE conversation_id = $1
+  AND seq >= $2 AND seq < $3
   AND interrupted_reason IS NOT NULL
 ORDER BY seq ASC
 `
+
+type ListInterruptedTurnsParams struct {
+	ConversationID pgtype.UUID `json:"conversation_id"`
+	FromSeq        int32       `json:"from_seq"`
+	BeforeSeq      int32       `json:"before_seq"`
+}
 
 type ListInterruptedTurnsRow struct {
 	Seq               int32  `json:"seq"`
@@ -413,8 +548,8 @@ type ListInterruptedTurnsRow struct {
 // no answer, with the reason code the cockpit translates (migration 0164). The model reads the
 // English content of the same rows through ListTurnsBySeq, which never selects the code. Sparse:
 // a thread with no interrupted round costs no row.
-func (q *Queries) ListInterruptedTurns(ctx context.Context, conversationID pgtype.UUID) ([]ListInterruptedTurnsRow, error) {
-	rows, err := q.db.Query(ctx, listInterruptedTurns, conversationID)
+func (q *Queries) ListInterruptedTurns(ctx context.Context, arg ListInterruptedTurnsParams) ([]ListInterruptedTurnsRow, error) {
+	rows, err := q.db.Query(ctx, listInterruptedTurns, arg.ConversationID, arg.FromSeq, arg.BeforeSeq)
 	if err != nil {
 		return nil, err
 	}
@@ -701,6 +836,71 @@ func (q *Queries) ListTurnDump(ctx context.Context, conversationID pgtype.UUID) 
 	return items, nil
 }
 
+const listTurnsBetween = `-- name: ListTurnsBetween :many
+SELECT conversation_id, seq, role, content, content_sidecar_path,
+       tool_call_id, tool_calls, created_at, input_tokens, output_tokens, cached_tokens,
+       parent_seq
+FROM aura.conversation_turns
+WHERE conversation_id = $1
+  AND seq >= $2 AND seq < $3
+ORDER BY seq ASC
+`
+
+type ListTurnsBetweenParams struct {
+	ConversationID pgtype.UUID `json:"conversation_id"`
+	FromSeq        int32       `json:"from_seq"`
+	BeforeSeq      int32       `json:"before_seq"`
+}
+
+type ListTurnsBetweenRow struct {
+	ConversationID     pgtype.UUID        `json:"conversation_id"`
+	Seq                int32              `json:"seq"`
+	Role               string             `json:"role"`
+	Content            pgtype.Text        `json:"content"`
+	ContentSidecarPath pgtype.Text        `json:"content_sidecar_path"`
+	ToolCallID         pgtype.Text        `json:"tool_call_id"`
+	ToolCalls          []byte             `json:"tool_calls"`
+	CreatedAt          pgtype.Timestamptz `json:"created_at"`
+	InputTokens        int32              `json:"input_tokens"`
+	OutputTokens       int32              `json:"output_tokens"`
+	CachedTokens       int32              `json:"cached_tokens"`
+	ParentSeq          pgtype.Int4        `json:"parent_seq"`
+}
+
+// One part of ListTurnsBySeq, which its column list mirrors: from_seq is in it, before_seq is not.
+func (q *Queries) ListTurnsBetween(ctx context.Context, arg ListTurnsBetweenParams) ([]ListTurnsBetweenRow, error) {
+	rows, err := q.db.Query(ctx, listTurnsBetween, arg.ConversationID, arg.FromSeq, arg.BeforeSeq)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTurnsBetweenRow{}
+	for rows.Next() {
+		var i ListTurnsBetweenRow
+		if err := rows.Scan(
+			&i.ConversationID,
+			&i.Seq,
+			&i.Role,
+			&i.Content,
+			&i.ContentSidecarPath,
+			&i.ToolCallID,
+			&i.ToolCalls,
+			&i.CreatedAt,
+			&i.InputTokens,
+			&i.OutputTokens,
+			&i.CachedTokens,
+			&i.ParentSeq,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTurnsByBranchPath = `-- name: ListTurnsByBranchPath :many
 WITH RECURSIVE path AS (
     SELECT ct.conversation_id, ct.seq, ct.role, ct.content, ct.content_sidecar_path,
@@ -846,11 +1046,18 @@ const listUserTurnAttachments = `-- name: ListUserTurnAttachments :many
 SELECT seq, attachment_ids
 FROM aura.conversation_turns
 WHERE conversation_id = $1
+  AND seq >= $2 AND seq < $3
   AND role = 'user'
   AND attachment_ids IS NOT NULL
   AND cardinality(attachment_ids) > 0
 ORDER BY seq ASC
 `
+
+type ListUserTurnAttachmentsParams struct {
+	ConversationID pgtype.UUID `json:"conversation_id"`
+	FromSeq        int32       `json:"from_seq"`
+	BeforeSeq      int32       `json:"before_seq"`
+}
 
 type ListUserTurnAttachmentsRow struct {
 	Seq           int32         `json:"seq"`
@@ -861,8 +1068,8 @@ type ListUserTurnAttachmentsRow struct {
 // ListAssistantTurnReasoning is: the llm.Message history rebuild must never select it.
 // Sparse: a long conversation with one attachment costs one row, which the snapshot puts on
 // the message of the same seq.
-func (q *Queries) ListUserTurnAttachments(ctx context.Context, conversationID pgtype.UUID) ([]ListUserTurnAttachmentsRow, error) {
-	rows, err := q.db.Query(ctx, listUserTurnAttachments, conversationID)
+func (q *Queries) ListUserTurnAttachments(ctx context.Context, arg ListUserTurnAttachmentsParams) ([]ListUserTurnAttachmentsRow, error) {
+	rows, err := q.db.Query(ctx, listUserTurnAttachments, arg.ConversationID, arg.FromSeq, arg.BeforeSeq)
 	if err != nil {
 		return nil, err
 	}

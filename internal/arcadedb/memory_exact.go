@@ -32,7 +32,7 @@ const reasonExactTermsFailed = "exact_terms_failed"
 // statement that fails costs its own kind only, as in rankRecallKinds; the error joins every
 // failure.
 func (c *Client) exactMemoryRIDs(
-	ctx context.Context, statements []string, params map[string]any, excluded []string, terms []ExactTerm,
+	ctx context.Context, statements []string, params map[string]any, excluded []RecallExclusion, terms []ExactTerm,
 ) ([]recallRankedRID, error) {
 	if len(terms) == 0 {
 		return nil, nil

@@ -198,6 +198,21 @@ describe('ProfilePanel', () => {
     expect(body.vetoes).toEqual([]);
   });
 
+  it('says how to write more than one company, and keeps the line as it was written', async () => {
+    const server = serveProfile();
+    drawPanel();
+    await loaded();
+    expect(field('Company')).toHaveAccessibleDescription(
+      'If your papers are made out to more than one company, write them all, separated by commas.',
+    );
+    const both = 'Falegnameria Brentasole S.r.l., Impianti Sorgente S.p.A.';
+    type('Company', both);
+    save();
+    expect((await sent(server)).company).toBe(both);
+    expect(await screen.findByText('Profile saved.')).toBeTruthy();
+    expect(field('Company').value).toBe(both);
+  });
+
   it('keeps a comma as it is typed, and splits on save', async () => {
     const server = serveProfile();
     drawPanel();

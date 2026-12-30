@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/chetto1983/aura/internal/docfields"
 	"github.com/chetto1983/aura/internal/identity"
 )
 
@@ -214,7 +215,11 @@ func (s *Server) routeStepRequired(ctx context.Context, identityID string) bool 
 // no LLM call. An entirely blank seed is a skip (derived in the service, never a flag).
 func (s *Server) handleProfileSubmit(w http.ResponseWriter, r *http.Request) {
 	handleOnboardingMutation(s, w, r, validateOnboardingSeed, func(ctx context.Context, requester, _ string, req OnboardingSeed) (OnboardingProfileComplete, error) {
-		return s.onboarding.SubmitProfile(ctx, requester, req)
+		done, err := s.onboarding.SubmitProfile(ctx, requester, req)
+		if err == nil && !req.blank() {
+			s.lookAgain(ctx, requester, docfields.ChangedProfile)
+		}
+		return done, err
 	})
 }
 

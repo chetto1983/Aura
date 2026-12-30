@@ -2,9 +2,9 @@ import { type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { CustomField, DocumentRow, FieldValue, FilterField } from './documentsApi';
-import { suggestionsOf, TAG_FIELD, type DetailForm } from './detailModel';
+import { guessesOf, TAG_FIELD, type DetailForm } from './detailModel';
 import type { DetailNames } from './detailNames';
-import { SuggestionChip } from './SuggestionChip';
+import { proposedName } from './documentsModel';
 import type { DocumentLists } from './useDocumentLists';
 import { DocumentLabelPicker } from './DocumentLabelPicker';
 import { Input } from '@/components/ui/input';
@@ -14,7 +14,6 @@ interface DetailFieldsProps {
   readonly doc: DocumentRow;
   readonly form: DetailForm;
   readonly onChange: (form: DetailForm) => void;
-  readonly onReject: (value: FieldValue) => void;
   readonly lists: DocumentLists['lists'];
   readonly customFields: readonly CustomField[];
   readonly names: DetailNames;
@@ -31,36 +30,36 @@ const INPUT_TYPE: Readonly<Record<CustomField['data_type'], string>> = {
 
 /**
  * The detail's form (mockup 3): type, counterparty, date, the custom fields and the tags, each
- * with the suggestions waiting under it. A suggestion's click and every edit change the form
- * only; × on a suggestion rejects it at once, which the parent writes.
+ * with the server's guesses under it. A guess's click and every edit change the form only.
  */
 export function DetailFields(props: DetailFieldsProps) {
-  const { doc, form, onChange, onReject, lists, customFields, names, busy } = props;
+  const { doc, form, onChange, lists, customFields, names, busy } = props;
   const { t } = useTranslation();
   const setSingle = (field: string, key: string) => {
     onChange({ ...form, single: { ...form.single, [field]: key } });
   };
-  // A suggestion the operator already took into the form leaves its chips.
+  // A guess already in the form is not offered.
   const inForm = (value: FieldValue) =>
     value.field === TAG_FIELD
       ? form.tags.includes(value.value_key)
       : form.single[value.field] === value.value_key;
-  const chips = (field: string, take: (value: FieldValue) => void) =>
-    suggestionsOf(doc, field)
+  const guesses = (field: string, take: (value: FieldValue) => void) =>
+    guessesOf(doc, field)
       .filter((value) => !inForm(value))
       .map((value) => (
-        <SuggestionChip
+        <button
           key={value.value_key}
-          value={value}
-          name={names.value(field, value.value_key)}
+          type="button"
           disabled={busy}
-          onUse={() => {
+          onClick={() => {
             take(value);
           }}
-          onReject={() => {
-            onReject(value);
-          }}
-        />
+          className="min-h-[44px] rounded-full border border-dashed border-warning/70 bg-warning/10 px-4 text-xs font-semibold text-text transition-colors hover:bg-warning/25 focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60"
+        >
+          {t('documents.detail.maybe', {
+            name: proposedName(value.value_key) ?? names.value(field, value.value_key),
+          })}
+        </button>
       ));
   const takeSingle = (value: FieldValue) => {
     setSingle(value.field, value.value_key);
@@ -69,7 +68,7 @@ export function DetailFields(props: DetailFieldsProps) {
   const labelSelect = (field: 'type' | 'counterparty', list: FilterField) => {
     const current = form.single[field] ?? '';
     return (
-      <Field legend={names.field(field)} suggestions={chips(field, takeSingle)}>
+      <Field legend={names.field(field)} guesses={guesses(field, takeSingle)}>
         <DocumentLabelPicker
           name={names.field(field)}
           kind={field}
@@ -102,13 +101,13 @@ export function DetailFields(props: DetailFieldsProps) {
     <div className="flex flex-col gap-5">
       {labelSelect('type', 'type')}
       {labelSelect('counterparty', 'counterparty')}
-      <Field legend={names.field('document_date')} suggestions={chips('document_date', takeSingle)}>
+      <Field legend={names.field('document_date')} guesses={guesses('document_date', takeSingle)}>
         {textInput('document_date', 'date')}
       </Field>
       {customFields.map((cf) => {
         const field = `custom:${cf.id}`;
         return (
-          <Field key={cf.id} legend={cf.name} suggestions={chips(field, takeSingle)}>
+          <Field key={cf.id} legend={cf.name} guesses={guesses(field, takeSingle)}>
             {cf.data_type === 'select' ? (
               <Select
                 aria-label={cf.name}
@@ -130,7 +129,7 @@ export function DetailFields(props: DetailFieldsProps) {
       })}
       <Field
         legend={names.field(TAG_FIELD)}
-        suggestions={chips(TAG_FIELD, (value) => {
+        guesses={guesses(TAG_FIELD, (value) => {
           onChange({ ...form, tags: [...form.tags, value.value_key] });
         })}
       >
@@ -173,14 +172,14 @@ export function DetailFields(props: DetailFieldsProps) {
   );
 }
 
-/** One field of the form: its name, its control and the suggestions under it. */
+/** One field of the form: its name, its control and the guesses under it. */
 function Field({
   legend,
-  suggestions,
+  guesses,
   children,
 }: {
   readonly legend: string;
-  readonly suggestions: readonly ReactNode[];
+  readonly guesses: readonly ReactNode[];
   readonly children: ReactNode;
 }) {
   return (
@@ -189,7 +188,7 @@ function Field({
         {legend}
       </legend>
       {children}
-      {suggestions}
+      {guesses.length > 0 && <div className="flex flex-wrap gap-2">{guesses}</div>}
     </fieldset>
   );
 }

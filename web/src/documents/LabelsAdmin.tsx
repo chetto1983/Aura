@@ -25,8 +25,9 @@ function ruleWords(label: Label, t: TFunction): string {
   return `${words} · ${t('documents.lists.caseSensitive')}`;
 }
 
-/** The queries a label's write changes: the lists, and the documents its rule suggested to. */
-const invalidated = [['documents-labels'], ['documents']];
+/** The queries a label's write changes: the lists, and the documents its rule suggested to or its
+ * deletion took it off. */
+const invalidated = [['documents-labels'], ['documents'], ['document']];
 
 interface LabelsAdminProps {
   readonly kind: LabelKind;

@@ -30,6 +30,7 @@ type DocumentRow struct {
 	RawSHA256   string     `json:"raw_sha256,omitempty"`
 	RecordID    string     `json:"record_id,omitempty"`
 	Values      []Value    `json:"values"`
+	Guesses     []Value    `json:"guesses,omitempty"`
 	ReviewedAt  *time.Time `json:"reviewed_at,omitempty"`
 	NeedsReview bool       `json:"needs_review"`
 	// Match is, in a content search, the document's best-scoring passage.
@@ -48,7 +49,7 @@ type DocumentDetail struct {
 // hold, Exclude the ones it must not (its types, counterparties and tags), and Unassigned the
 // fields that must hold nothing: "type", "counterparty", "tags". Fields.IncludeUnreviewed decides,
 // for all three, whether suggestions count. SearchMode selects filename matching or the content
-// index. Inbox includes records without reviewed_at, independently of NeedsReview suggestions.
+// index. Inbox is the documents filled and not confirmed yet, independently of NeedsReview suggestions.
 // FileType defaults to documents; all explicitly includes media, code and unknown extensions.
 // SourceKeys and SourcePrefixes are a scope: the objects named, or any below a folder. DocumentIDs
 // narrows to known documents by the id the search returns. DuplicatesOnly keeps the documents
@@ -159,6 +160,13 @@ func (s *Store) ApplyToDocuments(ctx context.Context, identityID string, documen
 	if err := validateDiff(d); err != nil {
 		return err
 	}
+	chosen := make([]ValueRef, 0, len(d.Set))
+	for _, v := range d.Set {
+		chosen = append(chosen, v.ref())
+	}
+	if err := s.takeLabels(ctx, identityID, chosen); err != nil {
+		return err
+	}
 	d, err := s.adoptInDiff(ctx, identityID, d)
 	if err != nil {
 		return err
@@ -168,15 +176,6 @@ func (s *Store) ApplyToDocuments(ctx context.Context, identityID string, documen
 		return err
 	}
 	return s.ApplyDiff(ctx, identityID, recordIDs, d, SetByOperator)
-}
-
-// ReviewDocuments marks the named documents reviewed.
-func (s *Store) ReviewDocuments(ctx context.Context, identityID string, documentIDs []string) error {
-	recordIDs, err := s.documentRecords(ctx, identityID, documentIDs)
-	if err != nil {
-		return err
-	}
-	return s.MarkReviewed(ctx, identityID, recordIDs)
 }
 
 // scope is a query resolved against an identity's library: its client, its filter and the
@@ -373,6 +372,7 @@ func withFields(ctx context.Context, c *arcadedb.Client, rows []DocumentRow) ([]
 		}
 		rows[i].RecordID, rows[i].ReviewedAt = f.RecordID, f.ReviewedAt
 		rows[i].Values = append(rows[i].Values, f.Values...)
+		rows[i].Guesses = f.Guesses
 		rows[i].NeedsReview = f.projection().NeedsReview
 	}
 	return rows, nil

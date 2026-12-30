@@ -18,7 +18,7 @@ export function userMessage(text: string, attachments: readonly Asset[] = []): T
     id: crypto.randomUUID(),
     role: 'user',
     content: [{ type: 'text', text }],
-    ...(attachments.length > 0 ? { metadata: { custom: { attachments } } } : {}),
+    metadata: { custom: { at: Date.now(), ...(attachments.length > 0 ? { attachments } : {}) } },
   };
 }
 

@@ -1,7 +1,9 @@
 package agui
 
 import (
+	"context"
 	"net/http"
+	"slices"
 
 	"github.com/chetto1983/aura/internal/docfields"
 	"github.com/chetto1983/aura/internal/docfields/rules"
@@ -39,25 +41,76 @@ func (s *Server) handleLabelSave(w http.ResponseWriter, r *http.Request, store d
 		return
 	}
 	in.ID = r.PathValue("id")
+	was, err := readLabel(r.Context(), store, identityID, in.ID)
+	if err != nil {
+		writeDocumentsError(w, err)
+		return
+	}
 	saved, err := store.SaveLabel(r.Context(), identityID, in)
 	if err != nil {
 		writeDocumentsError(w, err)
 		return
 	}
-	out := map[string]any{"label": saved, "suggested": 0}
+	var ran docfields.PassResult
 	if saved.Algorithm != "" && saved.Algorithm != rules.None {
-		result, err := store.RunRule(r.Context(), identityID, saved.ID)
-		if err != nil {
-			writeDocumentsError(w, err)
-			return
-		}
-		out["suggested"] = result.Suggested
+		ran, err = store.RunRule(r.Context(), identityID, saved.ID)
 	}
-	writeJSON(w, out)
+	// The label is saved also when its rule fails.
+	if changed, read := changeOfKind[saved.Kind]; read && changesReading(was, saved) {
+		s.lookAgain(r.Context(), identityID, changed)
+	}
+	if err != nil {
+		writeDocumentsError(w, err)
+		return
+	}
+	writeJSON(w, map[string]any{"label": saved, "suggested": ran.Suggested})
 }
 
 func (s *Server) handleLabelDelete(w http.ResponseWriter, r *http.Request, store documentsStore, identityID string) {
-	writeDocumentsDone(w, store.DeleteLabel(r.Context(), identityID, r.PathValue("id")))
+	was, err := readLabel(r.Context(), store, identityID, r.PathValue("id"))
+	if err != nil {
+		writeDocumentsError(w, err)
+		return
+	}
+	if err := store.DeleteLabel(r.Context(), identityID, r.PathValue("id")); err != nil {
+		writeDocumentsError(w, err)
+		return
+	}
+	if was.ID != "" {
+		s.lookAgain(r.Context(), identityID, changeOfKind[was.Kind])
+	}
+	writeJSON(w, map[string]bool{"ok": true})
+}
+
+// changeOfKind is what a change of a list is to the papers. A correspondent is read on each paper, and
+// not chosen from a list.
+var changeOfKind = map[docfields.Kind]docfields.Change{
+	docfields.KindType: docfields.ChangedTypes, docfields.KindTag: docfields.ChangedTags,
+}
+
+// readLabel is the type or the tag of an id, or no label.
+func readLabel(ctx context.Context, store documentsStore, identityID, id string) (docfields.Label, error) {
+	if id == "" {
+		return docfields.Label{}, nil
+	}
+	for kind := range changeOfKind {
+		labels, err := store.Labels(ctx, identityID, kind)
+		if err != nil {
+			return docfields.Label{}, err
+		}
+		if i := slices.IndexFunc(labels, func(l docfields.Label) bool { return l.ID == id }); i >= 0 {
+			return labels[i], nil
+		}
+	}
+	return docfields.Label{}, nil
+}
+
+// changesReading reports whether the papers may read otherwise after a label was saved: its name is new,
+// or its rule is, which runs over them.
+func changesReading(was, saved docfields.Label) bool {
+	runs := saved.Algorithm != "" && saved.Algorithm != rules.None
+	return was.Name != saved.Name || was.Kind != saved.Kind || runs &&
+		(was.Algorithm != saved.Algorithm || was.Pattern != saved.Pattern || was.CaseInsensitive != saved.CaseInsensitive)
 }
 
 func (s *Server) handleCustomFields(w http.ResponseWriter, r *http.Request, store documentsStore, identityID string) {

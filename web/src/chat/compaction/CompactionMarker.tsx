@@ -9,8 +9,8 @@ import type { CompactionState } from './api';
 // Everything above this line is replayed to the model as ONE summary; everything below it is
 // replayed verbatim. That boundary existed long before this component (the ladder has been
 // compacting at half the window since 2026-08-16) and was invisible: the operator saw a full
-// transcript and had no way to tell which part of it the model could still see. A footer
-// counter cannot say it either — the fact is positional.
+// transcript and had no way to tell which part of it the model could still see. A figure
+// cannot say it either — the fact is positional.
 //
 // It is a marker, not a message: the summary is disclosed on demand rather than rendered
 // inline, because it is machine-facing text and putting a page of it in the middle of the
@@ -37,8 +37,8 @@ export function CompactionMarker({ state, reveal = false, onRevealed }: Compacti
   }, [reveal, onRevealed]);
   const before = state.tokens_before ?? 0;
   const after = state.tokens_after ?? 0;
-  // Only the POST knows them, and the context gauge cannot show them before the next turn: it
-  // reads the last request's input. So the marker says what that turn will start from.
+  // Only the POST knows them: no figure shows them before the next turn, so the marker says
+  // what that turn will start from.
   const showNextTurn = before > 0 && after > 0;
 
   return (

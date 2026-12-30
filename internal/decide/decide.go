@@ -1,4 +1,4 @@
-// Package decide asks a decision model one choice question about a state, on llama.cpp's /v1/systemone
+// Package decide asks a decision model questions about a state, on llama.cpp's /v1/systemone
 // (v1.1.1 tools/server/README.md) or OpenRouter's Decisions API (api-reference/alphadecisions). It knows no
 // domain. openai-go's typed Client.Decisions is OpenAI's own shape, so the request goes through client.Post.
 package decide
@@ -12,21 +12,20 @@ import (
 	openai "github.com/openai/openai-go/v3"
 )
 
-// Option is one answer the model may choose, with the text it reads to tell the options apart.
+// Option is one answer the model may choose, with the text it reads to tell the options apart, if any.
 type Option struct{ Name, Description string }
 
-// Question is what the model is asked about a state.
+// Question is what the model is asked about a state: a choice among Options, or a yes or no.
 type Question struct {
 	Instructions string
 	Options      []Option // sent in this order
+	YesNo        bool
 }
 
-// Answer is the model's choice, with the probability it gave every option, keyed by the caller's names.
+// Answer is what the model said to one question.
 type Answer struct {
-	Choice        string // the original name of the option chosen
-	Probabilities map[string]float64
-	Model         string
-	InputTokens   int
+	Probabilities map[string]float64 // of a choice: every option's, by the caller's names
+	Yes           float64            // of a yes or no: the probability of yes
 }
 
 // Route says where a question goes and how it is paid for.
@@ -42,21 +41,14 @@ func (r Route) Off() bool { return r.BaseURL == "" && r.Model == "" }
 // Hosted reports a route that names a model, which is OpenRouter's.
 func (r Route) Hosted() bool { return r.Model != "" }
 
-// Name is the model, or "local".
-func (r Route) Name() string {
-	if r.Hosted() {
-		return r.Model
-	}
-	return "local"
-}
-
 var (
 	// ErrNoRoute is a question put to a route that is off or has no base URL.
 	ErrNoRoute = errors.New("decide: no route")
 	// ErrNoCredential is a hosted route whose key is missing, empty or unreadable. Nothing was sent.
 	ErrNoCredential = errors.New("decide: no credential for the hosted route")
-	// ErrMalformed is an answer to act on nothing: no probabilities, a choice or probability that names
-	// no offered option, or a probability outside [0, 1].
+	// ErrMalformed is an answer to act on nothing: a question without its answer, a choice or
+	// probability that names no offered option, an offered option without a probability, or a
+	// probability outside [0, 1].
 	ErrMalformed = errors.New("decide: malformed answer")
 
 	errLoading = errors.New("decide: the local model is loading")
@@ -65,10 +57,11 @@ var (
 // Client sends questions on HTTP, or on http.DefaultClient when it is nil.
 type Client struct{ HTTP *http.Client }
 
-// Choose asks q about state. A passed deadline returns an error satisfying context.DeadlineExceeded.
-func (c Client) Choose(ctx context.Context, route Route, state string, q Question) (Answer, error) {
+// Ask puts every question about state in one request and returns the answers in the order asked,
+// all of them or an error. A passed deadline returns an error satisfying context.DeadlineExceeded.
+func (c Client) Ask(ctx context.Context, route Route, state string, qs []Question) ([]Answer, error) {
 	if route.Off() || route.BaseURL == "" {
-		return Answer{}, ErrNoRoute
+		return nil, ErrNoRoute
 	}
 	apiKey := ""
 	if route.Hosted() {
@@ -77,18 +70,18 @@ func (c Client) Choose(ctx context.Context, route Route, state string, q Questio
 			apiKey, err = route.Key(ctx)
 		}
 		if err != nil || apiKey == "" {
-			return Answer{}, ErrNoCredential
+			return nil, ErrNoCredential
 		}
 	}
-	request, original := buildRequest(route, state, q)
+	request, offered := buildRequest(route, state, qs)
 	raw, err := post(ctx, c.HTTP, route, request, apiKey)
 	if err != nil {
 		if apiErr, ok := errors.AsType[*openai.Error](err); ok && !route.Hosted() && apiErr.StatusCode == http.StatusServiceUnavailable {
-			return Answer{}, fmt.Errorf("%w (%w)", errLoading, err)
+			return nil, fmt.Errorf("%w (%w)", errLoading, err)
 		}
-		return Answer{}, err
+		return nil, err
 	}
-	return parseAnswer(raw, original)
+	return parseAnswers(raw, offered)
 }
 
 // ErrorStatus is the HTTP status the route answered with, 0 when the error carries none. A class

@@ -46,14 +46,25 @@ vi.mock('../graph/GraphExplorer', () => ({ default: () => <div>graph page</div> 
 vi.mock('../governance/GovernanceWorkspace', () => ({ default: () => <div>governance page</div> }));
 vi.mock('../settings/SettingsWorkspace', () => ({ default: () => <div>settings page</div> }));
 
-const server = { liveRunId: '', approvals: 0, asking: 'c1' };
+const server = { liveRunId: '', approvals: 0, asking: 'c1', kind: 'chat' };
 let media: ReturnType<typeof switchableMatchMedia>;
+
+/** The server's list always has the main chat, made on its first read. */
+const mainRow = {
+  ID: 'main-1',
+  Title: 'Aura',
+  TitleSet: true,
+  Status: 'active',
+  Kind: 'main',
+  CreatedAt: '2026-12-23T00:00:00Z',
+};
 
 const conversation = () => ({
   ID: 'c1',
   Title: 'Offerta quadri',
   TitleSet: true,
   Status: 'active',
+  Kind: server.kind,
   CreatedAt: '2026-12-23T00:00:00Z',
   TotalInputTokens: 0,
   TotalOutputTokens: 0,
@@ -67,6 +78,7 @@ beforeEach(() => {
   server.liveRunId = '';
   server.approvals = 0;
   server.asking = 'c1';
+  server.kind = 'chat';
   media = switchableMatchMedia(true, PHONE_QUERY);
   vi.stubGlobal('matchMedia', media.matchMedia);
   vi.stubGlobal(
@@ -75,7 +87,7 @@ beforeEach(() => {
       const url = new URL(input instanceof Request ? input.url : String(input), 'http://cockpit');
       const routes: Record<string, unknown> = {
         '/api/me': { identity_id: 'local', capabilities: ['identity.create', 'agent.run'] },
-        '/api/conversations': [conversation()],
+        '/api/conversations': server.kind === 'main' ? [conversation()] : [mainRow, conversation()],
         '/api/conversations/c1': conversation(),
         '/api/approvals': Array.from({ length: server.approvals }, (_, i) => ({
           token: `t${String(i)}`,
@@ -264,6 +276,15 @@ describe('AppShell on a phone', () => {
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
   });
 
+  it('has no Share in the main chat’s sheet', async () => {
+    server.kind = 'main';
+    open();
+    fireEvent.click(await titleButton());
+    const sheet = screen.getByRole('dialog', { name: 'Conversation actions' });
+    expect(await within(sheet).findByRole('button', { name: 'Artifacts' })).toBeTruthy();
+    expect(within(sheet).queryByRole('button', { name: 'Share conversation' })).toBeNull();
+  });
+
   it('leaves Back with Share alone once it has taken the sheet’s place', async () => {
     stubCloseWatcher();
     open();
@@ -359,22 +380,6 @@ describe('AppShell on a phone', () => {
       expect(router.state.location.key).toBe(before);
     },
   );
-
-  it('shows the cost line in the panel on the chat, and on no other page', async () => {
-    open();
-    await titleButton();
-    const panel = () => screen.getByRole('dialog', { name: 'Activity' });
-    const openPanel = () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Activity' }));
-    };
-    openPanel();
-    expect(within(panel()).getByRole('contentinfo', { name: 'Runtime telemetry' })).toBeTruthy();
-    fireEvent.click(within(panel()).getByRole('button', { name: 'Close the activity panel' }));
-    expect(screen.queryByRole('contentinfo', { name: 'Runtime telemetry' })).toBeNull();
-    await goTo('CRM');
-    openPanel();
-    expect(within(panel()).queryByRole('contentinfo', { name: 'Runtime telemetry' })).toBeNull();
-  });
 
   it('closes the panel when a tapped notification changes the page', async () => {
     const worker = new EventTarget();

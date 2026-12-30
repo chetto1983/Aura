@@ -43,7 +43,7 @@ function stubFetch(approvals: readonly Approval[], drafts: readonly MessageDraft
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
       if (url === '/api/approvals') return Promise.resolve(json(approvals));
       if (url.startsWith('/api/message-drafts?')) return Promise.resolve(json(drafts));
-      if (url === '/threads/c-1/messages') {
+      if (url === '/threads/c-1/messages?from=1') {
         return Promise.resolve(json({ type: 'MESSAGES_SNAPSHOT', messages: [] }));
       }
       if (url === '/api/composer/skills') return Promise.resolve(json({ skills: [] }));

@@ -57,7 +57,7 @@ func detachedRunContext(reqCtx context.Context, maxWallclock time.Duration) (con
 // A bare run goes on from an answer the server also knows of (approval_continue.go). It ends with 204
 // when a run already did, when the person stopped the conversation there, and when one cannot start
 // now, because the server then waits for its turn.
-func (s *Server) handleRunDetached(w http.ResponseWriter, r *http.Request, ctx context.Context, in types.RunAgentInput, parentSeq *int, userMsg, modelUserMsg *string) {
+func (s *Server) handleRunDetached(w http.ResponseWriter, r *http.Request, ctx context.Context, in types.RunAgentInput, kind string, parentSeq *int, userMsg, modelUserMsg *string) {
 	bare := userMsg == nil && len(in.Resume) == 0 && parentSeq == nil
 	if s.runs.atCapacity() {
 		if bare && s.leaveToServer(ctx, in.ThreadID) {
@@ -90,7 +90,7 @@ func (s *Server) handleRunDetached(w http.ResponseWriter, r *http.Request, ctx c
 	ctx = runner.WithThreadLockHeld(ctx)
 	// Under the lock, as on the inline path.
 	var branchOK bool
-	if ctx, branchOK = s.continueBranch(ctx, w, in.ThreadID, parentSeq); !branchOK {
+	if ctx, branchOK = s.continueBranch(ctx, w, in.ThreadID, kind, parentSeq); !branchOK {
 		unlock()
 		return
 	}

@@ -9,7 +9,8 @@ interface ChatWorkspaceControlsProps {
   readonly onArtifactsToggle: () => void;
   readonly activityActive: boolean;
   readonly onActivityToggle: () => void;
-  readonly onShareOpen: () => void;
+  /** Undefined where the chat is not shared whole: the main one, which never ends. */
+  readonly onShareOpen: (() => void) | undefined;
 }
 
 // While the Activity panel shows, the disc is at its head: this holds the disc's footprint so the
@@ -49,7 +50,9 @@ export function ChatWorkspaceControls({
         {/* 37F plan 14: hasInternalShare/hasPublicShare are hardcoded false — no share-list data
           hook exists yet. Plan 37F-15 (which mounts the actual ShareModal in AppShell.tsx) wires
           the real query alongside it. Tracked as a Known Stub in 37F-14-SUMMARY.md. */}
-        <ShareToggle hasInternalShare={false} hasPublicShare={false} onOpen={onShareOpen} />
+        {onShareOpen === undefined ? null : (
+          <ShareToggle hasInternalShare={false} hasPublicShare={false} onOpen={onShareOpen} />
+        )}
         <ArtifactsToggle active={artifactsActive} onToggle={onArtifactsToggle} />
       </div>
     </div>

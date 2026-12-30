@@ -130,6 +130,47 @@ func TestSuggestFillsOnlyEmptyFieldsAndAbsentTags(t *testing.T) {
 	}
 }
 
+// The person's rules come before what Aura read and nobody confirmed, and before nothing else.
+func TestARuleReplacesWhatAuraRead(t *testing.T) {
+	const byRule = "rule:lbl-contratto"
+	accepted := suggestion(FieldType, "lbl-fattura", SetByClassifier)
+	accepted.Accepted = true
+	for name, tc := range map[string]struct {
+		held     Value
+		by, want string
+	}{
+		"the classifier's":       {suggestion(FieldType, "lbl-fattura", SetByClassifier), byRule, byRule},
+		"the extractor's":        {suggestion(FieldType, "lbl-fattura", SetByExtractor), byRule, byRule},
+		"the chat model's":       {suggestion(FieldType, "lbl-fattura", SetByLLM), byRule, byRule},
+		"the same, by Aura":      {suggestion(FieldType, "lbl-contratto", SetByLLM), byRule, byRule},
+		"confirmed":              {accepted, byRule, SetByClassifier},
+		"the person's":           {operator(FieldType, "lbl-fattura"), byRule, SetByOperator},
+		"another rule's":         {suggestion(FieldType, "lbl-fattura", "rule:lbl-fattura"), byRule, "rule:lbl-fattura"},
+		"a copy's":               {suggestion(FieldType, "lbl-fattura", SetByCopied), byRule, SetByCopied},
+		"not by the extractor":   {suggestion(FieldType, "lbl-fattura", SetByLLM), SetByExtractor, SetByLLM},
+		"nor by the other model": {suggestion(FieldType, "lbl-fattura", SetByLLM), SetByClassifier, SetByLLM},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := Fields{Values: []Value{tc.held, operator(FieldTag, "lbl-a")}}
+			events := f.suggest([]Value{suggestion(FieldType, "lbl-contratto", tc.by)}, at)
+			if got := f.value(FieldType); got.SetBy != tc.want || len(f.Values) != 2 {
+				t.Fatalf("values = %+v", f.Values)
+			}
+			if replaced := tc.want == byRule; replaced != (len(events) == 1) || replaced && (events[0].Before == nil || events[0].Before.SetBy != tc.held.SetBy) {
+				t.Fatalf("events = %+v", events)
+			}
+		})
+	}
+	refused := Fields{Values: []Value{suggestion(FieldType, "lbl-fattura", SetByClassifier)}, Rejections: []ValueRef{{FieldType, "lbl-contratto"}}}
+	if events := refused.suggest([]Value{suggestion(FieldType, "lbl-contratto", byRule)}, at); len(events) != 0 || refused.value(FieldType).ValueKey != "lbl-fattura" {
+		t.Fatalf("a refused label came back: %+v", refused)
+	}
+	tagged := Fields{Values: []Value{suggestion(FieldTag, "lbl-a", SetByClassifier), suggestion(FieldTag, "lbl-b", SetByClassifier)}}
+	if tagged.suggest([]Value{suggestion(FieldTag, "lbl-a", "rule:lbl-a")}, at); len(tagged.Values) != 2 || tagged.Values[0].SetBy != "rule:lbl-a" {
+		t.Fatalf("tags = %+v", tagged.Values)
+	}
+}
+
 func TestMarkReviewedAcceptsEveryValue(t *testing.T) {
 	f := Fields{Values: []Value{suggestion(FieldType, "lbl-fattura", "rule:lbl-fattura"), operator(FieldTag, "lbl-a")}}
 	events := f.markReviewed(at)

@@ -14,8 +14,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/chetto1983/aura/internal/agent"
 	"github.com/chetto1983/aura/internal/channels/telegram"
-	"github.com/chetto1983/aura/internal/conversations"
 	"github.com/chetto1983/aura/internal/cron"
 	"github.com/chetto1983/aura/internal/cron/handlers"
 	"github.com/chetto1983/aura/internal/db/sqlc"
@@ -23,10 +23,10 @@ import (
 	"github.com/chetto1983/aura/internal/push"
 )
 
-// A reminder from the scheduler to the notice, on the real stores: it is queued once its text is in
-// the conversation, and reads as its own words in that conversation. When the person deleted it, the
-// next one is written in a conversation the task opens, and that is where the notice points, with
-// the task gone too. Nothing is told to another person, nor once that conversation is deleted.
+// A reminder from the scheduler to the notice, on the real stores: it is told in the chat it was asked
+// for in, once however often its run is told, and that is where the notice points. With that chat
+// deleted the next one is told in the main chat, with the task gone too. The person reads its words
+// alone, the model its author. Nothing is told to another person, nor of a chat that is deleted.
 func TestAReminderReachesTheNotice(t *testing.T) {
 	homes, pool, owner, convID := taskHomes(t)
 	ctx := identityctx.WithIdentityID(t.Context(), owner)
@@ -93,36 +93,40 @@ func TestAReminderReachesTheNotice(t *testing.T) {
 		return notice
 	}
 
+	main, err := homes.MainConversation(ctx, owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := push.RunNotice{ConversationID: convID, Kind: push.RunReminder, Text: "Chiama Mario"}
 	first := fire()
-	if got, want := reads(owner, first), (push.RunNotice{ConversationID: convID, Kind: push.RunReminder, Text: "Chiama Mario"}); got != want {
+	if got := reads(owner, first); got != want {
 		t.Errorf("the first reminder reads %+v, want %+v", got, want)
 	}
 	if got := reads(uuid.NewString(), first); got != (push.RunNotice{}) {
 		t.Errorf("another person reads %+v", got)
 	}
 
-	if err := homes.store.UpdateStatus(ctx, convID, conversations.StatusDeleted); err != nil {
+	if err := homes.store.Delete(ctx, convID); err != nil {
 		t.Fatal(err)
-	}
-	if got := reads(owner, first); got != (push.RunNotice{}) {
-		t.Errorf("with its conversation deleted the reminder reads %+v", got)
 	}
 	second := fire()
 	if _, err := pool.Exec(ctx, `DELETE FROM aura.scheduler_tasks WHERE id = $1`, task.ID); err != nil {
 		t.Fatal(err)
 	}
-	got := reads(owner, second)
-	if got.ConversationID == "" || got.ConversationID == convID || got.Text != "Chiama Mario" {
-		t.Fatalf("the second reminder reads %+v, want it in a conversation of its own", got)
+	if got := reads(owner, first); got != (push.RunNotice{}) {
+		t.Errorf("with its chat deleted the first reminder reads %+v", got)
 	}
-	turns, err := homes.store.LoadHistory(ctx, got.ConversationID)
-	if err != nil || len(turns) != 1 || !strings.Contains(turns[0].Content, "Chiama Mario") {
-		t.Errorf("the notice opens a conversation with %+v, %v; want the reminder in it", turns, err)
+	want.ConversationID = main
+	if got := reads(owner, second); got != want {
+		t.Errorf("with its task gone the second reminder reads %+v, want %+v", got, want)
 	}
-	if err := homes.store.UpdateStatus(ctx, got.ConversationID, conversations.StatusDeleted); err != nil {
-		t.Fatal(err)
+	turns, err := homes.store.LoadHistory(ctx, main)
+	if err != nil || len(turns) != 1 {
+		t.Fatalf("the main chat holds %+v, %v; want the second reminder", turns, err)
 	}
-	if got := reads(owner, second); got != (push.RunNotice{}) {
-		t.Errorf("with that one deleted too it reads %+v", got)
+	for _, turn := range turns {
+		if !strings.HasPrefix(turn.Content, "[Scheduled task reminder "+task.ID+"]") || strings.HasPrefix(agent.PlainRecord(turn.Content), "[") {
+			t.Errorf("the model reads %q, the person %q", turn.Content, agent.PlainRecord(turn.Content))
+		}
 	}
 }

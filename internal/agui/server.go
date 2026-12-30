@@ -311,8 +311,8 @@ type Server struct {
 
 	// contextWindow is the active model's total context window (tokens), sourced from
 	// llm.Config.ContextWindow (AURA_MODEL_CONTEXT_WINDOW) and wired via SetContextWindow at
-	// the composition root. GET /api/me reports it so the cockpit footer gauge (RuntimeFooter)
-	// shows the LIVE window instead of falling back to its DeepSeek-V4 1M default
+	// the composition root. GET /api/me reports it so the cockpit's context figures
+	// use the LIVE window instead of falling back to its DeepSeek-V4 1M default
 	// (footerMetrics.DEFAULT_CONTEXT_WINDOW). Zero until wired — the DTO then carries 0 and the
 	// frontend keeps its own fallback.
 	contextWindow   int

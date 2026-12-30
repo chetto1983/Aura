@@ -33,8 +33,7 @@ async function sameOriginJSON(page: Page, url: string, method = 'GET', body?: un
 }
 
 /** Wait until the run a click or a key starts has ended, and return the body it posted. The
- *  footer still reads "Run complete" from the run before, so the stream closing and the stop
- *  button leaving are the end of this one: a step taken earlier acts on a thread whose last
+ *  stream closing and the stop button leaving are the end of it: a step taken earlier acts on a thread whose last
  *  answer has no action bar yet. */
 async function runOnce(page: Page, path: RegExp, start: () => Promise<void>) {
   const request = page.waitForRequest(

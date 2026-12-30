@@ -36,7 +36,7 @@ func TestEveryInterruptedReasonPassesTheColumnCheck(t *testing.T) {
 			if err := r.recordInterruptedRound(ownerCtx(), &turnTracker{convID: convID}, cause); err != nil {
 				t.Fatalf("recordInterruptedRound: %v", err)
 			}
-			got, err := convStore.ListInterruptedTurns(ownerCtx(), convID)
+			got, err := convStore.ListInterruptedTurns(ownerCtx(), convID, conversations.SeqSpan{})
 			if err != nil {
 				t.Fatalf("ListInterruptedTurns: %v", err)
 			}

@@ -35,6 +35,7 @@ export type DisplayKind =
   | 'todo'
   | 'terminal'
   | 'diff'
+  | 'scheduled_task'
   | 'mcp_view';
 
 /** A single web-search result row (type=web_result). Mirrors display.WebItem. */
@@ -144,6 +145,16 @@ export interface DisplayChildReport {
   readonly tool_call_id?: string;
 }
 
+/** A task a call scheduled (type=scheduled_task). Mirrors display.ScheduledTask. */
+export interface DisplayScheduledTask {
+  readonly taskId: string;
+  /** What the person asked for, empty for a task with no words of its own. */
+  readonly name: string;
+  readonly kind: string;
+  /** The instant of a one-shot. */
+  readonly at?: string;
+}
+
 /** A registry source entry (D-05) — powers the answer's citations. */
 export interface DisplaySource {
   readonly ref_id: string;
@@ -177,6 +188,7 @@ export interface DisplayPayload {
   readonly todo?: DisplayTodo;
   readonly terminal?: DisplayTerminal;
   readonly diff?: DisplayDiff;
+  readonly scheduled_task?: DisplayScheduledTask;
   readonly sources?: readonly DisplaySource[];
   /** type=mcp_view — the MCP Apps descriptor the frame renders. */
   readonly mcp_view?: McpViewDescriptor;

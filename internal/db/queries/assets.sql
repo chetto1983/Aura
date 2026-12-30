@@ -32,6 +32,22 @@ WHERE identity_id = $1
   AND deleted_at IS NULL
 ORDER BY created_at ASC;
 
+-- name: ListAssetsInContext :many
+-- The thread's assets the model may be told of: those uploaded or sent in the chat since its last /clear.
+SELECT a.* FROM aura.assets a
+WHERE a.identity_id = sqlc.arg(identity_id)
+  AND a.thread_id = sqlc.arg(thread_id)
+  AND a.deleted_at IS NULL
+  AND (a.created_at > COALESCE((
+      SELECT (c.metadata->'cleared'->>'at')::timestamptz FROM aura.conversations c
+      WHERE c.identity_id = sqlc.arg(identity_id) AND c.id::text = sqlc.arg(thread_id)), '-infinity')
+    OR a.id IN (
+      SELECT unnest(t.attachment_ids) FROM aura.conversations c
+      JOIN aura.conversation_turns t ON t.conversation_id = c.id
+      WHERE c.identity_id = sqlc.arg(identity_id) AND c.id::text = sqlc.arg(thread_id)
+        AND t.seq > (c.metadata->'cleared'->>'seq')::int))
+ORDER BY a.created_at ASC;
+
 -- name: ListAssetsForLibrary :many
 SELECT * FROM aura.assets
 WHERE identity_id = $1
@@ -262,6 +278,13 @@ WHERE identity_id = $1
 SELECT object_key FROM aura.assets
 WHERE identity_id = $1
   AND object_key = ANY(sqlc.arg(object_keys)::text[]);
+
+-- name: AgentObjectKeys :many
+-- The keys of the files Aura delivered to the identity. Their rows do not say whether she wrote them, so
+-- the document fill pass reads none; a row already deleted is still of a file of hers.
+SELECT object_key FROM aura.assets
+WHERE identity_id = $1
+  AND source_kind = 'agent';
 
 -- name: RelocateAsset :exec
 -- Moves the identity's row in one bucket from from_key to to_key, taking new_name when the

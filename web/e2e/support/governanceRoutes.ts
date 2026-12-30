@@ -167,7 +167,7 @@ async function installGovernanceRoutes(page: Page) {
   await page.route('**/api/approvals', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
   );
-  await page.route('**/threads/*/messages', (route) =>
+  await page.route('**/threads/*/messages*', (route) =>
     route.fulfill(json({ type: 'MESSAGES_SNAPSHOT', messages: [] })),
   );
 

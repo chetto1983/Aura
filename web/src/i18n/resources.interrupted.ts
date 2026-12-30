@@ -6,7 +6,7 @@
 
 export const chatInterruptedEn = {
   reason: {
-    stopped: 'The run was stopped before it produced an answer.',
+    stopped: 'I stopped before answering.',
     timeout: 'The model did not answer in time.',
     unavailable: 'The model provider was unavailable or overloaded.',
     permission: 'The model provider refused the request.',
@@ -14,6 +14,9 @@ export const chatInterruptedEn = {
     internal: 'An internal error stopped the run before it produced an answer.',
   },
   retry: 'The question above is unanswered: send it again to retry.',
+  retryStopped: 'Send the question again when you like.',
+  stoppedWorked:
+    'I stopped before answering. Part of the work is already done: check it before you send the question again.',
   done: 'Aura did part of the work but could not finish the answer: the steps above show what was done.',
 };
 
@@ -25,7 +28,7 @@ export const chatStopEn = {
 
 export const chatInterruptedIt = {
   reason: {
-    stopped: 'L’esecuzione è stata fermata prima di produrre una risposta.',
+    stopped: 'Mi sono fermata prima di rispondere.',
     timeout: 'Il modello non ha risposto in tempo.',
     unavailable: 'Il fornitore del modello non era disponibile o era sovraccarico.',
     permission: 'Il fornitore del modello ha rifiutato la richiesta.',
@@ -33,6 +36,9 @@ export const chatInterruptedIt = {
     internal: 'Un errore interno ha fermato l’esecuzione prima che producesse una risposta.',
   },
   retry: 'La domanda qui sopra è rimasta senza risposta: rimandala per riprovare.',
+  retryStopped: 'Rimanda la domanda quando vuoi.',
+  stoppedWorked:
+    'Mi sono fermata prima di rispondere. Una parte del lavoro è già fatta: controlla prima di rimandare la domanda.',
   done: 'Aura ha fatto parte del lavoro ma non ha potuto finire la risposta: i passi qui sopra mostrano che cosa è stato fatto.',
 };
 

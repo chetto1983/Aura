@@ -7,6 +7,8 @@ import { chatPresenceEn, chatPresenceIt } from './resources.presence';
 import { messageDraftEn, messageDraftIt } from './resources.messageDraft';
 import { richTextEn, richTextIt } from './resources.richText';
 import {
+  chatClearEn,
+  chatClearIt,
   chatCompactionEn,
   chatCompactionIt,
   composerEffortEn,
@@ -18,7 +20,6 @@ import {
 } from './resources.composer';
 import { displayEn, displayIt } from './resources.display';
 import { browserLiveEn, browserLiveIt } from './resources.browserLive';
-import { footerEn, footerIt } from './resources.footer';
 import { activityEn, activityIt } from './resources.activity';
 import { approvalEn, approvalIt } from './resources.approval';
 import { filesEn, filesIt } from './resources.files';
@@ -87,6 +88,7 @@ export const resources = {
         skillPicker: composerSkillPickerEn,
         garagePicker: composerGaragePickerEn,
         compaction: chatCompactionEn,
+        clear: chatClearEn,
         attachments: {
           add: 'Add files',
           remove: 'Remove {{name}}',
@@ -101,9 +103,7 @@ export const resources = {
         presence: chatPresenceEn,
         empty: chatEmptyEn,
         scrollToEnd: 'Go to the last message',
-        liveRun: {
-          hint: 'A run is still in progress. Type to redirect it, or tap Stop.',
-        },
+        nearlyFull: 'This chat is nearly full',
         ...chatTurnNoticesEn,
         error: {
           stream:
@@ -199,7 +199,6 @@ export const resources = {
       ...conversationsEn,
       ...approvalEn,
       ...activityEn,
-      ...footerEn,
       skeleton: {
         shell: 'Loading cockpit...',
         login: 'Loading sign-in...',
@@ -328,6 +327,7 @@ export const resources = {
         skillPicker: composerSkillPickerIt,
         garagePicker: composerGaragePickerIt,
         compaction: chatCompactionIt,
+        clear: chatClearIt,
         attachments: {
           add: 'Aggiungi file',
           remove: 'Rimuovi {{name}}',
@@ -342,9 +342,7 @@ export const resources = {
         presence: chatPresenceIt,
         empty: chatEmptyIt,
         scrollToEnd: 'Vai all’ultimo messaggio',
-        liveRun: {
-          hint: "Un'esecuzione è ancora in corso. Scrivi per reindirizzarla, oppure premi Ferma.",
-        },
+        nearlyFull: 'Questa chat è quasi piena',
         ...chatTurnNoticesIt,
         error: {
           stream:
@@ -440,7 +438,6 @@ export const resources = {
       ...conversationsIt,
       ...approvalIt,
       ...activityIt,
-      ...footerIt,
       skeleton: {
         shell: 'Caricamento cockpit...',
         login: 'Caricamento accesso...',

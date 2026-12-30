@@ -3,6 +3,7 @@ package cron
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 )
 
@@ -12,6 +13,7 @@ const reminderPrefix = "[Scheduled task reminder task-1]\n\n"
 // fakeConversationRecorder captures what a finished run wrote back to the
 // conversation it was scheduled from.
 type fakeConversationRecorder struct {
+	mu       sync.Mutex
 	appended []recordedTurn
 	err      error
 }
@@ -27,6 +29,8 @@ type recordedTurn struct {
 }
 
 func (f *fakeConversationRecorder) AppendAssistantTurn(_ context.Context, conversationID, deliveryKey, text string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	if f.err != nil {
 		return f.err
 	}
@@ -35,6 +39,8 @@ func (f *fakeConversationRecorder) AppendAssistantTurn(_ context.Context, conver
 }
 
 func (f *fakeConversationRecorder) AppendReportTurn(_ context.Context, conversationID, deliveryKey, author, report, note string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	if f.err != nil {
 		return f.err
 	}
@@ -83,29 +89,12 @@ func TestCompletedRunLandsInItsOriginConversation(t *testing.T) {
 	}
 }
 
-// fakeReportSteerer captures what a finished run steered to its origin conversation.
-type fakeReportSteerer struct {
-	steered []steeredReport
-	err     error
-}
-
-type steeredReport struct{ identity, conv, text string }
-
-func (f *fakeReportSteerer) SteerReport(identityID, conversationID, text string) error {
-	if f.err != nil {
-		return f.err
-	}
-	f.steered = append(f.steered, steeredReport{identity: identityID, conv: conversationID, text: text})
-	return nil
-}
-
-func dispatchRecorded(t *testing.T, kind TaskKind, pub ReportSteerer) *fakeConversationRecorder {
+func dispatchRecorded(t *testing.T, kind TaskKind) *fakeConversationRecorder {
 	t.Helper()
 	recorder := &fakeConversationRecorder{}
 	d := NewDispatch(map[TaskKind]Handler{kind: &fakeHandler{summary: "Nessuna anomalia rilevata"}}, DispatchDeps{
 		Store:                &fakeCompleter{},
 		ConversationRecorder: recorder,
-		Steer:                pub,
 	})
 	task := Task{ID: "01a221d9-2502-7170-afd4-b4ae70dbd81c", Kind: kind, NotifyRoute: "stdout", IdentityID: "id-1", OriginConversationID: "conv-1"}
 	if err := d.Dispatch(context.Background(), task, &Claim{RunID: "run-1"}); err != nil {
@@ -117,45 +106,13 @@ func dispatchRecorded(t *testing.T, kind TaskKind, pub ReportSteerer) *fakeConve
 	return recorder
 }
 
-// TestAgentJobRecordIsSteeredToItsConversation pins the run measured on the lab VM on
-// 2026-11-28: a run_now agent_job recorded its report while the turn that fired it slept
-// and polled, and that turn never saw it. The steer copy reaches it after its next tool call.
-func TestAgentJobRecordIsSteeredToItsConversation(t *testing.T) {
+// The record names its job, so a later turn knows whose report it reads.
+func TestAnAgentJobsRecordNamesItsAuthor(t *testing.T) {
 	t.Parallel()
-	pub := &fakeReportSteerer{}
-	recorder := dispatchRecorded(t, KindAgentJob, pub)
-
 	want := "[Scheduled task agent_job 01a221d9-2502-7170-afd4-b4ae70dbd81c]\n\nNessuna anomalia rilevata"
-	if recorder.appended[0].text != want {
-		t.Fatalf("record = %q, want %q", recorder.appended[0].text, want)
+	if got := dispatchRecorded(t, KindAgentJob).appended[0].text; got != want {
+		t.Fatalf("record = %q, want %q", got, want)
 	}
-	if len(pub.steered) != 1 {
-		t.Fatalf("steered %d report(s), want 1", len(pub.steered))
-	}
-	if got := pub.steered[0]; got != (steeredReport{identity: "id-1", conv: "conv-1", text: want}) {
-		t.Fatalf("steered %+v, want the record text to the owner id-1 on conv-1", got)
-	}
-}
-
-// TestWatchRecordIsNotSteered: a steer row left at a turn's end starts a follow-on turn
-// (Runner.deliverLeftoverSteer), so a watch that runs every few minutes must not push.
-func TestWatchRecordIsNotSteered(t *testing.T) {
-	t.Parallel()
-	pub := &fakeReportSteerer{}
-	dispatchRecorded(t, KindMailFollow, pub)
-	if len(pub.steered) != 0 {
-		t.Fatalf("a mail_follow steered %d report(s), want 0", len(pub.steered))
-	}
-}
-
-func TestSteerRefusalKeepsTheRecord(t *testing.T) {
-	t.Parallel()
-	dispatchRecorded(t, KindAgentJob, &fakeReportSteerer{err: errors.New("steer: message exceeds max size")})
-}
-
-func TestNilReportSteererRecordsOnly(t *testing.T) {
-	t.Parallel()
-	dispatchRecorded(t, KindAgentJob, nil)
 }
 
 // TestFailedRunAlsoLandsInItsOriginConversation mirrors the notify path's D-21 rule:

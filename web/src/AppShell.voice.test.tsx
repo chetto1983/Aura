@@ -30,7 +30,6 @@ vi.mock('./conversations/useConversations', async () => ({
 }));
 vi.mock('./approvals/ThreadApprovalCards', () => ({ ThreadApprovalCards: () => null }));
 vi.mock('./conversations/ConversationSidebar', () => ({ ConversationSidebar: () => null }));
-vi.mock('./chat/RuntimeFooter', () => ({ RuntimeFooter: () => null }));
 vi.mock('./shell/BottomDock', () => ({
   BottomDock: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));

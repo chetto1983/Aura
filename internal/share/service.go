@@ -61,7 +61,7 @@ const (
 // conversation without importing internal/conversations (the IdentityPurger pattern).
 type ConversationReader interface {
 	// GetForIdentity is the OWNER GATE: Create/Update call it FIRST, before any side effect.
-	// It returns ConvMeta (title/model/creation time only — never the owner's identity id,
+	// It returns ConvMeta (title/model/creation time/main chat or not — never the owner's identity id,
 	// which this package must never see even transitively) on success. ANY non-nil error is
 	// treated as "identityID does not own conversationID" and mapped to ErrShareNotFound —
 	// this package never inspects the error's type or imports
@@ -178,7 +178,8 @@ func resolveTier(requested Tier) Tier {
 // below (the runner_delete.go discipline):
 //
 //  1. OWNER GATE FIRST (D-06) — conv.GetForIdentity. A miss (foreign OR absent conversation)
-//     returns ErrShareNotFound before anything is minted, built, or written — SC4 rows 1/2.
+//     returns ErrShareNotFound before anything is minted, built, or written — SC4 rows 1/2. The
+//     owner's main chat is ErrMainConversation.
 //  2. Resolve the tier. Absent or unrecognized -> internal (D-01: public is NEVER the default).
 //  3. If public: the org kill-switch is re-checked HERE (not only at the capability-gated
 //     handler mount, R-08/OQ2) -> ErrSharePublicDisabled when off; then ResolveExpiry
@@ -198,6 +199,9 @@ func (svc *Service) Create(ctx context.Context, req CreateRequest) (CreateResult
 	conv, err := svc.conv.GetForIdentity(ctx, req.ConversationID, req.OwnerIdentityID)
 	if err != nil {
 		return CreateResult{}, ErrShareNotFound
+	}
+	if conv.Main {
+		return CreateResult{}, ErrMainConversation
 	}
 
 	// 2. Resolve the tier — fail-closed default (extracted as resolveTier, see its own doc).
@@ -310,7 +314,8 @@ func (svc *Service) Create(ctx context.Context, req CreateRequest) (CreateResult
 //  2. Re-fetch conversation metadata + fresh history + candidate artifacts (the identical
 //     fetch/filter Create performs) — defense-in-depth: shared_links.owner_identity_id
 //     already binds this share to identityID at Create time and conversation ownership never
-//     changes, but re-verifying costs nothing and keeps the title/model current.
+//     changes, but re-verifying costs nothing and keeps the title/model current. A link to the
+//     main chat is not renewed (ErrMainConversation).
 //  3. Build the new redacted snapshot; mint a NEW snapshot_id; Put its canonical JSON +
 //     bundle the (possibly changed) artifact set at that NEW snapshot_id's keys — NEVER
 //     overwrite the live blob mid-write, which is the entire reason the key carries
@@ -331,6 +336,9 @@ func (svc *Service) Update(ctx context.Context, shareID, identityID string) (Lin
 	conv, err := svc.conv.GetForIdentity(ctx, convID, identityID)
 	if err != nil {
 		return Link{}, fmt.Errorf("update share %s: %w", shareID, ErrShareNotFound)
+	}
+	if conv.Main {
+		return Link{}, fmt.Errorf("update share %s: %w", shareID, ErrMainConversation)
 	}
 	history, err := svc.conv.LoadLatestBranch(identityctx.WithIdentityID(ctx, identityID), convID)
 	if err != nil {

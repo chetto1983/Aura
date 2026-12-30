@@ -29,8 +29,13 @@ export async function expectInsideViewport(locator: Locator, page: Page, label =
 export const CHAT_TOP =
   '[data-chat-workspace-controls], .aura-shell > div > header:not(.shell-header)';
 
+/** Whether two rectangles share more than the sub-pixel a scroller's own rounding leaves. */
 export function intersects(a: BoundingBox, b: BoundingBox) {
-  return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+  const over = (from: number, to: number) => to - from >= 1;
+  return (
+    over(Math.max(a.x, b.x), Math.min(a.x + a.width, b.x + b.width)) &&
+    over(Math.max(a.y, b.y), Math.min(a.y + a.height, b.y + b.height))
+  );
 }
 
 export async function expectPairSeparate(first: Locator, second: Locator) {
@@ -47,7 +52,7 @@ export async function expectPairSeparate(first: Locator, second: Locator) {
 
 function userBubble(page: Page) {
   return page
-    .locator('div.rounded-3xl.bg-surface-2')
+    .locator('[data-message-role="user"] .aura-bubble')
     .filter({ hasText: 'Compare the release evidence, the attached runbook' })
     .first();
 }
@@ -56,13 +61,6 @@ function attachment(page: Page) {
   return page
     .getByText('international-customer-reconciliation-operational-readiness-runbook-final.docx')
     .locator('xpath=ancestor::*[@data-slot="card"][1]');
-}
-
-async function owningContent(row: Locator) {
-  const root = row.locator('xpath=..');
-  const assistant = root.locator('[data-message-content]');
-  if ((await assistant.count()) > 0) return assistant.first();
-  return root.locator('xpath=./*[not(@data-message-actions)][1]');
 }
 
 export async function expectNoHorizontalOverflow(page: Page) {
@@ -84,17 +82,19 @@ export async function expectCalmPrismGeometry(page: Page) {
   await expectPairSeparate(controls, firstProse);
   await expectPairSeparate(controls, firstContent);
 
+  // A row lies over no bubble of its own message once it shows.
   const actionRows = page.locator('[data-message-actions]');
   for (const [index, row] of (await actionRows.all()).entries()) {
-    const content = await owningContent(row);
     await row.locator('xpath=..').scrollIntoViewIfNeeded();
-    const rowBox = await row.boundingBox();
-    const contentBox = await content.boundingBox();
-    if (rowBox === null || contentBox === null) throw new Error('message geometry hook missing');
-    expect(
-      intersects(rowBox, contentBox),
-      `message action ${String(index)} intersects content: ${JSON.stringify({ rowBox, contentBox })}`,
-    ).toBe(false);
+    await row.locator('xpath=..').focus();
+    const rowBox = await boxFor(row);
+    for (const bubble of await row.locator('xpath=..').locator('.aura-bubble').all()) {
+      const bubbleBox = await boxFor(bubble);
+      expect(
+        intersects(rowBox, bubbleBox),
+        `message action ${String(index)} intersects words: ${JSON.stringify({ rowBox, bubbleBox })}`,
+      ).toBe(false);
+    }
     await expectInsideViewport(row, page, `message action ${String(index)}`);
   }
   for (const block of await page.locator('[data-message-prose]').all()) {
@@ -122,17 +122,21 @@ export async function expectCoarseTargets(page: Page) {
 }
 
 export async function expectActionVisibility(page: Page, coarse: boolean) {
-  const message = page.locator('[data-message-role="assistant"]').first();
+  const message = page
+    .locator('[data-message-role="assistant"]:has([data-message-actions])')
+    .first();
   const row = message.locator('[data-message-actions]');
+  const shown = () => row.evaluate((element) => getComputedStyle(element).opacity);
   await row.scrollIntoViewIfNeeded();
+  expect(await shown()).toBe('0');
   if (coarse) {
-    expect(await row.evaluate((element) => getComputedStyle(element).opacity)).toBe('1');
+    await message.locator('.aura-bubble').first().tap();
+    await expect.poll(shown).toBe('1');
     return;
   }
-  expect(await row.evaluate((element) => getComputedStyle(element).opacity)).toBe('0');
-  await row.hover({ force: true });
-  await expect.poll(() => row.evaluate((element) => getComputedStyle(element).opacity)).toBe('1');
+  await message.hover();
+  await expect.poll(shown).toBe('1');
   await page.mouse.move(0, 0);
   await row.getByRole('button').first().focus();
-  await expect.poll(() => row.evaluate((element) => getComputedStyle(element).opacity)).toBe('1');
+  await expect.poll(shown).toBe('1');
 }

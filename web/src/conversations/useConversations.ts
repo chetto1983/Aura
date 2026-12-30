@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { getJSON, postJSON } from '../api/json';
 
 // useConversations is the CHAT-02 / D-07/D-08 data layer over the plan-25-01 thin
@@ -26,17 +26,24 @@ export interface Conversation {
   readonly TotalCachedTokens: number;
   /** input_tokens of the most recent request-bearing turn = the CURRENT context-window
    *  fill. Distinct from the cumulative TotalInputTokens (which sums every turn and so
-   *  climbs far past the window on a long chat). The context gauge reads this on reload
-   *  so it shows real fill, not the lifetime sum (BUG-8). 0 when no request yet. */
+   *  climbs far past the window on a long chat). The nearly-full line and the settings' figures
+   *  read this, not the lifetime sum (BUG-8). 0 when no request yet. */
   readonly LastInputTokens?: number;
   readonly TotalCostUSD: number;
+  /** Answers with no honest price, which TotalCostUSD leaves out. */
+  readonly UnpricedTurns?: number;
   /** RFC3339 created-at; drives recent-first ordering + the untitled fallback. */
   readonly CreatedAt: string;
   /** 37E per-conversation reasoning-effort symbol persisted in metadata jsonb (empty/absent ⇒
    * "" ⇒ the selector hydrates as auto). Populated by the store's conversationFromRow. */
   readonly ReasoningEffort?: string;
+  /** The turn the last /clear stands after: the model reads nothing up to it. Absent without one. */
+  readonly ClearedSeq?: number;
   /** RFC3339 time the chat was last written to. */
   readonly LastActiveAt?: string;
+  /** An answer or a result stands after the last turn the person had on screen, on any device. Only
+   *  in the list. */
+  readonly Unread?: boolean;
   /** Set on the thread of a linked channel account, `ChannelAccount` being its name. */
   readonly Channel?: 'telegram';
   readonly ChannelAccount?: string;
@@ -90,6 +97,16 @@ export function displayTitle(conv: Conversation, untitled: string): string {
   return conv.TitleSet && conv.Title.length > 0 ? conv.Title : untitled;
 }
 
+/** What a row's button is described by: its time of last use and its dot, of those it has. */
+export function describedBy(
+  conv: Conversation,
+  timeId: string,
+  unreadId: string,
+): string | undefined {
+  const ids = [conv.LastActiveAt ? timeId : '', conv.Unread ? unreadId : ''].filter(Boolean);
+  return ids.length > 0 ? ids.join(' ') : undefined;
+}
+
 export function createConversation(): Promise<Conversation> {
   // The runner generates the title from the first persisted message. A client
   // preview stored as a real title would prevent that conditional update.
@@ -126,7 +143,7 @@ export function fetchConversation(
 
 /**
  * GET /api/conversations/{id} — the single row incl. session-cumulative token/cost
- * aggregates (D-10 footer reload seed). Disabled (no fetch) for an empty id.
+ * aggregates. Disabled (no fetch) for an empty id.
  */
 export function useConversation(conversationId: string) {
   return useQuery({
@@ -138,6 +155,10 @@ export function useConversation(conversationId: string) {
   });
 }
 
+/** How often the list is asked again while the page is in front: a scheduled result, or a look on
+ *  another device, moves the dots of the chats with nothing done here. */
+const LIST_EVERY_MS = 10_000;
+
 /** GET /api/conversations(?archived=true) — recent-first list (the store orders it). */
 export function useConversations(includeArchived: boolean) {
   return useQuery({
@@ -146,8 +167,24 @@ export function useConversations(includeArchived: boolean) {
       getJSON<Conversation[]>(
         includeArchived ? '/api/conversations?archived=true' : '/api/conversations',
       ),
+    refetchInterval: LIST_EVERY_MS,
     retry: false,
   });
+}
+
+/** Whether Aura wrote in a chat the person has not looked at, the one on screen apart. */
+export function useAnyUnread(onScreenId: string): boolean {
+  const { data } = useConversations(false);
+  return data?.some((conv) => conv.Unread === true && conv.ID !== onScreenId) ?? false;
+}
+
+/** Tells the server the last turn the person had on screen, and takes the dot off the lists read so
+ *  far. */
+export async function seeConversation(client: QueryClient, id: string, seq: number): Promise<void> {
+  await mutate(`/api/conversations/${encodeURIComponent(id)}/seen`, 'POST', { seq });
+  client.setQueriesData<Conversation[] | null>({ queryKey: [CONVERSATIONS_KEY] }, (list) =>
+    list?.map((conv) => (conv.ID === id && conv.Unread ? { ...conv, Unread: false } : conv)),
+  );
 }
 
 /** The list's main chat, undefined until the list has answered. `failed` is a list that has
@@ -165,10 +202,6 @@ export function useMainChatQuery() {
   };
 }
 
-export function useMainChat(): Conversation | undefined {
-  return useMainChatQuery().chat;
-}
-
 /**
  * GET /api/conversations/search?q= — FTS snippet hits (D-08). Disabled (no fetch)
  * for an empty/whitespace query so the panel shows its idle state, not a 400.
@@ -184,7 +217,6 @@ export function useConversationSearch(query: string) {
   });
 }
 
-/** GET /api/conversations/{id}/rot-events — microcompact markers for the gauge (D-11). */
 export function useCreateConversation() {
   const queryClient = useQueryClient();
   return useMutation({

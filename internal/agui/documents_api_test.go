@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/chetto1983/aura/internal/docfields"
 )
@@ -26,10 +27,20 @@ type fakeDocumentsStore struct {
 	exclude   []string
 	ids       []string
 	diff      docfields.Diff
+	shown     []docfields.ValueRef
+	changed   bool
+	labels    []docfields.Label
+	ruleErr   error
+	lookErr   error
+	lookLeft  time.Duration
+	lookGone  error
 	label     docfields.Label
 	field     docfields.CustomField
 	selection []string
 	missing   []string
+	state     docfields.FillState
+	stateErr  error
+	counted   bool
 }
 
 func (f *fakeDocumentsStore) note(identity, call string, ids ...string) error {
@@ -94,12 +105,25 @@ func (f *fakeDocumentsStore) ApplyToDocuments(_ context.Context, id string, ids 
 	return f.note(id, "apply", ids...)
 }
 
-func (f *fakeDocumentsStore) ReviewDocuments(_ context.Context, id string, ids []string) error {
-	f.ids = ids
-	return f.note(id, "review", ids...)
+func (f *fakeDocumentsStore) ReviewDocument(_ context.Context, id, documentID string, shown []docfields.ValueRef) (bool, error) {
+	f.ids, f.shown = []string{documentID}, shown
+	return !f.changed, f.note(id, "review", documentID)
+}
+
+func (f *fakeDocumentsStore) LookAgain(ctx context.Context, id string, changed docfields.Change) error {
+	deadline, _ := ctx.Deadline()
+	f.lookLeft, f.lookGone = time.Until(deadline), ctx.Err()
+	return errors.Join(f.note(id, "look again: "+string(changed)), f.lookErr)
+}
+
+func (f *fakeDocumentsStore) FieldsChangedAt(_ context.Context, id string) (string, error) {
+	return "2026-12-28T10:00:00Z", f.note(id, "fields changed at", id)
 }
 
 func (f *fakeDocumentsStore) Labels(_ context.Context, id string, kind docfields.Kind) ([]docfields.Label, error) {
+	if f.labels != nil {
+		return slices.DeleteFunc(slices.Clone(f.labels), func(l docfields.Label) bool { return l.Kind != kind }), f.note(id, "labels "+string(kind))
+	}
 	return []docfields.Label{{ID: "l1", Kind: kind, Name: "Fattura"}}, f.note(id, "labels "+string(kind))
 }
 
@@ -116,7 +140,7 @@ func (f *fakeDocumentsStore) DeleteLabel(_ context.Context, id, labelID string) 
 }
 
 func (f *fakeDocumentsStore) RunRule(_ context.Context, id, labelID string) (docfields.PassResult, error) {
-	return docfields.PassResult{Documents: 40, Suggested: 3}, f.note(id, "run "+labelID, labelID)
+	return docfields.PassResult{Documents: 40, Suggested: 3}, errors.Join(f.note(id, "run "+labelID, labelID), f.ruleErr)
 }
 
 func (f *fakeDocumentsStore) CustomFields(_ context.Context, id string) ([]docfields.CustomField, error) {
@@ -171,6 +195,9 @@ func TestDocumentsRoutesAnswer503Unwired(t *testing.T) {
 		{http.MethodDelete, "/api/documents/custom-fields/cf1", ""},
 		{http.MethodGet, "/api/documents/trash", ""},
 		{http.MethodPost, "/api/documents/d1/trash", ""},
+		{http.MethodGet, "/api/documents/fill", ""},
+		{http.MethodPost, "/api/documents/fill/before", ""},
+		{http.MethodPost, "/api/documents/fill/company-line", ""},
 	} {
 		if code, body := documentsRequest(t, s, c.method, c.path, c.body); code != http.StatusServiceUnavailable || body["error"] != "documents_unavailable" {
 			t.Errorf("%s %s = %d %v, want 503 documents_unavailable", c.method, c.path, code, body)
@@ -278,13 +305,13 @@ func TestDocumentsPatchAppliesTheDiffToThatDocument(t *testing.T) {
 	code, _ := documentsRequest(t, documentsServer(store), http.MethodPatch, "/api/documents/d1",
 		`{"set":[{"field":"type","value_key":"t1"}],"remove":[{"field":"tag","value_key":"g1"}]}`)
 	if code != http.StatusOK || !slices.Equal(store.ids, []string{"d1"}) || len(store.diff.Set) != 1 ||
-		store.diff.Set[0].ValueKey != "t1" || store.diff.Remove[0].ValueKey != "g1" {
+		store.diff.Set[0].ValueKey != "t1" || store.diff.Remove[0].ValueKey != "g1" || !store.diff.OwnPage {
 		t.Fatalf("patch = %d, ids %v, diff %+v", code, store.ids, store.diff)
 	}
 	if code, _ := documentsRequest(t, documentsServer(store), http.MethodPatch, "/api/documents/d1", `{"set":[],"owner":"x"}`); code != http.StatusBadRequest {
 		t.Fatalf("an unknown field = %d, want 400", code)
 	}
-	if code, _ := documentsRequest(t, documentsServer(store), http.MethodPost, "/api/documents/d1/review", ""); code != http.StatusOK || store.calls[len(store.calls)-1] != "review" {
+	if code, _ := documentsRequest(t, documentsServer(store), http.MethodPost, "/api/documents/d1/review", `{"shown":[]}`); code != http.StatusOK || store.calls[len(store.calls)-1] != "review" {
 		t.Fatalf("review = %d, calls %v", code, store.calls)
 	}
 }
@@ -312,7 +339,7 @@ func TestDocumentsAnotherIdentitysDocumentIs404(t *testing.T) {
 	for _, c := range []struct{ method, path, body string }{
 		{http.MethodGet, "/api/documents/theirs", ""},
 		{http.MethodPatch, "/api/documents/theirs", `{"set":[{"field":"tag","value_key":"g"}]}`},
-		{http.MethodPost, "/api/documents/theirs/review", ""},
+		{http.MethodPost, "/api/documents/theirs/review", `{"shown":[]}`},
 		{http.MethodGet, "/api/documents/theirs/similar", ""},
 		{http.MethodPost, "/api/documents/bulk", `{"selection":{"ids":["mine","theirs"]},"diff":{"set":[{"field":"tag","value_key":"g"}]}}`},
 	} {
@@ -369,7 +396,7 @@ func TestDocumentsLabelsAndCustomFields(t *testing.T) {
 	}
 	before := len(store.calls)
 	documentsRequest(t, s, http.MethodPut, "/api/documents/labels/l8", `{"kind":"tag","name":"senza regola"}`)
-	if strings.HasPrefix(store.calls[len(store.calls)-1], "run") || len(store.calls) != before+1 {
+	if slices.ContainsFunc(store.calls[before:], func(call string) bool { return strings.HasPrefix(call, "run") }) {
 		t.Fatalf("a label without a rule ran one: %v", store.calls[before:])
 	}
 	if code, _ := documentsRequest(t, s, http.MethodDelete, "/api/documents/labels/l7", ""); code != http.StatusOK {

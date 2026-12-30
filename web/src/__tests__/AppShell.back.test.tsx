@@ -39,7 +39,6 @@ vi.mock('../conversations/useConversations', async () => ({
   }),
 }));
 vi.mock('../approvals/ThreadApprovalCards', () => ({ ThreadApprovalCards: () => null }));
-vi.mock('../chat/RuntimeFooter', () => ({ RuntimeFooter: () => null }));
 // The real panel; the test only keeps hold of what its pins are packed through.
 vi.mock('../shell/useSidePanel', async (importActual) => {
   const actual = await importActual<typeof import('../shell/useSidePanel')>();

@@ -77,6 +77,7 @@ const ROWS = [
   'Mail and calendar',
   "Aura's permissions",
   'Shared links',
+  'Spending',
 ];
 
 /** The header's button is there too, as is the drawer's: the list is the navigation named so. */
@@ -140,6 +141,20 @@ describe('AppShell — a member in Settings', { timeout: 15_000 }, () => {
     });
     expect(screen.queryByText(/Provider OAuth apps/)).toBeNull();
     expect(paths).not.toContain('/api/mail/provider-apps');
+  });
+
+  it('opens a member’s own spending on a link to it', async () => {
+    stubServer();
+    // A link met once it is known who is reading, as from a notification on an open cockpit.
+    const router = renderShellAt('/?settings=profile');
+    await screen.findByRole('heading', { name: 'Your profile', level: 1 }, LAZY);
+    await findList();
+    await act(() => router.navigate('/?settings=budget'));
+
+    expect(await screen.findByRole('heading', { name: 'Spending', level: 1 }, LAZY)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Spending' }).getAttribute('aria-current')).toBe(
+      'page',
+    );
   });
 
   it('opens the notifications on an old link to the page of the mail alerts', async () => {
