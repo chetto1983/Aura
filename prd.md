@@ -1608,6 +1608,8 @@ the hit's seq, but the AppShell dropped it. assistant-ui keeps a thread at the b
 jumps there when the history loads and follows every content resize
 (`useThreadViewportAutoScroll`, 0.15.23), and it has no scroll-to-message API.
 
+(In the main chat, since 2026-12-28, the message is first loaded with those around it, and a pill goes back to the end.)
+
 A thread opened from a hit now turns that off: `autoScroll`, the initialize jump and the
 thread-switch jump. It finds the message carrying the seq, through the same `backendSeq`
 mapping as the branch edit and the compaction marker. It centres that message, or aligns its
@@ -1754,7 +1756,8 @@ Closed the same day (spec §7, D13–D15; evidence in
     drew the marker under its last message.
 - **No edit is refused in the cockpit.** `@assistant-ui/core` 0.3.31 documents that "an edit
   composer closes at dispatch, so a rejected edit is not restored". So Edit, and Regenerate,
-  are offered only on a message whose seq is known. A server refusal never lost the text:
+  are offered only on a message whose seq is known, and since 2026-12-28 never in the main chat, which has
+  one line, nor Regenerate under what Aura wrote by herself. A server refusal never lost the text:
   `foldReRun` puts it back on screen with the error, and Vitest now pins that.
 
 Still open:
@@ -1773,6 +1776,24 @@ What this does not show:
 - a real model;
 - the race above in a browser;
 - the forks already on the lab VM.
+
+**2026-12-28, one main chat that never ends, measured** (`docs/superpowers/verification/2026-12-27-main-chat.md`; operator, 2026-12-27, as in Muse).
+Each person has one permanent chat, the one Aura opens on; the others are secondary. It cannot be renamed, archived, deleted
+or shared whole: a link would publish every day since the first (409 `main_chat`).
+- **The page holds a part of it.** `GET /threads/{id}/messages?turns=60` answers 63 kB where the whole chat of 2,000 turns is
+  2,015 kB. On the phone it opened cold in 2,145 ms, against 1,963 ms with 50 turns; a message of the first day, from the search, in 0.76 s.
+- **What Aura writes by herself** goes to the chat it was asked in, and to the main one when that is gone or archived. It waits for the
+  answer that is running, and is written at once when Aura closes. A dot marks the chats where she wrote and nobody looked
+  (`conversations.seen_seq`, migration 0206).
+- **`/clear`** starts afresh from the next message: the model reads no earlier turn, summary or file, while the page, the search and the
+  memory keep them. It is a number in `conversations.metadata`, valid on every branch, and it ends the approvals given "for this conversation".
+- **Approvals.** The main chat's card offers "once" and "always" only: "for this conversation" would have meant until the next restart.
+- **Looking back.** `memory_recall` leaves out, of the chat it is called from, only what the model has in front of it and what was
+  cleared. Before, it left out the whole chat, so what a summary had dropped was out of reach from inside.
+- **Figures** of tokens, cache, context and cost left the chat for Settings, chat by chat. A chat says only that it is nearly full, from 85%.
+
+What this does not establish: a real main chat after months, with a real summary in it; an iPhone or an iPad; that words cleared stay out
+when the memory preload is on (off by default). `memory_recall` in mode `reasoning` still reads the traces from before a clear.
 
 ## 8. Long-term memory: facts and provenance
 
@@ -4838,9 +4859,12 @@ What this does not establish: what a server that annotates its tools wrongly wil
 
 **2026-12-27, Aura says what she would start from, measured.** Three times a day a quiet run reads the person's mail,
 calendar, chats and memory, and the empty chat shows up to three offers, each with its reason and one button, in place
-of the four fixed starters (`docs/superpowers/verification/2026-12-27-proposals.md`).
+of the four fixed starters (`docs/superpowers/verification/2026-12-27-proposals.md`). *Since 2026-12-28* the run reads WhatsApp too,
+the chats with one person only, and the offers stand under the last message of the main chat; the starters show only in an
+empty main chat with no offer. "The page was opened" now means the main chat, so who uses Aura every day gets all three looks.
 - **A look** took 20 to 41 s, five model calls and about 190,000 tokens in, a third to a half of them cached. It is made
-  if the page was opened in the last seven days, and once a day at least; an offer is shown for a day.
+  if the page was opened in the last seven days, and once a day at least; an offer is shown for a day. With WhatsApp, one look:
+  27.6 s, six calls, 305,602 tokens in (213,161 cached), $0.278.
 - **It only reads.** Its registry holds no tool that writes and no web tool, and it stops after two minutes, because a
   scheduler's tick waits for its runs.
 - **A tap sends what the page shows and nothing else,** the title, the reason and the button's words. The run reads
@@ -7022,8 +7046,10 @@ goal's origin was among them. Every ledger row then failed on
 Decision (operator, 2026-10-14): **a task outlives the conversation it was scheduled from.**
 - **When the dispatch acts.** When the origin conversation is absent or soft-deleted, the dispatch
   opens a new one as the task's identity, titled "⏰ <goal>". It records that conversation as the
-  task's origin with `SetTaskOriginRow`, and the run answers there.
-- **When it leaves the task alone.** An archived conversation keeps its task. A failed existence
+  task's origin with `SetTaskOriginRow`, and the run answers there. *Since 2026-12-28 there is no such conversation: the
+  task answers in the person's main chat, for good (§7).*
+- **When it leaves the task alone.** An archived conversation keeps its task (since 2026-12-28 only a scheduled message
+  stays there; the others move to the main chat). A failed existence
   check leaves the task where it was.
 - **Where it lives.** `internal/cron/task_home.go` and `cmd/aura/serve_dispatch.go`, landed in
   `aecce49f5`. No migration or env var.
@@ -7056,7 +7082,8 @@ Decision (operator, 2026-10-31): such a job opens its own conversation, the way 
 origin was deleted does. `homeTask` now also homes an `agent_job` with no origin. It opens "⏰
 <goal>" as the task's identity and records it with `SetTaskOriginRow`; later runs reuse it. Other
 kinds with no origin are left alone, because none of them runs tools through the gateway. A
-failed open leaves the run as before. Not shown: the lab VM.
+failed open leaves the run as before. Not shown: the lab VM. *Since 2026-12-28* they answer in the main chat, reminders and
+follow-ups included; only the memory's tidy and the day's look keep an archived conversation to work in.
 
 *Amended 2026-11-25.* Since the PIM split, the PIM's reads are their own tools with non-mutating
 specs (`calendar__get_emails`, `calendar__get_calendar_events`), so they no longer enter the reservation
