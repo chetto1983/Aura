@@ -37,11 +37,18 @@ func hasIndexedDocuments(ctx context.Context, c *arcadedb.Client) (bool, error) 
 }
 
 // documentsDue reads the documents no pass has read at their current indexed_at, oldest first.
-// No index answers it: it scans the type, as the watermark's range did, in half the time
-// (2026-10-23, 26.10.1, nothing due: 17.8 ms over 4,000 documents and 72 ms over 40,000, against
-// 34.8 ms and 134.5 ms).
+// No index answers it: it scans the type, asked as admittedBy says.
 func documentsDue(ctx context.Context, c *arcadedb.Client, limit int) ([]DocumentText, error) {
-	return readDocuments(ctx, c, documentsDueWhere, map[string]any{}, "indexed_at, source_key", limit)
+	return readDocuments(ctx, c, admittedBy(documentTextColumns, documentsDueWhere, ""), map[string]any{}, "indexed_at, source_key", limit)
+}
+
+// admittedBy is what follows FROM to read the indexed rows a condition admits, among those of scope, a
+// WHERE clause or "". The condition is a column of a subquery and not a WHERE: there the planner split an
+// AND of ORs into many blocks over the indexed_at index, and in a library where thousands of documents had
+// been deleted the fill pass's next paper took seconds, and with 20,000 more than the client's 30 s,
+// against milliseconds in one scan (measured 2026-12-30 on 26.12.1).
+func admittedBy(columns, condition, scope string) string {
+	return fmt.Sprintf("(SELECT %s, if((%s), true, false) AS due FROM %s%s) WHERE due = true", columns, condition, arcadedb.IndexedDocumentType, scope)
 }
 
 // markPassed marks each document as read at the indexed_at the pass read it at. A document indexed
@@ -64,12 +71,12 @@ func markPassed(ctx context.Context, c *arcadedb.Client, docs []DocumentText) er
 // documentsFrom reads the documents whose key sorts after the given one: the whole library, a
 // page at a time.
 func documentsFrom(ctx context.Context, c *arcadedb.Client, afterKey string, limit int) ([]DocumentText, error) {
-	return readDocuments(ctx, c, "source_key > :from_key", map[string]any{"from_key": afterKey}, "source_key", limit)
+	return readDocuments(ctx, c, arcadedb.IndexedDocumentType+" WHERE source_key > :from_key", map[string]any{"from_key": afterKey}, "source_key", limit)
 }
 
-func readDocuments(ctx context.Context, c *arcadedb.Client, where string, params map[string]any, order string, limit int) ([]DocumentText, error) {
-	rows, err := c.Query(ctx, fmt.Sprintf("SELECT %s FROM %s WHERE %s ORDER BY %s LIMIT %d",
-		documentTextColumns, arcadedb.IndexedDocumentType, where, order, limit), params)
+// readDocuments reads documents with their text; from is what follows FROM, up to the order.
+func readDocuments(ctx context.Context, c *arcadedb.Client, from string, params map[string]any, order string, limit int) ([]DocumentText, error) {
+	rows, err := c.Query(ctx, fmt.Sprintf("SELECT %s FROM %s ORDER BY %s LIMIT %d", documentTextColumns, from, order, limit), params)
 	if err != nil {
 		return nil, fmt.Errorf("read indexed documents: %w", err)
 	}
