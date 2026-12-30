@@ -7,6 +7,7 @@ import { useCloseRequest } from './useCloseRequest';
 import { useEdgeSwipe } from './useEdgeSwipe';
 import { useScrollLock } from './useScrollLock';
 import { useSheetDrag } from './useSheetDrag';
+import { useVisibleArea } from './useVisibleArea';
 import { Button } from '@/components/ui/button';
 
 /**
@@ -64,6 +65,7 @@ export function Drawer({
       : { isRightOpen: open && !sheet, onRightClose: closeBySwipe },
   );
   const dragRef = useSheetDrag(sheet, closeBySwipe);
+  const area = useVisibleArea(open && sheet);
   const setPanel = useCallback(
     (node: HTMLDivElement | null) => {
       panelRef.current = node;
@@ -128,7 +130,11 @@ export function Drawer({
   if (!open) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-50 lg:hidden" role="presentation">
+    <div
+      className="fixed inset-0 z-50 lg:hidden"
+      role="presentation"
+      style={area && { ...area, bottom: 'auto' }}
+    >
       <button
         type="button"
         aria-label={t('shell.closePanel')}
@@ -144,7 +150,9 @@ export function Drawer({
         aria-label={title}
         className={`absolute flex flex-col overflow-hidden border-border bg-surface shadow-[var(--shadow-drawer)] ${
           sheet
-            ? `inset-x-0 bottom-0 ${tall ? 'h-[85dvh]' : 'max-h-[85dvh]'} rounded-t-xl border-t pb-[env(safe-area-inset-bottom)]`
+            ? `inset-x-0 bottom-0 ${
+                area ? `max-h-full ${tall ? 'h-full' : ''}` : tall ? 'h-[85dvh]' : 'max-h-[85dvh]'
+              } rounded-t-xl border-t pb-[env(safe-area-inset-bottom)]`
             : `top-0 h-[100dvh] ${wide ? 'w-full' : 'w-[min(22rem,88vw)]'} ${
                 side === 'left' ? 'left-0 border-r' : 'right-0 border-l'
               }`

@@ -227,3 +227,42 @@ it('takes the focus into content that mounts after it opened', async () => {
   fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
   expect(document.activeElement).toBe(opener);
 });
+
+describe('Drawer — a sheet and the keyboard', () => {
+  /** A visible part of the page a test shrinks, as a keyboard drawn over the page does. */
+  function stubVisualViewport() {
+    const viewport = Object.assign(new EventTarget(), {
+      height: window.innerHeight,
+      offsetTop: 0,
+      scale: 1,
+    });
+    vi.stubGlobal('visualViewport', viewport);
+    return (next: { height: number; offsetTop?: number; scale?: number }) => {
+      Object.assign(viewport, { offsetTop: 0, scale: 1 }, next);
+      act(() => {
+        viewport.dispatchEvent(new Event('resize'));
+      });
+    };
+  }
+  const layer = () => screen.getByRole('dialog', { name: 'Altro' }).parentElement?.style;
+
+  it('stays in the part of the screen the keyboard leaves, and comes back', () => {
+    const show = stubVisualViewport();
+    mount();
+    expect(layer()?.height).toBe('');
+    show({ height: 420, offsetTop: 96 });
+    expect([layer()?.top, layer()?.height, layer()?.bottom]).toEqual(['96px', '420px', 'auto']);
+    expect(screen.getByRole('dialog', { name: 'Altro' }).className).toContain('max-h-full');
+    show({ height: window.innerHeight });
+    expect(layer()?.height).toBe('');
+  });
+
+  it('does not move for the browser’s own bar, or a page zoomed with two fingers', () => {
+    const show = stubVisualViewport();
+    mount();
+    show({ height: window.innerHeight - 56 });
+    expect(layer()?.height).toBe('');
+    show({ height: window.innerHeight / 2, scale: 2 });
+    expect(layer()?.height).toBe('');
+  });
+});
