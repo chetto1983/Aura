@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 // A file that cannot be read has no text and an all-zero vector, so it scores under every dense
@@ -30,14 +31,7 @@ func (d *DocumentIndex) UnreadableByName(ctx context.Context, filter CandidateFi
 	if query, err = d.validQuery(query); err != nil {
 		return nil, err
 	}
-	asked := slices.DeleteFunc(wordsOfName(query), func(word string) bool {
-		_, stop := documentStopwords[word]
-		return stop
-	})
-	// A number says which file only beside nothing else: "quanto nel 2026" names no "Contratto 2026.pdf".
-	if words := slices.DeleteFunc(slices.Clone(asked), isNumber); len(words) > 0 {
-		asked = words
-	}
+	asked := wordsAsked(query)
 	if len(asked) == 0 {
 		return nil, nil
 	}
@@ -83,6 +77,24 @@ func wordsOfName(text string) []string {
 	})
 }
 
-func isNumber(word string) bool {
-	return !strings.ContainsFunc(word, func(r rune) bool { return !unicode.IsNumber(r) })
+// wordsAsked is what the question can name a file by. A year, a month or a day says which file only beside
+// nothing else, as "quanto nel 2026" names no "Contratto 2026.pdf"; a longer number is an invoice's or an
+// order's.
+func wordsAsked(query string) []string {
+	asked := slices.DeleteFunc(wordsOfName(query), func(word string) bool {
+		_, stop := documentStopwords[word]
+		return stop
+	})
+	if words := slices.DeleteFunc(slices.Clone(asked), partOfADate); len(words) > 0 {
+		return words
+	}
+	return asked
+}
+
+func partOfADate(word string) bool {
+	if strings.ContainsFunc(word, func(r rune) bool { return !unicode.IsNumber(r) }) {
+		return false
+	}
+	year := len(word) == 4 && (strings.HasPrefix(word, "19") || strings.HasPrefix(word, "20"))
+	return year || utf8.RuneCountInString(word) <= 2
 }

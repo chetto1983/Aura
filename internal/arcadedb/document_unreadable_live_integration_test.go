@@ -141,6 +141,17 @@ func TestUnreadableByNameFindsAnAccentedWord(t *testing.T) {
 	}
 }
 
+// An invoice's number names its file; a year names none beside a word.
+func TestUnreadableByNameFindsANumber(t *testing.T) {
+	client, _ := liveDocumentDatabase(t)
+	lockedPaper(t, client, "doc_invoice", "FT_4471.pdf", "FT_4471.pdf FT 4471 pdf")
+	lockedPaper(t, client, "doc_year", "bilancio 2026.pdf", "bilancio 2026.pdf bilancio 2026 pdf")
+	got := askAsTheAgent(t, client, "Quanto è il totale della fattura 4471 del 2026?", 5).ids()
+	if !slices.Equal(got, []string{"doc_invoice"}) {
+		t.Fatalf("answered %v", got)
+	}
+}
+
 // A result too long for the model drops documents from the bottom; the reason goes with the name.
 func TestUnreadableByNameKeepsItsReasonWhenTheAnswerIsCut(t *testing.T) {
 	client, _ := liveDocumentDatabase(t)
