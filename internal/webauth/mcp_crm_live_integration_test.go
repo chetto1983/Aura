@@ -104,11 +104,18 @@ func testLiveCRMTools(t *testing.T, session *sdkmcp.ClientSession) {
 	for _, tool := range listed.Tools {
 		served = append(served, tool.Name)
 	}
-	if pinned := pinnedCRMToolNames(t); !slices.Equal(slices.Sorted(slices.Values(served)), pinned) {
+	// Each server words a tool it does not have its own way.
+	pinned, unknown := pinnedCRMToolNames(t), "not found"
+	if os.Getenv("AURA_CRM_LIVE_SERVER") == "go" {
+		unknown = "unknown tool"
+		// The two of Relaticle's that the service in Go drops.
+		pinned = slices.DeleteFunc(pinned, func(name string) bool { return name == "fetch" || name == "list-custom-fields-tool" })
+	}
+	if !slices.Equal(slices.Sorted(slices.Values(served)), pinned) {
 		t.Fatalf("the image serves %v\nthe tables pin %v", slices.Sorted(slices.Values(served)), pinned)
 	}
-	if _, err := session.CallTool(ctx, &sdkmcp.CallToolParams{Name: "list-emails-tool", Arguments: map[string]any{}}); err == nil || !strings.Contains(err.Error(), "not found") {
-		t.Fatalf("an email tool called by name answered %v, want not found", err)
+	if _, err := session.CallTool(ctx, &sdkmcp.CallToolParams{Name: "list-emails-tool", Arguments: map[string]any{}}); err == nil || !strings.Contains(err.Error(), unknown) {
+		t.Fatalf("an email tool called by name answered %v, want %s", err, unknown)
 	}
 }
 
