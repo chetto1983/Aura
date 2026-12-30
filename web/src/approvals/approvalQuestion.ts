@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
-import { argPairs, type ArgPair } from './approvalArgs';
 import { toolLabel } from '../chat/toolLabel';
+import { argPairs, type ArgPair } from './approvalArgs';
 import {
   parseScheduledConsent,
   SCHEDULED_CONSENT_KEY,
