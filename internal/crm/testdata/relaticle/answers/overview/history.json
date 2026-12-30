@@ -7,7 +7,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"at\":\"2026-12-27T21:01:02+01:00\",\"by\":\"Bruno Prova\",\"source\":\"mcp\",\"event\":\"custom_field_changes\",\"record\":{\"type\":\"task\",\"id\":\"01mawjsq1x5yp9y83490bhah1f\",\"name\":\"Chiamare Àgorà\",\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawjsq1x5yp9y83490bhah1f\"},\"changes\":[{\"field\":\"Opportunità\",\"old\":\"Trattativa 02\",\"new\":null}],\"aura\":{\"run\":\"turn-0a11ce00-0000-4000-8000-000000000001\",\"actor\":\"parent\"}},{\"at\":\"2026-12-27T21:01:02+01:00\",\"by\":\"Anna Prova\",\"source\":\"mcp\",\"event\":\"updated\",\"record\":{\"type\":\"opportunity\",\"id\":\"01mawjsf8v8b0fkxa9jter9r3n\",\"name\":\"Trattativa 00 (rinnovo)\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawjsf8v8b0fkxa9jter9r3n\"},\"changes\":[{\"field\":\"Name\",\"old\":\"Trattativa 00\",\"new\":\"Trattativa 00 (rinnovo)\"},{\"field\":\"Fase\",\"old\":\"Qualificazione\",\"new\":\"Proposta di valore\"},{\"field\":\"Referente\",\"old\":\"Ada Esempio\",\"new\":\"Bruna Prova\"}],\"aura\":null},{\"at\":\"2026-12-27T21:01:02+01:00\",\"by\":\"Carla Prova\",\"source\":\"mcp\",\"event\":\"custom_field_changes\",\"record\":{\"type\":\"company\",\"id\":\"01mawjs5p1tk7hxmxb6em55jy2\",\"name\":\"Società Àgorà & Figli\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawjs5p1tk7hxmxb6em55jy2\"},\"changes\":[{\"field\":\"Fatturato\",\"old\":null,\"new\":\"1234567.89\"}],\"aura\":{\"run\":\"turn-0a11ce00-0000-4000-8000-000000000002\",\"actor\":\"worker\"}},{\"at\":\"2026-12-27T20:55:09+01:00\",\"by\":\"Carla Prova\",\"source\":\"mcp\",\"event\":\"custom_field_changes\",\"record\":{\"type\":\"company\",\"id\":\"01mawjs5p1tk7hxmxb6em55jy2\",\"name\":\"Società Àgorà & Figli\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawjs5p1tk7hxmxb6em55jy2\"},\"changes\":[{\"field\":\"Contratto firmato\",\"old\":\"No\",\"new\":\"Sì\"},{\"field\":\"Fatturato\",\"old\":\"1234567.89\",\"new\":null},{\"field\":\"ICP\",\"old\":\"No\",\"new\":\"Sì\"},{\"field\":\"Responsabile\",\"old\":\"Anna Prova\",\"new\":\"Bruno Prova\"}],\"aura\":null},{\"at\":\"2026-12-27T20:49:17+01:00\",\"by\":\"Bruno Prova\",\"source\":\"mcp\",\"event\":\"custom_field_changes\",\"record\":{\"type\":\"task\",\"id\":\"01mawjsq1x5yp9y83490bhah1f\",\"name\":\"Chiamare Àgorà\",\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawjsq1x5yp9y83490bhah1f\"},\"changes\":[{\"field\":\"Opportunità\",\"old\":null,\"new\":\"Trattativa 02\"},{\"field\":\"Opportunità\",\"old\":null,\"new\":\"Trattativa 00 (rinnovo)\"}],\"aura\":{\"run\":\"turn-0a11ce00-0000-4000-8000-000000000001\",\"actor\":\"parent\"}},{\"at\":\"2026-12-27T20:49:17+01:00\",\"by\":\"Bruno Prova\",\"source\":\"mcp\",\"event\":\"custom_field_changes\",\"record\":{\"type\":\"opportunity\",\"id\":\"01mawjsf8v8b0fkxa9jter9r3n\",\"name\":\"Trattativa 00 (rinnovo)\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawjsf8v8b0fkxa9jter9r3n\"},\"changes\":[{\"field\":\"Fase\",\"old\":\"Prospezione\",\"new\":\"Qualificazione\"},{\"field\":\"Importo\",\"old\":\"0.1\",\"new\":\"0.4\"}],\"aura\":{\"run\":\"turn-0a11ce00-0000-4000-8000-000000000001\",\"actor\":\"parent\"}},{\"at\":\"2026-12-27T20:49:17+01:00\",\"by\":\"Anna Prova\",\"source\":\"mcp\",\"event\":\"custom_field_changes\",\"record\":{\"type\":\"company\",\"id\":\"01mawjs5p1tk7hxmxb6em55jy2\",\"name\":\"Società Àgorà & Figli\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawjs5p1tk7hxmxb6em55jy2\"},\"changes\":[{\"field\":\"Interessi\",\"old\":\"Quadri, Luci\",\"new\":\"Luci\"},{\"field\":\"Zona\",\"old\":\"Nord\",\"new\":\"Centro\"},{\"field\":\"Etichette\",\"old\":\"Cliente, vip\",\"new\":\"Cliente, vip, 2026\"},{\"field\":\"Contratto firmato\",\"old\":\"Sì\",\"new\":\"No\"},{\"field\":\"Ultima visita\",\"old\":\"2026-12-24 09:30:00\",\"new\":\"2026-12-25 08:15:00\"},{\"field\":\"Cliente dal\",\"old\":\"2025-11-22\",\"new\":\"2025-11-23\"},{\"field\":\"Profilo\",\"old\":\"Chi sono quadri cavi Lavorano bene in città\",\"new\":\"Nuovo testo\"},{\"field\":\"Domini\",\"old\":\"agora.example, agora-figli.example\",\"new\":\"agora.example\"},{\"field\":\"ICP\",\"old\":\"Sì\",\"new\":\"No\"},{\"field\":\"Responsabile\",\"old\":\"Bruno Prova\",\"new\":\"Anna Prova\"}],\"aura\":null},{\"at\":\"2026-12-27T20:43:24+01:00\",\"by\":\"Bruno Prova\",\"source\":\"mcp\",\"event\":\"custom_field_changes\",\"record\":{\"type\":\"company\",\"id\":\"01mawjs5p1tk7hxmxb6em55jy2\",\"name\":\"Società Àgorà & Figli\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawjs5p1tk7hxmxb6em55jy2\"},\"changes\":[{\"field\":\"Dipendenti\",\"old\":\"42\",\"new\":\"43\"},{\"field\":\"Settore\",\"old\":\"Impianti elettrici\",\"new\":\"Quadri elettrici\"}],\"aura\":{\"run\":\"turn-0a11ce00-0000-4000-8000-000000000001\",\"actor\":\"parent\"}},{\"at\":\"2026-12-27T20:37:32+01:00\",\"by\":\"Carla Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"note\",\"id\":\"01mawjsz68mbvd19wveze0sb0n\",\"name\":\"Riunione con Àgorà\",\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawjsz68mbvd19wveze0sb0n\"},\"changes\":[{\"field\":\"Title\",\"old\":null,\"new\":\"Riunione con Àgorà\"},{\"field\":\"Opportunità\",\"old\":null,\"new\":\"Trattativa 01\"},{\"field\":\"Opportunità\",\"old\":null,\"new\":\"Trattativa 00\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Ivo Esempio\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Gina Campione\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Persona Cancellata\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Fosca Prova\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Elio Esempio\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Dina Campione\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Clara 😀 Prova\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Berto Esempio\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Alba Campione\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Zeno Prova\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Yuri Esempio\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Xenia Campione\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Walter Prova\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Vera Esempio\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Ugo Campione\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Tea Prova\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Sandro Esempio\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Rita Campione\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Quinto Prova\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Piero Esempio\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Olga Прова\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Élodie Campione\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Nicolò Prova\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Łukasz Esempio\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Zoë Müller\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Carlo D'Amico\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Bruna Prova\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Ada Esempio\"},{\"field\":\"Aziende\",\"old\":null,\"new\":\"Società Àgorà & Figli\"},{\"field\":\"Testo\",\"old\":null,\"new\":\"Riunione Parlato con Ada di 100%_ok\\\\ uno due Città: Forlì\"}],\"aura\":{\"run\":\"turn-0a11ce00-0000-4000-8000-000000000001\",\"actor\":\"parent\"}},{\"at\":\"2026-12-27T20:37:32+01:00\",\"by\":\"Carla Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"task\",\"id\":\"01mawjsq1x5yp9y83490bhah1f\",\"name\":\"Chiamare Àgorà\",\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawjsq1x5yp9y83490bhah1f\"},\"changes\":[{\"field\":\"Title\",\"old\":null,\"new\":\"Chiamare Àgorà\"},{\"field\":\"Assegnatari\",\"old\":null,\"new\":\"Anna Prova\"},{\"field\":\"Aziende\",\"old\":null,\"new\":\"Società Àgorà & Figli\"},{\"field\":\"Scadenza\",\"old\":null,\"new\":\"2026-12-17 09:00:00\"},{\"field\":\"Descrizione\",\"old\":null,\"new\":\"Chiedere di D'Amico [ ] prezzo [x] sconto 50%\"},{\"field\":\"Priorità\",\"old\":null,\"new\":\"Alta\"},{\"field\":\"Stato\",\"old\":null,\"new\":\"Da fare\"}],\"aura\":null},{\"at\":\"2026-12-27T20:37:32+01:00\",\"by\":\"Carla Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"opportunity\",\"id\":\"01mawjsf8v8b0fkxa9jter9r3n\",\"name\":\"Trattativa 00 (rinnovo)\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawjsf8v8b0fkxa9jter9r3n\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Trattativa 00\"},{\"field\":\"Probabilità\",\"old\":null,\"new\":\"0\"},{\"field\":\"Fase\",\"old\":null,\"new\":\"Prospezione\"},{\"field\":\"Data di chiusura\",\"old\":null,\"new\":\"2026-11-17\"},{\"field\":\"Importo\",\"old\":null,\"new\":\"0.1\"}],\"aura\":null},{\"at\":\"2026-12-27T20:37:32+01:00\",\"by\":\"Carla Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"people\",\"id\":\"01mawjs9v05cr313e62n2rxcb8\",\"name\":\"Ada Esempio\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawjs9v05cr313e62n2rxcb8\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Ada Esempio\"},{\"field\":\"Soprannome\",\"old\":null,\"new\":\"Adina\"},{\"field\":\"Compleanno\",\"old\":null,\"new\":\"1980-02-29\"},{\"field\":\"LinkedIn\",\"old\":null,\"new\":\"https://www.linkedin.example/in/Ada\"},{\"field\":\"Qualifica\",\"old\":null,\"new\":\"Ufficio acquisti\"},{\"field\":\"Telefono\",\"old\":null,\"new\":\"+3902123456\"},{\"field\":\"Email\",\"old\":null,\"new\":\"Ada.Esempio@Agora.example, ada@posta.example\"}],\"aura\":null},{\"at\":\"2026-12-27T20:37:32+01:00\",\"by\":\"Anna Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"company\",\"id\":\"01mawjs5p1tk7hxmxb6em55jy2\",\"name\":\"Società Àgorà & Figli\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawjs5p1tk7hxmxb6em55jy2\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Società Àgorà & Figli\"},{\"field\":\"Vecchio codice\",\"old\":null,\"new\":\"C-0001\"},{\"field\":\"Certificazioni\",\"old\":null,\"new\":\"ISO 9001, ISO 14001\"},{\"field\":\"Interessi\",\"old\":null,\"new\":\"Quadri, Luci\"},{\"field\":\"Dimensione\",\"old\":null,\"new\":\"Media\"},{\"field\":\"Pagamento\",\"old\":null,\"new\":\"Bonifico\"},{\"field\":\"Zona\",\"old\":null,\"new\":\"Nord\"},{\"field\":\"Etichette\",\"old\":null,\"new\":\"Cliente, vip\"},{\"field\":\"Sito\",\"old\":null,\"new\":\"agora.example/Prodotti\"},{\"field\":\"Centralino\",\"old\":null,\"new\":\"+3902123456\"},{\"field\":\"Email amministrazione\",\"old\":null,\"new\":\"Conti@Agora.example\"},{\"field\":\"Colore\",\"old\":null,\"new\":\"#0A80EA\"},{\"field\":\"Contratto firmato\",\"old\":null,\"new\":\"Sì\"},{\"field\":\"Fornitore\",\"old\":null,\"new\":\"No\"},{\"field\":\"Ultima visita\",\"old\":null,\"new\":\"2026-12-24 09:30:00\"},{\"field\":\"Cliente dal\",\"old\":null,\"new\":\"2025-11-22\"},{\"field\":\"Fatturato\",\"old\":null,\"new\":\"1234567.89\"},{\"field\":\"Dipendenti\",\"old\":null,\"new\":\"42\"},{\"field\":\"Profilo\",\"old\":null,\"new\":\"Chi sono quadri cavi Lavorano bene in città\"},{\"field\":\"Indirizzo\",\"old\":null,\"new\":\"Via Prova 1 20100 Milano\"},{\"field\":\"Settore\",\"old\":null,\"new\":\"Impianti elettrici\"},{\"field\":\"LinkedIn\",\"old\":null,\"new\":\"https://linkedin.example/company/Agora\"},{\"field\":\"Domini\",\"old\":null,\"new\":\"agora.example, agora-figli.example\"},{\"field\":\"ICP\",\"old\":null,\"new\":\"Sì\"}],\"aura\":null},{\"at\":\"2026-12-26T23:00:26+01:00\",\"by\":\"Elena Prova\",\"source\":\"mcp\",\"event\":\"custom_field_changes\",\"record\":{\"type\":\"note\",\"id\":\"01mawjt1f872m8a8mxyc8ebk1p\",\"name\":\"Telefonata 00\",\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawjt1f872m8a8mxyc8ebk1p\"},\"changes\":[{\"field\":\"Opportunità\",\"old\":null,\"new\":\"Trattativa 00 (rinnovo)\"}],\"aura\":{\"run\":\"turn-0a11ce00-0000-4000-8000-000000000002\",\"actor\":\"worker\"}},{\"at\":\"2026-12-26T03:36:31+01:00\",\"by\":\"Bruno Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"people\",\"id\":\"01mawjsbja611eka92q4gtd1qp\",\"name\":\"Quinto Prova\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawjsbja611eka92q4gtd1qp\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Quinto Prova\"},{\"field\":\"Qualifica\",\"old\":null,\"new\":\"Tecnico\"},{\"field\":\"Telefono\",\"old\":null,\"new\":\"+442079460958\"},{\"field\":\"Email\",\"old\":null,\"new\":\"persona09@esempio.example\"}],\"aura\":null},{\"at\":\"2026-12-26T00:36:21+01:00\",\"by\":\"Carla Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"note\",\"id\":\"01mawjt1f872m8a8mxyc8ebk1p\",\"name\":\"Telefonata 00\",\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawjt1f872m8a8mxyc8ebk1p\"},\"changes\":[{\"field\":\"Title\",\"old\":null,\"new\":\"Telefonata 00\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Ada Esempio\"},{\"field\":\"Aziende\",\"old\":null,\"new\":\"Società Àgorà & Figli\"},{\"field\":\"Testo\",\"old\":null,\"new\":\"Richiamare fra 1 giorni\"}],\"aura\":null},{\"at\":\"2026-12-25T15:36:25+01:00\",\"by\":\"Carla Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"task\",\"id\":\"01mawjswatcbhcmtq8ay1k6d2r\",\"name\":\"Fra sette giorni, di mattina\",\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawjswatcbhcmtq8ay1k6d2r\"},\"changes\":[{\"field\":\"Title\",\"old\":null,\"new\":\"Fra sette giorni, di mattina\"},{\"field\":\"Scadenza\",\"old\":null,\"new\":\"2027-01-03 06:00:00\"},{\"field\":\"Stato\",\"old\":null,\"new\":\"Da fare\"}],\"aura\":null},{\"at\":\"2026-12-25T10:00:00+01:00\",\"by\":\"Dario D'Oltremare\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"opportunity\",\"id\":\"01mawjsjm5fg3pnsxhfkwjce46\",\"name\":\"Trattativa 11\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawjsjm5fg3pnsxhfkwjce46\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Trattativa 11\"},{\"field\":\"Probabilità\",\"old\":null,\"new\":\"33\"},{\"field\":\"Fase\",\"old\":null,\"new\":\"Qualificazione\"},{\"field\":\"Data di chiusura\",\"old\":null,\"new\":\"2026-12-20\"},{\"field\":\"Importo\",\"old\":null,\"new\":\"15000\"}],\"aura\":null},{\"at\":\"2026-12-24T10:35:30+01:00\",\"by\":\"Anna Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"people\",\"id\":\"01mawjscy3qhn3k0gwh0xn4yp8\",\"name\":\"Zeno Prova\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawjscy3qhn3k0gwh0xn4yp8\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Zeno Prova\"},{\"field\":\"Qualifica\",\"old\":null,\"new\":\"Tecnico\"},{\"field\":\"Telefono\",\"old\":null,\"new\":\"+442079460118\"},{\"field\":\"Email\",\"old\":null,\"new\":\"persona18@esempio.example\"}],\"aura\":null},{\"at\":\"2026-12-24T04:35:10+01:00\",\"by\":\"Carla Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"note\",\"id\":\"01mawjt3z4ba58dqey2jkejh7f\",\"name\":\"Telefonata 10\",\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawjt3z4ba58dqey2jkejh7f\"},\"changes\":[{\"field\":\"Title\",\"old\":null,\"new\":\"Telefonata 10\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Rita Campione\"},{\"field\":\"Aziende\",\"old\":null,\"new\":\"D'Amico Impianti\"},{\"field\":\"Testo\",\"old\":null,\"new\":\"Richiamare fra 11 giorni\"}],\"aura\":null},{\"at\":\"2026-12-23T19:30:32+01:00\",\"by\":\"Carla Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"company\",\"id\":\"01mawjs6hcz7bm3mae4a0pnkk8\",\"name\":\"100%_ok\\\\\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawjs6hcz7bm3mae4a0pnkk8\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"100%_ok\\\\\"},{\"field\":\"Zona\",\"old\":null,\"new\":\"Nord\"},{\"field\":\"Fatturato\",\"old\":null,\"new\":\"0\"},{\"field\":\"Dipendenti\",\"old\":null,\"new\":\"0\"},{\"field\":\"Settore\",\"old\":null,\"new\":\"sconto 50%_netto\\\\\"}],\"aura\":null},{\"at\":\"2026-12-23T19:26:32+01:00\",\"by\":\"Bruno Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"opportunity\",\"id\":\"01mawjsj3g028rdgm5pmbh4pjs\",\"name\":\"Trattativa 09\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawjsj3g028rdgm5pmbh4pjs\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Trattativa 09\"},{\"field\":\"Probabilità\",\"old\":null,\"new\":\"27\"},{\"field\":\"Fase\",\"old\":null,\"new\":\"Chiusa persa\"},{\"field\":\"Data di chiusura\",\"old\":null,\"new\":\"2026-12-14\"},{\"field\":\"Importo\",\"old\":null,\"new\":\"250\"}],\"aura\":null},{\"at\":\"2026-12-23T10:35:18+01:00\",\"by\":\"Bruno Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"task\",\"id\":\"01mawjsrana1cfcmwh08jnjrf9\",\"name\":\"Scaduta da molto\",\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawjsrana1cfcmwh08jnjrf9\"},\"changes\":[{\"field\":\"Title\",\"old\":null,\"new\":\"Scaduta da molto\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Ada Esempio\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Persona Cancellata\"},{\"field\":\"Scadenza\",\"old\":null,\"new\":\"2026-11-12 12:00:00\"},{\"field\":\"Priorità\",\"old\":null,\"new\":\"Bassa\"},{\"field\":\"Stato\",\"old\":null,\"new\":\"Da fare\"}],\"aura\":{\"run\":\"turn-0a11ce00-0000-4000-8000-000000000001\",\"actor\":\"parent\"}},{\"at\":\"2026-12-22T17:34:29+01:00\",\"by\":\"Elena Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"people\",\"id\":\"01mawjsehdhkpzx363d1z2exdx\",\"name\":\"Ivo Esempio\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawjsehdhkpzx363d1z2exdx\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Ivo Esempio\"},{\"field\":\"Qualifica\",\"old\":null,\"new\":\"Tecnico\"},{\"field\":\"Telefono\",\"old\":null,\"new\":\"+442079460127\"},{\"field\":\"Email\",\"old\":null,\"new\":\"persona27@esempio.example\"}],\"aura\":null},{\"at\":\"2026-12-22T08:33:59+01:00\",\"by\":\"Elena Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"note\",\"id\":\"01mawjt0qr736x3jx24dkgpcwx\",\"name\":\"Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Fine del nome 1\",\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawjt0qr736x3jx24dkgpcwx\"},\"changes\":[{\"field\":\"Title\",\"old\":null,\"new\":\"Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Fine del nome 1\"},{\"field\":\"Opportunità\",\"old\":null,\"new\":\"Trattativa 02\"},{\"field\":\"Testo\",\"old\":null,\"new\":\"Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola… (shortened)\"}],\"aura\":null}],\"days\":7,\"page\":1,\"total\":27,\"has_more\":true,\"next_page\":2}",
+    "text": "{\"items\":[{\"at\":\"2026-12-28T06:25:35+01:00\",\"by\":\"Bruno Prova\",\"source\":\"mcp\",\"event\":\"custom_field_changes\",\"record\":{\"type\":\"task\",\"id\":\"01maxk3fbj3vdhj8k05qdjeqyy\",\"name\":\"Chiamare Àgorà\",\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01maxk3fbj3vdhj8k05qdjeqyy\"},\"changes\":[{\"field\":\"Opportunità\",\"old\":\"Trattativa 02\",\"new\":null}],\"aura\":{\"run\":\"turn-0a11ce00-0000-4000-8000-000000000001\",\"actor\":\"parent\"}},{\"at\":\"2026-12-28T06:25:35+01:00\",\"by\":\"Anna Prova\",\"source\":\"mcp\",\"event\":\"updated\",\"record\":{\"type\":\"opportunity\",\"id\":\"01maxk37tmxda7z3nyxyj2tpts\",\"name\":\"Trattativa 00 (rinnovo)\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01maxk37tmxda7z3nyxyj2tpts\"},\"changes\":[{\"field\":\"Name\",\"old\":\"Trattativa 00\",\"new\":\"Trattativa 00 (rinnovo)\"},{\"field\":\"Fase\",\"old\":\"Qualificazione\",\"new\":\"Proposta di valore\"},{\"field\":\"Referente\",\"old\":\"Ada Esempio\",\"new\":\"Bruna Prova\"}],\"aura\":null},{\"at\":\"2026-12-28T06:25:35+01:00\",\"by\":\"Carla Prova\",\"source\":\"mcp\",\"event\":\"custom_field_changes\",\"record\":{\"type\":\"company\",\"id\":\"01maxk2xqyhpxezww6s8k7jq69\",\"name\":\"Società Àgorà & Figli\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maxk2xqyhpxezww6s8k7jq69\"},\"changes\":[{\"field\":\"Fatturato\",\"old\":null,\"new\":\"1234567.89\"}],\"aura\":{\"run\":\"turn-0a11ce00-0000-4000-8000-000000000002\",\"actor\":\"worker\"}},{\"at\":\"2026-12-28T06:19:42+01:00\",\"by\":\"Carla Prova\",\"source\":\"mcp\",\"event\":\"custom_field_changes\",\"record\":{\"type\":\"company\",\"id\":\"01maxk2xqyhpxezww6s8k7jq69\",\"name\":\"Società Àgorà & Figli\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maxk2xqyhpxezww6s8k7jq69\"},\"changes\":[{\"field\":\"Contratto firmato\",\"old\":\"No\",\"new\":\"Sì\"},{\"field\":\"Fatturato\",\"old\":\"1234567.89\",\"new\":null},{\"field\":\"ICP\",\"old\":\"No\",\"new\":\"Sì\"},{\"field\":\"Responsabile\",\"old\":\"Anna Prova\",\"new\":\"Bruno Prova\"}],\"aura\":null},{\"at\":\"2026-12-28T06:13:50+01:00\",\"by\":\"Bruno Prova\",\"source\":\"mcp\",\"event\":\"custom_field_changes\",\"record\":{\"type\":\"task\",\"id\":\"01maxk3fbj3vdhj8k05qdjeqyy\",\"name\":\"Chiamare Àgorà\",\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01maxk3fbj3vdhj8k05qdjeqyy\"},\"changes\":[{\"field\":\"Opportunità\",\"old\":null,\"new\":\"Trattativa 02\"},{\"field\":\"Opportunità\",\"old\":null,\"new\":\"Trattativa 00 (rinnovo)\"}],\"aura\":{\"run\":\"turn-0a11ce00-0000-4000-8000-000000000001\",\"actor\":\"parent\"}},{\"at\":\"2026-12-28T06:13:50+01:00\",\"by\":\"Bruno Prova\",\"source\":\"mcp\",\"event\":\"custom_field_changes\",\"record\":{\"type\":\"opportunity\",\"id\":\"01maxk37tmxda7z3nyxyj2tpts\",\"name\":\"Trattativa 00 (rinnovo)\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01maxk37tmxda7z3nyxyj2tpts\"},\"changes\":[{\"field\":\"Fase\",\"old\":\"Prospezione\",\"new\":\"Qualificazione\"},{\"field\":\"Importo\",\"old\":\"0.1\",\"new\":\"0.4\"}],\"aura\":{\"run\":\"turn-0a11ce00-0000-4000-8000-000000000001\",\"actor\":\"parent\"}},{\"at\":\"2026-12-28T06:13:50+01:00\",\"by\":\"Anna Prova\",\"source\":\"mcp\",\"event\":\"custom_field_changes\",\"record\":{\"type\":\"company\",\"id\":\"01maxk2xqyhpxezww6s8k7jq69\",\"name\":\"Società Àgorà & Figli\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maxk2xqyhpxezww6s8k7jq69\"},\"changes\":[{\"field\":\"Interessi\",\"old\":\"Quadri, Luci\",\"new\":\"Luci\"},{\"field\":\"Zona\",\"old\":\"Nord\",\"new\":\"Centro\"},{\"field\":\"Etichette\",\"old\":\"Cliente, vip\",\"new\":\"Cliente, vip, 2026\"},{\"field\":\"Contratto firmato\",\"old\":\"Sì\",\"new\":\"No\"},{\"field\":\"Ultima visita\",\"old\":\"2026-12-25 09:30:00\",\"new\":\"2026-12-26 08:15:00\"},{\"field\":\"Cliente dal\",\"old\":\"2025-11-23\",\"new\":\"2025-11-24\"},{\"field\":\"Profilo\",\"old\":\"Chi sono quadri cavi Lavorano bene in città\",\"new\":\"Nuovo testo\"},{\"field\":\"Domini\",\"old\":\"agora.example, agora-figli.example\",\"new\":\"agora.example\"},{\"field\":\"ICP\",\"old\":\"Sì\",\"new\":\"No\"},{\"field\":\"Responsabile\",\"old\":\"Bruno Prova\",\"new\":\"Anna Prova\"}],\"aura\":null},{\"at\":\"2026-12-28T06:07:57+01:00\",\"by\":\"Bruno Prova\",\"source\":\"mcp\",\"event\":\"custom_field_changes\",\"record\":{\"type\":\"company\",\"id\":\"01maxk2xqyhpxezww6s8k7jq69\",\"name\":\"Società Àgorà & Figli\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maxk2xqyhpxezww6s8k7jq69\"},\"changes\":[{\"field\":\"Dipendenti\",\"old\":\"42\",\"new\":\"43\"},{\"field\":\"Settore\",\"old\":\"Impianti elettrici\",\"new\":\"Quadri elettrici\"}],\"aura\":{\"run\":\"turn-0a11ce00-0000-4000-8000-000000000001\",\"actor\":\"parent\"}},{\"at\":\"2026-12-28T06:02:05+01:00\",\"by\":\"Carla Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"note\",\"id\":\"01maxk3n8rn2zcbda3412d157z\",\"name\":\"Riunione con Àgorà\",\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3n8rn2zcbda3412d157z\"},\"changes\":[{\"field\":\"Title\",\"old\":null,\"new\":\"Riunione con Àgorà\"},{\"field\":\"Opportunità\",\"old\":null,\"new\":\"Trattativa 01\"},{\"field\":\"Opportunità\",\"old\":null,\"new\":\"Trattativa 00\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Ivo Esempio\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Gina Campione\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Persona Cancellata\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Fosca Prova\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Elio Esempio\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Dina Campione\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Clara 😀 Prova\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Berto Esempio\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Alba Campione\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Zeno Prova\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Yuri Esempio\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Xenia Campione\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Walter Prova\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Vera Esempio\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Ugo Campione\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Tea Prova\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Sandro Esempio\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Rita Campione\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Quinto Prova\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Piero Esempio\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Olga Прова\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Élodie Campione\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Nicolò Prova\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Łukasz Esempio\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Zoë Müller\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Carlo D'Amico\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Bruna Prova\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Ada Esempio\"},{\"field\":\"Aziende\",\"old\":null,\"new\":\"Società Àgorà & Figli\"},{\"field\":\"Testo\",\"old\":null,\"new\":\"Riunione Parlato con Ada di 100%_ok\\\\ uno due Città: Forlì\"}],\"aura\":{\"run\":\"turn-0a11ce00-0000-4000-8000-000000000001\",\"actor\":\"parent\"}},{\"at\":\"2026-12-28T06:02:05+01:00\",\"by\":\"Carla Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"task\",\"id\":\"01maxk3fbj3vdhj8k05qdjeqyy\",\"name\":\"Chiamare Àgorà\",\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01maxk3fbj3vdhj8k05qdjeqyy\"},\"changes\":[{\"field\":\"Title\",\"old\":null,\"new\":\"Chiamare Àgorà\"},{\"field\":\"Assegnatari\",\"old\":null,\"new\":\"Anna Prova\"},{\"field\":\"Aziende\",\"old\":null,\"new\":\"Società Àgorà & Figli\"},{\"field\":\"Scadenza\",\"old\":null,\"new\":\"2026-12-18 09:00:00\"},{\"field\":\"Descrizione\",\"old\":null,\"new\":\"Chiedere di D'Amico [ ] prezzo [x] sconto 50%\"},{\"field\":\"Priorità\",\"old\":null,\"new\":\"Alta\"},{\"field\":\"Stato\",\"old\":null,\"new\":\"Da fare\"}],\"aura\":null},{\"at\":\"2026-12-28T06:02:05+01:00\",\"by\":\"Carla Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"opportunity\",\"id\":\"01maxk37tmxda7z3nyxyj2tpts\",\"name\":\"Trattativa 00 (rinnovo)\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01maxk37tmxda7z3nyxyj2tpts\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Trattativa 00\"},{\"field\":\"Probabilità\",\"old\":null,\"new\":\"0\"},{\"field\":\"Fase\",\"old\":null,\"new\":\"Prospezione\"},{\"field\":\"Data di chiusura\",\"old\":null,\"new\":\"2026-11-18\"},{\"field\":\"Importo\",\"old\":null,\"new\":\"0.1\"}],\"aura\":null},{\"at\":\"2026-12-28T06:02:05+01:00\",\"by\":\"Carla Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"people\",\"id\":\"01maxk31pn9yvz0r6pzqr10dev\",\"name\":\"Ada Esempio\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01maxk31pn9yvz0r6pzqr10dev\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Ada Esempio\"},{\"field\":\"Soprannome\",\"old\":null,\"new\":\"Adina\"},{\"field\":\"Compleanno\",\"old\":null,\"new\":\"1980-02-29\"},{\"field\":\"LinkedIn\",\"old\":null,\"new\":\"https://www.linkedin.example/in/Ada\"},{\"field\":\"Qualifica\",\"old\":null,\"new\":\"Ufficio acquisti\"},{\"field\":\"Telefono\",\"old\":null,\"new\":\"+3902123456\"},{\"field\":\"Email\",\"old\":null,\"new\":\"Ada.Esempio@Agora.example, ada@posta.example\"}],\"aura\":null},{\"at\":\"2026-12-28T06:02:05+01:00\",\"by\":\"Anna Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"company\",\"id\":\"01maxk2xqyhpxezww6s8k7jq69\",\"name\":\"Società Àgorà & Figli\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maxk2xqyhpxezww6s8k7jq69\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Società Àgorà & Figli\"},{\"field\":\"Vecchio codice\",\"old\":null,\"new\":\"C-0001\"},{\"field\":\"Certificazioni\",\"old\":null,\"new\":\"ISO 9001, ISO 14001\"},{\"field\":\"Interessi\",\"old\":null,\"new\":\"Quadri, Luci\"},{\"field\":\"Dimensione\",\"old\":null,\"new\":\"Media\"},{\"field\":\"Pagamento\",\"old\":null,\"new\":\"Bonifico\"},{\"field\":\"Zona\",\"old\":null,\"new\":\"Nord\"},{\"field\":\"Etichette\",\"old\":null,\"new\":\"Cliente, vip\"},{\"field\":\"Sito\",\"old\":null,\"new\":\"agora.example/Prodotti\"},{\"field\":\"Centralino\",\"old\":null,\"new\":\"+3902123456\"},{\"field\":\"Email amministrazione\",\"old\":null,\"new\":\"Conti@Agora.example\"},{\"field\":\"Colore\",\"old\":null,\"new\":\"#0A80EA\"},{\"field\":\"Contratto firmato\",\"old\":null,\"new\":\"Sì\"},{\"field\":\"Fornitore\",\"old\":null,\"new\":\"No\"},{\"field\":\"Ultima visita\",\"old\":null,\"new\":\"2026-12-25 09:30:00\"},{\"field\":\"Cliente dal\",\"old\":null,\"new\":\"2025-11-23\"},{\"field\":\"Fatturato\",\"old\":null,\"new\":\"1234567.89\"},{\"field\":\"Dipendenti\",\"old\":null,\"new\":\"42\"},{\"field\":\"Profilo\",\"old\":null,\"new\":\"Chi sono quadri cavi Lavorano bene in città\"},{\"field\":\"Indirizzo\",\"old\":null,\"new\":\"Via Prova 1 20100 Milano\"},{\"field\":\"Settore\",\"old\":null,\"new\":\"Impianti elettrici\"},{\"field\":\"LinkedIn\",\"old\":null,\"new\":\"https://linkedin.example/company/Agora\"},{\"field\":\"Domini\",\"old\":null,\"new\":\"agora.example, agora-figli.example\"},{\"field\":\"ICP\",\"old\":null,\"new\":\"Sì\"}],\"aura\":null},{\"at\":\"2026-12-27T08:24:59+01:00\",\"by\":\"Elena Prova\",\"source\":\"mcp\",\"event\":\"custom_field_changes\",\"record\":{\"type\":\"note\",\"id\":\"01maxk3qj515xrw9e366rc8keg\",\"name\":\"Telefonata 00\",\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3qj515xrw9e366rc8keg\"},\"changes\":[{\"field\":\"Opportunità\",\"old\":null,\"new\":\"Trattativa 00 (rinnovo)\"}],\"aura\":{\"run\":\"turn-0a11ce00-0000-4000-8000-000000000002\",\"actor\":\"worker\"}},{\"at\":\"2026-12-26T13:01:04+01:00\",\"by\":\"Bruno Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"people\",\"id\":\"01maxk33c4j2zhmagp4ebp5fb7\",\"name\":\"Quinto Prova\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01maxk33c4j2zhmagp4ebp5fb7\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Quinto Prova\"},{\"field\":\"Qualifica\",\"old\":null,\"new\":\"Tecnico\"},{\"field\":\"Telefono\",\"old\":null,\"new\":\"+442079460958\"},{\"field\":\"Email\",\"old\":null,\"new\":\"persona09@esempio.example\"}],\"aura\":null},{\"at\":\"2026-12-26T10:00:54+01:00\",\"by\":\"Carla Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"note\",\"id\":\"01maxk3qj515xrw9e366rc8keg\",\"name\":\"Telefonata 00\",\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3qj515xrw9e366rc8keg\"},\"changes\":[{\"field\":\"Title\",\"old\":null,\"new\":\"Telefonata 00\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Ada Esempio\"},{\"field\":\"Aziende\",\"old\":null,\"new\":\"Società Àgorà & Figli\"},{\"field\":\"Testo\",\"old\":null,\"new\":\"Richiamare fra 1 giorni\"}],\"aura\":null},{\"at\":\"2026-12-26T10:00:00+01:00\",\"by\":\"Dario D'Oltremare\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"opportunity\",\"id\":\"01maxk3ak3c29mb0ya7j7t89wp\",\"name\":\"Trattativa 11\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01maxk3ak3c29mb0ya7j7t89wp\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Trattativa 11\"},{\"field\":\"Probabilità\",\"old\":null,\"new\":\"33\"},{\"field\":\"Fase\",\"old\":null,\"new\":\"Qualificazione\"},{\"field\":\"Data di chiusura\",\"old\":null,\"new\":\"2026-12-21\"},{\"field\":\"Importo\",\"old\":null,\"new\":\"15000\"}],\"aura\":null},{\"at\":\"2026-12-26T01:00:58+01:00\",\"by\":\"Carla Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"task\",\"id\":\"01maxk3kdtyrnzkhd56van73qk\",\"name\":\"Fra sette giorni, di mattina\",\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01maxk3kdtyrnzkhd56van73qk\"},\"changes\":[{\"field\":\"Title\",\"old\":null,\"new\":\"Fra sette giorni, di mattina\"},{\"field\":\"Scadenza\",\"old\":null,\"new\":\"2027-01-04 06:00:00\"},{\"field\":\"Stato\",\"old\":null,\"new\":\"Da fare\"}],\"aura\":null},{\"at\":\"2026-12-24T20:00:03+01:00\",\"by\":\"Anna Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"people\",\"id\":\"01maxk354w10dqvwfw2ejpxse1\",\"name\":\"Zeno Prova\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01maxk354w10dqvwfw2ejpxse1\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Zeno Prova\"},{\"field\":\"Qualifica\",\"old\":null,\"new\":\"Tecnico\"},{\"field\":\"Telefono\",\"old\":null,\"new\":\"+442079460118\"},{\"field\":\"Email\",\"old\":null,\"new\":\"persona18@esempio.example\"}],\"aura\":null},{\"at\":\"2026-12-24T13:59:43+01:00\",\"by\":\"Carla Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"note\",\"id\":\"01maxk3ssmn9r54zvc786r07hx\",\"name\":\"Telefonata 10\",\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3ssmn9r54zvc786r07hx\"},\"changes\":[{\"field\":\"Title\",\"old\":null,\"new\":\"Telefonata 10\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Rita Campione\"},{\"field\":\"Aziende\",\"old\":null,\"new\":\"D'Amico Impianti\"},{\"field\":\"Testo\",\"old\":null,\"new\":\"Richiamare fra 11 giorni\"}],\"aura\":null},{\"at\":\"2026-12-24T04:55:05+01:00\",\"by\":\"Carla Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"company\",\"id\":\"01maxk2yfv8e1kzh87y3jv9rn0\",\"name\":\"100%_ok\\\\\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maxk2yfv8e1kzh87y3jv9rn0\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"100%_ok\\\\\"},{\"field\":\"Zona\",\"old\":null,\"new\":\"Nord\"},{\"field\":\"Fatturato\",\"old\":null,\"new\":\"0\"},{\"field\":\"Dipendenti\",\"old\":null,\"new\":\"0\"},{\"field\":\"Settore\",\"old\":null,\"new\":\"sconto 50%_netto\\\\\"}],\"aura\":null},{\"at\":\"2026-12-24T04:51:05+01:00\",\"by\":\"Bruno Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"opportunity\",\"id\":\"01maxk3a2ez7g66e25cv3p35c9\",\"name\":\"Trattativa 09\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01maxk3a2ez7g66e25cv3p35c9\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Trattativa 09\"},{\"field\":\"Probabilità\",\"old\":null,\"new\":\"27\"},{\"field\":\"Fase\",\"old\":null,\"new\":\"Chiusa persa\"},{\"field\":\"Data di chiusura\",\"old\":null,\"new\":\"2026-12-15\"},{\"field\":\"Importo\",\"old\":null,\"new\":\"250\"}],\"aura\":null},{\"at\":\"2026-12-23T19:59:51+01:00\",\"by\":\"Bruno Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"task\",\"id\":\"01maxk3gc6xtag53xmgym9eafe\",\"name\":\"Scaduta da molto\",\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01maxk3gc6xtag53xmgym9eafe\"},\"changes\":[{\"field\":\"Title\",\"old\":null,\"new\":\"Scaduta da molto\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Ada Esempio\"},{\"field\":\"Persone\",\"old\":null,\"new\":\"Persona Cancellata\"},{\"field\":\"Scadenza\",\"old\":null,\"new\":\"2026-11-13 12:00:00\"},{\"field\":\"Priorità\",\"old\":null,\"new\":\"Bassa\"},{\"field\":\"Stato\",\"old\":null,\"new\":\"Da fare\"}],\"aura\":{\"run\":\"turn-0a11ce00-0000-4000-8000-000000000001\",\"actor\":\"parent\"}},{\"at\":\"2026-12-23T02:59:02+01:00\",\"by\":\"Elena Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"people\",\"id\":\"01maxk377ye0f3sq370cen201g\",\"name\":\"Ivo Esempio\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01maxk377ye0f3sq370cen201g\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Ivo Esempio\"},{\"field\":\"Qualifica\",\"old\":null,\"new\":\"Tecnico\"},{\"field\":\"Telefono\",\"old\":null,\"new\":\"+442079460127\"},{\"field\":\"Email\",\"old\":null,\"new\":\"persona27@esempio.example\"}],\"aura\":null},{\"at\":\"2026-12-22T17:58:32+01:00\",\"by\":\"Elena Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"note\",\"id\":\"01maxk3pyz2jkgm6yn2qkgp1sv\",\"name\":\"Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Fine del nome 1\",\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3pyz2jkgm6yn2qkgp1sv\"},\"changes\":[{\"field\":\"Title\",\"old\":null,\"new\":\"Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Fine del nome 1\"},{\"field\":\"Opportunità\",\"old\":null,\"new\":\"Trattativa 02\"},{\"field\":\"Testo\",\"old\":null,\"new\":\"Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola… (shortened)\"}],\"aura\":null}],\"days\":7,\"page\":1,\"total\":27,\"has_more\":true,\"next_page\":2}",
     "type": "text"
    }
   ],
@@ -16,7 +16,7 @@
    "has_more": true,
    "items": [
     {
-     "at": "2026-12-27T21:01:02+01:00",
+     "at": "2026-12-28T06:25:35+01:00",
      "aura": {
       "actor": "parent",
       "run": "turn-0a11ce00-0000-4000-8000-000000000001"
@@ -31,15 +31,15 @@
      ],
      "event": "custom_field_changes",
      "record": {
-      "id": "01mawjsq1x5yp9y83490bhah1f",
+      "id": "01maxk3fbj3vdhj8k05qdjeqyy",
       "name": "Chiamare Àgorà",
       "type": "task",
-      "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawjsq1x5yp9y83490bhah1f"
+      "url": "http://127.0.0.1:8089/app/aura/tasks?task=01maxk3fbj3vdhj8k05qdjeqyy"
      },
      "source": "mcp"
     },
     {
-     "at": "2026-12-27T21:01:02+01:00",
+     "at": "2026-12-28T06:25:35+01:00",
      "aura": null,
      "by": "Anna Prova",
      "changes": [
@@ -61,15 +61,15 @@
      ],
      "event": "updated",
      "record": {
-      "id": "01mawjsf8v8b0fkxa9jter9r3n",
+      "id": "01maxk37tmxda7z3nyxyj2tpts",
       "name": "Trattativa 00 (rinnovo)",
       "type": "opportunity",
-      "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawjsf8v8b0fkxa9jter9r3n"
+      "url": "http://127.0.0.1:8089/app/aura/opportunities/01maxk37tmxda7z3nyxyj2tpts"
      },
      "source": "mcp"
     },
     {
-     "at": "2026-12-27T21:01:02+01:00",
+     "at": "2026-12-28T06:25:35+01:00",
      "aura": {
       "actor": "worker",
       "run": "turn-0a11ce00-0000-4000-8000-000000000002"
@@ -84,15 +84,15 @@
      ],
      "event": "custom_field_changes",
      "record": {
-      "id": "01mawjs5p1tk7hxmxb6em55jy2",
+      "id": "01maxk2xqyhpxezww6s8k7jq69",
       "name": "Società Àgorà & Figli",
       "type": "company",
-      "url": "http://127.0.0.1:8089/app/aura/companies/01mawjs5p1tk7hxmxb6em55jy2"
+      "url": "http://127.0.0.1:8089/app/aura/companies/01maxk2xqyhpxezww6s8k7jq69"
      },
      "source": "mcp"
     },
     {
-     "at": "2026-12-27T20:55:09+01:00",
+     "at": "2026-12-28T06:19:42+01:00",
      "aura": null,
      "by": "Carla Prova",
      "changes": [
@@ -119,15 +119,15 @@
      ],
      "event": "custom_field_changes",
      "record": {
-      "id": "01mawjs5p1tk7hxmxb6em55jy2",
+      "id": "01maxk2xqyhpxezww6s8k7jq69",
       "name": "Società Àgorà & Figli",
       "type": "company",
-      "url": "http://127.0.0.1:8089/app/aura/companies/01mawjs5p1tk7hxmxb6em55jy2"
+      "url": "http://127.0.0.1:8089/app/aura/companies/01maxk2xqyhpxezww6s8k7jq69"
      },
      "source": "mcp"
     },
     {
-     "at": "2026-12-27T20:49:17+01:00",
+     "at": "2026-12-28T06:13:50+01:00",
      "aura": {
       "actor": "parent",
       "run": "turn-0a11ce00-0000-4000-8000-000000000001"
@@ -147,15 +147,15 @@
      ],
      "event": "custom_field_changes",
      "record": {
-      "id": "01mawjsq1x5yp9y83490bhah1f",
+      "id": "01maxk3fbj3vdhj8k05qdjeqyy",
       "name": "Chiamare Àgorà",
       "type": "task",
-      "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawjsq1x5yp9y83490bhah1f"
+      "url": "http://127.0.0.1:8089/app/aura/tasks?task=01maxk3fbj3vdhj8k05qdjeqyy"
      },
      "source": "mcp"
     },
     {
-     "at": "2026-12-27T20:49:17+01:00",
+     "at": "2026-12-28T06:13:50+01:00",
      "aura": {
       "actor": "parent",
       "run": "turn-0a11ce00-0000-4000-8000-000000000001"
@@ -175,15 +175,15 @@
      ],
      "event": "custom_field_changes",
      "record": {
-      "id": "01mawjsf8v8b0fkxa9jter9r3n",
+      "id": "01maxk37tmxda7z3nyxyj2tpts",
       "name": "Trattativa 00 (rinnovo)",
       "type": "opportunity",
-      "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawjsf8v8b0fkxa9jter9r3n"
+      "url": "http://127.0.0.1:8089/app/aura/opportunities/01maxk37tmxda7z3nyxyj2tpts"
      },
      "source": "mcp"
     },
     {
-     "at": "2026-12-27T20:49:17+01:00",
+     "at": "2026-12-28T06:13:50+01:00",
      "aura": null,
      "by": "Anna Prova",
      "changes": [
@@ -209,13 +209,13 @@
       },
       {
        "field": "Ultima visita",
-       "new": "2026-12-25 08:15:00",
-       "old": "2026-12-24 09:30:00"
+       "new": "2026-12-26 08:15:00",
+       "old": "2026-12-25 09:30:00"
       },
       {
        "field": "Cliente dal",
-       "new": "2025-11-23",
-       "old": "2025-11-22"
+       "new": "2025-11-24",
+       "old": "2025-11-23"
       },
       {
        "field": "Profilo",
@@ -240,15 +240,15 @@
      ],
      "event": "custom_field_changes",
      "record": {
-      "id": "01mawjs5p1tk7hxmxb6em55jy2",
+      "id": "01maxk2xqyhpxezww6s8k7jq69",
       "name": "Società Àgorà & Figli",
       "type": "company",
-      "url": "http://127.0.0.1:8089/app/aura/companies/01mawjs5p1tk7hxmxb6em55jy2"
+      "url": "http://127.0.0.1:8089/app/aura/companies/01maxk2xqyhpxezww6s8k7jq69"
      },
      "source": "mcp"
     },
     {
-     "at": "2026-12-27T20:43:24+01:00",
+     "at": "2026-12-28T06:07:57+01:00",
      "aura": {
       "actor": "parent",
       "run": "turn-0a11ce00-0000-4000-8000-000000000001"
@@ -268,15 +268,15 @@
      ],
      "event": "custom_field_changes",
      "record": {
-      "id": "01mawjs5p1tk7hxmxb6em55jy2",
+      "id": "01maxk2xqyhpxezww6s8k7jq69",
       "name": "Società Àgorà & Figli",
       "type": "company",
-      "url": "http://127.0.0.1:8089/app/aura/companies/01mawjs5p1tk7hxmxb6em55jy2"
+      "url": "http://127.0.0.1:8089/app/aura/companies/01maxk2xqyhpxezww6s8k7jq69"
      },
      "source": "mcp"
     },
     {
-     "at": "2026-12-27T20:37:32+01:00",
+     "at": "2026-12-28T06:02:05+01:00",
      "aura": {
       "actor": "parent",
       "run": "turn-0a11ce00-0000-4000-8000-000000000001"
@@ -451,15 +451,15 @@
      ],
      "event": "created",
      "record": {
-      "id": "01mawjsz68mbvd19wveze0sb0n",
+      "id": "01maxk3n8rn2zcbda3412d157z",
       "name": "Riunione con Àgorà",
       "type": "note",
-      "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawjsz68mbvd19wveze0sb0n"
+      "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3n8rn2zcbda3412d157z"
      },
      "source": "mcp"
     },
     {
-     "at": "2026-12-27T20:37:32+01:00",
+     "at": "2026-12-28T06:02:05+01:00",
      "aura": null,
      "by": "Carla Prova",
      "changes": [
@@ -480,7 +480,7 @@
       },
       {
        "field": "Scadenza",
-       "new": "2026-12-17 09:00:00",
+       "new": "2026-12-18 09:00:00",
        "old": null
       },
       {
@@ -501,15 +501,15 @@
      ],
      "event": "created",
      "record": {
-      "id": "01mawjsq1x5yp9y83490bhah1f",
+      "id": "01maxk3fbj3vdhj8k05qdjeqyy",
       "name": "Chiamare Àgorà",
       "type": "task",
-      "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawjsq1x5yp9y83490bhah1f"
+      "url": "http://127.0.0.1:8089/app/aura/tasks?task=01maxk3fbj3vdhj8k05qdjeqyy"
      },
      "source": "mcp"
     },
     {
-     "at": "2026-12-27T20:37:32+01:00",
+     "at": "2026-12-28T06:02:05+01:00",
      "aura": null,
      "by": "Carla Prova",
      "changes": [
@@ -530,7 +530,7 @@
       },
       {
        "field": "Data di chiusura",
-       "new": "2026-11-17",
+       "new": "2026-11-18",
        "old": null
       },
       {
@@ -541,15 +541,15 @@
      ],
      "event": "created",
      "record": {
-      "id": "01mawjsf8v8b0fkxa9jter9r3n",
+      "id": "01maxk37tmxda7z3nyxyj2tpts",
       "name": "Trattativa 00 (rinnovo)",
       "type": "opportunity",
-      "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawjsf8v8b0fkxa9jter9r3n"
+      "url": "http://127.0.0.1:8089/app/aura/opportunities/01maxk37tmxda7z3nyxyj2tpts"
      },
      "source": "mcp"
     },
     {
-     "at": "2026-12-27T20:37:32+01:00",
+     "at": "2026-12-28T06:02:05+01:00",
      "aura": null,
      "by": "Carla Prova",
      "changes": [
@@ -591,15 +591,15 @@
      ],
      "event": "created",
      "record": {
-      "id": "01mawjs9v05cr313e62n2rxcb8",
+      "id": "01maxk31pn9yvz0r6pzqr10dev",
       "name": "Ada Esempio",
       "type": "people",
-      "url": "http://127.0.0.1:8089/app/aura/people/01mawjs9v05cr313e62n2rxcb8"
+      "url": "http://127.0.0.1:8089/app/aura/people/01maxk31pn9yvz0r6pzqr10dev"
      },
      "source": "mcp"
     },
     {
-     "at": "2026-12-27T20:37:32+01:00",
+     "at": "2026-12-28T06:02:05+01:00",
      "aura": null,
      "by": "Anna Prova",
      "changes": [
@@ -675,12 +675,12 @@
       },
       {
        "field": "Ultima visita",
-       "new": "2026-12-24 09:30:00",
+       "new": "2026-12-25 09:30:00",
        "old": null
       },
       {
        "field": "Cliente dal",
-       "new": "2025-11-22",
+       "new": "2025-11-23",
        "old": null
       },
       {
@@ -726,15 +726,15 @@
      ],
      "event": "created",
      "record": {
-      "id": "01mawjs5p1tk7hxmxb6em55jy2",
+      "id": "01maxk2xqyhpxezww6s8k7jq69",
       "name": "Società Àgorà & Figli",
       "type": "company",
-      "url": "http://127.0.0.1:8089/app/aura/companies/01mawjs5p1tk7hxmxb6em55jy2"
+      "url": "http://127.0.0.1:8089/app/aura/companies/01maxk2xqyhpxezww6s8k7jq69"
      },
      "source": "mcp"
     },
     {
-     "at": "2026-12-26T23:00:26+01:00",
+     "at": "2026-12-27T08:24:59+01:00",
      "aura": {
       "actor": "worker",
       "run": "turn-0a11ce00-0000-4000-8000-000000000002"
@@ -749,15 +749,15 @@
      ],
      "event": "custom_field_changes",
      "record": {
-      "id": "01mawjt1f872m8a8mxyc8ebk1p",
+      "id": "01maxk3qj515xrw9e366rc8keg",
       "name": "Telefonata 00",
       "type": "note",
-      "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawjt1f872m8a8mxyc8ebk1p"
+      "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3qj515xrw9e366rc8keg"
      },
      "source": "mcp"
     },
     {
-     "at": "2026-12-26T03:36:31+01:00",
+     "at": "2026-12-26T13:01:04+01:00",
      "aura": null,
      "by": "Bruno Prova",
      "changes": [
@@ -784,15 +784,15 @@
      ],
      "event": "created",
      "record": {
-      "id": "01mawjsbja611eka92q4gtd1qp",
+      "id": "01maxk33c4j2zhmagp4ebp5fb7",
       "name": "Quinto Prova",
       "type": "people",
-      "url": "http://127.0.0.1:8089/app/aura/people/01mawjsbja611eka92q4gtd1qp"
+      "url": "http://127.0.0.1:8089/app/aura/people/01maxk33c4j2zhmagp4ebp5fb7"
      },
      "source": "mcp"
     },
     {
-     "at": "2026-12-26T00:36:21+01:00",
+     "at": "2026-12-26T10:00:54+01:00",
      "aura": null,
      "by": "Carla Prova",
      "changes": [
@@ -819,45 +819,15 @@
      ],
      "event": "created",
      "record": {
-      "id": "01mawjt1f872m8a8mxyc8ebk1p",
+      "id": "01maxk3qj515xrw9e366rc8keg",
       "name": "Telefonata 00",
       "type": "note",
-      "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawjt1f872m8a8mxyc8ebk1p"
+      "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3qj515xrw9e366rc8keg"
      },
      "source": "mcp"
     },
     {
-     "at": "2026-12-25T15:36:25+01:00",
-     "aura": null,
-     "by": "Carla Prova",
-     "changes": [
-      {
-       "field": "Title",
-       "new": "Fra sette giorni, di mattina",
-       "old": null
-      },
-      {
-       "field": "Scadenza",
-       "new": "2027-01-03 06:00:00",
-       "old": null
-      },
-      {
-       "field": "Stato",
-       "new": "Da fare",
-       "old": null
-      }
-     ],
-     "event": "created",
-     "record": {
-      "id": "01mawjswatcbhcmtq8ay1k6d2r",
-      "name": "Fra sette giorni, di mattina",
-      "type": "task",
-      "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawjswatcbhcmtq8ay1k6d2r"
-     },
-     "source": "mcp"
-    },
-    {
-     "at": "2026-12-25T10:00:00+01:00",
+     "at": "2026-12-26T10:00:00+01:00",
      "aura": null,
      "by": "Dario D'Oltremare",
      "changes": [
@@ -878,7 +848,7 @@
       },
       {
        "field": "Data di chiusura",
-       "new": "2026-12-20",
+       "new": "2026-12-21",
        "old": null
       },
       {
@@ -889,15 +859,45 @@
      ],
      "event": "created",
      "record": {
-      "id": "01mawjsjm5fg3pnsxhfkwjce46",
+      "id": "01maxk3ak3c29mb0ya7j7t89wp",
       "name": "Trattativa 11",
       "type": "opportunity",
-      "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawjsjm5fg3pnsxhfkwjce46"
+      "url": "http://127.0.0.1:8089/app/aura/opportunities/01maxk3ak3c29mb0ya7j7t89wp"
      },
      "source": "mcp"
     },
     {
-     "at": "2026-12-24T10:35:30+01:00",
+     "at": "2026-12-26T01:00:58+01:00",
+     "aura": null,
+     "by": "Carla Prova",
+     "changes": [
+      {
+       "field": "Title",
+       "new": "Fra sette giorni, di mattina",
+       "old": null
+      },
+      {
+       "field": "Scadenza",
+       "new": "2027-01-04 06:00:00",
+       "old": null
+      },
+      {
+       "field": "Stato",
+       "new": "Da fare",
+       "old": null
+      }
+     ],
+     "event": "created",
+     "record": {
+      "id": "01maxk3kdtyrnzkhd56van73qk",
+      "name": "Fra sette giorni, di mattina",
+      "type": "task",
+      "url": "http://127.0.0.1:8089/app/aura/tasks?task=01maxk3kdtyrnzkhd56van73qk"
+     },
+     "source": "mcp"
+    },
+    {
+     "at": "2026-12-24T20:00:03+01:00",
      "aura": null,
      "by": "Anna Prova",
      "changes": [
@@ -924,15 +924,15 @@
      ],
      "event": "created",
      "record": {
-      "id": "01mawjscy3qhn3k0gwh0xn4yp8",
+      "id": "01maxk354w10dqvwfw2ejpxse1",
       "name": "Zeno Prova",
       "type": "people",
-      "url": "http://127.0.0.1:8089/app/aura/people/01mawjscy3qhn3k0gwh0xn4yp8"
+      "url": "http://127.0.0.1:8089/app/aura/people/01maxk354w10dqvwfw2ejpxse1"
      },
      "source": "mcp"
     },
     {
-     "at": "2026-12-24T04:35:10+01:00",
+     "at": "2026-12-24T13:59:43+01:00",
      "aura": null,
      "by": "Carla Prova",
      "changes": [
@@ -959,15 +959,15 @@
      ],
      "event": "created",
      "record": {
-      "id": "01mawjt3z4ba58dqey2jkejh7f",
+      "id": "01maxk3ssmn9r54zvc786r07hx",
       "name": "Telefonata 10",
       "type": "note",
-      "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawjt3z4ba58dqey2jkejh7f"
+      "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3ssmn9r54zvc786r07hx"
      },
      "source": "mcp"
     },
     {
-     "at": "2026-12-23T19:30:32+01:00",
+     "at": "2026-12-24T04:55:05+01:00",
      "aura": null,
      "by": "Carla Prova",
      "changes": [
@@ -999,15 +999,15 @@
      ],
      "event": "created",
      "record": {
-      "id": "01mawjs6hcz7bm3mae4a0pnkk8",
+      "id": "01maxk2yfv8e1kzh87y3jv9rn0",
       "name": "100%_ok\\",
       "type": "company",
-      "url": "http://127.0.0.1:8089/app/aura/companies/01mawjs6hcz7bm3mae4a0pnkk8"
+      "url": "http://127.0.0.1:8089/app/aura/companies/01maxk2yfv8e1kzh87y3jv9rn0"
      },
      "source": "mcp"
     },
     {
-     "at": "2026-12-23T19:26:32+01:00",
+     "at": "2026-12-24T04:51:05+01:00",
      "aura": null,
      "by": "Bruno Prova",
      "changes": [
@@ -1028,7 +1028,7 @@
       },
       {
        "field": "Data di chiusura",
-       "new": "2026-12-14",
+       "new": "2026-12-15",
        "old": null
       },
       {
@@ -1039,15 +1039,15 @@
      ],
      "event": "created",
      "record": {
-      "id": "01mawjsj3g028rdgm5pmbh4pjs",
+      "id": "01maxk3a2ez7g66e25cv3p35c9",
       "name": "Trattativa 09",
       "type": "opportunity",
-      "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawjsj3g028rdgm5pmbh4pjs"
+      "url": "http://127.0.0.1:8089/app/aura/opportunities/01maxk3a2ez7g66e25cv3p35c9"
      },
      "source": "mcp"
     },
     {
-     "at": "2026-12-23T10:35:18+01:00",
+     "at": "2026-12-23T19:59:51+01:00",
      "aura": {
       "actor": "parent",
       "run": "turn-0a11ce00-0000-4000-8000-000000000001"
@@ -1071,7 +1071,7 @@
       },
       {
        "field": "Scadenza",
-       "new": "2026-11-12 12:00:00",
+       "new": "2026-11-13 12:00:00",
        "old": null
       },
       {
@@ -1087,15 +1087,15 @@
      ],
      "event": "created",
      "record": {
-      "id": "01mawjsrana1cfcmwh08jnjrf9",
+      "id": "01maxk3gc6xtag53xmgym9eafe",
       "name": "Scaduta da molto",
       "type": "task",
-      "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawjsrana1cfcmwh08jnjrf9"
+      "url": "http://127.0.0.1:8089/app/aura/tasks?task=01maxk3gc6xtag53xmgym9eafe"
      },
      "source": "mcp"
     },
     {
-     "at": "2026-12-22T17:34:29+01:00",
+     "at": "2026-12-23T02:59:02+01:00",
      "aura": null,
      "by": "Elena Prova",
      "changes": [
@@ -1122,15 +1122,15 @@
      ],
      "event": "created",
      "record": {
-      "id": "01mawjsehdhkpzx363d1z2exdx",
+      "id": "01maxk377ye0f3sq370cen201g",
       "name": "Ivo Esempio",
       "type": "people",
-      "url": "http://127.0.0.1:8089/app/aura/people/01mawjsehdhkpzx363d1z2exdx"
+      "url": "http://127.0.0.1:8089/app/aura/people/01maxk377ye0f3sq370cen201g"
      },
      "source": "mcp"
     },
     {
-     "at": "2026-12-22T08:33:59+01:00",
+     "at": "2026-12-22T17:58:32+01:00",
      "aura": null,
      "by": "Elena Prova",
      "changes": [
@@ -1152,10 +1152,10 @@
      ],
      "event": "created",
      "record": {
-      "id": "01mawjt0qr736x3jx24dkgpcwx",
+      "id": "01maxk3pyz2jkgm6yn2qkgp1sv",
       "name": "Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Fine del nome 1",
       "type": "note",
-      "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawjt0qr736x3jx24dkgpcwx"
+      "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3pyz2jkgm6yn2qkgp1sv"
      },
      "source": "mcp"
     }

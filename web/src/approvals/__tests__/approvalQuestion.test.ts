@@ -36,6 +36,30 @@ describe('approvalQuestion', () => {
     expect(approvalQuestion(row, i18n.t)).toContain('argomenti: (nessuno)');
   });
 
+  it('has no arguments line when the target stands for the only one', async () => {
+    const row = approval({
+      presentation: {
+        key: 'approval.gateway.mutation',
+        params: {
+          tool: 'crm__delete-company-tool',
+          risk: 'destructive',
+          args: '',
+          target: 'azienda «Rossi»',
+        },
+      },
+    });
+
+    await i18n.changeLanguage('en');
+    expect(approvalQuestion(row, i18n.t)).toBe(
+      'Approve crm__delete-company-tool (risk=destructive)?\nThis mutating action is WITHHELD until you accept.\ntarget: azienda «Rossi»',
+    );
+
+    await i18n.changeLanguage('it');
+    expect(approvalQuestion(row, i18n.t)).toBe(
+      'Approva crm__delete-company-tool (rischio=destructive)?\nQuesta azione mutante resta BLOCCATA finché non accetti.\noggetto: azienda «Rossi»',
+    );
+  });
+
   it('adds the target a tool described as its own line, and only then', async () => {
     const params = { tool: 'board', risk: 'destructive', args: 'action, id' };
     const described = approval({

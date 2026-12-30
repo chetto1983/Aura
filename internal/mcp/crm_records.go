@@ -46,6 +46,8 @@ var (
 	// ErrCRMBadArgument: a write names a field the entity does not take, or a value of the wrong
 	// JSON kind.
 	ErrCRMBadArgument = errors.New("the CRM write carries a field it may not")
+	// ErrCRMTooLong: a REST write's body is over the CRM service's limit.
+	ErrCRMTooLong = errors.New("the CRM write is too long")
 )
 
 // CRMAnswer is Relaticle's answer to a REST call, kept as it came, for the statuses the call

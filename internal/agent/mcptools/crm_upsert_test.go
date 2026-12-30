@@ -177,3 +177,38 @@ func TestCRMUpsertKeepsRelaticlesAnswer(t *testing.T) {
 		}
 	}
 }
+
+// A row's markup goes as it was typed: escaped, each `<`, `>` and `&` takes six bytes, and a row
+// Aura took would pass the service's limit on a body, the same as Aura's own.
+func TestCRMUpsertSendsMarkupAsItWasTyped(t *testing.T) {
+	var sent []byte
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		sent, _ = io.ReadAll(r.Body)
+		w.WriteHeader(http.StatusCreated)
+		_, _ = io.WriteString(w, `{}`)
+	}))
+	defer srv.Close()
+	const note = `{"notes":"<p>R&D</p>"}`
+	_, err := NewCRMUpserter(srv.URL, "crm", &fakeCRMTokens{token: "t"}, nil).Upsert(t.Context(), "people", "a@b.it",
+		map[string]any{"name": json.RawMessage(`"A & <B>"`), "custom_fields": json.RawMessage(note)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"A & <B>"`, note} {
+		if !strings.Contains(string(sent), want) {
+			t.Errorf("sent %s, want %s in it as it was", sent, want)
+		}
+	}
+}
+
+// The service refuses a body over its limit in plain text, before any route of its own.
+func TestCRMUpsertSaysARowIsTooLong(t *testing.T) {
+	var seen []*http.Request
+	var bodies []map[string]any
+	srv := relaticleUpsert(t, http.StatusRequestEntityTooLarge, "request body too large\n", &seen, &bodies)
+	_, err := NewCRMUpserter(srv.URL, "crm", &fakeCRMTokens{token: "t"}, nil).
+		Upsert(t.Context(), "people", "a@b.it", map[string]any{"name": "x"})
+	if !errors.Is(err, mcp.ErrCRMTooLong) {
+		t.Fatalf("err = %v, want ErrCRMTooLong", err)
+	}
+}

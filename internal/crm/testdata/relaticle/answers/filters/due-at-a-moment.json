@@ -6,7 +6,7 @@
   "filter": {
    "custom_fields": {
     "due_date": {
-     "$eq": "2026-12-27T12:00:00Z"
+     "$eq": "2026-12-28T12:00:00Z"
     }
    }
   }
@@ -15,7 +15,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"id\":\"01mawjssrax4e5qzx8tx5f3bhw\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Oggi a mezzogiorno\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-18T23:33:04.000000Z\",\"updated_at\":\"2026-12-18T23:33:04.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01mawjrnctx61ggk36x5pt11jq\",\"label\":\"Da fare\"},\"priority\":{\"id\":\"01mawjrnctx61ggk36x5pt11jw\",\"label\":\"Media\"},\"description\":null,\"due_date\":\"2026-12-27T12:00:00.000000Z\"}},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawjssrax4e5qzx8tx5f3bhw\"}],\"page\":1,\"per_page\":15,\"total\":1,\"has_more\":false,\"next_page\":null}",
+    "text": "{\"items\":[{\"id\":\"01maxk3hjvwsc4y6egqw4f8rme\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Oggi a mezzogiorno\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-19T08:57:37.000000Z\",\"updated_at\":\"2026-12-19T08:57:37.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01maxk2cernthvkez48txn935v\",\"label\":\"Da fare\"},\"priority\":{\"id\":\"01maxk2cernthvkez48txn9360\",\"label\":\"Media\"},\"description\":null,\"due_date\":\"2026-12-28T12:00:00.000000Z\"}},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01maxk3hjvwsc4y6egqw4f8rme\"}],\"page\":1,\"per_page\":15,\"total\":1,\"has_more\":false,\"next_page\":null}",
     "type": "text"
    }
   ],
@@ -24,26 +24,26 @@
    "items": [
     {
      "attributes": {
-      "created_at": "2026-12-18T23:33:04.000000Z",
+      "created_at": "2026-12-19T08:57:37.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "description": null,
-       "due_date": "2026-12-27T12:00:00.000000Z",
+       "due_date": "2026-12-28T12:00:00.000000Z",
        "priority": {
-        "id": "01mawjrnctx61ggk36x5pt11jw",
+        "id": "01maxk2cernthvkez48txn9360",
         "label": "Media"
        },
        "status": {
-        "id": "01mawjrnctx61ggk36x5pt11jq",
+        "id": "01maxk2cernthvkez48txn935v",
         "label": "Da fare"
        }
       },
       "title": "Oggi a mezzogiorno",
-      "updated_at": "2026-12-18T23:33:04.000000Z"
+      "updated_at": "2026-12-19T08:57:37.000000Z"
      },
-     "id": "01mawjssrax4e5qzx8tx5f3bhw",
+     "id": "01maxk3hjvwsc4y6egqw4f8rme",
      "type": "tasks",
-     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawjssrax4e5qzx8tx5f3bhw"
+     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01maxk3hjvwsc4y6egqw4f8rme"
     }
    ],
    "next_page": null,

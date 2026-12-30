@@ -9,7 +9,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"results\":[{\"type\":\"note\",\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawjt0gxqwp7mnyka06cyxra\",\"title\":\"Di un'azienda cancellata\",\"snippet\":\"Di un'azienda cancellata\",\"subtitle\":\"\"}],\"count\":1,\"truncated\":{\"company\":false,\"person\":false,\"opportunity\":false,\"task\":false,\"note\":false}}",
+    "text": "{\"results\":[{\"type\":\"note\",\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3pqy0grbbgp40gg4ntx0\",\"title\":\"Di un'azienda cancellata\",\"snippet\":\"Di un'azienda cancellata\",\"subtitle\":\"\"}],\"count\":1,\"truncated\":{\"company\":false,\"person\":false,\"opportunity\":false,\"task\":false,\"note\":false}}",
     "type": "text"
    }
   ],
@@ -21,7 +21,7 @@
      "subtitle": "",
      "title": "Di un'azienda cancellata",
      "type": "note",
-     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawjt0gxqwp7mnyka06cyxra"
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3pqy0grbbgp40gg4ntx0"
     }
    ],
    "truncated": {

@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -21,7 +22,29 @@ import (
 
 // EmptyDatabase makes a throwaway database for the test, on the server AURA_DB_MIGRATE_URL names,
 // and returns its address. Its text sorts by bytes, as in the image the answers were recorded on.
+//
+// With a database of its own a test runs beside the others (t.Parallel), except one that bounds
+// its time, races calls against each other, takes the process's logger or holds the turn of the
+// large texts: those run alone.
 func EmptyDatabase(t testing.TB) string {
+	t.Helper()
+	return throwaway(t, dbtest.DrillDatabaseInByteOrder)
+}
+
+// CopyOf makes a throwaway database with all that the one at address holds, and returns its address.
+// Nobody may be connected to that one. It is much quicker than to fill another.
+func CopyOf(t testing.TB, address string) string {
+	t.Helper()
+	of, err := url.Parse(address)
+	if err != nil {
+		t.Fatal("the database to copy has no address")
+	}
+	return throwaway(t, func(t testing.TB, admin, name string) {
+		dbtest.DrillDatabaseCopy(t, admin, name, strings.TrimPrefix(of.Path, "/"))
+	})
+}
+
+func throwaway(t testing.TB, create func(t testing.TB, admin, name string)) string {
 	t.Helper()
 	address, err := url.Parse(testenv.Require(t, "AURA_DB_MIGRATE_URL"))
 	if err != nil {
@@ -32,7 +55,7 @@ func EmptyDatabase(t testing.TB) string {
 	digest := fnv.New64a()
 	_, _ = digest.Write([]byte(filepath.Base(os.Args[0]) + t.Name())) // two packages may run at once
 	name := fmt.Sprintf("aura_crm_test_%x", digest.Sum64())
-	dbtest.DrillDatabaseInByteOrder(t, admin.String(), name)
+	create(t, admin.String(), name)
 	address.Path = "/" + name
 	return address.String()
 }
@@ -72,15 +95,18 @@ func Open(t testing.TB, address string) *pgxpool.Pool {
 	return pool
 }
 
-// Rows sums up the rows of each table. A row written again counts as changed even with the same
-// values, because its transaction (xmin) is part of the sum.
+// Rows sums up the rows of each table: how many there are, and the sum of the transactions that last
+// wrote them (xmin). A row written again, even with the same values, gets a later transaction and a row
+// taken away lowers the count, so any write that began after the first of two readings makes them differ.
 func Rows(t testing.TB, db DB) map[string]string {
 	t.Helper()
+	each := make([]string, len(Tables))
+	for i, table := range Tables {
+		each[i] = "SELECT '" + table + "', count(*) || ' rows, xmin ' || coalesce(sum(xmin::text::bigint), 0) FROM " + table
+	}
 	sums := make(map[string]string, len(Tables))
-	for _, table := range Tables {
-		found := query[struct{ Sum string }](t, db,
-			`SELECT count(*) || ' rows ' || coalesce(md5(string_agg(r.xmin || r::text, '|' ORDER BY r.id)), '') FROM `+table+` r`)
-		sums[table] = found[0].Sum
+	for _, found := range query[struct{ Table, Sum string }](t, db, strings.Join(each, " UNION ALL ")) {
+		sums[found.Table] = found.Sum
 	}
 	return sums
 }

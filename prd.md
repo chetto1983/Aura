@@ -5177,7 +5177,10 @@ before creating. Measured in Claude's cloud container with this session as the m
 - **Writes.** A company, a person and a deal were created with no card. A delete stopped on a
   card and ran after an "Approve once". The card names the record it removes, read with the show
   tool on the same identity's session: "azienda «Bianchi Impianti Srl [aura-misura]» · <id>". When
-  the read fails it names only the kind and the id.
+  the read fails it names only the kind and the id. **Since 2026-12-28 no id is shown:** the card says
+  the name and when the record was added ("azienda «…», aggiunta il 28/12/2026 alle 04:13:21"), and a
+  record that cannot be read raises no card and is not deleted (seen live without the seconds,
+  `docs/superpowers/verification/2026-12-28-crm-go-2-writes.md`).
 - **Duplicates.** Relaticle refuses only an email typed identically and a domain already used.
   Two companies with the same name are both created, and an email in different letter case makes a
   second person. The lookups the skill asks for, `$has_any` on emails and domains, ignore letter
@@ -6247,6 +6250,23 @@ No installation runs it yet: compose, the updater and the image `aura-crm` are s
   (up to 178 ms, and search up to 3.9 s, over four runs on a machine others were using). Trigram indexes did not bring it under 300 ms and made
   writing notes about ten times slower, so there are none.
 - **Not proved:** writing, settings and files, which are the next plans; the service under a team's use for days.
+
+**The Go service writes too, and Relaticle still reads all of it, measured 2026-12-28 and 2026-12-30**
+(`docs/superpowers/verification/2026-12-28-crm-go-2-writes.md`, [decisions](docs/superpowers/specs/2026-12-27-crm-go-rulings.md)).
+No installation runs it yet.
+- **Creates, changes, links, deletes and the import.** 834 recorded steps of writes are asked again of Go, the rows each one leaves compared with
+  Relaticle's. On the lab VM the operator's cockpit, phone and Aura in the chat wrote on it, and Relaticle, put back, read the same records and histories.
+- **One person for each address,** letters aside: eight saves of one new address at the same moment made one person; a file of 60 contacts sent twice
+  added 60, then none. Every write locks what it brings in one order, then the record.
+- **About a third of Relaticle's time** through the cockpit, at Relaticle's best: a new person 89 ms against 250, a changed field 77 against 226, an import's
+  row 85 against 277. Measured minutes apart on the same busy machine the gap was larger.
+- **A text pasted in a note cannot take the service down.** At most 200 KB, read one at a time above 8 KB, with its cost counted before it is read. A real
+  mail of 60 KB and 28 tables keeps every visible word and loses scripts and styles.
+- **What differs on purpose:** refusals in Italian that name every wrong field at once; an argument nobody declared refused; a phone that is not one number
+  refused; amounts and whole numbers kept exactly or refused; a day alone is midnight UTC, so a due date is the day that was written.
+- **The card of a CRM delete shows no id** (§13, the first paragraphs of the CRM), on Relaticle too.
+- **Not proved:** settings and files, which are the next plan; two people on one record at the same moment outside the database tests; an import of thousands
+  of rows; the service under a team's use for days.
 
 ## 14. Skills and sharing
 

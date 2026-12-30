@@ -2,7 +2,7 @@ package crm
 
 import (
 	"encoding/json"
-	"math"
+	"math/big"
 	"regexp"
 	"slices"
 	"strconv"
@@ -75,7 +75,7 @@ func (p *filterReader) test(at string, of asked, operator string, operand any) (
 	case "multi-select", "checkbox-list":
 		chosen, err := choices(at, of, operator, operand)
 		return anyValue{among{chosen}}, err
-	case "tags-input", "email", "phone", "link", "domain", hostOf + "email", hostOf + "link":
+	case tagsType, "email", "phone", "link", "domain", hostOf + "email", hostOf + "link":
 		values, err := wrote(at, of.kind, operand)
 		return anyValue{alike{spelled[of.kind], values}}, err
 	}
@@ -288,8 +288,7 @@ func decimal(operand any) (float64, bool) {
 
 // whole reads a number without a fraction, however it is written: 15, 15.0, "15".
 func whole(operand any) (int64, bool) {
-	number, ok := decimal(operand)
-	if !ok || number != math.Trunc(number) {
+	if _, ok := decimal(operand); !ok {
 		return 0, false
 	}
 	written, isText := operand.(string)
@@ -299,9 +298,12 @@ func whole(operand any) (int64, bool) {
 	if exact, err := strconv.ParseInt(written, 10, 64); err == nil {
 		return exact, true
 	}
-	// Written with a dot or an exponent: past this a float64 no longer holds every whole number.
-	const exactly = 1 << 53
-	return int64(number), math.Abs(number) <= exactly
+	// Written with a dot or an exponent: read as it stands, since a float64 does not hold every whole number.
+	exact, ok := new(big.Rat).SetString(written)
+	if !ok || !exact.IsInt() || !exact.Num().IsInt64() {
+		return 0, false
+	}
+	return exact.Num().Int64(), true
 }
 
 // moment reads a day, which is the person's own, or a moment, which is UTC without an offset. A

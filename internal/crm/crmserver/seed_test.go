@@ -15,6 +15,7 @@ import (
 // TestSeedIsWhatRelaticleMakes asks a database seeded by Go what an installation of Relaticle just
 // born was asked: the schema of the five kinds, the stages and the fields.
 func TestSeedIsWhatRelaticleMakes(t *testing.T) {
+	t.Parallel()
 	recording := crmtest.ReadRecording(t)
 	pool, err := crmdb.Ready(t.Context(), crmtest.EmptyDatabase(t))
 	if err != nil {

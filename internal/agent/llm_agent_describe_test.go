@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -52,6 +53,29 @@ func TestInvalidCardCallIsRefusedWithItsReason(t *testing.T) {
 	}
 	if got := f.log.entries(); len(got) != 0 {
 		t.Fatalf("the refused call ran: %v", got)
+	}
+}
+
+// The card names the target in place of the call's id, and the call that is stored, pinned and later
+// run still carries it: two records of one name show one text and never share an approval.
+func TestTheParkedCallKeepsTheIDItsCardDoesNotShow(t *testing.T) {
+	const first, second = `{"action":"delete","id":"01first"}`, `{"action":"delete","id":"01second"}`
+	f := newParkFixture(t, true, callsRound(toolCall("G1", "skill_manage", first), toolCall("G2", "skill_manage", second)))
+	pauses := pausesIn(f.run(t, personCtx()))
+	if len(pauses) != 2 {
+		t.Fatalf("pauses = %+v, want a card for each record", pauses)
+	}
+	for i, args := range []string{first, second} {
+		parked := pauses[i].Approval
+		if string(parked.ExecuteArgs) != args || parked.Fingerprint != tools.CallFingerprint(json.RawMessage(args)) {
+			t.Fatalf("parked %s with fingerprint %q, want the whole call %s", parked.ExecuteArgs, parked.Fingerprint, args)
+		}
+		if params := parked.Presentation.Params; params["args"] != "action: delete" || params["target"] != "Skill obsoleta" || strings.Contains(pauses[i].Question, "01") {
+			t.Fatalf("card = %+v, question %q; want the target and no id", params, pauses[i].Question)
+		}
+	}
+	if pauses[0].Approval.Fingerprint == pauses[1].Approval.Fingerprint {
+		t.Fatal("two records share one fingerprint")
 	}
 }
 

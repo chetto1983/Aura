@@ -65,8 +65,10 @@ const MINUTE_MS = 60_000;
  * own words. */
 export function relativeTime(iso: string, now: number, language: string): string {
   const format = new Intl.RelativeTimeFormat(language, { numeric: 'auto' });
-  const minutes = Math.round((Date.parse(iso) - now) / MINUTE_MS);
-  if (minutes === 0) return format.format(0, 'second');
+  const ahead = Date.parse(iso) - now;
+  // Under a minute either way is "now": the server's clock and the reader's differ by seconds.
+  if (Math.abs(ahead) < MINUTE_MS) return format.format(0, 'second');
+  const minutes = Math.round(ahead / MINUTE_MS);
   const steps = [
     [60, 'minute'],
     [24, 'hour'],
@@ -338,10 +340,12 @@ export function guardPipeline(
   });
 }
 
-/** The sentence for a failed read, from the route's error code (crm_api_errors.go). */
+/** The sentence for a failed read, from the route's error code (crm_api_errors.go). A 413 with no
+ * code is the proxy in front of the route refusing the body itself. */
 export function crmErrorText(error: unknown, t: TFunction): string {
   if (!(error instanceof HttpError)) return t('crm.errors.generic');
-  return t(`crm.errors.${error.reason}`, {
+  const code = error.status === 413 && error.reason === '' ? 'crm_too_long' : error.reason;
+  return t(`crm.errors.${code}`, {
     message: error.detail,
     defaultValue: t('crm.errors.generic'),
   });

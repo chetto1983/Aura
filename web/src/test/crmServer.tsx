@@ -265,8 +265,22 @@ export function stubCRM(
     readonly failSchema?: boolean;
     /** The tasks `assigned_to_me` answers. */
     readonly mine?: readonly unknown[];
+    /** When Marco Ferraris was added and last changed. */
+    readonly personAt?: string;
   } = {},
 ) {
+  const people = PEOPLE.map((person) =>
+    opts.personAt === undefined
+      ? person
+      : {
+          ...person,
+          attributes: {
+            ...person.attributes,
+            created_at: opts.personAt,
+            updated_at: opts.personAt,
+          },
+        },
+  );
   const urls: string[] = [];
   const sent: Sent[] = [];
   let failures = opts.failStage === undefined ? 0 : 1;
@@ -292,7 +306,7 @@ export function stubCRM(
             { error: 'crm_refused', message: 'Il campo nome è obbligatorio.' },
             opts.writeStatus,
           );
-        return json({ data: method === 'POST' ? { ...PEOPLE[0], id: 'p-new' } : PEOPLE[0] });
+        return json({ data: method === 'POST' ? { ...people[0], id: 'p-new' } : people[0] });
       }
       const schema = /\/api\/crm\/schema\/(\w+)$/.exec(path);
       if (path === '/api/crm/schema/people' && schemaFailures > 0) {
@@ -302,7 +316,7 @@ export function stubCRM(
       if (schema)
         return (opts.holdSchema ?? Promise.resolve()).then(() => json(SCHEMAS[schema[1] ?? '']));
       if (path === '/api/crm/people/p-1' || path === '/api/crm/people/p-new')
-        return json({ data: PEOPLE[0] });
+        return json({ data: people[0] });
       if (path === '/api/crm/history/people/p-1')
         return json(HISTORY[new URL(url, 'http://x').searchParams.get('page') ?? '']);
       if (path === '/api/crm/companies/c-1') return json({ data: COMPANY });
@@ -365,7 +379,7 @@ export function stubCRM(
           rows: [{ label: 'Negoziazione/Revisione', count: 4, total_amount: 500000 }],
         });
       if (opts.listStatus !== undefined) return json({ error: 'crm_unavailable' }, opts.listStatus);
-      if (path === '/api/crm/people') return json(page(url.includes('q=Nessuno') ? [] : PEOPLE));
+      if (path === '/api/crm/people') return json(page(url.includes('q=Nessuno') ? [] : people));
       if (path === '/api/crm/opportunities') {
         const later = new URL(url, 'http://x').searchParams.get('page') !== null;
         if (

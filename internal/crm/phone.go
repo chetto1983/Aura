@@ -3,59 +3,22 @@ package crm
 import (
 	"errors"
 	"regexp"
-	"slices"
-	"strings"
-	"unicode"
+
+	"github.com/nyaruka/phonenumbers"
 )
 
-// Numbers are kept as +3902123456, an extension after them as ;ext=12.
+var notDigits = regexp.MustCompile(`\D`)
 
-// international is a phone number with its country code and, after it, an extension.
-var international = regexp.MustCompile(`(?i)^\+([\d\s().\-/]+?)(?:\s*(?:;ext=|ext\.?|int\.?|x)\s*(\d{1,7}))?$`)
-
-var (
-	notDigits = regexp.MustCompile(`\D`)
-	// homeZero is what follows the country code only for who calls from inside the country, in brackets.
-	homeZero = regexp.MustCompile(`\(0\d*\)`)
-)
-
-// Some countries dial a zero before their numbers at home that is no part of them abroad: these are
-// those the recording shows. Italy's is part of the number. Of any other country it is not known, and
-// a zero in brackets is refused.
-var dropsZero = []string{"33", "41", "44", "49"}
-
-const keepsZero = "39"
-
-var (
-	errNotAPhone   = errors.New("non è un numero di telefono con il prefisso internazionale, come +39 02 123456")
-	errUnknownZero = errors.New("ha uno zero tra parentesi che per quel Paese non so leggere: scrivi il numero come si chiama dall'estero, senza parentesi")
-)
-
-// phone writes a number as it is kept.
+// phone writes a number a filter asks for as storedPhone keeps it. One that no country has is looked
+// for all the same and found nowhere, as Relaticle does, unless it has not even the length of one.
 func phone(written string) (string, error) {
-	written = strings.TrimSpace(strings.Map(func(r rune) rune {
-		if unicode.IsSpace(r) {
-			return ' '
-		}
-		return r
-	}, written))
-	parts := international.FindStringSubmatch(written)
-	if parts == nil {
+	stored, err := storedPhone(written)
+	if err == nil || errors.Is(err, errTwoPhones) {
+		return stored, err
+	}
+	number, _, err := readPhone(written)
+	if err != nil || !phonenumbers.IsPossibleNumber(number) {
 		return "", errNotAPhone
 	}
-	number := notDigits.ReplaceAllString(parts[1], "")
-	begins := func(country string) bool { return strings.HasPrefix(number, country) }
-	if i := slices.IndexFunc(dropsZero, begins); i >= 0 {
-		country := dropsZero[i]
-		number = country + strings.TrimPrefix(number[len(country):], "0")
-	} else if homeZero.MatchString(parts[1]) && !begins(keepsZero) {
-		return "", errUnknownZero
-	}
-	if len(number) < 6 || len(number) > 15 {
-		return "", errNotAPhone
-	}
-	if parts[2] != "" {
-		return "+" + number + ";ext=" + parts[2], nil
-	}
-	return "+" + number, nil
+	return writePhone(number), nil
 }

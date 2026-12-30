@@ -622,7 +622,7 @@
       "active": true,
       "code": "icp",
       "currency": null,
-      "id": "01mawmfrdq5s8neaz10w8mcxj8",
+      "id": "01maxk2ceahjmsmm3mqsm0bpc7",
       "name": "ICP",
       "system": false,
       "type": "toggle"
@@ -631,7 +631,7 @@
       "active": true,
       "code": "domains",
       "currency": null,
-      "id": "01mawmfree9ssszph7ttxcz2tr",
+      "id": "01maxk2cejx903d9z5pa644fyn",
       "name": "Domini",
       "system": true,
       "type": "domain"
@@ -640,7 +640,7 @@
       "active": true,
       "code": "linkedin",
       "currency": null,
-      "id": "01mawmfree9ssszph7ttxcz2ts",
+      "id": "01maxk2cejx903d9z5pa644fyp",
       "name": "LinkedIn",
       "system": false,
       "type": "link"

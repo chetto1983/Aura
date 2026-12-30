@@ -3,13 +3,13 @@
  "role": "admin",
  "call": "get-note-tool",
  "arguments": {
-  "id": "01mawjsf8v8b0fkxa9jter9r3n"
+  "id": "01maxk37tmxda7z3nyxyj2tpts"
  },
  "is_error": true,
  "answer": {
   "content": [
    {
-    "text": "Note with ID [01mawjsf8v8b0fkxa9jter9r3n] not found.",
+    "text": "Note with ID [01maxk37tmxda7z3nyxyj2tpts] not found.",
     "type": "text"
    }
   ]

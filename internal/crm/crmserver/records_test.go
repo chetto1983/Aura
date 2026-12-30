@@ -71,6 +71,7 @@ func toolText(t *testing.T, value any) string {
 // The cockpit shows a schema's custom fields in the order they are written, which the comparison of
 // the replay does not see.
 func TestSchemaKeepsTheOrderOfTheFields(t *testing.T) {
+	t.Parallel()
 	s, _ := recordedService(t)
 	questions := readQuestions(t, filepath.Join(crmtest.Folder(t), "answers"), "records")
 	for _, entity := range crm.Entities() {
@@ -99,6 +100,7 @@ func (s *service) call(t *testing.T, person, tool, arguments string) (bool, stri
 }
 
 func TestRecordToolsRefuseInItalian(t *testing.T) {
+	t.Parallel()
 	s, recording := recordedService(t)
 	person := recording.People[0].Email
 	for arguments, want := range map[string]string{
@@ -152,6 +154,7 @@ func TestRecordToolsRefuseInItalian(t *testing.T) {
 
 // The examples in the tools' descriptions are what a model starts from: each works as it is written.
 func TestTheExamplesOfTheToolsWork(t *testing.T) {
+	t.Parallel()
 	s, recording := recordedService(t)
 	person := recording.People[0].Email
 	_, body, err := s.send(http.MethodPost, "/mcp", []byte(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`), person, "admin")

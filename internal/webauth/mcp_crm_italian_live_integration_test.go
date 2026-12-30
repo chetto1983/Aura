@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -95,12 +96,15 @@ func assertLiveCRMField(t *testing.T, fields map[string]liveCRMCustomField, code
 	}
 }
 
-// CrmSummaryQuery keeps the summary for 60 seconds in Laravel's cache, which compose puts in the CRM's
-// own database (CACHE_STORE=database), so each read drops it first.
+// Relaticle's CrmSummaryQuery keeps the summary for 60 seconds in Laravel's cache, which compose puts in
+// the CRM's own database (CACHE_STORE=database), so each read drops it first. The service in Go keeps
+// no summary and has no such table.
 func liveCRMOverdueTasks(t *testing.T, ctx context.Context, session *sdkmcp.ClientSession, crm *pgxpool.Pool) int {
 	t.Helper()
-	if _, err := crm.Exec(ctx, "DELETE FROM cache WHERE key LIKE '%crm_summary_%'"); err != nil {
-		t.Fatalf("drop the cached CRM summary: %v", err)
+	if os.Getenv("AURA_CRM_LIVE_SERVER") != "go" {
+		if _, err := crm.Exec(ctx, "DELETE FROM cache WHERE key LIKE '%crm_summary_%'"); err != nil {
+			t.Fatalf("drop the cached CRM summary: %v", err)
+		}
 	}
 	var summary struct {
 		Tasks struct {

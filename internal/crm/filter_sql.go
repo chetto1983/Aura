@@ -174,7 +174,7 @@ func hostOfEmail(value string) string { return "substring(" + lower(value) + ", 
 
 // spelled is the spelling of each type of list whose values people type.
 var spelled = map[string]spelling{
-	"tags-input":     sameSpelling(trimmed),
+	tagsType:         sameSpelling(trimmed),
 	"email":          sameSpelling(lower),
 	"phone":          sameSpelling(func(value string) string { return value }),
 	"link":           sameSpelling(address),

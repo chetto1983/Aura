@@ -1,11 +1,13 @@
 package crm
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
+	"regexp"
 	"strings"
 	"time"
 
@@ -87,7 +89,7 @@ func (f field) value(stored sqlc.RecordValuesRow) (any, error) {
 	case column == stringColumn && stored.StringValue.Valid:
 		return choice{ID: stored.StringValue.String, Label: f.label(stored.StringValue.String)}, nil
 	case f.Type == richType && stored.TextValue.Valid:
-		return answeredHTML.Replace(stored.TextValue.String), nil
+		return answeredHTML(stored.TextValue.String), nil
 	case column == textColumn && stored.TextValue.Valid:
 		return stored.TextValue.String, nil
 	case column == booleanColumn && stored.BooleanValue.Valid:
@@ -110,20 +112,65 @@ func (f field) value(stored sqlc.RecordValuesRow) (any, error) {
 
 // answeredHTML writes rich text as Relaticle answers it: an apostrophe is stored `&#039;` and read as
 // itself, a hard blank the other way round. The recording shows `&amp;` left as it is.
-var answeredHTML = strings.NewReplacer("&#039;", "'", "\u00a0", "&nbsp;")
-
-// list reads a field of several values; none is an empty list, and so is one that cannot be read, as
-// a filter takes it.
-func (f field) list(raw []byte) ([]choice, error) {
-	var values []string
-	if len(raw) > 0 {
-		if err := json.Unmarshal(raw, &values); err != nil {
-			return []choice{}, err
+func answeredHTML(stored string) string {
+	return tagOrQuote.ReplaceAllStringFunc(answeredMarks.Replace(stored), func(found string) string {
+		if found == "&quot;" {
+			return `"`
 		}
-	}
+		return found
+	})
+}
+
+var (
+	answeredMarks = strings.NewReplacer("&#039;", "'", "\u00a0", "&nbsp;")
+	// A quote is written out only between the tags: inside one it would end the attribute it stands in.
+	tagOrQuote = regexp.MustCompile(`<(?:"[^"]*"|'[^']*'|[^"'>])*>|&quot;`)
+)
+
+// list reads a field of several values; none is an empty list.
+func (f field) list(raw []byte) ([]choice, error) {
+	values, err := listed(raw)
 	choices := make([]choice, len(values))
 	for i, value := range values {
 		choices[i] = choice{ID: value, Label: f.label(value)}
 	}
-	return choices, nil
+	return choices, err
+}
+
+// errNotListed is said of a stored value that is no list of texts.
+var errNotListed = errors.New("it is not a list of texts")
+
+// listed reads what a field of several values keeps, as this service or Relaticle wrote it: a number is its
+// text, as is a yes or a no, and a null is nothing. What cannot be read at all is left out and said, the rest
+// is kept.
+func listed(raw []byte) ([]string, error) {
+	values := []string{}
+	if len(raw) == 0 {
+		return values, nil
+	}
+	var held any
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	if err := decoder.Decode(&held); err != nil {
+		return values, err
+	}
+	entries, isList := entriesOf(held)
+	if !isList && held != nil {
+		return values, errNotListed
+	}
+	var err error
+	for _, entry := range entries {
+		switch entry := entry.(type) {
+		case string:
+			values = append(values, entry)
+		case json.Number:
+			values = append(values, entry.String())
+		case bool:
+			values = append(values, map[bool]string{true: "1", false: "0"}[entry])
+		case nil:
+		default:
+			err = errNotListed
+		}
+	}
+	return values, err
 }

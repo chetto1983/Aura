@@ -38,7 +38,7 @@
    "answer": {"body":{"errors":{"custom_fields.compleanno":["Il campo custom fields.compleanno deve essere una data valida."],"custom_fields.phone_number.0":["Il campo custom_fields.phone_number.0 deve essere un numero di telefono valido."]},"message":"Il campo custom fields.compleanno deve essere una data valida. (e 1 altro errore)"},"status":422},
    "rows": []},
   {"person": "elena@aura-misura.test", "role": "member", "headers": {}, "call": "POST /api/v1/people/upsert",
-   "arguments": {"company_id":"01mawjs96t546rvq1encrtg8n4","match":{"field":"emails","value":"valida@importata.example"},"merge":true,"name":"Prova"},
+   "arguments": {"company_id":"01maxk313gf1bhchpeg8se8921","match":{"field":"emails","value":"valida@importata.example"},"merge":true,"name":"Prova"},
    "is_error": true,
    "answer": {"body":{"errors":{"company_id":["Referenced company_id is not in your workspace."]},"message":"Referenced company_id is not in your workspace."},"status":422},
    "rows": []},

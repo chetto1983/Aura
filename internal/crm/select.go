@@ -68,7 +68,7 @@ func (q *statement) counts(workspaceID string, asked []included) string {
 
 // query runs a statement and answers each row by column name.
 func (s *Store) query(ctx context.Context, sql string, args []any) ([]map[string]any, error) {
-	rows, err := s.pool.Query(ctx, sql, args...)
+	rows, err := s.db.Query(ctx, sql, args...)
 	if err != nil {
 		return nil, err
 	}

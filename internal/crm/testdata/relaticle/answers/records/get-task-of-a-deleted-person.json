@@ -3,7 +3,7 @@
  "role": "member",
  "call": "get-task-tool",
  "arguments": {
-  "id": "01mawjsrana1cfcmwh08jnjrf9",
+  "id": "01maxk3gc6xtag53xmgym9eafe",
   "include": [
    "people",
    "peopleCount"
@@ -13,36 +13,36 @@
  "answer": {
   "content": [
    {
-    "text": "{\"data\":{\"id\":\"01mawjsrana1cfcmwh08jnjrf9\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Scaduta da molto\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-23T09:35:18.000000Z\",\"updated_at\":\"2026-12-23T09:35:18.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01mawjrnctx61ggk36x5pt11jq\",\"label\":\"Da fare\"},\"priority\":{\"id\":\"01mawjrnctx61ggk36x5pt11jv\",\"label\":\"Bassa\"},\"description\":null,\"due_date\":\"2026-11-12T12:00:00.000000Z\"},\"people_count\":1},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawjsrana1cfcmwh08jnjrf9\",\"people\":[{\"id\":\"01mawjs9v05cr313e62n2rxcb8\",\"name\":\"Ada Esempio\",\"company_id\":\"01mawjs5p1tk7hxmxb6em55jy2\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-27T19:37:32.000000Z\",\"updated_at\":\"2026-12-27T19:37:32.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"Ada.Esempio@Agora.example\",\"label\":\"Ada.Esempio@Agora.example\"},{\"id\":\"ada@posta.example\",\"label\":\"ada@posta.example\"}],\"phone_number\":[{\"id\":\"+3902123456\",\"label\":\"+3902123456\"}],\"job_title\":\"Ufficio acquisti\",\"linkedin\":[{\"id\":\"https://www.linkedin.example/in/Ada\",\"label\":\"https://www.linkedin.example/in/Ada\"}],\"compleanno\":\"1980-02-29T00:00:00.000000Z\"}}]},\"relationship_meta\":{\"people\":{\"returned\":1,\"total\":1,\"truncated\":false}}}",
+    "text": "{\"data\":{\"id\":\"01maxk3gc6xtag53xmgym9eafe\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Scaduta da molto\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-23T18:59:51.000000Z\",\"updated_at\":\"2026-12-23T18:59:51.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01maxk2cernthvkez48txn935v\",\"label\":\"Da fare\"},\"priority\":{\"id\":\"01maxk2cernthvkez48txn935z\",\"label\":\"Bassa\"},\"description\":null,\"due_date\":\"2026-11-13T12:00:00.000000Z\"},\"people_count\":1},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01maxk3gc6xtag53xmgym9eafe\",\"people\":[{\"id\":\"01maxk31pn9yvz0r6pzqr10dev\",\"name\":\"Ada Esempio\",\"company_id\":\"01maxk2xqyhpxezww6s8k7jq69\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-28T05:02:05.000000Z\",\"updated_at\":\"2026-12-28T05:02:05.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"Ada.Esempio@Agora.example\",\"label\":\"Ada.Esempio@Agora.example\"},{\"id\":\"ada@posta.example\",\"label\":\"ada@posta.example\"}],\"phone_number\":[{\"id\":\"+3902123456\",\"label\":\"+3902123456\"}],\"job_title\":\"Ufficio acquisti\",\"linkedin\":[{\"id\":\"https://www.linkedin.example/in/Ada\",\"label\":\"https://www.linkedin.example/in/Ada\"}],\"compleanno\":\"1980-02-29T00:00:00.000000Z\"}}]},\"relationship_meta\":{\"people\":{\"returned\":1,\"total\":1,\"truncated\":false}}}",
     "type": "text"
    }
   ],
   "structuredContent": {
    "data": {
     "attributes": {
-     "created_at": "2026-12-23T09:35:18.000000Z",
+     "created_at": "2026-12-23T18:59:51.000000Z",
      "creation_source": "mcp",
      "custom_fields": {
       "description": null,
-      "due_date": "2026-11-12T12:00:00.000000Z",
+      "due_date": "2026-11-13T12:00:00.000000Z",
       "priority": {
-       "id": "01mawjrnctx61ggk36x5pt11jv",
+       "id": "01maxk2cernthvkez48txn935z",
        "label": "Bassa"
       },
       "status": {
-       "id": "01mawjrnctx61ggk36x5pt11jq",
+       "id": "01maxk2cernthvkez48txn935v",
        "label": "Da fare"
       }
      },
      "people_count": 1,
      "title": "Scaduta da molto",
-     "updated_at": "2026-12-23T09:35:18.000000Z"
+     "updated_at": "2026-12-23T18:59:51.000000Z"
     },
-    "id": "01mawjsrana1cfcmwh08jnjrf9",
+    "id": "01maxk3gc6xtag53xmgym9eafe",
     "people": [
      {
-      "company_id": "01mawjs5p1tk7hxmxb6em55jy2",
-      "created_at": "2026-12-27T19:37:32.000000Z",
+      "company_id": "01maxk2xqyhpxezww6s8k7jq69",
+      "created_at": "2026-12-28T05:02:05.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "compleanno": "1980-02-29T00:00:00.000000Z",
@@ -70,13 +70,13 @@
         }
        ]
       },
-      "id": "01mawjs9v05cr313e62n2rxcb8",
+      "id": "01maxk31pn9yvz0r6pzqr10dev",
       "name": "Ada Esempio",
-      "updated_at": "2026-12-27T19:37:32.000000Z"
+      "updated_at": "2026-12-28T05:02:05.000000Z"
      }
     ],
     "type": "tasks",
-    "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawjsrana1cfcmwh08jnjrf9"
+    "url": "http://127.0.0.1:8089/app/aura/tasks?task=01maxk3gc6xtag53xmgym9eafe"
    },
    "relationship_meta": {
     "people": {

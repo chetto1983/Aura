@@ -824,6 +824,9 @@ jobs:
       - name: Bring up stack + migrate (postgres + ArcadeDB + embed sidecar)
         run: make db-migrate memory-up-core
 
+      - name: Postgres without durability (the runner is thrown away)
+        run: bash scripts/ci_postgres_no_durability.sh
+
       - name: Coverage gate (owned surface >= 85%, CLAUDE.md floor)
         # Reuses the stack + composed DSNs already wired in this job. NO-SKIP-AS-GREEN:
         # the tagged tiers t.Fatal under $CI when env is unset, so a skipped tier fails
@@ -1658,8 +1661,8 @@ jobs:
       - name: Live mcp_live_integration tier
         run: bash scripts/mcp_live_integration.sh
 
-      # The same tier once more with the CRM service in Go on an empty database: only the CRM's
-      # scenarios that read, about two minutes. A step, not a matrix leg, because the test ledger
+      # The same tier once more with the CRM service in Go on an empty database: most of the CRM's
+      # scenarios, about two minutes. A step, not a matrix leg, because the test ledger
       # knows a job's artifact by the job's name.
       - name: Live mcp_live_integration tier, CRM in Go
         env:
@@ -2613,7 +2616,7 @@ jobs:
   # unconditional `go test`.
 
   race-db-integration-gates:
-    name: Race + leak DB tier (runner/conversations/assets/agui/cmd, -race + goleak)
+    name: Race + leak DB tier (runner/conversations/assets/agui/cmd/crm, -race + goleak)
     runs-on: ubuntu-latest
     env:
       POSTGRES_USER: aura
@@ -2638,6 +2641,9 @@ jobs:
       - name: Start Postgres (docker compose)
         run: make db-up
 
+      - name: Postgres without durability (the runner is thrown away)
+        run: bash scripts/ci_postgres_no_durability.sh
+
       - name: aura db migrate
         run: go run ./cmd/aura db migrate
 
@@ -2655,6 +2661,11 @@ jobs:
         # Verbose so the asset lifecycle's Postgres tests are named in the log as passing, not
         # only counted in one `ok` line.
         run: bash scripts/go_test_ledger.sh assets -race -tags=db_integration -count=1 -v ./internal/assets/...
+
+      - name: DB tier — the CRM service (-race, no skip)
+        # -p 1: its packages share one server, and each runs as many tests at once as there are CPUs.
+        # -timeout: Go stops a package at 10 minutes, which a hosted runner can pass.
+        run: bash scripts/go_test_ledger.sh crm -race -tags=db_integration -count=1 -p 1 -timeout 25m ./internal/crm/...
 
       - name: Tear down
         if: always()

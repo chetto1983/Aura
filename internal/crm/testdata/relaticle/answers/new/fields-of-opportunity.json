@@ -622,7 +622,7 @@
       "active": true,
       "code": "amount",
       "currency": "EUR",
-      "id": "01mawmfree9ssszph7ttxcz2tt",
+      "id": "01maxk2cekksc682qtz8vabnn8",
       "name": "Importo",
       "system": true,
       "type": "currency"
@@ -631,7 +631,7 @@
       "active": true,
       "code": "close_date",
       "currency": null,
-      "id": "01mawmfrefp2qmpc30f35dnk7g",
+      "id": "01maxk2cekksc682qtz8vabnn9",
       "name": "Data di chiusura",
       "system": true,
       "type": "date"
@@ -640,7 +640,7 @@
       "active": true,
       "code": "stage",
       "currency": null,
-      "id": "01mawmfrefp2qmpc30f35dnk7h",
+      "id": "01maxk2cekksc682qtz8vabnna",
       "name": "Fase",
       "system": true,
       "type": "select"

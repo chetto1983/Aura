@@ -96,6 +96,7 @@ var hostile = []string{
 }
 
 func TestFilterNeverWritesAValueIntoSQL(t *testing.T) {
+	t.Parallel()
 	for i, value := range hostile {
 		if accepted := tryEverywhere(t, hostile[(i+1)%len(hostile)], value); accepted < 100 {
 			t.Errorf("%q: %d filters accepted, too few to prove anything", value, accepted)

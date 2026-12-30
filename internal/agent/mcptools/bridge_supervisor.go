@@ -83,6 +83,7 @@ type MountedServer struct {
 	// browser is the live view's control registry (bridge_browser_control.go); nil refuses nothing.
 	browser    BrowserControl
 	browserBox BrowserBox
+	zone       func(ctx context.Context, identityID string) *time.Location // MountOptions.Zone
 	// browsers keeps each box to maxOpenBrowsers (bridge_browser_sessions.go).
 	browsers browserSessions
 	// reconnects counts this server's redials (bridge_supervisor_redial.go).

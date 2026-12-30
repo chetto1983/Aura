@@ -9,7 +9,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"results\":[{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawjsbwjv0jgbyabemk5fp2z\",\"title\":\"Sandro Esempio\",\"snippet\":\"Sandro Esempio\",\"subtitle\":\"Rossi Srl\"}],\"count\":1,\"truncated\":{\"company\":false,\"person\":false,\"opportunity\":false,\"task\":false,\"note\":false}}",
+    "text": "{\"results\":[{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01maxk33sdr19w5tv4qajp771v\",\"title\":\"Sandro Esempio\",\"snippet\":\"Sandro Esempio\",\"subtitle\":\"Rossi Srl\"}],\"count\":1,\"truncated\":{\"company\":false,\"person\":false,\"opportunity\":false,\"task\":false,\"note\":false}}",
     "type": "text"
    }
   ],
@@ -21,7 +21,7 @@
      "subtitle": "Rossi Srl",
      "title": "Sandro Esempio",
      "type": "person",
-     "url": "http://127.0.0.1:8089/app/aura/people/01mawjsbwjv0jgbyabemk5fp2z"
+     "url": "http://127.0.0.1:8089/app/aura/people/01maxk33sdr19w5tv4qajp771v"
     }
    ],
    "truncated": {

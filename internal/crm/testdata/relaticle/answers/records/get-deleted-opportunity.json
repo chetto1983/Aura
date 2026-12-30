@@ -3,13 +3,13 @@
  "role": "admin",
  "call": "get-opportunity-tool",
  "arguments": {
-  "id": "01mawjsmjj2rtsy4h99xgsxcs1"
+  "id": "01maxk3cmtk63gqe2kwgjsvxrf"
  },
  "is_error": true,
  "answer": {
   "content": [
    {
-    "text": "Opportunity with ID [01mawjsmjj2rtsy4h99xgsxcs1] not found.",
+    "text": "Opportunity with ID [01maxk3cmtk63gqe2kwgjsvxrf] not found.",
     "type": "text"
    }
   ]

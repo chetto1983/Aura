@@ -1,6 +1,7 @@
 package crm
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -33,7 +34,20 @@ type Truncation struct {
 func (r Record) MarshalJSON() ([]byte, error) {
 	answered := map[string]any{"id": r.ID, "type": r.Type, "attributes": r.Attributes, "url": r.URL}
 	maps.Copy(answered, r.Relations)
-	return json.Marshal(answered)
+	return PlainJSON(answered)
+}
+
+// PlainJSON is the JSON of an answer with `<`, `>` and `&` as themselves. json.Marshal writes six bytes for each,
+// for a JSON inside a page, which this never is: a list of formatted texts would be twice as long, and a link
+// in them could not be found by who looks for one.
+func PlainJSON(value any) ([]byte, error) {
+	var written bytes.Buffer
+	encoder := json.NewEncoder(&written)
+	encoder.SetEscapeHTML(false)
+	if err := encoder.Encode(value); err != nil {
+		return nil, err
+	}
+	return bytes.TrimSuffix(written.Bytes(), []byte("\n")), nil
 }
 
 // Get answers one record with what was asked beside it. A name in include that means nothing is

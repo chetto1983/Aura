@@ -73,6 +73,7 @@ var everyListInclude = map[string][]string{
 }
 
 func TestListCostsTheSameForOneAndTwentyFive(t *testing.T) {
+	t.Parallel()
 	store, caller, _, queries := recorded(t)
 	for name, include := range everyListInclude {
 		cost := map[int]int64{}
@@ -95,6 +96,7 @@ func TestListCostsTheSameForOneAndTwentyFive(t *testing.T) {
 }
 
 func TestHiddenFieldAndLostOptionStillRead(t *testing.T) {
+	t.Parallel()
 	store, caller, pool, _ := recorded(t)
 	companies, opportunities := kind(t, "company"), kind(t, "opportunity")
 	// Every field of the companies hidden but one, and every stage deleted by hand.
@@ -166,6 +168,7 @@ func TestHiddenFieldAndLostOptionStillRead(t *testing.T) {
 // A value whose option is gone keeps the id in `id` and no person reads it as a name: of a single
 // choice and of one of several. A tag, which is its own name, is left as it is.
 func TestAGoneOptionIsNotCalledByItsID(t *testing.T) {
+	t.Parallel()
 	store, caller, pool, _ := recorded(t)
 	var company, zone, lights string
 	if err := pool.QueryRow(t.Context(), `SELECT c.id, z.id, l.id FROM companies c, custom_field_options z, custom_field_options l
@@ -205,6 +208,7 @@ func refusal(t *testing.T, err error) string {
 }
 
 func TestUnknownIncludeAndSortAreRefusedByName(t *testing.T) {
+	t.Parallel()
 	store, caller, _, _ := recorded(t)
 	list := func(name string, query crm.ListQuery) string {
 		t.Helper()
@@ -235,6 +239,7 @@ func TestUnknownIncludeAndSortAreRefusedByName(t *testing.T) {
 // R10: a choice sorts as people see its options, which are the first made first when they have one
 // rank, empty last both ways, equal ones by id.
 func TestSortByChoiceFollowsTheOptionsOrder(t *testing.T) {
+	t.Parallel()
 	store, caller, pool, _ := recorded(t)
 	if _, err := pool.Exec(t.Context(), `UPDATE custom_field_options SET sort_order = 3 WHERE sort_order IN (4, 5)
 		AND custom_field_id = (SELECT id FROM custom_fields WHERE code = 'stage')`); err != nil {
@@ -276,6 +281,7 @@ func TestSortByChoiceFollowsTheOptionsOrder(t *testing.T) {
 }
 
 func TestAnotherWorkspaceAndBadIDsReadNothing(t *testing.T) {
+	t.Parallel()
 	store, caller, _, queries := recorded(t)
 	companies := kind(t, "company")
 	page, err := store.List(t.Context(), caller, companies, crm.ListQuery{PerPage: 1})
@@ -304,6 +310,7 @@ func TestAnotherWorkspaceAndBadIDsReadNothing(t *testing.T) {
 }
 
 func TestACallAfterTheDatabaseFailsSaysNoMore(t *testing.T) {
+	t.Parallel()
 	store, caller, pool, _ := recorded(t)
 	cancelled, cancel := context.WithCancel(t.Context())
 	cancel()

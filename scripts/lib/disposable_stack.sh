@@ -55,8 +55,10 @@ disposable_stack_guard_name() {
 
 # _disposable_stack_run_and_wait CONTAINER_NAME PORT IMAGE PGPW — starts a throwaway
 # Postgres container published on 127.0.0.1:PORT and polls pg_isready (never a fixed
-# sleep) until it accepts connections. Moved verbatim from coverage_docker.sh's local
+# sleep) until it accepts connections. Moved from coverage_docker.sh's local
 # branch.
+# fsync and full_page_writes are off: the container is removed with its data, and tests that
+# make a database each spend most of their time waiting for the disk.
 _disposable_stack_run_and_wait() {
   local container_name="$1" port="$2" image="$3" pgpw="$4"
   docker rm -f "$container_name" >/dev/null 2>&1 || true
@@ -66,7 +68,7 @@ _disposable_stack_run_and_wait() {
     -e POSTGRES_USER=aura \
     -e POSTGRES_PASSWORD="$pgpw" \
     -e POSTGRES_DB=aura \
-    "$image" >/dev/null
+    "$image" -c fsync=off -c full_page_writes=off >/dev/null
 
   echo -n "==> waiting for disposable postgres"
   local ready="" _i

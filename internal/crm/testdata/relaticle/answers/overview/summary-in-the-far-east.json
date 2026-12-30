@@ -7,7 +7,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"as_of\":{\"date\":\"2026-12-28\",\"timezone\":\"Pacific/Kiritimati\"},\"companies\":{\"total\":12},\"people\":{\"total\":30},\"opportunities\":{\"total\":30,\"by_stage\":{\"Unspecified\":{\"count\":4,\"total_amount\":4900.5},\"Proposta di valore\":{\"count\":4,\"total_amount\":2328.69},\"Chiusa vinta\":{\"count\":3,\"total_amount\":4633.83},\"Analisi delle esigenze\":{\"count\":3,\"total_amount\":2272.95},\"Qualificazione\":{\"count\":3,\"total_amount\":17100.45},\"Analisi della percezione\":{\"count\":2,\"total_amount\":121000},\"Prospezione\":{\"count\":2,\"total_amount\":7000.24},\"Proposta/Preventivo\":{\"count\":2,\"total_amount\":1.05},\"Chiusa persa\":{\"count\":2,\"total_amount\":3150.25},\"Negoziazione/Revisione\":{\"count\":2,\"total_amount\":1700.25},\"Identificazione dei decisori\":{\"count\":2,\"total_amount\":1874.56},\"Unknown stage (01mawjs53qrj69581v9h6krack)\":{\"count\":1,\"total_amount\":2600.25}},\"total_pipeline_value\":168563.02,\"truncated\":false},\"tasks\":{\"total\":25,\"overdue\":7,\"due_this_week\":7},\"notes\":{\"total\":22}}",
+    "text": "{\"as_of\":{\"date\":\"2026-12-28\",\"timezone\":\"Pacific/Kiritimati\"},\"companies\":{\"total\":12},\"people\":{\"total\":30},\"opportunities\":{\"total\":30,\"by_stage\":{\"Proposta di valore\":{\"count\":4,\"total_amount\":2328.69},\"Unspecified\":{\"count\":4,\"total_amount\":4900.5},\"Chiusa vinta\":{\"count\":3,\"total_amount\":4633.83},\"Qualificazione\":{\"count\":3,\"total_amount\":17100.45},\"Analisi delle esigenze\":{\"count\":3,\"total_amount\":2272.95},\"Analisi della percezione\":{\"count\":2,\"total_amount\":121000},\"Prospezione\":{\"count\":2,\"total_amount\":7000.24},\"Identificazione dei decisori\":{\"count\":2,\"total_amount\":1874.56},\"Proposta/Preventivo\":{\"count\":2,\"total_amount\":1.05},\"Chiusa persa\":{\"count\":2,\"total_amount\":3150.25},\"Negoziazione/Revisione\":{\"count\":2,\"total_amount\":1700.25},\"Unknown stage (01maxk2x9xxnbw9khvwj4ps5zb)\":{\"count\":1,\"total_amount\":2600.25}},\"total_pipeline_value\":168563.02,\"truncated\":false},\"tasks\":{\"total\":25,\"overdue\":3,\"due_this_week\":7},\"notes\":{\"total\":22}}",
     "type": "text"
    }
   ],
@@ -64,7 +64,7 @@
       "count": 3,
       "total_amount": 17100.45
      },
-     "Unknown stage (01mawjs53qrj69581v9h6krack)": {
+     "Unknown stage (01maxk2x9xxnbw9khvwj4ps5zb)": {
       "count": 1,
       "total_amount": 2600.25
      },
@@ -82,7 +82,7 @@
    },
    "tasks": {
     "due_this_week": 7,
-    "overdue": 7,
+    "overdue": 3,
     "total": 25
    }
   }

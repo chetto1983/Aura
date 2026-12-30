@@ -7,6 +7,7 @@ import (
 )
 
 func TestFormattedTextIsReadAsWords(t *testing.T) {
+	t.Parallel()
 	for formatted, want := range map[string]string{
 		"<p>Ancora <strong>niente</strong></p>":                       "Ancora niente",
 		"<h2>Chi sono</h2><ul><li>quadri</li><li>cavi</li></ul>":      "Chi sono quadri cavi",
@@ -25,6 +26,7 @@ func TestFormattedTextIsReadAsWords(t *testing.T) {
 }
 
 func TestALongValueIsShortenedByItsWidth(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct{ text, want string }{
 		{strings.Repeat("a", 500), strings.Repeat("a", 500)},
 		{strings.Repeat("a", 501), strings.Repeat("a", 500) + "… (shortened)"},
@@ -40,6 +42,7 @@ func TestALongValueIsShortenedByItsWidth(t *testing.T) {
 }
 
 func TestAChangeIsReadAsAPersonDoes(t *testing.T) {
+	t.Parallel()
 	said := func(kind, logged string) *string {
 		t.Helper()
 		var change loggedChange
@@ -72,8 +75,28 @@ func TestAChangeIsReadAsAPersonDoes(t *testing.T) {
 	}
 }
 
+// A value that reads as nothing is no value, before and after: the page says so in words.
+func TestAValueThatReadsAsNothingIsNone(t *testing.T) {
+	t.Parallel()
+	for kind, logged := range map[string]string{
+		richType:       `{"value":"<p> </p><p><br></p>","label":"<p> </p><p><br></p>"}`,
+		"multi-select": `{"value":[],"label":""}`,
+		"text":         `{"value":"  \n ","label":"  \n "}`,
+	} {
+		var change loggedChange
+		if err := json.Unmarshal([]byte(`{"old":`+logged+`,"new":`+logged+`}`), &change); err != nil {
+			t.Fatal(err)
+		}
+		change.Type = kind
+		if read := change.read(); read.Old != nil || read.New != nil {
+			t.Errorf("%s %s: old %v, new %v, want neither", kind, logged, read.Old, read.New)
+		}
+	}
+}
+
 func TestAColumnsChangesAreNamed(t *testing.T) {
-	store := &Store{}
+	t.Parallel()
+	store := New(nil, Options{})
 	changes := store.columnChanges("x", map[string]any{
 		"attributes": map[string]any{"name": "B", "account_owner_id": 7}, "old": map[string]any{"name": "A", "title": "gone"},
 	})
@@ -91,6 +114,7 @@ func TestAColumnsChangesAreNamed(t *testing.T) {
 }
 
 func TestCurrenciesKeepThoseInUse(t *testing.T) {
+	t.Parallel()
 	known, retired := "EUR", "ITL"
 	offered := Currencies([]FieldSetting{{Currency: &known}, {Currency: &retired}, {Currency: &retired}, {}})
 	codes := map[string]int{}

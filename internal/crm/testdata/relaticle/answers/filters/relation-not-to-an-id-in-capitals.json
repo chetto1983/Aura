@@ -6,7 +6,7 @@
   "filter": {
    "company": {
     "$not_in": [
-     "01MAWJS5P1TK7HXMXB6EM55JY2"
+     "01MAXK2XQYHPXEZWW6S8K7JQ69"
     ]
    }
   },
@@ -16,7 +16,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"id\":\"01mawjsbja611eka92q4gtd1qp\",\"type\":\"people\",\"attributes\":{\"name\":\"Quinto Prova\",\"company_id\":\"01mawjs664a1m65jspjvqdzfw2\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-26T02:36:31.000000Z\",\"updated_at\":\"2026-12-26T02:36:31.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"persona09@esempio.example\",\"label\":\"persona09@esempio.example\"}],\"phone_number\":[{\"id\":\"+442079460958\",\"label\":\"+442079460958\"}],\"job_title\":\"Tecnico\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawjsbja611eka92q4gtd1qp\"},{\"id\":\"01mawjscy3qhn3k0gwh0xn4yp8\",\"type\":\"people\",\"attributes\":{\"name\":\"Zeno Prova\",\"company_id\":\"01mawjs8hv5z87349avvwrjj0p\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-24T09:35:30.000000Z\",\"updated_at\":\"2026-12-24T09:35:30.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"persona18@esempio.example\",\"label\":\"persona18@esempio.example\"}],\"phone_number\":[{\"id\":\"+442079460118\",\"label\":\"+442079460118\"}],\"job_title\":\"Tecnico\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawjscy3qhn3k0gwh0xn4yp8\"},{\"id\":\"01mawjsehdhkpzx363d1z2exdx\",\"type\":\"people\",\"attributes\":{\"name\":\"Ivo Esempio\",\"company_id\":\"01mawjs96t546rvq1encrtg8n4\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-22T16:34:29.000000Z\",\"updated_at\":\"2026-12-22T16:34:29.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"persona27@esempio.example\",\"label\":\"persona27@esempio.example\"}],\"phone_number\":[{\"id\":\"+442079460127\",\"label\":\"+442079460127\"}],\"job_title\":\"Tecnico\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawjsehdhkpzx363d1z2exdx\"}],\"page\":1,\"per_page\":3,\"total\":26,\"has_more\":true,\"next_page\":2}",
+    "text": "{\"items\":[{\"id\":\"01maxk33c4j2zhmagp4ebp5fb7\",\"type\":\"people\",\"attributes\":{\"name\":\"Quinto Prova\",\"company_id\":\"01maxk2y635q52gnn2kvwqc94k\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-26T12:01:04.000000Z\",\"updated_at\":\"2026-12-26T12:01:04.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"persona09@esempio.example\",\"label\":\"persona09@esempio.example\"}],\"phone_number\":[{\"id\":\"+442079460958\",\"label\":\"+442079460958\"}],\"job_title\":\"Tecnico\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01maxk33c4j2zhmagp4ebp5fb7\"},{\"id\":\"01maxk354w10dqvwfw2ejpxse1\",\"type\":\"people\",\"attributes\":{\"name\":\"Zeno Prova\",\"company_id\":\"01maxk30hhv4vpxszz3ncx9j6r\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-24T19:00:03.000000Z\",\"updated_at\":\"2026-12-24T19:00:03.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"persona18@esempio.example\",\"label\":\"persona18@esempio.example\"}],\"phone_number\":[{\"id\":\"+442079460118\",\"label\":\"+442079460118\"}],\"job_title\":\"Tecnico\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01maxk354w10dqvwfw2ejpxse1\"},{\"id\":\"01maxk377ye0f3sq370cen201g\",\"type\":\"people\",\"attributes\":{\"name\":\"Ivo Esempio\",\"company_id\":\"01maxk313gf1bhchpeg8se8921\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-23T01:59:02.000000Z\",\"updated_at\":\"2026-12-23T01:59:02.000000Z\",\"custom_fields\":{\"emails\":[{\"id\":\"persona27@esempio.example\",\"label\":\"persona27@esempio.example\"}],\"phone_number\":[{\"id\":\"+442079460127\",\"label\":\"+442079460127\"}],\"job_title\":\"Tecnico\",\"linkedin\":[],\"compleanno\":null}},\"url\":\"http://127.0.0.1:8089/app/aura/people/01maxk377ye0f3sq370cen201g\"}],\"page\":1,\"per_page\":3,\"total\":26,\"has_more\":true,\"next_page\":2}",
     "type": "text"
    }
   ],
@@ -25,8 +25,8 @@
    "items": [
     {
      "attributes": {
-      "company_id": "01mawjs664a1m65jspjvqdzfw2",
-      "created_at": "2026-12-26T02:36:31.000000Z",
+      "company_id": "01maxk2y635q52gnn2kvwqc94k",
+      "created_at": "2026-12-26T12:01:04.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "compleanno": null,
@@ -46,16 +46,16 @@
        ]
       },
       "name": "Quinto Prova",
-      "updated_at": "2026-12-26T02:36:31.000000Z"
+      "updated_at": "2026-12-26T12:01:04.000000Z"
      },
-     "id": "01mawjsbja611eka92q4gtd1qp",
+     "id": "01maxk33c4j2zhmagp4ebp5fb7",
      "type": "people",
-     "url": "http://127.0.0.1:8089/app/aura/people/01mawjsbja611eka92q4gtd1qp"
+     "url": "http://127.0.0.1:8089/app/aura/people/01maxk33c4j2zhmagp4ebp5fb7"
     },
     {
      "attributes": {
-      "company_id": "01mawjs8hv5z87349avvwrjj0p",
-      "created_at": "2026-12-24T09:35:30.000000Z",
+      "company_id": "01maxk30hhv4vpxszz3ncx9j6r",
+      "created_at": "2026-12-24T19:00:03.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "compleanno": null,
@@ -75,16 +75,16 @@
        ]
       },
       "name": "Zeno Prova",
-      "updated_at": "2026-12-24T09:35:30.000000Z"
+      "updated_at": "2026-12-24T19:00:03.000000Z"
      },
-     "id": "01mawjscy3qhn3k0gwh0xn4yp8",
+     "id": "01maxk354w10dqvwfw2ejpxse1",
      "type": "people",
-     "url": "http://127.0.0.1:8089/app/aura/people/01mawjscy3qhn3k0gwh0xn4yp8"
+     "url": "http://127.0.0.1:8089/app/aura/people/01maxk354w10dqvwfw2ejpxse1"
     },
     {
      "attributes": {
-      "company_id": "01mawjs96t546rvq1encrtg8n4",
-      "created_at": "2026-12-22T16:34:29.000000Z",
+      "company_id": "01maxk313gf1bhchpeg8se8921",
+      "created_at": "2026-12-23T01:59:02.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "compleanno": null,
@@ -104,11 +104,11 @@
        ]
       },
       "name": "Ivo Esempio",
-      "updated_at": "2026-12-22T16:34:29.000000Z"
+      "updated_at": "2026-12-23T01:59:02.000000Z"
      },
-     "id": "01mawjsehdhkpzx363d1z2exdx",
+     "id": "01maxk377ye0f3sq370cen201g",
      "type": "people",
-     "url": "http://127.0.0.1:8089/app/aura/people/01mawjsehdhkpzx363d1z2exdx"
+     "url": "http://127.0.0.1:8089/app/aura/people/01maxk377ye0f3sq370cen201g"
     }
    ],
    "next_page": 2,

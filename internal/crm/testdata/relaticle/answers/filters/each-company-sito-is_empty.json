@@ -16,7 +16,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"id\":\"01mawjs6hcz7bm3mae4a0pnkk8\",\"type\":\"companies\",\"attributes\":{\"name\":\"100%_ok\\\\\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-23T18:30:32.000000Z\",\"updated_at\":\"2026-12-23T18:30:32.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":\"sconto 50%_netto\\\\\",\"indirizzo\":null,\"profilo\":null,\"dipendenti\":0,\"fatturato\":0,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":{\"id\":\"01mawjs1v6avtarhjrf8hwg6nq\",\"label\":\"Nord\"},\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawjs6hcz7bm3mae4a0pnkk8\"},{\"id\":\"01mawjs88qnt8995khtpchhz9e\",\"type\":\"companies\",\"attributes\":{\"name\":\"Solo Codice Vecchio Srl\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-11T15:09:32.000000Z\",\"updated_at\":\"2026-12-11T15:09:32.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":null,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawjs88qnt8995khtpchhz9e\"},{\"id\":\"01mawjs9hyz7wx31f74cq4rje6\",\"type\":\"companies\",\"attributes\":{\"name\":\"Zeta Ferramenta\",\"account_owner_id\":null,\"creation_source\":\"api\",\"created_at\":\"2026-12-03T12:55:32.000000Z\",\"updated_at\":\"2026-12-03T12:55:32.000000Z\",\"custom_fields\":{\"icp\":false,\"domains\":[{\"id\":\"zeta.example\",\"label\":\"zeta.example\"}],\"linkedin\":[],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":null,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawjs9hyz7wx31f74cq4rje6\"}],\"page\":1,\"per_page\":3,\"total\":6,\"has_more\":true,\"next_page\":2}",
+    "text": "{\"items\":[{\"id\":\"01maxk2yfv8e1kzh87y3jv9rn0\",\"type\":\"companies\",\"attributes\":{\"name\":\"100%_ok\\\\\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-24T03:55:05.000000Z\",\"updated_at\":\"2026-12-24T03:55:05.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":\"sconto 50%_netto\\\\\",\"indirizzo\":null,\"profilo\":null,\"dipendenti\":0,\"fatturato\":0,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":{\"id\":\"01maxk2t8vrvgjv22ma0z3423y\",\"label\":\"Nord\"},\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maxk2yfv8e1kzh87y3jv9rn0\"},{\"id\":\"01maxk307na07t160acc0trkk7\",\"type\":\"companies\",\"attributes\":{\"name\":\"Solo Codice Vecchio Srl\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-12T00:34:05.000000Z\",\"updated_at\":\"2026-12-12T00:34:05.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":null,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maxk307na07t160acc0trkk7\"},{\"id\":\"01maxk31dd53wjc33em265v3qc\",\"type\":\"companies\",\"attributes\":{\"name\":\"Zeta Ferramenta\",\"account_owner_id\":null,\"creation_source\":\"api\",\"created_at\":\"2026-12-03T22:20:05.000000Z\",\"updated_at\":\"2026-12-03T22:20:05.000000Z\",\"custom_fields\":{\"icp\":false,\"domains\":[{\"id\":\"zeta.example\",\"label\":\"zeta.example\"}],\"linkedin\":[],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":null,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maxk31dd53wjc33em265v3qc\"}],\"page\":1,\"per_page\":3,\"total\":6,\"has_more\":true,\"next_page\":2}",
     "type": "text"
    }
   ],
@@ -26,7 +26,7 @@
     {
      "attributes": {
       "account_owner_id": null,
-      "created_at": "2026-12-23T18:30:32.000000Z",
+      "created_at": "2026-12-24T03:55:05.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "centralino": [],
@@ -51,21 +51,21 @@
        "sito": [],
        "ultima_visita": null,
        "zona": {
-        "id": "01mawjs1v6avtarhjrf8hwg6nq",
+        "id": "01maxk2t8vrvgjv22ma0z3423y",
         "label": "Nord"
        }
       },
       "name": "100%_ok\\",
-      "updated_at": "2026-12-23T18:30:32.000000Z"
+      "updated_at": "2026-12-24T03:55:05.000000Z"
      },
-     "id": "01mawjs6hcz7bm3mae4a0pnkk8",
+     "id": "01maxk2yfv8e1kzh87y3jv9rn0",
      "type": "companies",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01mawjs6hcz7bm3mae4a0pnkk8"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01maxk2yfv8e1kzh87y3jv9rn0"
     },
     {
      "attributes": {
       "account_owner_id": null,
-      "created_at": "2026-12-11T15:09:32.000000Z",
+      "created_at": "2026-12-12T00:34:05.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "centralino": [],
@@ -92,16 +92,16 @@
        "zona": null
       },
       "name": "Solo Codice Vecchio Srl",
-      "updated_at": "2026-12-11T15:09:32.000000Z"
+      "updated_at": "2026-12-12T00:34:05.000000Z"
      },
-     "id": "01mawjs88qnt8995khtpchhz9e",
+     "id": "01maxk307na07t160acc0trkk7",
      "type": "companies",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01mawjs88qnt8995khtpchhz9e"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01maxk307na07t160acc0trkk7"
     },
     {
      "attributes": {
       "account_owner_id": null,
-      "created_at": "2026-12-03T12:55:32.000000Z",
+      "created_at": "2026-12-03T22:20:05.000000Z",
       "creation_source": "api",
       "custom_fields": {
        "centralino": [],
@@ -133,11 +133,11 @@
        "zona": null
       },
       "name": "Zeta Ferramenta",
-      "updated_at": "2026-12-03T12:55:32.000000Z"
+      "updated_at": "2026-12-03T22:20:05.000000Z"
      },
-     "id": "01mawjs9hyz7wx31f74cq4rje6",
+     "id": "01maxk31dd53wjc33em265v3qc",
      "type": "companies",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01mawjs9hyz7wx31f74cq4rje6"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01maxk31dd53wjc33em265v3qc"
     }
    ],
    "next_page": 2,

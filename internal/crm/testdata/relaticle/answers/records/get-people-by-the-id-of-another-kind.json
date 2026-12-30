@@ -3,13 +3,13 @@
  "role": "member",
  "call": "get-people-tool",
  "arguments": {
-  "id": "01mawjs5p1tk7hxmxb6em55jy2"
+  "id": "01maxk2xqyhpxezww6s8k7jq69"
  },
  "is_error": true,
  "answer": {
   "content": [
    {
-    "text": "Person with ID [01mawjs5p1tk7hxmxb6em55jy2] not found.",
+    "text": "Person with ID [01maxk2xqyhpxezww6s8k7jq69] not found.",
     "type": "text"
    }
   ]

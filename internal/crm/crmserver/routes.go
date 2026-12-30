@@ -1,6 +1,6 @@
 package crmserver
 
-// The reads the cockpit's settings ask over REST, at the paths Relaticle served them.
+// The routes Aura asks over REST, at the paths Relaticle served them: here the reads of the settings.
 
 import (
 	"context"
@@ -55,6 +55,7 @@ func restRoutes(store *crm.Store) http.Handler {
 		}
 		return store.FieldOptions(ctx, caller, entity, r.PathValue("field"))
 	})
+	addUpsertRoutes(mux, store)
 	// Everything else, another method included, is not here.
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
 		writeMessage(w, http.StatusNotFound, notFound)

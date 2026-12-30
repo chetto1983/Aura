@@ -3,13 +3,13 @@
  "role": "member",
  "call": "get-company-tool",
  "arguments": {
-  "id": "01MAWJS5P1TK7HXMXB6EM55JY2"
+  "id": "01MAXK2XQYHPXEZWW6S8K7JQ69"
  },
  "is_error": true,
  "answer": {
   "content": [
    {
-    "text": "Company with ID [01MAWJS5P1TK7HXMXB6EM55JY2] not found.",
+    "text": "Company with ID [01MAXK2XQYHPXEZWW6S8K7JQ69] not found.",
     "type": "text"
    }
   ]

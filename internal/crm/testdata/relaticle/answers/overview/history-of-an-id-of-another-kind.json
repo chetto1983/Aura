@@ -3,14 +3,14 @@
  "role": "admin",
  "call": "list-activity-tool",
  "arguments": {
-  "record_id": "01mawjs5p1tk7hxmxb6em55jy2",
+  "record_id": "01maxk2xqyhpxezww6s8k7jq69",
   "record_type": "people"
  },
  "is_error": true,
  "answer": {
   "content": [
    {
-    "text": "Record [01mawjs5p1tk7hxmxb6em55jy2] was not found or is not visible.",
+    "text": "Record [01maxk2xqyhpxezww6s8k7jq69] was not found or is not visible.",
     "type": "text"
    }
   ]

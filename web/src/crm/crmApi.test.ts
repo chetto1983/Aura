@@ -8,6 +8,7 @@ import {
   fieldText,
   firstValue,
   moveDeal,
+  uploadCRMFile,
   type CRMEntity,
   type CRMRecord,
 } from './crmApi';
@@ -26,6 +27,7 @@ import {
   stageColumns,
 } from './crmModel';
 import { HttpError } from '@/api/json';
+import i18n from '@/i18n/i18n';
 import { localDay } from '@/lib/day';
 
 // Fixtures in the shape Relaticle 3.14.1 answered on 2026-12-05 through /api/crm.
@@ -249,6 +251,19 @@ describe('the CRM values', () => {
     expect(ago(800 * 86_400_000)).toBe('2 years ago');
   });
 
+  it("reads 'ora' for a moment less than a minute away, ahead or behind", () => {
+    const now = Date.parse('2026-12-27T23:33:50Z');
+    const at = (ms: number) => relativeTime(new Date(now + ms).toISOString(), now, 'it');
+    expect([at(45_000), at(-45_000), at(59_999), at(-59_999)]).toEqual([
+      'ora',
+      'ora',
+      'ora',
+      'ora',
+    ]);
+    expect(at(60_000)).toBe('tra 1 minuto');
+    expect(at(-60_000)).toBe('1 minuto fa');
+  });
+
   it('draws an avatar from a name, the same colour every time', () => {
     expect(initials('Marco Ferraris')).toBe('MF');
     expect(initials('[aura-misura] Prova formati')).toBe('PF');
@@ -379,11 +394,36 @@ describe('the pipeline', () => {
   });
 });
 
+describe('a file upload the proxy refuses', () => {
+  it('is a file too large, not a text too long', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 413 })));
+    await expect(uploadCRMFile(new File(['x'], 'a.pdf'))).rejects.toMatchObject({
+      status: 413,
+      reason: 'crm_file_too_large',
+    });
+  });
+});
+
 describe('a failed read', () => {
   it('says what the route said, and something when it said nothing known', () => {
     expect(crmErrorText(new HttpError(422, 'crm_refused', 'Persona non trovata.'), t)).toBe(
       'crm.errors.crm_refused {"message":"Persona non trovata.","defaultValue":"crm.errors.generic"}',
     );
     expect(crmErrorText(new Error('boom'), t)).toBe('crm.errors.generic');
+  });
+
+  it('tells a person that a text is too long, in their language', async () => {
+    const tooLong = new HttpError(413, 'crm_too_long');
+    await i18n.changeLanguage('it');
+    expect(crmErrorText(tooLong, i18n.t)).toMatch(/^Il testo è troppo lungo/);
+    await i18n.changeLanguage('en');
+    expect(crmErrorText(tooLong, i18n.t)).toMatch(/^The text is too long/);
+  });
+
+  it('says the same of a 413 that is not the route’s own: a proxy refuses with no code', async () => {
+    await i18n.changeLanguage('it');
+    expect(crmErrorText(new HttpError(413), i18n.t)).toMatch(/^Il testo è troppo lungo/);
+    await i18n.changeLanguage('en');
+    expect(crmErrorText(new HttpError(413), i18n.t)).toMatch(/^The text is too long/);
   });
 });

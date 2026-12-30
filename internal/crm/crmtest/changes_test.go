@@ -25,12 +25,12 @@ func TestNamesMarkWhatIsNew(t *testing.T) {
 	marked := names.Mark(map[string]any{
 		"b_url": "http://127.0.0.1/companies/" + otherID, "a": []any{madeID, knownID, json.Number("10.0"), nil},
 		"c": "2026-12-27T21:04:05.000000Z", "d": "2026-12-27 21:04:04", "e": "turn-" + run + " " + batch,
-		"f": "2026-12-27T22:04:06+01:00", "g": "eyJpdiI6IkE9PSJ9 x",
+		"f": "2026-12-27T22:04:06+01:00", "h": "2026-12-27T21:04:05.120000Z", "g": "eyJpdiI6IkE9PSJ9 x",
 	})
 	want := map[string]any{
 		"b_url": "http://127.0.0.1/companies/<id 2>", "a": []any{"<id 1>", knownID, json.Number("10.0"), nil},
 		"c": "<now 0000-00-00T00:00:00.000000Z>", "d": "2026-12-27 21:04:04", "e": "turn-" + run + " <uuid 1>",
-		"f": "<now 0000-00-00T00:00:00+00:00>", "g": "<encrypted> x",
+		"f": "<now 0000-00-00T00:00:00+01:00>", "h": "<now 0000-00-00T00:00:00.120000Z>", "g": "<encrypted> x",
 	}
 	if !reflect.DeepEqual(marked, want) {
 		t.Errorf("marked %v\nwant   %v", marked, want)

@@ -53,7 +53,10 @@ func (c loggedChange) said(v loggedValue) *string {
 	if fieldKinds[c.Type].choice {
 		text = withoutGoneIDs(text)
 	}
-	text = shortened(strings.Join(strings.Fields(text), " "))
+	// A text of blanks or tags alone, or a list with nothing in it: the page says "vuoto" for no value.
+	if text = shortened(strings.Join(strings.Fields(text), " ")); text == "" {
+		return nil
+	}
 	return &text
 }
 

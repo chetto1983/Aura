@@ -39,6 +39,7 @@ func TestReplayOverview(t *testing.T) { replay(t, "overview") }
 
 // A folder added to the recording must not go unasked without anybody noticing.
 func TestEveryRecordedFolderIsAccountedFor(t *testing.T) {
+	t.Parallel()
 	entries, err := os.ReadDir(filepath.Join(crmtest.Folder(t), "answers"))
 	if err != nil {
 		t.Fatal(err)
@@ -58,6 +59,10 @@ type question struct {
 	Arguments json.RawMessage `json:"arguments"`
 	IsError   bool            `json:"is_error"`
 	Answer    any             `json:"answer"`
+	// Headers are those sent beside the role, and Rows what the call changed: only a scenario has them.
+	Headers map[string]string `json:"headers"`
+	Rows    []any             `json:"rows"`
+	name    string
 }
 
 // answer is what either side said: a tool's `content` and `structuredContent`, a JSON-RPC `error`, or
@@ -65,12 +70,14 @@ type question struct {
 type answer struct {
 	IsError bool
 	Value   any
+	Rows    []any
 }
 
 // replay asks the service what Relaticle was asked in one folder of the recording, over HTTP, on the
 // recorded rows and at the recorded moment, and compares every answer.
 func replay(t *testing.T, folder string) {
 	t.Helper()
+	t.Parallel()
 	if !slices.Contains(replayed, folder) {
 		t.Fatalf("%s is replayed but not listed in replayed", folder)
 	}
@@ -130,7 +137,7 @@ func compareAll(questions map[string]question, accepted []difference, ask func(q
 			problems = append(problems, fmt.Sprintf("%s: %s was not compared: %v", name, asked.Call, err))
 			continue
 		}
-		want := answer{IsError: asked.IsError, Value: readTexts(asked.Answer)}
+		want := answer{IsError: asked.IsError, Value: readTexts(asked.Answer), Rows: asked.Rows}
 		got.Value = readTexts(got.Value)
 		for _, accept := range accepted {
 			for _, pattern := range accept.files {
@@ -160,8 +167,12 @@ func compareAll(questions map[string]question, accepted []difference, ask func(q
 
 // ask puts a recorded question to the service, as the person and in the role of then.
 func (s *service) ask(asked question) (answer, error) {
-	if route, isRoute := strings.CutPrefix(asked.Call, "GET "); isRoute {
-		status, body, err := s.send(http.MethodGet, route, nil, asked.Person, asked.Role)
+	if method, route, isRoute := strings.Cut(asked.Call, " "); isRoute {
+		var sent []byte
+		if method != http.MethodGet {
+			sent = asked.Arguments
+		}
+		status, body, err := s.sendWith(asked.Headers, method, route, sent, asked.Person, asked.Role)
 		if err != nil {
 			return answer{}, err
 		}
@@ -178,7 +189,7 @@ func (s *service) ask(asked question) (answer, error) {
 	if err != nil {
 		return answer{}, err
 	}
-	status, body, err := s.send(http.MethodPost, "/mcp", call, asked.Person, asked.Role)
+	status, body, err := s.sendWith(asked.Headers, http.MethodPost, "/mcp", call, asked.Person, asked.Role)
 	if err != nil {
 		return answer{}, err
 	}
@@ -244,7 +255,11 @@ func diff(want, got answer) []string {
 	if want.IsError != got.IsError {
 		found = append(found, fmt.Sprintf("is_error: got %t, want %t", got.IsError, want.IsError))
 	}
-	return append(found, diffValues("answer", want.Value, got.Value)...)
+	found = append(found, diffValues("answer", want.Value, got.Value)...)
+	if len(want.Rows)+len(got.Rows) == 0 {
+		return found
+	}
+	return append(found, diffValues("rows", want.Rows, got.Rows)...)
 }
 
 // diffValues compares two JSON values by meaning: names in any order, 10 the same as 10.0.

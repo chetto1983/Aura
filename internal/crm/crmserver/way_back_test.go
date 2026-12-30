@@ -23,7 +23,8 @@ import (
 func TestTheWayBack(t *testing.T) {
 	base := testenv.Require(t, "AURA_CRM_ORACLE_BASE_URL")
 	relaticle, service := testenv.Require(t, "AURA_CRM_ORACLE_CONTAINER"), testenv.Require(t, "AURA_CRM_ORACLE_GO_CONTAINER")
-	pool := crmtest.Open(t, testenv.Require(t, "AURA_CRM_ORACLE_DB_URL"))
+	database := testenv.Require(t, "AURA_CRM_ORACLE_DB_URL")
+	pool := crmtest.Open(t, database)
 	s := newService(t, testenv.Require(t, "AURA_CRM_ORACLE_ISSUER"), base+"/mcp")
 	s.url = base
 	listenForKeys(t, s, testenv.Require(t, "AURA_CRM_ORACLE_LISTEN"))
@@ -61,6 +62,8 @@ func TestTheWayBack(t *testing.T) {
 	if old := waitForAccount(t, s, "old", "admin"); old.User != metByRelaticle.User {
 		t.Errorf("Relaticle says %+v, and said %+v", old.User, metByRelaticle.User)
 	}
+
+	theRecordsComeBack(t, s, pool, database, relaticle, service, base)
 }
 
 func listenForKeys(t *testing.T, s *service, address string) {

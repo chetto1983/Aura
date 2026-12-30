@@ -13,9 +13,9 @@
    "answer": {"content":[{"text":"Fase: l'opzione \"Da eliminare\" non è tra queste: Prospezione, Qualificazione, Analisi delle esigenze, Identificazione dei decisori, Proposta di valore, Analisi della percezione, Proposta/Preventivo, Negoziazione/Revisione, Chiusa vinta, Chiusa persa.","type":"text"}]},
    "rows": []},
   {"person": "carla@aura-misura.test", "role": "member", "headers": {}, "call": "create-opportunity-tool",
-   "arguments": {"custom_fields":{"stage":"01mawjs53qrj69581v9h6krack"},"name":"Prova"},
+   "arguments": {"custom_fields":{"stage":"01maxk2x9xxnbw9khvwj4ps5zb"},"name":"Prova"},
    "is_error": true,
-   "answer": {"content":[{"text":"Fase: l'opzione \"01mawjs53qrj69581v9h6krack\" non è tra queste: Prospezione, Qualificazione, Analisi delle esigenze, Identificazione dei decisori, Proposta di valore, Analisi della percezione, Proposta/Preventivo, Negoziazione/Revisione, Chiusa vinta, Chiusa persa.","type":"text"}]},
+   "answer": {"content":[{"text":"Fase: l'opzione \"01maxk2x9xxnbw9khvwj4ps5zb\" non è tra queste: Prospezione, Qualificazione, Analisi delle esigenze, Identificazione dei decisori, Proposta di valore, Analisi della percezione, Proposta/Preventivo, Negoziazione/Revisione, Chiusa vinta, Chiusa persa.","type":"text"}]},
    "rows": []}
  ]
 }

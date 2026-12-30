@@ -141,7 +141,7 @@ func (s *Store) deals(ctx context.Context, c Caller, fields customFields, by str
 	sql := "SELECT " + label + " AS label, count(*), " + cents(amount) + ", sum(count(*)) OVER ()::bigint, " +
 		cents("sum("+amount+") OVER ()") + " FROM opportunities r" + joins + " WHERE " +
 		q.live("r", "opportunities", c.WorkspaceID) + made + " GROUP BY " + group + " ORDER BY count(*) DESC, label, min(r.id)"
-	found, err := s.pool.Query(ctx, sql, q.args...)
+	found, err := s.db.Query(ctx, sql, q.args...)
 	if err != nil {
 		return nil, Amounts{}, fmt.Errorf("sum the deals: %w", err)
 	}
@@ -213,7 +213,7 @@ func (s *Store) countRecords(ctx context.Context, c Caller, fields customFields,
 		", count(*) FILTER (WHERE d.datetime_value >= " + from + " AND d.datetime_value < " + until + " AND " + open + ")" +
 		" FROM tasks r" + q.valueJoin("d", c.WorkspaceID, "task", fields.coded("task", "due_date").ID) +
 		q.valueJoin("s", c.WorkspaceID, "task", status.ID) + " WHERE " + q.live("r", "tasks", c.WorkspaceID)
-	err := s.pool.QueryRow(ctx, sql, q.args...).Scan(&into.Companies.Total, &into.People.Total, &into.Notes.Total,
+	err := s.db.QueryRow(ctx, sql, q.args...).Scan(&into.Companies.Total, &into.People.Total, &into.Notes.Total,
 		&into.Tasks.Total, &into.Tasks.Overdue, &into.Tasks.DueThisWeek)
 	if err != nil {
 		return fmt.Errorf("count the records: %w", err)

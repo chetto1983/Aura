@@ -51,6 +51,7 @@ func TestAHeldEmailIsSaidOnce(t *testing.T) {
 }
 
 func TestALongNameIsCutToWhatTheColumnHolds(t *testing.T) {
+	t.Parallel()
 	store, pool := openStore(t)
 	long := gina
 	long.Name = strings.Repeat("è🙂", 200)
@@ -74,6 +75,7 @@ func TestALongNameIsCutToWhatTheColumnHolds(t *testing.T) {
 
 // Options of one rank come the first made first, in the settings' list as in the schema.
 func TestOptionsOfOneRankInTheOrderTheyWereMade(t *testing.T) {
+	t.Parallel()
 	store, caller, pool, _ := recorded(t)
 	caller.Role = crm.RoleAdmin
 	exec(t, pool, `UPDATE custom_field_options o SET sort_order = 1 FROM custom_fields f

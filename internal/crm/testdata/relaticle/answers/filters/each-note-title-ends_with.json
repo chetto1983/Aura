@@ -14,7 +14,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"id\":\"01mawjt2rc055ed53gcnzm6kdd\",\"type\":\"notes\",\"attributes\":{\"title\":\"Telefonata 05\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-03T23:22:09.000000Z\",\"updated_at\":\"2026-12-03T23:22:09.000000Z\",\"custom_fields\":{\"body\":\"<p>Richiamare fra 6 giorni</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawjt2rc055ed53gcnzm6kdd\"}],\"page\":1,\"per_page\":3,\"total\":1,\"has_more\":false,\"next_page\":null}",
+    "text": "{\"items\":[{\"id\":\"01maxk3rmjm7g5dy4qvbt8snvf\",\"type\":\"notes\",\"attributes\":{\"title\":\"Telefonata 05\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-04T08:46:42.000000Z\",\"updated_at\":\"2026-12-04T08:46:42.000000Z\",\"custom_fields\":{\"body\":\"<p>Richiamare fra 6 giorni</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3rmjm7g5dy4qvbt8snvf\"}],\"page\":1,\"per_page\":3,\"total\":1,\"has_more\":false,\"next_page\":null}",
     "type": "text"
    }
   ],
@@ -23,17 +23,17 @@
    "items": [
     {
      "attributes": {
-      "created_at": "2026-12-03T23:22:09.000000Z",
+      "created_at": "2026-12-04T08:46:42.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "body": "<p>Richiamare fra 6 giorni</p>"
       },
       "title": "Telefonata 05",
-      "updated_at": "2026-12-03T23:22:09.000000Z"
+      "updated_at": "2026-12-04T08:46:42.000000Z"
      },
-     "id": "01mawjt2rc055ed53gcnzm6kdd",
+     "id": "01maxk3rmjm7g5dy4qvbt8snvf",
      "type": "notes",
-     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawjt2rc055ed53gcnzm6kdd"
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3rmjm7g5dy4qvbt8snvf"
     }
    ],
    "next_page": null,

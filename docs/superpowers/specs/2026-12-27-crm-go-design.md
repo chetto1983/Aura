@@ -157,8 +157,13 @@ platform).
 team of Aura's identities, and not on a measure of their quality.
 
 **Libraries.** Nearly everything needed is already in `go.mod`: go-sdk v1.9.1 for MCP, jwx for the token, pgx
-and sqlc, golang-migrate, the AWS S3 client, `x/net` and `x/text`. `oklog/ulid/v2` is the one new
-module, for ids in Relaticle's form. Phone numbers and HTML need no new library (section 5).
+and sqlc, golang-migrate, the AWS S3 client, `x/net` and `x/text`. New are `oklog/ulid/v2`, for ids in
+Relaticle's form, and `nyaruka/phonenumbers` (MIT), Google's own numbering plans: the recording of the writes
+showed that a number is refused by the lengths and prefixes of its country, which no list of ours can follow.
+Rich text takes `microcosm-cc/bluemonday` (BSD-3), a sanitiser with ten years of attacks behind it, which no
+list of tags of ours has; `goldmark`, already here, reads the Markdown and `x/net/html` closes the tags. An
+earlier version of this page said that phone numbers and HTML need no new library: it was written before the
+measure.
 
 ## LibreChat / Hermes
 
@@ -407,6 +412,8 @@ once per plan and records the same calls, to see a query that does not scale. Th
 is not a CI gate.
 
 ## Rules for every part
+
+The decisions the code cites as R and W are in `2026-12-27-crm-go-rulings.md`.
 
 The plans refer here, because a plan is deleted when it closes.
 

@@ -198,6 +198,7 @@ func TestBoardDescribesTheCardItActsOn(t *testing.T) {
 		{ID: "inv", ColumnID: "done", Label: "Fattura fornitore", Priority: 2},
 		{ID: "long", ColumnID: "todo", Label: strings.Repeat("x", 200), Priority: 2},
 		{ID: "lost", ColumnID: "archive", Label: "old column", Priority: 2},
+		{ID: "blank", ColumnID: "todo", Label: "\u200b＜＞", Priority: 2},
 	}
 	tool := &BoardTool{Store: store}
 	ctx := boardCtx(boardConv)
@@ -225,7 +226,10 @@ func TestBoardDescribesTheCardItActsOn(t *testing.T) {
 		`{"action":"move","id":"inv"}`:                  "Fattura fornitore · Done → Done",
 		`{"action":"move","id":"inv","column":"later"}`: "Fattura fornitore · Done → " + strings.Repeat("L", 15) + "…",
 		`{"action":"delete","id":"long"}`:               strings.Repeat("x", 79) + "… · To do",
-		`{"action":"delete","id":"lost"}`:               "old column · archive",
+		`{"action":"delete","id":"blank"}`:              "senza nome · To do",
+		`{"action":"delete","id":"lost"}`:               "old column",
+		`{"action":"move","id":"lost","column":"todo"}`: "old column → To do",
+		`{"action":"move","id":"inv","column":"c-9f"}`:  "Fattura fornitore · Done",
 	} {
 		if got, err := describe(args); err != nil || got != want {
 			t.Errorf("%s = %q, %v; want %q", args, got, err, want)
@@ -248,8 +252,10 @@ func TestBoardDescribesTheCardItActsOn(t *testing.T) {
 	}
 	store.readErr = nil
 	store.cards = nil
-	if got, err := describe(`{"action":"delete","id":"inv"}`); got != "" || err != nil {
-		t.Errorf("a card that is gone = %q, %v; want nothing to describe, Execute reports it", got, err)
+	for _, args := range []string{`{"action":"delete","id":"inv"}`, `{"action":"update","id":"inv"}`, `{"action":"move","id":"inv","column":"todo"}`} {
+		if got, err := describe(args); got != "" || err == nil || err.Error() != "card inv is no longer on the board, so nobody was asked: run board list to see what is there" {
+			t.Errorf("%s on a card that is gone = %q, %v; want it refused before the prompt", args, got, err)
+		}
 	}
 	if got, err := (&BoardTool{}).DescribeForApproval(ctx, json.RawMessage(`{"action":"delete","id":"inv"}`)); got != "" || err != nil {
 		t.Errorf("no store = %q, %v; want nothing to describe, Execute reports it", got, err)

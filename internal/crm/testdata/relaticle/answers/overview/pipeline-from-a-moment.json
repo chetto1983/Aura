@@ -3,7 +3,7 @@
  "role": "member",
  "call": "aggregate-opportunities-tool",
  "arguments": {
-  "date_from": "2026-12-07T10:00:00Z",
+  "date_from": "2026-12-08T10:00:00Z",
   "group_by": "stage"
  },
  "is_error": true,

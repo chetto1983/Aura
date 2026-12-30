@@ -68,7 +68,7 @@ var filterTypes = map[string]filterType{
 		SubFields: byHost("what follows the @ of any of the addresses"), Example: matchOne("$has_any", []string{"user@example.com"})},
 	"phone": {Operators: listOperators, Matching: "the number however written, with its country code, such as +39 02 123456",
 		Partial: "the number without spaces, such as +3902123456, an extension after it as ;ext=12",
-		Example: matchOne("$has_any", []string{"+1234567890"})},
+		Example: matchOne("$has_any", []string{"+390212345678"})},
 	"link": {Operators: listOperators, Matching: "the whole address, in any letter case, with or without https:// and a final slash",
 		Partial:   "the address as it was written, with https:// only if it was typed",
 		SubFields: byHost("the host of any of the addresses, with or without www"), Example: matchOne("$has_any", []string{"https://example.com"})},

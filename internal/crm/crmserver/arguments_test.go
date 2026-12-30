@@ -15,6 +15,7 @@ import (
 
 // An argument nobody declared is one the agent believes was obeyed.
 func TestEveryToolRefusesAnArgumentItDoesNotDeclare(t *testing.T) {
+	t.Parallel()
 	s, recording := recordedService(t)
 	person := recording.People[0].Email
 	client := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil)

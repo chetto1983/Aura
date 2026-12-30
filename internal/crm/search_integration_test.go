@@ -30,6 +30,7 @@ func found(t *testing.T, store *crm.Store, caller crm.Caller, query string) []st
 }
 
 func TestSearchTakesTextLiterally(t *testing.T) {
+	t.Parallel()
 	store, caller, pool, _ := recorded(t)
 	// What holds a text, by Postgres' own strpos: in the name, or in a value people search, read
 	// without its tags and escapes.
@@ -90,6 +91,7 @@ func TestSearchTakesTextLiterally(t *testing.T) {
 }
 
 func TestPhoneFoundHoweverWritten(t *testing.T) {
+	t.Parallel()
 	store, caller, _, _ := recorded(t)
 	for _, written := range []string{"+39 02 123456", "02123456", "02-123456", "(02) 123.456", "+3902123456"} {
 		if hits := found(t, store, caller, written); !slices.Contains(hits, "person Ada Esempio") || len(hits) != 2 {
@@ -118,6 +120,7 @@ func TestPhoneFoundHoweverWritten(t *testing.T) {
 
 // A phone's extension is not part of its number.
 func TestAnExtensionIsNotTheNumber(t *testing.T) {
+	t.Parallel()
 	store, caller, _, _ := recorded(t)
 	if hits := found(t, store, caller, "202-555-0101"); !slices.Equal(hits, []string{"person Bruna Prova"}) {
 		t.Errorf("the number finds %q", hits)

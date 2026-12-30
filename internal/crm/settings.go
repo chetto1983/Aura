@@ -144,7 +144,7 @@ func (s *Store) choices(ctx context.Context, c Caller, e Entity, column, value s
 	q := &statement{}
 	var id string
 	var settings []byte
-	err := s.pool.QueryRow(ctx, "SELECT f.id, f.settings FROM custom_fields f WHERE f.tenant_id = "+q.arg(c.WorkspaceID)+
+	err := s.db.QueryRow(ctx, "SELECT f.id, f.settings FROM custom_fields f WHERE f.tenant_id = "+q.arg(c.WorkspaceID)+
 		" AND f.entity_type = "+q.arg(e.Type)+" AND "+column+" = "+q.arg(value), q.args...).Scan(&id, &settings)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Choices{}, ErrNotFound
@@ -168,7 +168,7 @@ func (s *Store) choices(ctx context.Context, c Caller, e Entity, column, value s
 	// A record has one value of a field, so only a list can name an option twice.
 	held := "SELECT v.string_value AS option, r.id" + holding + of +
 		" UNION ALL SELECT DISTINCT x.value, r.id" + holding + " CROSS JOIN LATERAL json_array_elements_text(" + asList("v.json_value") + ") x (value)" + of
-	found, err := s.pool.Query(ctx, "SELECT o.id, o.name, o.settings, count(h.id) FROM custom_field_options o LEFT JOIN ("+held+
+	found, err := s.db.Query(ctx, "SELECT o.id, o.name, o.settings, count(h.id) FROM custom_field_options o LEFT JOIN ("+held+
 		") h ON h.option = o.id WHERE o.tenant_id = "+workspace+" AND o.custom_field_id = "+field+
 		" GROUP BY o.id ORDER BY o.sort_order, o.id", q.args...)
 	if err != nil {

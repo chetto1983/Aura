@@ -9,6 +9,7 @@ import (
 	"maps"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -32,13 +33,35 @@ const (
 // Snapshot is every row of the 18 tables, by table and id, each as Postgres writes it in JSON.
 type Snapshot map[string]map[string]string
 
-// TakeSnapshot reads the 18 tables.
+// jsonColumns are the columns of the 18 tables that hold JSON.
+var jsonColumns = map[string]string{
+	"users":                 "ai_preferences notification_preferences",
+	"workspaces":            "onboarding_context ai_settings",
+	"custom_field_sections": "settings",
+	"custom_fields":         "validation_rules settings",
+	"custom_field_options":  "settings",
+	"custom_field_values":   "json_value",
+	"activity_log":          "attribute_changes properties",
+	"media":                 "manipulations custom_properties generated_conversions responsive_images",
+}
+
+// TakeSnapshot reads the 18 tables. It stops at a JSON null, which in a row's JSON looks like no value.
 func TakeSnapshot(t testing.TB, db DB) Snapshot {
 	t.Helper()
 	snapshot := make(Snapshot, len(Tables))
 	for _, table := range Tables {
+		nulls := []string{"false"}
+		for column := range strings.FieldsSeq(jsonColumns[table]) {
+			nulls = append(nulls, "coalesce(json_typeof(r."+column+"::json) = 'null', false)")
+		}
 		rows := map[string]string{}
-		for _, row := range query[struct{ ID, Row string }](t, db, "SELECT id::text, row_to_json(r)::text FROM "+table+" r") {
+		for _, row := range query[struct {
+			ID, Row string
+			Null    bool
+		}](t, db, "SELECT id::text, row_to_json(r)::text, "+strings.Join(nulls, " OR ")+" FROM "+table+" r") {
+			if row.Null {
+				t.Fatalf("a row of %s holds a JSON null: %.900s", table, row.Row)
+			}
 			rows[row.ID] = row.Row
 		}
 		snapshot[table] = rows
