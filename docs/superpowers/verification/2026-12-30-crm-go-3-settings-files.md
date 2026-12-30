@@ -36,8 +36,9 @@ With a lab build of Aura of the same commit, in the operator's Chrome (Italian).
 | saved with three phones | **refused**: a phone takes one value, a setting of Relaticle's; the message was below what is seen. Both changed after (W70) |
 | "cambia il telefono di …: adesso è 3248682055, senza interno. Poi dimmi chi ha il numero 324 868 2055" with a real model | 12 s, no refusal: the number changed, the contact found |
 | Relaticle back: the same contact opened, its phone changed in the new box to a Swiss number | it reads what Go and Aura wrote, and saves; the history tells the four changes |
+| on the operator's Android phone, a new contact with Relaticle in place | the numeric keypad opens; 3248682055 on its keys is spaced as it is typed, four deletions and four digits leave it right; the list of countries fits the screen, "svizz" finds Svizzera; saved |
 
 **Seen beside it:** after a country is chosen the focus stays on the flag, and "ext. 12" is English: both changed after. After a swap Relaticle's tools
 came back in about 90 s, for the known reason (`lateMountSchedule`, part 5).
 
-**It does not prove** the box on a real phone (the operator's was not connected), nor Safari.
+**It does not prove** Safari.
