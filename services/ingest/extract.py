@@ -73,7 +73,7 @@ _TEXTUAL = {
 } | set(_LEGACY)
 
 class Unreadable(str):
-    """Why a file cannot be read: "password", "empty", "broken" or "no_text".
+    """Why a file cannot be read: "password", "empty", "broken", "no_text" or "too_long".
 
     It stands where the file's text, or the path to read, would: an empty string to all but
     whoever asks for the reason.

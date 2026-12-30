@@ -51,6 +51,9 @@ type VisionConfig struct {
 	PrimaryKey           KeyFunc
 	TimeoutSec           int
 	HTTPClient           *http.Client // optional; nil → a fresh shared client
+
+	// failUnfinished is set by ForPages.
+	failUnfinished bool
 }
 
 // VisionClient POSTs an image + prompt to the chosen vision endpoint and returns
@@ -92,6 +95,15 @@ type visionChatResponse struct {
 		} `json:"message"`
 		FinishReason string `json:"finish_reason"`
 	} `json:"choices"`
+}
+
+// ForPages is this client for the pages of one document, where nothing said by an answer the model
+// cut or filtered is a failure: taken for a page with nothing on it, the document would be kept
+// without it. The Claude and ChatGPT readers refuse such an answer themselves.
+func (c *VisionClient) ForPages() *VisionClient {
+	strict := *c
+	strict.cfg.failUnfinished = true
+	return &strict
 }
 
 // Describe sends imageBytes (already at whatever resolution the caller wants — the
@@ -169,10 +181,9 @@ func (c *VisionClient) post(ctx context.Context, baseURL string, keyFunc KeyFunc
 	if len(decoded.Choices) == 0 {
 		return "", "", fmt.Errorf("vision: empty choices")
 	}
-	// Nothing said by an answer that was cut or filtered is a failure, not an image with nothing
-	// on it: taken for that, it would be kept for good.
 	choice := decoded.Choices[0]
-	if strings.TrimSpace(choice.Message.Content) == "" && choice.FinishReason != "" && choice.FinishReason != "stop" {
+	if c.cfg.failUnfinished && strings.TrimSpace(choice.Message.Content) == "" &&
+		choice.FinishReason != "" && choice.FinishReason != "stop" {
 		return "", "", fmt.Errorf("vision: empty answer, finish_reason %q", choice.FinishReason)
 	}
 	return choice.Message.Content, model, nil

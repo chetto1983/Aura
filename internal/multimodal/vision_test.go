@@ -173,15 +173,18 @@ func TestVisionEmptyChoices(t *testing.T) {
 	}
 }
 
-// An answer cut or filtered with nothing in it is a failure: taken for a page with nothing on
-// it, it would be kept for good.
-func TestVisionEmptyAnswerCountsOnlyWhenTheModelFinished(t *testing.T) {
-	for reason, fails := range map[string]bool{"stop": false, "": false, "length": true, "content_filter": true, "error": true} {
+// A page's empty answer is a blank page only when the model finished it; Describe itself keeps
+// answering "" either way.
+func TestVisionPageReaderFailsAnUnfinishedEmptyAnswer(t *testing.T) {
+	for reason, fails := range map[string]bool{"stop": false, "": false, "length": true, "content_filter": true} {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			_, _ = io.WriteString(w, `{"choices":[{"message":{"content":""},"finish_reason":"`+reason+`"}]}`)
 		}))
 		c := NewVisionClient(VisionConfig{LocalBaseURL: srv.URL, HTTPClient: srv.Client()})
-		if _, _, err := c.Describe(t.Context(), []byte("x"), "image/png", "p"); (err != nil) != fails {
+		if _, _, err := c.ForPages().Describe(t.Context(), []byte("x"), "image/png", "p"); (err != nil) != fails {
+			t.Errorf("finish_reason %q: a page's err = %v", reason, err)
+		}
+		if _, _, err := c.Describe(t.Context(), []byte("x"), "image/png", "p"); err != nil {
 			t.Errorf("finish_reason %q: err = %v", reason, err)
 		}
 		srv.Close()

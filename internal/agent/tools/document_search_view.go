@@ -18,6 +18,7 @@ var unreadableSaid = map[string]string{
 	"empty":    "the file is empty",
 	"broken":   "the file is damaged and cannot be opened",
 	"no_text":  "no text was found in it",
+	"too_long": "it is a scan of more than 20 pages, too long to be read",
 }
 
 // viewDocument shadows the embedded Passages: encoding/json takes the shallower of two fields

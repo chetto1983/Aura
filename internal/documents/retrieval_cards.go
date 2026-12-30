@@ -99,6 +99,18 @@ func (c *ArcadeRetrievalControlPlane) LexicalDocumentCards(ctx context.Context, 
 	return retrievalCards(found), nil
 }
 
+// UnreadableByName is the files that cannot be read and that the query names, inside the same scope.
+func (c *ArcadeRetrievalControlPlane) UnreadableByName(ctx context.Context, q CardQuery) ([]RetrievalCard, error) {
+	if c == nil || c.Index == nil {
+		return nil, errRetrievalControlPlaneUnset
+	}
+	found, err := c.Index.UnreadableByName(ctx, q.filter(), q.Query)
+	if err != nil {
+		return nil, err
+	}
+	return retrievalCards(found), nil
+}
+
 // retrievalCards is ArcadeDB's card record as the ranking reads it.
 func retrievalCards(found []arcadedb.DocumentCard) []RetrievalCard {
 	cards := make([]RetrievalCard, 0, len(found))

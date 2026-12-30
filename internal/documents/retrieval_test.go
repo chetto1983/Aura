@@ -49,6 +49,11 @@ func (f *fakeRetrievalControl) LexicalDocumentCards(_ context.Context, query Car
 	return append([]RetrievalCard(nil), f.cards...), nil
 }
 
+// UnreadableByName: the fake library holds no file that cannot be read.
+func (f *fakeRetrievalControl) UnreadableByName(context.Context, CardQuery) ([]RetrievalCard, error) {
+	return nil, nil
+}
+
 func (f *fakeRetrievalControl) DocumentsDenseOpen(_ context.Context, _ string, space string) (bool, error) {
 	f.gateSpace = space
 	return !f.closed, f.gateErr

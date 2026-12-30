@@ -11,6 +11,8 @@ type omittedDocument struct {
 	DocumentID string  `json:"document_id"`
 	Title      string  `json:"title"`
 	Score      float64 `json:"score"`
+	// Unreadable goes with the name: without it the file reads as one the search did not show.
+	Unreadable string `json:"unreadable,omitempty"`
 }
 
 // marshalFitted encodes the result, moving whole documents from the bottom of the ranking to
@@ -23,7 +25,7 @@ func marshalFitted(result documentSearchResult, fitCap int) ([]byte, error) {
 	for err == nil && fitCap > 0 && len(out) > fitCap && len(result.Documents) > 1 {
 		last := result.Documents[len(result.Documents)-1]
 		result.Documents = result.Documents[:len(result.Documents)-1]
-		result.Omitted = append([]omittedDocument{{DocumentID: last.DocumentID, Title: last.Title, Score: last.Score}}, result.Omitted...)
+		result.Omitted = append([]omittedDocument{{DocumentID: last.DocumentID, Title: last.Title, Score: last.Score, Unreadable: last.Unreadable}}, result.Omitted...)
 		delete(result.DocumentFields, last.DocumentID)
 		out, err = json.Marshal(result)
 	}

@@ -2431,9 +2431,12 @@ overview, and native font substitution remains visible. Evidence:
 `docs/superpowers/verification/2026-10-21-craft-document-previews.md`.
 
 **A file that cannot be read says why (2026-12-30).** The ingest writes `IndexedDocument.unreadable`
-(`password`, `empty`, `broken`, `no_text`, or nothing) instead of failing at every pass, and the page and
-`document_search` say it. Such a file is listed, renamed and trashed like any other; it is not filled, drawn
-or under "Da controllare". The reason is a fact about the file: a reader that fails, times out or is out of
+(`password`, `empty`, `broken`, `no_text`, `too_long` for a scan of more than 20 pages, or nothing) instead of
+failing at every pass, and the page and `document_search` say it. It has no vector, so a search finds it by the
+words of its name (measured: a zero vector scores 0 under the dense floor) and answers it after the ranked
+documents, three at most. A scan with a blank page among written ones is read; a page's empty answer the model
+did not finish still fails the reading. Such a file is listed, renamed and trashed like any other; it is not
+filled, drawn or under "Da controllare". The reason is a fact about the file: a reader that fails, times out or is out of
 credit still raises, and `aura-media-index` asks `pdfinfo` before any setting or network (exit 4). Measured in
 the ingest image and a disposable ArcadeDB, not on the lab VM: Tika answers nothing and no error for a
 locked Office or PDF file and fails on a cut one; LibreOffice exits 0 with "source file could not be loaded"

@@ -21,6 +21,8 @@ _PDF_EXTENSION = ".pdf"
 _EXIT_NO_VISION_ROUTE = 3
 # exitCannotOpen: poppler cannot open the PDF, for its password or for its damage.
 _EXIT_CANNOT_OPEN = 4
+# exitTooLong: a scan with more pages than are read.
+_EXIT_TOO_LONG = 5
 
 _BINARY = "aura-media-index"
 
@@ -54,6 +56,10 @@ class CannotOpen(RuntimeError):
     """The file itself cannot be opened; the message is poppler's own."""
 
 
+class TooLong(RuntimeError):
+    """The scan has more pages than the reader reads."""
+
+
 def _run(args: list[str], timeout: float) -> str:
     try:
         done = subprocess.run(
@@ -67,6 +73,8 @@ def _run(args: list[str], timeout: float) -> str:
             raise NoVisionRoute(detail or "no configured route accepts images")
         if done.returncode == _EXIT_CANNOT_OPEN:
             raise CannotOpen(detail)
+        if done.returncode == _EXIT_TOO_LONG:
+            raise TooLong(detail)
         raise RuntimeError(
             f"media indexer exited {done.returncode}" + (f": {detail}" if detail else "")
         )
@@ -179,6 +187,8 @@ def _scan_text(path: str, file_name: str) -> str:
         text = extract_scanned_pdf(path, file_name)
     except CannotOpen as error:
         return extract.Unreadable("password" if "Incorrect password" in str(error) else "broken")
+    except TooLong:
+        return extract.Unreadable("too_long")
     return text or extract.Unreadable("no_text")
 
 

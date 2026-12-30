@@ -148,6 +148,21 @@ func rankDocuments(
 	return out
 }
 
+// appendNamed adds the files the query names that cannot be read and that no leg returned. They go
+// after the ranking and past its limit: the documents that can be read keep their places.
+func appendNamed(ranked []RetrievalDocument, named []RetrievalCard) []RetrievalDocument {
+	for rank, card := range named {
+		if slices.ContainsFunc(ranked, func(doc RetrievalDocument) bool { return doc.DocumentID == card.DocumentID }) {
+			continue
+		}
+		doc := ensureRankedDocumentFromCard(map[string]*rankedDocument{}, nil, card).document
+		doc.RequiresOpen = true
+		doc.Evidence = append(doc.Evidence, RetrievalEvidence{Leg: "name", Rank: rank + 1})
+		ranked = append(ranked, doc)
+	}
+	return ranked
+}
+
 // reserveCardLane keeps ONE place for a document that has no passages.
 //
 // Such a document can never compete on passage evidence -- a spreadsheet is answered from

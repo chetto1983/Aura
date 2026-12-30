@@ -142,6 +142,11 @@ def test_a_scan_the_reader_finds_nothing_in(tmp_path, reader):
     assert len(reader.calls()) == 1
 
 
+def test_a_scan_too_long_to_be_read(tmp_path, reader):
+    reader.answer(exit_code="5", stderr="the scan has more pages than are read")
+    assert_unreadable(read(pdf(tmp_path / "scan.pdf", text="")), "too_long")
+
+
 @pytest.mark.parametrize("stderr", [
     "describe scanned PDF page 1: multimodal sidecar vision: HTTP 402",
     "dial tcp: connection refused",

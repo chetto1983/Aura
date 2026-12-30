@@ -234,6 +234,8 @@ type RetrievalControlPlane interface {
 	DocumentsDenseOpen(ctx context.Context, identityID, space string) (bool, error)
 	RouteDocumentCards(context.Context, CardQuery) ([]RetrievalCard, error)
 	LexicalDocumentCards(context.Context, CardQuery) ([]RetrievalCard, error)
+	// UnreadableByName is the files that cannot be read and that the query names.
+	UnreadableByName(context.Context, CardQuery) ([]RetrievalCard, error)
 	DocumentNames(context.Context, string, []string) (map[string]string, error)
 }
 
@@ -344,12 +346,17 @@ func (r *HostRetriever) Retrieve(ctx context.Context, request RetrievalRequest) 
 	case !arcadedb.DocumentFloorsCalibrated(dense.space):
 		response.FloorsReason = arcadedb.ReasonUncalibratedFloors
 	}
-	cards, err := r.routeCards(ctx, CardQuery{
+	cardQuery := CardQuery{
 		IdentityID: request.IdentityID, Query: request.Query, DocumentIDs: scope,
 		SourceScopes: request.SourceScopes, Fields: request.Fields, Limit: cfg.CandidateLimit,
-	}, dense)
+	}
+	cards, err := r.routeCards(ctx, cardQuery, dense)
 	if err != nil {
 		return RetrievalResponse{}, fmt.Errorf("documents: route document cards: %w", err)
+	}
+	named, err := r.ControlPlane.UnreadableByName(ctx, cardQuery)
+	if err != nil {
+		return RetrievalResponse{}, fmt.Errorf("documents: unreadable documents by name: %w", err)
 	}
 	terms := arcadedb.QueryExactTerms(request.Query)
 	for _, term := range terms {
@@ -358,7 +365,7 @@ func (r *HostRetriever) Retrieve(ctx context.Context, request RetrievalRequest) 
 	if r.PassageIndex == nil {
 		response.Status, response.DegradationReason = RetrievalCardOnly, DegradationUnconfigured
 		r.degradations.warn(DegradationUnconfigured, "no passage index is wired", request.IdentityID)
-		response.Documents = rankCardsOnly(cards, terms, request.Limit, cfg.TopPassages)
+		response.Documents = appendNamed(rankCardsOnly(cards, terms, request.Limit, cfg.TopPassages), named)
 		return response, nil
 	}
 	response.Indexing = r.ingestState(ctx, request.IdentityID)
@@ -371,7 +378,7 @@ func (r *HostRetriever) Retrieve(ctx context.Context, request RetrievalRequest) 
 	if err != nil {
 		response.Status, response.DegradationReason = RetrievalCardOnly, DegradationArcade
 		r.degradations.warn(DegradationArcade, err.Error(), request.IdentityID)
-		response.Documents = rankCardsOnly(cards, terms, request.Limit, cfg.TopPassages)
+		response.Documents = appendNamed(rankCardsOnly(cards, terms, request.Limit, cfg.TopPassages), named)
 		return response, nil
 	}
 	exact := r.exactTermLane(ctx, filter, terms)
@@ -379,7 +386,7 @@ func (r *HostRetriever) Retrieve(ctx context.Context, request RetrievalRequest) 
 		response.DegradationReason = arcadedb.JoinReasons(response.DegradationReason, DegradationExactTerms)
 	}
 	names := r.passageLegNames(ctx, request.IdentityID, slices.Concat(cards, exact.cards), slices.Concat(fused, exact.passages))
-	response.Documents = rankDocuments(cards, fused, exact, names, request.Limit, cfg.TopPassages)
+	response.Documents = appendNamed(rankDocuments(cards, fused, exact, names, request.Limit, cfg.TopPassages), named)
 	// Abstain when nothing qualified: neither leg, nor a document carrying the question's exact
 	// terms. Not when the passage leg alone came back empty, and not when the exact lane failed:
 	// without it nothing says the library holds no carrier.

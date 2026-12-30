@@ -1,6 +1,8 @@
-import { act, screen, within } from '@testing-library/react';
+import type { ICellProps } from '@svar-ui/react-grid';
+import { act, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DocumentRow, UnreadableReason } from './documentsApi';
+import { StatusCell } from './DocumentsCells';
 import {
   DETAILS,
   PAGE,
@@ -26,6 +28,11 @@ const WORDS: readonly (readonly [UnreadableReason, string, string])[] = [
   ['empty', 'È vuoto', 'It’s empty'],
   ['broken', 'È rovinato, non riesco ad aprirlo', 'It’s damaged and I can’t open it'],
   ['no_text', 'Non ci ho trovato testo', 'I found no text in it'],
+  [
+    'too_long',
+    'È una scansione di oltre 20 pagine, non riesco a leggerla',
+    'It is a scan of more than 20 pages, I can’t read it',
+  ],
 ];
 
 const locked = (unreadable: UnreadableReason): DocumentRow => ({
@@ -65,6 +72,15 @@ describe('a file that cannot be read', () => {
   it('says why in the table', async () => {
     listing('table');
     expect(await screen.findByText('Ha una password, non riesco a leggerlo')).toBeTruthy();
+  });
+
+  it('is not marked to be checked in the table, whatever the old version held', () => {
+    const row = { ...locked('password'), needs_review: true };
+    const cell = (value: DocumentRow) =>
+      render(<StatusCell {...({ row: value } as unknown as ICellProps)} />).container.textContent;
+    expect(cell(row)).toBe('');
+    const { unreadable: _, ...readable } = row;
+    expect(cell(readable)).toBe('Da controllare');
   });
 
   it('asks for no check of a filled paper replaced by one that cannot be read', async () => {

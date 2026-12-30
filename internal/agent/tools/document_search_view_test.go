@@ -102,7 +102,7 @@ func TestDocumentSearchOmitsEmptyLocator(t *testing.T) {
 func TestDocumentSearchSaysWhyAFileCannotBeRead(t *testing.T) {
 	t.Parallel()
 	docs := []documents.RetrievalDocument{}
-	for _, reason := range []string{"password", "empty", "broken", "no_text", ""} {
+	for _, reason := range []string{"password", "empty", "broken", "no_text", "too_long", ""} {
 		docs = append(docs, documents.RetrievalDocument{DocumentID: "d" + reason, Unreadable: reason,
 			Evidence: []documents.RetrievalEvidence{}, Passages: []documents.RetrievalPassage{}})
 	}
@@ -112,7 +112,8 @@ func TestDocumentSearchSaysWhyAFileCannotBeRead(t *testing.T) {
 		said = append(said, doc.(map[string]any)["unreadable"])
 	}
 	want := []any{"it has a password, so its text cannot be read", "the file is empty",
-		"the file is damaged and cannot be opened", "no text was found in it", nil}
+		"the file is damaged and cannot be opened", "no text was found in it",
+		"it is a scan of more than 20 pages, too long to be read", nil}
 	if !reflect.DeepEqual(said, want) {
 		t.Fatalf("said %v, want %v", said, want)
 	}
