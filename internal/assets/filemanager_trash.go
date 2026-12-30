@@ -13,12 +13,17 @@ import (
 	"github.com/chetto1983/aura/internal/objectstore"
 )
 
-// relocations serializes one identity's renames, trash, restores and purges within this process. Each
-// looks at a key or at the record's trash entry and then moves the file: two that interleave, two
-// renames to one name, a toast's undo and the Trash view's restore, or a restore and the sweep, would
-// carry a file or a record onto a key the other has just taken, and the carry drops what it lands on.
+// relocations serializes one identity's renames, moves, copies, uploads by name, trash, restores and
+// purges within this process. Each looks at a key or at the record's trash entry and then writes the
+// file: two that interleave, two renames to one name, a move of a file being renamed, a toast's undo and
+// the Trash view's restore, or a restore and the sweep, would carry a file or a record onto a key the
+// other has just taken, and the carry drops what it lands on.
 // Package level, as the sweep and the API each hold their own Browser.
 var relocations keylock.Striped
+
+// LockFiles makes an upload, which writes a file by its name without a Browser, take its turn with the
+// identity's renames. It returns the unlock.
+func LockFiles(identityID string) (unlock func()) { return relocations.Lock(identityID) }
 
 // The trash (spec A4, plan 2026-12-04 Task 5). A deleted document moves under trash/ with its
 // record, which keeps its values, notes and history and is marked with the key it came from and

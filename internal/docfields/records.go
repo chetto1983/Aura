@@ -180,9 +180,9 @@ func (s *Store) change(ctx context.Context, identityID string, recordIDs []strin
 
 // Move carries a document's fields to its new key after a rename or a move. A record already on
 // the new key is dropped with its notes and history; with no record to carry, the target's goes
-// all the same, since its bytes were overwritten.
+// all the same, since its bytes were overwritten. An error wraps ErrNotMoved when nothing was written.
 func (s *Store) Move(ctx context.Context, identityID, fromKey, toKey string) error {
-	return s.carry(ctx, identityID, fromKey, toKey, false)
+	return moveOutcome(s.carry(ctx, identityID, fromKey, toKey, false))
 }
 
 // CopyRecord gives a copied document the source's values, marked as copied and unreviewed.
@@ -221,6 +221,7 @@ func (s *Store) carry(ctx context.Context, identityID, fromKey, toKey string, co
 	}
 	var events []Event
 	var copies []Fields
+	moving := ""
 	if fromKey != "" {
 		source, found, err := byKey(ctx, c, fromKey)
 		if err != nil {
@@ -233,6 +234,7 @@ func (s *Store) carry(ctx context.Context, identityID, fromKey, toKey string, co
 			dup, events = copyInto(sc, source, toKey, now)
 			copies = append(copies, dup)
 		default:
+			moving = source.RecordID
 			sc.add("UPDATE DocumentFields SET source_key = " + sc.bind(toKey) + ", updated_at = " + sc.bind(now.Format(timeLayout)) +
 				" WHERE record_id = " + sc.bind(source.RecordID))
 			// Before ingest's types exist no row carries fields, and the UPDATE would name a
@@ -260,7 +262,7 @@ func (s *Store) carry(ctx context.Context, identityID, fromKey, toKey string, co
 		return err
 	}
 	if _, err := c.Script(ctx, sc.text(), sc.params); err != nil {
-		return fmt.Errorf("carry document fields to %s: %w", toKey, err)
+		return scriptOutcome(ctx, c, moving, toKey, fmt.Errorf("carry document fields to %s: %w", toKey, err))
 	}
 	return nil
 }

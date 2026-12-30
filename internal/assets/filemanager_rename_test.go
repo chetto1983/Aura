@@ -162,7 +162,7 @@ func TestOneFileRenamedTwiceAtOnceIsOnePaper(t *testing.T) {
 func TestAFailedRenameLeavesNoCopyAndCanBeTriedAgain(t *testing.T) {
 	for name, breakIt := range map[string]func(*Browser, *fakeFields, *fakeAssetStore) (mend func()){
 		"the fields cannot follow": func(_ *Browser, fields *fakeFields, _ *fakeAssetStore) func() {
-			fields.err = errors.New("arcadedb down")
+			fields.err = docfields.ErrNotMoved
 			return func() { fields.err = nil }
 		},
 		"the row cannot follow": func(browser *Browser, _ *fakeFields, rows *fakeAssetStore) func() {

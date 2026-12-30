@@ -40,6 +40,14 @@ var ErrTooManyObjects = errors.New("assets: folder contains too many objects for
 // holds: its bytes would be replaced under the row, or removed with a row being deleted.
 var ErrDestinationHeld = errors.New("assets: an asset already holds that name here")
 
+// ErrUnsettled means a move that failed after it may have been done, or that could not be taken back:
+// the document is under its old name or under its new one, and its bytes are under both.
+var ErrUnsettled = errors.New("assets: the file may be under its old name or its new one")
+
+// errNothingMoved means a move failed with the fields and the rows where they were: what it copied is
+// spare.
+var errNothingMoved = errors.New("assets: nothing moved")
+
 // errSourceLeft means a move reached its destination, the bytes, the fields and the rows, and
 // only removing the source's bytes failed: undoing it would be wrong, a copy is left behind.
 var errSourceLeft = errors.New("assets: the move left a copy of the source")
@@ -71,7 +79,8 @@ func (b *Browser) Create(ctx context.Context, identityID, parent, name, kind str
 // Rename gives one file or folder a new name in place, returning its new id. It refuses a name that
 // another file or folder has, whether or not an asset row holds it: the copy would write over its
 // bytes. The store cannot check and copy in one step, so the identity's renames take turns in this
-// process. One that fails leaves the file under its old name and no copy under the new one.
+// process. One that fails with nothing moved leaves no copy under the new name. When that is not known,
+// the copy stays (ErrUnsettled): the document may be on it.
 func (b *Browser) Rename(ctx context.Context, identityID, id, name string) (string, error) {
 	safe := safeSegment(name)
 	if safe == "" {
@@ -115,8 +124,13 @@ func (b *Browser) Rename(ctx context.Context, identityID, id, name string) (stri
 	switch {
 	case errors.Is(err, errSourceLeft):
 		slog.Warn("aura assets: a rename left the old bytes behind", "key", source, "err", err)
-	case err != nil:
+	case errors.Is(err, ErrUnsettled):
+		slog.Warn("aura assets: a rename kept the file under both names", "key", source, "to", target, "err", err)
+		return "", err
+	case errors.Is(err, errNothingMoved):
 		dropCopies(ctx, store, bucket, target)
+		return "", err
+	case err != nil:
 		return "", err
 	}
 	return "/" + target, nil
@@ -146,6 +160,7 @@ func (b *Browser) Copy(ctx context.Context, identityID string, ids []string, tar
 func (b *Browser) transferAll(
 	ctx context.Context, identityID string, ids []string, target string, removeSource bool,
 ) ([]string, error) {
+	defer relocations.Lock(identityID)()
 	folder := normalizeBrowsePrefix(target)
 	moved := make([]string, 0, len(ids))
 	for _, id := range ids {
@@ -217,20 +232,17 @@ func (b *Browser) relocate(
 			objectstore.ObjectRef{Bucket: bucket, Key: move.From},
 			objectstore.ObjectRef{Bucket: bucket, Key: move.To},
 			objectstore.CopyOptions{FileName: move.Name}); err != nil {
-			return "", fmt.Errorf("copy %s: %w", move.From, err)
+			return "", fmt.Errorf("%w: copy %s: %w", errNothingMoved, move.From, err)
 		}
 	}
 	if err := b.carryFields(ctx, identityID, moves, removeSource); err != nil {
 		return "", err
 	}
-	if removeSource && b.Rows != nil {
-		if err := b.Rows.Relocate(ctx, identityID, bucket, moves); err != nil {
-			b.carryBack(ctx, identityID, documentMoves(moves))
-			return "", fmt.Errorf("move the asset rows: %w", err)
-		}
-	}
 	if !removeSource {
 		return "/" + destination, nil
+	}
+	if err := b.relocateRows(ctx, identityID, bucket, moves); err != nil {
+		return "", err
 	}
 	for _, move := range moves {
 		if err := store.Delete(ctx, objectstore.ObjectRef{Bucket: bucket, Key: move.From}); err != nil {
@@ -240,8 +252,35 @@ func (b *Browser) relocate(
 	return "/" + destination, nil
 }
 
+// relocateRows moves the asset rows. The destinations held none before, so rows found there after an
+// error are the ones moved, and only the answer was lost. Otherwise the fields go back.
+func (b *Browser) relocateRows(ctx context.Context, identityID, bucket string, moves []KeyMove) error {
+	if b.Rows == nil {
+		return nil
+	}
+	err := b.Rows.Relocate(ctx, identityID, bucket, moves)
+	if err == nil {
+		return nil
+	}
+	held, readErr := b.Rows.KeysHeld(ctx, identityID, destinations(moves))
+	if len(held) > 0 {
+		return nil
+	}
+	back := b.carryBack(ctx, identityID, documentMoves(moves))
+	return fmt.Errorf("%w: move the asset rows: %w", failedMove(readErr == nil && back), err)
+}
+
+// failedMove is what a move that failed leaves, by whether it is known that nothing moved.
+func failedMove(nothingMoved bool) error {
+	if nothingMoved {
+		return errNothingMoved
+	}
+	return ErrUnsettled
+}
+
 // carryFields moves, or for a copy copies, the document fields of every relocated file to its
-// new key. A move that fails part way takes back what it carried.
+// new key. A move that fails part way takes back what it carried, and never the one that failed: were
+// that still on its source, the way back would drop it.
 func (b *Browser) carryFields(ctx context.Context, identityID string, moves []KeyMove, removeSource bool) error {
 	if b.Fields == nil {
 		return nil
@@ -253,26 +292,39 @@ func (b *Browser) carryFields(ctx context.Context, identityID string, moves []Ke
 	documents := documentMoves(moves)
 	for i, move := range documents {
 		if err := carry(ctx, identityID, move.From, move.To); err != nil {
-			if removeSource {
-				b.carryBack(ctx, identityID, documents[:i])
+			err = fmt.Errorf("carry the document fields of %s: %w", move.From, err)
+			if !removeSource {
+				return err
 			}
-			return fmt.Errorf("carry the document fields of %s: %w", move.From, err)
+			back := b.carryBack(ctx, identityID, documents[:i])
+			return fmt.Errorf("%w: %w", failedMove(back && errors.Is(err, docfields.ErrNotMoved)), err)
 		}
 	}
 	return nil
 }
 
-// carryBack returns the fields of moves that will not happen to their sources. What cannot go
-// back stays on the destination, where a retry of the move finds it.
-func (b *Browser) carryBack(ctx context.Context, identityID string, moves []KeyMove) {
+// carryBack returns the fields of moves that will not happen to their sources, and says whether all
+// went. What cannot go back stays on the destination, with the copy of its bytes.
+func (b *Browser) carryBack(ctx context.Context, identityID string, moves []KeyMove) bool {
 	if b.Fields == nil {
-		return
+		return true
 	}
+	back := true
 	for _, move := range moves {
 		if err := b.Fields.Move(ctx, identityID, move.To, move.From); err != nil {
 			slog.Warn("aura assets: document fields left at the destination of a failed move", "key", move.To, "err", err)
+			back = false
 		}
 	}
+	return back
+}
+
+func destinations(moves []KeyMove) []string {
+	keys := make([]string, 0, len(moves))
+	for _, move := range moves {
+		keys = append(keys, move.To)
+	}
+	return keys
 }
 
 // documentMoves leaves out the folder markers: a marker is no document.
@@ -293,11 +345,7 @@ func (b *Browser) refuseHeldDestinations(ctx context.Context, identityID string,
 	if b.Rows == nil {
 		return nil
 	}
-	targets := make([]string, 0, len(moves))
-	for _, move := range moves {
-		targets = append(targets, move.To)
-	}
-	held, err := b.Rows.KeysHeld(ctx, identityID, targets)
+	held, err := b.Rows.KeysHeld(ctx, identityID, destinations(moves))
 	if err != nil {
 		return err
 	}

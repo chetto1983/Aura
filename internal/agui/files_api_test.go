@@ -416,6 +416,29 @@ func TestFileUploadStoresInTheBrowsedFolder(t *testing.T) {
 	}
 }
 
+// On a name a rename has checked and is copying to, it would be written over, or removed with the old one.
+func TestFileUploadWaitsForARename(t *testing.T) {
+	writer := &fakeFileWriter{}
+	server := fileServer(nil, nil)
+	server.fileWrites = writer
+	unlock := assets.LockFiles(fileAPIIdentityID)
+	stored := make(chan int, 1)
+	go func() {
+		stored <- serveUpload(t, server, uploadRequest(t, fileManagerBase+"/upload", "nota.txt", "x")).Code
+	}()
+	select {
+	case <-stored:
+		t.Error("it did not wait")
+		unlock()
+		return
+	case <-time.After(50 * time.Millisecond):
+	}
+	unlock()
+	if code := <-stored; code != http.StatusOK || writer.key != "nota.txt" {
+		t.Fatalf("status = %d, key = %q", code, writer.key)
+	}
+}
+
 func TestFileUploadStoresAtTheRootWithNoFolder(t *testing.T) {
 	writer := &fakeFileWriter{}
 	server := fileServer(nil, nil)

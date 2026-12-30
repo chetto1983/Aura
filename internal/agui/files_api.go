@@ -382,6 +382,7 @@ func (s *Server) handleFileUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	defer assets.LockFiles(identityID)()
 	// The MIME type is the browser's claim about somebody's file. It is recorded so a
 	// download can be honest about what was uploaded, and is never trusted on the way out --
 	// handleFileDirect serves octet-stream regardless.

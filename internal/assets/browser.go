@@ -46,6 +46,7 @@ type Browser struct {
 
 // BrowserFields is what the file manager does to the document fields behind the keys it writes.
 type BrowserFields interface {
+	// Move wraps docfields.ErrNotMoved when it failed and nothing moved. Any other error leaves it open.
 	Move(ctx context.Context, identityID, fromKey, toKey string) error
 	CopyRecord(ctx context.Context, identityID, fromKey, toKey string) error
 	Remove(ctx context.Context, identityID, key string) error
