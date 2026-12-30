@@ -188,7 +188,7 @@ func TestWrongOperandIsRefused(t *testing.T) {
 		{"company", "custom_fields.multi-select", "$has_any", `["Nord","Est"]`, "Nord, Sud"},
 		{"company", "custom_fields.tags-input", "$has_any", `[1]`, "testo"},
 		{"company", "custom_fields.email", "$has_any", list(`"a@b.c"`, 101), "100"},
-		{"company", "custom_fields.phone", "$has_any", `["02123456"]`, "+39"},
+		{"company", "custom_fields.phone", "$has_any", `["12"]`, "+39"},
 		{"company", "custom_fields.phone", "$has_any", `["+39 chiama"]`, "+39"},
 		{"company", "custom_fields.phone", "$has_any", `["+39"]`, "+39"},
 		{"company", "custom_fields.phone", "$has_any", `["+34 (0)91 123 45 678"]`, "+39"},

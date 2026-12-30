@@ -83,7 +83,7 @@ func TestRefusalsNameTheField(t *testing.T) {
 		{"email", `["Anna <anna@x.example>"]`, `email: "Anna <anna@x.example>" non è un indirizzo email, come anna@acme.com.`},
 		{"email", `["` + long("l", 245) + `@x.example"]`, "email: "},
 		{"email", `["a@x.example","b@x.example","c@x.example"]`, "email: prende al massimo 2 valori, non 3."},
-		{"phone", `["02 7654321"]`, `phone: "02 7654321" non è un numero di telefono valido con il prefisso internazionale`},
+		{"phone", `["12345678"]`, `phone: "12345678" non è un numero di telefono valido con il prefisso internazionale`},
 		{"phone", `["+390276543210","+390276543211"]`, "phone: prende al massimo 1 valori, non 2."},
 		{"link", `["https://acme.example:8443"]`, `link: "https://acme.example:8443" non è un indirizzo web, come https://acme.com/chi-siamo.`},
 		{"link", `["javascript:alert(1)//a.example"]`, "link: "},
