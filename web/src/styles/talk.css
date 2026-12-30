@@ -116,10 +116,12 @@
 }
 
 /* A finger, or a screen with no room beside: the actions stand under the last message, and under
-   the one that is touched. */
+   the one whose words are touched. Not where something in it is pressed: a step that is opened would
+   bring them, and they would go when the next step is pressed, moving it away from under the press. */
 @media (pointer: coarse), (width < 40rem) {
   [data-message-role][data-last] > [data-message-actions],
-  [data-message-role]:focus-within > [data-message-actions] {
+  [data-message-role]:focus > [data-message-actions],
+  [data-message-role] > [data-message-actions]:focus-within {
     position: static;
     opacity: 1;
     pointer-events: auto;
