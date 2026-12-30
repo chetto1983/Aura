@@ -44,13 +44,25 @@ sleep() { :; }
 systemctl() { :; }
 # The first thing the older updater does with a new one; run for real it would reach the real docker.
 exec() { (($# == 0)) || { echo "re-executed $1" && exit 0; }; }
+# As the real one does, it knows only the services of the compose.yaml that is installed by then.
 docker() {
+  local svc
   case "$*" in
+    'compose ps -q '* | 'compose ps -aq '* | 'compose pull '*)
+      for svc in "${@:3}"; do
+        [[ "$svc" == -* ]] || grep -qx "  $svc:" compose.yaml || { echo "no such service: $svc" >&2 && return 1; }
+      done
+      [[ "$*" != 'compose ps -q aura' ]] || echo aura-id
+      ;;
     'create '*) [[ ! -e no-create ]] || { echo 'no space left on device' >&2 && return 1; }; echo payload-id ;;
     'cp payload-id:'*) cp -r "$fixture/payload/." "$3" ;;
-    'compose ps -q aura') echo aura-id ;;
+    'rm -f payload-id') ;;
     'inspect --format {{.Image}} aura-id' | 'image inspect --format {{.Id}} '*/aura:edge) echo sha256:new ;;
     'image inspect --format {{.Created}} '*) echo 2026-12-30T10:00:00Z ;;
+    'image inspect --format {{index .Config.Labels "org.opencontainers.image.revision"}} '*) echo 0123456789abcdef ;;
+    'compose config --images') echo ghcr.io/chetto1983/aura:edge ;;
+    'images --no-trunc --format {{.Repository}} {{.Tag}} {{.ID}}' | 'image prune --force') ;;
+    *) echo "docker $*" >>unexpected ;;
   esac
 }
 
@@ -75,6 +87,7 @@ tick() {
   ) >out 2>&1
   status=$?
   set -e
+  [[ ! -e unexpected ]] || fail "the older updater also asked docker for: $(sort -u unexpected)"
 }
 
 for ((n = 0; n <= ${#changed[@]}; n++)); do

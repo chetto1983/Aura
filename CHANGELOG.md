@@ -8,8 +8,8 @@ Notable changes to Aura, newest first. Each section is also the text of its
 ### The team CRM is Aura's own
 
 - The CRM of v1.3.0 was Relaticle, a program of its own beside Aura. A service of Aura's takes its
-  place, on the same database and with the same agent tools, and the cockpit has pages for contacts,
-  companies, deals and the CRM's settings.
+  place, on the same database. The agent works on it as before, and the cockpit has pages for
+  contacts, companies, deals, tasks and the CRM's settings.
 - The first update that brings it moves the data by itself. It copies the CRM's database and files,
   asks the new service whether it can use them, and only then changes over. It then removes
   Relaticle and the copy. If the change cannot be made, the update stops, Relaticle stays as it was,
