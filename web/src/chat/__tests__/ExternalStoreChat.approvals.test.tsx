@@ -237,7 +237,7 @@ describe('ExternalStoreChat approval gate', () => {
     [
       'en',
       [
-        'skill_manage',
+        'Skill management',
         'Shell command',
         'Approve plugin install?',
         'Approve plugin removal?',
@@ -247,7 +247,7 @@ describe('ExternalStoreChat approval gate', () => {
     [
       'it',
       [
-        'skill_manage',
+        'Gestione delle competenze',
         'Comando nella shell',
         "Approva l'installazione del plugin?",
         'Approva la rimozione del plugin?',
