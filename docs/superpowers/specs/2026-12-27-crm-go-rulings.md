@@ -17,6 +17,7 @@ R are the decisions on the reads (2026-12-27), W those on the writes (2026-12-28
 - **R17.** A read that runs out of time (10 s) says to narrow the filter or the search.
 - **R19, R20, R21.** The settings routes answer the recorded flags; a timeout there is a 422.
 - **R22.** Replaced by W9 and W26.
+- **W81.** A record answers every active field of its kind, empty ones as `null`, also a field made after the record. Relaticle leaves that one out.
 - **R24.** The pool has at least 10 connections, whatever the processors.
 - **R25.** A search of 1.2 to 2.3 s at 20,000 notes and 50,000 people is accepted.
 
