@@ -291,9 +291,10 @@ decide_update() {
   fi
   # Consent means nothing once aura already runs the new image: a reboot's `compose up -d`
   # pulled it under the old payload, and the two must not live apart past this tick. Unless the
-  # apply has failed on that image: every tick of the day would cover the cockpit to fail again.
-  if [[ -z "${reason}" && -n "${tag}" && "${running}" == "${tag}" && "${tag}" != "$(applied_image)" ]] &&
-    { [[ "${tag}" != "${FAILED_IMAGE}" ]] || ((now >= APPLY_AT)); }; then
+  # apply has failed on that image: every tick would cover the cockpit to fail again, so the
+  # retry is the night's, with its postponement and its running jobs.
+  if [[ -z "${reason}" && -n "${tag}" && "${running}" == "${tag}" && "${tag}" != "$(applied_image)" &&
+    "${tag}" != "${FAILED_IMAGE}" ]]; then
     reason="aura already runs it (the host restarted)"
   fi
   if [[ -z "${reason}" ]] && ((now >= APPLY_AT + NIGHT_SECONDS)); then

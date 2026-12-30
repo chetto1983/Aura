@@ -240,8 +240,10 @@ fails_to_apply
 decides wait "the tick after the admin's attempt failed too"
 night_came
 activity 30 30 4
-decides apply "the night after the failure"
-grep -q 'host restarted' "$fixture/decide.out" || fail "the retry of the night was not named: $(cat "$fixture/decide.out")"
+decides wait "the night after the failure, with work running"
+activity 30 3600 0
+decides apply "the night after the failure, with nothing running"
+grep -q 'nothing is running' "$fixture/decide.out" || fail "the retry of the night was not named: $(cat "$fixture/decide.out")"
 fails_to_apply
 TAG=([ghcr.io/example/aura:edge]=sha256:n3wer)
 decides wait "a newer build, not yet running"
