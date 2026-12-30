@@ -1,6 +1,6 @@
 ---
 name: memory-aura
-description: "Aura's long-term memory — storing a durable fact, recalling what is known about a person or a thing, reading back what was said in past conversations or why something was concluded, and correcting or erasing what is wrong. Load this BEFORE the first memory tool call of a session, not after: whenever the operator asks what you know or remember about them or anyone else, whenever they reveal a preference, a decision, a relationship or any detail worth keeping that the team CRM does not hold, whenever they say a stored fact is wrong or out of date, and whenever the question is about an earlier conversation or an earlier line of reasoning. The tools answer without it, and that is how a memory ends up with one name per fact and nothing connected to anything."
+description: "Aura's long-term memory — storing a durable fact, recalling what is known about a person or a thing, reading back what was said in past conversations or why something was concluded, and correcting or erasing what is wrong. Load this BEFORE the first memory tool call of a session: whenever the operator asks what you know or remember, whenever they reveal a preference, a decision, a relationship or any detail worth keeping (with a team CRM, the phone, email, role and company of a customer's, supplier's or partner's person go there), whenever they say a stored fact is wrong or out of date, and whenever the question is about an earlier conversation or line of reasoning."
 ---
 
 # Long-term memory
@@ -457,7 +457,7 @@ For a single write, `memory_upsert_fact` is plainer, and plainer is better.
 **It was true and no longer is** → `memory_upsert_fact` with `supersedes: true`.
 This is the ordinary case and the one the store is built for. It closes the old fact's
 window and opens a new one; both stay answerable, and "what did I believe last month"
-keeps working. Use it for anything that CHANGED — a move, a new role, a reversed
+keeps working. Use it for anything that CHANGED — a move, a new habit, a reversed
 decision.
 
 `supersedes: true` closes exactly one fact: the still-valid one sharing that subject and
