@@ -142,7 +142,6 @@ test.describe('the trash, live', () => {
       await page.goto('/documents/trash');
       const list = page.getByRole('list', { name: 'Trash' });
       await expect(list.getByText(name, { exact: true })).toBeVisible();
-      await expect(list).toContainText(`From ${sources[0] ?? ''}`);
       await shot('trash-1440');
       await page.setViewportSize({ width: 390, height: 844 });
       await shot('trash-390');

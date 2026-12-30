@@ -107,6 +107,19 @@ export async function ensureLabel(
   return saved.label.id;
 }
 
+/** filled waits until the fill pass has read a paper: only then does it wait to be checked, with
+ * "Va bene, avanti" and "Salta" on it. The pass fills with or without a model. */
+export async function filled(page: Page, id: string): Promise<void> {
+  await expect
+    .poll(
+      async () =>
+        (await api<{ fill?: string }>(page, 'GET', `/api/documents/${encodeURIComponent(id)}`))
+          .fill,
+      { timeout: 5 * 60_000, intervals: [2_000] },
+    )
+    .toBe('filled');
+}
+
 /** documentsNamed are the indexed documents with exactly that file name. */
 export async function documentsNamed(page: Page, fileName: string): Promise<readonly LiveRow[]> {
   const page1 = await api<{ rows: readonly LiveRow[] }>(

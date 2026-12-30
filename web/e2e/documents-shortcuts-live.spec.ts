@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { api, openedPaper, paper, type LiveRow } from './documentsLive';
+import { api, openedPaper, filled, paper, type LiveRow } from './documentsLive';
 import { cleanFiles, fixturePDF, indexed, openPaperless, uploadSources } from './paperlessFixtures';
 
 // The keyboard shortcuts on the live stack (Task 6 of
@@ -39,7 +39,9 @@ test.describe('keyboard shortcuts, live', () => {
         })),
       );
       const docA = await indexed(page, nameA);
-      await indexed(page, nameB);
+      const docB = await indexed(page, nameB);
+      await filled(page, docA.id);
+      await filled(page, docB.id);
 
       // The list: "/" searches, "?" shows the sheet, j and k move, Enter opens, u uploads.
       await page.goto('/documents/library?file_type=all&sort=file_name');

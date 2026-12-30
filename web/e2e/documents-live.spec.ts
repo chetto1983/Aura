@@ -3,6 +3,7 @@ import {
   api,
   documentsNamed,
   ensureLabel,
+  filled,
   openDocuments,
   openedPaper,
   type LiveRow,
@@ -122,7 +123,7 @@ test.describe('the Documenti view, live', () => {
           const list = page
             .getByRole('region', { name: 'Documenti' })
             .getByRole('region', { name: 'Documenti' });
-          await expect(list.getByRole('heading', { name: 'Documenti' })).toBeVisible();
+          await expect(list.getByRole('heading', { name: 'Tutti' })).toBeVisible();
           if (device.isMobile) {
             // A phone lists documents as cards, not as the grid.
             await expect(list.getByRole('listitem').first()).toBeVisible();
@@ -180,7 +181,7 @@ test.describe('the Documenti view, live', () => {
           if (reviewedName === undefined) throw new Error('no invoice in the filtered list');
 
           await page.getByRole('button', { name: 'Altre opzioni', exact: true }).click();
-          await page.getByRole('menuitemcheckbox', { name: 'Seleziona', exact: true }).click();
+          await page.getByRole('menuitem', { name: 'Seleziona', exact: true }).click();
           for (const name of bulkNames) {
             await list.getByRole('checkbox', { name: `Seleziona ${name}` }).click();
           }
@@ -204,23 +205,18 @@ test.describe('the Documenti view, live', () => {
           }
           await shot(page, testInfo, `${device.name}-06-applicato`);
 
+          for (const name of INVOICES) {
+            const [doc] = await documentsNamed(page, name);
+            if (doc === undefined) throw new Error(`${name} is not in the library`);
+            await filled(page, doc.id);
+          }
           await paper(list, reviewedName).click();
           await expect(openedPaper(page, reviewedName)).toBeVisible();
           // The rule's type stands in the field already, unconfirmed: the review confirms it.
           await expect(page.getByRole('combobox', { name: 'Tipo' })).toHaveText(typeName);
-          // On a phone the sheet is a picture or a sentence: the craft editors are made for a
-          // desktop. Elsewhere the paper is GridCraft (/apps/gridcraft/): its own loader leaves once the app
-          // runs, and the workbook it is sent then paints on its canvas, which the DOM cannot
-          // see, so a short wait follows.
-          const craft = page.locator(`iframe[title="${reviewedName}"]`);
-          if (device.isMobile) {
-            await expect(craft).toHaveCount(0);
-          } else {
-            await expect(craft.contentFrame().locator('#gridcraft_loading')).toBeHidden({
-              timeout: 60_000,
-            });
-            await page.waitForTimeout(1_500);
-          }
+          // An office file opens as its picture or its text: the app that edits it starts only from
+          // "…".
+          await expect(page.locator(`iframe[title="${reviewedName}"]`)).toHaveCount(0);
           await shot(page, testInfo, `${device.name}-07-dettaglio`);
           // The detail is the section holding its review button: the shell's own navigation
           // carries a "Documenti" too.
@@ -241,7 +237,7 @@ test.describe('the Documenti view, live', () => {
           await page.keyboard.press('Escape');
           // On a phone the Documents navigation is a drawer behind its own button.
           if (device.isMobile) await page.getByRole('button', { name: 'Sezioni' }).click();
-          await page.getByRole('link', { name: 'Organizzazione' }).click();
+          await page.getByRole('link', { name: 'Etichette e tipi' }).click();
           await expect(page.getByRole('heading', { name: 'Etichette e tipi' })).toBeVisible();
           await expect(page.getByRole('heading', { name: typeName, level: 3 })).toBeVisible();
           await expect(page.getByText(/^\d+ document[oi]$/).first()).toBeVisible();

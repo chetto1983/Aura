@@ -17,7 +17,7 @@ export async function openFilesFolders(page: Page): Promise<void> {
   }
   await page
     .getByRole('navigation', { name: navName })
-    .getByRole('link', { name: /Files \/ folders|File \/ cartelle/ })
+    .getByRole('link', { name: /^Files?$/ })
     .click();
   await expect(page).toHaveURL(/\/documents\/files$/);
 }

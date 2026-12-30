@@ -2,7 +2,15 @@ import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import type { SavedView } from '../src/documents/workspaceApi';
 import { gotoAuthenticated } from './auth';
-import { api, ensureLabel, openedPaper, openPart, paper, type LiveRow } from './documentsLive';
+import {
+  api,
+  ensureLabel,
+  filled,
+  openedPaper,
+  openPart,
+  paper,
+  type LiveRow,
+} from './documentsLive';
 import {
   fixturePDF,
   fixtureWAV,
@@ -104,6 +112,7 @@ test.describe('Paperless document workflow on the real backend', () => {
             return view !== undefined;
           })
           .toBe(true);
+        await filled(page, pdf.id);
         await result.click();
         const direct = page.url();
         await expect(openedPaper(page, pdfName)).toBeVisible();
@@ -148,7 +157,8 @@ test.describe('Paperless document workflow on the real backend', () => {
         await expect(page.getByRole('combobox', { name: 'Type', exact: true })).toContainText(
           labelName,
         );
-        await page.getByRole('button', { name: /^All( |$)/ }).click();
+        // The way back is named after the view just saved, whose filter the address carries.
+        await page.getByRole('button', { name: new RegExp(`^${viewName}( |$)`) }).click();
         await expect(search).toHaveValue(token);
         await expect(result).toBeVisible();
         const libraryShot = testInfo.outputPath(`${String(width)}-library.png`);

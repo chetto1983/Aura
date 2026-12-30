@@ -151,8 +151,8 @@ test.describe('document fields survive what the cockpit does to a file, live', (
       });
       doc = await survives(renamed, 'rename');
       expect(
-        doc.history.some((e) => e.action === 'moved'),
-        'rename: a moved event',
+        doc.history.some((e) => e.action === 'renamed'),
+        'rename: a renamed event',
       ).toBe(true);
 
       await fileWrite(page, 'POST', `/api/filemanager/files/${encodeURIComponent(folder)}`, {

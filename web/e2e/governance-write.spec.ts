@@ -369,7 +369,9 @@ test.describe('Phase 29 — Governance write flow (desktop + mobile)', () => {
     await page.getByLabel('Source').fill('owner/repo');
     await page.getByRole('button', { name: /^Install$/ }).click();
     await expect(page.getByText('Installed and active.')).toBeVisible({ timeout: 15000 });
-    await expect(page.getByText('/skills/demo-skill')).toBeVisible();
+    // The name it is used by, and no folder of the server.
+    await expect(page.getByText('demo-skill', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText('/skills/demo-skill')).toHaveCount(0);
     assertNoSeriousAxe(await runAxe(page), 'skill-install-panel');
   });
 
