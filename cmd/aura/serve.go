@@ -296,6 +296,8 @@ func bootServe(ctx context.Context, channelOverride func(name string) (enabled, 
 	}
 	chat.assets = buildAssetService(chat.cfg, chat.pool, objectStore, liveImageReader(chat))
 	chat.fileBrowser = buildFileBrowser(chat.cfg, chat.pool, objectStore)
+	chat.fileObjects = buildFileObjectAccess(chat.cfg, chat.pool, objectStore)
+	chat.documentPreviews = newDocumentPreviews(chat.sandboxRouter, chat.fileObjects)
 	ownerExports := agui.NewObjectStoreExportDestination(objectStore, chat.cfg.ObjectStoreBucket)
 	// Wire send_file's ingest seam to the live asset service now that chat.assets exists
 	// (VERIF-7 post-construction, mirroring the .Caps set above): an authenticated
@@ -345,7 +347,7 @@ func bootServe(ctx context.Context, channelOverride func(name string) (enabled, 
 	// landed a new ServerConfig field — CLAUDE.md 600-LOC ceiling). The auth-dependent
 	// wiring (onboarding/bootstrap/password-reset) stays below, once auth/authulaProvider
 	// exist.
-	aguiServer, runRegistry := wireAGUIServer(ctx, chat, store, scheduler, readinessState, ownerExports, shareAPI, objectStore)
+	aguiServer, runRegistry := wireAGUIServer(ctx, chat, store, scheduler, readinessState, ownerExports, shareAPI)
 	if devices != nil {
 		aguiServer.SetPush(devices)
 	}
@@ -497,6 +499,7 @@ func bootServe(ctx context.Context, channelOverride func(name string) (enabled, 
 	)
 	assetProcessingWorker := newRuntimeAssetProcessingWorker(
 		chat.cfg, chat.pool, chat.assets, chat.cfg.AssetProcessingConcurrent, identityLLMResolver(chat),
+		chat.documentPreviews, chat.fileObjects,
 	)
 	// The delegation claim loop's delivery concern (plan 51-10, SWARM-03/09)
 	// carries three legs: the SC#1 conversation record, the SAME steer inbox

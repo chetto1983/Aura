@@ -27,7 +27,6 @@ import (
 	"github.com/chetto1983/aura/internal/gateway"
 	"github.com/chetto1983/aura/internal/identity"
 	mcpmanager "github.com/chetto1983/aura/internal/mcp/manager"
-	"github.com/chetto1983/aura/internal/objectstore"
 	"github.com/chetto1983/aura/internal/readiness"
 	"github.com/chetto1983/aura/internal/sidecarurl"
 	"github.com/chetto1983/aura/internal/swarm"
@@ -57,7 +56,7 @@ func (a swarmTranscriptAdapter) ListChildTranscripts(ctx context.Context, conv s
 // the remaining auth-dependent providers (onboarding/bootstrap/password-reset)
 // afterward, once the Authula provider exists — those stay in bootServe rather than
 // here so this function needs no auth state (D-A2-02 narrow seam).
-func wireAGUIServer(ctx context.Context, chat *chatEnv, store *cron.Store, scheduler *cron.Scheduler, readinessState *readiness.Snapshot, ownerExports agui.ExportDestination, shareAPI agui.ShareService, objectStore objectstore.Store) (*agui.Server, *agui.RunRegistry) {
+func wireAGUIServer(ctx context.Context, chat *chatEnv, store *cron.Store, scheduler *cron.Scheduler, readinessState *readiness.Snapshot, ownerExports agui.ExportDestination, shareAPI agui.ShareService) (*agui.Server, *agui.RunRegistry) {
 	// The AG-UI gateway (Slice 8b) reuses the already-composed Runner + conversations
 	// store; it mounts on the same daemon and shares the graceful ctx-cancel drain
 	// (Assumption A3). The bind may now be non-loopback (WEB-02/D-06 lifted the
@@ -109,7 +108,6 @@ func wireAGUIServer(ctx context.Context, chat *chatEnv, store *cron.Store, sched
 	// replaces the catalog listing, which only ever had rows for uploaded documents — so a
 	// document reconciled from the bucket was invisible to the UI no matter that it was
 	// fully indexed and answerable.
-	fileObjects := buildFileObjectAccess(chat.cfg, chat.pool, objectStore)
 	fileBrowser := chat.fileBrowser
 	aguiServer.SetFileBrowser(fileBrowser)
 	// A nil lookup is wired deliberately rather than guarded against: the setter accepts it
@@ -117,15 +115,14 @@ func wireAGUIServer(ctx context.Context, chat *chatEnv, store *cron.Store, sched
 	if lookup := buildFileAssetLookup(chat.pool); lookup != nil {
 		aguiServer.SetFileAssetLookup(lookup)
 	}
-	aguiServer.SetFileOpener(fileObjects)
-	aguiServer.SetDocumentPreviewer(documents.NewKeptPreviews(
-		documents.NewCraftPreviews(craftPreviewSandbox{chat.sandboxRouter}), fileObjects))
+	aguiServer.SetFileOpener(chat.fileObjects)
+	aguiServer.SetDocumentPreviewer(chat.documentPreviews)
 	if index, err := newRuntimeDocumentIndex(chat.cfg, false); err == nil {
 		aguiServer.SetDocumentIngestionReader(index)
 	} else {
 		slog.Warn("documents ingestion status unavailable", "err", err)
 	}
-	aguiServer.SetFileWriter(fileObjects)
+	aguiServer.SetFileWriter(chat.fileObjects)
 	aguiServer.SetFileOperations(fileBrowser)
 	if fileBrowser.Trash != nil {
 		aguiServer.SetDocumentsTrash(fileBrowser)

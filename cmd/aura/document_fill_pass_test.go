@@ -384,7 +384,7 @@ func TestTheRulesPassWakesTheFillPass(t *testing.T) {
 		result docfields.PassResult
 		want   int
 	}{{docfields.PassResult{Completing: true}, 0}, {docfields.PassResult{Documents: 2}, 1}} {
-		pass := documentFieldsPass{identityID: "b", fields: &fixedPass{result: tc.result}, fill: heat}
+		pass := documentFieldsPass{identityID: "b", fields: &fixedPass{result: tc.result}, wakes: []*identityHeat{heat}}
 		if _, err := pass.ProcessOnce(t.Context()); err != nil {
 			t.Fatal(err)
 		}

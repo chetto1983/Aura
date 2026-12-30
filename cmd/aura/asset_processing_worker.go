@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/chetto1983/aura/internal/agui"
 	"github.com/chetto1983/aura/internal/assets"
 	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/db"
@@ -72,6 +73,8 @@ func newRuntimeAssetProcessingWorker(
 	accepted acceptedAssetProcessor,
 	batchSize int,
 	chats *runner.IdentityLLMResolver,
+	keeper pictureKeeper,
+	files agui.FileObjectOpener,
 ) *runtimeProcessingWorkers {
 	if pool == nil || accepted == nil {
 		return &runtimeProcessingWorkers{}
@@ -103,18 +106,18 @@ func newRuntimeAssetProcessingWorker(
 	wakes := map[string][]*identityHeat{documents.IngestionJobsChannel: {ingestion.heat}}
 	if fields := newRuntimeDocumentFields(cfg, "document fields pass"); fields != nil {
 		fields.WithOwnNames(ownNames(profilesOf(pool))).WithDelivered(assets.NewStore(pool).AgentObjectKeys)
-		fillHeat := newIdentityHeat(0)
+		fillHeat, pictureHeat := newIdentityHeat(0), newIdentityHeat(0)
 		pass := &runtimeTenantIngestionProcessor{
 			identities:     identity.New(pool),
 			width:          1,
 			workerIDPrefix: "aura-document-fields",
 			heat:           newIdentityHeat(documentFieldsWindow),
 			worker: func(identityID, _ string) runtimeIngestionProcessor {
-				return documentFieldsPass{identityID: identityID, fields: fields, fill: fillHeat}
+				return documentFieldsPass{identityID: identityID, fields: fields, wakes: []*identityHeat{fillHeat, pictureHeat}}
 			},
 		}
 		workers = append(workers, newRuntimeIngestionWorker("document fields pass", pass, runtimeIngestionPollInterval),
-			newDocumentFillWorker(cfg, pool, fields, fillHeat, chats))
+			newDocumentFillWorker(cfg, pool, fields, fillHeat, chats, newDocumentPictures(pool, fields, keeper, files, pictureHeat)))
 		wakes[objectstore.ChangesChannel] = []*identityHeat{pass.heat}
 	}
 	return &runtimeProcessingWorkers{workers: workers, wakes: wakes}

@@ -8,8 +8,17 @@ import (
 	"github.com/chetto1983/aura/internal/arcadedb"
 )
 
-// markBefore marks, once per library, the papers an older Aura's rules pass had read: they are not
-// filled by themselves (spec, section 2.11). Both passes call it before they read a paper, so none
+// beforeMarks are what an older Aura's documents are marked with, each once per library under its
+// stamp: they are neither filled (spec, section 2.11) nor drawn by themselves.
+var beforeMarks = []struct{ stamp, set, unmarked string }{
+	// The hashes tell the same paper indexed again from another one loaded under its name.
+	{stampFill, "df_fill = '" + fillBefore + "', df_filled_at = indexed_at, df_fill_sha = raw_sha256, " +
+		"df_fill_text_sha = normalized_text_sha256", "df_fill IS NULL"},
+	{stampPictures, "df_drawn_sha = ifnull(raw_sha256, '')", "df_drawn_sha IS NULL"},
+}
+
+// markBefore marks, once per library, the documents an older Aura's rules pass had read, as
+// beforeMarks says. Every pass calls it before it reads a document, so none
 // that arrived with this code is taken for an old one. It goes in batches, each UPDATE firing the
 // rows' triggers (arcadedb.CompleteDocumentFields), and writes its stamp last: a restart goes on.
 func (s *Store) markBefore(ctx context.Context, identityID string) error {
@@ -23,9 +32,11 @@ func (s *Store) markBefore(ctx context.Context, identityID string) error {
 	if err != nil {
 		return err
 	}
-	for done := false; !done; {
-		if done, err = markBeforeOnce(ctx, identityID, c); err != nil {
-			return err
+	for _, mark := range beforeMarks {
+		for done := false; !done; {
+			if done, err = markBeforeOnce(ctx, identityID, c, mark.stamp, mark.set, mark.unmarked); err != nil {
+				return err
+			}
 		}
 	}
 	s.mu.Lock()
@@ -35,26 +46,24 @@ func (s *Store) markBefore(ctx context.Context, identityID string) error {
 }
 
 // markBeforeOnce runs one batch under the identity's lock, so an edit waits for one batch at most.
-func markBeforeOnce(ctx context.Context, identityID string, c *arcadedb.Client) (done bool, err error) {
+func markBeforeOnce(ctx context.Context, identityID string, c *arcadedb.Client, stamp, set, unmarked string) (done bool, err error) {
 	defer lockIdentity(identityID)()
-	stamps, err := c.Query(ctx, "SELECT id FROM "+arcadedb.DocumentFieldsStampType+" WHERE id = :id", map[string]any{"id": stampFill})
+	stamps, err := c.Query(ctx, "SELECT id FROM "+arcadedb.DocumentFieldsStampType+" WHERE id = :id", map[string]any{"id": stamp})
 	if err != nil {
 		return false, fmt.Errorf("read the mark of the papers from before: %w", err)
 	}
 	if len(stamps) > 0 {
 		return true, nil
 	}
-	// The hashes tell the same paper indexed again from another one loaded under its name.
-	rows, err := c.Command(ctx, fmt.Sprintf("UPDATE %s SET df_fill = '%s', df_filled_at = indexed_at, df_fill_sha = raw_sha256, "+
-		"df_fill_text_sha = normalized_text_sha256 WHERE df_passed_at IS NOT NULL AND df_fill IS NULL LIMIT %d",
-		arcadedb.IndexedDocumentType, fillBefore, markBeforeBatch), nil)
+	rows, err := c.Command(ctx, fmt.Sprintf("UPDATE %s SET %s WHERE df_passed_at IS NOT NULL AND %s LIMIT %d",
+		arcadedb.IndexedDocumentType, set, unmarked, markBeforeBatch), nil)
 	if err != nil {
 		return false, fmt.Errorf("mark the papers from before: %w", err)
 	}
 	if affected(rows) >= markBeforeBatch {
 		return false, nil
 	}
-	return true, writeStamp(ctx, c, stampFill)
+	return true, writeStamp(ctx, c, stamp)
 }
 
 func writeStamp(ctx context.Context, c *arcadedb.Client, id string) error {

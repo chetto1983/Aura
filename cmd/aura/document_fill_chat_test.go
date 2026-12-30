@@ -155,8 +155,8 @@ func TestTheDaemonAsksThroughThePersonsOwnRoute(t *testing.T) {
 	t.Cleanup(srv.Close)
 	route := llm.Config{BaseURL: srv.URL, Model: "local/small"}
 	chats := runner.NewIdentityLLMResolver(noKeys{}, llm.NewRuntime(openai_compat.New(route), route), route, nil, nil)
-	worker := newDocumentFillWorker(&config.Config{}, nil, nil, newIdentityHeat(0), chats)
-	pass := worker.processor.(*runtimeTenantIngestionProcessor).worker("a", "").(*documentFillPass)
+	worker := newDocumentFillWorker(&config.Config{}, nil, nil, newIdentityHeat(0), chats, nil)
+	pass := worker.processor.(fieldsThenPictures).fields.(*runtimeTenantIngestionProcessor).worker("a", "").(*documentFillPass)
 
 	b := newFillBench(t, papers(1))
 	b.model.unsure = true

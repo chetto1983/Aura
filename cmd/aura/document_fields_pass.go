@@ -21,8 +21,8 @@ type documentFieldsRunner interface {
 type documentFieldsPass struct {
 	identityID string
 	fields     documentFieldsRunner
-	// fill is the fill pass's heat: only this pass makes a paper due for it.
-	fill *identityHeat
+	// wakes are the heats of the fill and of the pictures: only this pass makes a document due for them.
+	wakes []*identityHeat
 }
 
 // documentFieldsWindow is how long a change to an identity's objects keeps its fields pass warm:
@@ -36,7 +36,9 @@ func (p documentFieldsPass) ProcessOnce(ctx context.Context) (int, error) {
 	result, err := p.fields.RunPass(ctx, p.identityID)
 	processed := result.Documents
 	if processed > 0 {
-		p.fill.Wake(p.identityID)
+		for _, heat := range p.wakes {
+			heat.Wake(p.identityID)
+		}
 	}
 	if result.Completing && err == nil {
 		processed++

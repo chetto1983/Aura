@@ -327,13 +327,53 @@ func TestAStoreThatHangsHoldsThePictureOnlyForItsTimeout(t *testing.T) {
 
 // A person who leaves once the page is drawn does not lose it: it is there at the next visit.
 func TestAPictureFinishedForSomeoneWhoLeftIsKept(t *testing.T) {
-	ctx, cancel := context.WithCancel(t.Context())
-	buckets, draw := newPreviewBuckets(), &drawer{png: previewPixels(t, 10, 10), done: cancel}
-	if _, err := NewKeptPreviews(draw, buckets).Preview(ctx, "owner", "a.pdf", hashOf("pdf"), previewSource("pdf")); err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(buckets.held(t, "owner", hashOf("pdf")), draw.png) {
-		t.Fatal("the finished picture was lost")
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		buckets, draw := newPreviewBuckets(), &drawer{png: previewPixels(t, 10, 10), done: cancel}
+		if _, err := NewKeptPreviews(draw, buckets).Preview(ctx, "owner", "a.pdf", hashOf("pdf"), previewSource("pdf")); err != nil && !errors.Is(err, context.Canceled) {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+		if !bytes.Equal(buckets.held(t, "owner", hashOf("pdf")), draw.png) {
+			t.Fatal("the finished picture was lost")
+		}
+	})
+}
+
+// Whoever leaves goes at once, the one who asked second too.
+func TestARequestThatLeavesDoesNotWaitForTheDrawing(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		buckets, draw := newPreviewBuckets(), &drawer{png: previewPixels(t, 10, 10), gate: make(chan struct{})}
+		k := NewKeptPreviews(draw, buckets)
+		first := make(chan error, 1)
+		go func() {
+			_, err := k.Preview(t.Context(), "owner", "a.pdf", hashOf("pdf"), previewSource("pdf"))
+			first <- err
+		}()
+		synctest.Wait()
+		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+		defer cancel()
+		start := time.Now()
+		go func() {
+			time.Sleep(10 * time.Second)
+			close(draw.gate)
+		}()
+		if _, err := k.Preview(ctx, "owner", "a.pdf", hashOf("pdf"), previewSource("pdf")); !errors.Is(err, context.DeadlineExceeded) || time.Since(start) != time.Second {
+			t.Fatalf("second = %v after %s", err, time.Since(start))
+		}
+		if err := <-first; err != nil || draw.drawn.Load() != 1 {
+			t.Fatalf("first = %v after %d drawings", err, draw.drawn.Load())
+		}
+	})
+}
+
+// A document that breaks a decoder fails alone: nothing above a drawing recovers, and the daemon
+// would start again onto the same document.
+func TestADocumentThatPanicsTheDrawingIsAnInvalidOne(t *testing.T) {
+	buckets, draw := newPreviewBuckets(), &drawer{done: func() { panic("index out of range") }}
+	_, err := NewKeptPreviews(draw, buckets).Preview(t.Context(), "owner", "a.tiff", hashOf("tiff"), previewSource("tiff"))
+	if !errors.Is(err, ErrPreviewInvalid) || !strings.Contains(err.Error(), "index out of range") || len(buckets.keys(t, "owner")) != 0 {
+		t.Fatalf("err = %v, kept %v", err, buckets.keys(t, "owner"))
 	}
 }
 

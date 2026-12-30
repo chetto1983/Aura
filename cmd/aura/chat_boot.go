@@ -84,6 +84,10 @@ type chatEnv struct {
 	// fileBrowser is the file manager's one Browser (serve-only): its routes and the trash sweep
 	// share it.
 	fileBrowser *assets.Browser
+	// fileObjects opens and writes a person's own objects, and documentPreviews keeps the pictures of
+	// their documents (serve-only): the routes and the picture pass share both.
+	fileObjects      identityObjectOpener
+	documentPreviews *documents.KeptPreviews
 	// shareSvc is the WEBSHARE-02/03 share lifecycle (buildShareService, share_service_wiring.go,
 	// serve-only — nil under `aura chat`). Backs three composition-root seams at once: the HTTP
 	// surface (via SetShareService's adapter), the D-15 delete cascade (chat.run.SetShareRevoker),

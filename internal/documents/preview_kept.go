@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"time"
@@ -61,15 +62,26 @@ func (k *KeptPreviews) Preview(ctx context.Context, identityID, fileName, conten
 	}
 	for {
 		leading := false
-		picture, err, _ := k.flights.Do(identityID+"/"+contentHash, func() (any, error) {
+		flight := k.flights.DoChan(identityID+"/"+contentHash, func() (picture any, err error) {
 			leading = true
+			// A document can break a decoder, and nothing above this goroutine recovers.
+			defer func() {
+				if broken := recover(); broken != nil {
+					picture, err = Picture{}, fmt.Errorf("%w: the drawing panicked: %v", ErrPreviewInvalid, broken)
+				}
+			}()
 			return k.keptOrDrawn(ctx, identityID, fileName, contentHash, open)
 		})
-		// Whoever was drawing it has left, and this request is still waiting for it.
-		if !leading && errors.Is(err, context.Canceled) && ctx.Err() == nil {
-			continue
+		select {
+		case <-ctx.Done():
+			return Picture{}, ctx.Err()
+		case drawn := <-flight:
+			// Whoever was drawing it has left, and this request is still waiting for it.
+			if !leading && errors.Is(drawn.Err, context.Canceled) && ctx.Err() == nil {
+				continue
+			}
+			return drawn.Val.(Picture), drawn.Err
 		}
-		return picture.(Picture), err
 	}
 }
 

@@ -60,13 +60,8 @@ func (s *Server) handleDocumentThumbnail(w http.ResponseWriter, r *http.Request,
 		w.WriteHeader(http.StatusNotModified)
 		return
 	}
-	picture, err := s.documentPreviews.Preview(r.Context(), identityID, detail.FileName, detail.RawSHA256, func(ctx context.Context) (io.ReadCloser, int64, error) {
-		object, attrs, err := s.fileObjects.OpenSeekable(ctx, identityID, detail.SourceKey)
-		if err != nil {
-			return nil, 0, err
-		}
-		return object, attrs.SizeBytes, nil
-	})
+	picture, err := s.documentPreviews.Preview(r.Context(), identityID, detail.FileName, detail.RawSHA256,
+		DocumentPreviewSource(s.fileObjects, identityID, detail.SourceKey))
 	if err != nil {
 		writePreviewError(w, err)
 		return
@@ -78,6 +73,17 @@ func (s *Server) handleDocumentThumbnail(w http.ResponseWriter, r *http.Request,
 	w.Header().Set("Content-Length", strconv.Itoa(len(picture.PNG)))
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(picture.PNG)
+}
+
+// DocumentPreviewSource opens the document a picture is drawn from in its owner's own bucket.
+func DocumentPreviewSource(files FileObjectOpener, identityID, key string) documents.PreviewSource {
+	return func(ctx context.Context) (io.ReadCloser, int64, error) {
+		object, attrs, err := files.OpenSeekable(ctx, identityID, key)
+		if err != nil {
+			return nil, 0, err
+		}
+		return object, attrs.SizeBytes, nil
+	}
 }
 
 // allowPictureCopy lets the browser hold the picture and ask before each use of it. Every use is so

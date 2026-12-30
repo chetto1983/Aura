@@ -268,8 +268,8 @@ func TestCraftPreviewRefusesUnavailableOrFailedSource(t *testing.T) {
 		t.Fatalf("empty owner=%v", err)
 	}
 	b.fail = "route"
-	if _, err := p.Preview(t.Context(), "owner", "x.pdf", previewSource("pdf")); err == nil {
-		t.Fatal("routing failed open")
+	if _, err := p.Preview(t.Context(), "owner", "x.pdf", previewSource("pdf")); !errors.Is(err, ErrPreviewUnavailable) {
+		t.Fatalf("a box that cannot be reached is no fault of the document: %v", err)
 	}
 	b.fail = ""
 	want := errors.New("source missing")

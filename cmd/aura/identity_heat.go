@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"maps"
 	"slices"
 	"sync"
@@ -27,6 +28,8 @@ type identityHeat struct {
 	again     map[string]bool
 	active    map[string]bool
 	lastSweep time.Time
+	// interrupt ends the context untilWoken gave.
+	interrupt context.CancelFunc
 }
 
 func newIdentityHeat(window time.Duration) *identityHeat {
@@ -47,9 +50,22 @@ func (h *identityHeat) Wake(identityID string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.again[identityID] = true
+	if h.interrupt != nil {
+		h.interrupt()
+	}
 	if until := h.now().Add(h.window); until.After(h.until[identityID]) {
 		h.until[identityID] = until
 	}
+}
+
+// untilWoken returns a context that ends at the next wake: for work that gives way to the pass that
+// reads this heat. That pass's worker is its only caller.
+func (h *identityHeat) untilWoken(ctx context.Context) (context.Context, context.CancelFunc) {
+	ctx, cancel := context.WithCancel(ctx)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.interrupt = cancel
+	return ctx, cancel
 }
 
 // worked keeps identityID warm for the next pass, after a pass that did work.

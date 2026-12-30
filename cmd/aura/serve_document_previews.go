@@ -10,6 +10,11 @@ import (
 	"github.com/chetto1983/aura/internal/sandbox/usersandbox"
 )
 
+// newDocumentPreviews draws a document's picture in its owner's box and keeps it in their bucket.
+func newDocumentPreviews(router *usersandbox.SandboxRouter, files documents.PreviewObjects) *documents.KeptPreviews {
+	return documents.NewKeptPreviews(documents.NewCraftPreviews(craftPreviewSandbox{router}), files)
+}
+
 type craftPreviewSandbox struct{ *usersandbox.SandboxRouter }
 
 func (b craftPreviewSandbox) RunPreview(ctx context.Context, h usersandbox.BoxHandle, req usersandbox.ExecRequest) ([]byte, error) {

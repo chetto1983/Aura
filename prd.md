@@ -2450,9 +2450,17 @@ checksum (`src/documents/views.py`, `src/documents/conditionals.py`). Aura now k
 - **In the browser:** `private, no-cache` with that key as the ETag. The 304 comes after the document
   is found in the caller's library, and reads no stored object. A copy left in the browser is
   therefore not shown after a sign-out, nor to a second person.
-- **What this does not prove:** the time of a library already drawn has not been measured on the lab
-  VM, nor a purge, nor the nightly sweep there. A picture is still drawn at the first look, not when
-  the document arrives.
+- **When:** once the rules pass has read a document that arrived, the worker of the fill pass draws
+  its picture, one at a time and only when nobody's paper waits for its fields; a paper that arrives
+  meanwhile stops the drawing, which is done later. `df_drawn_sha` on the indexed row is the hash a
+  drawing was last tried from: one that fails is logged and not tried at every pass. What an older
+  Aura had indexed is marked as tried once per library, and drawn when somebody first looks at it, as
+  is any picture that failed. A box that is suspended is started for the drawing; one that cannot be
+  reached leaves the document due for a second try, a minute later or more.
+- **What this does not prove:** nothing here has run on the lab VM yet: not the time of a library
+  already drawn, nor a drawing at arrival, a purge or the nightly sweep. Started boxes stay up for
+  their idle time (30 minutes), and what that costs in memory when papers arrive for several people
+  who are away was not measured.
 
 The cockpit opens and edits a file in the Craft app for its kind (measured 2026-10-19/20; the
 versions moved on 2026-10-24). aura serves `AURA_APPS_DIR/<app>` (`/usr/share/aura/apps` in the

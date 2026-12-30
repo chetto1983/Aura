@@ -92,8 +92,11 @@ func (p *CraftPreviews) Preview(ctx context.Context, identityID, fileName string
 		return nil, err
 	}
 	h, err := p.box.EnsureBox(ctx, identityID)
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", ErrPreviewUnavailable, err)
 	}
 	if h.IdentityID != identityID {
 		return nil, ErrPreviewUnavailable
