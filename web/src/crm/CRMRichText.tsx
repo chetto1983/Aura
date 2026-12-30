@@ -1,3 +1,4 @@
+import { CRMFileLinks } from './CRMFileLinks';
 import { absoluteMediaLinks } from './crmMedia';
 import { htmlWithImagesNamed } from '@/components/mailHtml';
 import { RichTextEditor } from '@/components/RichTextEditor';
@@ -14,13 +15,15 @@ export function CRMRichText({
   readonly className: string;
 }) {
   return (
-    <RichTextEditor
-      readOnly
-      format="html"
-      value={htmlWithImagesNamed(absoluteMediaLinks(value))}
-      onChange={() => undefined}
-      label={label}
-      contentClassName={`${className} [&_a]:text-text [&_a]:underline`}
-    />
+    <CRMFileLinks>
+      <RichTextEditor
+        readOnly
+        format="html"
+        value={htmlWithImagesNamed(absoluteMediaLinks(value))}
+        onChange={() => undefined}
+        label={label}
+        contentClassName={`${className} [&_a]:text-text [&_a]:underline`}
+      />
+    </CRMFileLinks>
   );
 }

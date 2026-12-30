@@ -4,7 +4,7 @@ import { Paperclip } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { uploadCRMFile } from './crmApi';
 import { withFileLinked } from './crmMedia';
-import { crmErrorText } from './crmModel';
+import { crmFileErrorText } from './crmFileError';
 import { CRMRichText } from './CRMRichText';
 import { RichTextEditor } from '@/components/RichTextEditor';
 import { WarningNote } from '@/components/WarningNote';
@@ -125,9 +125,7 @@ function AttachFile({
       </Button>
       {failed !== null && (
         <p role="alert" className="text-xs text-danger">
-          {failed instanceof HttpError
-            ? t(`crm.files.errors.${failed.reason}`, { defaultValue: crmErrorText(failed, t) })
-            : crmErrorText(failed, t)}
+          {crmFileErrorText(failed, t)}
         </p>
       )}
     </div>

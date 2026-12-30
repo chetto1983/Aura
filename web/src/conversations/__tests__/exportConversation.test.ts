@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { exportConversationMarkdown, filenameFromContentDisposition } from '../exportConversation';
+import { exportConversationMarkdown } from '../exportConversation';
+import { filenameFromContentDisposition } from '@/lib/download';
 
 // fix-plan 2.10 export leg: the client fetches the server-rendered Markdown and
 // downloads it under the Content-Disposition name (RFC-6266: quoted fallback +
@@ -89,5 +90,11 @@ describe('exportConversationMarkdown', () => {
 
     await expect(exportConversationMarkdown('foreign')).rejects.toThrow('HTTP 404');
     expect(createUrl).not.toHaveBeenCalled();
+  });
+});
+
+describe('filenameFromContentDisposition', () => {
+  it('reads a name sent without quotes, as the CRM sends one', () => {
+    expect(filenameFromContentDisposition('attachment; filename=a.pdf', 'x')).toBe('a.pdf');
   });
 });
