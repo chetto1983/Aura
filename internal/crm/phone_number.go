@@ -14,11 +14,14 @@ var (
 	errTwoPhones = errors.New("non è un numero solo: scrivi un numero per volta, e un interno come +39 02 1234567 int. 12")
 )
 
+// home is the country of a number written without its code (W61).
+const home = "IT"
+
 var (
-	// international is a number with its country code, and an extension after it. The library alone
+	// oneNumber is a number, with or without its country code, and an extension after it. The library alone
 	// would find a number inside a sentence, and read letters as the keys of a telephone: "+49 30 123
 	// Rosa" as +49 30 123 7672.
-	international = regexp.MustCompile(`(?i)^(?:tel:)?[ (]*(\+[^\pL]+?)(?:[ ,;(-]*(?:;ext=|(?:ext|est|interno|int)[.:]?|x) *(\d{1,7}) *\)?)?$`)
+	oneNumber = regexp.MustCompile(`(?i)^(?:tel:)?(?:[ (]*(\+[^\pL]+?)|(\(? *\d[^\pL]*?))(?:[ ,;(-]*(?:;ext=|(?:ext|est|interno|int)[.:]?|x) *(\d{1,7}) *\)?)?$`)
 	// afterNumber is what may be a second number, or an extension nobody named: "/8", " - 12", "(12)".
 	afterNumber = regexp.MustCompile(`(?:/ *\d{1,2}|(?: [\p{Pd}−] *|[\p{Pd}−] +)\d{1,3}|\( *\d{1,3} *\)) *$`)
 	digits      = regexp.MustCompile(`\d+`)
@@ -52,28 +55,28 @@ func readPhone(entry string) (number, abroad *phonenumbers.PhoneNumber, err erro
 	if len(entry) > phonenumbers.MAX_INPUT_STRING_LENGTH {
 		return nil, nil, errNotAPhone
 	}
-	parts := international.FindStringSubmatch(strings.TrimSpace(strings.Map(seen, entry)))
+	parts := oneNumber.FindStringSubmatch(strings.TrimSpace(strings.Map(seen, entry)))
 	if parts == nil {
 		return nil, nil, errNotAPhone
 	}
-	written, extension := parts[1], ""
+	written, extension := parts[1]+parts[2], "" // one of the two is empty
 	if last := afterNumber.FindStringIndex(written); last != nil && isAnother(written, last[0]) {
 		return nil, nil, errTwoPhones
 	}
-	if parts[2] != "" {
-		extension = phonenumbers.RFC3966_EXTN_PREFIX + parts[2]
+	if parts[3] != "" {
+		extension = phonenumbers.RFC3966_EXTN_PREFIX + parts[3]
 	}
 	return parsePhone(written, extension)
 }
 
 func parsePhone(written, extension string) (number, abroad *phonenumbers.PhoneNumber, err error) {
-	number, err = phonenumbers.Parse(written+extension, phonenumbers.UNKNOWN_REGION)
+	number, err = phonenumbers.Parse(written+extension, home)
 	if err != nil {
 		return nil, nil, errNotAPhone
 	}
 	if shorter := strings.Replace(written, "(0)", "", 1); shorter != written {
 		// What cannot be read without its zero is read with it alone.
-		abroad, _ = phonenumbers.Parse(shorter+extension, phonenumbers.UNKNOWN_REGION)
+		abroad, _ = phonenumbers.Parse(shorter+extension, home)
 	}
 	return number, abroad, nil
 }

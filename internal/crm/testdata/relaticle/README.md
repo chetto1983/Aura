@@ -117,6 +117,7 @@ Of a scenario the entry names the step (`scenarios/create-tags#07`).
 | `create-date`, `create-date-time#08` | A day is written year first, `2026-12-31`, and no other way (W7) |
 | `create-name-kept`, `create-title-kept#02`, `create-name-with-blanks-then-found` | A name has no blanks at its edges, so it is found, and one of blanks alone is refused (W8) |
 | `create-phones-refused#01`, `#13` | Two numbers written with a zero in brackets are read (W9) |
+| `create-phones-refused#02`, `#03`, `#04`, `filters/phone-has-any-without-prefix` | A number written without its country code is Italian, when it is written and when it is looked for (W61) |
 | `create-note-from-*`, `create-task-from-text` | Rich text is Go's own: the attributes in another order, loose text in a paragraph, a `div` and what else a browser puts on a line of its own as a paragraph (W28, W38), `noopener` on a link that opens another window, no style on an image, an address with its scheme in small letters (W10); a number or a yes becomes its text (W25) |
 | `create-company-owner#04`, `create-person-company#03` | An empty reference is none (W14) |
 | `create-tags` | Tags are trimmed, are texts, and one written in other letters is the same tag (W15) |

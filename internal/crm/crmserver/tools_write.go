@@ -74,7 +74,7 @@ var argumentTexts = map[string]string{
 	"opportunity_ids":  "Ids of the deals it is about.",
 	"assignee_ids":     "Ids of the colleagues who have to do it, as who-ami-tool gives them.",
 	"custom_fields": "The other fields, each by its code with its value. get-crm-schema-tool gives the codes, how each " +
-		"value is written and the choices, which are named by label or id.",
+		"value is written and the choices, which are named by label or id. A phone number without a country code is Italian.",
 }
 
 // writeProperties are the arguments of a write of an entity.
