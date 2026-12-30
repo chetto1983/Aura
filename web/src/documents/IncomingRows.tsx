@@ -10,6 +10,8 @@ import { cn } from '@/lib/utils';
 
 /** More rows than these would push the documents off the screen (twenty uploads at once). */
 const SHOWN = 3;
+/** How many more a press shows: each row draws a picture and asks about its document. */
+const MORE = 50;
 
 type Phase =
   | 'queued'
@@ -62,8 +64,8 @@ interface IncomingRowsProps {
 /** The files being taken in, each saying in words what Aura has understood of it. */
 export function IncomingRows({ uploads, names, onOpen }: IncomingRowsProps) {
   const { t, i18n } = useTranslation();
-  const [all, setAll] = useState(false);
-  const rows = uploads.items.slice(0, all ? undefined : SHOWN).map((item) => {
+  const [shown, setShown] = useState(SHOWN);
+  const rows = uploads.items.slice(0, shown).map((item) => {
     const words =
       item.row && paperWords(item.row, names, t('documents.unknownLabel'), i18n.language);
     return { item, words, phase: phaseOf(item, words?.correspondent) };
@@ -110,7 +112,7 @@ export function IncomingRows({ uploads, names, onOpen }: IncomingRowsProps) {
           size="sm"
           className="mt-1 min-h-[44px] text-info md:min-h-8"
           onClick={() => {
-            setAll(true);
+            setShown(shown + MORE);
           }}
         >
           {t('documents.workspace.more_rows', { count: rest })}

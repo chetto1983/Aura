@@ -198,6 +198,18 @@ describe('a file being taken in', () => {
     expect(within(list).getAllByRole('listitem')).toHaveLength(20);
   });
 
+  it('opens a long queue fifty at a time', async () => {
+    stubServer();
+    renderDocuments('/documents');
+    await listed();
+    upload(...Array.from({ length: 120 }, (_, index) => `f${String(index)}.pdf`));
+    const list = await region();
+    fireEvent.click(within(list).getByRole('button', { name: 'e altri 117' }));
+    expect(within(list).getAllByRole('listitem')).toHaveLength(53);
+    fireEvent.click(within(list).getByRole('button', { name: 'e altri 67' }));
+    expect(within(list).getAllByRole('listitem')).toHaveLength(103);
+  });
+
   it('goes when it is opened', async () => {
     const { router } = await takeIn(made('d-new', { fill: 'skipped' }));
     fireEvent.click(await within(await region()).findByRole('button', { name: /^scan0001/ }));
