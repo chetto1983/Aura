@@ -6315,7 +6315,7 @@ No installation runs it yet.
 - **Files of notes and tasks** (pdf, Word, Excel, PowerPoint and pictures, up to 10 MB): 326 recorded steps. A file belongs to its row and its owner, never to the address written in a
   text. One that no text links is kept 24 hours and then taken away, every hour. Either server opens what the other stored.
 - **The way back holds with files:** after 833 calls written by Go, Relaticle put back on the same tables answers 1,854 questions about 343 records, and
-  965 more after 86 scenarios of files and settings, with no difference beyond the accepted ones, opens Go's files and takes away what Go left unlinked. The service holds 13.5 MiB at the end of it; its image is 66 MB.
+  965 more after 86 scenarios of files and settings, with no difference beyond the accepted ones, opens Go's files and takes away what Go left unlinked. The service holds 13.6 MiB at the end of it; its image is 66 MB.
 - **A phone without its country code is Italian** (operator, 2026-12-30) in the service, the CSV import and the address book, and the form's box shows the country,
   the prefix and the number spaced while it is typed. A phone and a link field hold up to 5 values, where Relaticle's own setting says one.
 - **A file opens inside the installed app.** A link in a new window lost the session's cookie and ended on the sign-in page, on Relaticle too: a picture now
