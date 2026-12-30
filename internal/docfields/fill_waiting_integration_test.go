@@ -30,7 +30,7 @@ func oldPaper(t *testing.T, c *arcadedb.Client, key, at, sha string) {
 
 func stateOf(t *testing.T, s *Store, ctx context.Context, id string) FillState {
 	t.Helper()
-	state, err := s.FillState(ctx, id)
+	state, err := s.FillState(ctx, id, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,6 +82,16 @@ func TestWhatIsNoPaperDoesNotWait(t *testing.T) {
 		t.Fatalf("state = %+v", state)
 	}
 
+	if state, err := s.FillState(ctx, id, false); err != nil || state.Waiting != 0 {
+		t.Fatalf("counted though not asked: %+v, %v", state, err)
+	}
+	if err := s.DismissCompanyLine(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	if state := stateOf(t, s, ctx, id); state.Waiting != 0 || !state.CompanyLineDismissed {
+		t.Fatalf("counted for a line that was dismissed: %+v", state)
+	}
+
 	// A note written again is still a note, and a new list does not make it a paper.
 	indexedAgain(t, s, ctx, id, c, "chat/note.txt", "2026-12-28 10:00:00.000", "other-bytes")
 	lookAgain(t, s, ctx, id, ChangedTypes, ChangedTags, ChangedProfile)
@@ -104,7 +114,7 @@ func TestWithoutKnowingWhatAuraDeliveredNothingIsFilled(t *testing.T) {
 	if docs, err := s.FillDue(ctx, id, 1, both); err == nil || len(docs) != 0 {
 		t.Fatalf("due = %v, %v", docs, err)
 	}
-	if _, err := s.FillState(ctx, id); err == nil {
+	if _, err := s.FillState(ctx, id, true); err == nil {
 		t.Fatal("the state was given without knowing which files are Aura's")
 	}
 	if n := countWhere(t, c, "IndexedDocument WHERE df_fill IS NOT NULL"); n != 0 {
@@ -202,8 +212,23 @@ func TestAPaperFromBeforeThatIsReplacedIsANewPaper(t *testing.T) {
 	if err != nil || len(docs) != 1 || docs[0].SourceKey != "chat/replaced.pdf" || docs[0].Filled {
 		t.Fatalf("due = %+v, %v; want the replaced one, unread", docs, err)
 	}
+	// It is a new paper: it does not wait behind the new ones' second readings, as those from before do.
+	indexDocument(t, c, "chat/new.pdf", paperAt, "Fattura")
+	runPass(t, s, ctx, id)
+	fresh, err := s.FillDue(ctx, id, 10, both)
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(fresh, func(d DocumentText) bool { return d.SourceKey == "chat/new.pdf" })
+	if err := s.Fill(ctx, id, fresh[i], Filling{Waits: Models{Chat: true}}); err != nil {
+		t.Fatal(err)
+	}
+	if due := dueKeys(t, s, ctx, id, both); !slices.Equal(due, []string{"chat/replaced.pdf", "chat/new.pdf"}) {
+		t.Fatalf("due = %v", due)
+	}
+	fill(t, s, ctx, id, fresh[i], nil, nil)
 	fill(t, s, ctx, id, docs[0], []Value{foundDate("2026-04-14")}, nil)
-	if state := stateOf(t, s, ctx, id); state.Before != 1 || state.Waiting != 1 {
+	if state := stateOf(t, s, ctx, id); state.Before != 1 || state.Waiting != 2 {
 		t.Fatalf("after filling it: %+v", state)
 	}
 }

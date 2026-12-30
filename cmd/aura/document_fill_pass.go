@@ -95,11 +95,15 @@ func (p *documentFillPass) ProcessOnce(ctx context.Context) (int, error) {
 		p.forget(there)
 		return 0, nil
 	}
+	doc, started := docs[0], time.Now()
+	// Its tags wait for their second try. Every new paper has been read by now: this one is due before none.
+	if there.Decision && doc.TagsOnly && p.model.held(tagsOf(versionOf(p.identityID, doc))) {
+		return 0, nil
+	}
 	lists, err := p.lists(ctx)
 	if err != nil {
 		return 0, err
 	}
-	doc, started := docs[0], time.Now()
 	var read reading
 	if !doc.Filled || doc.Waits.Decision && there.Decision {
 		read = p.recognise(ctx, asker, doc, lists)

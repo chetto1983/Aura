@@ -18,22 +18,22 @@ func (s *Server) registerDocumentFillRoutes(mux *http.ServeMux) {
 }
 
 func (s *Server) handleDocumentsFill(w http.ResponseWriter, r *http.Request, store documentsStore, identityID string) {
-	state, err := store.FillState(r.Context(), identityID)
-	if err != nil {
-		writeDocumentsError(w, err)
-		return
-	}
-	needsCompany := false
-	if s.profiles != nil && state.Waiting > 0 && !state.CompanyLineDismissed {
+	noFirm := false
+	if s.profiles != nil {
 		answers, _, err := s.profiles.Load(r.Context(), identityID)
 		if err != nil {
 			writeDocumentsError(w, err)
 			return
 		}
 		// Separators alone name no firm.
-		needsCompany = strings.Trim(answers.Company, " ,;") == ""
+		noFirm = strings.Trim(answers.Company, " ,;") == ""
 	}
-	writeJSON(w, map[string]any{"before": state.Before, "needs_company": needsCompany})
+	state, err := store.FillState(r.Context(), identityID, noFirm)
+	if err != nil {
+		writeDocumentsError(w, err)
+		return
+	}
+	writeJSON(w, map[string]any{"before": state.Before, "needs_company": noFirm && state.Waiting > 0 && !state.CompanyLineDismissed})
 }
 
 func (s *Server) handleDocumentsFillBefore(w http.ResponseWriter, r *http.Request, store documentsStore, identityID string) {

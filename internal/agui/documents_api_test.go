@@ -40,6 +40,7 @@ type fakeDocumentsStore struct {
 	missing   []string
 	state     docfields.FillState
 	stateErr  error
+	counted   bool
 }
 
 func (f *fakeDocumentsStore) note(identity, call string, ids ...string) error {

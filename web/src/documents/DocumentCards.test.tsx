@@ -34,6 +34,35 @@ it('reloads revised thumbnails and clears a previous revision failure', async ()
   expect(screen.getByRole('img').getAttribute('src')).toContain('v=second');
 });
 
+it.each([true, false])(
+  'does not say of a row nobody reviewed that it waits (cards %s)',
+  async (cards) => {
+    await act(() => i18n.changeLanguage('it'));
+    const first = PAGE.rows[1];
+    if (!first) throw new Error('Missing document fixture');
+    const { reviewed_at: _reviewed, ...row } = first;
+    const list = (rows: (typeof first)[]) => (
+      <DocumentCards
+        rows={rows}
+        names={{ type: new Map(), counterparty: new Map(), tags: new Map() }}
+        cards={cards}
+        selection={{
+          isSelected: () => false,
+          toggle: vi.fn(),
+          togglePage: vi.fn(),
+          pageState: 'none',
+        }}
+        onOpen={vi.fn()}
+      />
+    );
+    const { rerender } = render(list([{ ...row, needs_review: false, values: [] }]));
+    expect(screen.queryByText(/Da controllare|Da esaminare|Da rivedere/)).toBeNull();
+    expect(screen.queryByText('Rivisto')).toBeNull();
+    rerender(list([{ ...row, needs_review: false, reviewed_at: '2026-10-18T11:00:00Z' }]));
+    expect(screen.getByText('Rivisto')).toBeTruthy();
+  },
+);
+
 it('shows an unconfirmed value with no mark, and a new name without its prefix', async () => {
   await act(() => i18n.changeLanguage('it'));
   const first = PAGE.rows[1];

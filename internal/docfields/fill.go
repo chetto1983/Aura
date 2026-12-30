@@ -108,9 +108,11 @@ func (s *Store) FillDue(ctx context.Context, identityID string, limit int, there
 	unread, behind := fillUnread(changes), fillBehind(changes)
 	columns := fmt.Sprintf("%[1]s, %[2]s AS unread, %[3]s AS behind, "+
 		"if(%[2]s, 0, if((%[3]s OR df_fill_no_model = true), 1, 2)) AS turn, "+
-		"if(%[2]s, 0, ifnull(df_fill_look, 0)) AS read_at, if((ifnull(df_fill, '') = '%[4]s' OR ifnull(df_fill_old, false) = true), 1, 0) AS old, "+
+		"if(%[2]s, 0, ifnull(df_fill_look, 0)) AS read_at, "+
+		// One from before under whose name other bytes came is a new paper.
+		"if((ifnull(df_fill, '') = '%[4]s' AND %[5]s), 0, if((ifnull(df_fill, '') = '%[4]s' OR ifnull(df_fill_old, false) = true), 1, 0)) AS old, "+
 		"df_fill_tags_only, df_fill_look, df_fill_again, df_fill_no_model, df_fill_no_chat, df_fill_chat_for",
-		documentTextColumns, unread, behind, fillBefore)
+		documentTextColumns, unread, behind, fillBefore, replacedSince)
 	rows, err := c.Query(ctx, fmt.Sprintf("SELECT FROM %s ORDER BY old, turn, read_at, indexed_at DESC, source_key LIMIT %d",
 		admittedBy(columns, fillDueWhere(there, changes)+" AND "+paper, ""), limit), params)
 	if err != nil {
@@ -190,9 +192,9 @@ func (s *Store) Fill(ctx context.Context, identityID string, doc DocumentText, f
 	if err != nil {
 		return err
 	}
-	// The index on source_key finds the one row, and the condition is asked of it.
-	rows, err := c.Query(ctx, "SELECT source_key FROM "+admittedBy("source_key, indexed_at", fillDueWhere(Models{Decision: true, Chat: true}, changes),
-		" WHERE source_key = :k")+" AND indexed_at = :at", map[string]any{"k": doc.SourceKey, "at": doc.IndexedAt})
+	// The index on source_key finds the one row, and the conditions are asked of it.
+	rows, err := c.Query(ctx, "SELECT source_key FROM "+admittedBy("source_key",
+		"indexed_at = :at AND "+fillDueWhere(Models{Decision: true, Chat: true}, changes), " WHERE source_key = :k"), map[string]any{"k": doc.SourceKey, "at": doc.IndexedAt})
 	if err != nil {
 		return fmt.Errorf("read the paper to fill: %w", err)
 	}

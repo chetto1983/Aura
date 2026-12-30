@@ -438,12 +438,13 @@ func TestAPaperGoneBeforeItsSecondTryIsLetGo(t *testing.T) {
 	b, chat := newChatBench(t, papers(2))
 	b.model.answer(status(http.StatusBadGateway))
 	b.run(t)
-	b.pass.model.failed[paperKey("b", "theirs", "at")] = true
+	b.pass.model.failed[paperKey("b", "theirs", "at")] = time.Time{}
 	b.store.papers = nil
 	b.model.answer(nil)
 	b.clock = b.clock.Add(time.Minute)
 	b.run(t)
-	if left := b.pass.model.failed; len(left) != 1 || !left[paperKey("b", "theirs", "at")] {
+	left := b.pass.model.failed
+	if _, kept := left[paperKey("b", "theirs", "at")]; len(left) != 1 || !kept {
 		t.Fatalf("kept %d papers, want the other identity's alone", len(left))
 	}
 

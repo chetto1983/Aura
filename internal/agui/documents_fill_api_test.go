@@ -5,13 +5,15 @@ import (
 	"errors"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/chetto1983/aura/internal/docfields"
 	"github.com/chetto1983/aura/internal/onboarding"
 )
 
-func (f *fakeDocumentsStore) FillState(_ context.Context, id string) (docfields.FillState, error) {
+func (f *fakeDocumentsStore) FillState(_ context.Context, id string, countWaiting bool) (docfields.FillState, error) {
+	f.counted = countWaiting
 	return f.state, errors.Join(f.note(id, "fill state"), f.stateErr)
 }
 
@@ -46,6 +48,10 @@ func TestTheLinesOverTheDocuments(t *testing.T) {
 			code, body := documentsRequest(t, s, http.MethodGet, "/api/documents/fill", "")
 			if code != http.StatusOK || body["before"] != c.before || body["needs_company"] != c.needs || store.identity != documentsOwner {
 				t.Fatalf("%d %v for %q", code, body, store.identity)
+			}
+			// What waits is counted only for a profile that names no firm.
+			if store.counted != (strings.Trim(c.company, " ,;") == "") {
+				t.Fatalf("counted = %v with firm %q", store.counted, c.company)
 			}
 		})
 	}

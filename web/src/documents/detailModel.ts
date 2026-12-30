@@ -44,13 +44,13 @@ function fieldRank(field: string): number {
 const EMPTY_DIFF: FieldsDiff = { set: [], remove: [] };
 
 /** formDiff is what Save sends: a set for every field the operator changed, a remove for every
- * field they cleared, and the tags they added or took off. before is what they had changed until
+ * field they cleared, and the tags they added or took off. earlier is what they had changed until
  * now: what they cleared is still sent once the document, read again, no longer holds it, or it
  * could come back. */
 export function formDiff(
   doc: DocumentRow,
   form: DetailForm,
-  before: FieldsDiff = EMPTY_DIFF,
+  earlier: FieldsDiff = EMPTY_DIFF,
 ): FieldsDiff {
   const held = formOf(doc);
   const set: DiffValue[] = [];
@@ -71,7 +71,7 @@ export function formDiff(
   for (const tag of held.tags) {
     if (!form.tags.includes(tag)) remove.push({ field: TAG_FIELD, value_key: tag });
   }
-  for (const cleared of before.remove) {
+  for (const cleared of earlier.remove) {
     const { field, value_key } = cleared;
     const still =
       field === TAG_FIELD

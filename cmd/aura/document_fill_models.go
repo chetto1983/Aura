@@ -48,16 +48,17 @@ func (p *pause) failed(now time.Time) {
 type modelService struct {
 	now func() time.Time
 
-	name   string
-	pause  pause
-	down   bool
-	failed map[string]bool
+	name  string
+	pause pause
+	down  bool
+	// failed are the papers that failed once, each with the time its second try may come.
+	failed map[string]time.Time
 }
 
 // use names the service asked now. Another one than before is not held back by its failures.
 func (s *modelService) use(name string) {
 	if name != s.name {
-		s.name, s.pause, s.down, s.failed = name, pause{}, false, map[string]bool{}
+		s.name, s.pause, s.down, s.failed = name, pause{}, false, map[string]time.Time{}
 	}
 }
 
@@ -85,11 +86,12 @@ func (s *modelService) answers(ctx context.Context, try func(context.Context) er
 // answered, or refused, or failed for a second time with the service working in between. That second
 // failure leaves the count as it is: a service that loses every paper is tried less and less.
 func (s *modelService) heard(paper string, err error) (settled bool) {
+	_, again := s.failed[paper]
 	switch {
 	case err == nil || paperRefused(err):
 		s.pause = pause{}
-	case !s.failed[paper] || ofTheAccount(err):
-		s.failed[paper], s.down = true, true
+	case !again || ofTheAccount(err):
+		s.failed[paper], s.down = time.Time{}, true
 		s.pause.failed(s.now())
 		return false
 	}
@@ -98,21 +100,25 @@ func (s *modelService) heard(paper string, err error) (settled bool) {
 }
 
 // heardTags is heard for a paper's tags when its fields have just been answered: the service works, so its
-// count starts there, and the paper has two tries of its own. The key, the credits and the rate are still
-// the service's.
+// count starts there, and the paper has two tries of its own, the second no sooner than the first pause:
+// an outage of a minute would otherwise take the tags of every paper read in it. The key, the credits and
+// the rate are still the service's.
 func (s *modelService) heardTags(paper string, err error) (settled bool) {
 	if paperRefused(err) || ofTheAccount(err) {
 		return s.heard(paper, err)
 	}
 	s.pause = pause{}
-	s.failed[paper] = true
+	s.failed[paper] = s.now().Add(fillPauses[0])
 	return false
 }
+
+// held reports whether a paper's second try has still to wait.
+func (s *modelService) held(paper string) bool { return s.now().Before(s.failed[paper]) }
 
 // forget lets go of an identity's papers that failed once. It is for when none of them is due: they
 // were confirmed, removed or indexed again before their second try.
 func (s *modelService) forget(identityID string) {
-	maps.DeleteFunc(s.failed, func(paper string, _ bool) bool { return strings.HasPrefix(paper, paperKey(identityID)) })
+	maps.DeleteFunc(s.failed, func(paper string, _ time.Time) bool { return strings.HasPrefix(paper, paperKey(identityID)) })
 }
 
 // paperKey names a version of a paper, or the beginning of all of an identity's.

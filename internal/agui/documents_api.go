@@ -37,7 +37,7 @@ type documentsStore interface {
 	ApplyToDocuments(ctx context.Context, identityID string, documentIDs []string, d docfields.Diff) error
 	ReviewDocument(ctx context.Context, identityID, documentID string, shown []docfields.ValueRef) (confirmed bool, err error)
 	LookAgain(ctx context.Context, identityID string, changed docfields.Change) error
-	FillState(ctx context.Context, identityID string) (docfields.FillState, error)
+	FillState(ctx context.Context, identityID string, countWaiting bool) (docfields.FillState, error)
 	FillBefore(ctx context.Context, identityID string) error
 	DismissCompanyLine(ctx context.Context, identityID string) error
 	FieldsChangedAt(ctx context.Context, identityID string) (string, error)

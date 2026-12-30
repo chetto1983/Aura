@@ -90,12 +90,15 @@ func whole(raw any) int {
 	return int(n)
 }
 
+// replacedSince admits a row under whose name other bytes came since its hash was noted.
+const replacedSince = "df_fill_sha <> raw_sha256 AND raw_sha256 <> ''"
+
 // fillUnread admits the papers nobody read as they are now; one indexed again with the same bytes and the
 // same text was read. The server compares the times: it writes one of a whole second in two ways. A comparison with a
 // null is null, which counts as false (both measured 2026-12-28 on 26.12.1). A paper from before is read on the
 // person's word, or when other bytes came under its name: it is a new paper then.
 func fillUnread(l looks) string {
-	before := "df_fill_sha <> raw_sha256 AND raw_sha256 <> ''"
+	before := replacedSince
 	if l[stampFillBefore] > 0 {
 		before = "true = true"
 	}

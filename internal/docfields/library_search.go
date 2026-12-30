@@ -137,10 +137,10 @@ func readContentHits(ctx context.Context, c *arcadedb.Client, phrase string) (co
 	return hits, nil
 }
 
-// libraryVersionStatement answered in 16-18 ms on 100,000 documents, 47 ms cold (measured
-// 2026-12-14), against 1-8 s for the reading it saves.
+// libraryVersionStatement costs far less than the reading it saves, 1-8 s on 100,000 documents (measured
+// 2026-12-14). The newest stamp is read over a subquery, as the pass's gate reads it (pass_gate.go).
 const libraryVersionStatement = "SELECT $p[0].n AS passages, $d[0].at AS latest" +
-	" LET $p = (SELECT count(*) AS n FROM Passage), $d = (SELECT max(indexed_at) AS at FROM IndexedDocument)"
+	" LET $p = (SELECT count(*) AS n FROM Passage), $d = (SELECT max(indexed_at) AS at FROM (SELECT indexed_at FROM IndexedDocument))"
 
 func readLibraryVersion(ctx context.Context, c *arcadedb.Client) (libraryVersion, error) {
 	rows, err := c.Query(ctx, libraryVersionStatement, nil)

@@ -42,8 +42,9 @@ type FillState struct {
 	CompanyLineDismissed bool
 }
 
-// FillState reads them.
-func (s *Store) FillState(ctx context.Context, identityID string) (state FillState, err error) {
+// FillState reads them. What waits is counted only when countWaiting asks for it, and the line it is for
+// was not dismissed.
+func (s *Store) FillState(ctx context.Context, identityID string, countWaiting bool) (state FillState, err error) {
 	defer func() { err = withoutDetail(err) }()
 	c, err := s.client(ctx, identityID)
 	if err != nil {
@@ -61,11 +62,13 @@ func (s *Store) FillState(ctx context.Context, identityID string) (state FillSta
 	if _, err := s.sortOut(ctx, identityID, c, map[string]any{}); err != nil {
 		return FillState{}, err
 	}
-	waiting, err := s.List(ctx, identityID, ListQuery{Inbox: true, FileType: "all", Counts: CountOnly})
-	if err != nil {
-		return FillState{}, err
+	if countWaiting && !state.CompanyLineDismissed {
+		waiting, err := s.List(ctx, identityID, ListQuery{Inbox: true, FileType: "all", Counts: CountOnly})
+		if err != nil {
+			return FillState{}, err
+		}
+		state.Waiting = waiting.Total
 	}
-	state.Waiting = waiting.Total
 	if slices.Contains(stamps, stampFillBefore) {
 		return state, nil
 	}

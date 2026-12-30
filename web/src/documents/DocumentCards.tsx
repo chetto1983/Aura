@@ -126,11 +126,7 @@ export function DocumentCards({
                     <span>
                       {date ? displayDate(date, i18n.language) : row.indexed_at.slice(0, 10)}
                     </span>
-                    <span>
-                      {row.reviewed_at
-                        ? t('documents.status.reviewed')
-                        : t('documents.workspace.inbox')}
-                    </span>
+                    {row.reviewed_at && <span>{t('documents.status.reviewed')}</span>}
                   </div>
                   <p className="mt-2 break-words text-xs">
                     {[labels('type'), labels('counterparty')].filter(Boolean).join(' · ')}

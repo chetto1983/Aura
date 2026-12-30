@@ -343,7 +343,13 @@ func TestTagsThatFailLoseOnlyTheTags(t *testing.T) {
 			if back {
 				b.model.tagsFail, want = 0, "?tag-Furgone"
 			}
-			// The fields were answered, so nothing is paused: the tags have their second try at once.
+			// Their second try comes no sooner than the model's first pause, or an outage of a minute would take
+			// the tags of every paper read in it.
+			b.run(t)
+			if b.model.requests() != 2 {
+				t.Fatalf("tried again at once: %d requests", b.model.requests())
+			}
+			b.clock = b.clock.Add(time.Minute)
 			b.run(t)
 			// The tags alone: the type is not asked again.
 			if p.said(docfields.FieldType) != "new:Fattura" || p.said(docfields.FieldDocumentDate) != "2026-04-14" || p.said(docfields.FieldTag) != want ||
@@ -408,6 +414,7 @@ func TestTagsThatFailDoNotAnswerForTheChatModel(t *testing.T) {
 	b.model.tags, b.model.tagsFail = map[string]float64{"Furgone": 0.9}, http.StatusBadGateway
 	b.once(t)
 	b.model.tagsFail = 0
+	b.clock = b.clock.Add(time.Minute)
 	b.run(t)
 	if p := store.papers[0]; p.said(docfields.FieldType) != "new:Lettera" || p.said(docfields.FieldTag) != "tag-Furgone" || p.said(docfields.FieldDocumentDate) != "2026-04-14" ||
 		len(chat.requests) != 1 || b.model.requests() != 3 {

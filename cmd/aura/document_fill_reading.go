@@ -16,6 +16,9 @@ type reading struct {
 	err             error
 }
 
+// tagsOf names the tries of a paper's tags, apart from those of its fields.
+func tagsOf(version string) string { return version + "\x00tags" }
+
 // modelFields are the single fields a model is asked about. A custom field is only the header's.
 var modelFields = []string{docfields.FieldType, docfields.FieldCounterparty, docfields.FieldDocumentDate}
 
@@ -96,7 +99,7 @@ func (p *documentFillPass) recognise(ctx context.Context, asker *routedAsker, do
 	version, tagsOnly := versionOf(p.identityID, doc), doc.TagsOnly || result.OnlyTagsLeft
 	if tagsOnly {
 		// They fail on their own: a paper whose fields failed once has two tries for its tags all the same.
-		version += "\x00tags"
+		version = tagsOf(version)
 	}
 	var settled bool
 	switch {
