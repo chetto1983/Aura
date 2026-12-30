@@ -139,6 +139,11 @@ func (s *scenarios) settingsLimit() {
 	s.post(refused, anna, "people", m{"name": "Uno di troppo", "type": "text"})
 	s.post(some, anna, "company", m{"name": "Altra entità", "type": "text"})
 
+	// People have six fields, one of them Relaticle's own: with 43 more there is room for one.
+	s.begin("settings-field-limit-last", fill("43", "true"))
+	s.post(some, anna, "people", m{"name": "L'ultimo", "type": "text"})
+	s.post(refused, anna, "people", m{"name": "Uno di troppo", "type": "text"})
+
 	s.begin("settings-field-limit-hidden", fill("500", "false"))
 	s.post(refused, anna, "people", m{"name": "Uno di troppo", "type": "text"})
 }
