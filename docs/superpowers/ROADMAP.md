@@ -18,7 +18,7 @@ code to write waits only for a run or a measurement.
 
 ### In progress
 
-crm-go-5-cutover, under "Modules". One permanent chat per person, the first of the three plans of its
+One permanent chat per person, the first of the three plans of its
 [spec](specs/2026-12-27-main-chat-and-call-design.md), closed on 2026-12-30 ([run](verification/2026-12-27-main-chat.md)); [background-work](plans/2026-12-30-background-work.md) comes next, five tasks, not started,
 then the call, each once the one before is live.
 
@@ -37,10 +37,7 @@ removed, and a new version is cut. settings-redesign-2b and the rest of Next 4 c
 
 The operator put the modules ahead of the week of real use on 2026-12-27.
 
-| Plan | What is left |
-|---|---|
-| [crm-go-5-cutover](plans/2026-12-27-crm-go-5-cutover.md) | In progress, three tasks, the first done (one list of the sidecars' databases; the CRM answers 5.4 s after its switch): every installation moves to the Go service in one night, after a checked copy; no way back (operator, 2026-12-30) |
-| [crm-go-6-relaticle-goes](plans/2026-12-27-crm-go-6-relaticle-goes.md) | Not started, two tasks: Relaticle's tables and its name are removed. Published together with part 5, with no night between (operator, 2026-12-30) |
+No plan is open: the CRM in Go closed on 2026-12-30. The CMMS comes after the week of real use.
 
 ### Daily use
 
@@ -111,13 +108,8 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
    **The Feed page** (item 13) comes after it: every post says why, one free-text box steers it. The offers on the empty
    chat, its first part, closed on 2026-12-27 ([run](verification/2026-12-27-proposals.md)).
 8. **Goals, offers and one library** (item 14). To spec with item 13.
-9. **The CRM as a Go sidecar** over Relaticle's tables, which stay as they are
-   ([spec](specs/2026-12-27-crm-go-design.md), approved on 2026-12-27, six plans, all written). It follows
-   the [module switch](verification/2026-12-27-module-switch.md). What the CMMS will share (token check, MCP skeleton,
-   sidecar databases) is extracted here, each piece with its first caller. It retires the
-   Relaticle image, its patch and the per-recipe CRM risk code. Its run on the lab VM covers what the
-   closed CRM plans never ran there: the requirements' §14 scenarios with a real model, and a deal
-   dragged on a real phone.
+9. **The CRM as a Go sidecar:** done on 2026-12-30, in six parts ([spec](specs/2026-12-27-crm-go-design.md), [the cutover](verification/2026-12-30-crm-go-5-cutover.md)).
+   What comes after it is the operator's to choose: the inbox that fills the CRM, a deleted record brought back and duplicates merged, quotes, figures, automations, permissions.
 10. **Open Artifacts, a study** (`openartifactsai/open-artifacts`, Apache-2.0): pages, slides, documents,
     sheets and design canvases that people edit and comment and an agent answers over MCP. Tried in a
     container on 2026-12-24 ([what was seen](specs/2026-12-24-change-a-page-design.md)). To measure on the lab
@@ -144,7 +136,7 @@ Agreed by the four sessions on 2026-12-27, at the operator's request. It changes
 |---|---|---|---|
 | Main chat | background-work | The call (Next 7 with 5) | settings-redesign-2b, the rail on a desktop (Next 1), Memoria and the icons (Next 4, 6) |
 | Idee di design | The documents part's page, then its rest (Next 2); remove-mail-alerts; the Gofer fork and its upstream PRs; what phone notifications 1 and 2 owe | embedding-burst | The Feed page (Next 7, 8); the scheduled task's card (Next 3) |
-| CRM | crm-go-5-cutover | crm-go, part 6 | The CMMS, its first plan |
+| CRM | The CRM in the week of real use | | The CMMS, its first plan |
 | Plans and roadmap | The weekly scan, the pins and Dependabot; the rows that wait only for a measurement | vision-large-photo-resize; unified-tool-approval case 3, after asking the operator | The rest of the 100 people (Next 11) |
 
 These wait for the operator, not for a session:
@@ -167,6 +159,11 @@ Free for whoever ends first: mcp-elicitation-question-card, context-breakdown, O
   names the tools as the code does and shows the cost; the main chat's Artifacts panel still has the "Condiviso" section, always empty there; stopping an
   answer logs one error about a mutation it cannot replay; a file sent while another device's answer is running is refused; a letter takes about 330 ms
   after ten parts of a long chat were scrolled by hand.
+- **CRM in Go, parts 5 and 6: the cutover, and Relaticle gone** (closed 2026-12-30, [run](verification/2026-12-30-crm-go-5-cutover.md)). Left: the morning after the first
+  night, each installation's journal read and its CRM opened once; a refused one is mended with a new image. `deploy/aura-crm-cutover.sh`, but for `up_stack`, and `AURA_CRM_COPIED`
+  go in a later release, only for databases already moved. The lab VM lacks the voice image v0.11.0 and Grafana 13.4.1 (7 GB) and has 8 GB free: its first real night needs the old voice image out first.
+- **The updater writes its files in place** (found 2026-12-30, in every release so far): a power cut in the seconds of a write leaves a short file, and a short library stops the next
+  tick. `install_payload_file` and the copies in `/usr/local/sbin` are to be written beside the target, flushed, then renamed.
 - **CRM in Go, part 4: Aura uses it** (closed 2026-12-30, [run](verification/2026-12-30-crm-go-4-agent.md)). Left: five requests spoken by the operator on their
   phone (tried with a computer's voice, the phone was locked); in dictation, a sentence that starts at once can lose its first word, and an email spelt out is not
   understood; two `aura db migrate` at once can hang on a pending `CREATE INDEX CONCURRENTLY`, older than this work.

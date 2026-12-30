@@ -5202,7 +5202,20 @@ them), and the `webauth_integration` tier passes on Postgres 16.
 This does not establish the browser authorize → token → refresh flow against the three
 live sidecars; the resource-server tiers in CI and a lab VM run cover that.
 
-**The team CRM is Relaticle, written as each person (prd.md §13, 2026-12-05).** The recipe `crm`
+**The team CRM is ours, in Go, and Relaticle is gone (prd.md §13, 2026-12-30).** `cmd/aura-crm` serves the recipe `crm` alone, on the database `aura_crm`
+and the bucket Relaticle had, at the same address, with the same token and the same tools for Aura. The paragraphs of this section dated before 2026-12-27 describe
+Relaticle: what they say of a person's page, of who writes and of what asks for a card still holds; what they say of its containers, its PHP, its patch and its limits is history.
+- **The night of the change.** The updater copies the whole database, reads the copy back, asks the new image whether it takes the tables (`aura-crm check`), and only then
+  brings the stack up. The service drops the 66 tables it does not use at its first start, and starts on no database that still has them before the updater has
+  written `AURA_CRM_COPIED`. The old containers, volume and images go; the copy goes too, once every record table has at least the rows counted before. There is no way
+  back (operator, 2026-12-30).
+- **When it cannot be done,** nothing is replaced and an administrator reads why, in Italian, in the cockpit.
+- **Measured on the lab VM with the real updater:** 4 min 9 s; the rows of companies, people, deals, tasks, notes, values, fields, history, files and links are the same before and
+  after, by digest; 3 containers become 1, an image of 1.97 GB one of 66 MB, 84 tables 19; 14.4 MiB of memory; the module answers 6.8 s after its switch.
+- **The databases of the sidecars are one list** (`internal/sidecardb`): the migrate step creates each one and the nightly backup dumps it. The next module adds a line.
+- **Not proved:** any other installation, whose tables the updater reads on the night itself; records written by people over months; a power cut in the middle.
+
+**Before 2026-12-30 the team CRM was Relaticle, written as each person (prd.md §13, 2026-12-05).** The recipe `crm`
 mounts Relaticle 3.14.1 (`docker/aura-crm`, AGPLv3), which serves MCP at `/mcp`. It is one
 workspace for the whole team, on its own database `aura_crm` in Aura's Postgres. Relaticle verifies
 Aura's MCP token against Aura's JWKS. The token's `sub` is the Aura identity, and on first sight
@@ -6331,7 +6344,7 @@ No installation runs it yet.
   contacts stay in the memory.
 - **A delete is confirmed once,** by its card: Aura no longer asks for it in words first.
 - **No condition on a related record is needed:** "le persone delle aziende del comparto…" is answered right in every run, with a few calls more.
-- **The CRM needs no table in Aura's classifier** once the Go service is in place: its annotations give the same read, write and delete. The table goes with part 5.
+- **The CRM needs no table in Aura's classifier:** its annotations give the same read, write and delete, and the table went with the cutover.
 - **Not proved:** another model than `mistralai/mistral-5-flash`; requests nobody had read before the texts were written; a person's voice through the phone (five requests
   spoken by a computer: four right, one lost to a word misheard).
 

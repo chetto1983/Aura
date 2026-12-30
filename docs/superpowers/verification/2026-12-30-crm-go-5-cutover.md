@@ -1,7 +1,7 @@
 # The CRM in Go, part 5: the cutover
 
-- **Plan:** [crm-go-5-cutover](../plans/2026-12-27-crm-go-5-cutover.md). **No way back** (operator, 2026-12-30): Relaticle, its containers, its volume, its images and
-  the copy taken before the change all go. Part 6 is published with it.
+- **Plans:** crm-go-5-cutover and crm-go-6-relaticle-goes, closed with this run and read from git. **No way back** (operator, 2026-12-30): Relaticle, its containers, its volume, its images and
+  the copy taken before the change all go. The two parts are published together.
 - **State:** checked on a Docker of its own and, with the real updater, on the lab VM. The other installations move by themselves at their next night.
 
 ## What the night's update does
@@ -71,6 +71,20 @@ What the dropped tables held was Relaticle's own doing: its cache, its list of m
 | memory at rest | not measured again | 14.4 MiB |
 | tables | 84 | 19 |
 | database | 20 MB | 17 MB |
+
+**In the cockpit, on the moved database** (`b928c4f22`): the CRM's page opens with its figures and nothing in it says Relaticle; a PDF and a picture attached to notes open, one of them stored by
+Relaticle; five requests to Aura, one of each kind of work, five done as asked; the module switched off answers that it is off, and answers again 6.8 s after it is switched on.
+
+**The updater that is published** (20:52 to 21:02, `99195b812`), after the last review found that a failed cutover was tried again at every tick, over the cockpit:
+
+| What was done | What happened |
+|---|---|
+| a tick in the day with a new image | "waits for an admin, or for 03:00" |
+| Aura restarted on the new image, and a container in the CRM's way under its name | the apply fails on that name; the status keeps the image it failed on and the time of the next night |
+| the next tick | it waits for the night, and touches nothing; before the fix it applied again |
+| the container taken away and an administrator's request | 3 min 32 s, "the appliance is healthy"; the failure is off the record; the CRM has the same 63 companies, 209 people and 53 notes in 19 tables |
+
+A payload stopped halfway, with the updater that is on the machines today, is run only in `scripts/aura_update_half_installed_test.sh`, which takes that updater from git.
 
 ## What this does not prove
 
