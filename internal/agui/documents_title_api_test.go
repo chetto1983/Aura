@@ -87,6 +87,7 @@ func TestATitleIsTheFilesName(t *testing.T) {
 		"a long ending Aura knows":        {"appunti.markdown", "Riunione", "Riunione.markdown"},
 		"typed again":                     {"appunti.markdown", "Riunione.markdown", "Riunione.markdown"},
 		"one it does not know":            {"budget.numbers", "Bilancio", "Bilancio"},
+		"a sign that is also a letter":    {"scan0001.pdf", "Info \u2139\ufe0f", "Info \u2139\ufe0f.pdf"},
 		"an emoji made of several":        {"scan0001.pdf", "Foto 👨\u200d👩\u200d👧 e ❤\ufe0f 1\ufe0f\u20e3", "Foto 👨\u200d👩\u200d👧 e ❤\ufe0f 1\ufe0f\u20e3.pdf"},
 		"a flag and a colour":             {"scan0001.pdf", "🏳\ufe0f\u200d🌈 👩🏽\u200d⚕\ufe0f 🏴\U000e0067\U000e0062\U000e0065\U000e006e\U000e0067\U000e007f", "🏳\ufe0f\u200d🌈 👩🏽\u200d⚕\ufe0f 🏴\U000e0067\U000e0062\U000e0065\U000e006e\U000e0067\U000e007f.pdf"},
 		"Persian":                         {"scan0001.pdf", "نامه\u200cها", "نامه\u200cها.pdf"},

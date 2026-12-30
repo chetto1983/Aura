@@ -73,7 +73,8 @@ func takesSelector(before rune) bool {
 		before > unicode.MaxLatin1 && unicode.IsPunct(before)
 }
 
-// isPicture admits the signs an emoji is made of, and the skin colours.
-func isPicture(r rune) bool { return r > unicode.MaxASCII && unicode.IsSymbol(r) }
+// isPicture admits the signs an emoji is made of, and the skin colours. The information sign is the
+// one that Unicode counts as a letter.
+func isPicture(r rune) bool { return r > unicode.MaxASCII && (unicode.IsSymbol(r) || r == '\u2139') }
 
 func isTag(r rune) bool { return r >= 0xe0020 && r <= 0xe007f }
