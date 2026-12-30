@@ -1,7 +1,7 @@
 //go:build db_integration
 
 // Package crmtest is what the tests of the CRM's packages share: Relaticle's recorded answers with
-// the rows they came from (internal/crm/testdata/relaticle), and a database made of them.
+// the rows they came from (internal/crm/testdata/recorded), and a database made of them.
 package crmtest
 
 import (
@@ -54,11 +54,11 @@ func File(t testing.TB, name string) []byte {
 // Folder is where the recording is, from internal/crm or a package just below it.
 func Folder(t testing.TB) string {
 	t.Helper()
-	for _, folder := range []string{"testdata/relaticle", "../testdata/relaticle"} {
+	for _, folder := range []string{"testdata/recorded", "../testdata/recorded"} {
 		if _, err := os.Stat(folder); err == nil {
 			return folder
 		}
 	}
-	t.Fatal("internal/crm/testdata/relaticle is not where a CRM test looks for it")
+	t.Fatal("internal/crm/testdata/recorded is not where a CRM test looks for it")
 	return ""
 }

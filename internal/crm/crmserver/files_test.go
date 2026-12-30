@@ -168,7 +168,7 @@ func sampleOf(t *testing.T, name string) []byte { return crmtest.Sample(t, name)
 // The file sent in three steps leaves the row that Relaticle left, but for the ids and the times.
 func TestThreeStepsLeaveTheRecordedRow(t *testing.T) {
 	t.Parallel()
-	raw, err := os.ReadFile(filepath.Join("..", "testdata", "relaticle", "scenarios", "files-in-three-steps.json"))
+	raw, err := os.ReadFile(filepath.Join("..", "testdata", "recorded", "scenarios", "files-in-three-steps.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

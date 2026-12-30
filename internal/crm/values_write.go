@@ -1,7 +1,7 @@
 package crm
 
 // What a value sent for a custom field is kept as. The recorded scenarios are the measure
-// (testdata/relaticle/scenarios), but for what the rulings changed.
+// (testdata/recorded/scenarios), but for what the rulings changed.
 
 import (
 	"encoding/json"

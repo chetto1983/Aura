@@ -37,7 +37,7 @@ type seedField struct {
 type seedChoice struct{ name, color string }
 
 // What a new installation of the CRM holds, as Relaticle made it in Italian
-// (internal/crm/testdata/relaticle/new.sql). The fields of one kind are in the order people see them.
+// (internal/crm/testdata/recorded/new.sql). The fields of one kind are in the order people see them.
 var seedFields = []seedField{
 	{entity: "company", code: "icp", name: "ICP", kind: "toggle"},
 	{entity: "company", code: "domains", name: "Domini", kind: "domain", system: true, many: true},

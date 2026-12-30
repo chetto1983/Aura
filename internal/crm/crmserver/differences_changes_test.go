@@ -10,7 +10,7 @@ import (
 // recordedUntouched is when the company of update-with-the-same-values was last saved before the
 // scenario, as the recording at hand says: the answer to its first step, which changes nothing.
 func recordedUntouched() string {
-	raw, err := os.ReadFile(filepath.Join("..", "testdata", "relaticle", "scenarios", "update-with-the-same-values.json"))
+	raw, err := os.ReadFile(filepath.Join("..", "testdata", "recorded", "scenarios", "update-with-the-same-values.json"))
 	if err != nil {
 		panic(err)
 	}
