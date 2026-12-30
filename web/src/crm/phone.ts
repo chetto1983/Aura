@@ -11,7 +11,7 @@ import {
  * country code passes (measured 2026-12-08). A number written without one is Italian (W61), here
  * as in the service, and is written in E.164, the form Relaticle stores.
  */
-const HOME: CountryCode = 'IT';
+export const HOME: CountryCode = 'IT';
 
 /** The browser language's country, its own or the likeliest one ("it" reads as Italy). */
 export function browserRegion(language = navigator.language): CountryCode | undefined {
@@ -25,8 +25,7 @@ export function browserRegion(language = navigator.language): CountryCode | unde
 const ONE_NUMBER =
   /^(?:tel:)?(?:[ (]*(\+\P{L}+?)|(\(? *\d\P{L}*?))(?:[ ,;(-]*(?:;ext=|(?:ext|est|interno|int)[.:]?|x) *(\d{1,7}) *\)?)?$/iu;
 /** What may be a second number, or an extension nobody named: "/8", " - 12", "(12)". */
-export const AFTER_NUMBER =
-  /(?:\/ *\d{1,2}|(?: [\p{Pd}−] *|[\p{Pd}−] +)\d{1,3}|\( *\d{1,3} *\)) *$/u;
+const AFTER_NUMBER = /(?:\/ *\d{1,2}|(?: [\p{Pd}−] *|[\p{Pd}−] +)\d{1,3}|\( *\d{1,3} *\)) *$/u;
 const LONGEST = 250;
 
 function parsed(written: string, region: CountryCode): PhoneNumber | undefined {

@@ -1,7 +1,7 @@
 import { createElement, type ComponentType, type SVGProps } from 'react';
 import * as flags from 'country-flag-icons/react/3x2';
 
-// Every flag, in one chunk of its own: CRMPhoneFlag.tsx loads it when a phone field is shown.
+// Every flag, in one chunk of its own: CRMPhoneCountry.tsx loads it when a phone field is shown.
 const BY_CODE = flags as unknown as Readonly<
   Record<string, ComponentType<SVGProps<SVGSVGElement>> | undefined>
 >;

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getCountries, getExampleNumber } from 'libphonenumber-js/max';
 import examples from 'libphonenumber-js/mobile/examples';
 import * as flags from 'country-flag-icons/react/3x2';
-import { e164Phone, shownPhone } from './phone';
+import { e164Phone, isTwoPhones, shownPhone } from './phone';
 import {
   chooseCountry,
   countryList,
@@ -15,6 +15,7 @@ import {
   typedDraft,
   type PhoneDraft,
 } from './phoneEntry';
+import { ACCEPTED, REFUSED, TWO_NUMBERS, VOICEMAIL_DIGITS } from '@/test/phoneRows';
 
 afterEach(() => {
   localStorage.clear();
@@ -73,7 +74,9 @@ describe('a stored number', () => {
 
   it('that is not valid is shown under its code, or whole, and never rewritten', () => {
     expect(draftOf('+39 12', 'CH')).toEqual({ country: 'IT', text: '12' });
-    expect(draftOf('339 12', 'CH')).toEqual({ country: 'CH', text: '339 12' });
+    // With no code a stored value is Italian (W61), wherever the device last chose.
+    expect(draftOf('339 12', 'CH')).toEqual({ country: 'IT', text: '339 12' });
+    expect(draftOf('0141 123456', 'US')).toEqual({ country: 'IT', text: '0141 123456' });
     expect(draftOf('+999 1', 'IT')).toEqual({ country: undefined, text: '+999 1' });
     expect(draftOf('', 'CH')).toEqual({ country: 'CH', text: '' });
   });
@@ -101,6 +104,12 @@ describe('what is written for a box', () => {
     expect(entryFor({ country: 'US', text: 'chiamare dopo' })).toBe('+1 chiamare dopo');
     expect(entryFor({ country: undefined, text: '+4' })).toBe('+4');
     expect(entryFor({ country: 'IT', text: '  ' })).toBe('');
+  });
+
+  // A voicemail is a number where it is chosen; only Italy's data is not trusted without a code.
+  it('carries the code of any other country, a voicemail included', () => {
+    expect(entryFor({ country: 'CH', text: '860123456789' })).toBe('+41860123456789');
+    expect(entryFor({ country: 'IT', text: '33 1 42 68 53 00' })).toBe('33 1 42 68 53 00');
   });
 
   // crmForm.ts reads each entry again with the browser's country: it has to agree with the box.
@@ -200,6 +209,37 @@ describe('typing', () => {
   it('gives a plain number a country again after one that had none', () => {
     const none: PhoneDraft = { country: undefined, text: '+800 1' };
     expect(typedDraft(none, '3', 1, 'CH')).toMatchObject({ country: 'CH' });
+  });
+});
+
+// Spacing as the keys arrive rebuilds the text from its digits: a bracket, a dash or a slash the
+// person typed must never be lost that way, or another valid number is saved unflagged.
+describe('typed key by key', () => {
+  const rows = [
+    ...ACCEPTED.map(([written]) => written),
+    ...REFUSED,
+    ...VOICEMAIL_DIGITS,
+    ...TWO_NUMBERS,
+    '02 7654321 (int. 12)',
+    '02 765 4321 - est. 12',
+    '(213) 373-4253',
+    '02-7654-321-12',
+  ].filter((written) => written.length < 60);
+  const saved = (draft: PhoneDraft) => {
+    const entry = entryFor(draft);
+    return { number: e164Phone(entry), two: isTwoPhones(entry) };
+  };
+
+  it.each(rows)('%j saves what it saves pasted whole', (written) => {
+    const pasted = typedDraft(IT, written, written.length, 'IT');
+    const typed = keys(IT, written);
+    expect(saved(typed)).toEqual(saved(pasted));
+    // And the same once the box is left and tidied.
+    expect(saved(tidyDraft(typed, entryFor(typed)))).toEqual(saved(pasted));
+  });
+
+  it('still spaces a number typed after a space behind its code', () => {
+    expect(keys(IT, '+39 3248682055').text).toBe('324 868 2055');
   });
 });
 

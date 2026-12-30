@@ -7,12 +7,13 @@ import {
   type PhoneNumber,
 } from 'libphonenumber-js/max';
 import metadata from 'libphonenumber-js/max/metadata';
-import { AFTER_NUMBER, browserRegion, e164Phone, readPhone } from './phone';
+import { browserRegion, e164Phone, HOME, readPhone } from './phone';
 
 /**
  * A phone box: a country and the text beside its fixed prefix. The form holds one string per box
- * (entryFor), which crmForm.ts reads again on its own, so it always carries its country code:
- * E.164, or for a number that is not one the code and the text, which the form refuses to send.
+ * (entryFor), which crmForm.ts reads again on its own, so it carries its country code: E.164, or
+ * for a number that is not one the code and the text, which the form refuses to send. The exception
+ * is in entryFor: digits that only an Italian voicemail would take stay as typed, and are refused.
  * A text that starts with "+" (or "00") names its own code and shows no prefix.
  */
 export interface PhoneDraft {
@@ -88,10 +89,10 @@ function shownText(number: PhoneNumber): string {
     : number.formatInternational().replace(/^\+\d+\s*/, '');
 }
 
-/** The box a stored value opens in. */
+/** The box a stored value opens in; an empty one starts from the fallback. */
 export function draftOf(stored: string, fallback: CountryCode): PhoneDraft {
   const text = stored.trim();
-  if (!text.startsWith('+')) return { country: fallback, text };
+  if (!text.startsWith('+')) return { country: text === '' ? fallback : HOME, text };
   const number = readPhone(text);
   if (number !== null) {
     if (number.country === undefined) {
@@ -117,28 +118,29 @@ export function entryFor({ country, text }: PhoneDraft): string {
   const national = e164Phone(typed, country);
   if (national !== null) return national;
   const prefixed = `+${getCountryCallingCode(country)} ${typed}`;
-  // Written with a "+" the guard against an Italian voicemail would not see it: kept as typed,
-  // the form refuses it too.
-  if (readPhone(prefixed)?.getType() === 'VOICEMAIL') return typed;
+  // The one text kept without its code: digits that pass only as an Italian voicemail. With the
+  // "+39" the guard would not see them; bare they are read as Italian, and refused.
+  if (getCountryCallingCode(country) === '39' && readPhone(prefixed)?.getType() === 'VOICEMAIL') {
+    return typed;
+  }
   return e164Phone(prefixed) ?? prefixed;
 }
 
-/** Digits spaced as the country writes them so far; anything else (an extension) as it is. */
-function spaced(text: string, country: CountryCode): string {
-  // A tail that may be a second number must not melt into the first.
-  if (!/^[\d\s().-]*\d$/.test(text) || AFTER_NUMBER.test(text)) return text;
-  const digits = digitsOf(text);
+/** The digits as the country spaces them so far, or bare where it cannot. */
+function layout(digits: string, country: CountryCode): string {
   const national = new AsYouType(country).input(digits);
   if (/\D/.test(national) && digitsOf(national) === digits) return national;
   // Typed without the trunk digit, as the visible prefix invites: spaced as after the code.
   const code = getCountryCallingCode(country);
   const after = new AsYouType().input(`+${code}${digits}`).slice(code.length + 1);
-  return digitsOf(after) === digits ? after.trim() : text;
+  return digitsOf(after) === digits ? after.trim() : digits;
 }
 
 /** The box after the person changed its text. A complete calling code leaves the text for the
- * country button; the digits are spaced only when a key is added at the end, so that the caret
- * never moves from where the person left it. A paste stays as written until the box is left. */
+ * country button; the digits are spaced only when a digit is added at the end, so that the caret
+ * never moves from where the person left it, and only while the text before it is the spacing's own:
+ * spacing again is rebuilding from the digits, and a bracket, dash or slash the person typed would
+ * be lost, leaving another number. A paste stays as written until the box is left. */
 export function typedDraft(
   previous: PhoneDraft,
   next: string,
@@ -158,8 +160,14 @@ export function typedDraft(
     at = Math.max(0, caret - (next.length - text.length));
   }
   const keyed = next.length === previous.text.length + 1 && next.startsWith(previous.text);
-  if (keyed && caret === next.length) {
-    text = spaced(text, country);
+  const before = previous.text.trimStart();
+  if (
+    keyed &&
+    caret === next.length &&
+    /\d$/.test(text) &&
+    before === layout(digitsOf(before), country)
+  ) {
+    text = layout(digitsOf(text), country);
     at = text.length;
   }
   return { country, text, caret: at };
