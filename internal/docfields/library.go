@@ -21,18 +21,17 @@ var sortColumns = map[string]string{"file_name": "file_name", "indexed_at": "ind
 
 // DocumentRow is one document of the library with its fields.
 type DocumentRow struct {
-	ID          string     `json:"id"`
-	SourceKey   string     `json:"source_key"`
-	FileName    string     `json:"file_name"`
-	FileType    string     `json:"file_type"`
-	SizeBytes   int64      `json:"size_bytes"`
-	IndexedAt   string     `json:"indexed_at"`
-	RawSHA256   string     `json:"raw_sha256,omitempty"`
-	RecordID    string     `json:"record_id,omitempty"`
-	Values      []Value    `json:"values"`
-	Guesses     []Value    `json:"guesses,omitempty"`
-	ReviewedAt  *time.Time `json:"reviewed_at,omitempty"`
-	NeedsReview bool       `json:"needs_review"`
+	ID         string     `json:"id"`
+	SourceKey  string     `json:"source_key"`
+	FileName   string     `json:"file_name"`
+	FileType   string     `json:"file_type"`
+	SizeBytes  int64      `json:"size_bytes"`
+	IndexedAt  string     `json:"indexed_at"`
+	RawSHA256  string     `json:"raw_sha256,omitempty"`
+	RecordID   string     `json:"record_id,omitempty"`
+	Values     []Value    `json:"values"`
+	Guesses    []Value    `json:"guesses,omitempty"`
+	ReviewedAt *time.Time `json:"reviewed_at,omitempty"`
 	// Fill is what became of the fill pass for the document: absent while it is not read yet, "filled",
 	// "skipped" for what is no paper, or "before" for one that waits for the person's word.
 	Fill string `json:"fill,omitempty"`
@@ -362,7 +361,6 @@ func withFields(ctx context.Context, c *arcadedb.Client, rows []DocumentRow) ([]
 		rows[i].RecordID, rows[i].ReviewedAt = f.RecordID, f.ReviewedAt
 		rows[i].Values = append(rows[i].Values, f.Values...)
 		rows[i].Guesses = f.Guesses
-		rows[i].NeedsReview = f.needsReview()
 	}
 	return rows, nil
 }

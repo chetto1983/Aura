@@ -55,10 +55,10 @@ func TestLibraryListFiltersSortsAndCounts(t *testing.T) {
 	if all.Facets["type"][fattura.ID] != 2 || all.Facets["tags"]["lbl-urgente"] != 1 {
 		t.Fatalf("facets = %v", all.Facets)
 	}
-	if c := all.Rows[0]; c.RecordID != "" || c.Values == nil || len(c.Values) != 0 || c.NeedsReview {
+	if c := all.Rows[0]; c.RecordID != "" || c.Values == nil || len(c.Values) != 0 {
 		t.Fatalf("an unlabelled document = %+v", c)
 	}
-	if b := all.Rows[1]; b.RecordID == "" || len(b.Values) != 2 || !b.NeedsReview || b.ID != docID("chat/b.xlsx") {
+	if b := all.Rows[1]; b.RecordID == "" || len(b.Values) != 2 || b.ID != docID("chat/b.xlsx") {
 		t.Fatalf("a labelled document = %+v", b)
 	}
 

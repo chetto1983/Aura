@@ -119,7 +119,7 @@ func TestFillPutsValuesInTheLibraryAndGuessesBesideThem(t *testing.T) {
 	}
 	filter := arcadedb.FieldFilter{Types: []string{kind.ValueKey}, DateFrom: "2026-04-01", DateTo: "2026-04-30", IncludeUnreviewed: true}
 	listed, err := s.List(ctx, id, ListQuery{Fields: filter})
-	if err != nil || !slices.Equal(keysOf(listed.Rows), []string{"chat/sure.pdf"}) || !listed.Rows[0].NeedsReview {
+	if err != nil || !slices.Equal(keysOf(listed.Rows), []string{"chat/sure.pdf"}) {
 		t.Fatalf("the page's filters give %+v, %v", listed.Rows, err)
 	}
 	lists, err := s.LibraryLists(ctx, id)
@@ -128,7 +128,7 @@ func TestFillPutsValuesInTheLibraryAndGuessesBesideThem(t *testing.T) {
 	}
 
 	detail, err := s.Document(ctx, id, docID("chat/unsure.pdf"))
-	if err != nil || len(detail.Values) != 0 || detail.NeedsReview || len(detail.Guesses) != 4 {
+	if err != nil || len(detail.Values) != 0 || len(detail.Guesses) != 4 {
 		t.Fatalf("the unsure paper = %+v, %v", detail, err)
 	}
 	if first := detail.Guesses[0]; first.ValueKey != "new:Lettera" || first.Display != "Lettera" || first.Evidence != "0.98" || first.SetAt.IsZero() ||
