@@ -192,7 +192,7 @@ type fileMoves struct{ claimed, released []string }
 
 // moves reads what the texts of a record will link once the write is saved, and refuses a file that is not
 // for this record. The rows of the files stay locked until the end: of two records that claim one file at
-// one moment, the second finds it taken.
+// one moment, the second finds it taken, and the hourly cleaning passes by a file a save holds.
 func (s *Store) moves(ctx context.Context, c Caller, e Entity, w Write, held holding, values []value, wrong *refusals) (fileMoves, error) {
 	// What a hidden field holds stays, and so do its files.
 	after := map[string]string{}

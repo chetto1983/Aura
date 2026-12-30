@@ -268,8 +268,13 @@ func theFilesComeBack(t *testing.T, s *service, pool *pgxpool.Pool, relaticle, g
 		id := kept[what].id
 		t.Logf("after it, %s: row %q, %d objects", what, f.row(t, id), f.objects(t, id))
 	}
-	if id := kept["never linked"].id; f.row(t, id) != "gone" || f.objects(t, id) != 0 {
-		t.Errorf("Relaticle's command leaves what Go left pending")
+	for _, what := range []string{"never linked", "released", "announced, never sent", "content refused"} {
+		if id := kept[what].id; f.row(t, id) != "gone" || f.objects(t, id) != 0 {
+			t.Errorf("Relaticle's command leaves what Go left pending, %s: row %q, %d objects", what, f.row(t, id), f.objects(t, id))
+		}
+	}
+	if id := linkedBack.id; got.IsError || !strings.HasPrefix(f.row(t, id), "note attachments ") || f.objects(t, id) != 1 {
+		t.Errorf("the file Go released and Relaticle linked again: refused %t, row %q, %d objects", got.IsError, f.row(t, id), f.objects(t, id))
 	}
 	f.opens(t, ourNote, ours...)
 	f.opens(t, theirNote, theirs)

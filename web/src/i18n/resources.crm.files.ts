@@ -10,6 +10,8 @@ export const filesEn = {
     crm_unreadable: 'The CRM answered in a way the cockpit cannot read.',
     crm_media_expired: 'The link to the file had expired. Tap it again.',
     not_found: 'This file is no longer there.',
+    // A link with no signature: the CRM signs none to a file it does not have.
+    invalid_media: 'This file is no longer there.',
   },
 };
 
@@ -24,5 +26,6 @@ export const filesIt: typeof filesEn = {
     crm_unreadable: 'Il CRM ha risposto in un modo che il cockpit non sa leggere.',
     crm_media_expired: 'Il collegamento al file era scaduto. Toccalo di nuovo.',
     not_found: 'Questo file non c’è più.',
+    invalid_media: 'Questo file non c’è più.',
   },
 };

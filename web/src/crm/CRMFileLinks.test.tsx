@@ -262,6 +262,8 @@ describe('CRMFileLinks', () => {
 
   it.each([
     ['a file that is gone', 404, 'not_found', 'Questo file non c’è più.'],
+    // A link the answer did not sign, as one to a file the cleaning took (W82).
+    ['a link with no signature', 400, 'invalid_media', 'Questo file non c’è più.'],
     [
       'a CRM that does not answer',
       502,

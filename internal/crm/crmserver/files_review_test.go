@@ -14,10 +14,12 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/chetto1983/aura/internal/crm"
+	"github.com/chetto1983/aura/internal/crm/crmserver"
 	"github.com/chetto1983/aura/internal/objectstore"
 )
 
@@ -84,6 +86,20 @@ func takeLog(t *testing.T) func() string {
 }
 
 func TestAFileThatStopsHalfwayIsNoFailureOfTheCRM(t *testing.T) {
+	t.Run("a sender that stops", func(t *testing.T) {
+		cutShort(t, func(sender *net.TCPConn) error { return sender.CloseWrite() })
+	})
+	t.Run("a sender that is too slow", func(t *testing.T) {
+		was := *crmserver.UploadPatience
+		*crmserver.UploadPatience = 200 * time.Millisecond
+		t.Cleanup(func() { *crmserver.UploadPatience = was })
+		cutShort(t, func(*net.TCPConn) error { return nil })
+	})
+}
+
+// cutShort sends the first bytes of a file, does then, and reads what is answered.
+func cutShort(t *testing.T, then func(*net.TCPConn) error) {
+	t.Helper()
 	said := takeLog(t)
 	f := newFiling(t, objectstore.NewFake())
 	announced := f.announce("uno.pdf")
@@ -102,7 +118,10 @@ func TestAFileThatStopsHalfwayIsNoFailureOfTheCRM(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := connection.(*net.TCPConn).CloseWrite(); err != nil {
+	if err := then(connection.(*net.TCPConn)); err != nil {
+		t.Fatal(err)
+	}
+	if err := connection.SetReadDeadline(time.Now().Add(10 * time.Second)); err != nil {
 		t.Fatal(err)
 	}
 	response, err := http.ReadResponse(bufio.NewReader(connection), nil)

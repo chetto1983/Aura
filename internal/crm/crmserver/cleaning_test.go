@@ -168,6 +168,10 @@ func TestCleaningBucketDown(t *testing.T) {
 	if err == nil || removed != 0 || !f.has(first.ID) || !f.has(second.ID) {
 		t.Fatalf("removed %d, %v; rows %t %t", removed, err, f.has(first.ID), f.has(second.ID))
 	}
+	// The hourly line says which file the bucket refuses.
+	if !strings.Contains(err.Error(), first.ID) {
+		t.Errorf("the error does not name the file: %v", err)
+	}
 	// A silent bucket is waited for once, not once for each file.
 	if asked != 1 {
 		t.Errorf("the bucket was asked %d times", asked)
@@ -175,6 +179,25 @@ func TestCleaningBucketDown(t *testing.T) {
 	bucket.before = nil
 	if removed, err = f.clean(); err != nil || removed != 2 || f.has(first.ID) || f.has(second.ID) {
 		t.Errorf("the next hour: removed %d, %v", removed, err)
+	}
+}
+
+// A save that wants a row the cleaning holds waits for one delete, however slow the bucket, and no more.
+func TestCleaningHoldsOneRowAtATime(t *testing.T) {
+	t.Parallel()
+	bucket := newDeleting()
+	f := newFiling(t, bucket)
+	for range 3 {
+		f.aged(f.upload("uno.pdf", sampleOf(t, "pdf")).ID, 2*day)
+	}
+	var held []string
+	bucket.before = func(context.Context, string) error {
+		// The rows that another cannot lock: all of them, less those it can.
+		held = append(held, f.one(`SELECT (count(*) - (SELECT count(*) FROM (SELECT 1 FROM media FOR UPDATE SKIP LOCKED) free))::text FROM media`))
+		return nil
+	}
+	if removed, err := f.clean(); err != nil || removed != 3 || !slices.Equal(held, []string{"1", "1", "1"}) {
+		t.Errorf("removed %d, %v; rows held at each delete: %v", removed, err, held)
 	}
 }
 

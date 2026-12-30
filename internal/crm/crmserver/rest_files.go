@@ -31,7 +31,7 @@ const (
 )
 
 // uploadPatience is how long the bytes of a file may take to arrive.
-const uploadPatience = time.Minute
+var uploadPatience = time.Minute
 
 func addFileRoutes(mux *http.ServeMux, store *crm.Store) {
 	mux.HandleFunc("PUT /mcp/uploads/{upload}", func(w http.ResponseWriter, r *http.Request) {
@@ -80,7 +80,8 @@ func addFileRoutes(mux *http.ServeMux, store *crm.Store) {
 	})
 }
 
-// timedBody takes the deadline off once the body is read: the server would take it for a caller who hung up.
+// timedBody takes the deadline off once the body is read to its end: the server would take it for a caller
+// who hung up. Of one cut short it stays, or the server would wait for the rest before it answers.
 type timedBody struct {
 	io.Reader
 	connection *http.ResponseController
@@ -90,11 +91,11 @@ type timedBody struct {
 
 func (b *timedBody) Read(into []byte) (int, error) {
 	n, err := b.Reader.Read(into)
-	if err != nil {
+	switch {
+	case err == io.EOF:
 		_ = b.connection.SetReadDeadline(time.Time{})
-		if err != io.EOF {
-			b.cut = err
-		}
+	case err != nil:
+		b.cut = err
 	}
 	return n, err
 }
