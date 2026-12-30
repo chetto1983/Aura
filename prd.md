@@ -6310,7 +6310,7 @@ No installation runs it yet.
 **Settings, stages and files in Go, and a phone with its country, measured 2026-12-30**
 (`docs/superpowers/verification/2026-12-30-crm-go-3-settings-files.md`, [decisions](docs/superpowers/specs/2026-12-27-crm-go-rulings.md)).
 No installation runs it yet.
-- **Fields, choices and stages** are changed from the cockpit's settings on Go as on Relaticle: 282 recorded steps are asked again, the rows each one leaves
+- **Fields, choices and stages** are changed from the cockpit's settings on Go as on Relaticle: 291 recorded steps are asked again, the rows each one leaves
   compared. A stage or a choice in use asks where its records go, and no write can land on one that is going: each write of values holds the fields of its kind.
 - **Files of notes and tasks** (pdf, Word, Excel, PowerPoint and pictures, up to 10 MB): 326 recorded steps. A file belongs to its row and its owner, never to the address written in a
   text. One that no text links is kept 24 hours and then taken away, every hour. Either server opens what the other stored.

@@ -6,7 +6,7 @@
 
 ## Task 1: fields and stages from the settings (2026-12-30, 10:32 to 10:40, `afc017262`)
 
-On the workstation, 282 steps of settings changes were recorded from Relaticle 3.17.0, with the rows each one left, and are replayed on Go.
+On the workstation, 291 steps of settings changes were recorded from Relaticle 3.17.0, with the rows each one left, and are replayed on Go.
 
 | What was done | What happened |
 |---|---|

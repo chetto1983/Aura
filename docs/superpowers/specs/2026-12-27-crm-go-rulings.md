@@ -18,6 +18,7 @@ R are the decisions on the reads (2026-12-27), W those on the writes (2026-12-28
 - **R19, R20, R21.** The settings routes answer the recorded flags; a timeout there is a 422.
 - **R22.** Replaced by W9 and W26.
 - **W81.** A record answers every active field of its kind, empty ones as `null` or `[]`, also a field made after the record. Relaticle leaves that one out.
+- **W83.** In a schema the example of a choice field is the first of its own labels, `null` when it has none. Relaticle's is always "In progress" or "Enterprise, EU", refused if sent.
 - **R24.** The pool has at least 10 connections, whatever the processors.
 - **R25.** A search of 1.2 to 2.3 s at 20,000 notes and 50,000 people is accepted.
 
@@ -54,6 +55,7 @@ R are the decisions on the reads (2026-12-27), W those on the writes (2026-12-28
 - **W3.** Owners and assignees are members of the workspace.
 - **W13.** Members are listed by name, then id.
 - **W11.** A list past its limit is refused only if it is longer than what is stored.
+- **W62.** The form's phone has the country beside it: the one the number says, else the last chosen on that device, else the browser's, else Italy.
 - **W70.** A phone and a link field hold up to 5 values, as emails and domains do, whatever their setting says: Relaticle gives one, and a person at work has an office number and a mobile. The setting in the row is not rewritten. A list already longer stays (W11).
 - **W14.** An empty reference is no reference; on update it clears the company or the owner.
 - **W16.** A link to a deleted record can be detached.
@@ -97,7 +99,8 @@ R are the decisions on the reads (2026-12-27), W those on the writes (2026-12-28
 - **W78.** A name ends as an accepted type in both tools; the type is the content's.
 - **W79.** `GET /media/{uuid}` without a good signature is 403 whether the file exists or not. An empty PUT is 422.
 - **W80.** Relaticle's limit of 60 uploads an hour is not there.
-- **W82.** A text saved more than 24 hours after its upload keeps a link to a file that is gone, as Relaticle; the tap says the file is not there any more.
+- **W82.** A text saved more than 24 hours after its upload keeps a link to a file that is gone, as Relaticle; on one saved from the cockpit, the tap says the file is not there any more.
+- **W84.** Deleting a field of formatted text leaves its files attached to their records, unread and not cleaned. Nobody can make such a field from the cockpit; if that changes, the delete releases them.
 
 ## The card of a delete
 

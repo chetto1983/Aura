@@ -344,8 +344,9 @@ Relaticle:
 | Records, custom values, links, history | Yes, by construction: same columns, same formats. Checked by running Relaticle on a database Go has written, in plans 2 and 3 |
 | Added `aura_crm_migrations` | Yes: Laravel does not look at it |
 | Emails compared without case | Yes: the stored text is as the person wrote it |
-| Files and their pending rows | To be checked in plan 3; the same table and paths are used for this reason |
-| Created a person | To be checked in plan 1, for the token row it does not write |
+| Files and their pending rows | Yes, checked in plan 3: it opens them, and its own cleaning takes the ones nobody linked |
+| A contact with several phones, or several links | It reads and shows them all. It refuses to change that one field until one value is left, as its own setting says one; the other fields save |
+| Created a person | Yes, checked in plans 1 to 3 |
 | Kept history older than a year | Relaticle deletes it at its first night. Said in the instructions for going back |
 | **Created the database of a new installation** | **No.** The other 67 tables are not there. A new installation has no way back to Relaticle, and does not need one: it never had it |
 
