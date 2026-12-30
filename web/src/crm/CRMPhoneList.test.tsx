@@ -6,6 +6,18 @@ import { startForm } from './crmForm';
 import { CRMRecordForm } from './CRMRecordForm';
 import i18n from '@/i18n/i18n';
 
+// The list's own tests read all 245 countries (phoneEntry.test.ts); here a handful serves, and 245
+// rows a time starved the files run beside this one.
+vi.mock('./phoneEntry', async (importOriginal) => {
+  const real = await importOriginal<typeof import('./phoneEntry')>();
+  const few = ['AF', 'AD', 'CH', 'IT', 'US', 'VA'];
+  return {
+    ...real,
+    countryList: (language: string) =>
+      real.countryList(language).filter((country) => few.includes(country.code)),
+  };
+});
+
 const SCHEMA: CRMSchema = { custom_fields: { phone_number: { name: 'Telefono', type: 'phone' } } };
 
 function person(...phones: string[]): CRMRecord {
@@ -83,7 +95,7 @@ function type(value: string, at = 0) {
 
 async function choose(name: string, at = 0) {
   fireEvent.click(country(at));
-  // Searched first, as a person does: a role query over all 245 rows takes seconds in jsdom.
+  // Searched first, as a person does.
   const search = await screen.findByPlaceholderText('Cerca un paese…');
   fireEvent.change(search, { target: { value: name } });
   fireEvent.click(await screen.findByRole('option', { name: new RegExp(`^${name} \\+`) }));
@@ -96,8 +108,7 @@ async function saved(...phones: string[]) {
   });
 }
 
-// Each open builds 245 rows: seconds in jsdom under coverage (the browser is measured apart).
-describe('the phone field', { timeout: 30_000 }, () => {
+describe('the phone field', () => {
   it("keeps the operator's number with an Italian browser", async () => {
     browser('it-IT');
     open();
