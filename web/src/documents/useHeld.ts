@@ -1,10 +1,12 @@
 import { useLayoutEffect, useState, type RefObject } from 'react';
 
 /** Whether a change of height or order at area's top would move what the person is on: they are
- * further down the page, or the pointer, a finger or the focus is at or below it. */
-function engaged(area: HTMLElement): boolean {
+ * further down the page, or the pointer, a finger or the focus is at or below it. A pointer resting
+ * on a page that has shown nothing yet is on nothing: seen says whether something is there. */
+function engaged(area: HTMLElement, seen: boolean): boolean {
   const scrolled = (area.closest('[data-page-scroll]')?.scrollTop ?? 0) > 0;
   const hovering =
+    seen &&
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(hover: hover)').matches &&
     area.matches(':hover');
@@ -20,9 +22,8 @@ export function useHeld<T>(latest: T | undefined, area: RefObject<HTMLElement | 
     const block = area.current;
     if (latest === undefined || !block) return;
     const take = () => {
-      const busy = engaged(block);
       setState((current) => {
-        const value = busy ? current.value : latest;
+        const value = engaged(block, current.decided) ? current.value : latest;
         return current.decided && current.value === value ? current : { decided: true, value };
       });
     };

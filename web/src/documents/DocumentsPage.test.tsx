@@ -325,6 +325,23 @@ describe('the strip and what the person was reading', () => {
     expect(await screen.findByRole('region', { name: 'Da controllare' })).toBeTruthy();
   });
 
+  it('shows its first papers although the mouse rests on the page', async () => {
+    const matches = Element.prototype.matches;
+    vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, s: string) {
+      return s === ':hover' || matches.call(this, s);
+    });
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(hover: hover)',
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    stubServer().toCheck = WAITING;
+    renderDocuments('/documents');
+    expect(await screen.findByRole('region', { name: 'Da controllare' })).toBeTruthy();
+    vi.restoreAllMocks();
+  });
+
   it('does not come back on a phone with the paper just confirmed', async () => {
     vi.stubGlobal('matchMedia', (query: string) => ({
       matches: query === PHONE_QUERY || query === '(max-width: 63.999rem)',
