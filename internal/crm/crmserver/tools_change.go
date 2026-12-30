@@ -80,10 +80,17 @@ type deleted struct {
 	Type    string `json:"type"`
 }
 
+// deleteTitles head the approval card of a delete, which a person reads.
+var deleteTitles = map[string]string{
+	"company": "Elimina un'azienda", "people": "Elimina una persona", "opportunity": "Elimina una trattativa",
+	"task": "Elimina un'attività", "note": "Elimina una nota",
+}
+
 func addDeleteTool(server *mcp.Server, store *crm.Store, entity crm.Entity) {
 	lost := true
 	addWriteTool(server, &mcp.Tool{
-		Name: strings.Replace(entity.Create, "create-", "delete-", 1),
+		Name:  strings.Replace(entity.Create, "create-", "delete-", 1),
+		Title: deleteTitles[entity.Type],
 		Description: "Delete " + singulars[entity.Type] + " of the team CRM by its id. Nobody can bring it back from here. " +
 			"What is linked to it stays.",
 		InputSchema: object(map[string]*jsonschema.Schema{"id": idProperty()}, "id"),

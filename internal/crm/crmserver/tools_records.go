@@ -3,6 +3,7 @@ package crmserver
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/google/jsonschema-go/jsonschema"
@@ -47,8 +48,8 @@ func property(kind, description string) *jsonschema.Schema {
 	return &jsonschema.Schema{Type: kind, Description: description}
 }
 
-func includeProperty() *jsonschema.Schema {
-	include := property("array", "Related records to return beside each record, or their counts, such as creator or notesCount.")
+func includeProperty(description string) *jsonschema.Schema {
+	include := property("array", description)
 	include.Items = &jsonschema.Schema{Type: "string"}
 	return include
 }
@@ -64,6 +65,7 @@ func addRecordTools(server *mcp.Server, store *crm.Store) {
 }
 
 func addListTool(server *mcp.Server, store *crm.Store, entity crm.Entity) {
+	rows, lists := entity.Includes()
 	addReadTool(server, &mcp.Tool{
 		Name: entity.List,
 		Description: "List the " + plurals[entity.Type] + " of the team CRM, newest first, one page at a time. " +
@@ -74,7 +76,7 @@ func addListTool(server *mcp.Server, store *crm.Store, entity crm.Entity) {
 				Required: []string{"field"}, Properties: map[string]*jsonschema.Schema{
 					"field": property("string", "A native or custom field."), "direction": property("string", "asc or desc."),
 				}},
-			"include":  includeProperty(),
+			"include":  includeProperty("Related: " + strings.Join(rows, ", ") + "; only counted, as " + lists[0] + "Count: " + strings.Join(lists, ", ") + "."),
 			"per_page": property("integer", "Records per page, at most 25; 15 if left out."),
 			"page":     property("integer", "Page number, from 1."),
 		}),
@@ -94,8 +96,9 @@ type shown struct {
 }
 
 func addGetTool(server *mcp.Server, store *crm.Store, entity crm.Entity) {
-	include := includeProperty()
-	include.Description += " A list holds at most 25 records and says how many there are."
+	rows, lists := entity.Includes()
+	include := includeProperty("Related: " + strings.Join(slices.Concat(rows, lists), ", ") +
+		". At most 25 of each, and how many there are.")
 	addReadTool(server, &mcp.Tool{
 		Name:        entity.Get,
 		Description: "Read one of the CRM's " + plurals[entity.Type] + " by its id, with the related records asked for.",

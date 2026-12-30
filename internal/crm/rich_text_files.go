@@ -50,37 +50,40 @@ func fileAt(address string) string {
 	return ""
 }
 
-// placeInFile is the end of a link that says where in the file to go, as `#page=3`, written as it was.
-func placeInFile(tag string) string {
-	for _, found := range oneAttr.FindAllStringSubmatch(tag, -1) {
-		if _, place, is := strings.Cut(html.UnescapeString(found[2]), "#"); is && found[1] == "href" {
-			return html.EscapeString("#" + place)
-		}
-	}
-	return ""
+// fileLink is what a tag says of the file it links.
+type fileLink struct {
+	isPicture bool
+	// named are the names it has, in the order in which they are to be believed: a picture has its data-id,
+	// and then its address.
+	named []string
+	// place is the end of a link that says where in the file to go, as `#page=3`, written as it was.
+	place string
 }
 
-// eachFileTag gives to rewrite every tag of a text that may name a file, with the names it has, in the order
-// in which they are to be believed: a picture has its data-id, and then its address.
-func eachFileTag(text string, rewrite func(tag string, isPicture bool, named []string) string) string {
+// eachFileTag gives to rewrite every tag of a text that may name a file.
+func eachFileTag(text string, rewrite func(tag string, link fileLink) string) string {
 	if !strings.Contains(strings.ToLower(text), mediaPath) && !strings.Contains(text, "data-id=") {
 		return text
 	}
 	return fileTag.ReplaceAllStringFunc(text, func(tag string) string {
-		isPicture := strings.HasPrefix(tag, "<img")
+		link := fileLink{isPicture: strings.HasPrefix(tag, "<img")}
 		attributes := map[string]string{}
 		for _, found := range oneAttr.FindAllStringSubmatch(tag, -1) {
 			attributes[found[1]] = html.UnescapeString(found[2])
 		}
-		named := []string{fileAt(attributes["href"])}
-		if isPicture {
-			named = []string{attributes["data-id"], fileAt(attributes["src"])}
+		if link.isPicture {
+			link.named = []string{attributes["data-id"], fileAt(attributes["src"])}
+		} else {
+			link.named = []string{fileAt(attributes["href"])}
 		}
-		named = slices.DeleteFunc(named, func(id string) bool { return !isUUID.MatchString(id) })
-		if len(named) == 0 {
+		link.named = slices.DeleteFunc(link.named, func(id string) bool { return !isUUID.MatchString(id) })
+		if len(link.named) == 0 {
 			return tag
 		}
-		return rewrite(tag, isPicture, named)
+		if _, place, is := strings.Cut(attributes["href"], "#"); is {
+			link.place = html.EscapeString("#" + place)
+		}
+		return rewrite(tag, link)
 	})
 }
 
@@ -88,8 +91,8 @@ func eachFileTag(text string, rewrite func(tag string, isPicture bool, named []s
 func filesNamed(texts ...string) []string {
 	var all []string
 	for _, text := range texts {
-		eachFileTag(text, func(tag string, _ bool, named []string) string {
-			for _, id := range named {
+		eachFileTag(text, func(tag string, link fileLink) string {
+			for _, id := range link.named {
 				if !slices.Contains(all, id) {
 					all = append(all, id)
 				}
@@ -110,29 +113,29 @@ func firstOf(named, files []string) string {
 
 // keptLinks writes the links to these files as they are kept, and touches no other.
 func keptLinks(text, base string, files []string) string {
-	return eachFileTag(text, func(tag string, isPicture bool, named []string) string {
-		id := firstOf(named, files)
+	return eachFileTag(text, func(tag string, link fileLink) string {
+		id := firstOf(link.named, files)
 		switch {
 		case id == "":
 			return tag
-		case isPicture:
+		case link.isPicture:
 			return withAttribute(withAttribute(tag, "src", ""), "data-id", id)
 		}
-		return withAttribute(tag, "href", base+mediaPath+id+placeInFile(tag))
+		return withAttribute(tag, "href", base+mediaPath+id+link.place)
 	})
 }
 
 // signedLinks writes the links to these files so that they open. open gives the address of one.
 func signedLinks(text string, files []string, open func(id string) string) string {
-	return eachFileTag(text, func(tag string, isPicture bool, named []string) string {
-		id := firstOf(named, files)
+	return eachFileTag(text, func(tag string, link fileLink) string {
+		id := firstOf(link.named, files)
 		switch {
 		case id == "":
 			return tag
-		case isPicture:
+		case link.isPicture:
 			return withAttribute(withAttribute(tag, "src", ""), "src", html.EscapeString(open(id)))
 		}
-		return withAttribute(tag, "href", html.EscapeString(open(id))+placeInFile(tag))
+		return withAttribute(tag, "href", html.EscapeString(open(id))+link.place)
 	})
 }
 
