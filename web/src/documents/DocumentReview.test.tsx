@@ -263,14 +263,15 @@ describe('a name picked with the keyboard', () => {
     });
   });
 
-  it('empties the field when nothing is typed', async () => {
+  it('keeps what the field holds when nothing is typed', async () => {
     invoiceServer();
     await open();
     expect((await pick(''))[0]).toBe('— non assegnato —');
     await waitFor(() => {
-      expect(screen.getByRole('combobox', { name: 'Corrispondente' }).textContent).toBe(
-        '— non assegnato —',
-      );
+      expect(screen.queryByRole('option')).toBeNull();
     });
+    expect(screen.getByRole('combobox', { name: 'Corrispondente' }).textContent).toBe(
+      'Gialli Import',
+    );
   });
 });

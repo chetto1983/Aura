@@ -144,7 +144,7 @@ export function DocumentLabelPicker({
         shouldFilter={false}
         label={hint}
         // Opening, the highlight stands on what the field holds, so Enter changes nothing.
-        defaultValue={kind === 'tag' ? undefined : value || NONE}
+        {...(kind === 'tag' ? {} : { defaultValue: value || NONE })}
         className={cn(phone && IN_SHEET)}
       >
         <CommandInput
