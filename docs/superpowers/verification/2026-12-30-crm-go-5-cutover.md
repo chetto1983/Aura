@@ -86,6 +86,9 @@ Relaticle; five requests to Aura, one of each kind of work, five done as asked; 
 
 A payload stopped halfway, with the updater that is on the machines today, is run only in `scripts/aura_update_half_installed_test.sh`, which takes that updater from git.
 
+**Coverage** on `99195b812`, `scripts/coverage_docker.sh`: 89.1% of `internal/`, every package within its own limit. A first run stopped because `internal/db` passed ten minutes on a busy PC;
+this one had thirty.
+
 ## What this does not prove
 
 - Any installation but the lab VM. The one other machine known did not answer: what its tables hold is read by the updater on the night itself.
