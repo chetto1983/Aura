@@ -141,6 +141,7 @@ export function useBulkEdit(input: BulkEditInput) {
     setPending(NO_PENDING);
     setConfirm(CLOSED);
     setCounting(false);
+    setAsked(null);
   }
   useEffect(() => {
     selectRun.current++;
@@ -331,7 +332,8 @@ export function useBulkEdit(input: BulkEditInput) {
     }
     const ids = all.filter((id) => !selection.exclude.includes(id));
     // More than the page shows: the person has not seen them all, so the number is asked.
-    if (ids.length > rows.length) setAsked(ids);
+    const onPageIds = new Set(rows.map((row) => row.id));
+    if (ids.some((id) => !onPageIds.has(id))) setAsked(ids);
     else await move(ids);
   }
 

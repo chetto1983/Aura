@@ -58,7 +58,10 @@ function failureOf(reason: unknown): PdfFailure {
   if (reason.name === 'PasswordException') return 'password';
   if ('missing' in reason && reason.missing === true) return 'gone';
   // A lost connection or a server error: the file may well be sound.
-  return reason.name === 'ResponseException' ? 'unreached' : 'broken';
+  // pdf.js names a refused or dropped connection the second way.
+  return ['ResponseException', 'UnknownErrorException'].includes(reason.name)
+    ? 'unreached'
+    : 'broken';
 }
 
 /** showPdf draws a PDF with pdf.js's own viewer, the pages in sight only. Neither the paper's scripts nor its forms run: the viewer is given no scripting manager. */

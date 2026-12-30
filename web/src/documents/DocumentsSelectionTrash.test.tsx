@@ -183,6 +183,30 @@ describe('a moved paper', () => {
   });
 });
 
+describe('a page emptied by the move', () => {
+  it('says the papers were moved while the rest has not come up', async () => {
+    const server = lagging();
+    server.toCheck = { rows: [], total: 0 };
+    server.library.page = { ...PAGE, total: PAGE.rows.length + 20 };
+    renderDocuments('/documents/library');
+    await startSelecting();
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Seleziona questa pagina' }));
+    trash(screen.getByRole('toolbar', { name: 'Modifica in blocco' }));
+    expect(await screen.findByText(/Sto aggiornando l’elenco/)).toBeTruthy();
+    expect(screen.queryByText('Nessun documento corrisponde a questa vista.')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Azzera filtri' })).toBeNull();
+  });
+
+  it('goes back to the last page that has papers', async () => {
+    const server = stubServer();
+    server.library.page = { ...PAGE, rows: [], total: 50 };
+    const { router } = renderDocuments('/documents/library?offset=50');
+    await waitFor(() => {
+      expect(router.state.location.search).toContain('offset=0');
+    });
+  });
+});
+
 describe('a whole filter that holds more than the page', () => {
   const extra = { ...PAGE.rows[0], id: 'd9', source_key: 'chat/d9.pdf', file_name: 'd9.pdf' };
   const count = PAGE.rows.length + 1;
@@ -202,7 +226,7 @@ describe('a whole filter that holds more than the page', () => {
       }
       return undefined;
     });
-    renderDocuments('/documents/library');
+    const { router } = renderDocuments('/documents/library');
     const bar = await pick('fattura_2026_031.pdf');
     fireEvent.click(within(bar).getByRole('button', { name: /seleziona tutti/i }));
     await waitFor(() => {
@@ -215,8 +239,43 @@ describe('a whole filter that holds more than the page', () => {
     const dialog = await screen.findByRole('dialog', {
       name: `Sposto ${String(count)} documenti nel Cestino?`,
     });
-    return { server, bar, dialog };
+    return { server, router, bar, dialog };
   }
+
+  it('asks also when the number fits the page but not every paper is on it', async () => {
+    const server = stubServer();
+    server.library.page = { ...PAGE, total: count };
+    intercept((url, method) =>
+      method === 'GET' && url.searchParams.get('limit') === '100'
+        ? Response.json({
+            rows: url.searchParams.get('offset') === '0' ? [...PAGE.rows, extra] : [],
+            total: count,
+          })
+        : undefined,
+    );
+    renderDocuments('/documents/library');
+    const bar = await pick('fattura_2026_031.pdf');
+    fireEvent.click(within(bar).getByRole('button', { name: /seleziona tutti/i }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Seleziona fattura_2026_044.pdf' }));
+    await waitFor(() => {
+      expect(within(bar).getByRole('button', { name: 'Elimina' })).toHaveProperty(
+        'disabled',
+        false,
+      );
+    });
+    trash(bar);
+    await screen.findByRole('dialog', { name: /nel Cestino\?$/ });
+    expect(posted(server, '/trash')).toEqual([]);
+  });
+
+  it('drops the question when the list becomes another', async () => {
+    const { server, router } = await ask();
+    await act(() => router.navigate('/documents/library?q=altro'));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(posted(server, '/trash')).toEqual([]);
+  });
 
   it('asks once, and moves exactly those after one yes, however often pressed', async () => {
     const { server, dialog } = await ask();

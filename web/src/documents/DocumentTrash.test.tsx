@@ -118,3 +118,21 @@ it('the undo offer leaves after its window', async () => {
   });
   expect(screen.queryByText('«d2.pdf» spostato nel cestino.')).toBeNull();
 });
+
+it('leaves after its window also when "Annulla" was tapped with the focus on it', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  stubServer();
+  renderDocuments('/documents/document/d2?from=%2Fdocuments%2Flibrary');
+  await screen.findByRole('heading', { name: 'fattura_2026_044' });
+  fireEvent.click(screen.getByRole('button', { name: 'Sposta nel cestino' }));
+  const undo = await screen.findByRole('button', { name: 'Annulla' });
+  act(() => {
+    undo.focus();
+  });
+  fireEvent.click(undo);
+  await screen.findByText(/è tornato/);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(10_000);
+  });
+  expect(screen.queryByText(/è tornato/)).toBeNull();
+});

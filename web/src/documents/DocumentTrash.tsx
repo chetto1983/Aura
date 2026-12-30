@@ -246,6 +246,8 @@ export function TrashUndoToast({
           variant="outline"
           disabled={undo.isPending}
           onClick={() => {
+            // The button goes with the focus on it, and no blur may follow: the time runs again.
+            setHeld(false);
             undo.mutate();
           }}
         >

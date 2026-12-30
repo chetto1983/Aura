@@ -66,3 +66,15 @@ it('one Back leaves a search, however many letters it took', async () => {
   await act(() => view.router.navigate(-1));
   expect(view.router.state.location.search).not.toContain('q=');
 });
+
+it('adds no step for emptying the search', async () => {
+  waiting();
+  const view = renderDocuments('/documents/library');
+  const box = await screen.findByLabelText('Cerca nel titolo e nel testo');
+  for (const text of ['b', 'bo', '']) fireEvent.change(box, { target: { value: text } });
+  await waitFor(() => {
+    expect(view.router.state.location.search).not.toContain('q=');
+  });
+  await act(() => view.router.navigate(-1));
+  expect(view.router.state.location.search).not.toContain('q=');
+});

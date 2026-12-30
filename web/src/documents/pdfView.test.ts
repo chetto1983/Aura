@@ -147,6 +147,7 @@ it.each([
   ['a password', named('PasswordException'), 'password'],
   ['a file that is gone', named('ResponseException', { missing: true }), 'gone'],
   ['a server error', named('ResponseException', { missing: false }), 'unreached'],
+  ['a lost connection', named('UnknownErrorException'), 'unreached'],
   ['a broken or an empty file', named('InvalidPDFException'), 'broken'],
 ])('says why it shows nothing: %s', async (_, reason, why) => {
   const { said } = open();

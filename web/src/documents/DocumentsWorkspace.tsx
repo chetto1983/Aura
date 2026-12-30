@@ -93,7 +93,9 @@ export default function DocumentsWorkspace({
   const changeFilter = (next: DocumentsFilter) => {
     // While a search is typed each letter takes the place of the one before, so that one Back
     // leaves the search.
-    const typing = filter.search !== '' && next.search !== '' && next.search !== filter.search;
+    const onlySearch =
+      JSON.stringify({ ...next, search: '' }) === JSON.stringify({ ...filter, search: '' });
+    const typing = onlySearch && filter.search !== '' && next.search !== filter.search;
     changeQuery({ ...query, filter: next, page: { ...request, offset: 0 } }, typing);
   };
   const [shownFields, setShownFields] = useState(readShownFields);
@@ -163,6 +165,12 @@ export default function DocumentsWorkspace({
   const turnTo = (offset: number) => {
     changeQuery({ ...query, page: { ...request, offset } });
   };
+  // Papers moved away can leave the list on a page that is no longer there.
+  const pastEnd = !page.isPending && !page.isError && request.offset > 0 && request.offset >= total;
+  const lastOffset = Math.max(0, Math.floor((total - 1) / request.limit) * request.limit);
+  useEffect(() => {
+    if (pastEnd) changeQuery({ ...query, page: { ...request, offset: lastOffset } }, true);
+  }, [pastEnd, lastOffset, changeQuery, query, request]);
   const table = wide && display === 'table';
   const allChecked =
     filter.inbox &&
@@ -316,6 +324,11 @@ export default function DocumentsWorkspace({
                 {t('documents.workspace.library')}
               </Button>
             </div>
+          ) : rows.length === 0 && total > 0 ? (
+            // The server still answers this page with what was just moved: the rest is coming.
+            <p role="status" className="p-5 text-text-muted">
+              {t('documents.workspace.pageMoved')}
+            </p>
           ) : rows.length === 0 ? (
             <div className="grid flex-1 place-content-center gap-3 p-6 text-center">
               <h2 className="line-clamp-4 font-display text-xl wrap-anywhere">
