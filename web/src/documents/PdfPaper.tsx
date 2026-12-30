@@ -79,6 +79,7 @@ export function PdfPaper({
         aria-label={t('documents.detail.paper.label')}
         // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a box that scrolls takes the arrow keys only with the focus
         tabIndex={0}
+        data-arrows-scroll
         className="absolute inset-0 touch-pan-x touch-pan-y overflow-auto outline-none [scrollbar-gutter:stable] pointer-coarse:[scrollbar-width:none] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
       >
         <div className="pdfViewer px-6 pb-6" />

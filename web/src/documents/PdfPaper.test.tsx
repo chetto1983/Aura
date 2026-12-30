@@ -58,7 +58,10 @@ it('shows the kept picture until the first page is drawn', async () => {
     options.onDrawn();
   });
   expect(picture()).toBeNull();
-  expect(screen.getByRole('region', { name: 'Foglio' })).toBeTruthy();
+  // With the focus on it, the arrows move it and do not change document.
+  expect(screen.getByRole('region', { name: 'Foglio' }).hasAttribute('data-arrows-scroll')).toBe(
+    true,
+  );
 });
 
 it('says it is opening while there is no picture either', async () => {

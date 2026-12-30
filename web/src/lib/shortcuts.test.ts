@@ -97,3 +97,11 @@ describe('isTypingTarget', () => {
     expect(isTypingTarget(null)).toBe(false);
   });
 });
+
+it('leaves the arrows to a box that scrolls with them, and only the arrows', () => {
+  const box = document.createElement('div');
+  box.setAttribute('data-arrows-scroll', '');
+  expect(pressed('ArrowLeft', key('ArrowLeft', { target: box }))).toBe(false);
+  expect(pressed('ArrowRight', key('ArrowRight', { target: box }))).toBe(false);
+  expect(pressed('Escape', key('Escape', { target: box }))).toBe(true);
+});

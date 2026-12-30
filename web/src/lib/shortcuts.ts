@@ -67,6 +67,11 @@ export function isTypingTarget(target: EventTarget | null): boolean {
   );
 }
 
+/** A box that the arrows scroll while it holds the focus, as a zoomed page. */
+function scrollsWithArrows(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest('[data-arrows-scroll]') !== null;
+}
+
 interface KeyPress {
   readonly key: string;
   readonly ctrlKey: boolean;
@@ -88,6 +93,7 @@ export function pressed(keys: string, event: KeyPress): boolean {
     );
   }
   if (event.ctrlKey || event.metaKey || isTypingTarget(event.target)) return false;
+  if (keys.startsWith('Arrow') && scrollsWithArrows(event.target)) return false;
   if (keys === '?') return event.key === '?';
   return !event.shiftKey && event.key.toLowerCase() === keys.toLowerCase();
 }
