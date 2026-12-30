@@ -258,6 +258,51 @@ describe('a title that is refused', () => {
   });
 });
 
+describe('a title that may have changed', () => {
+  const LOOK =
+    'Non so se il titolo è cambiato. Cerca il documento nell’elenco: può avere già il nome nuovo.';
+
+  it('sends the person to the list when the server cannot say', async () => {
+    const { server } = await open();
+    server.refuseTitle = 'title_unsettled';
+    setDay('2026-04-15');
+    type('Fattura marzo');
+    fireEvent.click(button('Salva'));
+    await screen.findByText(LOOK);
+    expect(field().value).toBe('Fattura marzo');
+    expect(field().getAttribute('aria-invalid')).toBeNull();
+    expect(document.body.textContent).not.toMatch(/Riprova|il titolo no|title_/);
+  });
+
+  it.each([
+    ['the answer is lost', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['a gateway answers for it', () => Promise.resolve(new Response('Bad', { status: 502 }))],
+  ])('and when the paper left this address: %s', async (_, answer) => {
+    const { server } = await open();
+    const original = fetch;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const res = await original(input, init);
+        return init?.method === 'PUT' ? answer() : res;
+      }),
+    );
+    type('Fattura marzo');
+    fireEvent.click(button('Salva'));
+    await screen.findByText(LOOK);
+    await waitFor(() => {
+      expect(button('Va bene, avanti')).toHaveProperty('disabled', true);
+    });
+    expect(document.body.textContent).not.toMatch(/Riprova|non c’è più|HTTP|fetch/);
+    fireEvent.click(button('Salva'));
+    await waitFor(() => {
+      expect(button('Salva')).toHaveProperty('disabled', false);
+    });
+    expect(screen.getByText(LOOK)).toBeTruthy();
+    expect(server.writes.filter((w) => w.method === 'PUT')).toHaveLength(1);
+  });
+});
+
 describe('the question before what was typed is left', () => {
   const asked = async (name = QUESTION) => {
     const question = await screen.findByRole('dialog', { name });

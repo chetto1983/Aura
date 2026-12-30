@@ -22,6 +22,7 @@ import { trashDocument, type TrashedDocument } from './trashApi';
 import type { DocumentListsState } from './useDocumentLists';
 import type { usePlace } from './useListPlace';
 import { questionWords, type WayOn } from './unsavedWords';
+import { HttpError } from '@/api/json';
 import { useShortcuts } from '@/lib/shortcuts';
 
 const EMPTY_DIFF: FieldsDiff = { set: [], remove: [] };
@@ -42,6 +43,16 @@ export interface DetailNavigation {
 /** The papers still to check are what the server's inbox holds: filled, and not confirmed. */
 export function isWaiting(doc: DocumentDetail): boolean {
   return doc.fill === 'filled' && doc.reviewed_at === undefined;
+}
+
+/** keptTitle says whether a document surely has the title it had, after saveTitle failed with err: the
+ * server answered that it did not change it, and the document is still at its address. */
+async function keptTitle(id: string, err: unknown, signal: AbortSignal): Promise<boolean> {
+  if (!(err instanceof HttpError) || ['', 'title_unsettled'].includes(err.reason)) return false;
+  return fetchDocument(id, signal).then(
+    () => true,
+    () => false,
+  );
 }
 
 /**
@@ -74,6 +85,8 @@ export function useDocumentDetail({
   const [diff, setDiff] = useState<FieldsDiff>(EMPTY_DIFF);
   const [typedTitle, setTypedTitle] = useState<string | null>(null);
   const [titleRefused, setTitleRefused] = useState<TitleRefusal>();
+  // Nobody could say whether the last title was taken: the document may be at another address.
+  const [titleUnsure, setTitleUnsure] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [fileDirty, setFileDirty] = useState(false);
@@ -89,6 +102,7 @@ export function useDocumentDetail({
   if (renamedTo?.id === doc.id) {
     setRenamedTo(null);
     setTypedTitle(null);
+    setTitleUnsure(false);
     if (renamedTo.read) setDiff(EMPTY_DIFF);
   }
   const [pending, setPending] = useState<{ way: WayOn; go: () => void } | null>(null);
@@ -186,11 +200,16 @@ export function useDocumentDetail({
    * when the title was not taken: it stays in its field. */
   const rename = async (signal: AbortSignal) => {
     try {
-      return { to: await saveTitle(doc.id, newTitle, signal), problem: '' };
+      return { to: await saveTitle(doc.id, newTitle, signal), problem: '', unsure: false };
     } catch (err) {
       const refused = titleRefusal(err);
-      if (!signal.aborted) setTitleRefused(refused);
-      return { to: undefined, problem: refused ? '' : t('documents.detail.titleFailed') };
+      const unsure = !refused && !(await keptTitle(doc.id, err, signal));
+      if (!signal.aborted) {
+        setTitleRefused(refused);
+        setTitleUnsure(unsure);
+      }
+      const failed = t(`documents.detail.${unsure ? 'titleUnsure' : 'titleFailed'}`);
+      return { to: undefined, problem: refused ? '' : failed, unsure };
     }
   };
   /** follow takes the page to the renamed document's address, with all it holds, and answers the
@@ -231,7 +250,8 @@ export function useDocumentDetail({
           void refresh();
           return;
         }
-        const rest = refused && (fieldsDirty || next) ? t('documents.detail.restSaved') : '';
+        const but = refused && !renamed.unsure && (fieldsDirty || next);
+        const rest = but ? t('documents.detail.restSaved') : '';
         const told = unconfirmed || [renamed?.problem, rest].filter(Boolean).join(' ');
         setError(told);
         let page = { now: doc, read: false };
@@ -310,6 +330,7 @@ export function useDocumentDetail({
 
   return {
     form,
+    titleUnsure,
     title: {
       value: typedTitle ?? titleOf(doc.file_name),
       refused: titleRefused,

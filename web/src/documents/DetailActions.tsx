@@ -45,7 +45,7 @@ export function DetailActions({
           {error}
         </p>
       )}
-      {gone && <Notice>{t('documents.detail.gone')}</Notice>}
+      {gone && !detail.titleUnsure && <Notice>{t('documents.detail.gone')}</Notice>}
       {neighbors.isError && !gone && (
         <Notice>
           {t('documents.detail.navigationFailed')}{' '}

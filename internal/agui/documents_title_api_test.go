@@ -3,6 +3,7 @@ package agui
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"slices"
@@ -23,7 +24,10 @@ type namedDocuments struct {
 
 func (n namedDocuments) Document(ctx context.Context, id, documentID string) (docfields.DocumentDetail, error) {
 	doc, err := n.fakeDocumentsStore.Document(ctx, id, documentID)
-	doc.SourceKey, doc.FileName = n.key, n.name
+	doc.SourceKey, doc.FileName, doc.FileType = n.key, n.name, "other"
+	if strings.HasSuffix(n.name, ".markdown") {
+		doc.FileType = "text"
+	}
 	return doc, err
 }
 
@@ -80,6 +84,13 @@ func TestATitleIsTheFilesName(t *testing.T) {
 		"another ending is in the title":  {"scan0001.pdf", "Fattura marzo.docx", "Fattura marzo.docx.pdf"},
 		"a file without one gets none":    {"scansione", "Fattura marzo", "Fattura marzo"},
 		"accents and emoji":               {"scan0001.pdf", "Perizia città è già 📄", "Perizia città è già 📄.pdf"},
+		"a long ending Aura knows":        {"appunti.markdown", "Riunione", "Riunione.markdown"},
+		"typed again":                     {"appunti.markdown", "Riunione.markdown", "Riunione.markdown"},
+		"one it does not know":            {"budget.numbers", "Bilancio", "Bilancio"},
+		"an emoji made of several":        {"scan0001.pdf", "Foto 👨\u200d👩\u200d👧 e ❤\ufe0f 1\ufe0f\u20e3", "Foto 👨\u200d👩\u200d👧 e ❤\ufe0f 1\ufe0f\u20e3.pdf"},
+		"a flag and a colour":             {"scan0001.pdf", "🏳\ufe0f\u200d🌈 👩🏽\u200d⚕\ufe0f 🏴\U000e0067\U000e0062\U000e0065\U000e006e\U000e0067\U000e007f", "🏳\ufe0f\u200d🌈 👩🏽\u200d⚕\ufe0f 🏴\U000e0067\U000e0062\U000e0065\U000e006e\U000e0067\U000e007f.pdf"},
+		"Persian":                         {"scan0001.pdf", "نامه\u200cها", "نامه\u200cها.pdf"},
+		"Sinhala":                         {"scan0001.pdf", "ශ\u0dca\u200dරී", "ශ\u0dca\u200dරී.pdf"},
 		"only the case":                   {"fattura.pdf", "Fattura", "Fattura.pdf"},
 		"two hundred characters":          {"scan0001.pdf", strings.Repeat("a", 200), strings.Repeat("a", 200) + ".pdf"},
 		"what a web address would escape": {"scan0001.pdf", "50% sconto #3 a+b?", "50% sconto #3 a+b?.pdf"},
@@ -120,6 +131,17 @@ func TestATitleIsRefusedInACode(t *testing.T) {
 		"a line break":              {"marzo\naprile", "title_characters"},
 		"a null":                    {"marzo\x00", "title_characters"},
 		"blanks around it":          {" marzo ", "title_characters"},
+		"a zero-width space":        {"mar\u200bzo", "title_characters"},
+		"a joiner between letters":  {"mar\u200dzo", "title_characters"},
+		"a joiner at the end":       {"marzo\u200c", "title_characters"},
+		"a joiner after an emoji":   {"📄\u200d marzo", "title_characters"},
+		"a byte order mark":         {"\ufeffmarzo", "title_characters"},
+		"a soft hyphen":             {"mar\u00adzo", "title_characters"},
+		"a mark that turns it over": {"marzo\u202e", "title_characters"},
+		"a filler":                  {"marzo\u3164", "title_characters"},
+		"a selector on a letter":    {"marzo\ufe0f", "title_characters"},
+		"a tag on a letter":         {"marzo\U000e0067", "title_characters"},
+		"a line separator":          {"marzo\u2028aprile", "title_characters"},
 		"a dot":                     {".", "title_dot"},
 		"two dots":                  {"..", "title_dot"},
 		"a hidden name":             {".marzo", "title_dot"},
@@ -148,6 +170,21 @@ func TestATitleAnotherFileHasIsRefused(t *testing.T) {
 	}
 	if code, body := putTitle(t, s, "d1", "fattura marzo"); code != http.StatusOK {
 		t.Fatalf("one that differs by its case = %d %v", code, body)
+	}
+}
+
+// halfDone is a file manager that cannot say how far the rename went.
+type halfDone struct{ FileOperations }
+
+func (halfDone) Rename(context.Context, string, string, string) (string, error) {
+	return "", fmt.Errorf("%w: arcadedb: request: EOF", assets.ErrUnsettled)
+}
+
+func TestATitleThatMayHaveChangedSaysSo(t *testing.T) {
+	s, _ := titleServer(t, "scan0001.pdf")
+	s.SetFileOperations(halfDone{})
+	if code, body := putTitle(t, s, "d1", "Fattura marzo"); code != http.StatusConflict || body["error"] != "title_unsettled" || len(body) != 1 {
+		t.Fatalf("title = %d %v", code, body)
 	}
 }
 
