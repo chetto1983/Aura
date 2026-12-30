@@ -16,7 +16,7 @@ Issue #419, fixed by #420 (`24cc91bd5`). Build `aura:lab-af1b8f651` (`d3d955681`
 
 **Found on the way:**
 
-- The panel said the fetch runs in Aura's container, showed the folder on the server with the person's id, and told a failed install as a board that did not load. Fixed in `38e6c1bae`; not seen live yet.
+- The panel said the fetch runs in Aura's container, showed the folder on the server with the person's id, and told a failed install as a board that did not load. Fixed in `38e6c1bae`, seen at 18:15 on `aura:lab-938d94c31`: a skill that does not exist is told as not installed, and an installed one by its name.
 - The card for the deletion shows the tool's own words: `skill_manage`, `action`, `delete`, `name`. Open, it goes with the last task of the Documents page.
 
 **What it does not prove:** that an install is refused when the person has no box. Only `cmd/aura/skill_fetch_box_test.go` covers it, because Aura starts the box again by itself. Nor a skill whose install script tries to do harm: only a clean one was fetched.

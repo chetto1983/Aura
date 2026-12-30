@@ -65,3 +65,13 @@ Build of `d3d955681`, in the operator's Chrome and on their phone.
   of a field, then the document.
 - **Found:** with the keyboard open the choice of a correspondent stands above the top of the screen; two scroll bars side by side; after the last paper the page says that nothing
   matches the view.
+
+**The fixes, 18:13 to 18:25, build `aura:lab-938d94c31` (`886a71e56`):**
+
+- **The choice of a correspondent on the phone:** a sheet from the bottom, no keyboard until the search box is touched; with the keyboard open the box and the names stay above it, and
+  "borg" leaves one name and "Crea «borg»". Back closes the keyboard, then the sheet, then asks "Chiudere senza salvare?" about the changed field.
+- **Hard papers, three invented ones loaded together:** a PDF of 300 pages opens at once with 6 pages drawn, and a jump to the end draws page 300; a scan is drawn; four "Salta" made four
+  PDF engines and closed three, so one is alive at a time.
+- **Found, for the third plan:** the page knows how the whole reading went, not how each file went. With a locked PDF among them, all three rows said "Non riesco a leggerlo" for about 20
+  seconds; once the others were read, the locked one went back to "Lo sto leggendo", with no end.
+- **Not seen live:** "Hai controllato tutto" after the last paper, and "Va bene, avanti" pressed twice at once. Tests only.
