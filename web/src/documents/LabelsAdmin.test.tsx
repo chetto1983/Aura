@@ -16,7 +16,7 @@ afterEach(() => {
 
 async function openLists() {
   const view = renderDocuments('/documents/lists');
-  await screen.findByRole('heading', { name: 'Liste e regole', level: 1 });
+  await screen.findByRole('heading', { name: 'Etichette e tipi', level: 1 });
   return view;
 }
 
@@ -91,7 +91,7 @@ describe('the lists', () => {
     await waitFor(() => {
       expect(lists.at(-1)?.getAll('type')).toEqual(['t-fattura']);
     });
-    expect(screen.queryByRole('heading', { name: 'Liste e regole', level: 1 })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Etichette e tipi', level: 1 })).toBeNull();
   });
 
   it('shows no count while the counts load, rather than zero', () => {
@@ -166,7 +166,9 @@ describe('the lists', () => {
       target: { value: 'contratto di fornitura' },
     });
     fireEvent.click(within(editor).getByRole('button', { name: 'Salva' }));
-    expect((await screen.findByRole('status')).textContent).toContain('3 documenti suggeriti');
+    expect((await screen.findByRole('status')).textContent).toContain(
+      'La regola ha trovato 3 documenti',
+    );
     expect(writes[0]).toEqual({
       method: 'PUT',
       path: '/api/documents/labels/t-contratto',

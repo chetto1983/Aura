@@ -243,7 +243,7 @@ test.describe('the Documenti view, live', () => {
           if (device.isMobile)
             await page.getByRole('button', { name: 'Navigazione documenti' }).click();
           await page.getByRole('link', { name: 'Organizzazione' }).click();
-          await expect(page.getByRole('heading', { name: 'Liste e regole' })).toBeVisible();
+          await expect(page.getByRole('heading', { name: 'Etichette e tipi' })).toBeVisible();
           await expect(page.getByRole('heading', { name: typeName, level: 3 })).toBeVisible();
           await expect(page.getByText(/^\d+ document[oi]$/).first()).toBeVisible();
           await shot(page, testInfo, `${device.name}-10-liste`);

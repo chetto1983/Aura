@@ -17,7 +17,7 @@ describe('DocumentsWorkspace', () => {
     expect(within(suggested).getByRole('button', { name: 'Fattura' })).toBeTruthy();
     expect(within(suggested).getByText('14/04/2026')).toBeTruthy();
     expect(within(suggested).queryByText(/regola|estrattore/)).toBeNull();
-    expect(within(suggested).getByText('Da rivedere')).toBeTruthy();
+    expect(within(suggested).getByText('Da controllare')).toBeTruthy();
     const reviewed = screen.getByText('fattura_2026_031.pdf').closest('.wx-row');
     if (!(reviewed instanceof HTMLElement)) throw new Error('no row for the reviewed invoice');
     expect(within(reviewed).getByRole('button', { name: 'Gialli Import' })).toBeTruthy();
