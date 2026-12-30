@@ -256,7 +256,7 @@ export interface CRMHistoryPage {
   readonly next_page: number | null;
 }
 
-/** A record's history over the last 30 days (Relaticle's limit), newest save first, 25 a page. */
+/** A record's whole history, newest save first, 25 a page. */
 export function fetchCRMHistory(
   entity: CRMEntity,
   id: string,

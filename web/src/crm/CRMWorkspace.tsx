@@ -43,13 +43,6 @@ import { Select } from '@/components/ui/select';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import './crm.css';
 
-/** Relaticle's source, which AGPLv3 §13 asks the cockpit to offer beside the CRM it serves: the
- * upstream release docker/aura-crm's FROM pins, and the overlay Aura builds on it.
- * CRMWorkspace.test.tsx fails when RELATICLE_VERSION and the pin part. */
-const RELATICLE_VERSION = '3.17.0';
-const UPSTREAM_SOURCE = `https://github.com/relaticle/relaticle/tree/v${RELATICLE_VERSION}`;
-const OVERLAY_SOURCE = 'https://github.com/chetto1983/aura/tree/master/docker/aura-crm';
-
 const ENTITIES = ['people', 'companies', 'opportunities'] as const satisfies readonly CRMEntity[];
 const NEW = '\u0000new';
 
@@ -401,14 +394,6 @@ export default function CRMWorkspace() {
           />
         )}
       </div>
-      <footer className="flex justify-end gap-1 border-t border-border px-3 py-1 text-xs text-text-muted">
-        <span>{t('crm.source.label')}</span>
-        <SourceLink href={UPSTREAM_SOURCE}>
-          {t('crm.source.upstream', { version: RELATICLE_VERSION })}
-        </SourceLink>
-        <span aria-hidden="true">·</span>
-        <SourceLink href={OVERLAY_SOURCE}>{t('crm.source.overlay')}</SourceLink>
-      </footer>
     </section>
   );
 }
@@ -431,19 +416,6 @@ function Tab({
     >
       {children}
     </button>
-  );
-}
-
-function SourceLink({ href, children }: { readonly href: string; readonly children: ReactNode }) {
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="underline underline-offset-2 hover:text-text"
-    >
-      {children}
-    </a>
   );
 }
 
