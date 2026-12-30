@@ -67,7 +67,8 @@ func (t *DocumentOpen) Spec() Spec {
 			"Use it whenever a hit reports requires_open, whenever the answer needs the whole file rather than " +
 			"a passage -- any count, sum, average, maximum, grouping, sort, cross-column filter or 'how many' " +
 			"over a spreadsheet or table, and any conversion -- and whenever the passages document_search " +
-			"returned do not actually contain the answer. A spreadsheet especially: it is indexed by its " +
+			"returned do not actually contain the answer. Never use it on a hit that carries unreadable: no " +
+			"tool reads that file. A spreadsheet especially: it is indexed by its " +
 			"description alone and carries no passages at all, so chunked text cannot answer an aggregate over " +
 			"one at any relevance while the file answers it exactly. " +
 			"When a column holds codes rather than quantities -- the card calls them code, and postcodes, " +

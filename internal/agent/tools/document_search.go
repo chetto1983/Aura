@@ -65,8 +65,10 @@ func (t *DocumentSearch) Spec() Spec {
 			"the document's OWN heading_path; each document carries the source SHA-256 and per-leg retrieval " +
 			"evidence with its size, passage count and index time, and the answer carries an explicit " +
 			"degradation or abstention status. " +
-			"A document with unreadable is in the library but its text could not be read, and the value says " +
-			"why: tell the operator that, never that nothing was found in it. " +
+			"A document with unreadable is in the library but its text could not be read: do not open it and " +
+			"try no other tool on it. Tell the operator which file it is, why it cannot be read and what " +
+			"helps, as the value says, never that nothing was found in it; its score and its place in the " +
+			"list say nothing of whether it holds the answer. " +
 			"Read the passages before answering: a filename match alone is not evidence, and abstained:true " +
 			"means this library does not hold the answer -- say so rather than answering from your own " +
 			"knowledge. " +

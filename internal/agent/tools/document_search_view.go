@@ -12,13 +12,14 @@ const (
 	maxDocuments           = 50
 )
 
-// unreadableSaid is why a file has no text, as the model reads it.
+// unreadableSaid is why a file has no text and what the operator can do about it, as the model
+// reads it.
 var unreadableSaid = map[string]string{
-	"password": "it has a password, so its text cannot be read",
-	"empty":    "the file is empty",
-	"broken":   "the file is damaged and cannot be opened",
-	"no_text":  "no text was found in it",
-	"too_long": "it is a scan of more than 20 pages, too long to be read",
+	"password": "it has a password, so its text cannot be read; what helps: removing the password and loading the file again",
+	"empty":    "the file is empty; what helps: loading it again once it has its content",
+	"broken":   "the file is damaged and cannot be opened; what helps: loading a new copy of it",
+	"no_text":  "no text was found in it; what helps: loading a clearer scan, or the file it was made from",
+	"too_long": "it is a scan of more than 20 pages, too long to be read; what helps: splitting it into parts of at most 20 pages and loading those",
 }
 
 // viewDocument shadows the embedded Passages: encoding/json takes the shallower of two fields
@@ -61,6 +62,7 @@ func searchView(docs []documents.RetrievalDocument) []viewDocument {
 			doc.Card = ""
 		}
 		doc.Unreadable = unreadableSaid[doc.Unreadable]
+		doc.RequiresOpen = doc.RequiresOpen && doc.Unreadable == ""
 		out[i] = viewDocument{RetrievalDocument: doc}
 		if doc.Passages == nil {
 			continue

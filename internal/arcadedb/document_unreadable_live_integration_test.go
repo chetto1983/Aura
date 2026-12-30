@@ -21,7 +21,7 @@ import (
 	"github.com/chetto1983/aura/internal/identityctx"
 )
 
-const lockedSaid = "it has a password, so its text cannot be read"
+const lockedSaid = "it has a password, so its text cannot be read; what helps: removing the password and loading the file again"
 
 // goodPapers are readable documents on the query's vector, each with one passage of size runes.
 func goodPapers(size int) []liveDocument {
