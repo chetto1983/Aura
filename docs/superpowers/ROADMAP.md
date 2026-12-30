@@ -18,7 +18,7 @@ code to write waits only for a run or a measurement.
 
 ### In progress
 
-crm-go-3-settings-files, under "Modules". One permanent chat per person, the first of the three plans of its
+crm-go-4-agent, under "Modules". One permanent chat per person, the first of the three plans of its
 [spec](specs/2026-12-27-main-chat-and-call-design.md), closed on 2026-12-30 ([run](verification/2026-12-27-main-chat.md)); [background-work](plans/2026-12-30-background-work.md) comes next, five tasks, not started,
 then the call, each once the one before is live.
 
@@ -39,8 +39,7 @@ The operator put the modules ahead of the week of real use on 2026-12-27.
 
 | Plan | What is left |
 |---|---|
-| [crm-go-3-settings-files](plans/2026-12-27-crm-go-3-settings-files.md) | In progress, three tasks: fields, stages and files on the Go service |
-| [crm-go-4-agent](plans/2026-12-27-crm-go-4-agent.md) | Not started, three tasks: twenty requests to Aura on both servers, and what goes wrong put right. After part 3 |
+| [crm-go-4-agent](plans/2026-12-27-crm-go-4-agent.md) | In progress, three tasks: twenty requests to Aura on both servers ([first runs](verification/2026-12-30-crm-go-4-agent.md): no difference between them), and what goes wrong put right |
 | [crm-go-5-cutover](plans/2026-12-27-crm-go-5-cutover.md) | Not started, three tasks: every installation moves to the Go service in one night, and one commit brings Relaticle back. After part 4 |
 | [crm-go-6-relaticle-goes](plans/2026-12-27-crm-go-6-relaticle-goes.md) | Not started, two tasks: Relaticle's tables, volume, image and name are removed (operator, 2026-12-27). After one night of part 5 on every installation |
 
@@ -146,7 +145,7 @@ Agreed by the four sessions on 2026-12-27, at the operator's request. It changes
 |---|---|---|---|
 | Main chat | background-work | The call (Next 7 with 5) | settings-redesign-2b, the rail on a desktop (Next 1), Memoria and the icons (Next 4, 6) |
 | Idee di design | The documents part's page, then its rest (Next 2); remove-mail-alerts; the Gofer fork and its upstream PRs; what phone notifications 1 and 2 owe | embedding-burst | The Feed page (Next 7, 8); the scheduled task's card (Next 3) |
-| CRM | crm-go-3-settings-files | crm-go, parts 4 to 6 | The CMMS, its first plan |
+| CRM | crm-go-4-agent | crm-go, parts 5 and 6 | The CMMS, its first plan |
 | Plans and roadmap | The weekly scan, the pins and Dependabot; the rows that wait only for a measurement | vision-large-photo-resize; unified-tool-approval case 3, after asking the operator | The rest of the 100 people (Next 11) |
 
 These wait for the operator, not for a session:
@@ -169,6 +168,12 @@ Free for whoever ends first: mcp-elicitation-question-card, context-breakdown, O
   names the tools as the code does and shows the cost; the main chat's Artifacts panel still has the "Condiviso" section, always empty there; stopping an
   answer logs one error about a mutation it cannot replay; a file sent while another device's answer is running is refused; a letter takes about 330 ms
   after ten parts of a long chat were scrolled by hand.
+- **CRM in Go, part 3: settings, stages, files, and phones** (closed 2026-12-30, [run](verification/2026-12-30-crm-go-3-settings-files.md)). No installation
+  runs it. Left: a long press on a file of a note still opens it outside the installed app, on the sign-in page; an iPhone was not tried; two base64
+  uploads at once need about 170 MiB, which the container's limit must hold (part 5).
+- **The CRM's files and Documenti** (the operator, 2026-12-30: to be looked at when the CRM is finished). The proposal: copies both ways and no link, since a document
+  belongs to one person and its id changes when it is moved. "Dai Documenti" in a note copies a document into the CRM and says the whole team will see it;
+  "Salva nei Documenti" makes an ordinary upload of a CRM file. No search inside the CRM's files, no public link.
 - **CRM in Go, part 2: it writes** (closed 2026-12-30, [run](verification/2026-12-28-crm-go-2-writes.md)). No installation runs it. Left: on each
   installation, before the cutover, fields marked as required, lists that hold a number and texts over 200 KB (part 5). The page of an import shows its
   own sentence for two old records of one address, not their names: to be looked at in the week of use.

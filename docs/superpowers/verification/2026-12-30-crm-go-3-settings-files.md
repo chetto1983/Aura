@@ -1,6 +1,6 @@
 # The CRM in Go, part 3: the runs on the lab VM
 
-- **Plan:** `docs/superpowers/plans/2026-12-27-crm-go-3-settings-files.md`. **Spec:** `docs/superpowers/specs/2026-12-27-crm-go-design.md`.
+- **Plan:** crm-go-3-settings-files, closed on 2026-12-30 and read from git. **Spec:** `docs/superpowers/specs/2026-12-27-crm-go-design.md`.
 - **How:** as in part 2: only `aura-crm` is swapped, with the CRM module off, and Aura is not restarted; Relaticle goes back at the end. The cockpit in
   the operator's Chrome, records marked `[aura-misura]`.
 
