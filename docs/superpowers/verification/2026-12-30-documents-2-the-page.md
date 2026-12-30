@@ -52,3 +52,16 @@ The answer is `private, no-cache` with an ETag, and the same request with that E
   numbers of the column followed without a reload.
 - **Old addresses:** `/documents/overview` opens the page.
 - **The phone:** the strip, the list and the column as a drawer, as drawn.
+- **On the build of `2779f6ace`:** the table's headings stay in sight over 28 rows; a paper moved to the Trash while its row was still there took the row with it.
+- **Two papers with a picture deleted for good:** the store went from 106 objects to 102, the two files and their two pictures. No run of the ingest read a picture as a document.
+
+## Task 4: the open document (2026-12-30 17:29 to 17:33)
+
+Build of `d3d955681`, in the operator's Chrome and on their phone.
+
+- **Computer:** the paper is drawn about a second after the tap, the fields beside it. A date taken with one tap, "Va bene, avanti" (from 22 to check to 21), "Salta" (2 of 21), Testo, Storico
+  ("Tipo: Fattura, riconosciuto da Aura"), the way back to the list. A spreadsheet opens in its own program, with the arrows in place of the two buttons.
+- **Phone:** five papers in seven taps, the opening one included: three confirmed, one skipped, one corrected. The paper on the whole screen; Back closes it, then the menu, then the choice
+  of a field, then the document.
+- **Found:** with the keyboard open the choice of a correspondent stands above the top of the screen; two scroll bars side by side; after the last paper the page says that nothing
+  matches the view.
