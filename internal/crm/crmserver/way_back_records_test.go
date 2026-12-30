@@ -92,7 +92,7 @@ func theRecordsComeBack(t *testing.T, s *service, pool *pgxpool.Pool, database, 
 		t.Error("the read questions changed the rows")
 	}
 	listedSearchedAndTold(t, records, theirs)
-	both.compare(t, theirs)
+	both.compare(t, pool, theirs)
 }
 
 // playOnOneDatabase makes the calls of every scenario to the Go service. A call that the recording
@@ -406,6 +406,25 @@ func (b *bothSides) askTheRecorded(t *testing.T) {
 			b.put(t, asked)
 		}
 	}
+	// What HTML writes for an apostrophe: in the text of a note that has one, and in no word of it.
+	asked := b.questions["filters/search-apostrophe"]
+	asked.name, asked.Arguments = "filters/search-an-escape", json.RawMessage(`{"query":"039"}`)
+	b.put(t, asked)
+}
+
+// logSearch says what each side found of one search.
+func (b *bothSides) logSearch(t *testing.T, name string, theirs map[string]answer) {
+	for side, one := range map[string]answer{"Relaticle": theirs[name], "Go": b.ours[name]} {
+		var found []string
+		if all := answers(&one); len(all) > 0 {
+			results, _ := all[0]["results"].([]any)
+			for _, result := range results {
+				hit, _ := result.(map[string]any)
+				found = append(found, fmt.Sprint(hit["type"], " ", hit["title"]))
+			}
+		}
+		t.Logf("%s, %s finds %d: %.600q", name, side, len(found), found)
+	}
 }
 
 func (b *bothSides) askAgain(t *testing.T) map[string]answer {
@@ -472,7 +491,16 @@ func listedSearchedAndTold(t *testing.T, records []written, theirs map[string]an
 }
 
 // compare says where the two differ, and which accepted differences explain the rest.
-func (b *bothSides) compare(t *testing.T, theirs map[string]answer) {
+func (b *bothSides) compare(t *testing.T, pool *pgxpool.Pool, theirs map[string]answer) {
+	searches := map[string]string{}
+	for name, one := range b.questions {
+		var arguments struct{ Query string }
+		if one.Call == "search" && json.Unmarshal(one.Arguments, &arguments) == nil && arguments.Query != "" {
+			searches[name] = arguments.Query
+		}
+	}
+	b.logSearch(t, "filters/search-an-escape", theirs)
+	allowed := append(slices.Clone(accepted), onTheWayBack(t, pool, searches)...)
 	fresh := func(a answer) answer {
 		var value any
 		if err := decode(jsonOf(t, a.Value), &value); err != nil {
@@ -486,7 +514,7 @@ func (b *bothSides) compare(t *testing.T, theirs map[string]answer) {
 		one.IsError, one.Answer = theirs[name].IsError, fresh(theirs[name]).Value
 		asked[name] = one
 		want, got := fresh(theirs[name]), fresh(b.ours[name])
-		for _, accept := range accepted {
+		for _, accept := range allowed {
 			for _, pattern := range accept.files {
 				if matched, _ := path.Match(pattern, name); matched {
 					apart := len(diff(want, got))
@@ -498,7 +526,7 @@ func (b *bothSides) compare(t *testing.T, theirs map[string]answer) {
 			}
 		}
 	}
-	problems := compareAll(asked, accepted, func(one question) (answer, error) { return fresh(b.ours[one.name]), nil })
+	problems := compareAll(asked, allowed, func(one question) (answer, error) { return fresh(b.ours[one.name]), nil })
 	// A difference of the recording that these answers do not happen to show is no problem of this run.
 	problems = slices.DeleteFunc(problems, func(problem string) bool { return strings.HasPrefix(problem, "the accepted difference") })
 	for _, problem := range problems {

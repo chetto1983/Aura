@@ -62,6 +62,8 @@ R are the decisions on the reads (2026-12-27), W those on the writes (2026-12-28
 - **W21.** No history line for the references given at creation.
 - **W24.** Links removed together are written by the linked records' names; the matches of a 409, the oldest first.
 - **W46.** Detaching somebody who is no member does nothing. An update's list with a link to a deleted record is refused. A delete's answer is in English, for the model.
+- **W56.** A formatted text in the history keeps its words apart where a tag parts them.
+- **W57.** A plain text in the history is shown as it was written, tags and all: the page escapes it.
 
 ## Import and locks
 

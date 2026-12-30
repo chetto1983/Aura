@@ -142,6 +142,17 @@ Of a scenario the entry names the step (`scenarios/create-tags#07`).
 | `upsert-merges-past-the-limit#02`, `#05` | A list that a merge made longer than its limit may be saved again (W11) |
 | `upsert-without-the-matched-field-in-the-body#05`, `#06` | The value a row is matched on is always kept, so the same row finds its record again (W12) |
 
+`crm_oracle.sh back` asks both servers about records that Go wrote, where more shows than the recorded
+rows hold. Those differences are `onTheWayBack` in `internal/crm/crmserver/way_back_differences_test.go`:
+
+| Answers on the way back | What differs |
+|---|---|
+| Searches | Go reads a formatted text as words: it does not find what only its markup or its escapes hold (`039` of an apostrophe), and finds what they hide. A kind cut at twenty then shows others at its end (R11) |
+| `get-crm-summary-tool` | Sums are exact to the cent (R7) |
+| History of a note or a task | A formatted text keeps its words apart: `forte link`, not `fortelink` (W56) |
+| History of a company | A plain text is shown as it was written, tags and all (W57) |
+| Schema of companies | Tags of one rank come in no order |
+
 ## How a replay compares a scenario
 
 The replay (`TestReplayCreates`, `-Updates`, `-Links`, `-Deletes`, `-Upserts`) starts each scenario from its own copy of `rows.sql`, sets the clock one second later
