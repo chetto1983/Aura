@@ -159,6 +159,8 @@ class JudgeTest(unittest.TestCase):
     def test_a_value_the_setup_did_not_save_fails_the_request(self):
         req = request(check={"sql": [{"sql": "select count(*) from people where id = '$p'", "expect": "0"}]})
         self.assertFalse(self.judge(req)["passed"])
+        delete = self.judge(request(cards="delete", card_id="$p"))
+        self.assertIn("no saved value for $p", delete["failures"])
 
     def test_a_question_that_writes_fails(self):
         req = request(kind="read", check={"answer": {"all": ["rossi"]}})

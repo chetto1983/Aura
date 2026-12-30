@@ -308,13 +308,13 @@ def judge(request, row, psql):
     facts = conversation_facts(psql, row["conversation_id"])
     out.update(measure(facts))
     out["cards"] = max(out["cards"], len(facts["approvals"]))
-    failures += card_failures(request, row, facts)
 
     check = request["check"]
     values = dict(row.get("saved", {}))
     to_read = []
     values["run"] = {"date": row.get("local_date"), "tz": row.get("tz"), "ended_at": row.get("ended_at")}
     try:
+        failures += card_failures(request, row, facts)
         for one in check.get("sql", []):
             got = psql.one("aura_crm", fill(one["sql"], values))
             if got != one["expect"]:
