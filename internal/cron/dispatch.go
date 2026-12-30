@@ -419,9 +419,7 @@ func (d *Dispatch) notify(ctx context.Context, task Task, runID, summary string,
 	err := d.deps.Notifier.Notify(ctx, NotifyRoute(task.NotifyRoute), text)
 	if err != nil {
 		slog.Warn("dispatch notify undelivered (bound-retry on a later tick)", "task", task.ID, "err", err)
-		if perr := d.insertPendingNotification(ctx, task, runID, text, buttons, time.Now().UTC(), "failed", err.Error()); perr != nil {
-			slog.Warn("persist failed scheduler notification", "task", task.ID, "run", runID, "err", perr)
-		}
+		return d.queueRetry(ctx, task, runID, text, buttons, err)
 	}
 	return err
 }

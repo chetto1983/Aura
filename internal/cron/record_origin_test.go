@@ -208,7 +208,7 @@ func TestUndeliveredPushIsSaidInTheOriginConversation(t *testing.T) {
 			name:    "notifier refuses",
 			route:   "whatsapp",
 			deps:    DispatchDeps{Notifier: &captureNotifier{err: errors.New("Recipient must be provided")}},
-			wantTxt: reminderPrefix + "drink water\n\nNot delivered via whatsapp.",
+			wantTxt: reminderPrefix + "drink water\n\nNot delivered via whatsapp yet, Aura will try again.",
 		},
 		{
 			name:  "origin channel fails",
@@ -217,7 +217,23 @@ func TestUndeliveredPushIsSaidInTheOriginConversation(t *testing.T) {
 				delivered bool
 				err       error
 			}{"id-1": {err: errors.New("telegram down")}}}},
+			wantTxt: reminderPrefix + "drink water\n\nNot delivered via stdout yet, Aura will try again.",
+		},
+		{
+			name:  "no try can deliver it",
+			route: "stdout",
+			deps: DispatchDeps{Notifier: &captureNotifier{}, ChannelDeliverer: &scriptedDeliverer{byIdentity: map[string]struct {
+				delivered bool
+				err       error
+			}{"id-1": {err: permanentErr{"blocked"}}}}},
 			wantTxt: reminderPrefix + "drink water\n\nNot delivered via stdout.",
+		},
+		{
+			name:  "the retry could not be queued",
+			route: "whatsapp",
+			deps: DispatchDeps{Notifier: &captureNotifier{err: errors.New("Recipient must be provided")},
+				NotificationStore: &fakeNotificationStore{insertErr: errors.New("database down")}},
+			wantTxt: reminderPrefix + "drink water\n\nNot delivered via whatsapp.",
 		},
 		{
 			name:    "delivered",

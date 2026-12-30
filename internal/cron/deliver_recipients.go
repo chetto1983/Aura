@@ -40,15 +40,19 @@ func (d *Dispatch) deliverToRecipients(ctx context.Context, task Task, recipient
 	if len(pushed.unowned) == len(recipients) {
 		return false, nil
 	}
+	again := false
 	for _, miss := range pushed.failed {
 		if !permanent(miss.err) {
-			d.queueRecipientRetry(ctx, task, miss.account, runID, text, buttons, miss.err)
+			again = d.queueRecipientRetry(ctx, task, miss.account, runID, text, buttons, miss.err) || again
 		}
 	}
 	// The channel stopped part way through (a token swap): retry the accounts it did not
 	// reach, never the ones it did.
 	for _, account := range pushed.unowned {
-		d.queueRecipientRetry(ctx, task, account, runID, text, buttons, noChannelFor(account))
+		again = d.queueRecipientRetry(ctx, task, account, runID, text, buttons, noChannelFor(account)) || again
+	}
+	if again && pushed.landed == 0 {
+		return true, triedAgain{pushed.misses()}
 	}
 	return true, pushed.misses()
 }
@@ -104,14 +108,36 @@ type partlyDelivered struct{ err error }
 func (p partlyDelivered) Error() string { return p.err.Error() }
 func (p partlyDelivered) Unwrap() error { return p.err }
 
+// triedAgain is a push that reached nobody and is not over: a later try may still reach the person.
+type triedAgain struct{ err error }
+
+func (t triedAgain) Error() string { return t.err.Error() }
+func (t triedAgain) Unwrap() error { return t.err }
+
 func noChannelFor(account int64) error {
 	return fmt.Errorf("telegram account %d: no channel could push", account)
 }
 
-func (d *Dispatch) queueRecipientRetry(ctx context.Context, task Task, account int64, runID, text string, buttons []NoticeButton, cause error) {
+// queueRecipientRetry says whether the retry is in the queue.
+func (d *Dispatch) queueRecipientRetry(ctx context.Context, task Task, account int64, runID, text string, buttons []NoticeButton, cause error) bool {
 	if err := d.insertPendingNotificationFor(ctx, task, account, runID, text, buttons, time.Now().UTC(), "failed", cause.Error()); err != nil {
 		slog.Warn("persist failed Telegram recipient notification", "task", task.ID, "run", runID, "account", account, "err", err)
+		return false
 	}
+	return d.deps.NotificationStore != nil
+}
+
+// queueRetry puts a push that failed with cause in the queue, and returns cause, a triedAgain once it is
+// there.
+func (d *Dispatch) queueRetry(ctx context.Context, task Task, runID, text string, buttons []NoticeButton, cause error) error {
+	if err := d.insertPendingNotification(ctx, task, runID, text, buttons, time.Now().UTC(), "failed", cause.Error()); err != nil {
+		slog.Warn("persist failed scheduler notification", "task", task.ID, "run", runID, "err", err)
+		return cause
+	}
+	if d.deps.NotificationStore == nil {
+		return cause
+	}
+	return triedAgain{cause}
 }
 
 // permanent reports a push error no retry can fix. The channel marks it by answering

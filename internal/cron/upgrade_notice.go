@@ -154,10 +154,10 @@ func (d *Dispatch) copyUpgradeNotice(ctx context.Context, task Task, text string
 	if _, copied := d.upgradeCopied.LoadOrStore(task.ID, true); copied {
 		return
 	}
-	note := undeliveredNote(task, undelivered)
 	if retry {
-		note = "\n\nNot delivered via " + task.NotifyRoute + retryWords + "."
+		undelivered = triedAgain{undelivered}
 	}
+	note := undeliveredNote(task, undelivered)
 	_ = d.whenAnswered(ctx, task, "", func(ctx context.Context, task Task) error {
 		err := d.deps.ConversationRecorder.AppendAssistantTurn(ctx, task.OriginConversationID, "upgrade:"+task.ID, scheduledRecordText(task, text+note))
 		if err != nil {

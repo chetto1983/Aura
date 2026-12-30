@@ -11,7 +11,6 @@ package cron
 import (
 	"context"
 	"log/slog"
-	"time"
 )
 
 // ChannelDeliverer exposes deliberately separate rails. Conversation delivery proves the
@@ -98,9 +97,7 @@ func (d *Dispatch) deliverToOrigin(ctx context.Context, task Task, runID, text s
 		// the SAME channel, keyed on the persisted identity by 20-04) and stop. Do NOT
 		// fall back to Notifier — that would double-deliver if the channel push half-landed.
 		if !permanent(err) {
-			if perr := d.insertPendingNotification(ctx, task, runID, text, buttons, time.Now().UTC(), "failed", err.Error()); perr != nil {
-				slog.Warn("persist failed origin-channel notification", "task", task.ID, "run", runID, "err", perr)
-			}
+			err = d.queueRetry(ctx, task, runID, text, buttons, err)
 		}
 		return true, err
 	}
