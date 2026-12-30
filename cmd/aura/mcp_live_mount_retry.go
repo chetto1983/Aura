@@ -18,7 +18,7 @@ import (
 // (docs/superpowers/specs/2026-12-04-self-healing-on-compose-design.md §3). A server that
 // mounted and then lost its session is the bridge supervisor's to redial, not this loop's.
 
-// The two short first steps are for a module just switched on: its sidecar answers in about a second
+// The two short first steps are for a module just switched on: the Go CRM answers in about a second
 // (measured 2026-12-27), and a first step of 30 s was the whole wait.
 var lateMountSchedule = [...]time.Duration{
 	5 * time.Second, 10 * time.Second, 30 * time.Second, time.Minute, 2 * time.Minute, 5 * time.Minute, 10 * time.Minute, 30 * time.Minute,

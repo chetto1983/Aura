@@ -351,7 +351,7 @@ func TestPrompt_TheCRMFamilyNamesItsSkill(t *testing.T) {
 func TestPrompt_WhatTheCRMHoldsIsNotStoredInTheMemory(t *testing.T) {
 	_, memory, _ := strings.Cut(SystemPrompt, "<memory>")
 	memory, _, _ = strings.Cut(memory, "</memory>")
-	if !strings.Contains(memory, "With a team CRM, the phone, email, role and company of a customer's, supplier's or partner's person (not the operator's family) go in it, not here; read them there too: it wins over a recalled fact.") {
+	if !strings.Contains(memory, "With a team CRM, the phone, email, role and company of a customer's, supplier's or partner's person (not the operator's private contacts) go in it, not here; read them there too: it wins over a recalled fact.") {
 		t.Error("the memory's order to store at once makes no exception for the CRM's people")
 	}
 }

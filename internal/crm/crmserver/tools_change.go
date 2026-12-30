@@ -50,7 +50,8 @@ func addUpdateTool(server *mcp.Server, store *crm.Store, entity crm.Entity) {
 	addWriteTool(server, &mcp.Tool{
 		Name: strings.Replace(entity.Create, "create-", "update-", 1),
 		Description: "Change " + singulars[entity.Type] + " of the team CRM. Only what is sent changes: send the fields to " +
-			"change and nothing else. null empties a field. A list of ids replaces the links of that kind, [] removes them all. " +
+			"change and nothing else. null empties a field. A list replaces the whole one: send the phones, emails and linked ids " +
+			"that stay too; [] removes them all. " +
 			"A text sent again keeps each file's link as `[name](address)`, or the file is lost.",
 		InputSchema: object(properties, "id"),
 	}, hintsOfAChange(), func(ctx context.Context, caller crm.Caller, origin crm.Origin, args arguments) (any, error) {

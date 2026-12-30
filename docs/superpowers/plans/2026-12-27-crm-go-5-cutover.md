@@ -62,7 +62,7 @@
 ### Task 2: One commit
 
 - [ ] **Step 1: failing tests** of the updater, in the manner of `scripts/aura_update_pim_retire_test.sh`: `worker present → copy, checked, then swap`; `copy fails → no compose up, non-zero, half copy removed, words in the cockpit's notice`; `copy already good → kept`; `no database → no copy`; `worker and scheduler removed, no image of aura-crm removed`; `module off → aura-crm created and not started`.
-- [ ] **Step 2: failing tests in Go:** `modules.CRM` has one container; `TestCrmNeedsNoTable` without the table; the history asks for no number of days; the hidden list has no email tool of Relaticle's; the cockpit's CRM shows no link to Relaticle's source.
+- [ ] **Step 2: failing tests in Go:** `modules.CRM` has one container; `TestCrmNeedsNoTable` without the table; the history asks for no number of days; the hidden list has no email tool of Relaticle's; the nightly sweep of old dumps leaves `crm-before-go.dump` where it is; the cockpit's CRM shows no link to Relaticle's source.
 - [ ] **Step 3: implement** the commit. The health check is the Go service's `/health`. The skill changes as the list below says.
 - [ ] **Step 4: run** the touched packages, the updater's tests, `scripts/tagged_tier_compile.sh`, the web's CRM specs, and a build of every image the workflow publishes. Review by `opus`. Then `git revert` on a throwaway branch: it applies without conflict and the same tests pass on the other side.
 

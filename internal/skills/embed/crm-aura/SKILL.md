@@ -36,13 +36,15 @@ other letters for a new one.
 
 ## A person's phone, email, role or company
 
-- The operator, their family and friends: in the memory at once, without a search here, also when an
-  employer is said or somebody here has the same name.
+- The operator, their family and friends, and whoever they deal with privately (their doctor, a
+  lawyer, a teacher): in the memory at once, without a search here, also when an employer is said or
+  somebody here has the same name.
 - A customer's, a supplier's or a partner's person: here, after the search above. A list is replaced
   whole: send the phones or emails that stay too. Then, if the memory holds the value replaced,
-  forget that one: `memory_forget` with subject, predicate and the old value as `object`.
-- Unsure which: search the name here. Found: as a customer's. Not found, and no company or deal given:
-  in the memory.
+  forget that one, not `supersedes`, which writes the new one there too: `memory_forget` with
+  subject, predicate and the old value as `object`.
+- Unsure which: search the name here, and the company if one is said. Either found: as a customer's.
+  Neither: in the memory, unless they say it is a customer's, a supplier's or a partner's person.
 
 If the CRM does not answer, say so, and do not write the detail in the memory instead.
 
