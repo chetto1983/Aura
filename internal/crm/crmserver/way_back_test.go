@@ -63,7 +63,9 @@ func TestTheWayBack(t *testing.T) {
 		t.Errorf("Relaticle says %+v, and said %+v", old.User, metByRelaticle.User)
 	}
 
-	theRecordsComeBack(t, s, pool, database, relaticle, service, base)
+	// Each leaves Relaticle up, for the one after it.
+	t.Run("records", func(t *testing.T) { theRecordsComeBack(t, s, pool, database, relaticle, service, base) })
+	t.Run("files", func(t *testing.T) { theFilesComeBack(t, s, pool, relaticle, service, base) })
 }
 
 func listenForKeys(t *testing.T, s *service, address string) {

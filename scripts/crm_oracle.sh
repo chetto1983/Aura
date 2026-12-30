@@ -13,11 +13,14 @@
 # already there, each with its answers and the rows it changed. record records them too. With a prefix it
 # records only the scenarios whose name begins so, and leaves every other file as it is.
 #
-# back checks that an installation can return to Relaticle. On one database Relaticle, then the Go
+# back checks that an installation can return to Relaticle. On one database and one bucket, with one
+# application key, Relaticle, then the Go
 # service (docker/aura-crm-go), then Relaticle again must each know the people the others met. Then,
 # on the recorded rows, the Go service makes the calls of every scenario, and Relaticle must open,
 # list and find by name each record written, tell its history, and answer what Go answers, but for
-# the accepted differences (internal/crm/crmserver/way_back*_test.go). About a quarter of an hour.
+# the accepted differences (internal/crm/crmserver/way_back*_test.go). Then each opens the files the other
+# attached, and Go's cleaning and Relaticle's app:purge-pending-uploads remove what was left pending.
+# About twenty minutes.
 #
 # Run by hand, never by CI: docker/aura-crm pins the image, so its answers do not change.
 #
@@ -102,19 +105,23 @@ docker run -d --name "$GARAGE" --network "$NETWORK" -p "127.0.0.1:$GARAGE_PORT:3
   -e GARAGE_DEFAULT_BUCKET="$BUCKET" -e GARAGE_DEFAULT_ACCESS_KEY="$BUCKET_KEY" -e GARAGE_DEFAULT_SECRET_KEY="$BUCKET_SECRET" \
   "$GARAGE_IMAGE" //garage server --single-node --default-bucket >/dev/null
 
+# Both sign links with the installation's one key and keep files in the one bucket.
+APP_KEY="base64:$(head -c 32 /dev/urandom | base64)"
+BUCKET_ENV=(-e AWS_ENDPOINT="http://$GARAGE:3900" -e AWS_DEFAULT_REGION=garage
+  -e AWS_BUCKET="$BUCKET" -e AWS_ACCESS_KEY_ID="$BUCKET_KEY" -e AWS_SECRET_ACCESS_KEY="$BUCKET_SECRET")
+
 # compose.yaml's aura-crm settings.
 docker run -d --name "$CRM" --network "$NETWORK" -p "127.0.0.1:$CRM_PORT:$CRM_PORT" \
   --add-host host.docker.internal:host-gateway \
   -e AUTORUN_ENABLED=true -e APP_ENV=production -e APP_LOCALE=it -e APP_URL="$BASE_URL" \
   -e CUSTOM_FIELDS_DEFAULT_CURRENCY=EUR -e RELATICLE_UPDATE_CHECK=false \
-  -e APP_KEY="base64:$(head -c 32 /dev/urandom | base64)" -e LOG_CHANNEL=stderr \
+  -e APP_KEY="$APP_KEY" -e LOG_CHANNEL=stderr \
   -e NGINX_HTTP_PORT="$CRM_PORT" -e NGINX_LISTEN_IP_PROTOCOL=ipv4 \
   -e DB_CONNECTION=pgsql -e DB_HOST="$PG" -e DB_PORT=5432 -e DB_DATABASE="$DB" \
   -e DB_USERNAME=aura_migrate -e DB_PASSWORD="$PG_PASSWORD" \
   -e CACHE_STORE=database -e SESSION_DRIVER=database -e QUEUE_CONNECTION=database \
   -e BROADCAST_CONNECTION=log -e MAIL_MAILER=log \
-  -e MEDIA_DISK=s3 -e AWS_ENDPOINT="http://$GARAGE:3900" -e AWS_USE_PATH_STYLE_ENDPOINT=true -e AWS_DEFAULT_REGION=garage \
-  -e AWS_BUCKET="$BUCKET" -e AWS_ACCESS_KEY_ID="$BUCKET_KEY" -e AWS_SECRET_ACCESS_KEY="$BUCKET_SECRET" \
+  -e MEDIA_DISK=s3 -e AWS_USE_PATH_STYLE_ENDPOINT=true "${BUCKET_ENV[@]}" \
   -e AURA_CRM_ISSUER="$ISSUER" -e AURA_CRM_JWKS_URL="http://host.docker.internal:$KEYS_PORT/jwks" \
   -e AURA_CRM_AUDIENCES="$BASE_URL/mcp" "$IMAGE" >/dev/null
 curl --retry 60 --retry-delay 2 --retry-connrefused --retry-all-errors -fsS -o /dev/null "$BASE_URL/up" 2>/dev/null \
@@ -126,9 +133,12 @@ if [ "$mode" = back ]; then
     --add-host host.docker.internal:host-gateway \
     -e AURA_CRM_DB_URL="postgres://aura_migrate@$PG:5432/$DB?sslmode=disable" -e AURA_CRM_DB_PASSWORD="$PG_PASSWORD" \
     -e AURA_CRM_ISSUER="$ISSUER" -e AURA_CRM_JWKS_URL="http://host.docker.internal:$KEYS_PORT/jwks" \
-    -e AURA_CRM_AUDIENCES="$BASE_URL/mcp" -e AURA_CRM_BASE_URL="$BASE_URL" "$GO_IMAGE" >/dev/null
+    -e AURA_CRM_AUDIENCES="$BASE_URL/mcp" -e AURA_CRM_BASE_URL="$BASE_URL" \
+    -e AURA_CRM_APP_KEY="$APP_KEY" "${BUCKET_ENV[@]}" "$GO_IMAGE" >/dev/null
   AURA_CRM_ORACLE_BASE_URL="$BASE_URL" AURA_CRM_ORACLE_ISSUER="$ISSUER" AURA_CRM_ORACLE_LISTEN="0.0.0.0:$KEYS_PORT" \
     AURA_CRM_ORACLE_CONTAINER="$CRM" AURA_CRM_ORACLE_GO_CONTAINER="$GO_CRM" \
+    AURA_CRM_ORACLE_S3_ENDPOINT="http://127.0.0.1:$GARAGE_PORT" \
+    AURA_CRM_ORACLE_S3_ACCESS_KEY="$BUCKET_KEY" AURA_CRM_ORACLE_S3_SECRET_KEY="$BUCKET_SECRET" \
     AURA_CRM_ORACLE_DB_URL="postgres://aura_migrate:$PG_PASSWORD@127.0.0.1:$PG_PORT/$DB?sslmode=disable" \
     go test -count=1 -timeout 50m -tags crm_oracle,db_integration -run '^TestTheWayBack$' -v ./internal/crm/crmserver/ \
     || { docker logs "$CRM" --tail 40 >&2; docker logs "$GO_CRM" --tail 40 >&2; exit 1; }
