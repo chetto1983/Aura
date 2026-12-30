@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ThreadMessageLike } from '@assistant-ui/react';
 import { useTranslation } from 'react-i18next';
 import { stepWords } from '../chat/stepWords';
@@ -23,16 +23,56 @@ const UNREAD: Read = { parts: [], failed: false };
 
 const END_SLACK_PX = 8;
 
-/** The nearest ancestor with something to scroll: the sheet's body, on a phone or in a dialog. */
+/** The sheet's body, on a phone or in a dialog. By its style: before the first steps are drawn it
+ *  has nothing to scroll yet. */
 function scrollerOf(element: Element | null): Element | null {
   let at = element?.parentElement ?? null;
-  while (at !== null && at.scrollHeight <= at.clientHeight) at = at.parentElement;
+  while (at !== null && !['auto', 'scroll'].includes(getComputedStyle(at).overflowY)) {
+    at = at.parentElement;
+  }
   return at;
 }
 
-function atEnd(scroller: Element | null): boolean {
-  if (scroller === null) return true;
-  return scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= END_SLACK_PX;
+interface Reader {
+  pinned: boolean;
+  top: number;
+}
+
+/** Scrolling up lets go of the end, reaching it takes hold again. What is drawn moves the end and
+ *  not the reader, so it changes neither. */
+function note(reader: Reader, scroller: Element) {
+  const left = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
+  if (left <= END_SLACK_PX) reader.pinned = true;
+  else if (scroller.scrollTop < reader.top) reader.pinned = false;
+  reader.top = scroller.scrollTop;
+}
+
+/** Keeps at the sheet's end a reader who has not left it; a sheet just opened starts there. */
+function useFollowedEnd() {
+  const root = useRef<HTMLDivElement>(null);
+  const reader = useRef<Reader>({ pinned: true, top: 0 });
+  useEffect(() => {
+    const onScroll = (event: Event) => {
+      const scroller = scrollerOf(root.current);
+      if (scroller !== null && event.target === scroller) note(reader.current, scroller);
+    };
+    // A scroll does not bubble: it is heard on its way down.
+    document.addEventListener('scroll', onScroll, true);
+    return () => {
+      document.removeEventListener('scroll', onScroll, true);
+    };
+  }, []);
+  const follow = useCallback(() => {
+    const scroller = scrollerOf(root.current);
+    if (scroller === null) return;
+    // Asked here too: the reader may have scrolled and its event not arrived yet.
+    note(reader.current, scroller);
+    if (!reader.current.pinned) return;
+    // To the end, not to the step: what stands under the steps, Stop among it, keeps its place.
+    scroller.scrollTop = scroller.scrollHeight;
+    reader.current.top = scroller.scrollTop;
+  }, []);
+  return { root, follow };
 }
 
 function partsOf(messages: readonly ThreadMessageLike[]): readonly StepPart[] {
@@ -51,7 +91,6 @@ function useWorkerRead(
   conversationId: string,
   childId: string,
   status: WorkerStatus | undefined,
-  beforeRead: RefObject<() => void>,
 ): Read {
   const [read, setRead] = useState<Read>(UNREAD);
   const [attempt, setAttempt] = useState(0);
@@ -71,18 +110,16 @@ function useWorkerRead(
     if (!known) return undefined;
     const stream = openWorkerStream(conversationId, childId, {
       onMessages: (messages) => {
-        beforeRead.current();
         setRead({ parts: partsOf(messages), failed: false });
       },
       onError: () => {
-        beforeRead.current();
         setRead((current) => ({ ...current, failed: true }));
       },
     });
     return () => {
       stream.close();
     };
-  }, [attempt, beforeRead, childId, conversationId, known]);
+  }, [attempt, childId, conversationId, known]);
   return read;
 }
 
@@ -92,6 +129,7 @@ function WorkerSteps({
   status,
   heading,
   unfinished,
+  onDrawn,
 }: {
   readonly conversationId: string;
   readonly childId: string;
@@ -99,24 +137,25 @@ function WorkerSteps({
   /** Set when the job has more than one worker. */
   readonly heading: string | undefined;
   readonly unfinished: boolean;
+  readonly onDrawn: () => void;
 }) {
   const { t } = useTranslation();
   const toolLabel = useToolLabel();
-  const section = useRef<HTMLElement>(null);
-  const follow = useRef(false);
-  // Asked before what was read is drawn: once they are, the end has moved.
-  const beforeRead = useRef(() => {
-    follow.current = atEnd(scrollerOf(section.current));
-  });
-  const { parts, failed } = useWorkerRead(conversationId, childId, status, beforeRead);
-  useEffect(() => {
-    const scroller = scrollerOf(section.current);
-    // To the end, not to the step: what stands under the steps, Stop among it, keeps its place.
-    if (follow.current && scroller !== null) scroller.scrollTop = scroller.scrollHeight;
-    // On every read, not on a new step only: a step's words arrive after it, and may wrap.
-  }, [failed, parts]);
+  const { parts, failed } = useWorkerRead(conversationId, childId, status);
+  // On every read, not on a new step only: a step's words arrive after it, and may wrap. In the
+  // commit itself, before the next frame.
+  useLayoutEffect(() => {
+    onDrawn();
+  }, [failed, onDrawn, parts]);
+  // The thinking is shown only while it is the last thing done, and lines that repeat are one.
+  const lines = parts
+    .filter((part, i) => part.type === 'tool-call' || (unfinished && i === parts.length - 1))
+    .map((part) =>
+      stepWords(part.type === 'tool-call' ? part : undefined, t('chat.reasoning.label'), toolLabel),
+    )
+    .filter((line, i, all) => line !== all[i - 1]);
   return (
-    <section ref={section} className="min-w-0">
+    <section className="min-w-0">
       {heading === undefined ? null : (
         <h3 className="text-[0.8125rem] font-medium text-text">{heading}</h3>
       )}
@@ -129,13 +168,9 @@ function WorkerSteps({
         <p className="text-[0.875rem] text-text-muted">{t('activity.job.notStarted')}</p>
       ) : null}
       <ol className="space-y-1">
-        {parts.map((part, i) => (
+        {lines.map((line, i) => (
           <li key={i} className="text-[0.875rem] text-text-muted [overflow-wrap:anywhere]">
-            {stepWords(
-              part.type === 'tool-call' ? part : undefined,
-              t('chat.reasoning.label'),
-              toolLabel,
-            )}
+            {line}
           </li>
         ))}
       </ol>
@@ -155,8 +190,9 @@ export function JobSteps({
   readonly unfinished: boolean;
 }) {
   const { t } = useTranslation();
+  const { root, follow } = useFollowedEnd();
   return (
-    <div className="flex min-w-0 flex-col gap-3">
+    <div ref={root} className="flex min-w-0 flex-col gap-3">
       {childIds.map((childId, i) => (
         <WorkerSteps
           key={childId}
@@ -165,6 +201,7 @@ export function JobSteps({
           status={statuses.get(childId)}
           heading={childIds.length > 1 ? t('activity.job.part', { n: i + 1 }) : undefined}
           unfinished={unfinished}
+          onDrawn={follow}
         />
       ))}
     </div>

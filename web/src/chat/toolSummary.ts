@@ -44,13 +44,23 @@ function str(value: unknown): string | undefined {
 const ID_NAME = /ids?$/i;
 const ID_VALUE =
   /^(?:(?:call_|toolu_)\S*|w\d+(?:-[0-9a-f]{32})?|[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/i;
+// An argument that says which call it is, not what it is about.
+const VERB_NAME = /^(?:action|command|method|op|operation)$/i;
 
 function firstString(args: Record<string, unknown>): string | undefined {
   for (const [name, value] of Object.entries(args)) {
     const s = str(value);
-    if (s !== undefined && !ID_NAME.test(name) && !ID_VALUE.test(s)) return s;
+    if (s === undefined || ID_NAME.test(name) || VERB_NAME.test(name)) continue;
+    if (!ID_VALUE.test(s)) return s;
   }
   return undefined;
+}
+
+/** A page's site: its address is cut before it says anything. */
+function site(value: unknown): string | undefined {
+  const url = URL.parse(str(value) ?? '');
+  if (url?.protocol !== 'http:' && url?.protocol !== 'https:') return undefined;
+  return url.hostname.replace(/^www\./, '');
 }
 
 /** The tools whose first argument is not what a person would call their subject. */
@@ -60,8 +70,13 @@ const SUBJECTS: Readonly<Record<string, (args: Record<string, unknown>) => strin
   document_open: (args) => str(args.file_name),
   image_generate: (args) => str(args.prompt),
   mail_follow: () => undefined,
+  skill: (args) => str(args.name),
+  skill_manage: (args) => str(args.name),
   task: (args) => str((args.payload as { title?: unknown } | null | undefined)?.title),
+  // What it asks for is the names of tools.
+  tool_search: () => undefined,
   video_generate: (args) => str(args.prompt),
+  web_fetch: (args) => site(args.url),
 };
 
 export function cap(value: string, max: number): string {

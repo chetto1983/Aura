@@ -37,6 +37,17 @@ function call(child: string, id: string, tool: string, args: unknown) {
   });
 }
 
+function think(child: string, id: string) {
+  act(() => {
+    const source = FakeEventSource.open(steps(child));
+    source?.push({ type: 'REASONING_START', messageId: id });
+    source?.push({ type: 'REASONING_MESSAGE_START', messageId: id });
+    source?.push({ type: 'REASONING_MESSAGE_CONTENT', messageId: id, delta: 'mah' });
+    source?.push({ type: 'REASONING_MESSAGE_END', messageId: id });
+    source?.push({ type: 'REASONING_END', messageId: id });
+  });
+}
+
 async function openSheet(name = 'Tre mini PC a confronto') {
   fireEvent.click(await screen.findByRole('button', { name }));
   return screen.findByRole('dialog', { name });
@@ -226,6 +237,32 @@ describe('a background job in the activity panel', () => {
     ]);
   });
 
+  it('keeps the thinking as the newest line alone, and equal lines as one', async () => {
+    const server = serveJobs([JOB]);
+    const client = renderJobs();
+    const sheet = await openSheet();
+    const lines = () =>
+      within(sheet)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent);
+    workerStatus('w1-feedbeef', 'running');
+    think('w1-feedbeef', 'r1');
+    call('w1-feedbeef', 'c1', 'office__run', { action: 'a' });
+    think('w1-feedbeef', 'r2');
+    call('w1-feedbeef', 'c2', 'office__run', { action: 'b' });
+    call('w1-feedbeef', 'c3', 'office__run', { action: 'c' });
+    call('w1-feedbeef', 'c4', 'web_search', { query: 'prezzi' });
+    think('w1-feedbeef', 'r3');
+    await waitFor(() => {
+      expect(lines()).toEqual(['office__run', 'Ricerca sul web: prezzi', 'Ragionamento']);
+    });
+    server.setRows([{ ...JOB, status: 'done' }]);
+    await act(() => client.invalidateQueries({ queryKey: ['activity'] }));
+    await waitFor(() => {
+      expect(lines()).toEqual(['office__run', 'Ricerca sul web: prezzi']);
+    });
+  });
+
   it('offers no stop for a job that only waits for an answer', async () => {
     serveJobs([{ ...JOB, status: 'waiting' }]);
     renderJobs();
@@ -242,6 +279,7 @@ function measured(sheet: HTMLElement, top: number) {
   const height = () =>
     [...sheet.querySelectorAll('li')].reduce((sum, li) => sum + 40 + li.textContent.length, 1000);
   let at = top;
+  sheet.style.overflowY = 'auto';
   Object.defineProperties(sheet, {
     clientHeight: { configurable: true, get: () => 300 },
     scrollHeight: { configurable: true, get: height },
@@ -317,13 +355,18 @@ describe('the steps of an open job', () => {
   });
 
   it('never moves a sheet read from above', async () => {
-    const into = vi.spyOn(Element.prototype, 'scrollIntoView');
     const sheet = await running(['w1-feedbeef', 'w2-feedbeef']);
-    measured(sheet, 120);
+    measured(sheet, 700);
+    await step(sheet, 'w1-feedbeef', 'c0', 'zero');
+    sheet.scrollTop = 120;
+    fireEvent.scroll(sheet);
     await step(sheet, 'w1-feedbeef', 'c1', 'primo');
     await step(sheet, 'w2-feedbeef', 'c2', 'secondo');
     expect(sheet.scrollTop).toBe(120);
-    expect(into).not.toHaveBeenCalled();
-    into.mockRestore();
+    // Back at the end, it follows again.
+    sheet.scrollTop = sheet.scrollHeight;
+    fireEvent.scroll(sheet);
+    await step(sheet, 'w2-feedbeef', 'c3', 'terzo');
+    expect(sheet.scrollTop).toBe(sheet.scrollHeight - 300);
   });
 });

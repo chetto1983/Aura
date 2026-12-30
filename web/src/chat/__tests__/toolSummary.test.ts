@@ -172,3 +172,29 @@ describe('summarizeArgs — a staged document is named by its file', () => {
     expect(summarizeArgs(tool, JSON.stringify(args))).toBe(expected);
   });
 });
+
+describe('summarizeArgs — words for a person, not for the machine', () => {
+  it.each<[string, Record<string, unknown>, string]>([
+    ['tool_search', { query: 'select:web_search,crm__new_workbook' }, ''],
+    ['skill', { action: 'use', name: 'report-visite' }, 'report-visite'],
+    ['skill', { action: 'list', query: 'visite' }, ''],
+    ['skill_manage', { action: 'install', source: 'owner/repo' }, ''],
+    [
+      'web_fetch',
+      { url: 'https://www.idealo.it/confronta-prezzi/2144/mini-pc.html?q=1' },
+      'idealo.it',
+    ],
+    ['web_fetch', { url: 'http://docs.example.org:8080/a' }, 'docs.example.org'],
+    ['web_fetch', { url: 'mini pc sotto 400 euro' }, ''],
+    ['web_fetch', { url: 'file:///etc/hosts' }, ''],
+    ['office__run', { action: 'home.insertSheet' }, ''],
+    ['office__run', { Command: 'home.insertSheet', path: 'conti.xlsx' }, 'conti.xlsx'],
+    ['crm__call', { method: 'GET', op: 'x', operation: 'y', name: 'Rossi' }, 'Rossi'],
+    ['generic_tool', { action: 'list' }, ''],
+    ['generic_tool', { operational_note: 'turno' }, 'turno'],
+    ['shell_exec', { command: 'ls -la' }, 'ls -la'],
+    ['sandbox_exec', { command: 'pwd' }, 'pwd'],
+  ])('%s %o → "%s"', (tool, args, expected) => {
+    expect(summarizeArgs(tool, JSON.stringify(args))).toBe(expected);
+  });
+});
