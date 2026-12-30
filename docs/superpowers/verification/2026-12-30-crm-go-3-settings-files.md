@@ -42,3 +42,20 @@ With a lab build of Aura of the same commit, in the operator's Chrome (Italian).
 came back in about 90 s, for the known reason (`lateMountSchedule`, part 5).
 
 **It does not prove** Safari.
+
+## Task 2: a file attached and opened (2026-12-30, 12:28 to 12:45, `dc677b611` and `85eaad7e4`)
+
+On the workstation, 326 steps with files were recorded from Relaticle 3.17.0 with a Garage of its own, and are replayed on Go.
+
+| What was done | What happened |
+|---|---|
+| a new note with a PDF (accents and brackets in its name) and a 2.3 MB photograph, from the cockpit | saved with both; the PDF comes back as an attachment with its name, the photograph inline, byte for byte, both with the sandbox, `nosniff` and `no-store` |
+| a page named `.png`, a `.txt` | refused in Italian, with the types and the limit; the text of the note stays |
+| the link with one letter of its signature changed, and without signature | 403 and 400 from the daemon, no byte |
+| the note edited and saved | both files still there |
+| the photograph taken out of the text | the note keeps the PDF; the photograph is pending, its 24 hours counted from then |
+| Relaticle back in its place | it opens the PDF that Go stored; a PNG is attached through it to the same note |
+| Go again, the later build | opens the PNG that Relaticle stored; a contact takes three phones, a sixth is refused, and so is a French number without its code |
+| on the operator's phone, in the installed app, a tap on a file | **it does not open**: the editor's link opens a new window, which the app makes a navigation from outside, so the session's cookie is not sent. The same with Relaticle. Changed after (Task 1e) |
+
+**It does not prove** a file attached from the phone's own gallery, a file near 10 MB on the VM (a test covers it), nor the agent attaching one.
