@@ -3,7 +3,7 @@ import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from '
 import { useTranslation } from 'react-i18next';
 import { Files, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { DocumentsNavigation } from './DocumentsNavigation';
-import { DocumentsPhoneBar } from './DocumentsPhoneBar';
+import { DocumentsPending, DocumentsPhoneBar } from './DocumentsPhoneBar';
 import { useDocumentUploads } from './useDocumentUploads';
 import { useMovedWatch } from './movedAway';
 import { useIngestion, useSavedViews } from './useDocumentWorkspace';
@@ -184,6 +184,11 @@ function Surface({
   if (!PAGES.includes(destination)) {
     return <Navigate replace to={{ pathname: '/documents', search }} />;
   }
+  const waiting = (
+    <p role="status" className="p-6">
+      {t('documents.loading')}
+    </p>
+  );
   return (
     <div
       className="flex h-full min-h-0 min-w-0 bg-bg"
@@ -239,9 +244,7 @@ function Surface({
         )}
         <Suspense
           fallback={
-            <p role="status" className="p-6">
-              {t('documents.loading')}
-            </p>
+            reading ? <DocumentsPending mobileMenu={null}>{waiting}</DocumentsPending> : waiting
           }
         >
           <div
