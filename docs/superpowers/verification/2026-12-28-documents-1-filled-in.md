@@ -1,6 +1,6 @@
 # Documents 1, filled in: runs on the lab VM
 
-Plan: [documents-1-filled-in](../plans/2026-12-27-documents-1-filled-in.md). The runs use the operator's own account, with their word, whose library held one
+Plan: `2026-12-27-documents-1-filled-in` (closed, in git). The runs use the operator's own account, with their word, whose library held one
 file. The papers are the invented ones of the study, loaded from the cockpit in the operator's Chrome. No approval card was raised.
 
 **Status: Tasks 1 to 5 of six passed.**
