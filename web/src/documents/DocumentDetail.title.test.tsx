@@ -460,3 +460,26 @@ it('says in the history that the paper was renamed, without the file’s place',
     'Rinominato da te · 18 ott 2026',
   );
 });
+
+describe('Enter in the title', () => {
+  const enter = () => {
+    fireEvent.keyDown(field(), { key: 'Enter' });
+  };
+
+  it('saves as "Salva" does, once however often pressed', async () => {
+    const { sent } = await open();
+    type('Fattura marzo');
+    enter();
+    enter();
+    await title('Fattura marzo');
+    expect(sent()).toEqual(['PUT /api/documents/d2/title']);
+  });
+
+  it('sends nothing when nothing changed, or while a word is composed', async () => {
+    const { sent } = await open();
+    enter();
+    type('Fattura marzo');
+    fireEvent.keyDown(field(), { key: 'Enter', isComposing: true });
+    expect(sent()).toEqual([]);
+  });
+});

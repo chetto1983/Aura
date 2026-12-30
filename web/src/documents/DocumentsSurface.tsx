@@ -12,6 +12,7 @@ import type { ListPlace } from './DocumentsWorkspace';
 import {
   DOCUMENT_DESTINATIONS,
   documentHref,
+  openedFromList,
   readDocumentQuery,
   resultHref,
   writeDocumentQuery,
@@ -65,7 +66,9 @@ function Surface({
   onAskAura,
 }: DocumentsSurfaceProps & { readonly identity: string }) {
   const { t } = useTranslation();
-  const { pathname, search } = useLocation();
+  const location = useLocation();
+  const { pathname, search } = location;
+  const state: unknown = location.state;
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const { '*': tail = '' } = useParams();
@@ -110,6 +113,11 @@ function Surface({
       }}
     />
   );
+  // Back to where the paper was opened from; a paper opened by its address has no step behind it.
+  const leavePaper = () => {
+    if (openedFromList(state)) void navigate(-1);
+    else void navigate(resultHref(params));
+  };
   let content: ReactNode;
   switch (destination) {
     case '':
@@ -148,16 +156,14 @@ function Surface({
       content = (
         <DocumentDetail
           id={docId}
-          onClose={() => {
-            void navigate(resultHref(params));
-          }}
+          onClose={leavePaper}
           onTrashed={(doc) => {
             showTrashed({ moved: [doc], failed: 0 });
-            void navigate(resultHref(params));
+            leavePaper();
           }}
           onRenamed={(id) => {
             const from = params.get('from') ?? '/documents/library';
-            void navigate(documentHref(id, from, query), { replace: true });
+            void navigate(documentHref(id, from, query), { replace: true, state });
           }}
           onOpen={(id, offset) => {
             void navigate(
@@ -166,7 +172,7 @@ function Surface({
                 page: { ...query.page, offset: offset ?? query.page.offset },
               }),
               // Back from any paper walked to is the list, not the paper before.
-              { replace: true },
+              { replace: true, state },
             );
           }}
         />

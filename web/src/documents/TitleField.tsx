@@ -13,6 +13,7 @@ export function TitleField({
   busy,
   className,
   onChange,
+  onEnter,
 }: {
   readonly value: string;
   /** Why the last one was refused, until another is typed. */
@@ -20,6 +21,8 @@ export function TitleField({
   readonly busy: boolean;
   readonly className: string;
   readonly onChange: (title: string) => void;
+  /** Enter saves, as "Salva" does. */
+  readonly onEnter: () => void;
 }) {
   const { t } = useTranslation();
   const reasonId = useId();
@@ -38,6 +41,11 @@ export function TitleField({
               : { 'aria-invalid': true, 'aria-describedby': reasonId })}
             onChange={(event) => {
               onChange(event.target.value);
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              onEnter();
             }}
           />
           <Pencil
