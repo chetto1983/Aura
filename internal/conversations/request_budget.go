@@ -16,6 +16,11 @@ type finalRequestEnvelope struct {
 	Tools    []llm.ToolDef `json:"tools,omitempty"`
 }
 
+// finalRequestCap is what a request may hold beside the output and provider-tokenizer reserves.
+func finalRequestCap(cfg llm.Config) int {
+	return cfg.ContextWindow - max(cfg.MaxOutputTokens, l2MinOutputReservation) - llm.ProviderErrorReserveTokens(cfg)
+}
+
 // ValidateFinalRequestBudget estimates the complete, already-assembled prompt
 // immediately before transport and rejects it when it cannot fit beside the
 // configured output and provider-tokenizer reserves.
@@ -49,9 +54,7 @@ func ValidateFinalRequestBudget(req llm.Request, cfg llm.Config) (int, error) {
 		return 0, fmt.Errorf("final model request token encoder: %w", err)
 	}
 	estimate := countTokens(enc, string(wire))
-	cap := cfg.ContextWindow -
-		max(cfg.MaxOutputTokens, l2MinOutputReservation) -
-		llm.ProviderErrorReserveTokens(cfg)
+	cap := finalRequestCap(cfg)
 	if cap <= 0 || estimate > cap {
 		return estimate, fmt.Errorf(
 			"%w (final request %d tokens, cap %d; output reserve %d, provider reserve %d)",

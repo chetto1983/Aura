@@ -349,6 +349,7 @@ func runChild(ctx context.Context, rc RunConfig, budget *agent.Budget, idx int, 
 	for ev, err := range worker.Run(ic) {
 		if err != nil {
 			report.Status, report.Error = StatusFailed, err.Error()
+			report.willRepeat = errors.Is(err, agent.ErrContextWindowExceeded)
 			slog.Warn("swarm.child.failed", "child", childID, "error", err)
 			break
 		}
