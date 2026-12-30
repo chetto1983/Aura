@@ -217,7 +217,7 @@ func play(t *testing.T, played scenario, pool *pgxpool.Pool, recording crmtest.R
 }
 
 // withOurMarks is the recorded call with the ids of this run where it names what an earlier step made.
-func withOurMarks(t *testing.T, step question, names *crmtest.Names, pairs *crmtest.Pairs, links crmtest.Links) question {
+func withOurMarks(t testing.TB, step question, names *crmtest.Names, pairs *crmtest.Pairs, links crmtest.Links) question {
 	t.Helper()
 	var arguments any
 	if err := decode(step.Arguments, &arguments); err != nil {

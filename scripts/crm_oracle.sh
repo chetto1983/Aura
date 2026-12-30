@@ -20,7 +20,8 @@
 # list and find by name each record written, tell its history, and answer what Go answers, but for
 # the accepted differences (internal/crm/crmserver/way_back*_test.go). Then each opens the files the other
 # attached, and Go's cleaning and Relaticle's app:purge-pending-uploads remove what was left pending.
-# About twenty minutes.
+# About twenty minutes. With AURA_CRM_ORACLE_SETTINGS=1 the scenarios of files and settings are
+# then played the same way on the rows loaded again, about seven minutes more.
 #
 # Run by hand, never by CI: docker/aura-crm pins the image, so its answers do not change.
 #
