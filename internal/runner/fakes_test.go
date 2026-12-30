@@ -253,6 +253,9 @@ func (f *fakeConvStore) assignTurnSeqLocked(p conversations.AppendTurnParams) co
 }
 
 func (f *fakeConvStore) appendTurnFieldsLocked(p conversations.AppendTurnParams) {
+	if p.DeliveryKey != "" && slices.ContainsFunc(f.turns[p.ConversationID], func(t conversations.AppendTurnParams) bool { return t.DeliveryKey == p.DeliveryKey }) {
+		return
+	}
 	p = f.assignTurnSeqLocked(p)
 	f.turns[p.ConversationID] = append(f.turns[p.ConversationID], p)
 	c, ok := f.convs[p.ConversationID]

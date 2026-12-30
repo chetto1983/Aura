@@ -124,7 +124,7 @@ func (w sweeper) settle(ctx context.Context, notice sqlc.ClaimPushNoticeRow) {
 	err := safely(func() (err error) {
 		ctx, cancel := context.WithTimeout(ctx, noticeBudget)
 		defer cancel()
-		if notice.Kind == kindRun {
+		if notice.Kind == kindRun || notice.Kind == kindJob {
 			quietUntil, err = w.tellRun(ctx, notice)
 		} else {
 			quietUntil, err = w.tellWaiting(ctx, notice)

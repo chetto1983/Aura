@@ -25,9 +25,8 @@ var errRowAlreadyExpired = errors.New("steer: row already expired")
 // expiring it: not an error the sweep reports, and not an expiry it counts.
 var errRowHeld = errors.New("steer: row held behind an open parked turn")
 
-// Sweeper expires due aura.steer_queue rows (D-07/D-08): one sweep, two TTL knobs
-// already baked into each row's own expires_at at Push time (steer.PostgresStore.Push),
-// one readable conversation trace per expired row, written in the SAME transaction that
+// Sweeper expires due steers (D-07/D-08): the TTL is already baked into each row's own
+// expires_at at Push time (steer.PostgresStore.Push), with one readable conversation trace per expired row, written in the SAME transaction that
 // marks it expired. Follows internal/runner/approval_expiry.go's shape exactly: list
 // due candidates, loop, commit each outcome, count, never drive a model turn.
 type Sweeper struct {
@@ -44,7 +43,7 @@ func NewSweeper(pool *pgxpool.Pool, conv *conversations.Store) *Sweeper {
 // ExpireDue selects up to limit rows whose expires_at is <= now (a row with
 // expires_at IS NULL is never selected — it never expires), and for each, inside ONE
 // per-row transaction: marks it expired_at/expiry_reason and appends a readable trace
-// naming the row's kind and source to its conversation. A row whose trace append fails
+// naming the row's source to its conversation. A row whose trace append fails
 // is NOT marked expired (the transaction rolls back) — its error joins the returned
 // error rather than aborting the whole pass, so one bad row cannot stall every other
 // due row's expiry. A row already expired by a prior (or concurrent) pass is skipped,
@@ -88,18 +87,15 @@ func (s *Sweeper) ExpireDue(ctx context.Context, now time.Time, limit int) (int,
 }
 
 // expireOne marks ONE row expired and appends its conversation trace atomically. The
-// cutoff/TTL is never recomputed here: it was already baked into row.ExpiresAt per its
-// OWN kind at Push time (D-07's "one sweep, two knobs" means the knobs are consulted
-// once, at write time, not re-derived on every sweep tick).
+// cutoff/TTL is never recomputed here: it was already baked into row.ExpiresAt at Push time.
 func (s *Sweeper) expireOne(ctx context.Context, row sqlc.AuraSteerQueue) error {
 	identityID := row.IdentityID.String()
 	if identityID == "" {
 		return fmt.Errorf("row carries no identity_id")
 	}
-	reason := expiryReasonFor(row.Kind)
 	held := false
 	err := db.WithIdentityTx(ctx, s.pool, identityID, func(q *sqlc.Queries) error {
-		// A result pushed with no wake reaches no held site, so the sweep is the catch-all: behind
+		// A steer pushed with no wake reaches no held site, so the sweep is the catch-all: behind
 		// an open parked turn it holds the row instead of expiring it, and writes no trace that
 		// would land after the parked turn (D24).
 		var err error
@@ -109,7 +105,7 @@ func (s *Sweeper) expireOne(ctx context.Context, row sqlc.AuraSteerQueue) error 
 		return markAndTrace(
 			func() (int64, error) {
 				return q.MarkSteerRowExpired(ctx, sqlc.MarkSteerRowExpiredParams{
-					ExpiryReason: pgtype.Text{String: reason, Valid: true},
+					ExpiryReason: pgtype.Text{String: "steer_ttl_expired", Valid: true},
 					ID:           row.ID,
 					IdentityID:   row.IdentityID,
 				})
@@ -180,26 +176,9 @@ func markAndTrace(mark func() (int64, error), appendTrace func() error) error {
 	return appendTrace()
 }
 
-// expiryReasonFor is the short, machine-stable aura.steer_queue.expiry_reason value —
-// distinct from expiryTraceFor's human-readable conversation trace.
-func expiryReasonFor(kind string) string {
-	if kind == string(KindDelegationResult) {
-		return "delegation_result_ttl_expired"
-	}
-	return "steer_ttl_expired"
-}
-
-// expiryTraceFor is D-08's readable conversation trace, naming the row's kind and
-// source so the agent can truthfully report what did not happen — a delegation-result
-// trace states which worker's report was never delivered; a steer trace states an
-// operator redirect went unheard.
+// expiryTraceFor is D-08's readable conversation trace, naming the steer's source so the agent can
+// truthfully report that an operator redirect went unheard.
 func expiryTraceFor(row sqlc.AuraSteerQueue) string {
-	if row.Kind == string(KindDelegationResult) {
-		return fmt.Sprintf(
-			"A delegated worker's report (source: %s) expired before it reached this conversation and was discarded undelivered.",
-			row.Source,
-		)
-	}
 	return fmt.Sprintf(
 		"An operator steer (source: %s) expired before it reached this conversation and was discarded undelivered.",
 		row.Source,

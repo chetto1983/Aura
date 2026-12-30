@@ -311,6 +311,17 @@ func (s *Store) AdoptIntoThread(ctx context.Context, id, identityID, threadID st
 		})
 }
 
+// BringIntoThread gives the conversation a file one of its background workers delivered, on the call
+// that hands it over. See BringAgentAssetIntoThread for the files it refuses.
+func (s *Store) BringIntoThread(ctx context.Context, id, identityID, threadID, toolCallID string) (Asset, error) {
+	return s.scopedTarget(ctx, id, identityID,
+		func(q *sqlc.Queries, pgID, pgIdentityID pgtype.UUID) (sqlc.AuraAssets, error) {
+			return q.BringAgentAssetIntoThread(ctx, sqlc.BringAgentAssetIntoThreadParams{
+				ID: pgID, IdentityID: pgIdentityID, ThreadID: threadID, ToolCallID: toolCallID,
+			})
+		})
+}
+
 // Delete marks an asset deleting: hidden from every read and write from now on, and left for
 // Finalize once its object is gone.
 func (s *Store) Delete(ctx context.Context, id, identityID string) (Asset, error) {

@@ -38,7 +38,6 @@ export interface WorkerStreamSubscription {
 export interface WorkerStatus {
   readonly child_id: string;
   readonly status: SwarmStatus;
-  readonly reported?: boolean;
   readonly run_id?: string;
   readonly can_cancel?: boolean;
 }
@@ -151,7 +150,6 @@ function decodeWorkerStatus(value: unknown): WorkerStatus | null {
   return {
     child_id: candidate.child_id,
     status: candidate.status,
-    ...(candidate.reported === true ? { reported: true } : {}),
     ...(typeof candidate.run_id === 'string' ? { run_id: candidate.run_id } : {}),
     ...(candidate.can_cancel === true ? { can_cancel: true } : {}),
   };

@@ -182,6 +182,21 @@ WHERE id = $1
   AND deleted_at IS NULL
 RETURNING *;
 
+-- name: BringAgentAssetIntoThread :one
+-- A file a background worker delivered into its own session becomes the conversation's, on the call
+-- that hands it to the person. Only a file of the conversation or of one of its workers
+-- (<conversation>-swarm-<worker>) is taken: an id cannot pull a file out of another chat.
+UPDATE aura.assets
+SET thread_id = sqlc.arg(thread_id),
+    tool_call_id = sqlc.arg(tool_call_id),
+    updated_at = now()
+WHERE id = sqlc.arg(id)
+  AND identity_id = sqlc.arg(identity_id)
+  AND source_kind = 'agent'
+  AND deleted_at IS NULL
+  AND (thread_id = sqlc.arg(thread_id) OR starts_with(thread_id, sqlc.arg(thread_id)::text || '-swarm-'))
+RETURNING *;
+
 -- name: SoftDeleteAsset :one
 -- The durable intent of a delete. Stamping deleted_at hides the row from every identity-scoped
 -- read and every status write, so a job finishing on it later cannot bring it back;

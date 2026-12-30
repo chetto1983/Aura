@@ -57,26 +57,20 @@ const (
 	// FolderMedia holds pictures, clips and sounds. They are browsed, reused as generation inputs
 	// and edited, so they are their own tree rather than ids mixed among documents.
 	FolderMedia AssetFolder = "media/"
-	// FolderReports holds what a helper reported to the agent that called it. The person opens it
-	// from its chat; it is no document of theirs, so the prefix is a reserved one: the file manager
-	// hides it (internal/assets/browser.go) and the ingest skips it (services/ingest/source.py).
-	FolderReports AssetFolder = ".aura-reports/"
 )
 
 // folderPrefix keeps an unknown value out of the key: an upload path that passes something
 // this package does not define lands in the documents tree instead of inventing one.
 func folderPrefix(folder AssetFolder) string {
-	switch folder {
-	case FolderMedia, FolderReports:
+	if folder == FolderMedia {
 		return string(folder)
-	default:
-		return string(FolderChat)
 	}
+	return string(FolderChat)
 }
 
 // AssetKey places an uploaded file where its owner can see it and the reconciler can read
 // it: "<folder>/<assetID><ext>" in the identity's own bucket — media/ for pictures and
-// clips, chat/ for documents, .aura-reports/ for helpers' reports (see AssetFolder). assetID is whatever the caller minted for the
+// clips, chat/ for documents (see AssetFolder). assetID is whatever the caller minted for the
 // object: Presign mints a fresh uuid, and the asset row's own id is the database's, so the two
 // differ and an asset id is never read back out of a key.
 //

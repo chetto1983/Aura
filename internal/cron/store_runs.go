@@ -153,11 +153,6 @@ type PendingNotification struct {
 	TelegramUserID int64
 	// Buttons are the answers the notice offers, kept for the push that waits (migration 0179).
 	Buttons []NoticeButton
-	// SteerQueueID is the migration-0105 sibling of RunID: set instead of RunID
-	// when the row's owner is an aura.steer_queue row being retried (plan 51-10's
-	// delegation nudge sweep), which has no aura.agent_job_runs row. "" for every
-	// scheduler-originated row (unchanged).
-	SteerQueueID string
 	// OriginConversationID is recovered from the durable owner during a sweep:
 	// scheduler run -> task origin, or steer row -> owning conversation. It is
 	// never inferred from IdentityID.
@@ -165,22 +160,15 @@ type PendingNotification struct {
 }
 
 // InsertPendingNotificationParams carries one durable notification queue write.
-// Exactly one of RunID / SteerQueueID must be set — mirrors the DB-level
-// pending_notifications_owner_chk CHECK (migration 0105) so a wiring bug fails loud in
-// Go before the round trip, not as an opaque constraint-violation error.
 type InsertPendingNotificationParams struct {
-	// RunID is the owning aura.agent_job_runs row (the scheduler's own callers,
-	// unchanged). Leave empty when SteerQueueID is set instead.
-	RunID string
-	// SteerQueueID is the owning aura.steer_queue row (plan 51-10's delegation
-	// nudge sweep, owns-but-failed leg). Leave empty when RunID is set instead.
-	SteerQueueID string
-	NotifyRoute  string
-	Body         string
-	NotifyAfter  time.Time
-	Attempts     int
-	LastError    string
-	Status       string
+	// RunID is the owning aura.agent_job_runs row.
+	RunID       string
+	NotifyRoute string
+	Body        string
+	NotifyAfter time.Time
+	Attempts    int
+	LastError   string
+	Status      string
 	// IdentityID snapshots the owning identity so the sweep can route explicitly.
 	IdentityID string
 	// TelegramUserID names the one Telegram account the row is for; 0 for none.
@@ -208,39 +196,21 @@ func (s *Store) ScanStaleRuns(ctx context.Context, staleSeconds float64) ([]Stal
 }
 
 // InsertPendingNotification persists a notification that must be delivered by a
-// later scheduler sweep: either a quiet-hours defer, a failed MCP self-send, or (plan
-// 51-10) a delegation nudge's owns-but-failed leg. Exactly one of RunID /
-// SteerQueueID must be set — mirrored in Go ahead of the DB-level
-// pending_notifications_owner_chk CHECK (migration 0105) so a wiring bug returns a
-// named Go error rather than an opaque constraint violation.
+// later scheduler sweep: either a quiet-hours defer or a failed MCP self-send.
 func (s *Store) InsertPendingNotification(ctx context.Context, p InsertPendingNotificationParams) (PendingNotification, error) {
 	return insertPendingNotification(ctx, s.q, p)
 }
 
 func insertPendingNotification(ctx context.Context, q *sqlc.Queries, p InsertPendingNotificationParams) (PendingNotification, error) {
-	if (p.RunID == "") == (p.SteerQueueID == "") {
-		return PendingNotification{}, fmt.Errorf("insert pending notification: exactly one of RunID / SteerQueueID must be set")
-	}
 	if !ValidNotifyRoute(p.NotifyRoute) {
 		return PendingNotification{}, fmt.Errorf("insert pending notification: notify route %q is not explicit", p.NotifyRoute)
 	}
 	if strings.TrimSpace(p.IdentityID) == "" {
 		return PendingNotification{}, fmt.Errorf("insert pending notification: identity is required")
 	}
-	var runID, steerQueueID pgtype.UUID
-	if p.RunID != "" {
-		var err error
-		runID, err = db.ParseUUID("uuid", p.RunID)
-		if err != nil {
-			return PendingNotification{}, fmt.Errorf("insert pending notification: %w", err)
-		}
-	}
-	if p.SteerQueueID != "" {
-		var err error
-		steerQueueID, err = db.ParseUUID("steer_queue_id", p.SteerQueueID)
-		if err != nil {
-			return PendingNotification{}, fmt.Errorf("insert pending notification: %w", err)
-		}
+	runID, err := db.ParseUUID("uuid", p.RunID)
+	if err != nil {
+		return PendingNotification{}, fmt.Errorf("insert pending notification: %w", err)
 	}
 	status := p.Status
 	if status == "" {
@@ -257,7 +227,6 @@ func insertPendingNotification(ctx context.Context, q *sqlc.Queries, p InsertPen
 	row, err := q.InsertPendingNotification(ctx, sqlc.InsertPendingNotificationParams{
 		ID:             newUUID(),
 		RunID:          runID,
-		SteerQueueID:   steerQueueID,
 		NotifyRoute:    p.NotifyRoute,
 		Body:           p.Body,
 		NotifyAfter:    tsOrNull(notifyAfter),
@@ -408,7 +377,6 @@ func pendingNotificationFromRow(r sqlc.AuraPendingNotifications) PendingNotifica
 		CreatedAt:      r.CreatedAt.Time,
 		UpdatedAt:      r.UpdatedAt.Time,
 		IdentityID:     r.IdentityID,
-		SteerQueueID:   r.SteerQueueID.String(),
 		TelegramUserID: r.TelegramUserID.Int64,
 		Buttons:        rowButtons(r.ID.String(), r.Buttons),
 	}
@@ -427,7 +395,6 @@ func pendingNotificationFromSweepRow(r sqlc.SweepDueNotificationsRow) PendingNot
 		CreatedAt:            r.CreatedAt.Time,
 		UpdatedAt:            r.UpdatedAt.Time,
 		IdentityID:           r.IdentityID,
-		SteerQueueID:         r.SteerQueueID.String(),
 		OriginConversationID: r.OriginConversationID,
 		TelegramUserID:       r.TelegramUserID.Int64,
 		Buttons:              rowButtons(r.ID.String(), r.Buttons),

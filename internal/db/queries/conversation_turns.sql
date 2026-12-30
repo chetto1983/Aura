@@ -257,6 +257,29 @@ WITH RECURSIVE chain AS (
 )
 SELECT MAX(chain.seq)::int AS seq FROM chain;
 
+-- name: RecordIsAnswered :one
+-- Whether Aura answered the record that carries a delivery key: a last word of hers (no calls, not
+-- broken off) stands after it with no message of the person in between. A record from outside is no
+-- answer; the message that stands in for one carries the key with ':said'.
+SELECT EXISTS (
+    SELECT 1
+    FROM aura.conversation_turns record
+    JOIN aura.conversation_turns answer
+      ON answer.conversation_id = record.conversation_id AND answer.seq > record.seq
+    WHERE record.conversation_id = sqlc.arg(conversation_id)
+      AND record.delivery_key = sqlc.arg(delivery_key)::text
+      AND answer.role = 'assistant'
+      AND answer.tool_calls IS NULL
+      AND answer.interrupted_reason IS NULL
+      AND (answer.delivery_key IS NULL OR answer.delivery_key = record.delivery_key || ':said')
+      AND NOT EXISTS (
+          SELECT 1 FROM aura.conversation_turns message
+          WHERE message.conversation_id = record.conversation_id
+            AND message.role = 'user'
+            AND message.seq > record.seq AND message.seq < answer.seq
+      )
+)::boolean AS answered;
+
 -- name: ListTurnsByBranchPath :many
 -- D-09 (CHAT-05): the deterministic leaf->root path walk. Given a selected leaf seq,
 -- follow parent_seq up to the root, then return the turns in root->leaf (seq ASC) order

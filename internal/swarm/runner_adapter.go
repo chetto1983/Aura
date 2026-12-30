@@ -31,7 +31,7 @@ type RunnerAdapter struct {
 	// nil (the zero value) means "no durable queue configured" -- Run then falls
 	// through to the synchronous waves byte-for-byte unchanged, so a boot with no
 	// Postgres pool (e.g. `aura swarm-demo`, tests) never regresses. Set by the
-	// composition root (cmd/aura) only when a pool is available.
+	// composition root (cmd/aura) only where a job's answer can come back by itself.
 	Enqueuer *DelegationEnqueuer
 }
 

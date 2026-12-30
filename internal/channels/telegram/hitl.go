@@ -113,7 +113,11 @@ func (h *hitl) prompt(ctx context.Context, bot botSender, chatID int64, convID s
 	if len(pending) == 0 {
 		return nil
 	}
-	p := pending[0]
+	return h.show(ctx, bot, chatID, convID, pending[0])
+}
+
+// show renders one pause, whichever it is of those that wait.
+func (h *hitl) show(ctx context.Context, bot botSender, chatID int64, convID string, p askuser.Pending) *tele.Message {
 	to := tele.ChatID(chatID)
 	if messagedrafts.IsReviewPause(p.ResumeContext) {
 		draft, ok := h.reviewDraft(ctx, convID, p)

@@ -10,16 +10,16 @@ import (
 	"encoding/json"
 	"log/slog"
 	"os"
+	"slices"
 
 	"github.com/chetto1983/aura/internal/agent"
+	"github.com/chetto1983/aura/internal/db"
 )
 
 // Status values a ChildReport can carry (D-15). They are model-readable: the
 // parent LLM reads these off the collected report to decide aggregation / proxying.
 // StatusRunning, StatusStalled and StatusDeadLetter (51-11, SWARM-12) name the
-// three additional terminal-or-in-flight states the delegation delivery
-// envelope's card and Telegram rendering distinguish (UI-SPEC §4's glyph
-// vocabulary): a background worker still in flight, a worker reaped by its
+// three additional terminal-or-in-flight states: a background worker still in flight, a worker reaped by its
 // own inactivity timer (D-03 -- a stall is final, not a special case of
 // StatusFailed), and a job whose retry budget is exhausted.
 const (
@@ -41,20 +41,47 @@ const (
 // so the parent can proxy it via D-05. Goal and Attempts (51-11) are additive
 // and omitempty, so a synchronous swarm that never sets them is byte-unchanged.
 type ChildReport struct {
-	GoalIndex        int      `json:"goal_index"`
-	ChildID          string   `json:"child_id"`
-	Status           string   `json:"status"`
-	Summary          string   `json:"summary,omitempty"`
-	SummaryTruncated bool     `json:"summary_truncated,omitempty"`
-	Error            string   `json:"error,omitempty"`
-	Question         string   `json:"question,omitempty"`
-	Options          []string `json:"options,omitempty"`
-	ToolCallID       string   `json:"tool_call_id,omitempty"`
-	Goal             string   `json:"goal,omitempty"`
-	Attempts         int      `json:"attempts,omitempty"`
+	GoalIndex  int      `json:"goal_index"`
+	ChildID    string   `json:"child_id"`
+	Status     string   `json:"status"`
+	Summary    string   `json:"summary,omitempty"`
+	Error      string   `json:"error,omitempty"`
+	Question   string   `json:"question,omitempty"`
+	Options    []string `json:"options,omitempty"`
+	ToolCallID string   `json:"tool_call_id,omitempty"`
+	Goal       string   `json:"goal,omitempty"`
+	Attempts   int      `json:"attempts,omitempty"`
+	// Title is the job's, the same in the report of each of its workers.
+	Title string `json:"title,omitempty"`
+	// Files are what the worker delivered, the oldest first.
+	Files []ReportFile `json:"files,omitempty"`
 
 	askedForChange bool // a call that may change state was asked: the delegation is not retried
 	willRepeat     bool // a new run would fail the same way: the delegation is not retried
+}
+
+// ReportFile is a file a worker delivered: stored already, and shown to the person only when Aura
+// sends it.
+type ReportFile struct {
+	AssetID  string `json:"asset_id"`
+	FileName string `json:"filename"`
+}
+
+// deliveredFile is the file an event delivered; false when it delivered none that was stored.
+func deliveredFile(ev *agent.Event) (ReportFile, bool) {
+	id, _ := ev.Actions.ArtifactDelta["asset_id"].(string)
+	name, _ := ev.Actions.ArtifactDelta["filename"].(string)
+	return ReportFile{AssetID: id, FileName: name}, id != "" && name != ""
+}
+
+// storable is a report Postgres takes: jsonb refuses the NUL that a worker relays from a binary file.
+func storable(report ChildReport) ChildReport {
+	report.Summary, report.Error = db.PostgresTextSafe(report.Summary), db.PostgresTextSafe(report.Error)
+	report.Files = slices.Clone(report.Files)
+	for i := range report.Files {
+		report.Files[i].FileName = db.PostgresTextSafe(report.Files[i].FileName)
+	}
+	return report
 }
 
 // dumpTranscript appends ev (via Event.MarshalJSON, one JSON object per line) to
@@ -106,31 +133,4 @@ func marshalReports(reports []ChildReport) (string, error) {
 		return "", err
 	}
 	return string(b), nil
-}
-
-// boundedDeliveryReport keeps the steer rail a notification path rather than
-// a second report archive. The complete report is archived before this copy is
-// built. The model gets a larger bounded summary than the UI card, and an
-// explicit signal to read the complete saved report if it still does not fit.
-func boundedDeliveryReport(report ChildReport) ChildReport {
-	report.Goal = capRunes(report.Goal, maxCardGoalRunes)
-	const maxModelReportRunes = 2048
-	summary := capRunes(report.Summary, maxModelReportRunes)
-	report.SummaryTruncated = summary != report.Summary
-	report.Summary = summary
-	report.Error = capRunes(report.Error, maxCardSummaryRunes)
-	report.Question = capRunes(report.Question, maxCardSummaryRunes)
-
-	const maxAskUserOptions = 4
-	if len(report.Options) > maxAskUserOptions {
-		report.Options = report.Options[:maxAskUserOptions]
-	}
-	if len(report.Options) > 0 {
-		options := make([]string, len(report.Options))
-		for i, option := range report.Options {
-			options[i] = capRunes(option, maxCardGoalRunes)
-		}
-		report.Options = options
-	}
-	return report
 }

@@ -163,38 +163,6 @@ func (q *Queries) CountIngestionJobsByStatus(ctx context.Context, arg CountInges
 	return count, err
 }
 
-const countUnfinishedDelegationJobsForFanout = `-- name: CountUnfinishedDelegationJobsForFanout :one
-SELECT count(*) FROM aura.ingestion_jobs
-WHERE identity_id = $1
-  AND job_type = 'swarm_delegation'
-  AND payload->>'fanout_key' = $2::text
-  AND status IN ('queued', 'running', 'awaiting_input')
-`
-
-type CountUnfinishedDelegationJobsForFanoutParams struct {
-	IdentityID pgtype.UUID `json:"identity_id"`
-	FanoutKey  string      `json:"fanout_key"`
-}
-
-// 51-11 Task 3: the fan-out nudge sweep's eligibility check (delegation_fanout.go's
-// nudgeFanout) -- how many job_type=swarm_delegation rows of one identity still carry this
-// fan-out key in their payload and have not reached a terminal outcome. The three
-// non-terminal statuses are named as a literal list (queued, running, awaiting_input), not
-// as a negation over the terminal ones (succeeded, failed, dead_letter, canceled), so a
-// FUTURE status added to the CHECK vocabulary defaults to "terminal, does not block a
-// fan-out" only if someone deliberately adds it here -- a negation would have silently
-// treated it as non-terminal and blocked every fan-out sharing that status forever.
-// awaiting_input blocks on purpose: a parked worker is going to produce a report, and the
-// operator is already being asked about it through the shipped HITL relay (51-06b) -- the
-// fan-out is not done until that answer resolves the pause one way or another. A fan-out
-// key nobody wrote (or one whose every job already finished) returns 0.
-func (q *Queries) CountUnfinishedDelegationJobsForFanout(ctx context.Context, arg CountUnfinishedDelegationJobsForFanoutParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countUnfinishedDelegationJobsForFanout, arg.IdentityID, arg.FanoutKey)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const createIngestionJob = `-- name: CreateIngestionJob :one
 
 INSERT INTO aura.ingestion_jobs (
@@ -268,6 +236,36 @@ func (q *Queries) CreateIngestionJob(ctx context.Context, arg CreateIngestionJob
 		&i.AttemptGeneration,
 		&i.LeaseGeneration,
 	)
+	return i, err
+}
+
+const getDelegationJobOutcome = `-- name: GetDelegationJobOutcome :one
+SELECT COALESCE(j.payload->>'conversation_id', '')::text AS conversation_id,
+       EXISTS (
+         SELECT 1 FROM aura.ingestion_jobs w
+         WHERE w.identity_id = j.identity_id AND w.job_type = j.job_type AND w.status = 'succeeded'
+           AND w.payload->>'fanout_key' = j.payload->>'fanout_key'
+       ) AS worked
+FROM aura.ingestion_jobs j
+WHERE j.id = $1 AND j.identity_id = $2 AND j.job_type = 'swarm_delegation'
+`
+
+type GetDelegationJobOutcomeParams struct {
+	ID         pgtype.UUID `json:"id"`
+	IdentityID pgtype.UUID `json:"identity_id"`
+}
+
+type GetDelegationJobOutcomeRow struct {
+	ConversationID string `json:"conversation_id"`
+	Worked         bool   `json:"worked"`
+}
+
+// The whole background job one worker is part of (one fan-out key): its chat, and whether any of its
+// workers did what it was sent out for.
+func (q *Queries) GetDelegationJobOutcome(ctx context.Context, arg GetDelegationJobOutcomeParams) (GetDelegationJobOutcomeRow, error) {
+	row := q.db.QueryRow(ctx, getDelegationJobOutcome, arg.ID, arg.IdentityID)
+	var i GetDelegationJobOutcomeRow
+	err := row.Scan(&i.ConversationID, &i.Worked)
 	return i, err
 }
 
@@ -710,7 +708,7 @@ func (q *Queries) RejectAnsweredDelegation(ctx context.Context, arg RejectAnswer
 	return rejected, err
 }
 
-const resolveIngestionJobAwaitingInput = `-- name: ResolveIngestionJobAwaitingInput :execrows
+const resolveIngestionJobAwaitingInput = `-- name: ResolveIngestionJobAwaitingInput :many
 UPDATE aura.ingestion_jobs
 SET status = 'failed',
     error_code = 'awaiting_input_expired',
@@ -720,6 +718,7 @@ SET status = 'failed',
 WHERE id = $2
   AND identity_id = $3
   AND status = 'awaiting_input'
+RETURNING payload
 `
 
 type ResolveIngestionJobAwaitingInputParams struct {
@@ -734,13 +733,26 @@ type ResolveIngestionJobAwaitingInputParams struct {
 // human declining to answer is a different outcome from the worker's own retry budget
 // running out. The conditional UPDATE (status must still be 'awaiting_input') is the
 // idempotency key -- a second sweep pass, or a sweep racing an operator's late answer
-// that already un-parked the row, resolves zero rows.
-func (q *Queries) ResolveIngestionJobAwaitingInput(ctx context.Context, arg ResolveIngestionJobAwaitingInputParams) (int64, error) {
-	result, err := q.db.Exec(ctx, resolveIngestionJobAwaitingInput, arg.ErrorMessage, arg.ID, arg.IdentityID)
+// that already un-parked the row, resolves zero rows. The payload names the job whose answer
+// tells the person that the question expired.
+func (q *Queries) ResolveIngestionJobAwaitingInput(ctx context.Context, arg ResolveIngestionJobAwaitingInputParams) ([][]byte, error) {
+	rows, err := q.db.Query(ctx, resolveIngestionJobAwaitingInput, arg.ErrorMessage, arg.ID, arg.IdentityID)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	return result.RowsAffected(), nil
+	defer rows.Close()
+	items := [][]byte{}
+	for rows.Next() {
+		var payload []byte
+		if err := rows.Scan(&payload); err != nil {
+			return nil, err
+		}
+		items = append(items, payload)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const retryIngestionJob = `-- name: RetryIngestionJob :one

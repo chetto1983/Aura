@@ -146,8 +146,8 @@ func TestTheIdleDelegationLoopsReadNoIdentityAndTheSweepTakesALostWake(t *testin
 }
 
 // A wake outlasts what follows it and tells nothing: a retry due its backoff after its status
-// change. The coordinator needs no window: a complete fan-out whose parent is busy counts as
-// work, so its identity stays warm until the parent takes it (swarm.WakeCompletedFanouts).
+// change. The coordinator needs no window: an ended job whose chat is busy counts as
+// work, so its identity stays warm until the job is answered (swarm.WakeEndedJobs).
 func TestADelegationWakeOutlastsTheWorkThatFollowsItSilently(t *testing.T) {
 	_, delegationWorkers := daemonWorkers(t)
 	for name, due := range map[string]time.Duration{

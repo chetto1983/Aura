@@ -6,12 +6,14 @@ package telegram
 
 import (
 	"context"
+	"iter"
 	"log/slog"
 	"strconv"
 
 	"github.com/ag-ui-protocol/ag-ui/sdks/community/go/pkg/core/events"
 	tele "gopkg.in/telebot.v4"
 
+	"github.com/chetto1983/aura/internal/agent"
 	"github.com/chetto1983/aura/internal/agui"
 	"github.com/chetto1983/aura/internal/reasoningtrace"
 	"github.com/google/uuid"
@@ -65,12 +67,18 @@ type finalTexter interface {
 // final answer is synthesized to a voice note. The TTS-out runs AFTER the text
 // render (it never blocks it) and is ctx-cancel-aware.
 func (t *Telegram) handleTurn(ctx context.Context, bot botSender, chatID int64, msg *TurnMessage, inboundWasVoice bool) {
+	t.showTurn(ctx, bot, chatID, t.deps.Turn(ctx, convID(chatID), msg), inboundWasVoice)
+}
+
+// showTurn is handleTurn for a turn that already is one: the answer to an ended background job, which
+// has no message (job_answer.go).
+func (t *Telegram) showTurn(ctx context.Context, bot botSender, chatID int64, turn iter.Seq2[*agent.Event, error], inboundWasVoice bool) {
 	idgen := agui.NewIDGenerator()
 	runID := uuid.NewString()
 
 	// false: Telegram shows the "💭 Ragionamento" row, never the text (operator, 2026-09-23),
 	// so the translator redacts it before any consumer sees it. The cockpit keeps its own.
-	translated := agui.Translate(convID(chatID), runID, idgen, t.deps.Turn(ctx, convID(chatID), msg), false)
+	translated := agui.Translate(convID(chatID), runID, idgen, turn, false)
 	fo := agui.NewFanout(translated)
 	statusCh := fo.Subscribe()   // → status pane
 	contentCh := fo.Subscribe()  // → renderer

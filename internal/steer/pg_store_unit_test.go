@@ -77,58 +77,41 @@ func TestNewPostgresStoreHonoursExplicitCaps(t *testing.T) {
 // contract: NewPostgresStore must never substitute a default duration for a caller's
 // explicit (including zero/negative) TTL — only Max/MaxBytes get that treatment.
 func TestPostgresStoreTTLNotDefaulted(t *testing.T) {
-	s := NewPostgresStore(nil, Config{SteerTTL: 0, DelegationResultTTL: -1 * time.Second})
-	if s.cfg.SteerTTL != 0 {
-		t.Errorf("SteerTTL = %v, want 0 (untouched)", s.cfg.SteerTTL)
-	}
-	if s.cfg.DelegationResultTTL != -1*time.Second {
-		t.Errorf("DelegationResultTTL = %v, want -1s (untouched)", s.cfg.DelegationResultTTL)
+	s := NewPostgresStore(nil, Config{SteerTTL: -1 * time.Second})
+	if s.cfg.SteerTTL != -1*time.Second {
+		t.Errorf("SteerTTL = %v, want -1s (untouched)", s.cfg.SteerTTL)
 	}
 }
 
-func TestExpiryReasonForNamesTheKind(t *testing.T) {
-	if got := expiryReasonFor(string(KindDelegationResult)); got != "delegation_result_ttl_expired" {
-		t.Errorf("expiryReasonFor(delegation_result) = %q", got)
-	}
-	if got := expiryReasonFor(string(KindSteer)); got != "steer_ttl_expired" {
-		t.Errorf("expiryReasonFor(steer) = %q", got)
-	}
-	if got := expiryReasonFor("unknown-future-kind"); got != "steer_ttl_expired" {
-		t.Errorf("expiryReasonFor(unrecognized) = %q, want the steer fallback (never a panic or empty string)", got)
-	}
-}
-
-// TestPushDelegationResultSharesPushValidation (51-11 Task 3) pins that
-// PushDelegationResultIdempotent runs through the SAME unexported push helper Push
-// itself calls -- empty/oversize rejection happens identically for both
-// entry points, never re-implemented a second time.
-func TestPushDelegationResultSharesPushValidation(t *testing.T) {
-	s := NewPostgresStore(nil, Config{Max: 8, MaxBytes: 64})
-	if err := s.PushDelegationResultIdempotent("conv", SourceWorker, "", "f-key", "dk-1"); !errors.Is(err, ErrEmpty) {
-		t.Fatalf(`PushDelegationResultIdempotent(text="") = %v, want ErrEmpty`, err)
-	}
-	body := strings.Repeat("x", 65)
-	if err := s.PushDelegationResultIdempotent("conv", SourceWorker, body, "f-key", "dk-2"); !errors.Is(err, ErrTooLarge) {
-		t.Fatalf("PushDelegationResultIdempotent(oversize) = %v, want ErrTooLarge", err)
-	}
-}
-
-func TestPushDelegationResultRequiresFanoutKey(t *testing.T) {
-	s := NewPostgresStore(nil, Config{Max: 8, MaxBytes: 64})
-	for _, key := range []string{"", "   "} {
-		if err := s.PushDelegationResultIdempotent("conv", SourceWorker, "report", key, "dk-3"); err == nil || !strings.Contains(err.Error(), "fan-out key is required") {
-			t.Fatalf("PushDelegationResultIdempotent(key=%q) = %v, want explicit key error", key, err)
+// A result that names no job could never wake its answer.
+func TestPushJobResultRefusesWhatCouldNeverBeAnswered(t *testing.T) {
+	const owner = "00000000-0000-4000-8000-000000000001"
+	whole := JobResult{IdentityID: owner, ConversationID: "conv", FanoutKey: "f-a", DeliveryKey: "a1", Body: "report"}
+	for name, broken := range map[string]func(*JobResult){
+		"identity": func(r *JobResult) { r.IdentityID = "someone" }, "chat": func(r *JobResult) { r.ConversationID = "" },
+		"job": func(r *JobResult) { r.FanoutKey = " " }, "delivery key": func(r *JobResult) { r.DeliveryKey = "" },
+		"body": func(r *JobResult) { r.Body = " " },
+	} {
+		result := whole
+		broken(&result)
+		if err := PushJobResultTx(t.Context(), nil, result); err == nil {
+			t.Errorf("a result with no %s was queued", name)
 		}
 	}
 }
 
-// TestPushDelegationResultNilReceiverSafe mirrors Push's own nil-receiver
-// guard ordering (a *PostgresStore boxed into swarm.SteerPublisher can be a
-// non-nil interface wrapping a nil pointer).
-func TestPushDelegationResultNilReceiverSafe(t *testing.T) {
-	var s *PostgresStore
-	if err := s.PushDelegationResultIdempotent("conv", SourceWorker, "hi", "f-key", "dk-4"); err == nil {
-		t.Fatal("PushDelegationResultIdempotent on a nil *PostgresStore = nil, want a non-nil wiring error")
+func TestJobQueueWithoutAPoolSaysSo(t *testing.T) {
+	var none *PostgresStore
+	for _, s := range []*PostgresStore{none, NewPostgresStore(nil, Config{})} {
+		if err := s.PushJobResult(t.Context(), JobResult{}); err == nil {
+			t.Error("PushJobResult without a pool = nil")
+		}
+		if _, err := s.EndedJobs(t.Context(), "", 1); err == nil {
+			t.Error("EndedJobs without a pool = nil")
+		}
+		if _, err := s.JobResults(t.Context(), "", "", ""); err == nil {
+			t.Error("JobResults without a pool = nil")
+		}
 	}
 }
 

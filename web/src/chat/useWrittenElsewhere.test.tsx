@@ -355,7 +355,7 @@ describe('a result and a turn of the page', () => {
 
     stream.give(turn('done', 3, 5));
     await screen.findByText('done');
-    // The conversation's stream says that the run is over (useWorkerReportRefresh).
+    // The conversation's stream says that the run is over (useRunRefresh).
     view.show('c-1', { run_id: 'run-1', status: 'finished' });
     await waitFor(() => {
       expect(screen.getByText('Call the dentist')).toBeTruthy();

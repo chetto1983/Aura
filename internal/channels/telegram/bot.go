@@ -166,6 +166,10 @@ type Deps struct {
 	// continuation turn after a pause resolves is built locally in hitlFor.
 	Resume resumeRunner
 
+	// Jobs is the Runner's answer to an ended background job (job_answer.go). Nil: the channel answers
+	// none.
+	Jobs jobRunner
+
 	// MailFollows applies the answers pressed on a mail follow-up's notice (follow_feedback.go). Nil: a
 	// press answers that it is gone.
 	MailFollows mailFollowAnswers
@@ -218,6 +222,8 @@ type Telegram struct {
 	retry   *pollRetry // the bot's getUpdates retry, halted first at Stop
 	wg      sync.WaitGroup
 	started bool
+	// stopping refuses the turns Aura starts by herself (job_answer.go) once Stop joins the running ones.
+	stopping bool
 
 	// Per-channel dispatch instances, built ONCE at Start from Deps (never per
 	// message): cmds owns the /command intercept + the per-chat /cancel registry; tts
@@ -334,7 +340,7 @@ func (t *Telegram) Start(ctx context.Context) error {
 	t.registerBotCommands(bot)
 
 	t.bot, t.retry = bot, retry
-	t.started = true
+	t.started, t.stopping = true, false
 	t.wg.Go(func() {
 		// Start blocks consuming updates until Stop gracefully shuts the poller
 		// down (telebot Bot.Stop closes the poller's stop channel).
@@ -376,6 +382,7 @@ func (t *Telegram) Stop(_ context.Context) error {
 	t.mu.Lock()
 	bot, retry := t.bot, t.retry
 	started := t.started
+	t.stopping = true
 	t.mu.Unlock()
 
 	if !started || bot == nil {

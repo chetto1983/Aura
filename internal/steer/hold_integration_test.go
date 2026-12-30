@@ -8,7 +8,6 @@ import (
 
 	"github.com/chetto1983/aura/internal/conversations"
 	"github.com/chetto1983/aura/internal/db"
-	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -87,15 +86,12 @@ func TestHeldSteerNeverExpiresUntilReleased(t *testing.T) {
 	}
 }
 
-// Release counts each kind's own TTL from the release, not from the push.
-func TestReleaseRestartsTheKindsOwnTTL(t *testing.T) {
+// Release counts the TTL from the release, not from the push.
+func TestReleaseRestartsTheTTL(t *testing.T) {
 	pool := steerDisposablePool(t)
 	_, convID := seedIdentityAndConversation(t, pool)
-	store := NewPostgresStore(pool, Config{Max: 8, MaxBytes: 16384, SteerTTL: time.Hour, DelegationResultTTL: 3 * time.Hour})
+	store := NewPostgresStore(pool, Config{Max: 8, MaxBytes: 16384, SteerTTL: time.Hour})
 	if err := store.Push(convID, "cockpit", "a steer"); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.PushDelegationResultIdempotent(convID, SourceWorker, "a result", "f-release", "dk-release"); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.Hold(t.Context(), convID); err != nil {
@@ -105,11 +101,8 @@ func TestReleaseRestartsTheKindsOwnTTL(t *testing.T) {
 	if err := store.Release(t.Context(), convID); err != nil {
 		t.Fatalf("Release: %v", err)
 	}
-	for body, ttl := range map[string]time.Duration{"a steer": time.Hour, "a result": 3 * time.Hour} {
-		at := expiresAt(t, pool, convID, body)
-		if !at.Valid || at.Time.Sub(released.Add(ttl)).Abs() > time.Minute {
-			t.Errorf("%s expires_at = %v, want release + %s (%v)", body, at, ttl, released.Add(ttl))
-		}
+	if at := expiresAt(t, pool, convID, "a steer"); !at.Valid || at.Time.Sub(released.Add(time.Hour)).Abs() > time.Minute {
+		t.Errorf("expires_at = %v, want an hour from the release", at)
 	}
 }
 
@@ -135,21 +128,13 @@ func TestHoldLeavesWorkerRowsAlone(t *testing.T) {
 	}
 }
 
-// A result pushed with no wake reaches no held site: past its TTL behind a pending record, the
-// sweep holds it instead of expiring it, writes no trace, and the result stays pending.
+// A steer pushed with no wake reaches no held site: past its TTL behind a pending record, the
+// sweep holds it instead of expiring it, writes no trace, and the steer stays queued.
 func TestSweepHoldsADueRowBehindAnOpenRecord(t *testing.T) {
 	pool := steerDisposablePool(t)
 	owner, convID := seedIdentityAndConversation(t, pool)
-	store := NewPostgresStore(pool, Config{Max: 8, MaxBytes: 16384, DelegationResultTTL: time.Hour})
-	if err := store.PushDelegationResultIdempotent(convID, SourceWorker, "late report", "f-held", "dk-held"); err != nil {
-		t.Fatal(err)
-	}
-	ctx := identityctx.WithIdentityID(t.Context(), owner)
-	if err := db.WithIdentityTxRaw(ctx, pool, owner, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `INSERT INTO aura.ingestion_jobs (job_type,status,idempotency_key,payload,identity_id)
-			VALUES ('swarm_delegation','succeeded','held-job',jsonb_build_object('fanout_key','f-held','wake_parent',true),$1)`, owner)
-		return err
-	}); err != nil {
+	store := NewPostgresStore(pool, Config{Max: 8, MaxBytes: 16384, SteerTTL: time.Hour})
+	if err := store.Push(convID, SourceShell, "late fact"); err != nil {
 		t.Fatal(err)
 	}
 	insertOpenRecord(t, pool, owner, convID)
@@ -161,14 +146,13 @@ func TestSweepHoldsADueRowBehindAnOpenRecord(t *testing.T) {
 	if err != nil || expired != 0 {
 		t.Fatalf("ExpireDue = %d, %v; want the row held, not expired", expired, err)
 	}
-	if at := expiresAt(t, pool, convID, "late report"); at.Valid {
+	if at := expiresAt(t, pool, convID, "late fact"); at.Valid {
 		t.Fatalf("expires_at = %v, want NULL", at.Time)
 	}
 	if after := traceTurns(t, pool, owner, convID); after != before {
 		t.Fatalf("conversation turns %d -> %d, want no expiry trace", before, after)
 	}
-	rows, err := store.ListPendingDelegationResults(ctx, 10)
-	if err != nil || len(rows) != 1 || rows[0].Body != "late report" {
-		t.Fatalf("pending results = %+v, %v; want the held report", rows, err)
+	if got := store.Drain(convID); len(got) != 1 || got[0].Text != "late fact" {
+		t.Fatalf("queued = %+v; want the held steer", got)
 	}
 }

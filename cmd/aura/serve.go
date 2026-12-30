@@ -302,7 +302,8 @@ func bootServe(ctx context.Context, channelOverride func(name string) (enabled, 
 	// channel-driven delivery ingests into an owned Garage asset (WEBART-01). The nil guard
 	// keeps the static/manifest/CLI paths path-only (D-02).
 	if chat.toolHandles.SendFile != nil {
-		chat.toolHandles.SendFile.Assets = sendFileAssetAdapter{svc: chat.assets}
+		library := sendFileAssetAdapter{svc: chat.assets}
+		chat.toolHandles.SendFile.Assets, chat.toolHandles.SendFile.Library = library, library
 	}
 	media := newMediaDeps(chat)
 	wireMediaTools(chat, media)
@@ -493,27 +494,18 @@ func bootServe(ctx context.Context, channelOverride func(name string) (enabled, 
 	steerQueueSweeper := newSteerQueueSweeper(
 		steer.NewSweeper(chat.pool, chat.conv),
 		time.Duration(chat.cfg.SteerQueueTTLSec)*time.Second,
-		time.Duration(chat.cfg.DelegationResultTTLSec)*time.Second,
 	)
 	assetProcessingWorker := newRuntimeAssetProcessingWorker(
 		chat.cfg, chat.pool, chat.assets, chat.cfg.AssetProcessingConcurrent, identityLLMResolver(chat),
 	)
-	// The delegation claim loop's delivery concern (plan 51-10, SWARM-03/09)
-	// carries three legs: the SC#1 conversation record, the SAME steer inbox
-	// instance the AG-UI steer route and the Telegram dispatch already push
-	// operator steers into (chat.steer, D-04/D-05 — a worker report and an
-	// operator steer land in one queue), and the absent-operator channel nudge
-	// through reg (*channels.Registry, already built above). A nil chat.steer
-	// or nil chat.pool degrades every leg to a no-op rather than dereferencing —
-	// see newDelegationDelivery.
-	delegationDelivery := newDelegationDelivery(chat, store, reg)
-	// A runtime wake, like a coordinator's continuation, then runs as a detached run an open
-	// cockpit discovers and attaches to.
+	// A runtime wake, like the answer to an ended job, runs as a detached run an open cockpit
+	// discovers and attaches to.
+	var answerInCockpit func(ctx context.Context, identityID, conversationID, fanoutKey string) (bool, error)
 	if runRegistry != nil && chat.steer != nil {
-		delegationDelivery.PendingResults = steerNudgeAdapter{store: chat.steer}
-		delegationDelivery.Resume = aguiServer.ResumePendingSteer
+		answerInCockpit = aguiServer.ResumePendingSteer
 		backgroundCompletions.hostWakes(aguiServer)
 	}
+	delegationDelivery := newDelegationDelivery(chat, reg, answerInCockpit)
 	delegationWorker := newRuntimeDelegationWorker(chat, delegationDelivery, runRegistry)
 	// One LISTEN connection for the process warms both sets' heats. It runs with the asset
 	// workers, which start before the delegation workers and stop before them (serve_drain.go).

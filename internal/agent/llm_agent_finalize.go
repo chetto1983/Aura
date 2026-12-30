@@ -117,6 +117,11 @@ func (a *LlmAgent) maybeRecoverReasoningOverrun(requestID string, usage llm.Usag
 // with it.
 const stubLeadIn = "Non sono riuscito a completare la sintesi finale, ma ecco i dati che ho raccolto:"
 
+// GaveNoAnswer reports that ev ends a turn whose model never answered: it carries the stub.
+func GaveNoAnswer(ev *Event) bool {
+	return ev.LLMResponse != nil && strings.HasPrefix(ev.LLMResponse.Content, stubLeadIn)
+}
+
 // stub byte caps (D-09, Claude's discretion): each tool-result preview is truncated
 // to stubBulletCap bytes and the whole digest is capped at stubDigestCap bytes so a
 // runaway tool result cannot inflate the terminal Event unboundedly (T-07.1-07).

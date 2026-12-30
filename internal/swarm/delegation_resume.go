@@ -66,6 +66,8 @@ type DelegationResumeState struct {
 	// tool_search assistant ToolCalls entry paired with its RoleTool result), so no
 	// truncation, summarization or reordering may separate that pair.
 	History []llm.Message `json:"history"`
+	// Files are what the worker delivered before it stopped to ask.
+	Files []ReportFile `json:"files,omitempty"`
 	// AnswerContent is empty at park time; Task 2's observer fills it in from the
 	// answered pause's resumed_answer immediately before un-parking.
 	AnswerContent string `json:"answer_content,omitempty"`
@@ -147,6 +149,8 @@ type AnsweredDelegationRejector interface {
 type DelegationResumeObserver struct {
 	Store    DelegationJobStore
 	Rejector AnsweredDelegationRejector
+	// Results takes the report of a rejected row, so that its job's answer tells the person.
+	Results JobResults
 }
 
 // NewDelegationResumeObserver builds an observer bound to store.
@@ -200,6 +204,16 @@ func (o *DelegationResumeObserver) ProcessOnce(ctx context.Context, identityID s
 func (o *DelegationResumeObserver) rejectInvalid(ctx context.Context, job documents.AnsweredAwaitingInputJob, cause error) error {
 	if o.Rejector == nil {
 		return fmt.Errorf("delegation resume observer job %s: no answered-row rejector configured", job.JobID)
+	}
+	// Queued before the row ends: a crash between the two leaves the row to be rejected again.
+	if o.Results != nil {
+		result, err := ExpiredQuestion(job.IdentityID, job.JobID, job.Payload, "the answer to its question could not be used")
+		if err == nil {
+			err = o.Results.PushJobResult(ctx, result)
+		}
+		if err != nil {
+			return fmt.Errorf("delegation resume observer job %s: queue its failure: %w", job.JobID, err)
+		}
 	}
 	_, err := o.Rejector.RejectAnsweredDelegation(ctx, RejectAnsweredDelegationRequest{
 		IdentityID: job.IdentityID, JobID: job.JobID, PendingActionID: job.PendingActionID,

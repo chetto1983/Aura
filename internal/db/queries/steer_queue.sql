@@ -1,4 +1,4 @@
--- The D-06/D-07/D-08 durable steer/delegation-result queue. Push and Drain satisfy a
+-- The D-06/D-07/D-08 durable queue of steers and of ended jobs' results. Push and Drain satisfy a
 -- LOCKED interface contract (Push(conv, source, text string) error /
 -- Drain(conv string) []Message) that carries neither an identity nor a context.Context,
 -- so identity is derived from conv via aura.conversation_owner() (migration 0103) rather
@@ -14,7 +14,8 @@
 -- preserving the pre-Postgres Inbox's exact per-conversation Max semantic, D-11's
 -- catalogue-vs-behavior drift guard). The two are disambiguated in Go by a second,
 -- cheap owner-only probe (conversationOwner) only when execrows is 0 -- never a second
--- round trip on the (overwhelmingly common) success path.
+-- round trip on the (overwhelmingly common) success path. A job's result takes no place in
+-- the cap: the person may write while results wait.
 WITH owner AS (
     SELECT aura.conversation_owner(sqlc.arg(conversation_id)) AS identity_id
 ), capacity AS (
@@ -22,6 +23,7 @@ WITH owner AS (
     FROM aura.steer_queue q, owner
     WHERE q.conversation_id = sqlc.arg(conversation_id)
       AND q.identity_id = owner.identity_id
+      AND q.kind = 'steer'
       AND q.drained_at IS NULL
       AND q.expired_at IS NULL
       AND (q.expires_at IS NULL OR q.expires_at > now())
@@ -34,11 +36,11 @@ WITH owner AS (
       AND q.delivery_key = sqlc.narg(delivery_key)::text
 )
 INSERT INTO aura.steer_queue (
-    identity_id, conversation_id, kind, source, body, expires_at, fanout_key, delivery_key,
+    identity_id, conversation_id, kind, source, body, expires_at, delivery_key,
     target_worker_id, target_run_id
 )
-SELECT owner.identity_id, sqlc.arg(conversation_id), sqlc.arg(kind), sqlc.arg(source),
-       sqlc.arg(body), sqlc.narg(expires_at), sqlc.narg(fanout_key), sqlc.narg(delivery_key),
+SELECT owner.identity_id, sqlc.arg(conversation_id), 'steer', sqlc.arg(source),
+       sqlc.arg(body), sqlc.narg(expires_at), sqlc.narg(delivery_key),
        sqlc.narg(target_worker_id), sqlc.narg(target_run_id)
 FROM owner, capacity
 WHERE owner.identity_id IS NOT NULL
@@ -55,6 +57,8 @@ DO UPDATE SET delivery_key = EXCLUDED.delivery_key;
 SELECT aura.conversation_owner(sqlc.arg(conversation_id))::uuid AS identity_id;
 
 -- name: DrainSteerRows :many
+-- A job's result is not a steer: a running answer leaves it alone, and the job's own answer
+-- takes it (ListJobResults).
 -- The drain IS the claim (the same conditional-update-as-idempotency-key idiom as
 -- MarkPausedStateResumed, not a second concurrency story): FOR UPDATE serializes two
 -- concurrent Drain calls for the SAME conversation_id rather than racing them, so the
@@ -70,6 +74,7 @@ WITH owner AS (
     FROM aura.steer_queue q, owner
     WHERE q.conversation_id = sqlc.arg(conversation_id)
       AND q.identity_id = owner.identity_id
+      AND q.kind = 'steer'
       AND (sqlc.narg(expected_identity_id)::uuid IS NULL OR owner.identity_id = sqlc.narg(expected_identity_id)::uuid)
       AND q.target_run_id IS NOT DISTINCT FROM sqlc.narg(target_run_id)::text
       AND q.drained_at IS NULL
@@ -94,7 +99,8 @@ SELECT * FROM drained ORDER BY created_at, id;
 -- identity_id, so the Go sweep opens ONE identity-scoped transaction per row rather than
 -- one unscoped pass per known identity.
 SELECT * FROM aura.steer_queue
-WHERE drained_at IS NULL
+WHERE kind = 'steer'
+  AND drained_at IS NULL
   AND expired_at IS NULL
   AND expires_at IS NOT NULL
   AND expires_at <= sqlc.arg(cutoff)::timestamptz
@@ -111,39 +117,51 @@ WHERE id = sqlc.arg(id)
   AND identity_id = sqlc.arg(identity_id)
   AND expired_at IS NULL;
 
--- name: ListUnnudgedDelegationResults :many
--- Plan 51-10's absent-operator leg: delegation_result rows the operator never drained
--- (drained_at IS NULL), not expired, not already nudged, past the nudge grace window.
--- A drained row is EXCLUDED by construction (the operator already received it inside a
--- turn -- D-04 -- so nudging it would tell them twice). Unscoped by identity like
--- ListDueSteerRows (aura.steer_queue carries no RLS, migration 0103): a system-wide
--- sweep, not a per-identity request -- each returned row carries its own identity_id.
-SELECT * FROM aura.steer_queue
-WHERE kind = 'delegation_result'
-  AND fanout_key IS NOT NULL
+-- name: HoldSteerRows :execrows
+-- Holds the conversation's queued steers behind an open parked turn: a NULL expires_at never
+-- expires (the sweep skips it, Drain reads it as live), so a steer waits for the turn to close
+-- instead of lapsing while the operator decides. A worker's row is never held: its own runner
+-- reads its expiry (worker.go).
+UPDATE aura.steer_queue
+SET expires_at = NULL
+WHERE conversation_id = sqlc.arg(conversation_id)
+  AND identity_id = aura.conversation_owner(sqlc.arg(conversation_id))
+  AND kind = 'steer'
   AND drained_at IS NULL
   AND expired_at IS NULL
-  AND nudged_at IS NULL
-  AND created_at < sqlc.arg(cutoff)::timestamptz
-ORDER BY created_at, id
-LIMIT sqlc.arg(row_limit);
+  AND target_worker_id IS NULL
+  AND expires_at IS NOT NULL;
 
--- name: ListPendingDelegationResults :many
--- A phone notification does not consume the coordinator's saved input.
-SELECT s.* FROM aura.steer_queue s
-WHERE s.identity_id = sqlc.arg(identity_id)
-  AND kind = 'delegation_result'
-  AND fanout_key IS NOT NULL
+-- name: ReleaseSteerRows :execrows
+-- Gives the conversation's held steers their time to live back, counted from now.
+UPDATE aura.steer_queue
+SET expires_at = sqlc.arg(expires_at)::timestamptz
+WHERE conversation_id = sqlc.arg(conversation_id)
+  AND identity_id = aura.conversation_owner(sqlc.arg(conversation_id))
+  AND kind = 'steer'
   AND drained_at IS NULL
   AND expired_at IS NULL
-  AND (expires_at IS NULL OR expires_at > now())
-  AND EXISTS (
-    SELECT 1 FROM aura.ingestion_jobs registered
-    WHERE registered.identity_id = s.identity_id
-      AND registered.job_type = 'swarm_delegation'
-      AND registered.payload->>'fanout_key' = s.fanout_key
-      AND registered.payload->>'wake_parent' = 'true'
-  )
+  AND target_worker_id IS NULL
+  AND expires_at IS NULL;
+
+-- name: PushJobResult :exec
+-- A worker's report waits here until its job's answer is stored: no cap and no expiry, because
+-- this row is the only thing that brings the result to the person. The owner is the job's own,
+-- so a report outlives a chat deleted meanwhile.
+INSERT INTO aura.steer_queue (identity_id, conversation_id, kind, source, body, fanout_key, delivery_key)
+VALUES (sqlc.arg(identity_id), sqlc.arg(conversation_id), 'delegation_result', sqlc.arg(source),
+        sqlc.arg(body), sqlc.arg(fanout_key)::text, sqlc.arg(delivery_key)::text)
+ON CONFLICT (identity_id, conversation_id, delivery_key) WHERE delivery_key IS NOT NULL DO NOTHING;
+
+-- name: ListEndedJobs :many
+-- The person's jobs whose answer is owed: a result waits, and no worker of the job is still at
+-- work or waits for an answer. Run in the identity's transaction, for the jobs' row security.
+SELECT s.conversation_id, s.fanout_key::text AS fanout_key
+FROM aura.steer_queue s
+WHERE s.identity_id = sqlc.arg(identity_id)
+  AND s.kind = 'delegation_result'
+  AND s.drained_at IS NULL
+  AND s.expired_at IS NULL
   AND NOT EXISTS (
     SELECT 1 FROM aura.ingestion_jobs j
     WHERE j.identity_id = s.identity_id
@@ -151,57 +169,31 @@ WHERE s.identity_id = sqlc.arg(identity_id)
       AND j.payload->>'fanout_key' = s.fanout_key
       AND j.status IN ('queued', 'running', 'awaiting_input')
   )
-ORDER BY created_at, id
+GROUP BY s.conversation_id, s.fanout_key
+ORDER BY min(s.created_at), s.fanout_key
 LIMIT sqlc.arg(row_limit);
 
--- name: MarkFanoutNudged :many
--- The conditional UPDATE is the claim-before-push idempotency key for one complete
--- (identity, fanout_key) set. RETURNING tells the caller which rows THIS pass won: two
--- concurrent sweep passes over the SAME complete fan-out race for the SAME set of
--- unclaimed rows, and the loser's UPDATE matches zero of them (every row already has
--- nudged_at set by the winner), so it returns an empty result and sends nothing.
--- Returning the complete delivery inputs is load-bearing: a sibling result can be
--- inserted after the sweep's candidate SELECT but before this UPDATE. The claim sees
--- and marks that late row, so the renderer must use this atomic result set rather than
--- its stale pre-claim snapshot or the late report is permanently omitted.
-UPDATE aura.steer_queue
-SET nudged_at = now()
+-- name: ListJobResults :many
+SELECT body FROM aura.steer_queue
 WHERE identity_id = sqlc.arg(identity_id)
-  AND fanout_key = sqlc.arg(fanout_key)
-  AND nudged_at IS NULL
+  AND conversation_id = sqlc.arg(conversation_id)
+  AND fanout_key = sqlc.arg(fanout_key)::text
+  AND kind = 'delegation_result'
   AND drained_at IS NULL
   AND expired_at IS NULL
-  AND (expires_at IS NULL OR expires_at > now())
-RETURNING id, identity_id, conversation_id, body, fanout_key;
+ORDER BY created_at, id;
 
--- name: HoldSteerRows :execrows
--- Holds the conversation's queued rows behind an open parked turn: a NULL expires_at never
--- expires (the sweep skips it, Drain and the nudge queries read it as live), so a steer
--- waits for the turn to close instead of lapsing while the operator decides. A worker's row
--- is never held: its own runner reads its expiry (worker.go).
+-- name: DrainJobResults :execrows
+-- Runs once the job's answer is stored. The rows it takes are its idempotency key: the phone is
+-- told in the same transaction, and only by the caller that took some.
 UPDATE aura.steer_queue
-SET expires_at = NULL
-WHERE conversation_id = sqlc.arg(conversation_id)
-  AND identity_id = aura.conversation_owner(sqlc.arg(conversation_id))
+SET drained_at = now()
+WHERE identity_id = sqlc.arg(identity_id)
+  AND conversation_id = sqlc.arg(conversation_id)
+  AND fanout_key = sqlc.arg(fanout_key)::text
+  AND kind = 'delegation_result'
   AND drained_at IS NULL
-  AND expired_at IS NULL
-  AND target_worker_id IS NULL
-  AND expires_at IS NOT NULL;
-
--- name: ReleaseSteerRows :execrows
--- Gives the conversation's held rows their kind's TTL back, counted from now. A kind with no
--- expiry was NULL from its push and is passed NULL here, so it stays NULL.
-UPDATE aura.steer_queue
-SET expires_at = CASE kind WHEN 'steer' THEN sqlc.narg(steer_expires_at)::timestamptz
-                           ELSE sqlc.narg(delegation_result_expires_at)::timestamptz END
-WHERE conversation_id = sqlc.arg(conversation_id)
-  AND identity_id = aura.conversation_owner(sqlc.arg(conversation_id))
-  AND drained_at IS NULL
-  AND expired_at IS NULL
-  AND target_worker_id IS NULL
-  AND expires_at IS NULL
-  AND ((kind = 'steer' AND sqlc.narg(steer_expires_at)::timestamptz IS NOT NULL)
-    OR (kind = 'delegation_result' AND sqlc.narg(delegation_result_expires_at)::timestamptz IS NOT NULL));
+  AND expired_at IS NULL;
 
 -- name: ConversationHasOpenToolApproval :one
 -- Whether a parked call of the conversation is still pending, accepted or running. Run in the

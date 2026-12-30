@@ -32,8 +32,7 @@ type DelegationEnqueueStore interface {
 // job_type=swarm_delegation row per goal. A zero-value Store is a wiring bug
 // (real Go error), never a domain rejection.
 type DelegationEnqueuer struct {
-	Store      DelegationEnqueueStore
-	WakeParent bool
+	Store DelegationEnqueueStore
 }
 
 // delegationQueuedResult is EnqueueDelegation's typed return shape (51-11):
@@ -59,14 +58,6 @@ type delegationQueuedWorker struct {
 	Status    string `json:"status"`
 	Goal      string `json:"goal"`
 }
-
-// delegationEnqueueNote tells the model not to wait for and not to re-dispatch
-// workers it just queued, and names swarm_status as how it checks on them
-// (the ADK "already returned a pending status, do not call again" vocabulary,
-// .planning/research/adk-subagent-visibility-2026-08-29.md).
-const delegationEnqueueNote = "These workers run on their own in the background -- do not wait for them here and do not " +
-	"re-dispatch the same goals. Answer the user now; each worker's report will arrive on its own as it finishes. " +
-	"Call swarm_status with a worker's child_id to check its progress."
 
 // jobTitleRunes bounds the title a person reads in the panel and under the figure.
 const jobTitleRunes = 60
@@ -117,7 +108,6 @@ func EnqueueDelegation(ctx context.Context, enq *DelegationEnqueuer, identityID 
 		payload.ChildID = childID
 		payload.GoalIndex = i
 		payload.FanoutKey = fanoutKey
-		payload.WakeParent = enq.WakeParent
 		m, err := delegationPayloadMap(payload)
 		if err != nil {
 			return "", fmt.Errorf("swarm: delegation payload for goal %d: %w", i, err)
@@ -149,11 +139,7 @@ func EnqueueDelegation(ctx context.Context, enq *DelegationEnqueuer, identityID 
 		}
 		workers[i].ChildID = childID
 	}
-	note := delegationEnqueueNote
-	if enq.WakeParent {
-		note = tools.SwarmCompletionGuidance
-	}
-	b, err := json.Marshal(delegationQueuedResult{Job: fanoutKey, Queued: len(requests), Note: note, Workers: workers})
+	b, err := json.Marshal(delegationQueuedResult{Job: fanoutKey, Queued: len(requests), Note: tools.SwarmCompletionGuidance, Workers: workers})
 	if err != nil {
 		return "", fmt.Errorf("swarm: delegation queued result: %w", err)
 	}

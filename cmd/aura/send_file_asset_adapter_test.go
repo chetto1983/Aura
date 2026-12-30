@@ -70,6 +70,10 @@ func (r *recordingAssetStore) ResetForRetry(context.Context, string, string) (as
 func (r *recordingAssetStore) SetResult(context.Context, string, string, assets.Result) (assets.Asset, error) {
 	return r.asset, nil
 }
+func (r *recordingAssetStore) BringIntoThread(_ context.Context, _, _, threadID, toolCallID string) (assets.Asset, error) {
+	r.asset.ThreadID, r.asset.ToolCallID = threadID, toolCallID
+	return r.asset, nil
+}
 func (r *recordingAssetStore) AdoptIntoThread(context.Context, string, string, string) (assets.Asset, error) {
 	return assets.Asset{}, nil
 }

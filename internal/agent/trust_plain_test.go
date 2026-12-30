@@ -102,3 +102,19 @@ func TestOnlyTheAuthorLineAtTheStartOfARecordGoes(t *testing.T) {
 		}
 	}
 }
+
+// A job's record names its files with the ids send_file takes: a person reads the names alone, and
+// words of the report that look like either of Aura's own parts stay as the worker wrote them.
+func TestAPersonReadsAJobsRecordWithoutItsAuthorLineAndIDs(t *testing.T) {
+	t.Parallel()
+	const id = "0191c0de-0000-7000-8000-00000000a55e"
+	words := "[Background job \"x\"]\n\nsee (asset_id: " + id + ") & <b>"
+	record := JobRecord("Prezzi \"del\" [mese]\n", words+"\n"+JobFile("confronto (1).xlsx", id))
+	if got, want := PlainRecord(record), words+"\n- confronto (1).xlsx"; got != want {
+		t.Errorf("a person reads %q, want %q", got, want)
+	}
+	alone := FrameUntrustedPromptContent(steer.SourceWorker, JobFile("a.xlsx", id))
+	if got := PlainRecord(alone); got != JobFile("a.xlsx", id) {
+		t.Errorf("words outside a job's record were changed: %q", got)
+	}
+}

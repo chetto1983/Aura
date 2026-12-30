@@ -92,6 +92,41 @@ func TestScheduledRunsTellsHowARunEnded(t *testing.T) {
 	}
 }
 
+func (o oneRun) DelegationJobOutcome(ctx context.Context, identityID, jobID string) (string, bool, error) {
+	run, err := o.GetIdentityRun(ctx, identityID, jobID)
+	return run.OriginConversationID, run.Status == "succeeded", err
+}
+
+func TestScheduledRunsTellsHowAJobEnded(t *testing.T) {
+	job := func(status, conversationID string) cron.IdentityRun {
+		return cron.IdentityRun{Status: status, OriginConversationID: conversationID}
+	}
+	thread := telegram.ThreadConversationID(annasTelegram)
+	for name, c := range map[string]struct {
+		read oneRun
+		want push.RunNotice
+	}{
+		"a finished job":           {oneRun{run: job("succeeded", "c")}, push.RunNotice{ConversationID: "c", Kind: push.JobFinished}},
+		"one that did not work":    {oneRun{run: job("dead_letter", "c"), telegram: true}, push.RunNotice{ConversationID: "c", Kind: push.JobFailed}},
+		"in a Telegram chat":       {oneRun{run: job("succeeded", thread), telegram: true}, push.RunNotice{}},
+		"its conversation deleted": {oneRun{run: job("succeeded", "c"), conversationGone: true}, push.RunNotice{}},
+		"gone, or another's":       {oneRun{}, push.RunNotice{}},
+	} {
+		if got, err := (scheduledRuns{jobs: c.read, conversations: c.read, telegram: c.read}).Job(t.Context(), "anna", "run"); err != nil || got != c.want {
+			t.Errorf("%s = %+v, %v; want %+v", name, got, err, c.want)
+		}
+	}
+	for name, read := range map[string]oneRun{
+		"the job":          {run: job("succeeded", "c"), runErr: errors.New("down")},
+		"the conversation": {run: job("succeeded", "c"), convErr: errors.New("down")},
+		"the accounts":     {run: job("succeeded", "c"), tgErr: errors.New("down")},
+	} {
+		if got, err := (scheduledRuns{jobs: read, conversations: read, telegram: read}).Job(t.Context(), "anna", "run"); err == nil || got != (push.RunNotice{}) {
+			t.Errorf("%s unread = %+v, %v; want an error and nothing to tell", name, got, err)
+		}
+	}
+}
+
 // The scheduler reads a missing store as nobody to tell, not as a store it can call.
 func TestRunNotifierIsNilWithoutAStore(t *testing.T) {
 	if notifier := runNotifierOrNil(nil); notifier != nil {

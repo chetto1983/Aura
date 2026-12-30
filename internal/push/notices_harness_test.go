@@ -40,6 +40,8 @@ type street struct {
 	claimed func()
 	// runs is how each scheduled run reads.
 	runs map[string]func() (RunNotice, error)
+	// jobs is how each background job reads.
+	jobs map[string]func() (RunNotice, error)
 
 	mu     sync.Mutex
 	hits   map[string]int
@@ -56,7 +58,7 @@ func newStreet(t *testing.T) *street {
 	s := &street{
 		t: t, pool: pool, store: testStore(t, pool, "a"), pauses: askuser.New(pool), person: pgtest.SeedIdentity(t, pool, "push"),
 		hits: map[string]int{}, status: map[string]int{}, bodies: map[string][]byte{},
-		runs: map[string]func() (RunNotice, error){},
+		runs: map[string]func() (RunNotice, error){}, jobs: map[string]func() (RunNotice, error){},
 	}
 	service := httptest.NewTLSServer(http.HandlerFunc(s.serve))
 	t.Cleanup(service.Close)
@@ -222,6 +224,13 @@ func (s *street) Run(_ context.Context, identityID, runID string) (RunNotice, er
 		return RunNotice{}, errors.New("not a run of this street")
 	}
 	return s.runs[runID]()
+}
+
+func (s *street) Job(_ context.Context, identityID, jobID string) (RunNotice, error) {
+	if identityID != s.person || s.jobs[jobID] == nil {
+		return RunNotice{}, errors.New("not a job of this street")
+	}
+	return s.jobs[jobID]()
 }
 
 func (s *street) sweep() { s.sweepAs(s.t.Context(), s.store) }

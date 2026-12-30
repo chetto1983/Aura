@@ -33,9 +33,9 @@ func TestProcessOnceKeepsClaimingWhileAJobIsInFlight(t *testing.T) {
 			Payload: map[string]any{"goal": goal, "conversation_id": "conv-" + id, "fanout_key": "f-" + id}}
 	}
 	store := &fakeDelegationStore{claimJobs: []documents.IngestionJob{row("slow", "slow goal")}, claimNext: []documents.IngestionJob{row("fast", "fast goal")}}
-	recorder := &fakeConversationRecorder{}
+	results := &fakeJobResults{}
 	l := &DelegationClaimLoop{
-		Store: store, Delivery: &DelegationDelivery{Recorder: recorder, Steer: &fakeSteerPublisher{}, Archiver: successfulReportArchiver()},
+		Store: store, Delivery: delivering(results),
 		IdentityID: identityID, Worker: rc, LeaseDuration: time.Minute,
 	}
 	ctx := withToolCtx(context.Background(), t)
@@ -46,11 +46,11 @@ func TestProcessOnceKeepsClaimingWhileAJobIsInFlight(t *testing.T) {
 	}
 	l.Wait()
 
-	if len(recorder.appended) != 2 {
-		t.Fatalf("recorded %d reports, want both rows delivered", len(recorder.appended))
+	if len(results.results) != 2 {
+		t.Fatalf("recorded %d reports, want both rows delivered", len(results.results))
 	}
-	if recorder.appended[0].conversationID != "conv-fast" {
-		t.Fatalf("recorded order = %+v, want the fast row (claimed while the slow one ran) FIRST", recorder.appended)
+	if results.results[0].ConversationID != "conv-fast" {
+		t.Fatalf("recorded order = %+v, want the fast row (claimed while the slow one ran) FIRST", results.results)
 	}
 }
 
@@ -73,9 +73,9 @@ func TestProcessOnceRunsAClaimedBatchConcurrently(t *testing.T) {
 		{ID: "fast", IdentityID: identityID, JobType: JobTypeSwarmDelegation, MaxAttempts: 3,
 			Payload: map[string]any{"goal": "fast goal", "conversation_id": "conv-fast", "fanout_key": "f-fast"}},
 	}}
-	recorder := &fakeConversationRecorder{}
+	results := &fakeJobResults{}
 	l := &DelegationClaimLoop{
-		Store: store, Delivery: &DelegationDelivery{Recorder: recorder, Steer: &fakeSteerPublisher{}, Archiver: successfulReportArchiver()},
+		Store: store, Delivery: delivering(results),
 		IdentityID: identityID, Worker: rc, LeaseDuration: time.Minute,
 	}
 
@@ -90,52 +90,31 @@ func TestProcessOnceRunsAClaimedBatchConcurrently(t *testing.T) {
 	if tr := store.transitionsSnapshot(); len(tr) != 2 {
 		t.Fatalf("transitions = %+v, want one succeeded transition per row", tr)
 	}
-	if len(recorder.appended) != 2 || recorder.appended[0].conversationID != "conv-fast" {
-		t.Fatalf("recorded order = %+v, want the fast row's report FIRST -- a serial batch would deliver the slow row's first", recorder.appended)
+	if len(results.results) != 2 || results.results[0].ConversationID != "conv-fast" {
+		t.Fatalf("recorded order = %+v, want the fast row's report FIRST -- a serial batch would deliver the slow row's first", results.results)
 	}
 }
 
 // TestProcessJobBindsTheJobIdentityOnce is the boundary proof for defect A
 // (live-check/d03/RESULTS.md): the claim loop's ctx carries NO identityctx, and
 // processJob is the ONE place that binds the claimed row's identity before the
-// worker, the report delivery and the pause-and-park question all read it. Both
-// delivery outcomes are asserted through ProcessOnce on a bare ctx, so a future
-// call site that forgets the bind cannot exist -- there is nothing to forget.
+// worker and a stopped worker's record read it.
 func TestProcessJobBindsTheJobIdentityOnce(t *testing.T) {
-	for _, tc := range []struct {
-		name string
-		out  outcome
-	}{
-		{name: "report delivery", out: outcome{kind: "ok", text: "inbox summarised"}},
-		{name: "pause question delivery", out: outcome{kind: "pause", question: "which inbox?"}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			defer goleak.VerifyNone(t)
-			const goal = "summarise the inbox"
-			const identityID = "11111111-1111-4111-8111-111111111111"
-			rc := testRunConfig(t, newRouter().route(goal, tc.out), 25)
-			store := &fakeDelegationStore{claimJobs: []documents.IngestionJob{{
-				ID: "j1", IdentityID: identityID, JobType: JobTypeSwarmDelegation,
-				Payload:     map[string]any{"goal": goal, "conversation_id": "conv-7", "fanout_key": "f-test"},
-				MaxAttempts: 3,
-			}}}
-			recorder := &fakeConversationRecorder{}
-			l := &DelegationClaimLoop{
-				Store: store, Delivery: &DelegationDelivery{Recorder: recorder, Steer: &fakeSteerPublisher{}, Archiver: successfulReportArchiver()},
-				IdentityID: identityID, Worker: rc, LeaseDuration: time.Minute, PauseParker: newFakePauseAndPark(),
-			}
-
-			if _, err := l.ProcessOnce(withToolCtx(context.Background(), t)); err != nil {
-				t.Fatalf("ProcessOnce = %v", err)
-			}
-			l.Wait()
-			if len(recorder.appended) != 1 {
-				t.Fatalf("appended = %+v, want exactly one recorded turn", recorder.appended)
-			}
-			if got := recorder.appended[0].identityID; got != identityID {
-				t.Fatalf("recorder saw identity %q on ctx, want the claimed job's %q -- a real "+
-					"conversations.Store would have this write hidden by RLS", got, identityID)
-			}
-		})
+	const identityID = "11111111-1111-4111-8111-111111111111"
+	recorder := &fakeConversationRecorder{}
+	l := &DelegationClaimLoop{
+		Store: &fakeDelegationStore{claimJobs: []documents.IngestionJob{{
+			ID: "j1", IdentityID: identityID, JobType: JobTypeSwarmDelegation, MaxAttempts: 3,
+			Payload: map[string]any{"goal": "g", "conversation_id": "conv-7", "fanout_key": "f-test", "operator_cancelled": true},
+		}}},
+		Delivery: &DelegationDelivery{Recorder: recorder}, IdentityID: identityID, LeaseDuration: time.Minute,
+	}
+	if _, err := l.ProcessOnce(context.Background()); err != nil {
+		t.Fatalf("ProcessOnce = %v", err)
+	}
+	l.Wait()
+	if len(recorder.appended) != 1 || recorder.appended[0].identityID != identityID {
+		t.Fatalf("appended = %+v, want one turn written as the claimed job's identity: a real "+
+			"conversations.Store would have it hidden by RLS", recorder.appended)
 	}
 }

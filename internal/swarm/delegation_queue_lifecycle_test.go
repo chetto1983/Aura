@@ -4,15 +4,12 @@ import (
 	"context"
 	"errors"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
 	"go.uber.org/goleak"
 
 	"github.com/chetto1983/aura/internal/documents"
-	"github.com/chetto1983/aura/internal/identityctx"
-	"github.com/chetto1983/aura/internal/steer"
 )
 
 // delegation_queue_lifecycle_test.go is the daemon-free half of DelegationClaimLoop's own
@@ -22,62 +19,6 @@ import (
 // outcome routing through the real runChild. Split out of delegation_queue_unit_test.go
 // (CLAUDE.md's 600-LOC ceiling) -- that file keeps the config resolvers and the payload
 // codec, both pure and unrelated to the loop's own runtime behaviour.
-
-// fakeSteerPublisher records the pushes deliverSuccess/DeliverPreparedReport make, and
-// can fail one, so the ordering contract (push attempted BEFORE the row is
-// transitioned) is observable without a queue. fanoutKeys is parallel to
-// pushes (51-11 Task 3): index i is the fanout key PushDelegationResultIdempotent was
-// called with at pushes[i], or "" for a plain Push -- so a test can assert
-// DeliverPreparedReport wrote payload.FanoutKey without disturbing the many existing
-// assertions against pushes' own "conv|source|text" shape.
-type fakeSteerPublisher struct {
-	mu         sync.Mutex // ProcessOnce runs a claimed batch concurrently (finding F)
-	pushes     []string
-	fanoutKeys []string
-	keys       map[string]bool
-	err        error
-	maxBytes   int
-}
-
-func (f *fakeSteerPublisher) Push(conv, source, text string) error {
-	return f.push(conv, source, text, "")
-}
-
-func (f *fakeSteerPublisher) PushDelegationResultIdempotent(conv, source, text, fanoutKey, deliveryKey string) error {
-	if f.err != nil {
-		return f.err
-	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if f.keys == nil {
-		f.keys = make(map[string]bool)
-	}
-	key := conv + "\x00" + deliveryKey
-	if f.keys[key] {
-		return nil
-	}
-	if f.maxBytes > 0 && len([]byte(text)) > f.maxBytes {
-		return steer.ErrTooLarge
-	}
-	f.keys[key] = true
-	f.pushes = append(f.pushes, conv+"|"+source+"|"+text)
-	f.fanoutKeys = append(f.fanoutKeys, fanoutKey)
-	return nil
-}
-
-func (f *fakeSteerPublisher) push(conv, source, text, fanoutKey string) error {
-	if f.err != nil {
-		return f.err
-	}
-	if f.maxBytes > 0 && len([]byte(text)) > f.maxBytes {
-		return steer.ErrTooLarge
-	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.pushes = append(f.pushes, conv+"|"+source+"|"+text)
-	f.fanoutKeys = append(f.fanoutKeys, fanoutKey)
-	return nil
-}
 
 func TestNewDelegationClaimLoopBindsItsArguments(t *testing.T) {
 	store := &fakeDelegationStore{}
@@ -214,7 +155,7 @@ func TestRecordFailureDeadLettersAtTheAttemptCap(t *testing.T) {
 	l := &DelegationClaimLoop{Store: store, IdentityID: "identity-1"}
 	job := documents.IngestionJob{ID: "j9", IdentityID: "identity-1", AttemptCount: 3, MaxAttempts: 3}
 
-	if err := l.recordFailure(context.Background(), job, errors.New("worker exploded")); err != nil {
+	if err := l.recordFailure(context.Background(), job, ChildReport{}, errors.New("worker exploded")); err != nil {
 		t.Fatalf("recordFailure = %v, want nil once the row is dead-lettered", err)
 	}
 	if len(store.retriesSnapshot()) != 0 {
@@ -225,71 +166,6 @@ func TestRecordFailureDeadLettersAtTheAttemptCap(t *testing.T) {
 	}
 	if msg := store.transitionsSnapshot()[0].ErrorMessage; !strings.Contains(msg, "worker exploded") {
 		t.Fatalf("dead_letter message = %q, want the cause preserved", msg)
-	}
-}
-
-// TestRecordFailureBlocksSucceeded is the plan's own named acceptance test:
-// when the SC#1 conversation record fails (a WARN inside Deliver, not a hard
-// Go error), deliverSuccess must NOT transition the row to succeeded --
-// instead it retries via the shipped attempt_count/next_attempt_at backoff,
-// exactly like any other retryable failure. The push still happens (D-04):
-// a present operator is not denied the mid-turn rail just because the durable
-// copy failed to write.
-func TestRecordFailureBlocksSucceeded(t *testing.T) {
-	store := &fakeDelegationStore{}
-	pub := &fakeSteerPublisher{}
-	recorder := &fakeConversationRecorder{err: errors.New("pool exhausted")}
-	l := &DelegationClaimLoop{
-		Store:      store,
-		Delivery:   &DelegationDelivery{Recorder: recorder, Steer: pub, Archiver: successfulReportArchiver()},
-		IdentityID: "identity-1",
-	}
-	job := documents.IngestionJob{ID: "j1", IdentityID: "identity-1", MaxAttempts: 3}
-	payload := DelegationPayload{Goal: "g", ConversationID: "conv-7", FanoutKey: "f-test"}
-
-	if err := l.deliverSuccess(context.Background(), job, payload, ChildReport{Status: StatusOK, Summary: "done"}); err != nil {
-		t.Fatalf("deliverSuccess = %v, want the record failure absorbed into a retry, not surfaced", err)
-	}
-	if len(store.transitionsSnapshot()) != 0 {
-		t.Fatal("the row must NOT be marked succeeded when the SC#1 record failed")
-	}
-	if len(store.retriesSnapshot()) != 1 {
-		t.Fatalf("retries = %d, want 1 -- a record failure must be retried by the shipped backoff", len(store.retriesSnapshot()))
-	}
-	// D-04: the push still happens even though the record failed.
-	if len(pub.pushes) != 1 {
-		t.Fatalf("pushes = %d, want 1 -- a record failure must not suppress the present-operator rail", len(pub.pushes))
-	}
-}
-
-// TestDeliverSuccessBindsTheJobIdentityForRLS is the plan's own named acceptance test for
-// defect A (live-check/d03/RESULTS.md): the claim loop's own ctx (ProcessOnce's daemon
-// background loop) carries NO identityctx, exactly like the real db_integration proof below.
-// deliverSuccess must bind job.IdentityID onto the ctx it hands to Delivery.Deliver, because
-// the real ConversationRecorder (conversations.Store.AppendTurn) reads identityctx.IdentityID
-// to scope the RLS carrier -- an unbound ctx makes the write invisible to itself and fails
-// "conversation not found", which measured live as every delegation attempt failing to
-// record, the queue retrying the whole worker from scratch, and dead-lettering at the cap.
-func TestDeliverSuccessPassesTheBoundIdentityThrough(t *testing.T) {
-	store := &fakeDelegationStore{}
-	pub := &fakeSteerPublisher{}
-	recorder := &fakeConversationRecorder{}
-	l := &DelegationClaimLoop{Store: store, Delivery: &DelegationDelivery{Recorder: recorder, Steer: pub, Archiver: successfulReportArchiver()}, IdentityID: "identity-1"}
-	job := documents.IngestionJob{ID: "j1", IdentityID: "identity-1"}
-	payload := DelegationPayload{Goal: "g", ConversationID: "conv-7", FanoutKey: "f-test"}
-
-	// The bind is processJob's (TestProcessJobBindsTheJobIdentityOnce); deliverSuccess
-	// must hand the SAME ctx to the recorder, never strip or re-derive it.
-	bound := identityctx.WithIdentityID(context.Background(), job.IdentityID)
-	if err := l.deliverSuccess(bound, job, payload, ChildReport{Status: StatusOK, Summary: "done"}); err != nil {
-		t.Fatalf("deliverSuccess = %v", err)
-	}
-	if len(recorder.appended) != 1 {
-		t.Fatalf("appended = %+v, want exactly one recorded turn", recorder.appended)
-	}
-	if got := recorder.appended[0].identityID; got != job.IdentityID {
-		t.Fatalf("recorder saw identity %q on ctx, want the job's identity %q -- a real "+
-			"conversations.Store would have this write hidden by RLS", got, job.IdentityID)
 	}
 }
 
@@ -367,11 +243,9 @@ func TestProcessJobRunsTheWorkerAndRoutesEveryOutcome(t *testing.T) {
 			wantPushes: 0, wantRetried: true,
 		},
 		{
-			// openPauseAndPark delivers the question through the SAME plan-51-10
-			// seam a consolidated report uses -- 1 push, not 0 (D-04, no new
-			// delivery policy).
+			// The question is asked by its card alone.
 			name: "paused for input", out: outcome{kind: "pause", question: "which inbox?"},
-			wantPushes: 1, wantPaused: true, wantInMsg: "which inbox?",
+			wantPushes: 0, wantPaused: true, wantInMsg: "which inbox?",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -387,10 +261,10 @@ func TestProcessJobRunsTheWorkerAndRoutesEveryOutcome(t *testing.T) {
 				Payload:     map[string]any{"goal": goal, "conversation_id": "conv-7", "fanout_key": "f-test"},
 				MaxAttempts: 3,
 			}}}
-			pub := &fakeSteerPublisher{}
+			results, recorder := &fakeJobResults{}, &fakeConversationRecorder{}
 			parker := newFakePauseAndPark()
 			l := &DelegationClaimLoop{
-				Store: store, Delivery: &DelegationDelivery{Recorder: &fakeConversationRecorder{}, Steer: pub, Archiver: successfulReportArchiver()}, IdentityID: identityID,
+				Store: store, Delivery: &DelegationDelivery{Recorder: recorder, Results: results}, IdentityID: identityID,
 				Worker: rc, LeaseDuration: time.Minute, PauseParker: parker,
 			}
 
@@ -402,8 +276,8 @@ func TestProcessJobRunsTheWorkerAndRoutesEveryOutcome(t *testing.T) {
 			if n != 1 {
 				t.Fatalf("processed = %d, want 1", n)
 			}
-			if len(pub.pushes) != tc.wantPushes {
-				t.Fatalf("pushes = %d, want %d", len(pub.pushes), tc.wantPushes)
+			if len(results.results) != tc.wantPushes || len(recorder.appended) != 0 {
+				t.Fatalf("queued %d results and wrote %d turns, want %d and none", len(results.results), len(recorder.appended), tc.wantPushes)
 			}
 			if tc.wantStatus != "" {
 				if tr := store.transitionsSnapshot(); len(tr) != 1 || tr[0].Status != tc.wantStatus {

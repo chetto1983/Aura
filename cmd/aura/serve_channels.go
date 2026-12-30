@@ -95,6 +95,7 @@ func buildTelegramDeps(chat *chatEnv, tgCfg telegram.Config) telegram.Deps {
 		Model:             chat.cfg.LLM.Model,
 		LLMRuntime:        chat.llmRuntime,
 		Resume:            chat.run,
+		Jobs:              chat.run,
 		Steer:             telegramSteerOrNil(chat.steer),
 		StatusThrottleMS:  tgCfg.StatusThrottleMS,
 		ContentThrottleMS: tgCfg.ContentThrottleMS,

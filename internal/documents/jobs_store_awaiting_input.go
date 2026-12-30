@@ -108,15 +108,21 @@ type ResolveAwaitingInputRequest struct {
 // means "retried to exhaustion" -- a different outcome from a human declining to
 // answer. The conditional UPDATE (status must still be 'awaiting_input') is the
 // idempotency key: a sweep racing an operator's late answer, or a second pass over an
-// already-resolved row, resolves zero rows.
-func (s *PostgresIngestionJobStore) ResolveIngestionJobAwaitingInputTx(ctx context.Context, q *sqlc.Queries, req ResolveAwaitingInputRequest) (int64, error) {
+// already-resolved row, resolves nothing. It returns the row's payload, and whether it was the one
+// that resolved it.
+func (s *PostgresIngestionJobStore) ResolveIngestionJobAwaitingInputTx(ctx context.Context, q *sqlc.Queries, req ResolveAwaitingInputRequest) (map[string]any, bool, error) {
 	identityID, jobID, err := ingestionJobFence(req.IdentityID, req.JobID)
 	if err != nil {
-		return 0, err
+		return nil, false, err
 	}
-	return q.ResolveIngestionJobAwaitingInput(ctx, sqlc.ResolveIngestionJobAwaitingInputParams{
+	resolved, err := q.ResolveIngestionJobAwaitingInput(ctx, sqlc.ResolveIngestionJobAwaitingInputParams{
 		ErrorMessage: req.ErrorMessage, ID: jobID, IdentityID: identityID,
 	})
+	if err != nil || len(resolved) == 0 {
+		return nil, false, err
+	}
+	payload, err := ingestionJobPayloadFromJSON(resolved[0])
+	return payload, true, err
 }
 
 // AnsweredAwaitingInputJob is one parked job whose pause has been answered (the resume

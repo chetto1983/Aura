@@ -16,6 +16,8 @@ import (
 	"github.com/chetto1983/aura/internal/identityctx"
 )
 
+const wokenJob = "f-0123456789abcdef"
+
 type coordinatorWakeRunner struct {
 	detachLockRunner
 	pending      atomic.Bool
@@ -23,7 +25,10 @@ type coordinatorWakeRunner struct {
 	release      chan struct{}
 }
 
-func (r *coordinatorWakeRunner) PreparePendingSteer(ctx context.Context, _ string) (iter.Seq2[*agent.Event, error], bool, error) {
+func (r *coordinatorWakeRunner) PreparePendingSteer(ctx context.Context, _, job string) (iter.Seq2[*agent.Event, error], bool, error) {
+	if job != wokenJob {
+		return nil, false, errors.New("the wrong job was prepared")
+	}
 	r.preparations.Add(1)
 	if !r.pending.CompareAndSwap(true, false) {
 		return nil, false, nil
@@ -49,11 +54,11 @@ func TestCoordinatorWakeIsScopedDeferredAndResumable(t *testing.T) {
 	s, srv := newDetachTestServer(t, r, &fakeConvStore{known: map[string]bool{conv: true}}, ServerConfig{})
 	ctx := identityctx.WithIdentityID(context.Background(), localIdentityID)
 	r.locked.Store(true)
-	if started, err := s.ResumePendingSteer(ctx, localIdentityID, conv); err != nil || started || r.preparations.Load() != 0 {
+	if started, err := s.ResumePendingSteer(ctx, localIdentityID, conv, wokenJob); err != nil || started || r.preparations.Load() != 0 {
 		t.Fatalf("busy wake started=%v err=%v", started, err)
 	}
 	r.locked.Store(false)
-	if started, err := s.ResumePendingSteer(ctx, localIdentityID, conv); err != nil || !started {
+	if started, err := s.ResumePendingSteer(ctx, localIdentityID, conv, wokenJob); err != nil || !started {
 		t.Fatalf("wake started=%v err=%v", started, err)
 	}
 	sess, ok := s.runs.LiveForThread(localIdentityID, conv)
@@ -83,11 +88,14 @@ func TestCoordinatorWakeIsScopedDeferredAndResumable(t *testing.T) {
 	if s.runs.coordinatorStatus(localIdentityID, conv).Status != "finished" {
 		t.Fatal("missing terminal discovery")
 	}
-	if started, err := s.ResumePendingSteer(ctx, localIdentityID, conv); err != nil || started {
+	if started, err := s.ResumePendingSteer(ctx, localIdentityID, conv, wokenJob); err != nil || started {
 		t.Fatalf("consumed batch woke again: %v %v", started, err)
 	}
 	if _, live := s.runs.LiveForThread(localIdentityID, conv); live || r.locked.Load() {
 		t.Fatal("a continuation with nothing to deliver stayed live or kept the lock")
+	}
+	if s.runs.coordinatorStatus(localIdentityID, conv).RunID != sess.RunID {
+		t.Fatal("a job with nothing to answer yet showed the page a run")
 	}
 }
 
@@ -107,7 +115,7 @@ func TestCoordinatorWakeLocksAsItsOwner(t *testing.T) {
 	const conv = "23232323-2323-2323-2323-232323232323"
 	r := &identityLockRunner{}
 	s, _ := newDetachTestServer(t, r, &fakeConvStore{known: map[string]bool{conv: true}}, ServerConfig{})
-	if started, err := s.ResumePendingSteer(context.Background(), localIdentityID, conv); started || err != nil {
+	if started, err := s.ResumePendingSteer(context.Background(), localIdentityID, conv, wokenJob); started || err != nil {
 		t.Fatalf("started=%v err=%v, want nothing to deliver", started, err)
 	}
 	if r.lockedAs != localIdentityID {
@@ -120,11 +128,11 @@ type operationWakeRunner struct {
 	operations []idempotency.Operation
 }
 
-func (r *operationWakeRunner) PreparePendingSteer(ctx context.Context, conv string) (iter.Seq2[*agent.Event, error], bool, error) {
+func (r *operationWakeRunner) PreparePendingSteer(ctx context.Context, conv, job string) (iter.Seq2[*agent.Event, error], bool, error) {
 	if operation, ok := idempotency.OperationFromContext(ctx); ok {
 		r.operations = append(r.operations, operation)
 	}
-	return r.coordinatorWakeRunner.PreparePendingSteer(ctx, conv)
+	return r.coordinatorWakeRunner.PreparePendingSteer(ctx, conv, job)
 }
 
 // TestCoordinatorWakeCarriesAnOperation: the gateway denies every mutating call of a turn with no
@@ -134,7 +142,7 @@ func TestCoordinatorWakeCarriesAnOperation(t *testing.T) {
 	r := &operationWakeRunner{}
 	s, _ := newDetachTestServer(t, r, &fakeConvStore{known: map[string]bool{conv: true}}, ServerConfig{})
 	for range 2 {
-		if _, err := s.ResumePendingSteer(context.Background(), localIdentityID, conv); err != nil {
+		if _, err := s.ResumePendingSteer(context.Background(), localIdentityID, conv, wokenJob); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -155,11 +163,11 @@ func TestCoordinatorWakeRefusesWhatItCannotHost(t *testing.T) {
 	ctx := context.Background()
 	known := &fakeConvStore{known: map[string]bool{conv: true}}
 
-	if started, err := NewServer(&coordinatorWakeRunner{}, known, ServerConfig{}).ResumePendingSteer(ctx, localIdentityID, conv); started || err != nil {
+	if started, err := NewServer(&coordinatorWakeRunner{}, known, ServerConfig{}).ResumePendingSteer(ctx, localIdentityID, conv, wokenJob); started || err != nil {
 		t.Fatalf("without a run registry: started=%v err=%v, want a quiet no", started, err)
 	}
 	unlockable, _ := newDetachTestServer(t, &detachLockRunner{}, known, ServerConfig{})
-	if started, err := unlockable.ResumePendingSteer(ctx, localIdentityID, conv); started || err == nil {
+	if started, err := unlockable.ResumePendingSteer(ctx, localIdentityID, conv, wokenJob); started || err == nil {
 		t.Fatalf("a runner that cannot consume a pending steer: started=%v err=%v", started, err)
 	}
 
@@ -171,11 +179,11 @@ func TestCoordinatorWakeRefusesWhatItCannotHost(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer busy.finish()
-	if started, err := full.ResumePendingSteer(ctx, localIdentityID, conv); started || !errors.Is(err, errRunRegistryFull) {
+	if started, err := full.ResumePendingSteer(ctx, localIdentityID, conv, wokenJob); started || !errors.Is(err, errRunRegistryFull) {
 		t.Fatalf("a full registry: started=%v err=%v, want errRunRegistryFull", started, err)
 	}
-	if r.locked.Load() || r.preparations.Load() != 0 || !r.pending.Load() {
-		t.Fatal("a refused continuation kept the lock or consumed the saved batch")
+	if r.locked.Load() {
+		t.Fatal("a refused continuation kept the lock")
 	}
 }
 
@@ -183,7 +191,7 @@ func TestCoordinatorWakeRefusesInvalidOrMissingOwnerBeforePreparation(t *testing
 	r := &coordinatorWakeRunner{release: make(chan struct{})}
 	s, _ := newDetachTestServer(t, r, &fakeConvStore{known: map[string]bool{}}, ServerConfig{})
 	for _, ids := range [][2]string{{"", "21212121-2121-2121-2121-212121212121"}, {localIdentityID, "invalid"}, {localIdentityID, "21212121-2121-2121-2121-212121212121"}} {
-		if started, err := s.ResumePendingSteer(context.Background(), ids[0], ids[1]); err == nil || started {
+		if started, err := s.ResumePendingSteer(context.Background(), ids[0], ids[1], wokenJob); err == nil || started {
 			t.Fatalf("accepted invalid route: %v", ids)
 		}
 	}

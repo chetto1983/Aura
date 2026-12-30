@@ -544,6 +544,7 @@ func assembleChatEnv(
 		// plan 02) — avoids the classic Go nil-interface trap (D-06).
 		Steer:           runner.SteerInboxOrNil(steerInbox),
 		SteerHold:       runner.SteerHolderOrNil(steerInbox),
+		Jobs:            jobInboxOrNil(pool, steerInbox, convStore),
 		BackgroundCalls: toolHandles.BackgroundCalls,
 	}
 	wireChatReasoningMemory(&deps, reasoningMemory)
@@ -568,9 +569,9 @@ func assembleChatEnv(
 	return &chatEnv{cfg: cfg, pool: pool, conv: convStore, pause: pauseStore, identity: idStore, run: run, client: client, llmRuntime: llmRuntime, credentials: credentials, memoryEmbedder: memoryDense, memoryClients: memoryClients, documentEmbedder: documentQuery, reg: reg, gateway: gw, operations: operations, toolInvocations: toolInvocationStore, deleteReconciler: deleteReconciler, conversationProjector: conversationProjector, memoryCaptureQueue: memoryCaptureQueue, reasoningWriter: reasoningWriter, toolHandles: toolHandles, mcpClosers: mcpClosers, sandboxRouter: sandboxRouter, elicitation: elicitation, steer: steerInbox, chatGPTPlan: chatGPTPlan}, nil
 }
 
-// newSteerInbox builds the process-wide mid-turn steer/delegation-result store from
-// the ratified AURA_AGUI_RUN_STEER* caps (amendment #132 item 10) and the D-06/D-07
-// per-kind TTLs (Phase 51 plan 02, AURA_STEER_QUEUE_TTL_SEC / AURA_DELEGATION_RESULT_TTL_SEC),
+// newSteerInbox builds the process-wide store of the mid-turn steers and of the job results from
+// the ratified AURA_AGUI_RUN_STEER* caps (amendment #132 item 10) and the D-06/D-07 TTL of a
+// steer (AURA_STEER_QUEUE_TTL_SEC; a job result does not expire),
 // EXPLICITLY — never a zero steer.Config. internal/steer's own package-level fallbacks
 // (defaultMax=32, defaultMaxBytes=32768) exist only for a caller that never wires a
 // Config at all; this composition root is not that caller, so passing cfg's fields
@@ -578,9 +579,8 @@ func assembleChatEnv(
 // catalogue-vs-loader drift, reproduced one layer down, that 52-04 exists to close.
 func newSteerInbox(pool *pgxpool.Pool, cfg *config.Config) *steer.PostgresStore {
 	return steer.NewPostgresStore(pool, steer.Config{
-		Max:                 cfg.AGUISteer.Max,
-		MaxBytes:            cfg.AGUISteer.MaxBytes,
-		SteerTTL:            time.Duration(cfg.SteerQueueTTLSec) * time.Second,
-		DelegationResultTTL: time.Duration(cfg.DelegationResultTTLSec) * time.Second,
+		Max:      cfg.AGUISteer.Max,
+		MaxBytes: cfg.AGUISteer.MaxBytes,
+		SteerTTL: time.Duration(cfg.SteerQueueTTLSec) * time.Second,
 	})
 }

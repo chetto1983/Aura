@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"io"
 	"os"
 
 	"github.com/chetto1983/aura/internal/agent/tools"
@@ -16,7 +17,10 @@ import (
 type sendFileAssetAdapter struct{ svc *assets.Service }
 
 // Compile-time proof the adapter satisfies the tool's seam.
-var _ tools.AssetDeliverer = sendFileAssetAdapter{}
+var (
+	_ tools.AssetDeliverer = sendFileAssetAdapter{}
+	_ tools.AgentFiles     = sendFileAssetAdapter{}
+)
 
 // IngestAgentDelivery opens the (already send_file-workspace-fenced + 50-MiB-gated) host file and
 // ingests its bytes as an owned, thread-scoped asset via IngestAgentFile, returning the created
@@ -42,4 +46,19 @@ func (a sendFileAssetAdapter) IngestAgentDelivery(ctx context.Context, d tools.A
 		return "", err
 	}
 	return asset.ID, nil
+}
+
+// OpenAgentFile opens one of the person's own files, whichever conversation it is of: BringIntoThread
+// is what refuses one that is not this conversation's.
+func (a sendFileAssetAdapter) OpenAgentFile(ctx context.Context, identityID, assetID string) (io.ReadCloser, tools.AgentFile, error) {
+	body, asset, err := a.svc.OpenForIdentity(ctx, assetID, identityID)
+	if err != nil {
+		return nil, tools.AgentFile{}, err
+	}
+	return body, tools.AgentFile{FileName: asset.FileName, MIMEType: asset.MIMEType}, nil
+}
+
+func (a sendFileAssetAdapter) BringIntoThread(ctx context.Context, identityID, threadID, toolCallID, assetID string) error {
+	_, err := a.svc.BringIntoThread(ctx, identityID, assetID, threadID, toolCallID)
+	return err
 }

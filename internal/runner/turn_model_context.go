@@ -20,6 +20,8 @@ type turnInput struct {
 	// followOn marks a turn that runs on the request of the one before it: the branch leaf and the
 	// files that request names are that message's, not this one's.
 	followOn bool
+	// end, when set, is told how the turn ended, and the caller answers for one that ended badly.
+	end *turnEnd
 }
 
 // titleSource is what the conversation is named after: the text the person typed this

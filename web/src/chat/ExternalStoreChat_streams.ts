@@ -12,7 +12,7 @@ import { placeTurn } from './ExternalStoreChat_tree';
 import { streamPost } from './sseAdapter';
 import type { ElicitationSignal } from './sseAdapter_elicitation';
 import { fetchThreadHistory } from './threadHistory';
-import { showHistory } from './workers/useWorkerReportRefresh';
+import { showHistory } from './showHistory';
 
 // ExternalStoreChat_streams — the scaffolding every non-primary stream shares: cancel the
 // history load in flight, take the run lock, open one AbortController, fold the assistant turn in, surface an error as a turn, and settle.

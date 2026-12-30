@@ -114,8 +114,8 @@ func Run(ctx context.Context, rc RunConfig, goals []string) (string, error) {
 	// goal (D-01, no new table) and returns a model-readable "queued" summary
 	// IMMEDIATELY. No worker is constructed here; the daemon-resident
 	// DelegationClaimLoop (delegation_queue.go, wired at cmd/aura) runs them out
-	// of band and delivers the consolidated report via the shipped steer rail
-	// (D-04). depth>1 (a future nested/worker-issued delegation, SWARM-04,
+	// of band, and the job's answer brings their reports to the person
+	// (delegation_delivery.go). depth>1 (a future nested/worker-issued delegation, SWARM-04,
 	// expanded in plan 51-05) is UNTOUCHED -- it always runs the synchronous
 	// waves below, regardless of whether an Enqueuer happens to be configured.
 	if rc.Enqueuer != nil && rc.Depth <= 1 {
@@ -370,6 +370,9 @@ func runChild(ctx context.Context, rc RunConfig, budget *agent.Budget, idx int, 
 		}
 		_ = dumpTranscript(rc.Cfg.RunDir, rc.ConvID, childID, *ev)
 		report.askedForChange = report.askedForChange || ev.AsksForChange(registry)
+		if file, delivered := deliveredFile(ev); delivered {
+			report.Files = append(report.Files, file)
+		}
 		if ai := ev.Actions.AwaitingInput; ai != nil {
 			report.Status = StatusNeedsUserInput
 			report.Question = ai.Question

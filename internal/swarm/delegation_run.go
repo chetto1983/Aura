@@ -25,10 +25,8 @@ import (
 // openPauseAndPark mints the pause's fence (D-12) and level identity (D-13), persists
 // the full DelegationResumeState into the job's payload, and writes the pause AND the
 // park in ONE transaction via l.PauseParker -- a pause with no parked row would be
-// answered into nothing; a parked row with no pause would never be answered. On success
-// it surfaces the question through the SAME plan-51-10 delivery seam the consolidated
-// report uses (record to the origin conversation AND push where reachable, d3ab8243c)
-// -- no new delivery policy. Explicitly does NOT auto-deny (D-13: hermes'
+// answered into nothing; a parked row with no pause would never be answered. The question
+// is asked by its card alone: no turn and no steer carry it. Explicitly does NOT auto-deny (D-13: hermes'
 // _subagent_auto_deny is the fallback only where no durable queue exists, and this
 // phase has one) and does NOT reuse the agent_job path (its maxAutoRejects=8 is the
 // exact inverse of SWARM-06).
@@ -58,6 +56,7 @@ func (l *DelegationClaimLoop) openPauseAndPark(ctx context.Context, job document
 		PauseToken:        pauseToken,
 		AgentIdentity:     job.IdentityID,
 		History:           history,
+		Files:             append(payload.deliveredBefore(), storable(report).Files...),
 	}
 	payloadMap, err := delegationPayloadMap(resumed)
 	if err != nil {
@@ -103,12 +102,8 @@ func (l *DelegationClaimLoop) openPauseAndPark(ctx context.Context, job document
 		return nil
 	}
 
-	if l.Delivery != nil {
-		questionText := fmt.Sprintf("Worker asks: %s", report.Question)
-		// ctx carries the job's identity (bound once in processJob) for the recorder's RLS write.
-		if _, derr := l.Delivery.Deliver(ctx, payload, "question:"+pendingActionID, questionText); derr != nil {
-			return fmt.Errorf("delegation question deliver: %w", derr)
-		}
+	if l.Delivery != nil && l.Delivery.Asked != nil {
+		l.Delivery.Asked(ctx, job.IdentityID, payload.ConversationID, pauseToken)
 	}
 	return nil
 }

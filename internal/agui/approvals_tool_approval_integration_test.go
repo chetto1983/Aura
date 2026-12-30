@@ -141,7 +141,7 @@ func newParkedHTTP(t *testing.T, detach bool, skill *parkedSkill, rounds ...agen
 	committer := runner.NewPoolResumeCommitter(pool, conv, pauses)
 	committer.SetToolApprovals(records)
 	ledger := toolinvocations.New(pool)
-	queue := steer.NewPostgresStore(pool, steer.Config{Max: 8, MaxBytes: 16384, SteerTTL: time.Hour, DelegationResultTTL: time.Hour})
+	queue := steer.NewPostgresStore(pool, steer.Config{Max: 8, MaxBytes: 16384, SteerTTL: time.Hour})
 	reg := tools.NewRegistry()
 	reg.Register(tools.TextResponse{})
 	reg.Register(tools.AskUser{})

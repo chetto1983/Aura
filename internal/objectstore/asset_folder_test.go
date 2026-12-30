@@ -18,7 +18,6 @@ func TestAssetFolderSeparatesMediaFromDocuments(t *testing.T) {
 	}{
 		{name: "an image", folder: FolderMedia, want: "media/"},
 		{name: "a clip", folder: FolderMedia, want: "media/"},
-		{name: "a helper's report", folder: FolderReports, want: ".aura-reports/"},
 		{name: "a document", folder: FolderChat, want: "chat/"},
 		{name: "an unset folder falls back to the documents tree", folder: "", want: "chat/"},
 	} {

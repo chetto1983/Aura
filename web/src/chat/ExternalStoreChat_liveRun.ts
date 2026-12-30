@@ -10,7 +10,7 @@ import {
 import type { StopRequest } from '../approvals/approvalState';
 import { fetchOpenElicitations } from '../questions/elicitationApi';
 import { attachRun } from './sseResume';
-import { showHistory } from './workers/useWorkerReportRefresh';
+import { showHistory } from './showHistory';
 import type { SteerNotice } from './sseAdapter';
 import type { ElicitationQuestion, ElicitationSignal } from './sseAdapter_elicitation';
 

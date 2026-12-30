@@ -33,7 +33,6 @@ type objectIngest struct {
 	sizeBytes     int64
 	reader        io.Reader
 	scope         Scope
-	folder        objectstore.AssetFolder
 	metadata      map[string]any
 	enforceLimits bool
 	process       bool
@@ -71,10 +70,7 @@ func (s *Service) ingestObject(ctx context.Context, in objectIngest) (Asset, err
 	if err != nil {
 		return Asset{}, err
 	}
-	folder := in.folder
-	if folder == "" {
-		folder = folderFor(modality)
-	}
+	folder := folderFor(modality)
 	place := objectstore.PlaceAsset(objectAssetID(scope, in.identityID, in.sourceRef, name), name, folder)
 	asset, err := s.Store.Create(ctx, CreateRequest{
 		IdentityID:        in.identityID,
@@ -165,7 +161,6 @@ func (s *Service) IngestAgentFile(ctx context.Context, req AgentIngestRequest) (
 		sizeBytes:     req.SizeBytes,
 		reader:        req.Reader,
 		scope:         ScopeThread,
-		folder:        req.Folder,
 		metadata:      metadata,
 		enforceLimits: false,
 		process:       false,

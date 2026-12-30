@@ -264,7 +264,7 @@ func TestDelegationDeadLettersAtMaxAttempts(t *testing.T) {
 	store := documents.NewPostgresIngestionJobStore(pool)
 	loop := &DelegationClaimLoop{
 		Store: store, IdentityID: identityID, WorkerID: "test-worker",
-		Delivery: &DelegationDelivery{Recorder: &fakeConversationRecorder{}, Archiver: successfulReportArchiver()},
+		Delivery: delivering(&fakeJobResults{}),
 	}
 
 	job, err := store.Create(ctx, documents.CreateIngestionJobRequest{
@@ -287,7 +287,7 @@ func TestDelegationDeadLettersAtMaxAttempts(t *testing.T) {
 		t.Fatalf("claimed %d rows, want 1", len(claimed))
 	}
 	// attempt_count is now 1 == max_attempts (1): the NEXT failure must dead-letter.
-	if err := loop.recordFailure(ctx, claimed[0], fmt.Errorf("simulated worker failure")); err != nil {
+	if err := loop.recordFailure(ctx, claimed[0], ChildReport{}, fmt.Errorf("simulated worker failure")); err != nil {
 		t.Fatalf("recordFailure: %v", err)
 	}
 
@@ -326,13 +326,12 @@ func TestExpiredFinalAttemptRecoversAsDeliveryOnly(t *testing.T) {
 
 	const goal = "must not execute again"
 	router := newRouter().route(goal, outcome{kind: "fail"})
-	recorder := &fakeConversationRecorder{}
-	pub := &fakeSteerPublisher{err: fmt.Errorf("steer unavailable")}
+	results := &fakeJobResults{err: fmt.Errorf("queue unavailable")}
 	store := documents.NewPostgresIngestionJobStore(pool)
 	loop := &DelegationClaimLoop{
 		Store: store, IdentityID: identityID, WorkerID: "recovery-worker",
 		Worker: testRunConfig(t, router, 25), RetryBackoff: time.Nanosecond,
-		Delivery: &DelegationDelivery{Recorder: recorder, Steer: pub, Archiver: successfulReportArchiver()},
+		Delivery: delivering(results),
 	}
 
 	job, err := store.Create(ctx, documents.CreateIngestionJobRequest{
@@ -385,7 +384,7 @@ func TestExpiredFinalAttemptRecoversAsDeliveryOnly(t *testing.T) {
 		t.Fatalf("first recovery state = %s/%s, want queued/delivery_failed", status, errorCode)
 	}
 
-	pub.err = nil
+	results.err = nil
 	claimed, err = store.Claim(ctx, documents.ClaimIngestionJobsRequest{
 		IdentityID: identityID, JobType: JobTypeSwarmDelegation, WorkerID: "recovery-worker",
 		LeaseDuration: 5 * time.Second, BatchSize: 1,
@@ -403,8 +402,8 @@ func TestExpiredFinalAttemptRecoversAsDeliveryOnly(t *testing.T) {
 	if modelCalls != 0 {
 		t.Fatalf("model calls = %d, want zero beyond the final attempt", modelCalls)
 	}
-	if len(recorder.appended) != 1 || len(pub.pushes) != 1 {
-		t.Fatalf("terminal projections = turns:%d pushes:%d, want exactly one each", len(recorder.appended), len(pub.pushes))
+	if len(results.results) != 1 {
+		t.Fatalf("queued %d results, want exactly one", len(results.results))
 	}
 	err = db.WithIdentityTxRaw(ctx, pool, identityID, func(tx pgx.Tx) error {
 		return tx.QueryRow(ctx, `SELECT status FROM aura.ingestion_jobs WHERE id = $1::uuid`, job.ID).Scan(&status)

@@ -14,28 +14,23 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// TestExpireDue proves D-07/D-08 end-to-end: a due row is marked expired AND leaves a
-// readable conversation trace, in the same transaction, naming its kind and source.
-//
-// Pushed through the explicit delegation-result entry point, so it reads its TTL from
-// Config.DelegationResultTTL, never SteerTTL.
+// TestExpireDue proves D-07/D-08 end-to-end: a due steer is marked expired AND leaves a
+// readable conversation trace, in the same transaction, naming its source.
 func TestExpireDue(t *testing.T) {
 	pool := steerDisposablePool(t)
 	conv := conversations.New(pool, conversations.Config{})
 	sweeper := NewSweeper(pool, conv)
 	identityID, convID := seedIdentityAndConversation(t, pool)
-	store := NewPostgresStore(pool, Config{Max: 8, MaxBytes: 16384, DelegationResultTTL: time.Millisecond})
+	store := NewPostgresStore(pool, Config{Max: 8, MaxBytes: 16384, SteerTTL: time.Millisecond})
 
-	// The report's own record is in the conversation under the row's key, which the trace cannot take.
-	report := uuid.NewString() + ":terminal"
 	owner := identityctx.WithIdentityID(t.Context(), identityID)
 	if err := conv.AppendTurn(owner, conversations.AppendTurnParams{
-		ConversationID: convID, Role: "assistant", Content: "the report's card", DeliveryKey: report,
+		ConversationID: convID, Role: "assistant", Content: "a stopped worker's card", DeliveryKey: uuid.NewString() + ":terminal",
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.PushDelegationResultIdempotent(convID, SourceWorker, "worker report, never delivered", "f-expire", report); err != nil {
-		t.Fatalf("PushDelegationResultIdempotent: %v", err)
+	if err := store.Push(convID, "cockpit", "redirect, never delivered"); err != nil {
+		t.Fatalf("Push: %v", err)
 	}
 	time.Sleep(5 * time.Millisecond)
 
@@ -57,8 +52,8 @@ func TestExpireDue(t *testing.T) {
 	if !expiredAtValid {
 		t.Error("expired_at is NULL, want set")
 	}
-	if expiryReason != "delegation_result_ttl_expired" {
-		t.Errorf("expiry_reason = %q, want delegation_result_ttl_expired", expiryReason)
+	if expiryReason != "steer_ttl_expired" {
+		t.Errorf("expiry_reason = %q, want steer_ttl_expired", expiryReason)
 	}
 
 	// aura.conversation_turns is fail-closed RLS (migration 0089): a read on the plain
@@ -73,8 +68,8 @@ func TestExpireDue(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("query trace turn: %v", err)
 	}
-	if !strings.Contains(traceContent, "worker") || !strings.Contains(traceContent, SourceWorker) {
-		t.Errorf("trace content = %q, want it to name the kind (worker) and the source (%s)", traceContent, SourceWorker)
+	if !strings.Contains(traceContent, "operator") || !strings.Contains(traceContent, "cockpit") {
+		t.Errorf("trace content = %q, want it to name the operator and the source", traceContent)
 	}
 	// A message sent before the trace showed goes on after it, and the chat draws the trace: it is not
 	// a worker's report.

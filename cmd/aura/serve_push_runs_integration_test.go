@@ -4,9 +4,6 @@ package main
 
 import (
 	"context"
-	"crypto/ecdh"
-	"crypto/rand"
-	"encoding/base64"
 	"strings"
 	"testing"
 	"time"
@@ -30,20 +27,7 @@ import (
 func TestAReminderReachesTheNotice(t *testing.T) {
 	homes, pool, owner, convID := taskHomes(t)
 	ctx := identityctx.WithIdentityID(t.Context(), owner)
-	devices, err := push.New(pool, strings.Repeat("a", 64))
-	if err != nil {
-		t.Fatal(err)
-	}
-	key, err := ecdh.P256().GenerateKey(rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := devices.Save(ctx, owner, push.Device{
-		ID: uuid.NewString(), Endpoint: "https://fcm.googleapis.com/fcm/send/" + uuid.NewString(), Origin: "https://aura.example.it",
-		P256dh: base64.RawURLEncoding.EncodeToString(key.PublicKey().Bytes()), Auth: base64.RawURLEncoding.EncodeToString(make([]byte, 16)),
-	}, false); err != nil {
-		t.Fatal(err)
-	}
+	devices := deviceOf(t, pool, owner)
 
 	tasks := cron.New(pool)
 	spec, err := cron.ParseSchedule("every", "", 5, time.Time{}, "Europe/Rome")
