@@ -3,6 +3,22 @@
 Notable changes to Aura, newest first. Each section is also the text of its
 [GitHub release](https://github.com/chetto1983/Aura/releases); the full history is in git.
 
+## Unreleased
+
+### The team CRM is Aura's own
+
+- The CRM of v1.3.0 was Relaticle, a program of its own beside Aura. A service of Aura's takes its
+  place, on the same database and with the same agent tools, and the cockpit has pages for contacts,
+  companies, deals and the CRM's settings.
+- The first update that brings it moves the data by itself. It copies the CRM's database and files,
+  asks the new service whether it can use them, and only then changes over. It then removes
+  Relaticle and the copy. If the change cannot be made, the update stops, Relaticle stays as it was,
+  and the cockpit says why.
+- The copy stays, and the cockpit names it, when records are missing after the change or when
+  Relaticle held data the new CRM does not use. It is `crm-before-go.dump`, in the backup directory.
+- Files uploaded to the CRM are now in the backup. [Backup and restore](docs/BACKUP-RESTORE.md)
+  says how to restore them.
+
 ## v1.3.0 — 2026-12-07
 
 About 1980 commits since v1.2.0 of 2026-10-25. The team gets a CRM the agent writes as each
@@ -23,15 +39,15 @@ update.
 
 ### A team CRM the agent writes as each person
 
-- A CRM the whole team shares now runs on the appliance. Install `crm` from
+- Relaticle 3.14.1 now runs on the appliance as one CRM the whole team shares. Install `crm` from
   the cockpit's catalog. The agent reads and writes contacts, companies, deals, tasks and notes as
-  the person it works for, and the CRM names that person as the writer of each record. Creates
+  the person it works for, and Relaticle names that person as the writer of each record. Creates
   and updates run without asking; a delete waits for your card, which names the record it
-  removes. The CRM's email tools are left out.
+  removes. Relaticle's email tools are left out.
 - Each person is signed in with the token Aura already gives its own sidecars. The first time a
   person is seen, the CRM creates their user and makes them a member of the team workspace.
 - The CRM speaks Italian: field names, pipeline stages and validation errors. A few "not found"
-  messages are still in English, because the CRM writes them in its code.
+  messages are still in English, because Relaticle writes them in its code.
 - Before it adds a contact or a company, the agent looks it up by email, website or name, so asking
   twice does not make a second record.
 - A person you add can use their memory and the CRM from their first message. Until now their

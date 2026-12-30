@@ -338,10 +338,8 @@ parse_install_config() {
     case "$key" in
       install_dir_base64) CFG_INSTALL_DIR="$(config_decode "$value")" ;;
       appliance) CFG_APPLIANCE="$value" ;;
-      # gVisor was retired on 2026-10-11 (prd.md §12). create-aura-appliance up to 0.2.10 writes
-      # this key, but each version runs the installer it bundles, so this one meets it only in an
-      # old config handed to it by hand: accepted, so that config still installs, and warned
-      # about when true. It no longer implies --appliance, as --gvisor once did.
+      # gVisor was retired on 2026-10-11 (prd.md §12). create-aura-appliance up to 0.2.10 wrote
+      # this key, so a config of then, handed over by hand, still installs, and is warned about.
       gvisor)
         if [ "$value" = "true" ]; then
           echo "WARN: gVisor was retired on 2026-10-11; Aura installs on runc and ignores gvisor=true." >&2
@@ -470,8 +468,7 @@ fi
 # The main sequence is minutes of docker layer identifiers scrolling past with nothing to
 # say where it has got to -- roughly 7 GB of images come down before the stack starts. A
 # percentage would be a lie: neither the pull sizes nor how long `compose up --wait` takes
-# are known in advance. "Which phase, of how many" is true, costs one printf, and is what
-# an operator watching an unfamiliar install actually needs.
+# are known in advance.
 STEP_TOTAL=10
 STEP_INDEX=0
 step() {
@@ -496,21 +493,14 @@ download_file caddy/Caddyfile caddy/Caddyfile
 # (AURA_CADDYFILE=Caddyfile.domain in .env) -- see the garage.toml/backup.json
 # comment below for what an unshipped bind-mount source does to the container.
 download_file caddy/Caddyfile.domain caddy/Caddyfile.domain
-# compose bind-mounts these FILEs into containers that have no `profiles:` key
-# and so always start; without either, Docker fabricates a directory at the
-# mount source instead. garage crash-loops on "IO error: Is a directory"
-# (measured 2026-08-31, clean-host E2E kill #3) -- loud. backup.json is quiet:
-# it enables ArcadeDB's AutoBackupSchedulerPlugin for every mem_<uuid> database,
-# so its absence just disables hourly memory backups while the healthcheck (which
-# never checks backup state) stays green.
+# compose bind-mounts these FILEs into containers that always start; without either, Docker
+# fabricates a directory at the mount source instead. garage crash-loops on it, "IO error: Is a
+# directory" (measured 2026-08-31). backup.json is quiet: its absence only disables the hourly
+# memory backups, and the healthcheck stays green.
 download_file docker/garage/garage.toml docker/garage/garage.toml
-# The IPv4-only sibling ships too, and it has to: an appliance host is exactly where IPv6 is
-# most likely to be off (ipv6.disable=1 is a common hardening step), and there garage.toml's
-# "[::]" bind cannot work at all — Garage does not degrade, it panics and restart-loops. The
-# escape hatch is AURA_GARAGE_CONFIG, and an escape hatch pointing at a file the installer
-# never delivered is not an escape hatch. The payload manifest derives from these lines and
-# only ever covers a compose variable's DEFAULT, so shipping the alternative is manual by
-# construction — the gate says so about ${AURA_CADDYFILE} for the same reason.
+# The IPv4-only sibling, for AURA_GARAGE_CONFIG: with IPv6 off (ipv6.disable=1 is a common
+# hardening step) garage.toml's "[::]" bind makes Garage panic and restart-loop. The payload
+# manifest covers only a compose variable's DEFAULT, so the alternative is shipped by hand.
 download_file docker/garage/garage.ipv4.toml docker/garage/garage.ipv4.toml
 download_file docker/arcadedb/backup.json docker/arcadedb/backup.json
 download_file deploy/aura.service deploy/aura.service

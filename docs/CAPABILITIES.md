@@ -28,7 +28,7 @@ Release evidence is governed by [Release readiness](release-readiness.md).
 | Mail, calendar and contacts | Gofer's mail client in the cockpit, and the agent's tools on the `mail` mount; the conversations a person asked Aura to follow, read every five minutes (`internal/mailfollow`) | Sends, invitations and RSVPs wait for a card; one Gofer per install, accounts per identity |
 | Daily briefing | The built-in `briefing-aura` skill, run as a scheduled agent job: today's calendar, the board's overdue and due cards, the CRM tasks due, and the unread mail that asks for something | Every line comes from a tool result of the run, and a failing source is named; its baseline is `scripts/briefing_baseline.py` |
 | Board | One board per identity with columns, cards and saved views, kept by the operator and the deferred `board` tool | Per identity: there is no shared team board |
-| CRM | Relaticle, the team CRM, with Aura's identities signed in through Aura's MCP token; the agent's tools on the `crm` mount | A PHP app until the planned Go rewrite; Dependabot ignores its image and Trivy still scans it |
+| CRM | Aura's own team CRM (`cmd/aura-crm`): contacts, companies, deals, tasks and notes, in the cockpit's pages and in the agent's tools on the `crm` mount, each person signed in through Aura's MCP token | One CRM per install, shared by the whole team; a delete by the agent waits for a card |
 | Document library | Labels, custom fields, suggested type and counterparty, duplicates and similar files, and a trash with multi-select and empty (`internal/docfields`) | Emptying the trash is a permanent delete |
 | Live browser | The agent drives a browser in the identity's box through the `browser` mount; the operator watches it live and can take it over (`internal/browsercontrol`) | Preview; the browser runs inside the box's egress floor |
 | Generated pages | Pages and files the agent makes open beside the chat; pointing at a part sends a change request; a page can be shared by link | A shared page is served whole from its own sealed route |
@@ -60,7 +60,7 @@ Release evidence is governed by [Release readiness](release-readiness.md).
 | Skills | Owned/shared skills, grants, install, use, archive and restore; builtins have a protected lifecycle |
 | MCP | Managed registry in Postgres, HTTP and stdio connections, preparation and per-identity authorization |
 | MCP views | Mounted servers can expose UI resources rendered through the cockpit |
-| Integrations | Per-identity mail, calendar and contacts through Gofer (Gmail, Microsoft 365/Outlook, iCloud, IMAP/SMTP, JMAP, CalDAV/CardDAV), WhatsApp sends through an unofficial client, the Relaticle CRM, and private 4get web search |
+| Integrations | Per-identity mail, calendar and contacts through Gofer (Gmail, Microsoft 365/Outlook, iCloud, IMAP/SMTP, JMAP, CalDAV/CardDAV), WhatsApp sends through an unofficial client, the team CRM, and private 4get web search |
 | Share links | Conversation snapshot links with expiry, revocation and audit; the public tier is off by default |
 | Recovery access | Audited operator recovery paths and controlled deprovisioning |
 | Sandbox | Per-identity execution boxes and deployment-dependent egress/isolation controls |

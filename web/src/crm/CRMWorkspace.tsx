@@ -50,7 +50,7 @@ type DealsView = 'pipeline' | 'list';
 type Board = 'overview' | 'mine';
 
 /**
- * The team CRM in the cockpit: the CRM's contacts, companies and deals, read through
+ * The team CRM in the cockpit: contacts, companies and deals, read through
  * /api/crm as the signed-in person. A list per entity (SVAR Grid), the deals by stage (SVAR
  * Kanban), and the record beside either.
  */
