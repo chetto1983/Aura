@@ -2,7 +2,6 @@ package crm
 
 import (
 	"encoding/json"
-	"slices"
 	"testing"
 )
 
@@ -27,21 +26,19 @@ func TestTheExampleOfAChoiceIsOneOfItsOwn(t *testing.T) {
 	}
 }
 
-// What the list tools say they take beside a record is what they take.
+// Each name the tools advertise is taken as it is written: a name they only spoke of was sent, and refused.
 func TestIncludesAreTaken(t *testing.T) {
 	t.Parallel()
 	for _, e := range Entities() {
-		rows, lists := e.Includes()
-		if len(rows) == 0 || len(lists) == 0 || len(rows)+len(lists) != len(e.relations) {
-			t.Errorf("%s: %v and %v are not all its relations", e.Type, rows, lists)
-		}
-		for _, name := range slices.Concat(rows, lists) {
-			if _, taken := e.include(name, false); taken != slices.Contains(rows, name) {
-				t.Errorf("%s: a list takes %s: %t", e.Type, name, taken)
+		for _, single := range []bool{false, true} {
+			names := e.Includes(single)
+			if len(names) != len(e.relations) {
+				t.Errorf("%s, single %t: %v are not all its relations", e.Type, single, names)
 			}
-			_, counted := e.include(name+"Count", false)
-			if _, taken := e.include(name, true); !taken || !counted {
-				t.Errorf("%s: one record takes %s: %t, a list its count: %t", e.Type, name, taken, counted)
+			for _, name := range names {
+				if _, taken := e.include(name, single); !taken {
+					t.Errorf("%s, single %t: %s is advertised and refused", e.Type, single, name)
+				}
 			}
 		}
 	}

@@ -71,8 +71,8 @@ reader. So every task you create names its assignees:
 - A task is open until its status is the label for done, here "Completata"; one with no status is open.
   Those of the person who asks: `{filter: {assigned_to_me: {$eq: true}, custom_fields: {status:
   {$not_in: ["Completata"]}}}}`.
-- A company's people: `crm__list-people-tool {filter: {company: {$in: ["<company id>"]}}}`. A list
-  does not expand `include: [people]`, and `company_id` is refused as a filter.
+- A company's people: list the people with `{filter: {company: {$in: ["<company id>"]}}}`, or get the
+  company with `include: ["people"]`.
 - The pipeline at a glance: `crm__get-crm-summary-tool`; totals by stage or period:
   `crm__aggregate-opportunities-tool {group_by}`.
 
