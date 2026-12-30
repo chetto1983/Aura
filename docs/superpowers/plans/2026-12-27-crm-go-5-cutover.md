@@ -14,7 +14,7 @@
 
 - The spec's "Rules for every part" hold.
 - **One commit, and it reverts cleanly.** Task 2 is a single commit; nothing that belongs to it lands before or after. The way back is `git revert` of it plus the pin of Relaticle's last image by digest, `ghcr.io/chetto1983/aura-crm@sha256:…`, written in the verification file before the commit is pushed.
-- **No customer's record is lost.** The updater writes `aura_crm-before-go.dump` in the backup directory before it starts any container of the new version, and checks that `pg_restore --list` reads it. If that fails, nothing of the CRM is replaced, the update stops for that night, the cockpit says so, and the next night tries again. The copy is not swept with the nightly ones.
+- **No customer's record is lost.** The updater writes `crm-before-go.dump` in the backup directory before it starts any container of the new version, and checks that `pg_restore --list` reads it. If that fails, nothing of the CRM is replaced, the update stops for that night, the cockpit says so, and the next night tries again. The copy is not swept with the nightly ones.
 - **A module that is off stays off,** through the update, the way back and the way forward.
 - **The database role, its password, the port 8098, the address `aura-crm:8080` and the bucket do not change.** No new key in `.env`.
 - **The unused tables and the volume `aura-crm-storage` stay** until part 6.
