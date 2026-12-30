@@ -12,6 +12,7 @@ package agent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"maps"
@@ -92,6 +93,15 @@ func (a *LlmAgent) maybeRecoverEmptyResponse() bool {
 // tokens, 61,738 chars of reasoning, empty answer, nothing in the cockpit.
 const recoveryNudgeOverrun = "Your last response spent the whole output budget on reasoning and produced no answer. " +
 	"Answer the user's question now, directly and concisely, without extended reasoning."
+
+// recoverTimedOutThinking takes a call that reached its time limit while it was still thinking for one that
+// spent its budget: with 32,768 tokens to spend, a slow model meets the clock first. It asks again without
+// thinking, once a run. A run that is over itself, or an answer already begun, is not its case.
+func (a *LlmAgent) recoverTimedOutThinking(ic InvocationContext, requestID string, out roundOutput, usage llm.Usage) bool {
+	return errors.Is(out.streamErr, context.DeadlineExceeded) && ic.Ctx.Err() == nil &&
+		strings.TrimSpace(out.text) == "" && len(out.calls) == 0 &&
+		a.maybeRecoverReasoningOverrun(requestID, usage)
+}
 
 // maybeRecoverReasoningOverrun mirrors maybeRecoverEmptyResponse for
 // finish_reason="length" with empty content. Besides the nudge it pins this run's

@@ -1,6 +1,7 @@
 package agent_test
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -75,5 +76,32 @@ func TestReasoningOverrun_TwiceFinalizesNonEmpty(t *testing.T) {
 	}
 	if len(fc.Requests) != 3 {
 		t.Fatalf("LLM calls = %d, want overrun + one retry + one synthesis", len(fc.Requests))
+	}
+}
+
+// With room to think, a slow model meets the call's time limit first. The person still gets an answer.
+func TestThinkingPastTheTimeLimitIsAskedAgainWithoutReasoning(t *testing.T) {
+	recordingProvider(t)
+	slow := agenttest.ReasoningChunks("", "let me think…")
+	slow.Chunks = append(slow.Chunks[:1], llm.Chunk{Err: context.DeadlineExceeded})
+	fc := agenttest.NewFakeClient(slow, agenttest.TextChunks("stop", "short answer"))
+	evs, err := collect(newAgent(t, fc, llm.Config{Provider: "openrouter"}).Run(newIC(t, agent.BudgetOptions{MaxSteps: new(10)})))
+	if err != nil {
+		t.Fatalf("the answer was lost: %v", err)
+	}
+	if last := evs[len(evs)-1]; last.LLMResponse == nil || last.LLMResponse.Content != "short answer" {
+		t.Fatalf("terminal content = %+v, want the second call's answer", last.LLMResponse)
+	}
+	if len(fc.Requests) != 2 || fc.Requests[1].Reasoning.Effort != llm.ReasoningEffortNone {
+		t.Fatalf("%d calls, want a second one without reasoning", len(fc.Requests))
+	}
+}
+
+// Words already on the screen are not thrown away for a second call.
+func TestAnAnswerCutByTheTimeLimitIsNotAskedAgain(t *testing.T) {
+	recordingProvider(t)
+	fc := agenttest.NewFakeClient(agenttest.TextThenErr(context.DeadlineExceeded, "half an"), agenttest.TextChunks("stop", "other"))
+	if _, err := collect(newAgent(t, fc, llm.Config{Provider: "openrouter"}).Run(newIC(t, agent.BudgetOptions{MaxSteps: new(10)}))); err == nil || len(fc.Requests) != 1 {
+		t.Fatalf("err=%v after %d calls, want the time limit after one", err, len(fc.Requests))
 	}
 }

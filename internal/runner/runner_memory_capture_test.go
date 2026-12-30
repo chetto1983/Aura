@@ -388,6 +388,33 @@ func TestALostCaptureCostsNoAnswer(t *testing.T) {
 	}
 }
 
+// With the memory away the queue fills, and a call that has done its work must not wait on it for ever.
+func TestAFullCaptureQueueCostsTheRecordNotTheTurn(t *testing.T) {
+	r, _, _ := newTestRunner(t, nil)
+	r.memoryCaptureFlushTimeout = 20 * time.Millisecond
+	sink := &recordingCaptureSink{started: make(chan struct{}), release: make(chan struct{})}
+	r.memoryCaptures = NewMemoryCaptureQueue(sink, MemoryCaptureQueueConfig{Capacity: 1, WriteTimeout: time.Minute})
+	for _, id := range []string{"writing", "waiting"} {
+		if _, err := r.memoryCaptures.Accept(t.Context(), queueCapture(id)); err != nil {
+			t.Fatal(err)
+		}
+		<-sink.started
+	}
+	tr := &turnTracker{convID: "conversation-a"}
+	r.acceptMemoryCapture(context.WithoutCancel(identityctx.WithIdentityID(t.Context(), "identity-a")), tr, captureEvent("write_file", "ok", "call-write", map[string]any{
+		tools.MetaDurableArtifact: tools.DurableArtifactEvidence{
+			Path: "/workspace/report.md", Operation: "write", ActorRunID: "01991f4c-7a00-7000-8000-000000000001", ActorRole: "parent",
+		},
+	}))
+	if tr.lastAcceptedCapture != 0 {
+		t.Fatalf("the full queue took a record: %d", tr.lastAcceptedCapture)
+	}
+	close(sink.release)
+	if err := r.memoryCaptures.Close(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestMemoryCaptureRetryDiscard(t *testing.T) {
 	sink := &recordingCaptureSink{}
 	queue := NewMemoryCaptureQueue(sink, MemoryCaptureQueueConfig{})

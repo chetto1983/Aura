@@ -169,9 +169,7 @@ func (r *Runner) persistEvent(ctx context.Context, tr *turnTracker, ev *agent.Ev
 			}
 			return err
 		}
-		if err := r.acceptMemoryCapture(durable, tr, ev); err != nil {
-			return err
-		}
+		r.acceptMemoryCapture(durable, tr, ev)
 		if ledger {
 			r.recordToolLedger(durable, tr, ev)
 		}

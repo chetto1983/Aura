@@ -428,9 +428,7 @@ func (a *LlmAgent) Run(ic InvocationContext) iter.Seq2[*Event, error] {
 			cancel()
 
 			// The consumer broke mid-stream: consume already returned false from a
-			// yield, so the iter.Seq2 contract forbids any further yield — re-yielding
-			// the final/tool Event below would panic ("range function continued
-			// iteration after... returned false"). Return now.
+			// yield, and a further yield would panic (the iter.Seq2 contract).
 			if out.stopped {
 				endLLM(context.Canceled)
 				turnReason = "consumer_stopped"
@@ -439,6 +437,9 @@ func (a *LlmAgent) Run(ic InvocationContext) iter.Seq2[*Event, error] {
 			if streamErr != nil {
 				endLLM(streamErr)
 				stopped := a.reportLLMError(ic, requestID, "stream", streamErr)
+				if a.recoverTimedOutThinking(ic, requestID, out, turnU.total()) {
+					continue
+				}
 				if !a.streamRetryUsed && retryableStreamOpenError(streamErr) {
 					a.streamRetryUsed = true
 					reasoningtrace.Record("agent_stream_mid_retry", map[string]any{

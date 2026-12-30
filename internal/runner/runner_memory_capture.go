@@ -271,31 +271,38 @@ func validateAcceptedCapture(capture AcceptedCapture) error {
 	return nil
 }
 
-func (r *Runner) acceptMemoryCapture(ctx context.Context, tracker *turnTracker, ev *agent.Event) error {
+// acceptMemoryCapture queues what a call leaves in memory. The call has already done its work, so a queue that is
+// full because the memory is away costs that record after the flush's time, not the turn.
+func (r *Runner) acceptMemoryCapture(ctx context.Context, tracker *turnTracker, ev *agent.Event) {
 	if r == nil || r.memoryCaptures == nil || tracker == nil {
-		return nil
+		return
 	}
 	capture, ok := acceptedCaptureFromEvent(ctx, tracker.convID, ev)
 	if !ok {
-		return nil
+		return
 	}
-	sequence, err := r.memoryCaptures.Accept(ctx, capture)
+	acceptCtx, cancel := context.WithTimeout(ctx, r.captureWait())
+	defer cancel()
+	sequence, err := r.memoryCaptures.Accept(acceptCtx, capture)
 	if err != nil {
-		return fmt.Errorf("accept memory capture: %w", err)
+		slog.Error("runner: a memory capture is lost", "tool_call_id", redact.Line(capture.ToolCallID), "err", redact.String(err.Error()))
+		return
 	}
 	tracker.lastAcceptedCapture = sequence
-	return nil
+}
+
+func (r *Runner) captureWait() time.Duration {
+	if r.memoryCaptureFlushTimeout > 0 {
+		return r.memoryCaptureFlushTimeout
+	}
+	return defaultMemoryCaptureFlushTimeout
 }
 
 func (r *Runner) flushMemoryCaptures(ctx context.Context, sequence uint64) error {
 	if r == nil || r.memoryCaptures == nil || sequence == 0 {
 		return nil
 	}
-	timeout := r.memoryCaptureFlushTimeout
-	if timeout <= 0 {
-		timeout = defaultMemoryCaptureFlushTimeout
-	}
-	flushCtx, cancel := context.WithTimeout(ctx, timeout)
+	flushCtx, cancel := context.WithTimeout(ctx, r.captureWait())
 	defer cancel()
 	if err := r.memoryCaptures.FlushThrough(flushCtx, sequence); err != nil {
 		return fmt.Errorf("memory capture durability barrier through %d: %w", sequence, err)
