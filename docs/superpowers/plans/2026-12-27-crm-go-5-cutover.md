@@ -2,6 +2,10 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+> **Changed by the operator on 2026-12-30: "debella relaticle del tutto".** Parts 5 and 6 are published together, in one push. There is no night between them and no way
+> back to Relaticle: what speaks of a revert, of a pinned image or of waiting a night no longer holds. What stays is the checked copy taken before anything is replaced,
+> `crm-before-go.dump`, whole, with the volume's files beside it: it is the one copy, and it stays on the installation until its administrator deletes it.
+
 **Goal:** every installation runs the CRM on the Go service after its next night, with its data as they were, and one commit can bring Relaticle back.
 
 **Architecture:** the list of databases a sidecar owns becomes a package of its own. Then one commit changes everything that must change together: compose, the updater, the image under the name `aura-crm`, the module's containers, the risk table, the days of history, the note about Relaticle. The updater copies the CRM's database before the first swap.

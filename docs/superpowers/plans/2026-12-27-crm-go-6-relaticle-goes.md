@@ -2,6 +2,12 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+> **Changed by the operator on 2026-12-30: "debella relaticle del tutto".** Parts 5 and 6 are published together, in one push. There is no night between them and no way
+> back to Relaticle: what speaks of a revert, of a pinned image or of waiting a night no longer holds. What stays is the checked copy taken before anything is replaced,
+> `crm-before-go.dump`, whole, with the volume's files beside it: it is the one copy, and it stays on the installation until its administrator deletes it.
+
+> Also gone from this plan: the page for the lawyer (Task 2, step 4). The removal of the volume and of the images is done in part 5's updater step.
+
 **Goal:** nothing of Relaticle is left on an installation or in the code: its unused tables, its volume, its image, its name.
 
 **Architecture:** one migration of the service's own drops the tables it does not use, named one by one. The updater takes a last copy first, and removes the volume and the images. The tools that asked Relaticle questions leave the repository; the answers they recorded stay as the tests' ground, under a name of their own.

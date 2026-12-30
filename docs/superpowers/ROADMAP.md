@@ -39,8 +39,8 @@ The operator put the modules ahead of the week of real use on 2026-12-27.
 
 | Plan | What is left |
 |---|---|
-| [crm-go-5-cutover](plans/2026-12-27-crm-go-5-cutover.md) | In progress, three tasks, the first done (one list of the sidecars' databases; the CRM answers 5.4 s after its switch): every installation moves to the Go service in one night, and one commit brings Relaticle back |
-| [crm-go-6-relaticle-goes](plans/2026-12-27-crm-go-6-relaticle-goes.md) | Not started, two tasks: Relaticle's tables, volume, image and name are removed (operator, 2026-12-27). After one night of part 5 on every installation |
+| [crm-go-5-cutover](plans/2026-12-27-crm-go-5-cutover.md) | In progress, three tasks, the first done (one list of the sidecars' databases; the CRM answers 5.4 s after its switch): every installation moves to the Go service in one night, after a checked copy; no way back (operator, 2026-12-30) |
+| [crm-go-6-relaticle-goes](plans/2026-12-27-crm-go-6-relaticle-goes.md) | Not started, two tasks: Relaticle's tables and its name are removed. Published together with part 5, with no night between (operator, 2026-12-30) |
 
 ### Daily use
 
