@@ -181,27 +181,6 @@ func TestTaskPushReachesEachTelegramRecipient(t *testing.T) {
 		if want := []string{"failed 0"}; !slices.Equal(run.queued(), want) {
 			t.Fatalf("queued = %v, want %v", run.queued(), want)
 		}
-		if got := run.record(); !strings.HasSuffix(got, "\n\nNot delivered via telegram yet, Aura will try again.") {
-			t.Fatalf("record = %q, want it to say that Aura tries again", got)
-		}
-	})
-
-	t.Run("nobody reached: one retry in the queue is enough to say so, and none is final", func(t *testing.T) {
-		t.Parallel()
-		gone, down := permanentErr{"account no longer linked"}, errors.New("telegram: network down")
-		for _, test := range []struct {
-			second error
-			want   string
-		}{
-			{down, "\n\nNot delivered via telegram yet, Aura will try again."},
-			{gone, "\n\nNot delivered via telegram."},
-		} {
-			channel := &accountChannel{results: map[int64]error{1: gone, 2: test.second}}
-			run := dispatchToRecipients(t, channel, &captureNotifier{}, KindReminder, DispatchDeps{}, 1, 2)
-			if got := run.record(); !strings.HasSuffix(got, test.want) {
-				t.Errorf("%v: record = %q", test.second, got)
-			}
-		}
 	})
 
 	t.Run("a task with no recipients keeps the identity push, and a permanent failure queues nothing", func(t *testing.T) {

@@ -49,8 +49,6 @@ func TestAPersonReadsAFailedPushAsItsChannel(t *testing.T) {
 		{"telegram", old + "telegram yet, Aura will try again.", ""},
 		// It reached another of their accounts.
 		{"telegram", undeliveredNote(Task{NotifyRoute: "telegram"}, partlyDelivered{errors.New("send to 7: blocked")}), ""},
-		// It is in the queue for another try.
-		{"telegram", undeliveredNote(Task{NotifyRoute: "telegram"}, triedAgain{errors.New("send to 7: down")}), ""},
 		{"telegram", undeliveredNote(Task{NotifyRoute: "telegram"}, ownerUnknown{}), "Telegram"},
 		// The person may have no Telegram.
 		{"stdout", undeliveredNote(Task{NotifyRoute: "stdout"}, fmt.Errorf("push: %w", ownerUnknown{})), ""},

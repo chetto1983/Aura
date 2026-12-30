@@ -88,7 +88,6 @@ func (d *Dispatch) queueForDevices(ctx context.Context, task Task, runID string)
 func undeliveredNote(task Task, undelivered error) string {
 	var owner interface{ OwnerUnknown() bool }
 	var partly partlyDelivered
-	var again triedAgain
 	switch {
 	case undelivered == nil:
 		return ""
@@ -97,8 +96,6 @@ func undeliveredNote(task Task, undelivered error) string {
 		return ""
 	case errors.As(undelivered, &partly):
 		return "\n\nNot delivered via " + task.NotifyRoute + partlyWords + "."
-	case errors.As(undelivered, &again):
-		return "\n\nNot delivered via " + task.NotifyRoute + retryWords + "."
 	}
 	return "\n\nNot delivered via " + task.NotifyRoute + "."
 }
