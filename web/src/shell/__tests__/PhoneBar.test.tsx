@@ -12,7 +12,7 @@ function mount(props: Partial<ComponentProps<typeof PhoneBar>> = {}) {
       title="Offerta"
       onMenu={onMenu}
       onAura={onAura}
-      updateWaiting={false}
+      updateLabel={undefined}
       pendingCount={0}
       {...props}
     />,
@@ -46,7 +46,7 @@ describe('PhoneBar', () => {
     async (lng, name) => {
       await i18n.changeLanguage(lng);
       const onBack = vi.fn();
-      const { onMenu } = mount({ onBack, updateWaiting: true });
+      const { onMenu } = mount({ onBack, updateLabel: 'Update available' });
       const [first] = screen.getAllByRole('button');
       expect(first).toHaveAccessibleName(name);
       expect(screen.queryByRole('button', { name: /^Menu/ })).toBeNull();
@@ -99,10 +99,10 @@ describe('PhoneBar', () => {
   });
 
   it.each([
-    ['en', { updateWaiting: true }, 'Menu, an update is waiting'],
+    ['en', { updateLabel: 'Update available' }, 'Menu, Update available'],
     ['en', { unread: true }, 'Menu, New'],
-    ['en', { unread: true, updateWaiting: true }, 'Menu, an update is waiting, New'],
-    ['it', { unread: true, updateWaiting: true }, "Menu, c'è un aggiornamento, Novità"],
+    ['en', { unread: true, updateLabel: 'Update failed' }, 'Menu, Update failed, New'],
+    ['it', { unread: true, updateLabel: 'Aggiornamento' }, 'Menu, Aggiornamento, Novità'],
   ])(
     'dots the menu button once, at its right end, and says what is behind it: %s %o',
     async (lng, props, name) => {

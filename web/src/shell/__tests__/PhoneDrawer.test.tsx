@@ -35,16 +35,21 @@ function Probe() {
 function mount({
   active = 'chat',
   modes = MODES,
-  updateWaiting = false,
+  update,
 }: {
   active?: SurfaceIntent;
   modes?: readonly SurfaceIntent[];
-  updateWaiting?: boolean;
+  update?: string;
 } = {}) {
   const calls = { onSelect: vi.fn(), onMore: vi.fn(), onNew: vi.fn() };
   render(
     <UpdateCenterContext.Provider
-      value={{ indicatorVisible: updateWaiting } as unknown as UpdateCenter}
+      value={
+        {
+          indicatorVisible: update !== undefined,
+          status: { state: update },
+        } as unknown as UpdateCenter
+      }
     >
       <PhoneDrawer active={active} modes={modes} {...calls}>
         <Probe />
@@ -88,9 +93,14 @@ describe('PhoneDrawer', () => {
     expect(onNew).toHaveBeenCalledOnce();
   });
 
-  it('says on Altro that an update waits', () => {
-    mount({ updateWaiting: true });
-    const more = screen.getByRole('button', { name: /^More.*Update/ });
+  // The same words as the indicator that Altro opens on.
+  it.each([
+    ['pending', 'More, Update available'],
+    ['failed', 'More, Update failed'],
+    ['current', 'More, Notice from the last update'],
+  ])('says on Altro what the updater has to say: %s', (state, name) => {
+    mount({ update: state });
+    const more = screen.getByRole('button', { name });
     expect(more.querySelector('span.rounded-full')).toHaveClass('size-[8px]', 'bg-accent-text');
   });
 
