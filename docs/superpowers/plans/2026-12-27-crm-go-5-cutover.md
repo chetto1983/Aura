@@ -71,7 +71,7 @@
 | Now | At the cutover |
 |---|---|
 | "The CRM does not stop every duplicate: two companies with the same name are both created." | "An email or a web domain the CRM already has is refused, with whose it is. A name is not: two companies with the same name are both created." |
-| "`$has_any` finds it in any letter case, which the CRM may not when it creates;" | "`$has_any` finds it in any letter case;" (W20: a create does too) |
+| "No match: create, with the email in lower case: the CRM may take the same address in other letters for a new one, though `$has_any` finds it in any case." | "No match: create." (W20: a create compares without letter case) |
 | "A list does not expand `include: [people]`, and `company_id` is refused as a filter." | out: each list tool says which `include` it takes, and the refusal of a filter names the accepted ones |
 
 The system prompt names neither server and keeps its two sentences on the CRM.

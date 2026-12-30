@@ -1,6 +1,6 @@
 ---
 name: crm-aura
-description: "The team CRM (crm MCP server): companies, people, deals, tasks and notes the whole team shares. The phone, email, role or company of somebody the team deals with belongs here, not in the memory: when unsure, look the name up here first. Also to add a contact or a company, open or move a deal, log a note or a follow-up. Italian triggers: «nel CRM», «aggiungi il contatto», «crea l'azienda», «la trattativa», «sposta la fase». Load it BEFORE the first crm call."
+description: "The team CRM (crm MCP server): companies, people, deals, tasks and notes the whole team shares. The phone, email, role or company of somebody the team deals with belongs here, not in the memory: when unsure, look the name up here first. Also to look up a client, add a contact or a company, open or move a deal, log a note or a follow-up. Italian triggers: «nel CRM», «aggiungi il contatto», «crea l'azienda», «la trattativa», «sposta la fase». Load it BEFORE the first crm call."
 ---
 
 # The team CRM in Aura
@@ -26,8 +26,7 @@ once per entity per conversation, before the first write to that entity.
 The CRM does not stop every duplicate: two companies with the same name are both created. So, before
 `create-people-tool` or `create-company-tool`, look the record up:
 1. A person with an email: `crm__list-people-tool {filter: {custom_fields: {emails: {$has_any:
-   ["<email>"]}}}}`. `$has_any` finds it in any letter case, which the CRM may not when it creates;
-   `$eq` is refused on emails and domains.
+   ["<email>"]}}}}`. `$eq` is refused on emails and domains.
 2. A company with a website or an email domain: `crm__list-companies-tool {filter: {custom_fields:
    {domains: {$has_any: ["<host>"]}}}}`.
 3. Otherwise by name: `crm__list-people-tool` or `crm__list-companies-tool` with `{filter: {name:
@@ -35,7 +34,8 @@ The CRM does not stop every duplicate: two companies with the same name are both
    every entity. `search` answers titles and URLs: the record id is what the URL ends with.
 
 One clear match: update it, do not create. Several plausible matches: ask the operator which one,
-naming them. No match: create.
+naming them. No match: create, with the email in lower case: the CRM may take the same address in
+other letters for a new one, though `$has_any` finds it in any case.
 
 A person's phone, email, role or company starts from the same search by name and is written here
 alone, not in the memory too, which the team does not see. Nobody of that name, and no company or deal
