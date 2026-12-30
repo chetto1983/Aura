@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-EGe-iR-J.js";function t(n){n.languages.hpkp={directive:{pattern:/\b(?:includeSubDomains|max-age|pin-sha256|preload|report-to|report-uri|strict)(?=[\s;=]|$)/i,alias:`property`},operator:/=/,punctuation:/;/}}function e(){return(e=n((()=>{t.displayName=`hpkp`,t.aliases=[]})))()}e();export{t as default};

@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-EGe-iR-J.js";function t(){return r()===!0}function e(){return r()===!1}function r(){if(typeof navigator<`u`)return navigator.standalone}function i(){return(i=n((()=>{})))()}export{e as n,t as r,i as t};
