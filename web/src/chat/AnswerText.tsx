@@ -5,8 +5,8 @@ import { CitationBubble } from './displays/CitationBubble';
 import { turnSources } from './displays/answerSources';
 import { CITATION_NUMBER_ATTR, indexSources, rehypeCitations } from './displays/rehypeCitations';
 import { MarkdownText, type ExtraMarkdownComponents } from './MarkdownText';
+import { rehypeQuoted } from './quoted';
 import { rehypeBubbles } from './rehypeBubbles';
-import { rehypeQuoted } from './rehypeQuoted';
 
 /** An answer's text, where each [n] its turn has a source for is a button to that source. */
 export function AnswerText() {

@@ -23,10 +23,14 @@ import (
 // pattern someone has to remember to update in two places.
 var speechMarkdown = goldmark.New(goldmark.WithExtensions(extension.GFM))
 
+// QuotedLanguage is the language of a fence that holds other people's words and no code, as the cockpit
+// is sent a followed mail's line.
+const QuotedLanguage = "quoted"
+
 // SpeechText reduces an answer to the prose a speech synthesizer should read: every
 // channel that speaks goes through it. Markup disappears and its readable part stays
 // (a link's label, an image's alt, inline code's text); what cannot be read aloud is
-// dropped whole (code blocks, raw HTML, URLs, task boxes, emoji). Each block lands on
+// dropped whole (code blocks but a quoted one, whose words are read as they are, raw HTML, URLs, task boxes, emoji). Each block lands on
 // its own line, which a synthesizer reads as a pause. "" means nothing speakable was
 // left — an emoji-only or code-only answer — so the caller can skip synthesis instead
 // of paying for silence.
@@ -36,7 +40,12 @@ func SpeechText(markdown string) string {
 	var spoken strings.Builder
 	_ = ast.Walk(document, func(node ast.Node, entering bool) (ast.WalkStatus, error) {
 		switch n := node.(type) {
-		case *ast.FencedCodeBlock, *ast.CodeBlock, *ast.HTMLBlock, *ast.AutoLink, *extast.TaskCheckBox:
+		case *ast.FencedCodeBlock:
+			if entering && string(n.Language(source)) == QuotedLanguage {
+				spoken.Write(n.Lines().Value(source))
+			}
+			return ast.WalkSkipChildren, nil
+		case *ast.CodeBlock, *ast.HTMLBlock, *ast.AutoLink, *extast.TaskCheckBox:
 			return ast.WalkSkipChildren, nil
 		case *ast.RawHTML:
 			// "riga<br>successiva" must not fuse into one word.

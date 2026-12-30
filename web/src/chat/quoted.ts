@@ -1,10 +1,22 @@
 import type { Element, ElementContent, Root } from 'hast';
 
-const QUOTED_CLASS = 'language-quoted';
+// The server sends other people's words in a fence of this language (server_display_watch.go), so that
+// nothing in them is read as Markdown. They are no code: a person reads and copies the words alone.
+const QUOTED = 'quoted';
 
-/** Draws as prose the block the server sends other people's words in (server_display_watch.go). It
- *  arrives as code so that nothing in it is read as Markdown, and leaves as text and line breaks. After
- *  rehypeCitations, or an [n] of theirs would become a source. */
+const FENCED = /^(`{3,})([^`\n]*)\n([\s\S]*?)\n\1`*$/gm;
+
+/** An answer's text as it is copied: a quoted block is its words, and other code keeps its fence. */
+export function withQuotedWords(markdown: string): string {
+  return markdown.replace(
+    FENCED,
+    (block: string, _fence: string, language: string, words: string) =>
+      language === QUOTED ? words : block,
+  );
+}
+
+/** Draws a quoted block as prose, its words as text and line breaks. After rehypeCitations, or an [n] of
+ *  theirs would become a source. */
 export function rehypeQuoted() {
   return (tree: Root) => {
     tree.children = tree.children.flatMap((node) => {
@@ -18,7 +30,7 @@ function quotedWords(node: Element): string | undefined {
   const [code] = node.children;
   if (node.tagName !== 'pre' || code?.type !== 'element') return undefined;
   const { className } = code.properties;
-  if (!Array.isArray(className) || !className.includes(QUOTED_CLASS)) return undefined;
+  if (!Array.isArray(className) || !className.includes(`language-${QUOTED}`)) return undefined;
   const [words] = code.children;
   return words?.type === 'text' ? words.value : '';
 }

@@ -59,7 +59,7 @@ func TestASubjectCannotEscapeThePlainTextBlock(t *testing.T) {
 	}
 }
 
-// The block names its language, which the cockpit draws as Aura's own words (web/src/chat/rehypeQuoted.ts),
+// The block names its language, which the cockpit draws as Aura's own words (web/src/chat/quoted.ts),
 // whether the subject holds markup or not.
 func TestTheBlockOfAWatchRecordIsNoCode(t *testing.T) {
 	t.Parallel()

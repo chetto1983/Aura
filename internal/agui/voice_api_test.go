@@ -534,3 +534,26 @@ func TestHandleTTSCodeOnlyBodyIs400(t *testing.T) {
 		t.Fatalf("synthesizer reached %d time(s) for unspeakable input, want 0", tts.calls)
 	}
 }
+
+// A followed mail's line reaches the cockpit in a block, which is no code to be left out: it is read
+// aloud, whatever backticks its subject holds.
+func TestHandleTTSReadsTheLineOfAFollowedMail(t *testing.T) {
+	t.Parallel()
+	for line, want := range map[string]string{
+		"«Tetto»: ha scritto Ada.":                    "«Tetto»: ha scritto Ada.",
+		"«```sh e ```` <b>bash</b>»: ha scritto Ada.": "«sh e <b>bash</b>»: ha scritto Ada.",
+	} {
+		tts := &fakeTTS{audio: []byte("ID3fake")}
+		s := newVoiceServer()
+		s.SetVoice(tts, &fakeSTT{}, 4096)
+		body, err := json.Marshal(map[string]string{"text": plainTextBlock(line)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		rec := httptest.NewRecorder()
+		s.Mux().ServeHTTP(rec, withPrincipal(httptest.NewRequest(http.MethodPost, "/api/tts", bytes.NewReader(body)), localIdentityID))
+		if rec.Code != http.StatusOK || tts.gotText != want {
+			t.Errorf("status %d, read %q; want %q", rec.Code, tts.gotText, want)
+		}
+	}
+}

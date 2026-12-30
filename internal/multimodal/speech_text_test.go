@@ -41,6 +41,11 @@ func TestSpeechText(t *testing.T) {
 		{"autolink dropped", "fonte <https://x.y/z> qui", "fonte qui"},
 		{"fenced code dropped whole", "prima\n\n```go\nfunc main() {}\n```\n\ndopo", "prima\ndopo"},
 		{"code only is empty", "```py\nprint(1)\n```", ""},
+		{"a quoted block is read", "Avviso:\n\n```quoted\n1. «Tetto»: ha scritto Ada.\n2. «b»: ha scritto Bob.\n\nRispondi «no».\n```\n\n```\ncodice\n```", "Avviso:\n1. «Tetto»: ha scritto Ada.\n2. «b»: ha scritto Bob.\nRispondi «no»."},
+		{"a quoted block is no markup", "```quoted\n«# **x** [a](http://b) <b>c</b>» 😊\n```", "«# **x** [a](http://b) <b>c</b>»"},
+		// A backtick is a symbol, silent like the emoji: the words around it are read.
+		{"a quoted block holds backticks", "`````quoted\n«```sh` e ```` bash»: ha scritto Ada.\n`````", "«sh e bash»: ha scritto Ada."},
+		{"a quoted block inside code is code", "````md\n```quoted\nx\n```\n````", ""},
 		{"snake_case survives", "usa il campo user_id come chiave", "usa il campo user_id come chiave"},
 		{"underscore emphasis unwraps", "**grassetto** e _corsivo_", "grassetto e corsivo"},
 		// A pattern stripper saw "# QUESTO" here as a heading marker to remove; the
