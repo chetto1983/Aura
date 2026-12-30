@@ -33,6 +33,8 @@ export function PdfPaper({
   }, [onGone]);
   const [state, setState] = useState<'opening' | 'drawn' | PdfFailure>('opening');
   const [pictured, setPictured] = useState(true);
+  // Each press of "Riprova" opens the file again.
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let left = false;
     import('./pdfView')
@@ -58,7 +60,7 @@ export function PdfPaper({
       pdf.current?.close();
       pdf.current = null;
     };
-  }, [url]);
+  }, [url, attempt]);
   useEffect(() => {
     if (!full) pdf.current?.fit();
   }, [full]);
@@ -68,6 +70,14 @@ export function PdfPaper({
         text={t(`documents.detail.paper.${state}`)}
         download={state === 'gone' ? undefined : download}
         fileName={fileName}
+        onRetry={
+          state === 'unreached'
+            ? () => {
+                setState('opening');
+                setAttempt(attempt + 1);
+              }
+            : undefined
+        }
       />
     );
   }

@@ -7,10 +7,13 @@ export function NoPaper({
   text,
   download,
   fileName,
+  onRetry,
 }: {
   readonly text: string;
   readonly download?: string | undefined;
   readonly fileName: string;
+  /** For a file that did not arrive. */
+  readonly onRetry?: (() => void) | undefined;
 }) {
   const { t } = useTranslation();
   return (
@@ -19,6 +22,15 @@ export function NoPaper({
       className="relative z-[2] grid h-full place-content-center justify-items-center gap-3 p-6 text-center text-sm"
     >
       <p>{text}</p>
+      {onRetry && (
+        <button
+          type="button"
+          onClick={onRetry}
+          className="inline-flex min-h-[44px] items-center rounded-full border border-border bg-surface px-4 font-semibold hover:bg-surface-2"
+        >
+          {t('documents.workspace.retry')}
+        </button>
+      )}
       {download !== undefined && (
         <SaveFileLink
           href={download}

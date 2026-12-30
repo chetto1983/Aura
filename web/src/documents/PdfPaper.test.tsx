@@ -91,6 +91,20 @@ it.each([
   expect(screen.queryAllByRole('link', { name: 'Scarica' })).toHaveLength(links);
 });
 
+it('offers to try again when the file did not arrive', async () => {
+  render(paper());
+  await report((options) => {
+    options.onFailed('unreached');
+  });
+  expect(screen.getByRole('alert').textContent).toContain('Il PDF non è arrivato.');
+  const before = shown.length;
+  fireEvent.click(screen.getByRole('button', { name: 'Riprova' }));
+  await waitFor(() => {
+    expect(shown.length).toBe(before + 1);
+  });
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
 it('takes its width again when the whole screen is left', async () => {
   const { rerender } = render(paper());
   await report((options) => {

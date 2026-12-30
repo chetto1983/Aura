@@ -33,7 +33,7 @@ const LARGEST = 8;
 const REDRAW_MS = 300;
 
 /** Why a PDF cannot be shown. */
-export type PdfFailure = 'password' | 'gone' | 'broken';
+export type PdfFailure = 'password' | 'gone' | 'broken' | 'unreached';
 
 export interface ShowPdf {
   /** An absolutely positioned box that scrolls, with one empty div in it for the pages. */
@@ -56,7 +56,9 @@ const clamp = (value: number, low: number, high: number) => Math.min(Math.max(va
 function failureOf(reason: unknown): PdfFailure {
   if (!(reason instanceof Error)) return 'broken';
   if (reason.name === 'PasswordException') return 'password';
-  return 'missing' in reason && reason.missing === true ? 'gone' : 'broken';
+  if ('missing' in reason && reason.missing === true) return 'gone';
+  // A lost connection or a server error: the file may well be sound.
+  return reason.name === 'ResponseException' ? 'unreached' : 'broken';
 }
 
 /** showPdf draws a PDF with pdf.js's own viewer, the pages in sight only. Neither the paper's scripts nor its forms run: the viewer is given no scripting manager. */
