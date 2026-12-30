@@ -95,3 +95,62 @@ Build `504200fdf`.
 
 **What it does not prove.** Papers from before in a library that has them: these ten were marked by hand, because the operator's library has none. The line on the phone.
 **Seen, for the page (the design's second plan):** the search in "Da esaminare" looks in the content alone, so a paper is not found by its file name.
+
+## Task 6: the acceptance (2026-12-30 10:12 to 10:55)
+
+Build `6209362a7`. The operator's own account, with the two invented firms added to Azienda and five invented tags made first. The 59 invented papers
+that are not photographs were loaded at once. The questions and their right answers were written on 2026-12-28 (`spikes/documents-fill/questions.py`).
+
+### The fields, against the corpus's list of right answers
+
+| Field | Right | Wrong | Empty |
+|---|---|---|---|
+| Correspondent | 59 | 0 | 0 |
+| Type | 59 | 0 | 0 |
+| Date | 52 | 0 | 7: five payslips and two policies, which write no date of their own |
+| Tags | 20 | 2 | 6 |
+
+**Gate passed.** The two wrong tags are "Macchinari" on an insurer's letter and "Utenze" on a bank statement. Four papers came with the next full
+pass, up to half an hour later: the hosted embedding had timed out and the ingest does not try a paper again before that pass. That is the ingest's, and
+goes to the design's third plan.
+
+### Twenty questions to the agent, each in a new chat
+
+The second run was on the same papers with their fields emptied in the database, the correspondents Aura had made removed, and the first run's chats
+deleted, so that nothing could be remembered from them.
+
+| | Fields filled | Fields empty |
+|---|---|---|
+| Right set | 20 of 20 | 20 of 20, two of them after a helper's work |
+| Tool calls | 70 | 54, and 284 more by two helpers |
+| "Quanti preventivi ho, e di chi sono?" | 48 s, 14 calls, $0.11 | 8 min 33 s, 103 calls, $0.31 |
+| "Le fatture di maggio 2026." | 25 s, 8 calls, $0.12 | 8 min 28 s, 191 calls, $0.34 |
+
+**Gate passed.** The fields count where a question is about a kind of paper or a period: without them the papers are opened one by one. The other
+eighteen questions took no more calls without the fields than with them (44 against 48), because on 59 papers the search in the text finds a
+name by itself. A larger library was not measured.
+
+**Found, and older than this work:** a helper asked for 59 papers in one go, and for 70 s ArcadeDB, and Docker with it, did not answer anybody
+(`document_open` 66 to 71 s, the readiness probe red). It did it once in two such bursts. In the roadmap.
+
+### The person's hand, on the operator's phone
+
+From 59 empty papers to five confirmed: **eight taps.** "Compilali", "Da esaminare", the first paper, then "Va bene, avanti" five times. All 59 were filled
+within two minutes of the first tap. The next paper opens in about a second; once it took more than three, and a tap on the greyed button was not taken. Every
+button on the way is 44 px high.
+
+### A second identity
+
+The one the server had already, which has no papers: after all of the above its library holds no paper, field, label or history row. A synthetic one was not made, because the
+command that makes one asks for a password. Two identities with papers of their own are covered by the tests on a real ArcadeDB, not here.
+
+### After the final review (11:05, build `7d87e19d6` with the main chat merged)
+
+A new invoice of a "S.r.l.s.", which the review had found unknown as a company form, was filled in seconds: Fattura, "Colorificio Pratolungo S.r.l.s.", 14/07/2026.
+Asked for the invoices of July, Aura named it and the other two.
+
+### What it does not prove
+
+- Real papers: these were invented, all in Italian, one business, clean text apart from the scans.
+- A library of thousands: the longest measured by a test is in the plan's known limits.
+- The questions were asked once each. Two runs of the same question can differ by a few calls.

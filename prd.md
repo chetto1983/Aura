@@ -3433,8 +3433,9 @@ What this does not establish:
 every second. Its due read (`indexed_at IS NOT NULL AND (df_passed_at IS NULL OR df_passed_at <>
 indexed_at)`) cannot use an index, so it scanned `IndexedDocument` every second, even with nothing
 due. The pass now first reads the library's signature: `count(*)` and `max(indexed_at)`. `max()`
-answers from the NOTUNIQUE index on `IndexedDocument.indexed_at` that the triggers' step already
-creates; `count(*)` needs no index. The pass skips the due read when both hold:
+answered from the NOTUNIQUE index on `IndexedDocument.indexed_at` that the triggers' step already
+creates; since 2026-12-30 it scans instead, because the index keeps its deleted entries (paragraph
+"documents arrive filled in", below); `count(*)` needs no index. The pass skips the due read when both hold:
 - the signature equals the one recorded after its last pass that left nothing due;
 - that record is less than 5 minutes old.
 
@@ -3684,6 +3685,20 @@ could add it: the prompt and the tool's description still said so. Both now name
 put a file in the person's documents. A helper's report was stored the same way and listed there too; the
 operator had it taken out the same day: it goes under `.aura-reports/`, reserved, and opens from its chat.
 Not proven: a file whose type the ingest does not read.
+
+**2026-12-30: documents arrive filled in, measured on the lab VM** (`verification/2026-12-28-documents-1-filled-in.md`,
+design `specs/2026-12-27-documents-like-paperless-design.md`). A paper gets its type, correspondent, date and the person's tags by itself.
+- **The order.** The person's rules, the header pairs, the names already known and the cue words come first. The decision model is asked for what
+  they leave, in one request. What is still empty is asked once to the person's chat model. A sure answer is a value to be confirmed, an unsure one a
+  guess beside the empty field. Nothing goes over what the person set, confirmed or refused.
+- **What is a paper.** PDF, word, sheet and slide files. Notes, code, pictures and the files Aura delivers are not filled and do not wait to be
+  checked. The papers an older Aura had indexed are filled at the person's word.
+- **Measured** on 59 invented papers, with a hosted decision model and the operator's chat model: correspondent 59 right, type 59, date 52 right and 7
+  empty, tags 20 right, 2 wrong, 6 missed. The agent named the right set in 20 questions of 20, with 70 tool calls; with the fields emptied, the same
+  answers took 338, and "which quotes do I have" 8 min 33 s instead of 48 s.
+- **`max()` over an index with deleted entries is slow.** On 26.12.1 it took 1.3 s with 80 of 20,000 documents left, so the pass's signature reads
+  the newest stamp over a subquery, a scan: 56 ms against the due read's 180 over 20,000 living documents, 1 to 2 ms with 80 left.
+- **What this does not establish:** real papers; a library of thousands; a small local chat model; a photograph of a paper.
 
 ## 12. Workspace, shell and web
 
@@ -7425,8 +7440,8 @@ Aura and the mail client's own notices cover the need. Migration 0205 deletes th
 both tables, and the kind `mail_alert`. On the lab VM 887 runs and 378 ledger rows went, the followed mails' 508 runs
 stayed, and an old alert's button answers "Avviso non più disponibile"
 (`docs/superpowers/verification/2026-12-27-remove-mail-alerts.md`).
-- **What stays.** The decision model (`internal/decide`, its setting, picker and optional sidecar) has no caller until
-  the documents use it. The followed mails keep their sweep, their buttons and where they report.
+- **What stays.** The decision model (`internal/decide`, its setting, picker and optional sidecar): since 2026-12-30 it
+  fills the documents' fields (§11). The followed mails keep their sweep, their buttons and where they report.
 - **What is left behind.** The "Posta importante" conversation and the `avviso` tags already in a mailbox.
 - **What this does not show:** a notice held for the quiet hours at the moment of the update, covered by a test only.
 

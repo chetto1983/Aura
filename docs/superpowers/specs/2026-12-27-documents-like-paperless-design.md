@@ -196,8 +196,12 @@ Three plans, each tried on the lab VM before the next.
 1. **Filled in.** First Aura's own text of the invented papers is put through the spike's questions, before any code. Then the pass fills the fields;
    today's pages show them as values, with the guesses as buttons; the other look at "Da controllare"; the agent finds by them. The same day on the lab
    VM settles what `workbook-row-passages` still owes there; its code-set gate and `embedding-burst` stay as they are.
-2. **The page.** One page, the open document, the phone, the words, what goes away.
-3. **The rest.** Why a file could not be read (the ingest reports only counts today, so this starts there), then its row; the photographs of papers; the
+2. **The page.** One page, the open document, the phone, the words, what goes away. **One search over the file's name and its content together:** in the first
+   plan's run the search of "Da esaminare" looked in the content alone, and a paper was not found by its own name.
+3. **The rest.** Why a file could not be read (the ingest reports only counts today, so this starts there), then its row, and a second try soon after a
+   momentary failure: in the first plan's run four papers of 59 waited for the next full pass, up to half an hour, because the hosted embedding had timed out.
+   **Electronic invoices are papers** (`.xml`, `.xml.p7m`; operator, 2026-12-30), read with a library: Truelite's `python-a38` first (Apache-2.0,
+   Python, where the ingest is), `invopop/gobl.it.sdi` second (Go); whether each opens a signed `.p7m` is checked before choosing. The photographs of papers; the
    link with an end date, under the same switch and longest duration as the public links of a conversation; setting the fields from the chat. If it is
    more than six tasks it is two plans.
 
