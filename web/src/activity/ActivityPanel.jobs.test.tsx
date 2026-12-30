@@ -236,15 +236,22 @@ describe('a background job in the activity panel', () => {
   });
 });
 
-/** jsdom lays nothing out: the sheet is 300 high, and each step adds 40 to its content. */
+/** jsdom lays nothing out: the sheet is 300 high, and its content grows with each step and with
+ *  the words in it. */
 function measured(sheet: HTMLElement, top: number) {
+  const height = () =>
+    [...sheet.querySelectorAll('li')].reduce((sum, li) => sum + 40 + li.textContent.length, 1000);
+  let at = top;
   Object.defineProperties(sheet, {
     clientHeight: { configurable: true, get: () => 300 },
-    scrollHeight: {
+    scrollHeight: { configurable: true, get: height },
+    scrollTop: {
       configurable: true,
-      get: () => 1000 + 40 * sheet.querySelectorAll('li').length,
+      get: () => at,
+      set: (next: number) => {
+        at = Math.min(next, height() - 300);
+      },
     },
-    scrollTop: { configurable: true, writable: true, value: top },
   });
 }
 
@@ -268,7 +275,33 @@ describe('the steps of an open job', () => {
     const sheet = await running();
     measured(sheet, 700);
     await step(sheet, 'w1-feedbeef', 'c1', 'primo');
-    expect(sheet.scrollTop).toBe(1040);
+    expect(sheet.scrollTop).toBe(sheet.scrollHeight - 300);
+  });
+
+  it('stays at the end when a step’s words arrive after the step', async () => {
+    const sheet = await running();
+    measured(sheet, 700);
+    const source = () => FakeEventSource.open(steps('w1-feedbeef'));
+    act(() => {
+      source()?.push({ type: 'TOOL_CALL_START', toolCallId: 'c1', toolCallName: 'web_search' });
+    });
+    await waitFor(() => {
+      expect(within(sheet).getAllByRole('listitem')).toHaveLength(1);
+    });
+    const query = 'un mini PC silenzioso sotto i 400 euro con due porte di rete';
+    act(() => {
+      source()?.push({
+        type: 'TOOL_CALL_ARGS',
+        toolCallId: 'c1',
+        delta: JSON.stringify({ query }),
+      });
+    });
+    await waitFor(() => {
+      expect(sheet).toHaveTextContent(query);
+    });
+    expect(sheet.scrollTop).toBe(sheet.scrollHeight - 300);
+    await step(sheet, 'w1-feedbeef', 'c2', 'secondo');
+    expect(sheet.scrollTop).toBe(sheet.scrollHeight - 300);
   });
 
   it('never moves a sheet read from above', async () => {

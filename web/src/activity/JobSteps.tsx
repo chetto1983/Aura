@@ -103,7 +103,7 @@ function WorkerSteps({
   const toolLabel = useToolLabel();
   const section = useRef<HTMLElement>(null);
   const follow = useRef(false);
-  // Asked before the new steps are drawn: once they are, the end has moved.
+  // Asked before what was read is drawn: once they are, the end has moved.
   const beforeRead = useRef(() => {
     follow.current = atEnd(scrollerOf(section.current));
   });
@@ -112,7 +112,8 @@ function WorkerSteps({
     const scroller = scrollerOf(section.current);
     // To the end, not to the step: what stands under the steps, Stop among it, keeps its place.
     if (follow.current && scroller !== null) scroller.scrollTop = scroller.scrollHeight;
-  }, [parts.length]);
+    // On every read, not on a new step only: a step's words arrive after it, and may wrap.
+  }, [failed, parts]);
   return (
     <section ref={section} className="min-w-0">
       {heading === undefined ? null : (
