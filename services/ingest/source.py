@@ -42,6 +42,7 @@ _ESCAPES_WELL_FORMED = re.compile(r"(?:[^%]|%[0-9A-Fa-f]{2})*")
 # the operator deleted until their purge: out of the index, so out of every search. Its dot keeps
 # it off any folder name the file manager lets a person create. ".aura-reports/" holds what helpers
 # reported to the agent (Go objectstore.FolderReports): opened from its chat, no document of theirs.
+# ".aura-previews/" holds the pictures Aura drew of the documents (Go objectstore.PreviewsPrefix).
 #
 # Reconciling them was actively wrong, not merely wasteful. "identity/" is the asset
 # service's own layout, so every chat attachment was indexed a SECOND time under a second
@@ -49,7 +50,7 @@ _ESCAPES_WELL_FORMED = re.compile(r"(?:[^%]|%[0-9A-Fa-f]{2})*")
 # "original" with no extension, so the temp file got no suffix and Tika's OOXMLParser threw
 # "Unexpected RuntimeException" on each one: the errors that made a working pipeline look
 # broken were entirely about files the user never uploaded here.
-RESERVED_PATTERNS = ("identity/**", "share/**", ".aura-trash/**", ".aura-reports/**")
+RESERVED_PATTERNS = ("identity/**", "share/**", ".aura-trash/**", ".aura-reports/**", ".aura-previews/**")
 
 # A Video Studio project: the editor's state, not a document anyone searches. It belongs to the
 # person -- so it is NOT a reserved prefix, and the file manager still lists it -- but it is never

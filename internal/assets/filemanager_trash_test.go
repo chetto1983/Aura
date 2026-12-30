@@ -25,6 +25,16 @@ type trashStore struct {
 	fieldsErr, markErr, clearErr error
 	expiryFails                  string
 	listed                       []docfields.TrashedDocument
+	// library is the content hashes owner-1's index holds; nil is an identity never indexed.
+	library    []string
+	libraryErr error
+}
+
+func (s *trashStore) LibraryHashes(_ context.Context, identityID string) ([]string, bool, error) {
+	if identityID != "owner-1" {
+		return nil, false, nil
+	}
+	return s.library, s.library != nil, s.libraryErr
 }
 
 // took records a call the store took; a call that failed changed nothing, and is not recorded.

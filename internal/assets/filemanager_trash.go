@@ -31,12 +31,14 @@ const defaultTrashRetention = 30 * 24 * time.Hour
 // ErrRestoreTaken means a restore would write over a file now holding the document's old name.
 var ErrRestoreTaken = errors.New("assets: another file now holds that name")
 
-// BrowserTrash keeps the trash marks on the document records.
+// BrowserTrash keeps the trash marks on the document records, and says whose content the library
+// still holds.
 type BrowserTrash interface {
 	MarkTrashed(ctx context.Context, identityID, key, name string, now, purgeAfter time.Time) (docfields.TrashedDocument, error)
 	ClearTrashed(ctx context.Context, identityID, recordID string) error
 	Trashed(ctx context.Context, identityID, recordID string) (docfields.TrashedDocument, error)
 	ExpiredTrash(ctx context.Context, identityID string, now time.Time) ([]docfields.TrashedDocument, error)
+	LibraryHashes(ctx context.Context, identityID string) (hashes []string, indexed bool, err error)
 }
 
 // trashes reports whether Delete moves key to the trash.
@@ -138,10 +140,21 @@ func (b *Browser) Restore(ctx context.Context, identityID, recordID string) (str
 	return t.OriginalKey, b.Trash.ClearTrashed(ctx, identityID, recordID)
 }
 
-// Purge removes a trashed document for good. The bytes go before the record, so a purge that
-// fails half way leaves the record, and the next sweep finds it and tries again; deleting a key
-// already gone succeeds.
+// Purge removes a trashed document for good, and its picture with it. A picture that cannot go is
+// left to the nightly sweep: the document is gone, so the purge is done.
 func (b *Browser) Purge(ctx context.Context, identityID, recordID string) error {
+	if err := b.purge(ctx, identityID, recordID); err != nil {
+		return err
+	}
+	if err := b.sweepPreviews(ctx, identityID); err != nil {
+		slog.Warn("aura assets: a purge left the picture for the nightly sweep", "identity_id", identityID, "err", err)
+	}
+	return nil
+}
+
+// purge removes the bytes before the record, so one that fails half way leaves the record, and the
+// next sweep finds it and tries again; deleting a key already gone succeeds.
+func (b *Browser) purge(ctx context.Context, identityID, recordID string) error {
 	defer trashMoves.Lock(identityID)()
 	t, err := b.trashEntry(ctx, identityID, recordID)
 	if err != nil {
@@ -178,7 +191,8 @@ func (b *Browser) trashEntry(ctx context.Context, identityID, recordID string) (
 }
 
 // TrashSweep purges, on the retention schedule, every identity's documents whose purge time has
-// come. What it cannot purge is named in the joined error and tried again on the next run.
+// come, and the pictures no document has any more. What it cannot remove is named in the joined
+// error and tried again on the next run.
 type TrashSweep struct {
 	Browser    *Browser
 	Identities IdentityLister
@@ -199,7 +213,7 @@ func (t TrashSweep) SweepExpired(ctx context.Context, now time.Time) (int, error
 			continue
 		}
 		for _, doc := range expired {
-			err := t.Browser.Purge(ctx, identityID, doc.RecordID)
+			err := t.Browser.purge(ctx, identityID, doc.RecordID)
 			if errors.Is(err, docfields.ErrNotFound) {
 				continue // restored or purged since the list was read
 			}
@@ -208,6 +222,9 @@ func (t TrashSweep) SweepExpired(ctx context.Context, now time.Time) (int, error
 				continue
 			}
 			purged++
+		}
+		if err := t.Browser.sweepPreviews(ctx, identityID); err != nil {
+			errs = append(errs, fmt.Errorf("trash sweep: %s: %w", identityID, err))
 		}
 	}
 	return purged, errors.Join(errs...)

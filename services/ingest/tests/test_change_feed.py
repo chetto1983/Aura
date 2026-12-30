@@ -142,6 +142,7 @@ def test_put_row_for_a_gone_object_deletes():
     "identity/abcd/original",
     ".aura-trash/0193/uploads/0194/[aura-misura] cambi.txt",
     ".aura-reports/0195.md",
+    ".aura-previews/v1/0f1e2d.png",
     "progetti/reel.aura-video.json",
 ])
 def test_feed_skips_keys_the_walker_would_skip(key):

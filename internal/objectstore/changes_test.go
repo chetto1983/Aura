@@ -90,6 +90,37 @@ func TestRecordChangesRecordsSucceededWrites(t *testing.T) {
 	}
 }
 
+// A picture Aura drew is nothing for the ingest to read: a row for one would wake a run at every
+// first look at a document.
+func TestRecordChangesSkipsTheDocumentPictures(t *testing.T) {
+	log := &fakeChangeLog{}
+	fake := NewFake()
+	store := RecordChanges(fake, changesIdentity, log)
+	picture := ObjectRef{Bucket: "bucket-a", Key: DocumentPreviewKey("aa")}
+	if picture.Key != ".aura-previews/v1/aa.png" {
+		t.Fatalf("picture key = %q", picture.Key)
+	}
+	if _, err := store.Put(t.Context(), picture, strings.NewReader("png"), PutOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fake.Head(t.Context(), picture); err != nil {
+		t.Fatalf("the picture was not written: %v", err)
+	}
+	if err := store.Delete(t.Context(), picture); err != nil {
+		t.Fatal(err)
+	}
+	if got := log.recorded(); len(got) != 0 {
+		t.Fatalf("recorded = %+v, want nothing for a picture", got)
+	}
+	theirs := ObjectRef{Bucket: "bucket-a", Key: "x/.aura-previews/a.png"}
+	if _, err := store.Put(t.Context(), theirs, strings.NewReader("png"), PutOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if got := log.recorded(); len(got) != 1 {
+		t.Fatalf("recorded = %+v, want the person's own file", got)
+	}
+}
+
 func TestRecordChangesSkipsAFailedWrite(t *testing.T) {
 	log := &fakeChangeLog{}
 	store := RecordChanges(NewFake(), changesIdentity, log)

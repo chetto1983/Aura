@@ -51,3 +51,24 @@ func duplicatesOf(ctx context.Context, c *arcadedb.Client, row DocumentRow) ([]D
 	}
 	return out, nil
 }
+
+// LibraryHashes are the hashes of the contents in the library: what was moved to the trash or
+// removed is out at once, before the ingest drops its row. indexed is false for an identity nothing
+// was ever indexed for.
+func (s *Store) LibraryHashes(ctx context.Context, identityID string) (hashes []string, indexed bool, err error) {
+	c, err := s.client(ctx, identityID)
+	if err != nil {
+		return nil, false, err
+	}
+	rows, err := c.Query(ctx, "SELECT DISTINCT raw_sha256 FROM "+admittedBy("raw_sha256", "raw_sha256 IS NOT NULL AND "+notGone, ""), nil)
+	if arcadedb.IsMissingType(err, arcadedb.IndexedDocumentType) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("read the contents of the library: %w", err)
+	}
+	for _, row := range rows {
+		hashes = append(hashes, str(row["raw_sha256"]))
+	}
+	return hashes, true, nil
+}

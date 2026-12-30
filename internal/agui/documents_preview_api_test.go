@@ -5,6 +5,8 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/chetto1983/aura/internal/arcadedb"
@@ -22,23 +24,27 @@ func (f *previewDocumentsStore) Document(_ context.Context, identity, id string)
 }
 
 type apiPreviewer struct {
-	err            error
-	identity, name string
-	size           int64
+	err                  error
+	inexact              bool
+	calls                int
+	identity, name, hash string
+	size                 int64
 }
 
-func (p *apiPreviewer) Preview(ctx context.Context, owner, name string, open documents.PreviewSource) ([]byte, error) {
-	p.identity, p.name = owner, name
+func (p *apiPreviewer) Preview(ctx context.Context, owner, name, hash string, open documents.PreviewSource) (documents.Picture, error) {
+	p.calls++
+	p.identity, p.name, p.hash = owner, name, hash
 	if p.err != nil {
-		return nil, p.err
+		return documents.Picture{}, p.err
 	}
 	body, size, err := open(ctx)
 	if err != nil {
-		return nil, err
+		return documents.Picture{}, err
 	}
 	defer body.Close()
 	p.size = size
-	return io.ReadAll(body)
+	png, err := io.ReadAll(body)
+	return documents.Picture{PNG: png, Exact: !p.inexact}, err
 }
 func TestDocumentThumbnailScopesLookupAndSource(t *testing.T) {
 	opener := &fakeFileOpener{body: "tenant one", mime: "text/html"}
@@ -48,19 +54,78 @@ func TestDocumentThumbnailScopesLookupAndSource(t *testing.T) {
 	s.SetDocumentPreviewer(p)
 	for _, id := range []string{"missing", policyOther} {
 		rec := policyRequest(t, s, "GET", "/api/documents/"+id+"/thumbnail", "", documentsOwner)
-		if rec.Code != 404 || opener.key != "" {
-			t.Fatalf("foreign/missing=%d opened=%q", rec.Code, opener.key)
+		if rec.Code != 404 || opener.key != "" || p.calls != 0 {
+			t.Fatalf("foreign/missing=%d opened=%q asked %d", rec.Code, opener.key, p.calls)
 		}
 	}
 	for _, owner := range []string{documentsOwner, policyOther} {
 		opener.body = owner
 		rec := policyRequest(t, s, "GET", "/api/documents/"+owner+"/thumbnail?v=same-version&url=https://invalid.example", "", owner)
-		if rec.Code != 200 || rec.Body.String() != owner || opener.identity != owner || opener.key != "same.png" || p.identity != owner || p.name != "same.png" || p.size != 36 {
+		if rec.Code != 200 || rec.Body.String() != owner || opener.identity != owner || opener.key != "same.png" || p.identity != owner || p.name != "same.png" || p.hash != "same-version" || p.size != 36 {
 			t.Fatalf("code=%d body=%s opener=%+v provider=%+v", rec.Code, rec.Body.String(), opener, p)
 		}
-		if rec.Header().Get("Content-Type") != "image/png" || rec.Header().Get("Cache-Control") != "private, no-store" || rec.Header().Get("X-Content-Type-Options") != "nosniff" {
+		if rec.Header().Get("Content-Type") != "image/png" || rec.Header().Get("Cache-Control") != "private, no-cache" || rec.Header().Get("X-Content-Type-Options") != "nosniff" {
 			t.Fatalf("headers=%v", rec.Header())
 		}
+	}
+}
+
+const samePictureTag = `".aura-previews/v1/same-version.png"`
+
+func thumbnailWithTag(t *testing.T, s *Server, id, principal, tag string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodGet, "/api/documents/"+id+"/thumbnail?v=same-version", nil)
+	if tag != "" {
+		req.Header.Set("If-None-Match", tag)
+	}
+	rec := httptest.NewRecorder()
+	s.Mux().ServeHTTP(rec, withPrincipal(req, principal))
+	return rec
+}
+
+// The browser may keep a picture and must ask before each use, so the copy it holds is shown to
+// nobody the server would not show it to: after a sign-out, or to a second person on it.
+func TestDocumentThumbnailIsAskedForAgainAndNotSentAgain(t *testing.T) {
+	p := &apiPreviewer{}
+	s := documentsServer(&previewDocumentsStore{})
+	s.SetFileOpener(&fakeFileOpener{body: "png"})
+	s.SetDocumentPreviewer(p)
+	first := thumbnailWithTag(t, s, documentsOwner, documentsOwner, "")
+	if first.Code != 200 || first.Header().Get("ETag") != samePictureTag || first.Header().Get("Cache-Control") != "private, no-cache" {
+		t.Fatalf("first=%d %v", first.Code, first.Header())
+	}
+	for _, tag := range []string{samePictureTag, "W/" + samePictureTag, `"other", ` + samePictureTag} {
+		again := thumbnailWithTag(t, s, documentsOwner, documentsOwner, tag)
+		if again.Code != 304 || again.Body.Len() != 0 || again.Header().Get("ETag") != samePictureTag || again.Header().Get("Cache-Control") != "private, no-cache" || p.calls != 1 {
+			t.Fatalf("%s=%d %v after %d drawings", tag, again.Code, again.Header(), p.calls)
+		}
+	}
+	foreign := thumbnailWithTag(t, s, documentsOwner, policyOther, samePictureTag)
+	if foreign.Code != 404 || foreign.Header().Get("ETag") != "" || foreign.Header().Get("Cache-Control") != "private, no-store" || p.calls != 1 {
+		t.Fatalf("another identity=%d %v", foreign.Code, foreign.Header())
+	}
+	if older := thumbnailWithTag(t, s, documentsOwner, documentsOwner, `".aura-previews/v0/same-version.png"`); older.Code != 200 || p.calls != 2 {
+		t.Fatalf("an older picture=%d after %d drawings", older.Code, p.calls)
+	}
+}
+
+// A picture of bytes the index has not read yet has no name, and one that failed is none.
+func TestDocumentThumbnailTheHashDoesNotNameIsNeverStored(t *testing.T) {
+	for name, p := range map[string]*apiPreviewer{"replaced since": {inexact: true}, "failed": {err: documents.ErrPreviewInvalid}} {
+		s := documentsServer(&previewDocumentsStore{})
+		s.SetFileOpener(&fakeFileOpener{body: "png"})
+		s.SetDocumentPreviewer(p)
+		rec := thumbnailWithTag(t, s, documentsOwner, documentsOwner, "")
+		if rec.Header().Get("ETag") != "" || rec.Header().Get("Cache-Control") != "private, no-store" {
+			t.Fatalf("%s=%d %v", name, rec.Code, rec.Header())
+		}
+	}
+	p := &apiPreviewer{inexact: true}
+	s := documentsServer(&fakeDocumentsStore{})
+	s.SetFileOpener(&fakeFileOpener{body: "png"})
+	s.SetDocumentPreviewer(p)
+	if rec := thumbnailWithTag(t, s, "d1", documentsOwner, `".aura-previews/v1/.png"`); rec.Code != 200 || p.calls != 1 || p.hash != "" {
+		t.Fatalf("no hash=%d after %d drawings", rec.Code, p.calls)
 	}
 }
 func TestDocumentThumbnailExplicitFailures(t *testing.T) {

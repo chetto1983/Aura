@@ -73,7 +73,7 @@ func (s *Store) FillState(ctx context.Context, identityID string, countWaiting b
 		return state, nil
 	}
 	state.Before, _, err = countOnly(ctx, c, "df_fill = '"+fillBefore+
-		"' AND df_reviewed_at IS NULL AND (df_gone_at IS NULL OR df_gone_at <> indexed_at)", nil)
+		"' AND df_reviewed_at IS NULL AND "+notGone, nil)
 	if err != nil {
 		return FillState{}, fmt.Errorf("count the papers from before: %w", err)
 	}

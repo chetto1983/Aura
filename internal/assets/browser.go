@@ -97,9 +97,10 @@ var ErrReservedPrefix = errors.New("assets: that path belongs to Aura's internal
 // there, the person never does. The dot keeps it off any name the person could have used:
 // safeSegment refuses a segment that starts with one, so no folder of theirs disappears into it.
 // ".aura-reports/" holds the helpers' reports, opened from their chat (objectstore.FolderReports).
+// ".aura-previews/" holds the pictures of the documents (objectstore.PreviewsPrefix).
 // MIRRORED by services/ingest/source.py RESERVED_PATTERNS (TestReservedPrefixesMatchTheIngest),
-// which keeps both out of every search.
-var reservedPrefixes = []string{"identity/", "share/", ".aura-trash/", ".aura-reports/"}
+// which keeps all three out of every search.
+var reservedPrefixes = []string{"identity/", "share/", ".aura-trash/", ".aura-reports/", objectstore.PreviewsPrefix}
 
 // IsReservedPath reports whether a caller-supplied path addresses Aura's own storage. It is
 // exported because the upload and download handlers reach the bucket through a different

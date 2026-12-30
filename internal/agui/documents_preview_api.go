@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/chetto1983/aura/internal/arcadedb"
 	"github.com/chetto1983/aura/internal/docfields"
@@ -14,7 +15,7 @@ import (
 )
 
 type documentPreviewer interface {
-	Preview(context.Context, string, string, documents.PreviewSource) ([]byte, error)
+	Preview(ctx context.Context, identityID, fileName, contentHash string, open documents.PreviewSource) (documents.Picture, error)
 }
 type documentIngestionReader interface {
 	IngestState(context.Context, string) (*arcadedb.IngestState, error)
@@ -52,7 +53,14 @@ func (s *Server) handleDocumentThumbnail(w http.ResponseWriter, r *http.Request,
 		writeDocumentsError(w, docfields.ErrNotFound)
 		return
 	}
-	body, err := s.documentPreviews.Preview(r.Context(), identityID, detail.FileName, func(ctx context.Context) (io.ReadCloser, int64, error) {
+	// The key of the kept picture names one drawing of one content, so it is the ETag too.
+	etag := strconv.Quote(objectstore.DocumentPreviewKey(detail.RawSHA256))
+	if detail.RawSHA256 != "" && strings.Contains(r.Header.Get("If-None-Match"), etag) {
+		allowPictureCopy(w, etag)
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	picture, err := s.documentPreviews.Preview(r.Context(), identityID, detail.FileName, detail.RawSHA256, func(ctx context.Context) (io.ReadCloser, int64, error) {
 		object, attrs, err := s.fileObjects.OpenSeekable(ctx, identityID, detail.SourceKey)
 		if err != nil {
 			return nil, 0, err
@@ -63,10 +71,21 @@ func (s *Server) handleDocumentThumbnail(w http.ResponseWriter, r *http.Request,
 		writePreviewError(w, err)
 		return
 	}
+	if picture.Exact {
+		allowPictureCopy(w, etag)
+	}
 	w.Header().Set("Content-Type", "image/png")
-	w.Header().Set("Content-Length", strconv.Itoa(len(body)))
+	w.Header().Set("Content-Length", strconv.Itoa(len(picture.PNG)))
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(body)
+	_, _ = w.Write(picture.PNG)
+}
+
+// allowPictureCopy lets the browser hold the picture and ask before each use of it. Every use is so
+// answered by the session and the library of whoever is asking: a copy left behind by a sign-out, or
+// by another person on the same browser, is not shown.
+func allowPictureCopy(w http.ResponseWriter, etag string) {
+	w.Header().Set("Cache-Control", "private, no-cache")
+	w.Header().Set("ETag", etag)
 }
 
 func writePreviewError(w http.ResponseWriter, err error) {

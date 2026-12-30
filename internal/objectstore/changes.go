@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -42,7 +43,12 @@ func RecordChanges(store Store, identityID string, log ChangeLog) Store {
 // lost row only delays the file to the ingest's next full pass, which lists the bucket. The
 // write is already done, so a cancelled ctx must not lose its row. The record is synchronous:
 // a slow Postgres delays each write's caller by up to recordTimeout.
+//
+// A document's picture is left out: the ingest skips it, and any row wakes a run.
 func RecordChange(ctx context.Context, log ChangeLog, identityID string, ref ObjectRef, eventName string) {
+	if strings.HasPrefix(ref.Key, PreviewsPrefix) {
+		return
+	}
 	id, ok := recordableIdentity(identityID, log)
 	if !ok {
 		return

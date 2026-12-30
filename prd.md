@@ -2421,7 +2421,7 @@ offline-media behavior; failed or unsupported videos retain their full viewer. E
 its own scratch directory and process; the mounted agent editor session is never used.
 The authenticated document lookup precedes source access. Source bytes stream from Garage,
 using the object's current size, with no user-provided source URL or host renderer fallback.
-Thumbnail responses are PNG and private/no-store; no cross-request preview cache exists.
+Thumbnail responses are PNG; until 2026-12-30 none was kept (the paragraph below).
 Input/output, concurrent work and elapsed conversion time are bounded, and output dimensions
 are checked before pixel allocation. Unsupported or failed previews retain the full viewer.
 These sample measurements do not establish fidelity for every supported Office import,
@@ -2429,6 +2429,30 @@ large-archive latency, cold box startup time or safe decoding of every malformed
 Word converts every page before previewing the first, spreadsheet fit-to-page is a first-sheet
 overview, and native font substitution remains visible. Evidence:
 `docs/superpowers/verification/2026-10-21-craft-document-previews.md`.
+
+**A document's picture is drawn once and kept (measured 2026-12-30).** On the lab VM
+(`aura:lab-c86905486`) the library that opens as pictures drew each one at every visit, about 1.2 s
+apiece and one at a time: fourteen took 18.8 s, and a reload drew them all again. Paperless-ngx
+(commit `53e5bf0`) writes the thumbnail once, beside the original (`src/documents/consumer.py`),
+draws it again only when the file is processed again (`src/documents/tasks.py`), deletes it with the
+document (`src/documents/signals/handlers.py`), and serves it `no-cache` with an ETag made from the
+checksum (`src/documents/views.py`, `src/documents/conditionals.py`). Aura now keeps it the same way.
+
+- **Where:** `.aura-previews/<recipe version>/<raw_sha256>.png` in the identity's own bucket. The
+  prefix is reserved as `.aura-trash/` is, and a write under it is not recorded in
+  `aura.object_changes`, so it wakes no ingest run. A rename keeps the picture, another content gets
+  its own, and a new recipe version leaves the old ones behind.
+- **What:** only a whole PNG within the limits above, and only when the bytes it was drawn from have
+  the indexed hash. A file replaced since the index read it is drawn and not kept. A kept picture
+  that cannot be read is drawn again and replaced. It never waits for the one drawing slot.
+- **How long:** a purge, and the daily `retention_sweep`, remove every picture whose content is no
+  longer in the library.
+- **In the browser:** `private, no-cache` with that key as the ETag. The 304 comes after the document
+  is found in the caller's library, and reads no stored object. A copy left in the browser is
+  therefore not shown after a sign-out, nor to a second person.
+- **What this does not prove:** the time of a library already drawn has not been measured on the lab
+  VM, nor a purge, nor the nightly sweep there. A picture is still drawn at the first look, not when
+  the document arrives.
 
 The cockpit opens and edits a file in the Craft app for its kind (measured 2026-10-19/20; the
 versions moved on 2026-10-24). aura serves `AURA_APPS_DIR/<app>` (`/usr/share/aura/apps` in the

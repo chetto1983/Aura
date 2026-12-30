@@ -235,15 +235,27 @@ func readPreview(r io.Reader) ([]byte, error) {
 	if _, err := tr.Next(); !errors.Is(err, io.EOF) {
 		return nil, ErrPreviewInvalid
 	}
-	cfg, err := png.DecodeConfig(bytes.NewReader(body))
-	if err != nil {
-		return nil, fmt.Errorf("%w: PNG header", ErrPreviewInvalid)
-	}
-	if cfg.Width < 1 || cfg.Height < 1 || cfg.Width > previewEdge || cfg.Height > previewEdge {
-		return nil, ErrPreviewTooLarge
-	}
-	if _, err := png.Decode(bytes.NewReader(body)); err != nil {
-		return nil, fmt.Errorf("%w: PNG pixels", ErrPreviewInvalid)
+	if err := checkPreviewPNG(body); err != nil {
+		return nil, err
 	}
 	return body, nil
+}
+
+// checkPreviewPNG accepts a whole PNG within the limits, checking its dimensions before any pixel
+// is allocated.
+func checkPreviewPNG(body []byte) error {
+	if len(body) > previewOutputLimit {
+		return ErrPreviewTooLarge
+	}
+	cfg, err := png.DecodeConfig(bytes.NewReader(body))
+	if err != nil {
+		return fmt.Errorf("%w: PNG header", ErrPreviewInvalid)
+	}
+	if cfg.Width < 1 || cfg.Height < 1 || cfg.Width > previewEdge || cfg.Height > previewEdge {
+		return ErrPreviewTooLarge
+	}
+	if _, err := png.Decode(bytes.NewReader(body)); err != nil {
+		return fmt.Errorf("%w: PNG pixels", ErrPreviewInvalid)
+	}
+	return nil
 }

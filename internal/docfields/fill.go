@@ -32,6 +32,9 @@ const (
 	fillBefore = "before"
 )
 
+// notGone admits the rows whose object is still where they say (df_gone_at above).
+const notGone = "(df_gone_at IS NULL OR df_gone_at <> indexed_at)"
+
 // Rows of DocumentFieldsStamp beside the library's own mark: the papers from before are marked, and
 // each type name the person took off their list.
 const (
@@ -78,7 +81,7 @@ func fillDueWhere(there Models, l looks) string {
 		open += " OR df_fill_no_chat = true"
 	}
 	return "indexed_at IS NOT NULL AND df_passed_at = indexed_at AND df_reviewed_at IS NULL " +
-		"AND (df_gone_at IS NULL OR df_gone_at <> indexed_at) AND (" + open + ")"
+		"AND " + notGone + " AND (" + open + ")"
 }
 
 // FillDue reads the papers to fill: those from before come last until they are read, and so hold none back.

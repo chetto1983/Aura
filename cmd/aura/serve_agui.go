@@ -118,7 +118,8 @@ func wireAGUIServer(ctx context.Context, chat *chatEnv, store *cron.Store, sched
 		aguiServer.SetFileAssetLookup(lookup)
 	}
 	aguiServer.SetFileOpener(fileObjects)
-	aguiServer.SetDocumentPreviewer(documents.NewCraftPreviews(craftPreviewSandbox{chat.sandboxRouter}))
+	aguiServer.SetDocumentPreviewer(documents.NewKeptPreviews(
+		documents.NewCraftPreviews(craftPreviewSandbox{chat.sandboxRouter}), fileObjects))
 	if index, err := newRuntimeDocumentIndex(chat.cfg, false); err == nil {
 		aguiServer.SetDocumentIngestionReader(index)
 	} else {

@@ -171,6 +171,37 @@ func TestBrowserRefusesAFolderPastTheFanoutCap(t *testing.T) {
 	}
 }
 
+// The pictures Aura keeps of the documents are hidden from the person's files and refused to them.
+func TestTheDocumentPicturesAreReservedToAura(t *testing.T) {
+	picture := objectstore.DocumentPreviewKey("aa")
+	browser := opsFixture(t, "chat/a.pdf", picture)
+	listing, err := browser.List(t.Context(), "owner-1", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(listing.Entries) != 1 || listing.Entries[0].Key != "chat/" {
+		t.Fatalf("listing = %+v, want the person's folder alone", listing.Entries)
+	}
+	for name, err := range map[string]error{
+		"delete": browser.Delete(t.Context(), "owner-1", []string{"/" + picture}),
+		"move": func() error {
+			_, err := browser.Move(t.Context(), "owner-1", []string{"/" + picture}, "/chat")
+			return err
+		}(),
+		"copy into": func() error {
+			_, err := browser.Copy(t.Context(), "owner-1", []string{"/chat/a.pdf"}, "/.aura-previews/v1")
+			return err
+		}(),
+	} {
+		if !errors.Is(err, ErrReservedPrefix) {
+			t.Errorf("%s = %v, want ErrReservedPrefix", name, err)
+		}
+	}
+	if !IsReservedPath(picture) {
+		t.Error("the upload and download routes would serve the picture by its path")
+	}
+}
+
 // The file manager refuses what the ingest skips: a reserved prefix the ingest indexed would put
 // the trash, or the identity's plumbing, in every search.
 func TestReservedPrefixesMatchTheIngest(t *testing.T) {

@@ -6,8 +6,10 @@ import (
 	"context"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/chetto1983/aura/internal/arcadedb"
+	"github.com/google/uuid"
 )
 
 // hashLibrary indexes three documents: the same bytes under two names, and one other.
@@ -52,6 +54,47 @@ func TestDocumentDetailListsTheSameBytesUnderAnotherName(t *testing.T) {
 	}
 	if detail.Duplicates == nil || len(detail.Duplicates) != 0 {
 		t.Fatalf("a unique document's duplicates = %#v, want an empty list", detail.Duplicates)
+	}
+}
+
+// A picture is kept while its content is in the library: one of two copies trashed leaves the
+// other, and a removed document's content is out before the ingest drops its row.
+func TestLibraryHashesAreTheContentsStillInTheLibrary(t *testing.T) {
+	s, ctx, id, c := hashLibrary(t)
+	indexDocument(t, c, "chat/senza.txt", "2026-12-04 13:00:00.000", "no hash")
+	holds := func(want ...string) {
+		t.Helper()
+		got, indexed, err := s.LibraryHashes(ctx, id)
+		slices.Sort(got)
+		if err != nil || !indexed || !slices.Equal(got, want) {
+			t.Fatalf("hashes = %v, indexed %v, %v; want %v", got, indexed, err, want)
+		}
+	}
+	holds("aaa1", "bbb2")
+	trashed, err := s.MarkTrashed(ctx, id, "chat/fattura.xlsx", "", time.Now(), time.Now().Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Move(ctx, id, "chat/fattura.xlsx", trashed.TrashKey); err != nil {
+		t.Fatal(err)
+	}
+	holds("aaa1", "bbb2")
+	for _, key := range []string{"uploads/fattura copia.xlsx", "chat/contratto.pdf"} {
+		if err := s.Remove(ctx, id, key); err != nil {
+			t.Fatal(err)
+		}
+	}
+	holds()
+	if err := s.Move(ctx, id, trashed.TrashKey, "chat/fattura.xlsx"); err != nil {
+		t.Fatal(err)
+	}
+	holds("aaa1")
+}
+
+func TestLibraryHashesOfAnIdentityNeverIndexed(t *testing.T) {
+	s, ctx := liveStore(t)
+	if hashes, indexed, err := s.LibraryHashes(ctx, uuid.NewString()); err != nil || indexed || len(hashes) != 0 {
+		t.Fatalf("hashes = %v, indexed %v, %v; want an identity never indexed", hashes, indexed, err)
 	}
 }
 
