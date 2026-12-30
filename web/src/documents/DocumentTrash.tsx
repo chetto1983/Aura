@@ -161,7 +161,7 @@ export function DocumentTrash() {
 /** The offer to undo a delete, for UNDO_WINDOW_MS after it. Undo restores the documents where
  * they were; the library lists them again once the ingest has indexed them. */
 export function TrashUndoToast({
-  outcome: { moved, failed },
+  outcome: { moved, failed, changed },
   onDone,
 }: {
   readonly outcome: TrashOutcome;
@@ -197,6 +197,7 @@ export function TrashUndoToast({
     ...(one === undefined ? [] : [t('documents.trash.moved', { name: one })]),
     ...(moved.length > 1 ? [t('documents.trash.movedMany', { count: moved.length })] : []),
     ...(failed > 0 ? [t('documents.trash.notMoved', { count: failed })] : []),
+    ...(changed ? [t('documents.trash.filterChanged')] : []),
   ].join(' ');
   if (undo.isSuccess)
     message =

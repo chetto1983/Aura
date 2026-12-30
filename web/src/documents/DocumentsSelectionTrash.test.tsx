@@ -70,6 +70,34 @@ describe('the picked documents go to the trash', () => {
     expect(posted(server, '/trash')).not.toContain('/api/documents/d2/trash');
   });
 
+  it('moves nothing when the filter no longer holds what the title counts', async () => {
+    const server = stubServer();
+    server.library.page = { ...PAGE, total: PAGE.rows.length };
+    renderDocuments('/documents/library');
+    const bar = await pick('fattura_2026_031.pdf');
+    fireEvent.click(within(bar).getByRole('button', { name: /seleziona tutti/i }));
+    const button = () => within(bar).getByRole('button', { name: 'Elimina' });
+    await waitFor(() => {
+      expect(button()).toHaveProperty('disabled', false);
+    });
+    // A paper arrives after the count the person is looking at.
+    const arrived = { ...PAGE.rows[0], id: 'd9', source_key: 'chat/d9.pdf', file_name: 'd9.pdf' };
+    server.library.page = {
+      ...PAGE,
+      rows: [...PAGE.rows, arrived] as typeof PAGE.rows,
+      total: PAGE.rows.length + 1,
+    };
+    fireEvent.click(button());
+
+    expect(
+      await screen.findByText(
+        'I documenti del filtro sono cambiati: non ho spostato nulla. Controlla il numero e premi di nuovo Elimina.',
+      ),
+    ).toBeTruthy();
+    expect(posted(server, '/trash')).toEqual([]);
+    expect(await screen.findByText('3 selezionati')).toBeTruthy();
+  });
+
   it('says how many did not go, and keeps the undo of those that did', async () => {
     stubServer();
     const original = fetch;

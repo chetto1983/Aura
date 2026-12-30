@@ -6,6 +6,8 @@ import { trashDocument, type TrashedDocument } from './trashApi';
 export interface TrashOutcome {
   readonly moved: readonly TrashedDocument[];
   readonly failed: number;
+  /** The filter no longer held what the person was counting: nothing was moved. */
+  readonly changed?: boolean;
 }
 
 /** idsInFilter reads every document of a filter's result, a page at a time: the server caps a page

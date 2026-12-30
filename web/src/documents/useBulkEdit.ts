@@ -272,10 +272,18 @@ export function useBulkEdit(input: BulkEditInput) {
     setTrashing(true);
     let outcome: TrashOutcome;
     try {
-      const ids =
-        selection.kind === 'ids'
-          ? [...selection.rows.keys()]
-          : (await idsInFilter(filter)).filter((id) => !selection.exclude.includes(id));
+      let ids: readonly string[];
+      if (selection.kind === 'ids') ids = [...selection.rows.keys()];
+      else {
+        const all = await idsInFilter(filter);
+        if (all.length !== total) {
+          await recount().catch(() => undefined);
+          setTrashing(false);
+          onTrashed({ moved: [], failed: 0, changed: true });
+          return;
+        }
+        ids = all.filter((id) => !selection.exclude.includes(id));
+      }
       outcome = await trashEach(ids);
     } catch {
       // The filter's documents could not be listed: none was touched.

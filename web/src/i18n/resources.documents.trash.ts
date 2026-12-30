@@ -15,6 +15,8 @@ export const trashEn = {
   moved: '“{{name}}” moved to the trash.',
   movedMany_one: '{{count}} document moved to the trash.',
   movedMany_other: '{{count}} documents moved to the trash.',
+  filterChanged:
+    'The documents under the filter have changed: I moved nothing. Check the number and press Delete again.',
   notMoved_one: 'One was not moved: try again.',
   notMoved_other: '{{count}} were not moved: try again.',
   undo: 'Undo',
@@ -57,6 +59,8 @@ export const trashIt: typeof trashEn = {
   moved: '“{{name}}” spostato nel cestino.',
   movedMany_one: '{{count}} documento spostato nel cestino.',
   movedMany_other: '{{count}} documenti spostati nel cestino.',
+  filterChanged:
+    'I documenti del filtro sono cambiati: non ho spostato nulla. Controlla il numero e premi di nuovo Elimina.',
   notMoved_one: 'Uno non è stato spostato: riprova.',
   notMoved_other: '{{count}} non sono stati spostati: riprova.',
   undo: 'Annulla',
