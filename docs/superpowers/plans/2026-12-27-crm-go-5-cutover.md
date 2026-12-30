@@ -35,6 +35,9 @@
 - **What tells the updater that the swap is the first** is a container named `aura-crm-worker`, running or stopped. After the swap it no longer exists.
 - **`docker/aura-crm-go/` takes the place of `docker/aura-crm/`,** whose Relaticle files are deleted in the same commit. A revert brings them back.
 - **The recorded answers stay in the repository** as the tests' ground. `scripts/crm_oracle.sh` stays too, on the pinned image, until the way back closes.
+- **The files' facts** (part 3, 2026-12-30): two large uploads in base64 at once take about 170 MiB, to count in the container's memory limit; if `/tmp` becomes a
+  tmpfs, each upload under way costs up to 10 MiB more; an upload Relaticle left half done (`tmp/<upload>`, no row) is never cleaned by Go; compose gives Relaticle the
+  key as `APP_KEY` and Go reads `AURA_CRM_APP_KEY`, without which it logs a warning and keeps no files.
 - **Names of Relaticle in comments** are changed only in files this plan touches anyway. The rest goes when the way back closes.
 
 ## File structure
@@ -60,8 +63,18 @@
 
 - [ ] **Step 1: failing tests** of the updater, in the manner of `scripts/aura_update_pim_retire_test.sh`: `worker present → copy, checked, then swap`; `copy fails → no compose up, non-zero, half copy removed, words in the cockpit's notice`; `copy already good → kept`; `no database → no copy`; `worker and scheduler removed, no image of aura-crm removed`; `module off → aura-crm created and not started`.
 - [ ] **Step 2: failing tests in Go:** `modules.CRM` has one container; `TestCrmNeedsNoTable` without the table; the history asks for no number of days; the hidden list has no email tool of Relaticle's; the cockpit's CRM shows no link to Relaticle's source.
-- [ ] **Step 3: implement** the commit. The health check is the Go service's `/health`. The skill loses what part 4 left in its list for this moment.
+- [ ] **Step 3: implement** the commit. The health check is the Go service's `/health`. The skill changes as the list below says.
 - [ ] **Step 4: run** the touched packages, the updater's tests, `scripts/tagged_tier_compile.sh`, the web's CRM specs, and a build of every image the workflow publishes. Review by `opus`. Then `git revert` on a throwaway branch: it applies without conflict and the same tests pass on the other side.
+
+**What the skill `crm-aura` may say only on Go** (left by part 4, 2026-12-30). Relaticle's behaviour makes each of the old sentences necessary.
+
+| Now | At the cutover |
+|---|---|
+| "The CRM does not stop every duplicate: two companies with the same name are both created." | "An email or a web domain the CRM already has is refused, with whose it is. A name is not: two companies with the same name are both created." |
+| "`$has_any` finds it in any letter case, which the CRM may not when it creates;" | "`$has_any` finds it in any letter case;" (W20: a create does too) |
+| "A list does not expand `include: [people]`, and `company_id` is refused as a filter." | out: each list tool says which `include` it takes, and the refusal of a filter names the accepted ones |
+
+The system prompt names neither server and keeps its two sentences on the CRM.
 
 ### Task 3: The night, back, and forward again
 
