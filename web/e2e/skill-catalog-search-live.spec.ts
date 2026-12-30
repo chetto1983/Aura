@@ -221,16 +221,24 @@ test.describe('live skill catalog performance score', () => {
           await route.fulfill(json({ error: 'forced live rubric failure' }, 502));
           return;
         }
+        if (catalogQuery(route.request().url()) === 'recovered') {
+          await route.fulfill(
+            json({
+              enabled: true,
+              query: 'recovered',
+              hits: [{ source: 'owner/repo', skill: 'recovered-only', installs: '3' }],
+            }),
+          );
+          return;
+        }
         await route.fallback();
       };
       await page.route(catalogPattern, errorHandler);
       await search.fill('fail');
       await expect(panel.getByText("Couldn't search the skills catalog. Try again.")).toBeVisible();
+      await search.fill('recovered');
+      await expect(panel.getByRole('button', { name: /owner\/repo@recovered-only/ })).toBeVisible();
       await page.unroute(catalogPattern, errorHandler);
-      await search.fill('xlsx');
-      await expect(
-        panel.getByRole('button', { name: /anthropics\/skills@xlsx/ }).first(),
-      ).toBeVisible({ timeout: CATALOG_WAIT });
       await expect(panel.getByText("Couldn't search the skills catalog. Try again.")).toHaveCount(
         0,
       );
@@ -267,11 +275,11 @@ test.describe('live skill catalog performance score', () => {
       });
       const unexpectedFailed = failedRequests.filter((problem) => {
         const url = new URL(problem.url);
-        return !(
-          url.origin === appOrigin &&
-          url.pathname === '/api/governance/skills/catalog' &&
-          url.searchParams.get('q') === 'slow'
-        );
+        if (url.origin !== appOrigin) return true;
+        // The chat the test starts from is left while it still loads.
+        if (url.pathname !== '/api/governance/skills/catalog')
+          return problem.error !== 'net::ERR_ABORTED';
+        return url.searchParams.get('q') !== 'slow';
       });
       const unexpectedConsole = consoleProblems.filter(
         (problem) =>
