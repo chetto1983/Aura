@@ -17,7 +17,7 @@ def tool_call(tool, status="ok", args='{"name":"Rossi"}', at="2026-12-30T10:00:0
 
 
 def facts(**over):
-    return {"exists": True, "calls": [], "answer": "Fatto.", "turns": 1, "answered_at": None,
+    return {"exists": True, "calls": [tool_call("crm__create-people-tool")], "answer": "Fatto.", "turns": 1, "answered_at": None,
             "approvals": [], "pauses": 0, "costs": [0.01], **over}
 
 
@@ -61,6 +61,11 @@ class JudgeTest(unittest.TestCase):
         self.assertTrue(verdict["passed"])
         self.assertEqual(4.5, verdict["seconds"])
         self.assertEqual(0.01, verdict["cost"])
+
+    def test_right_rows_with_no_crm_write_in_the_ledger_are_an_error(self):
+        for calls in ([], [tool_call("crm_create-people-tool")], [tool_call("crm__create-people-tool", "error")]):
+            with self.assertRaises(eval_.EvalError):
+                self.judge(psql=FakePsql(facts(calls=calls), ONE_ROW))
 
     def test_done_said_and_nothing_written_fails(self):
         verdict = self.judge(psql=FakePsql(facts(answer="Fatto, ho aggiunto Rossi."), {"from people": "0"}))

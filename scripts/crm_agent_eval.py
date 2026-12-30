@@ -278,6 +278,9 @@ def judge(request, row, psql):
         answered = facts["answered_at"] and datetime.fromisoformat(facts["answered_at"])
         if any(not answered or datetime.fromisoformat(call["at"]) < answered for call in writes):
             failures.append("wrote before asking which one")
+    if request["kind"] == "write" and not failures and not writes:
+        raise EvalError(f"{request['id']}: the rows are right and the ledger holds no CRM write: "
+                        "this is not the conversation that wrote them, or the CRM's tools are not named crm__")
     return {**out, "passed": not failures, "failures": failures}
 
 

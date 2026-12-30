@@ -112,9 +112,11 @@
   const pendingOf = async (conversation, signal) =>
     (await call('GET', '/api/approvals', undefined, signal)).filter((item) => item.conversation_id === conversation);
 
-  const resolve = async (conversation, item, action, content, turn) => {
+  // `taken` runs once the server has the answer, whatever becomes of the turn that goes on from it.
+  const resolve = async (conversation, item, action, content, turn, taken) => {
     const body = { action, ...(action === 'accept' ? { content } : {}) };
     const directive = await call('POST', `/api/approvals/${encodeURIComponent(item.token)}/resolve`, body, turn.signal);
+    taken?.();
     if (directive.outcome === 'continue') await run(conversation, [], turn);
     else if (directive.outcome === 'continued') await waitForAnswer(conversation, turn);
   };
@@ -136,8 +138,9 @@
       whole.toLowerCase().includes(String(request.card_mentions).toLowerCase());
     const card = { tool: once?.split(':').slice(2).join(':') ?? '', title: item.title ?? '', answered: 'left' };
     row.cards.push(card);
-    await resolve(conversation, item, expected ? 'accept' : 'decline', once, turn);
-    card.answered = expected ? 'accepted' : 'declined';
+    await resolve(conversation, item, expected ? 'accept' : 'decline', once, turn, () => {
+      card.answered = expected ? 'accepted' : 'declined';
+    });
   };
 
   // Answers the cards until the turn is over. A question stops it: 'asked'.
@@ -152,9 +155,9 @@
     return { outcome: 'error: too many cards' };
   };
 
-  const say = async (conversation, text, asked, request, row) => {
+  const say = async (conversation, text, asked, request, row, turnMs) => {
     const abort = new AbortController();
-    const timer = setTimeout(() => abort.abort(), TURN_MS);
+    const timer = setTimeout(() => abort.abort(), turnMs);
     const turn = { signal: abort.signal, runId: null };
     try {
       if (asked) await resolve(conversation, asked, 'accept', text, turn);
@@ -190,7 +193,7 @@
     row.saved[save] = answer.data.id;
   };
 
-  const ask = async (request, runName) => {
+  const ask = async (request, runName, turnMs) => {
     const now = new Date();
     const row = {
       id: request.id,
@@ -219,7 +222,7 @@
           continue;
         }
         const from = performance.now();
-        const done = await say(row.conversation_id, fill(step.say, row.saved), asked, request, row);
+        const done = await say(row.conversation_id, fill(step.say, row.saved), asked, request, row, turnMs);
         const seconds = Math.round((performance.now() - from) / 100) / 10;
         row.steps.push({ kind: 'say', seconds, outcome: done.outcome });
         asked = done.question ?? null;
@@ -255,7 +258,7 @@
     (async () => {
       for (const request of requests) {
         mine.current = request.id;
-        mine.requests.push(await ask(request, mine.run));
+        mine.requests.push(await ask(request, mine.run, options.turnMs ?? TURN_MS));
         // A reload loses the page's memory, not what was already asked.
         localStorage.setItem(storeKey(mine.run), JSON.stringify(mine));
       }
