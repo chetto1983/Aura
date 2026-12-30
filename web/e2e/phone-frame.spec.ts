@@ -198,7 +198,14 @@ test.describe('on a phone', () => {
   test('opens the conversation’s sheet from the title, and Share in its place', async ({
     page,
   }) => {
-    await openThread(page);
+    // A chat is offered for sharing once the list says which one is the main one, as the server's does.
+    const chats = [
+      { ID: 'main-1', Kind: 'main', Title: 'Aura', TitleSet: true },
+      { ID: CONV_ID, Kind: 'chat', Title: 'Calm Prism review', TitleSet: true },
+    ];
+    await openThread(page, [], async () => {
+      await page.route('**/api/conversations*', (route) => route.fulfill(json(chats)));
+    });
     await title(page).click();
     const actions = sheet(page, 'Conversation actions');
     await expect(actions).toBeVisible();
