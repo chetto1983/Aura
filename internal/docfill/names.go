@@ -94,12 +94,7 @@ func (o Own) patterns() ownPatterns {
 	return p
 }
 
-var (
-	wordPattern = regexp.MustCompile(`[\pL\pN_]+`)
-	// ownForm is the company form after an own name, wherever its points and spaces are.
-	ownForm = strings.ReplaceAll(`(?:s_?\.?_?r_?\.?_?l_?\.?_?s?|s_?\.?_?p_?\.?_?a|s_?\.?_?n_?\.?_?c|s_?\.?_?a_?\.?_?s|`+
-		`s_?\.?_?a_?\.?_?p_?\.?_?a)\.?`, "_", names.Space)
-)
+var wordPattern = regexp.MustCompile(`[\pL\pN_]+`)
 
 // ownPattern is an own name with any spaces and punctuation between its words, with or without its
 // company form.
@@ -108,7 +103,7 @@ func ownPattern(name string) string {
 	for i, word := range words {
 		words[i] = withOrWithoutAccents(word)
 	}
-	return strings.Join(words, `[^\pL\pN]+`) + `(?:(?:,|` + names.Space + `)+` + ownForm + `)?`
+	return strings.Join(words, `[^\pL\pN]+`) + `(?:(?:,|` + names.Space + `)+(?:` + names.CompanyForm + `))?`
 }
 
 // withOrWithoutAccents lets "Società" be the "SOCIETA'" of a letterhead in capitals.

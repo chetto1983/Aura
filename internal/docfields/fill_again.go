@@ -116,7 +116,7 @@ func fillBehind(l looks) string {
 // standing reads how a paper stands from its row, with unread and behind as the server answered.
 func (doc *DocumentText) standing(row map[string]any, l looks) {
 	unread, behind := row["unread"] == true, row["behind"] == true
-	doc.look, doc.old = l.last(), whole(row["old"]) == 1
+	doc.look = l.last()
 	doc.Filled = !unread && !behind
 	doc.Again = !doc.Filled || row["df_fill_again"] == true
 	doc.TagsOnly = doc.Filled && row["df_fill_tags_only"] == true

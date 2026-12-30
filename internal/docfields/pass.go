@@ -14,8 +14,9 @@ import (
 )
 
 // The pass (spec decision 3): one matcher, in Go, over each newly indexed document and, when the
-// operator saves a rule, over every document. What it finds are suggestions: suggest never
-// overwrites a held value and never brings back a rejected one.
+// operator saves a rule, over every document. What it finds are suggestions: a rule's goes over what
+// Aura had read and nobody confirmed, nothing else goes over a held value, and none brings back a
+// rejected one.
 
 // maxPassText bounds the text one document is matched against. A pass over that much text with
 // any rule a label can hold stays well under a second (TestPassNeverStallsOnPathologicalPattern).
@@ -52,10 +53,8 @@ type DocumentText struct {
 	TagsOnly bool
 	// Again says that this reading may change what Aura had put: the file, its place or a list changed since.
 	Again bool
-	// look is the count of changes it is read at (fill_again.go), and old says that it was among those from
-	// before.
+	// look is the count of changes it is read at (fill_again.go).
 	look int
-	old  bool
 }
 
 // PassResult counts what a pass did.

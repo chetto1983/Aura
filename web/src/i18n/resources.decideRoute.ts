@@ -3,7 +3,7 @@
 export const decideRouteEn = {
   decideRoute: {
     heading: 'Decision model for documents',
-    body: 'Reads the documents that arrive and fills in their fields, such as type and date. The choice applies at once, with no restart.',
+    body: 'Reads the documents that arrive and fills in their fields, such as type and date. What stays empty is asked to the chat model, even when this one is off. The choice applies at once, with no restart.',
     label: 'Decision model route',
     model: 'Decision model',
     off: 'Off',
@@ -22,7 +22,7 @@ export const decideRouteEn = {
 export const decideRouteIt = {
   decideRoute: {
     heading: 'Modello di decisione per i documenti',
-    body: 'Legge i documenti che arrivano e ne compila i campi, come il tipo e la data. La scelta vale subito, senza riavvio.',
+    body: 'Legge i documenti che arrivano e ne compila i campi, come il tipo e la data. Quello che resta vuoto lo chiede al modello della chat, anche quando questo è spento. La scelta vale subito, senza riavvio.',
     label: 'Percorso del modello di decisione',
     model: 'Modello di decisione',
     off: 'Spento',

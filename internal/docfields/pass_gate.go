@@ -12,11 +12,12 @@ import (
 // under an older stamp changes neither the count nor the maximum; this read is what finds it.
 const dueReadEvery = 5 * time.Minute
 
-// librarySignature is what the pass reads before its due read: the documents and the newest stamp.
-// count(*) is about 1 ms. The newest stamp is read over a subquery, a scan: max() of the type itself
-// answered from the indexed_at index the triggers create, over its deleted entries too, 1.3 s with 80 of
-// 20,000 documents left against 1-2 ms, and a scan of 40,000 living ones is about 100 ms (measured
-// 2026-12-30 on 26.12.1).
+// librarySignature is what the pass reads before its due read: the documents and the newest stamp. The
+// stamp is read over a subquery, a scan as the due read is: max() of the type itself answered from the
+// indexed_at index, over its deleted entries too, and took 1.3 s with 80 of 20,000 documents left. It is
+// the lighter of the two scans, having one column to read: the whole signature takes 56 ms against the due
+// read's 180 over 20,000 living documents, 12 against 31 over 5,000, and with 80 of 20,000 left both take
+// 1-2 ms (medians, measured 2026-12-30 on 26.12.1).
 type librarySignature struct {
 	documents   int
 	lastIndexed string

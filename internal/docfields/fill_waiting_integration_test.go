@@ -170,7 +170,8 @@ func TestThePapersFromBeforeAreFilledOnThePersonsWord(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// The new paper's second reading does not wait behind the old ones'.
+	// Once read, they wait for their second reading as any other paper.
+	want = []string{"chat/old-2.pdf", "chat/old-1.pdf", "chat/new.pdf"}
 	if due := dueKeys(t, restarted, ctx, id, both); !slices.Equal(due, want) {
 		t.Fatalf("second readings = %v, want %v", due, want)
 	}

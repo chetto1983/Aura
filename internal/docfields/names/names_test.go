@@ -17,6 +17,10 @@ func TestSame(t *testing.T) {
 		{"Impianti Sorgente S.p.A.", "IMPIANTI SORGENTE SPA", true},
 		{"Fratelli Bò s.n.c.", "FRATELLI BO' SNC", true},
 		{"Fratelli Bo\u0300 S.a.s.", "Fratelli Bò", true},
+		{"Rossi Impianti S.r.l.s.", "ROSSI IMPIANTI SRLS", true},
+		{"Rossi Impianti S. r. l. s.", "Rossi Impianti S.R.L.S", true},
+		{"Rossi Impianti s.r.l. s.", "Rossi Impianti S.r.l.", true},
+		{"Rossi Impianti S.a.p.a.", "ROSSI IMPIANTI SAPA", true},
 		{"Caffè dell'Orto", "CAFFE\u2019 DELL\u2019ORTO", true},
 		{"Legnami Valdorsa S.r.l.", "Legnami Valdorsa Nord S.r.l.", false},
 		{"S.r.l.", "S.p.A.", false},
@@ -33,6 +37,7 @@ func TestCoreKeepsWhatOnlyLooksLikeAForm(t *testing.T) {
 	for name, want := range map[string]string{
 		"Sasso Spaccato": "sasso spaccato", "Èspa": "espa", "Rossi S.r.l. e Bianchi S.p.A.": "rossi e bianchi",
 		"Studio 3S.r.l": "studio 3s r l", "Rossi S.r.l.": "rossi",
+		"Rossi S.r.l. servizi": "rossi servizi", "Rossi S.r.l.servizi": "rossi servizi", "Rossi SRLSA": "rossi srlsa",
 	} {
 		if got := strings.Join(Core(name), " "); got != want {
 			t.Errorf("Core(%q) = %q, want %q", name, got, want)
@@ -40,6 +45,9 @@ func TestCoreKeepsWhatOnlyLooksLikeAForm(t *testing.T) {
 	}
 	if end := EndOfForm("Rossi S.r.l. - Uffici"); end != len("Rossi S.r.l.") {
 		t.Errorf("the form ends at %d", end)
+	}
+	if end := EndOfForm("Rossi S.r.l.s. - Uffici"); end != len("Rossi S.r.l.s.") {
+		t.Errorf("the form of a simplified firm ends at %d", end)
 	}
 	if end := EndOfForm("Rossi"); end != -1 {
 		t.Errorf("a name with no form ends at %d", end)

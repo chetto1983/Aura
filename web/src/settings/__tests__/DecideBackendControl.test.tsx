@@ -71,6 +71,13 @@ function option(name: string): HTMLElement {
 }
 
 describe('DecideBackendControl', () => {
+  it('says that the chat model reads too, also with this one off', () => {
+    renderControl('off', true);
+    expect(
+      screen.getByText(/What stays empty is asked to the chat model, even when this one is off\./),
+    ).toBeTruthy();
+  });
+
   it('offers the local model only where it is installed', () => {
     renderControl('', false);
     expect(option('Local').hasAttribute('disabled')).toBe(true);

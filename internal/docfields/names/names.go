@@ -19,10 +19,13 @@ const MaxRunes = 120
 // Space is any space of a paper's text: RE2's \s knows ASCII alone.
 const Space = `[\s\v\x1c-\x1f\x{85}\pZ]`
 
-// companyForms are S.r.l., S.p.A., S.n.c. and S.a.s., with or without points and spaces. Those of
+// CompanyForm is the pattern of S.r.l., S.r.l.s., S.p.A., S.n.c., S.a.s. and S.a.p.a., wherever their
+// points and spaces are. The longer S.r.l.s. is tried first. The space or line break after S.r.l. goes with
+// it: the decision model's answers were recorded on papers whose own names were taken so. The forms of
 // other countries were not measured.
-var companyForms = NewWhole(strings.ReplaceAll(
-	`s\.?_?r\.?_?l\.?|s\.?_?p\.?_?a\.?|s\.?_?n\.?_?c\.?|s\.?_?a\.?_?s\.?`, "_", Space))
+var CompanyForm = strings.ReplaceAll(`s_r_l_s?\.?|s_p_a\.?|s_n_c\.?|s_a_p_a\.?|s_a_s\.?`, "_", Space+`?\.?`+Space+`?`)
+
+var companyForms = NewWhole(CompanyForm)
 
 // Whole finds a pattern, in any case, where no letter or digit touches it. RE2 has no lookaround and
 // its \b knows ASCII alone: the character after is matched too, and the one before is read apart.
@@ -71,7 +74,10 @@ func WithoutForm(name string) string { return strings.Join(companyForms.Split(na
 // EndOfForm is where the first company form in name ends, or -1.
 func EndOfForm(name string) int {
 	_, end := companyForms.Next(name, 0)
-	return end
+	if end < 0 {
+		return -1
+	}
+	return len(strings.TrimRightFunc(name[:end], unicode.IsSpace))
 }
 
 // Words is the text's words in small letters and without accents.

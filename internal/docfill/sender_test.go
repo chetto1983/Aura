@@ -146,6 +146,10 @@ func TestTheWordsAroundANameGo(t *testing.T) {
 		"Berenice Toffanin, natante":                       "Berenice Toffanin, natante",
 		"Vetreria Lagomarino S.n.c. con sede in Borgosile": "Vetreria Lagomarino S.n.c.",
 		"(venditrice)":                                     "(venditrice)",
+		"Rossi Impianti S.r.l.s.":                          "Rossi Impianti S.r.l.s.",
+		"ROSSI IMPIANTI SRLS - Sede di Borgosile":          "ROSSI IMPIANTI SRLS",
+		"Rossi Impianti S. r. l. s. unipersonale":          "Rossi Impianti S. r. l. s.",
+		"Rossi Impianti S.r.l. servizi":                    "Rossi Impianti S.r.l.",
 	} {
 		got, ok := cleanName(piece)
 		assert.True(t, ok, piece)
@@ -200,6 +204,22 @@ func TestGibberishHasNoSender(t *testing.T) {
 	assert.Empty(t, append(got.Values, got.Guesses...))
 	got = recogniseSender(t, &scripted{}, "~~ ,, 11/22\n0000 -- 99", Lists{Own: theOwner})
 	assert.Empty(t, got, "no piece could be a name")
+}
+
+// An own firm is found however its form is written, and the form goes with the name.
+func TestAnOwnSimplifiedFirmIsFound(t *testing.T) {
+	for _, company := range []string{"Rossi Impianti S.r.l.s.", "Rossi Impianti SRLS", "Rossi Impianti"} {
+		own := OwnNames("", company)
+		for _, written := range []string{"Rossi Impianti S.r.l.s.", "ROSSI IMPIANTI SRLS", "Rossi Impianti S. r. l. s."} {
+			p := own.patterns()
+			text := "Spett.le " + written + " in Borgosile"
+			assert.Equal(t, []string{company}, own.firmsIn(text, p), text)
+			assert.Equal(t, []string{"Spett.le ", " in Borgosile"}, p.any.Split(text), text)
+			assert.True(t, own.Is(written))
+		}
+	}
+	p := OwnNames("", "Rossi Impianti S.r.l.").patterns()
+	assert.Equal(t, []string{"", " servizi di Borgosile"}, p.any.Split("Rossi Impianti S.r.l. servizi di Borgosile"))
 }
 
 func TestOwnNames(t *testing.T) {
