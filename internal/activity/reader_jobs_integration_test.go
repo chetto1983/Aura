@@ -5,6 +5,7 @@ package activity
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -51,9 +52,7 @@ func TestActivityJobsAreTheCallersOwn(t *testing.T) {
 	payload := func(key, child string, index int, extra map[string]any) map[string]any {
 		p := map[string]any{"fanout_key": key, "child_id": child, "goal_index": index, "conversation_id": conv,
 			"goal": "cerca " + child, "resume": map[string]any{"history": []any{"long"}}}
-		for k, v := range extra {
-			p[k] = v
-		}
+		maps.Copy(p, extra)
 		return p
 	}
 	old := yesterday.From.AddDate(0, 0, -3)
