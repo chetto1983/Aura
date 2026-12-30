@@ -11,10 +11,10 @@ import (
 	"github.com/chetto1983/aura/internal/crm/crmtest"
 )
 
-// The updater asks this before it replaces Relaticle: the answer is the one the service would start
+// The updater asks this before it replaces the old CRM: the answer is the one the service would start
 // with, and nothing in the database moves for it, neither its migrations nor its seed.
 func TestCheckAnswersAsReadyAndOnlyReads(t *testing.T) {
-	relaticle := func(changes ...string) func(*testing.T) string {
+	oldCRM := func(changes ...string) func(*testing.T) string {
 		return func(t *testing.T) string {
 			pool, address := installation(t, neverMigrated)
 			for _, change := range changes {
@@ -23,31 +23,31 @@ func TestCheckAnswersAsReadyAndOnlyReads(t *testing.T) {
 			return address
 		}
 	}
-	// What installation leaves in the tables that go: the cache is Relaticle's own doing.
+	// What installation leaves in the tables that go: the cache is the old CRM's own doing.
 	favorite := map[string]int64{"favorites": 1}
 	for name, c := range map[string]struct {
 		address func(*testing.T) string
 		leaves  map[string]int64
 		refusal string // "" when the service takes the database
 	}{
-		"as Relaticle left it": {address: relaticle(), leaves: favorite},
+		"as the old CRM left it": {address: oldCRM(), leaves: favorite},
 		"with more that a person wrote": {
-			address: relaticle("INSERT INTO ai_summaries (id) VALUES ('a'), ('b')", "INSERT INTO sessions (id) VALUES ('s')"),
+			address: oldCRM("INSERT INTO ai_summaries (id) VALUES ('a'), ('b')", "INSERT INTO sessions (id) VALUES ('s')"),
 			leaves:  map[string]int64{"favorites": 1, "ai_summaries": 2},
 		},
-		"somebody's table beside it": {address: relaticle("CREATE TABLE somebodys (user_id char(26) REFERENCES users)"), leaves: favorite},
-		"an older Relaticle":         {address: relaticle("ALTER TABLE companies DROP COLUMN account_owner_id"), refusal: "companies.account_owner_id is missing"},
-		"a later Relaticle":          {address: relaticle("ALTER TABLE custom_fields RENAME TO custom_attributes"), refusal: "custom_fields.id is missing"},
-		"a column of another type":   {address: relaticle("ALTER TABLE media ALTER COLUMN size TYPE text"), refusal: "media.size is text"},
+		"somebody's table beside it": {address: oldCRM("CREATE TABLE somebodys (user_id char(26) REFERENCES users)"), leaves: favorite},
+		"an older version":           {address: oldCRM("ALTER TABLE companies DROP COLUMN account_owner_id"), refusal: "companies.account_owner_id is missing"},
+		"a later version":            {address: oldCRM("ALTER TABLE custom_fields RENAME TO custom_attributes"), refusal: "custom_fields.id is missing"},
+		"a column of another type":   {address: oldCRM("ALTER TABLE media ALTER COLUMN size TYPE text"), refusal: "media.size is text"},
 		"a reference to a table that goes": {
-			address: relaticle("CREATE TABLE somebodys (import_id char(26) REFERENCES imports)"), refusal: "somebodys holds imports",
+			address: oldCRM("CREATE TABLE somebodys (import_id char(26) REFERENCES imports)"), refusal: "somebodys holds imports",
 		},
 		"a table the service keeps, tied to one that goes": {
-			address: relaticle("ALTER TABLE companies ADD COLUMN import_id char(26) REFERENCES imports"), refusal: "companies holds imports",
+			address: oldCRM("ALTER TABLE companies ADD COLUMN import_id char(26) REFERENCES imports"), refusal: "companies holds imports",
 		},
-		"a view of a table that goes": {address: relaticle("CREATE VIEW somebodys AS SELECT id FROM imports"), refusal: "somebodys holds imports"},
+		"a view of a table that goes": {address: oldCRM("CREATE VIEW somebodys AS SELECT id FROM imports"), refusal: "somebodys holds imports"},
 		"a table made from one that goes": {
-			address: relaticle("CREATE TABLE somebodys () INHERITS (imports)"), refusal: "somebodys holds imports",
+			address: oldCRM("CREATE TABLE somebodys () INHERITS (imports)"), refusal: "somebodys holds imports",
 		},
 		"a database without tables": {address: func(t *testing.T) string { return crmtest.EmptyDatabase(t) }},
 		"another program's": {address: func(t *testing.T) string {

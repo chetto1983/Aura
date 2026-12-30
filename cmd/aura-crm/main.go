@@ -1,4 +1,4 @@
-// Command aura-crm is the team CRM: an MCP server on the tables Relaticle made
+// Command aura-crm is the team CRM: an MCP server on the tables the old CRM made
 // (docs/superpowers/specs/2026-12-27-crm-go-design.md). `aura-crm check` starts nothing: it says
 // whether the service would start with this environment on this database.
 package main

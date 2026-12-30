@@ -13,7 +13,7 @@ import (
 	"github.com/chetto1983/aura/internal/crm/crmdb/sqlc"
 )
 
-// filledByItself are the unused tables Relaticle writes with nobody asking: rows in them are nobody's.
+// filledByItself are the unused tables the old CRM writes with nobody asking: rows in them are nobody's.
 var filledByItself = []string{
 	"agent_conversations", "ai_credit_balances", "ai_credit_transactions", "cache", "cache_locks", "failed_jobs",
 	"job_batches", "jobs", "migrations", "notifications", "personal_access_tokens", "public_email_domains", "sessions",
@@ -21,7 +21,7 @@ var filledByItself = []string{
 }
 
 // Check says whether the service would start on the database at url, and only reads. The updater asks
-// it of the new image before it replaces Relaticle (deploy/aura-crm-cutover.sh). It returns how many
+// it of the new image before it replaces the old CRM (deploy/aura-crm-cutover.sh). It returns how many
 // rows go with each unused table that a person may have written in.
 func Check(ctx context.Context, url string) (map[string]int64, error) {
 	pool, err := Open(ctx, url)
