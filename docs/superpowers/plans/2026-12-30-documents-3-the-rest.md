@@ -33,7 +33,7 @@
 
 - **The extractor on eleven files.** It says nothing at all for a PDF with a password (0 characters, `pdf:encrypted` true), for a Word file with a password (0 characters and no mark: the file is an OLE container under
   a `.docx` name) and for a PDF cut in half (0 characters, not encrypted). It raises for a cut Word file. A PDF with only an owner's password reads as any other. After an empty answer a PDF goes to the reader of
-  scans: what that one says of the first and the third is measured in Task 1.
+  scans, whose page renderer exits 1 for the first ("Incorrect password") and the third ("Couldn't find trailer dictionary"): the ingest raises there, so today those files fail at every pass and never get a record.
 - **`a38` 0.1.8 on nine files,** 7 ms each. It reads a plain invoice, the codes TD29 and RF20 of 2025, and signed files as OpenSSL writes them. It refuses an element it does not know, a signed file in base64 and a cut
   one. Its last release is of January 2024, so new fields will come. `invopop/gobl.it.sdi` is alive (December 2026) but in Go, and the text is made in Python.
 - **After a momentary failure** four papers of 59 waited for the next full pass, up to 30 minutes; and one scan whose reading timed out held the eight papers behind it for 2 min 17 s.
