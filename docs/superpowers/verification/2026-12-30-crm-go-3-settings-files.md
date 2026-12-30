@@ -59,3 +59,19 @@ On the workstation, 326 steps with files were recorded from Relaticle 3.17.0 wit
 | on the operator's phone, in the installed app, a tap on a file | **it does not open**: the editor's link opens a new window, which the app makes a navigation from outside, so the session's cookie is not sent. The same with Relaticle. Changed after (Task 1e) |
 
 **It does not prove** a file attached from the phone's own gallery, a file near 10 MB on the VM (a test covers it), nor the agent attaching one.
+
+## Tasks 1e and 3: a file opened on the phone, and the cleaning (2026-12-30, 12:54 to 13:08, `cf2e388fc`)
+
+With a lab build of Aura of the same commit and the operator's Android phone, in the installed app.
+
+| What was done | What happened |
+|---|---|
+| a tap on the picture of a note | it opens under the text, in the app, with a button to download it |
+| a tap on the PDF | saved in the phone's Download with its name, accents and brackets included, 617 bytes as the original; Android offers "Apri" |
+| the same contact in the form, the Swiss number's country changed to Italy | the box is ready for typing and the numeric keypad is up; "int. 12" in the form, in the record and in the history. Left without saving |
+| two pending files made 25 hours old, one of them refused at its upload; the service restarted | after one minute "removed the files that no text linked", 2; the two rows and the photograph's object are gone, the two files of the note stay |
+
+**Seen beside it:** an app left open keeps the page it had before the update, and there the tap still ended on the sign-in page. Closed and opened
+again, it takes the new one.
+
+**It does not prove** a long press on a file (it can still open it outside the app, on the sign-in page), an iPhone, nor the hourly turn after the first.
