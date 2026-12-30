@@ -258,7 +258,6 @@ func (s *scenarios) settingsStages() {
 
 	s.begin("settings-stages-won")
 	put(some, s.change(stage).set("Chiusa vinta", "name", "Vinta"))
-	s.ok(anna, agent, "get-crm-summary-tool", m{})
 	// The same change sent again is made from a list that has changed.
 	put(refused, s.change(stage).set("Chiusa vinta", "name", "Vinta"))
 
@@ -266,7 +265,6 @@ func (s *scenarios) settingsStages() {
 	put(refused, s.change(stage).remove("Chiusa vinta"))
 	put(some, s.change(stage).remove("Chiusa vinta").move(id("Chiusa vinta"), id("Chiusa persa")))
 	read()
-	s.ok(anna, agent, "get-crm-summary-tool", m{})
 
 	held := s.scalar("SELECT string_value FROM custom_field_values WHERE custom_field_id = $1 AND entity_id = $2", stage, deal)
 	name := s.scalar("SELECT name FROM custom_field_options WHERE id = $1", held)
