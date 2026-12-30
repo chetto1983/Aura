@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
+import { paper } from './documentsLive';
 import { cleanFiles, indexed, openPaperless, uploadSources } from './paperlessFixtures';
 
 // A content search's hits show where they matched, on the live stack (Task 4 of
@@ -39,12 +40,10 @@ test.describe('search snippets, live', () => {
           .locator('input[type=file]')
           .setInputFiles([{ name, mimeType: 'application/pdf', buffer: readFileSync(FIXTURE) }]);
         await indexed(page, name);
-        await page.goto(
-          '/documents/library?file_type=all&search_mode=content&q=penale%20giornaliera',
-        );
-        const open = page.getByRole('button', { name, exact: true });
+        await page.goto('/documents/library?file_type=all&q=penale%20giornaliera');
+        const open = paper(page, name);
         await expect(open).toBeVisible();
-        const snippet = open.locator('xpath=following-sibling::p[1]');
+        const snippet = open.locator('mark').first().locator('xpath=..');
         await expect(snippet).toContainText(/penale giornaliera/i);
         const marks = await snippet.locator('mark').allTextContents();
         expect(marks.map((mark) => mark.toLowerCase())).toEqual(

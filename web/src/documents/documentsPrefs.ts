@@ -1,9 +1,11 @@
 import type { ColumnWidths } from './documentsColumns';
+import type { DocumentDisplay } from './workspaceApi';
 
-// The list's preferences each viewer keeps in this browser: the custom fields shown as columns
-// and the widths the columns were dragged to. Storage is optional, so a refusal changes nothing
+// The list's preferences each viewer keeps in this browser: the view, the custom fields shown as
+// columns and the widths the columns were dragged to. Storage is optional, so a refusal changes nothing
 // but what the next visit remembers, and a value this code did not write reads as nothing.
 
+const DISPLAY_KEY = 'aura.documents.display';
 const SHOWN_FIELDS_KEY = 'aura.documents.fields';
 const WIDTHS_KEY = 'aura.documents.widths';
 
@@ -21,6 +23,15 @@ function write(key: string, value: unknown): void {
   } catch {
     // Storage is optional; the view still changes.
   }
+}
+
+/** Pictures first, until the viewer chooses the list. */
+export function readDisplay(): DocumentDisplay {
+  return read(DISPLAY_KEY, '"cards"') === 'table' ? 'table' : 'cards';
+}
+
+export function saveDisplay(display: DocumentDisplay): void {
+  write(DISPLAY_KEY, display);
 }
 
 export function readShownFields(): readonly string[] {

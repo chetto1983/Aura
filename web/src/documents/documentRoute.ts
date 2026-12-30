@@ -7,6 +7,7 @@ import {
   type DocumentsPageRequest,
   type CustomFilter,
 } from './documentsApi';
+import { readDisplay } from './documentsPrefs';
 import type { DocumentDisplay, SavedView } from './workspaceApi';
 
 export interface DocumentQuery {
@@ -14,6 +15,19 @@ export interface DocumentQuery {
   readonly page: DocumentsPageRequest;
   readonly display: DocumentDisplay;
 }
+
+/** A page of the list. An address that names another size opens with this one. */
+const PAGE_SIZE = 50;
+
+/** The orders a list can have: the newest first, or by the document's date or its title, which the
+ * table's headers also turn round. Any other in an address reads as the first. */
+const SORTS: readonly string[] = [
+  '-indexed_at',
+  '-document_date',
+  'document_date',
+  'file_name',
+  '-file_name',
+];
 
 export const DOCUMENT_DESTINATIONS = [
   'overview',
@@ -49,11 +63,17 @@ function customFilters(raw: string | null): readonly CustomFilter[] {
   }
 }
 
+/** The view an address or a saved view names: 'compact' is the list's old name. */
+function displayOf(name: string | null): DocumentDisplay | undefined {
+  if (name === 'cards') return 'cards';
+  return name === 'table' || name === 'compact' ? 'table' : undefined;
+}
+
 export function readDocumentQuery(search: string): DocumentQuery {
   const params = new URLSearchParams(search);
   const kind = params.get('file_type');
   const offset = Number(params.get('offset') ?? 0);
-  const limit = Number(params.get('limit') ?? 50);
+  const sort = params.get('sort') ?? '';
   const display = params.get('display');
   const perField = (suffix: string) => ({
     type: params.getAll(`type${suffix}`),
@@ -66,9 +86,6 @@ export function readDocumentQuery(search: string): DocumentQuery {
       fileType: FILE_TYPES.find((value) => value === kind) ?? 'documents',
       search: params.get('q') ?? '',
       inbox: params.get('inbox') === 'true',
-      needsReview: params.get('needs_review') === 'true',
-      duplicates: params.get('duplicates') === 'true',
-      includeUnreviewed: params.get('include_unreviewed') !== 'false',
       tagsMode: params.get('tags_mode') === 'all' ? 'all' : 'any',
       dateFrom: params.get('date_from') ?? '',
       dateTo: params.get('date_to') ?? '',
@@ -78,11 +95,11 @@ export function readDocumentQuery(search: string): DocumentQuery {
       custom: customFilters(params.get('custom')),
     },
     page: {
-      sort: params.get('sort') ?? '-indexed_at',
+      sort: SORTS.includes(sort) ? sort : '-indexed_at',
       offset: Number.isSafeInteger(offset) && offset >= 0 ? offset : 0,
-      limit: [25, 50, 100].includes(limit) ? limit : 50,
+      limit: PAGE_SIZE,
     },
-    display: display === 'cards' || display === 'compact' ? display : 'table',
+    display: displayOf(display) ?? readDisplay(),
   };
 }
 
@@ -108,5 +125,5 @@ export function resultHref(params: URLSearchParams): string {
 
 export function savedViewHref(view: SavedView): string {
   const query = readDocumentQuery(view.query);
-  return `/documents/${query.filter.inbox ? 'inbox' : 'library'}?${writeDocumentQuery({ ...query, page: { ...query.page, offset: 0 }, display: view.display })}`;
+  return `/documents/${query.filter.inbox ? 'inbox' : 'library'}?${writeDocumentQuery({ ...query, page: { ...query.page, offset: 0 }, display: displayOf(view.display) ?? query.display })}`;
 }

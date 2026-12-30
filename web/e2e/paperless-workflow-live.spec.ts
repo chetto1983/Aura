@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import type { SavedView } from '../src/documents/workspaceApi';
 import { gotoAuthenticated } from './auth';
-import { api, ensureLabel, type LiveRow } from './documentsLive';
+import { api, ensureLabel, paper, type LiveRow } from './documentsLive';
 import {
   fixturePDF,
   fixtureWAV,
@@ -70,11 +70,11 @@ test.describe('Paperless document workflow on the real backend', () => {
         expect([pdf.file_type, code.file_type, audio.file_type]).toEqual(['pdf', 'code', 'audio']);
 
         await page.goto('/documents/library');
-        const search = page.getByRole('searchbox', { name: 'Search documents' });
+        const search = page.getByRole('searchbox', { name: 'Search titles and text' });
         await search.fill(token);
-        const result = page.getByRole('button', { name: pdfName, exact: true });
+        const result = paper(page, pdfName);
         await expect(result).toBeVisible();
-        await expect(page.getByRole('button', { name: codeName, exact: true })).toHaveCount(0);
+        await expect(paper(page, codeName)).toHaveCount(0);
         const filenameOnly = await api<{ rows: LiveRow[] }>(
           page,
           'GET',
@@ -82,7 +82,8 @@ test.describe('Paperless document workflow on the real backend', () => {
         );
         expect(filenameOnly.rows.some((row) => row.id === pdf.id)).toBe(false);
         expect(new URL(page.url()).searchParams.get('q')).toBe(token);
-        await page.getByRole('button', { name: 'Save this view', exact: true }).click();
+        await page.getByRole('button', { name: 'More options', exact: true }).click();
+        await page.getByRole('menuitem', { name: 'Save this view', exact: true }).click();
         await page.getByRole('textbox', { name: 'View name' }).fill(viewName);
         await page.getByRole('button', { name: 'Save', exact: true }).click();
         await expect
@@ -181,21 +182,21 @@ test.describe('Paperless document workflow on the real backend', () => {
             .filter({ has: freshPage.locator(`input[value="${viewName}"]`) })
             .getByRole('link', { name: 'Open view', exact: true })
             .click();
-          await expect(freshPage.getByRole('searchbox', { name: 'Search documents' })).toHaveValue(
-            token,
-          );
-          await expect(freshPage.getByRole('button', { name: pdfName, exact: true })).toBeVisible();
+          await expect(
+            freshPage.getByRole('searchbox', { name: 'Search titles and text' }),
+          ).toHaveValue(token);
+          await expect(paper(freshPage, pdfName)).toBeVisible();
         } finally {
           await freshContext.close();
         }
 
-        await page.goto(`/documents/library?file_type=code&search_mode=name&q=${codeName}`);
-        await page.getByRole('button', { name: codeName, exact: true }).click();
+        await page.goto(`/documents/library?file_type=code&q=${codeName}`);
+        await paper(page, codeName).click();
         if (width === 390) await page.getByRole('tab', { name: 'Preview', exact: true }).click();
         await expect(page.locator('pre')).toContainText('fn main()');
         await expect(page.getByRole('button', { name: /save (file|changes)/i })).toHaveCount(0);
-        await page.goto(`/documents/library?file_type=audio&search_mode=name&q=${audioName}`);
-        await page.getByRole('button', { name: audioName, exact: true }).click();
+        await page.goto(`/documents/library?file_type=audio&q=${audioName}`);
+        await paper(page, audioName).click();
         if (width === 390) await page.getByRole('tab', { name: 'Preview', exact: true }).click();
         const player = page.locator('audio');
         const play = page.getByRole('button', { name: `Play ${audioName}`, exact: true });

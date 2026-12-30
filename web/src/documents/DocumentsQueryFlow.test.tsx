@@ -1,6 +1,12 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { PAGE, renderDocuments, stubServer } from './documentsTestServer';
+import {
+  openViewMenu,
+  PAGE,
+  renderDocuments,
+  startSelecting,
+  stubServer,
+} from './documentsTestServer';
 import i18n from '@/i18n/i18n';
 
 afterEach(() => {
@@ -36,7 +42,7 @@ it('keeps late content results out of a newer query and recovers from empty/erro
     }),
   );
   renderDocuments('/documents/library?display=compact');
-  const input = await screen.findByRole('searchbox', { name: 'Search documents' });
+  const input = await screen.findByRole('searchbox', { name: 'Search titles and text' });
   fireEvent.change(input, { target: { value: 'old' } });
   await waitFor(() => {
     expect(requestSignal).toBeDefined();
@@ -78,7 +84,9 @@ it('keeps custom equality/unassigned chips and confirms a custom bulk value on t
   renderDocuments(
     '/documents/library?file_type=video&display=compact&inbox=false&search_mode=content',
   );
-  fireEvent.click(await screen.findByRole('button', { name: 'Custom filters' }));
+  await screen.findByRole('button', { name: 'fattura_2026_031.pdf' });
+  const menu = within(await openViewMenu());
+  fireEvent.click(await menu.findByRole('menuitemcheckbox', { name: 'Custom filters' }));
   fireEvent.change(screen.getByRole('textbox', { name: 'Numero fattura' }), {
     target: { value: 'Cedar' },
   });
@@ -88,7 +96,7 @@ it('keeps custom equality/unassigned chips and confirms a custom bulk value on t
       '[{"field":"custom:cf-numero","operator":"eq","value":"Cedar"}]',
     );
   });
-  fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+  await startSelecting();
   fireEvent.click(await screen.findByRole('checkbox', { name: 'Select fattura_2026_031.pdf' }));
   fireEvent.click(screen.getByRole('button', { name: 'select all 24 in the filter' }));
   fireEvent.click(screen.getByRole('button', { name: 'Edit custom fields' }));

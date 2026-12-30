@@ -123,11 +123,6 @@ export interface DocumentsFilter {
   readonly dateTo: string;
   /** Words of a document's name, or a phrase of its text. */
   readonly search: string;
-  readonly needsReview: boolean;
-  /** True keeps the documents whose bytes another document also holds. */
-  readonly duplicates: boolean;
-  /** False keeps only the values the operator set or accepted. */
-  readonly includeUnreviewed: boolean;
 }
 
 const NO_VALUES: PerField = { type: [], counterparty: [], tags: [] };
@@ -143,9 +138,6 @@ export const EMPTY_FILTER: DocumentsFilter = {
   dateFrom: '',
   dateTo: '',
   search: '',
-  needsReview: false,
-  duplicates: false,
-  includeUnreviewed: true,
 };
 
 export interface DocumentsPageRequest {
@@ -166,9 +158,6 @@ export function documentsQuery(filter: DocumentsFilter, page: DocumentsPageReque
   if (filter.dateFrom !== '') params.set('date_from', filter.dateFrom);
   if (filter.dateTo !== '') params.set('date_to', filter.dateTo);
   if (filter.search.trim() !== '') params.set('q', filter.search.trim());
-  if (filter.needsReview) params.set('needs_review', 'true');
-  if (filter.duplicates) params.set('duplicates', 'true');
-  if (!filter.includeUnreviewed) params.set('include_unreviewed', 'false');
   params.set('file_type', filter.fileType);
   if (filter.inbox) params.set('inbox', 'true');
   if (filter.custom.length) params.set('custom', JSON.stringify(filter.custom));
@@ -322,9 +311,6 @@ export function filterBody(filter: DocumentsFilter): Record<string, unknown> {
     date_from: filter.dateFrom,
     date_to: filter.dateTo,
     q: filter.search.trim(),
-    include_unreviewed: filter.includeUnreviewed,
-    needs_review: filter.needsReview,
-    duplicates: filter.duplicates,
     file_type: filter.fileType,
     inbox: filter.inbox,
     custom: filter.custom,

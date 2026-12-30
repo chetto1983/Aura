@@ -14,6 +14,7 @@ import {
   bulkApply,
   CountChangedError,
   errorMessage,
+  fetchDocument,
   isEmptyDiff,
   type DocumentRow,
   type DocumentsFilter,
@@ -23,6 +24,8 @@ import {
 import { refreshDocuments } from './documentQueries';
 import type { SelectionApi } from './documentsCellContext';
 import { useCapabilities } from '@/admin/useAdmin';
+import { HttpError } from '@/api/json';
+import { useCloseRequest } from '@/shell/useCloseRequest';
 
 /** The documents ticked, or every document of the filter minus the ones unticked. */
 type Selection =
@@ -34,6 +37,8 @@ interface ConfirmState {
   readonly open: boolean;
   readonly expected: number;
   readonly changedCount: number | null;
+  /** The picked documents found no longer there, when a write was refused for them. */
+  readonly gone: number;
   readonly error: string;
   readonly busy: boolean;
 }
@@ -42,9 +47,33 @@ const CLOSED: ConfirmState = {
   open: false,
   expected: 0,
   changedCount: null,
+  gone: 0,
   error: '',
   busy: false,
 };
+
+/** missingAmong is which of these documents the library no longer holds. */
+async function missingAmong(ids: readonly string[]): Promise<ReadonlySet<string>> {
+  const missing = await Promise.all(
+    ids.map((id) =>
+      fetchDocument(id).then(
+        () => null,
+        (error: unknown) => (error instanceof HttpError && error.status === 404 ? id : null),
+      ),
+    ),
+  );
+  return new Set(missing.filter((id) => id !== null));
+}
+
+/** without is a selection that no longer names the given documents. */
+function without(selection: Selection, gone: ReadonlySet<string>): Selection {
+  if (selection === null) return null;
+  if (selection.kind === 'filter') {
+    return { kind: 'filter', exclude: selection.exclude.filter((id) => !gone.has(id)) };
+  }
+  const rows = new Map([...selection.rows].filter(([id]) => !gone.has(id)));
+  return rows.size === 0 ? null : { kind: 'ids', rows };
+}
 
 interface BulkEditInput {
   readonly rows: readonly DocumentRow[];
@@ -56,8 +85,9 @@ interface BulkEditInput {
 }
 
 /**
- * useBulkEdit holds a bulk edit from selection to write: what is selected, what the operator
- * touched, the confirmation, and the request. A filter selection carries the count the operator
+ * useBulkEdit holds a bulk edit from selection to write: the selection mode, what is selected, what
+ * the operator touched, the confirmation, and the request. A changed filter empties the selection
+ * and keeps the mode; leaving the mode (the cross, Escape, Back, a written change) empties it too. A filter selection carries the count the operator
  * confirmed, and a changed count asks again with the new one. The values a filter selection
  * clears come from its facets, so selecting the whole filter and a changed count both count it
  * again first: the page may have held its counts while the operator turned pages.
@@ -66,6 +96,7 @@ export function useBulkEdit({ rows, total, filter, facets, recount }: BulkEditIn
   const { t } = useTranslation();
   const { identityId } = useCapabilities();
   const queryClient = useQueryClient();
+  const [selecting, setSelecting] = useState(false);
   const [selection, setSelection] = useState<Selection>(null);
   const [pending, setPending] = useState<BulkPending>(NO_PENDING);
   const [confirm, setConfirm] = useState<ConfirmState>(CLOSED);
@@ -92,13 +123,20 @@ export function useBulkEdit({ rows, total, filter, facets, recount }: BulkEditIn
         ? selection.rows.size
         : total - selection.exclude.length;
 
-  const clear = useCallback(() => {
+  const startSelecting = useCallback(() => {
+    setSelecting(true);
+  }, []);
+
+  const stopSelecting = useCallback(() => {
+    setSelecting(false);
     setSelection(null);
     setPending(NO_PENDING);
     setConfirm(CLOSED);
     selectRun.current++;
     setCounting(false);
   }, []);
+  // Android's Back leaves the mode, as it closes any other layer.
+  useCloseRequest(selecting, stopSelecting);
 
   const isSelected = useCallback(
     (id: string) =>
@@ -151,6 +189,19 @@ export function useBulkEdit({ rows, total, filter, facets, recount }: BulkEditIn
     selection?.kind === 'ids' ? heldInRows(selectedRows) : heldInFacets(facets),
   );
 
+  // A document trashed or renamed since it was picked refuses the whole write. It leaves the
+  // selection, and the operator confirms what is left.
+  async function dropMissing(): Promise<boolean> {
+    if (selection?.kind !== 'ids') return false;
+    const gone = await missingAmong([...selection.rows.keys()]);
+    if (gone.size === 0) return false;
+    const left = selection.rows.size - gone.size;
+    setSelection(without(selection, gone));
+    await refreshDocuments(queryClient, identityId);
+    setConfirm(left === 0 ? CLOSED : { ...CLOSED, open: true, expected: left, gone: gone.size });
+    return true;
+  }
+
   async function send(expected: number) {
     if (selection === null) return;
     setConfirm((c) => ({ ...c, busy: true, error: '' }));
@@ -161,11 +212,15 @@ export function useBulkEdit({ rows, total, filter, facets, recount }: BulkEditIn
           : { kind: 'filter', filter, exclude: selection.exclude, expectedCount: expected },
         diff,
       );
-      clear();
+      stopSelecting();
       await refreshDocuments(queryClient, identityId);
       await queryClient.invalidateQueries({ queryKey: ['documents-review'] });
     } catch (error) {
       if (error instanceof CountChangedError) {
+        if (selection.kind === 'filter') {
+          const gone = await missingAmong(selection.exclude);
+          if (gone.size > 0) setSelection((current) => without(current, gone));
+        }
         try {
           await recount();
         } catch {
@@ -178,23 +233,19 @@ export function useBulkEdit({ rows, total, filter, facets, recount }: BulkEditIn
           }));
           return;
         }
-        setConfirm({
-          open: true,
-          expected: error.count,
-          changedCount: error.count,
-          error: '',
-          busy: false,
-        });
+        setConfirm({ ...CLOSED, open: true, expected: error.count, changedCount: error.count });
         return;
       }
+      if (error instanceof HttpError && error.status === 404 && (await dropMissing())) return;
       const message = errorMessage(error);
       setConfirm((c) => ({ ...c, busy: false, error: t('documents.bulk.failed', { message }) }));
     }
   }
 
   return {
-    active: selection !== null,
-    clear,
+    selecting,
+    startSelecting,
+    stopSelecting,
     selectionApi,
     bar: {
       canClearCustom: selection?.kind === 'ids',
@@ -225,11 +276,12 @@ export function useBulkEdit({ rows, total, filter, facets, recount }: BulkEditIn
           ),
         }));
       },
-      onClear: clear,
+      onClear: stopSelecting,
       stateOf,
       pending,
       onPendingChange: setPending,
       canApply:
+        count > 0 &&
         !counting &&
         !isEmptyDiff(diff) &&
         !Object.values(pending.custom ?? {}).some(
@@ -247,6 +299,7 @@ export function useBulkEdit({ rows, total, filter, facets, recount }: BulkEditIn
       pending,
       count: confirm.expected,
       changedCount: confirm.changedCount,
+      gone: confirm.gone,
       error: confirm.error,
       busy: confirm.busy,
       onConfirm: () => {

@@ -24,7 +24,7 @@ async function openSheet() {
 it('the sheet lists the list keys and the global ones in the library, and no detail key', async () => {
   stubServer();
   renderDocuments('/documents/library');
-  await screen.findByRole('button', { name: 'fattura_2026_044.pdf' }, cold);
+  await screen.findByRole('button', { name: /fattura_2026_044/ }, cold);
   const sheet = await openSheet();
   expect(within(sheet).getByText('Cerca nei documenti')).toBeTruthy();
   expect(within(sheet).getByText('Mostra le scorciatoie')).toBeTruthy();
@@ -35,7 +35,7 @@ it('the sheet lists the list keys and the global ones in the library, and no det
 it('the sheet lists the detail keys on a document, and no list key', async () => {
   stubServer();
   renderDocuments('/documents/document/d2?from=%2Fdocuments%2Flibrary');
-  await screen.findByRole('heading', { name: 'fattura_2026_044.pdf' }, cold);
+  await screen.findByRole('heading', { name: /fattura_2026_044/ }, cold);
   const sheet = await openSheet();
   expect(within(sheet).getByText('Documento precedente')).toBeTruthy();
   expect(within(sheet).getByText('Mostra le scorciatoie')).toBeTruthy();
@@ -45,8 +45,8 @@ it('the sheet lists the detail keys on a document, and no list key', async () =>
 it('the list keys move the focus, and none fires while typing in the search', async () => {
   stubServer();
   renderDocuments('/documents/library');
-  const first = await screen.findByRole('button', { name: 'fattura_2026_031.pdf' }, cold);
-  const search = screen.getByRole('searchbox', { name: 'Cerca documenti' });
+  const first = await screen.findByRole('button', { name: /fattura_2026_031/ }, cold);
+  const search = screen.getByRole('searchbox', { name: 'Cerca nel titolo e nel testo' });
   expect(search.getAttribute('aria-keyshortcuts')).toBe('/');
   press('/');
   expect(document.activeElement).toBe(search);
@@ -58,7 +58,7 @@ it('the list keys move the focus, and none fires while typing in the search', as
   press('j');
   expect(document.activeElement).toBe(first);
   press('j', first);
-  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'fattura_2026_044.pdf' }));
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: /fattura_2026_044/ }));
   press('k', document.activeElement ?? document.body);
   expect(document.activeElement).toBe(first);
   press('k', first);
@@ -73,7 +73,7 @@ it('the list keys move the focus, and none fires while typing in the search', as
 it('the detail keys step, and stay out of a field', async () => {
   stubServer();
   const { router } = renderDocuments('/documents/document/d2?from=%2Fdocuments%2Flibrary');
-  await screen.findByRole('heading', { name: 'fattura_2026_044.pdf' }, cold);
+  await screen.findByRole('heading', { name: /fattura_2026_044/ }, cold);
   const previous = screen.getByRole('button', { name: 'Documento precedente' });
   expect(previous.getAttribute('aria-keyshortcuts')).toBe('ArrowLeft');
   expect(
@@ -103,7 +103,7 @@ it('the detail keys step, and stay out of a field', async () => {
 it('Escape on a document goes back to the list', async () => {
   stubServer();
   const { router } = renderDocuments('/documents/document/d2?from=%2Fdocuments%2Flibrary');
-  await screen.findByRole('heading', { name: 'fattura_2026_044.pdf' }, cold);
+  await screen.findByRole('heading', { name: /fattura_2026_044/ }, cold);
   press('Escape');
   await waitFor(() => {
     expect(router.state.location.pathname).toBe('/documents/library');

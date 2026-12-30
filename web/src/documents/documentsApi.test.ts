@@ -26,8 +26,6 @@ describe('documentsQuery', () => {
       dateFrom: '2026-01-01',
       dateTo: '2026-03-31',
       search: ' fattura ',
-      needsReview: true,
-      includeUnreviewed: false,
     };
     const params = new URLSearchParams(
       documentsQuery(filter, { sort: '-indexed_at', offset: 50, limit: 50 }),
@@ -40,8 +38,6 @@ describe('documentsQuery', () => {
     expect(params.get('date_from')).toBe('2026-01-01');
     expect(params.get('date_to')).toBe('2026-03-31');
     expect(params.get('q')).toBe('fattura');
-    expect(params.get('needs_review')).toBe('true');
-    expect(params.get('include_unreviewed')).toBe('false');
     expect(params.get('sort')).toBe('-indexed_at');
     expect(params.get('offset')).toBe('50');
   });
@@ -105,9 +101,6 @@ describe('bulkApply', () => {
           date_from: '',
           date_to: '',
           q: 'nota',
-          include_unreviewed: true,
-          needs_review: false,
-          duplicates: false,
           file_type: 'documents',
           inbox: false,
           custom: [],

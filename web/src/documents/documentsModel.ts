@@ -55,6 +55,27 @@ export function valuesFor(row: DocumentRow, column: string): readonly FieldValue
   return row.values.filter((value) => value.field === field);
 }
 
+/** titleOf is a file's name without its ending, which a picture and a list's row show. A name that
+ * is only an ending, or ends in a number ("n.12"), stays whole. */
+export function titleOf(fileName: string): string {
+  return fileName.replace(/(?<=.)\.(?=[a-z0-9]*[a-z])[a-z0-9]{1,5}$/i, '');
+}
+
+/** isNarrowed reports a filter, beside the search's words, that may keep a document off the list. */
+export function isNarrowed(filter: DocumentsFilter): boolean {
+  return (
+    filter.inbox ||
+    filter.fileType !== 'documents' ||
+    filter.custom.length > 0 ||
+    filter.unassigned.length > 0 ||
+    filter.dateFrom !== '' ||
+    filter.dateTo !== '' ||
+    FILTER_FIELDS.some(
+      (field) => filter.include[field].length > 0 || filter.exclude[field].length > 0,
+    )
+  );
+}
+
 /** displayDate renders an ISO day in the cockpit language, independent of the time zone. */
 export function displayDate(iso: string, language: string): string {
   const day = new Date(`${iso}T00:00:00Z`);
@@ -81,7 +102,7 @@ export interface FilterChip {
 export function filterChips(
   filter: DocumentsFilter,
   names: LabelNames,
-  unassignedLabel: string,
+  words: { readonly unassigned: string; readonly unknown: string },
   dateLabel: (from: string, to: string) => string,
 ): readonly FilterChip[] {
   const chips: FilterChip[] = [];
@@ -91,7 +112,7 @@ export function filterChips(
         chips.push({
           key: `${side}:${field}:${id}`,
           field,
-          label: names[field].get(id) ?? id,
+          label: names[field].get(id) ?? words.unknown,
           excluded: side === 'exclude',
           remove: (f) => ({
             ...f,
@@ -104,7 +125,7 @@ export function filterChips(
       chips.push({
         key: `unassigned:${field}`,
         field,
-        label: unassignedLabel,
+        label: words.unassigned,
         excluded: false,
         remove: (f) => ({ ...f, unassigned: f.unassigned.filter((v) => v !== field) }),
       });

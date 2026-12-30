@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { vi } from 'vitest';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -497,4 +497,17 @@ export function renderDetail(id: string) {
     </QueryClientProvider>,
   );
   return { onClose, onOpen, onTrashed, client, router, ...view };
+}
+
+/** openViewMenu opens the toolbar's one more button, as a keyboard does. */
+export async function openViewMenu() {
+  const more = await screen.findByRole('button', { name: /^(Altre opzioni|More options)$/ });
+  fireEvent.keyDown(more, { key: 'Enter' });
+  return screen.findByRole('menu');
+}
+
+/** startSelecting turns the list's selection mode on, from that menu. */
+export async function startSelecting() {
+  const menu = await openViewMenu();
+  fireEvent.click(within(menu).getByRole('menuitemcheckbox', { name: /^(Seleziona|Select)$/ }));
 }

@@ -13,6 +13,8 @@ interface BulkConfirmDialogProps {
   readonly count: number;
   /** The count a filter selection holds now, when the server refused the confirmed one. */
   readonly changedCount: number | null;
+  /** The picked documents that were no longer there, when the server refused for them. */
+  readonly gone: number;
   readonly error: string;
   readonly busy: boolean;
   readonly onConfirm: () => void;
@@ -30,11 +32,14 @@ const FIELD_LABEL: Readonly<Record<'type' | 'counterparty', string>> = {
 export function BulkConfirmDialog(props: BulkConfirmDialogProps) {
   const { open, onOpenChange, pending, names, count, changedCount, error, busy, onConfirm } = props;
   const { t } = useTranslation();
-  const nameOf = (field: FilterField, id: string) => names[field].get(id) ?? id;
+  const nameOf = (field: FilterField, id: string) =>
+    names[field].get(id) ?? t('documents.unknownLabel');
   const changes: string[] = [];
   for (const [field, value] of Object.entries(pending.custom ?? {})) {
     if (value === undefined) continue;
-    const label = props.customFields.find((cf) => `custom:${cf.id}` === field)?.name ?? field;
+    const label =
+      props.customFields.find((cf) => `custom:${cf.id}` === field)?.name ??
+      t('documents.unknownLabel');
     changes.push(
       t(value === null ? 'documents.bulk.clear' : 'documents.bulk.set', { field: label, value }),
     );
@@ -68,6 +73,11 @@ export function BulkConfirmDialog(props: BulkConfirmDialogProps) {
       {changedCount !== null && (
         <p role="status" className="text-sm font-semibold text-warning">
           {t('documents.bulk.countChanged', { count: changedCount })}
+        </p>
+      )}
+      {props.gone > 0 && (
+        <p role="status" className="text-sm font-semibold text-warning">
+          {t('documents.bulk.gone', { count: props.gone })}
         </p>
       )}
       <ul className="list-disc pl-5 text-sm">

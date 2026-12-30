@@ -105,7 +105,7 @@ it('deletes only the selected saved view and refreshes its identity without chan
     { id: 'private-view' },
   ]);
   expect(fixture.router.state.location).toBe(location);
-  expect(await screen.findByText('fattura_2026_031.pdf', { exact: true })).toBeTruthy();
+  expect(await screen.findByText('fattura_2026_031', { selector: '[data-title]' })).toBeTruthy();
   await act(() => fixture.router.navigate('/documents/views'));
   expect((await screen.findByRole('textbox', { name: 'View name' })).getAttribute('value')).toBe(
     'Birch invoices',

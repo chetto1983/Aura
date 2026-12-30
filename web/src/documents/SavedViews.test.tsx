@@ -1,9 +1,9 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 import DocumentsSurface from './DocumentsSurface';
-import { documentsClient, stubServer } from './documentsTestServer';
+import { documentsClient, openViewMenu, stubServer } from './documentsTestServer';
 import i18n from '@/i18n/i18n';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -49,7 +49,8 @@ it('persists a query without UI-only keys, reopens it in a fresh session, and ed
   const first = mount(
     '/documents/library?q=Cedar&file_type=code&display=cards&offset=50&from=https://evil.test',
   );
-  fireEvent.click(await screen.findByRole('button', { name: 'Save this view' }));
+  const menu = within(await openViewMenu());
+  fireEvent.click(menu.getByRole('menuitem', { name: 'Save this view' }));
   fireEvent.change(screen.getByRole('textbox', { name: 'View name' }), {
     target: { value: 'Code contracts' },
   });

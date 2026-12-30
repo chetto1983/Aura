@@ -11,7 +11,7 @@ describe('DocumentsWorkspace', () => {
   it('shows each value under its column, with no mark for who set it', async () => {
     await act(() => i18n.changeLanguage('it'));
     stubServer();
-    renderDocuments();
+    renderDocuments('/documents/library?display=table');
     const suggested = (await screen.findByText('fattura_2026_044.pdf')).closest('.wx-row');
     if (!(suggested instanceof HTMLElement)) throw new Error('no row for the suggested invoice');
     expect(within(suggested).getByRole('button', { name: 'Fattura' })).toBeTruthy();
@@ -48,9 +48,9 @@ describe('DocumentsWorkspace', () => {
     await act(() => i18n.changeLanguage('it'));
     const { lists } = stubServer();
     renderDocuments();
-    await screen.findByText('fattura_2026_044.pdf');
-    fireEvent.click(screen.getByRole('button', { name: 'Controparte' }));
-    const menu = await screen.findByRole('dialog', { name: 'Controparte' });
+    await screen.findByText('fattura_2026_044', { selector: '[data-title]' });
+    fireEvent.click(screen.getByRole('button', { name: 'Corrispondente' }));
+    const menu = await screen.findByRole('dialog', { name: 'Corrispondente' });
     expect(within(menu).getByRole('checkbox', { name: /Non assegnata\s*3/ })).toBeTruthy();
     expect(within(menu).getByRole('checkbox', { name: /Gialli Import\s*9/ })).toBeTruthy();
     fireEvent.click(within(menu).getByRole('checkbox', { name: /Gialli Import/ }));
@@ -71,14 +71,14 @@ describe('DocumentsWorkspace', () => {
   it('filters by a value clicked in a row, and Azzera filtri clears every filter', async () => {
     await act(() => i18n.changeLanguage('it'));
     const { lists } = stubServer();
-    renderDocuments();
+    renderDocuments('/documents/library?display=table');
     const reviewed = (await screen.findByText('fattura_2026_031.pdf')).closest('.wx-row');
     if (!(reviewed instanceof HTMLElement)) throw new Error('no row');
     fireEvent.click(within(reviewed).getByRole('button', { name: 'Gialli Import' }));
     await waitFor(() => {
       expect(lists.at(-1)?.getAll('counterparty')).toEqual(['c-gialli']);
     });
-    expect(screen.getByRole('button', { name: /Controparte: Gialli Import/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Corrispondente: Gialli Import/ })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Azzera filtri' }));
     await waitFor(() => {
       expect(lists.at(-1)?.getAll('counterparty')).toEqual([]);
@@ -91,7 +91,7 @@ describe('DocumentsWorkspace', () => {
       await act(() => i18n.changeLanguage('it'));
       const { lists } = stubServer();
       renderDocuments(`/documents/library?q=fattura${mode}`);
-      await screen.findByText('fattura_2026_044.pdf');
+      await screen.findByText('fattura_2026_044', { selector: '[data-title]' });
       const asked = lists.find((params) => params.get('q') === 'fattura');
       expect(asked).toBeDefined();
       expect(asked?.has('search_mode')).toBe(false);
@@ -121,18 +121,5 @@ describe('DocumentsWorkspace', () => {
     renderDocuments('/documents/library?q=%20%20');
     expect(await screen.findByText('Nessun documento corrisponde a questa vista.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Chiedi ad Aura' })).toBeNull();
-  });
-
-  it('counts the documents to review, and shows them on a click', async () => {
-    await act(() => i18n.changeLanguage('it'));
-    const { lists } = stubServer(7);
-    renderDocuments();
-    const counter = await screen.findByRole('button', { name: /Suggerimenti\s*7/ });
-    expect(counter.getAttribute('aria-pressed')).toBe('false');
-    fireEvent.click(counter);
-    await waitFor(() => {
-      expect(lists.at(-1)?.get('needs_review')).toBe('true');
-    });
-    expect(counter.getAttribute('aria-pressed')).toBe('true');
   });
 });

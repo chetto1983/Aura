@@ -17,7 +17,7 @@ async function openInvoice() {
   // The full suite runs 400+ files at once, and the first render of the routed archive then
   // misses the one-second default window (measured 2026-11-29: fails in the suite, passes alone).
   const cold = { timeout: 10_000 };
-  fireEvent.click(await screen.findByRole('button', { name: 'fattura_2026_044.pdf' }, cold));
+  fireEvent.click(await screen.findByRole('button', { name: /fattura_2026_044/ }, cold));
   await screen.findByRole('heading', { name: 'fattura_2026_044.pdf' }, cold);
 }
 
@@ -47,7 +47,9 @@ describe('document detail', () => {
     stubServer();
     await openInvoice();
     expect(screen.getByRole('combobox', { name: 'Tipo' }).textContent).toBe('Fattura');
-    expect(screen.getByRole('combobox', { name: 'Controparte' }).textContent).toBe('Gialli Import');
+    expect(screen.getByRole('combobox', { name: 'Corrispondente' }).textContent).toBe(
+      'Gialli Import',
+    );
     expect(screen.getByLabelText(DATE)).toHaveProperty('value', '2026-04-14');
     expect(screen.queryByText(/estrattore|regola|FATTURA|Data emissione|Suggerito/)).toBeNull();
     expect(screen.queryByRole('button', { name: /^Forse:/ })).toBeNull();
@@ -226,18 +228,13 @@ describe('document detail', () => {
     expect(screen.getByRole('heading', { name: 'fattura_2026_044.pdf' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Annulla modifiche' }));
     fireEvent.click(screen.getByRole('button', { name: 'Documenti' }));
-    expect(
-      await screen.findByRole('checkbox', { name: 'Seleziona fattura_2026_031.pdf' }),
-    ).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'fattura_2026_044.pdf' }));
+    fireEvent.click(await screen.findByRole('button', { name: /fattura_2026_044/ }));
     await screen.findByRole('heading', { name: 'fattura_2026_044.pdf' });
     changeDate();
     fireEvent.click(screen.getByRole('button', { name: 'Documenti' }));
     ask = await screen.findByRole('dialog', { name: 'Chiudere senza salvare?' });
     fireEvent.click(within(ask).getByRole('button', { name: 'Esci senza salvare' }));
-    expect(
-      await screen.findByRole('checkbox', { name: 'Seleziona fattura_2026_031.pdf' }),
-    ).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /fattura_2026_031/ })).toBeTruthy();
   });
 
   it('opens PDF directly in Craft with a named original download', async () => {

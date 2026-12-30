@@ -1,6 +1,6 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { createInterface } from 'node:readline';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { gotoAuthenticated } from './auth';
 import { sameOriginFetch } from './live';
 import { auraCommand } from './support/auraCli';
@@ -18,6 +18,15 @@ export async function openDocuments(page: Page): Promise<void> {
   });
   // The Documents surface opens on its overview; the list the specs drive is the library.
   await gotoAuthenticated(page, '/documents/library');
+}
+
+/** paper is a document's button in the list, by its file's name: a picture or a phone's row shows
+ * the name without its ending, the table with it. */
+export function paper(scope: Page | Locator, fileName: string): Locator {
+  const stem = fileName.replace(/\.[^.]+$/, '');
+  return scope.getByRole('button', {
+    name: new RegExp(stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
+  });
 }
 
 /** api calls the documents API as the operator and decodes the answer, failing on any error. */

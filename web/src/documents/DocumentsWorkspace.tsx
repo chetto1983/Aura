@@ -1,14 +1,15 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { ChevronLeft, ChevronRight, LayoutGrid, List } from 'lucide-react';
 import { PageHeading } from '../shell/PageHeading';
-import { EMPTY_FILTER, fetchTotal, withField, type DocumentsFilter } from './documentsApi';
+import { EMPTY_FILTER, withField, type DocumentsFilter } from './documentsApi';
 import { BulkBar } from './BulkBar';
 import { BulkConfirmDialog } from './BulkConfirmDialog';
 import { FilterBar } from './FilterBar';
 import { useBulkEdit } from './useBulkEdit';
-import { readShownFields, saveShownFields } from './documentsPrefs';
+import { readShownFields, saveDisplay, saveShownFields } from './documentsPrefs';
+import { isNarrowed } from './documentsModel';
 import { useDocumentLists } from './useDocumentLists';
 import { useLibraryPage } from './useLibraryPage';
 import { useWideView } from './useWideView';
@@ -19,10 +20,9 @@ import {
   type DocumentQuery,
 } from './documentRoute';
 import { DocumentTable } from './DocumentTable';
-import { DocumentCards } from './DocumentCards';
+import { DocumentRows } from './DocumentRows';
+import { ViewMenu } from './ViewMenu';
 import { FillNotices } from './FillNotices';
-import { SaveViewButton } from './SavedViews';
-import { Select } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { useCapabilities } from '@/admin/useAdmin';
 import { useShortcuts } from '@/lib/shortcuts';
@@ -69,18 +69,19 @@ export default function DocumentsWorkspace({
   const { lists, names, customFields } = useDocumentLists();
   const wide = useWideView();
   const page = useLibraryPage(filter, request);
-  const count = useQuery({
-    queryKey: ['documents', identityId, 'suggestions', filter.fileType],
-    queryFn: ({ signal }) =>
-      fetchTotal({ ...EMPTY_FILTER, fileType: filter.fileType, needsReview: true }, signal),
-    enabled: !!identityId,
-  });
   const { rows, total, facets } = page;
   // A page past the end is empty too, and there the search did find.
   const notFound = total === 0 ? filter.search.trim() : '';
   const bulk = useBulkEdit({ rows, total, filter, facets, recount: page.recount });
+  const { selecting, startSelecting, stopSelecting } = bulk;
+  // While selecting, the table's name picks the document instead of leaving for it.
   const open = (id: string) => {
-    void navigate(documentHref(id, pathname, query));
+    if (!selecting) {
+      void navigate(documentHref(id, pathname, query));
+      return;
+    }
+    const row = rows.find((item) => item.id === id);
+    if (row) bulk.selectionApi.toggle(row);
   };
   useShortcuts('documents.list', {
     search: () => document.querySelector<HTMLElement>('[data-document-search]')?.focus(),
@@ -90,131 +91,93 @@ export default function DocumentsWorkspace({
     previous: () => {
       moveRowFocus(-1);
     },
+    ...(selecting ? { leave: stopSelecting } : {}),
   });
-  const sortKey = request.sort.replace(/^-/, '');
-  const descending = request.sort.startsWith('-');
   const sort = (value: string) => {
     changeQuery({ ...query, page: { ...request, sort: value, offset: 0 } });
   };
-  const controls = (
-    <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
-      <Button
-        size="sm"
-        variant={filter.needsReview ? 'default' : 'outline'}
-        aria-pressed={filter.needsReview}
-        onClick={() => {
-          changeFilter({ ...filter, needsReview: !filter.needsReview });
-        }}
-      >
-        {t('documents.workspace.suggestions')} <span className="ml-1">{count.data ?? '—'}</span>
-      </Button>
-      <Button
-        size="sm"
-        variant={filter.duplicates ? 'default' : 'outline'}
-        aria-pressed={filter.duplicates}
-        onClick={() => {
-          changeFilter({ ...filter, duplicates: !filter.duplicates });
-        }}
-      >
-        {t('documents.workspace.duplicates')}
-      </Button>
-      <Select
-        size="sm"
-        className="min-h-[44px] w-auto md:min-h-8"
-        aria-label={t('documents.workspace.sort')}
-        value={sortKey}
-        options={['indexed_at', 'document_date', 'file_name'].map((value) => ({
-          value,
-          label: t(`documents.workspace.${value}`),
-        }))}
-        onValueChange={(value) => {
-          sort(`${descending ? '-' : ''}${value}`);
-        }}
-      />
-      <Button
-        size="sm"
-        variant="ghost"
-        aria-label={t('documents.workspace.direction')}
-        onClick={() => {
-          sort(`${descending ? '' : '-'}${sortKey}`);
-        }}
-      >
-        {t(`documents.workspace.${descending ? 'descending' : 'ascending'}`)}
-      </Button>
-      <Select
-        size="sm"
-        className="min-h-[44px] w-auto md:min-h-8"
-        aria-label={t('documents.workspace.pageSize')}
-        value={String(request.limit)}
-        options={[25, 50, 100].map((value) => ({ value: String(value), label: String(value) }))}
-        onValueChange={(value) => {
-          changeQuery({ ...query, page: { ...request, limit: Number(value), offset: 0 } });
-        }}
-      />
-      <div
-        className="ml-auto flex gap-1"
-        role="group"
-        aria-label={t('documents.workspace.display')}
-      >
-        {(['table', 'compact', 'cards'] as const).map((mode) => (
-          <Button
-            key={mode}
-            size="sm"
-            variant={display === mode ? 'secondary' : 'ghost'}
-            aria-pressed={display === mode}
-            onClick={() => {
-              changeQuery({ ...query, display: mode });
-            }}
-          >
-            {t(`documents.workspace.${mode}`)}
-          </Button>
-        ))}
-      </div>
-    </div>
-  );
+  const turnTo = (offset: number) => {
+    changeQuery({ ...query, page: { ...request, offset } });
+  };
+  const table = wide && display === 'table';
 
   return (
     <section
       aria-label={t('documents.title')}
       className="flex h-full min-h-0 min-w-0 flex-col bg-bg"
     >
-      <header className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3">
-        <div className="mr-auto">
-          <PageHeading className="font-display text-xl font-semibold">
-            {t(`documents.workspace.${filter.inbox ? 'inbox' : 'library'}`)}
-          </PageHeading>
-          {/* While the counts are missing the total is 0 and pending: no false zero is shown. */}
-          {(!page.isPending || total > 0) && (
-            <span className="text-xs text-text-muted">
-              {t('documents.total', { count: total })}
-            </span>
-          )}
-        </div>
-        {upload}
-        <SaveViewButton identity={identityId} query={query} />
-      </header>
       <div className="shrink-0">
         <FillNotices />
-        {bulk.active ? (
-          <BulkBar {...bulk.bar} lists={lists} customFields={customFields} />
-        ) : (
-          <FilterBar
-            compact={!wide}
-            children={!wide ? controls : undefined}
-            filter={filter}
-            onChange={changeFilter}
-            facets={facets}
-            lists={lists}
-            names={names}
+        <FilterBar
+          upload={upload}
+          filter={filter}
+          onChange={changeFilter}
+          facets={facets}
+          lists={lists}
+          names={names}
+          customFields={customFields}
+        >
+          {wide && (
+            <div
+              className="flex shrink-0 gap-1"
+              role="group"
+              aria-label={t('documents.workspace.display')}
+            >
+              {(['cards', 'table'] as const).map((mode) => {
+                const Icon = mode === 'cards' ? LayoutGrid : List;
+                return (
+                  <Button
+                    key={mode}
+                    size="icon"
+                    variant={display === mode ? 'secondary' : 'ghost'}
+                    aria-pressed={display === mode}
+                    aria-label={t(`documents.workspace.${mode}`)}
+                    title={t(`documents.workspace.${mode}`)}
+                    onClick={() => {
+                      saveDisplay(mode);
+                      changeQuery({ ...query, display: mode });
+                    }}
+                  >
+                    <Icon aria-hidden="true" />
+                  </Button>
+                );
+              })}
+            </div>
+          )}
+          <ViewMenu
+            identity={identityId}
+            query={query}
+            onSort={sort}
+            onFilterChange={changeFilter}
             customFields={customFields}
             shownFields={shownFields}
             onShownFieldsChange={(ids) => {
               setShownFields(ids);
               saveShownFields(ids);
             }}
+            columns={table}
+            selecting={selecting}
+            onSelectingChange={(on) => {
+              if (on) startSelecting();
+              else stopSelecting();
+            }}
           />
+        </FilterBar>
+        {selecting ? (
+          <BulkBar {...bulk.bar} lists={lists} customFields={customFields} />
+        ) : (
+          <header className="flex flex-wrap items-baseline gap-2 px-4 py-2">
+            <PageHeading className="font-display text-xl font-semibold">
+              {t(`documents.workspace.${filter.inbox ? 'inbox' : 'library'}`)}
+            </PageHeading>
+            {/* While the counts are missing the total is 0 and pending: no false zero is shown. */}
+            {(!page.isPending || total > 0) && (
+              <span className="text-xs text-text-muted">
+                {t('documents.total', { count: total })}
+              </span>
+            )}
+          </header>
         )}
-        {wide && controls}
       </div>
       <BulkConfirmDialog {...bulk.confirm} names={names} customFields={customFields} />
       {page.isError ? (
@@ -239,7 +202,9 @@ export default function DocumentsWorkspace({
           <h2 className="line-clamp-4 font-display text-xl wrap-anywhere">
             {notFound === ''
               ? t('documents.workspace.empty')
-              : t('documents.workspace.noneFound', { search: notFound })}
+              : t(`documents.workspace.${isNarrowed(filter) ? 'noneFoundFiltered' : 'noneFound'}`, {
+                  search: notFound,
+                })}
           </h2>
           <p className="text-sm text-text-muted">{t('documents.workspace.emptyHint')}</p>
           {notFound !== '' && (
@@ -261,13 +226,14 @@ export default function DocumentsWorkspace({
             {t('documents.workspace.clear')}
           </Button>
         </div>
-      ) : display === 'table' && wide ? (
+      ) : table ? (
         <DocumentTable
           rows={rows}
           names={names}
           customFields={customFields}
           shownFields={shownFields}
           selection={bulk.selectionApi}
+          selecting={selecting}
           sort={request.sort}
           onSort={sort}
           onOpen={open}
@@ -276,30 +242,29 @@ export default function DocumentsWorkspace({
           }}
         />
       ) : (
-        <DocumentCards
+        <DocumentRows
           rows={rows}
           names={names}
-          cards={display === 'cards'}
+          shape={wide ? 'card' : 'row'}
           selection={bulk.selectionApi}
+          selecting={selecting}
           onOpen={open}
         />
       )}
       {total > 0 && (
-        <footer className="mt-auto flex shrink-0 items-center justify-between gap-2 border-t border-border px-3 py-2">
+        <footer className="mt-auto flex shrink-0 items-center justify-center gap-2 border-t border-border px-3 py-1">
           <Button
-            size="sm"
-            variant="outline"
+            size="icon"
+            variant="ghost"
+            aria-label={t('documents.workspace.previous')}
             disabled={request.offset === 0 || page.isPending}
             onClick={() => {
-              changeQuery({
-                ...query,
-                page: { ...request, offset: Math.max(0, request.offset - request.limit) },
-              });
+              turnTo(Math.max(0, request.offset - request.limit));
             }}
           >
-            {t('documents.workspace.previous')}
+            <ChevronLeft aria-hidden="true" />
           </Button>
-          <span className="text-xs text-text-muted">
+          <span className="text-xs whitespace-nowrap text-text-muted tabular-nums">
             {t('documents.workspace.page', {
               from: Math.min(request.offset + 1, total),
               to: Math.min(request.offset + request.limit, total),
@@ -307,17 +272,15 @@ export default function DocumentsWorkspace({
             })}
           </span>
           <Button
-            size="sm"
-            variant="outline"
+            size="icon"
+            variant="ghost"
+            aria-label={t('documents.workspace.next')}
             disabled={request.offset + request.limit >= total || page.isPending}
             onClick={() => {
-              changeQuery({
-                ...query,
-                page: { ...request, offset: request.offset + request.limit },
-              });
+              turnTo(request.offset + request.limit);
             }}
           >
-            {t('documents.workspace.next')}
+            <ChevronRight aria-hidden="true" />
           </Button>
         </footer>
       )}

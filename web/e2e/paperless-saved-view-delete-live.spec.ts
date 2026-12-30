@@ -30,7 +30,7 @@ for (const width of [1440, 390]) {
         const { view } = await api<{ view: SavedView }>(page, 'POST', '/api/documents/views', {
           name: `${label} ${token}`,
           version: 1,
-          query: `file_type=all&search_mode=name&q=${token}`,
+          query: `file_type=all&q=${token}`,
           display: 'cards',
           pinned: true,
           dashboard: true,
@@ -42,7 +42,7 @@ for (const width of [1440, 390]) {
       page.on('request', (request) => {
         if (request.method() === 'DELETE') deletes.push(new URL(request.url()).pathname);
       });
-      await page.goto(`/documents/library?file_type=all&search_mode=name&q=${token}&display=cards`);
+      await page.goto(`/documents/library?file_type=all&q=${token}&display=cards`);
       if (width < 1024)
         await page.getByRole('button', { name: 'Document navigation', exact: true }).click();
       const nav = page.getByRole('navigation', { name: 'Document navigation', exact: true });

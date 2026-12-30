@@ -1,13 +1,14 @@
 import { documentsBase } from './documentsApi';
 import { getJSON, sendJSON } from '@/api/json';
 
-export type DocumentDisplay = 'table' | 'compact' | 'cards';
+export type DocumentDisplay = 'cards' | 'table';
 export interface SavedView {
   readonly id: string;
   readonly name: string;
   readonly version: 1;
   readonly query: string;
-  readonly display: DocumentDisplay;
+  /** A view saved before there were two views may say 'compact', which is the list. */
+  readonly display: DocumentDisplay | 'compact';
   readonly pinned: boolean;
   readonly dashboard: boolean;
 }

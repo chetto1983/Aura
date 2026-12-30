@@ -45,7 +45,7 @@ export function FieldMenu({ field, label, labels, facets, filter, onChange }: Fi
           variant="outline"
           size="sm"
           aria-label={label}
-          className={active ? 'border-info/60 bg-info/10' : ''}
+          className={`shrink-0 rounded-full ${active ? 'border-info/60 bg-info/10' : 'bg-surface'}`}
         >
           {label}
           <ChevronDown aria-hidden="true" data-icon="inline-end" />

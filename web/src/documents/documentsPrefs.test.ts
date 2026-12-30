@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { readShownFields, readWidths, saveShownFields, saveWidth } from './documentsPrefs';
+import {
+  readDisplay,
+  readShownFields,
+  readWidths,
+  saveDisplay,
+  saveShownFields,
+  saveWidth,
+} from './documentsPrefs';
 
 afterEach(() => {
   localStorage.clear();
@@ -11,6 +18,14 @@ describe('the list preferences', () => {
     saveWidth({}, 'file_name', 420);
     saveWidth(readWidths(), 'counterparty', 260);
     expect(readWidths()).toEqual({ file_name: 420, counterparty: 260 });
+  });
+
+  it('shows pictures until the viewer chooses the table', () => {
+    expect(readDisplay()).toBe('cards');
+    saveDisplay('table');
+    expect(readDisplay()).toBe('table');
+    localStorage.setItem('aura.documents.display', 'compact');
+    expect(readDisplay()).toBe('cards');
   });
 
   it('reads nothing from a value it did not write', () => {

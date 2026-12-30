@@ -1,5 +1,12 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { api, documentsNamed, ensureLabel, openDocuments, type LiveRow } from './documentsLive';
+import {
+  api,
+  documentsNamed,
+  ensureLabel,
+  openDocuments,
+  type LiveRow,
+  paper,
+} from './documentsLive';
 
 // The Documenti view on the live stack (Task 13 step 3 of
 // docs/superpowers/plans/2026-10-18-document-fields.md): the list, a filter, a bulk edit with its
@@ -94,6 +101,10 @@ test.describe('the Documenti view, live', () => {
         const run = `${device.name}-${Date.now().toString(36)}`;
         const typeName = `Verifica ${run}`;
         const tagName = `e2e-${run}`;
+        // The computer's run drives the table; a phone shows its list whatever is kept here.
+        await page.addInitScript(() => {
+          window.localStorage.setItem('aura.documents.display', '"table"');
+        });
         await openDocuments(page);
         for (const stale of await staleLabels(page)) await takeBack(page, stale);
         const labels: Record<string, string> = {};
@@ -145,27 +156,14 @@ test.describe('the Documenti view, live', () => {
           }
           await shot(page, testInfo, `${device.name}-01-elenco`);
 
-          // On a phone the filters sit behind one button, in a popover outside the list region.
-          if (device.isMobile)
-            await list.getByRole('button', { name: 'Filtri', exact: true }).click();
           await page.getByRole('button', { name: 'Tipo', exact: true }).click();
           const menu = page.getByRole('dialog', { name: 'Tipo' });
           await menu.getByRole('checkbox', { name: new RegExp(typeName) }).click();
           for (const name of INVOICES) {
-            await expect(list.getByRole('button', { name, exact: true })).toBeVisible();
+            await expect(paper(list, name)).toBeVisible();
           }
           await shot(page, testInfo, `${device.name}-02-filtro-tipo`);
           await page.keyboard.press('Escape');
-          if (device.isMobile) {
-            // Escape closes only the Tipo menu; the Filtri popover stays open over the cards'
-            // checkboxes (CI, 2026-11-25) and a second Escape does not close it, so its button
-            // closes it, as a tap would.
-            const filters = page.getByRole('dialog', { name: 'Filtri' });
-            if (await filters.isVisible()) {
-              await list.getByRole('button', { name: 'Filtri', exact: true }).click();
-            }
-            await expect(filters).toBeHidden();
-          }
           await shot(page, testInfo, `${device.name}-03-filtrato`);
 
           // "Va bene, avanti" opens the next document in the list's order, the indexing
@@ -173,19 +171,21 @@ test.describe('the Documenti view, live', () => {
           // one, and the other two take the bulk edit.
           const placed = await Promise.all(
             INVOICES.map(async (name) => {
-              const box = await list.getByRole('button', { name, exact: true }).boundingBox();
+              const box = await paper(list, name).boundingBox();
               return { name, y: box?.y ?? Number.POSITIVE_INFINITY };
             }),
           );
           const [reviewedName, ...bulkNames] = placed.sort((a, b) => a.y - b.y).map((p) => p.name);
           if (reviewedName === undefined) throw new Error('no invoice in the filtered list');
 
+          await page.getByRole('button', { name: 'Altre opzioni', exact: true }).click();
+          await page.getByRole('menuitemcheckbox', { name: 'Seleziona', exact: true }).click();
           for (const name of bulkNames) {
             await list.getByRole('checkbox', { name: `Seleziona ${name}` }).click();
           }
           const bar = page.getByRole('toolbar', { name: 'Modifica in blocco' });
-          await bar.getByRole('button', { name: 'Tag', exact: true }).click();
-          const tags = page.getByRole('dialog', { name: 'Tag, sui 2 selezionati' });
+          await bar.getByRole('button', { name: 'Etichette', exact: true }).click();
+          const tags = page.getByRole('dialog', { name: 'Etichette, sui 2 selezionati' });
           await tags.getByRole('button', { name: new RegExp(tagName) }).click();
           await shot(page, testInfo, `${device.name}-04-modifica-in-blocco`);
           // On a phone the open menu covers the bar's last row, where Applica sits: the menu
@@ -203,7 +203,7 @@ test.describe('the Documenti view, live', () => {
           }
           await shot(page, testInfo, `${device.name}-06-applicato`);
 
-          await list.getByRole('button', { name: reviewedName, exact: true }).click();
+          await paper(list, reviewedName).click();
           await expect(page.getByRole('heading', { name: reviewedName })).toBeVisible();
           // The rule's type stands in the field already, unconfirmed: the review confirms it.
           await expect(page.getByRole('combobox', { name: 'Tipo' })).toHaveText(typeName);

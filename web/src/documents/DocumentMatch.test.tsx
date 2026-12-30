@@ -29,5 +29,5 @@ it('a content hit shows its passage with the query words marked, as elements', (
 
 it('no query, no snippet', () => {
   const view = renderAt('/documents/library', 'Art. 4: una penale giornaliera');
-  expect(view.container.querySelector('p')).toBeNull();
+  expect(view.container.textContent).toBe('');
 });

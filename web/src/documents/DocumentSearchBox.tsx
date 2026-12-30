@@ -35,7 +35,7 @@ export function DocumentSearchBox({
       aria-keyshortcuts={ariaKeys('documents.list', 'search')}
       aria-label={t('documents.workspace.search')}
       placeholder={t('documents.workspace.search')}
-      className="min-w-48 flex-[1_1_16rem]"
+      className="min-w-48 flex-[1_1_16rem] rounded-full bg-surface px-4"
       value={text}
       onChange={(event) => {
         const next = event.target.value;

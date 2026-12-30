@@ -1,5 +1,6 @@
 import { Check, ChevronDown, Minus, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { PageHeading } from '../shell/PageHeading';
 import type { BulkPending, ValueState } from './bulkModel';
 import type { CustomField, FilterField, Label } from './documentsApi';
 import { BulkCustomFields } from './BulkCustomFields';
@@ -33,9 +34,8 @@ const FIELD_LABEL: Readonly<Record<FilterField, string>> = {
 };
 
 /**
- * The edit bar that takes the filter bar's place while documents are selected (spec decision 4,
- * mockup 2): each value with its three states on the selection, and Apply, which sends only what
- * the operator touched.
+ * The title's row while selecting (mockup 2): how many are picked, each value with its three states
+ * on the selection, Apply, which sends only what the operator touched, and the cross that leaves.
  */
 export function BulkBar(props: BulkBarProps) {
   const { count, filterTotal, onSelectFilter, onClear, canApply, onApply } = props;
@@ -44,37 +44,41 @@ export function BulkBar(props: BulkBarProps) {
     <div
       role="toolbar"
       aria-label={t('documents.bulk.bar')}
-      className="flex flex-wrap items-center gap-2 border-b border-border bg-text px-3 py-2 text-bg"
+      className="flex flex-wrap items-center gap-2 px-3 py-2"
     >
-      <span className="px-1 font-bold">{t('documents.bulk.selected', { count })}</span>
+      <PageHeading className="px-1 font-display text-xl font-semibold" aria-live="polite">
+        {t('documents.bulk.selected', { count })}
+      </PageHeading>
       {filterTotal !== null && (
         <button
           type="button"
-          className="min-h-[44px] px-1 text-sm underline underline-offset-2"
+          className="min-h-[44px] px-1 text-sm text-info underline underline-offset-2 max-md:order-1"
           onClick={onSelectFilter}
         >
           {t('documents.bulk.selectAll', { count: filterTotal })}
         </button>
       )}
-      <span className="flex-1" />
-      {(['type', 'counterparty', 'tags'] as const).map((field) => (
-        <BulkFieldMenu key={field} field={field} {...props} />
-      ))}
-      <Button type="button" size="sm" disabled={!canApply} onClick={onApply}>
-        {t('documents.bulk.apply')}
-      </Button>
-      <BulkCustomFields
-        fields={props.customFields}
-        pending={props.pending}
-        onChange={props.onPendingChange}
-        canClear={props.canClearCustom}
-      />
+      {/* On a phone the actions are a row of their own, which scrolls as the filters do. */}
+      <div className="order-last -m-1 flex w-full items-center gap-2 overflow-x-auto p-1 md:order-none md:ml-auto md:w-auto md:flex-wrap md:overflow-visible [&>*]:shrink-0">
+        {(['counterparty', 'type', 'tags'] as const).map((field) => (
+          <BulkFieldMenu key={field} field={field} {...props} />
+        ))}
+        <Button type="button" size="sm" disabled={!canApply} onClick={onApply}>
+          {t('documents.bulk.apply')}
+        </Button>
+        <BulkCustomFields
+          fields={props.customFields}
+          pending={props.pending}
+          onChange={props.onPendingChange}
+          canClear={props.canClearCustom}
+        />
+      </div>
       <Button
         type="button"
-        size="sm"
+        size="icon"
         variant="ghost"
+        className="ml-auto md:ml-0"
         aria-label={t('documents.bulk.clearSelection')}
-        className="text-bg hover:text-text"
         onClick={onClear}
       >
         <X aria-hidden="true" />
@@ -143,13 +147,7 @@ function BulkFieldMenu({
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          aria-label={label}
-          className="bg-transparent text-bg hover:text-text"
-        >
+        <Button type="button" variant="outline" size="sm" aria-label={label} disabled={count === 0}>
           {label}
           <ChevronDown aria-hidden="true" data-icon="inline-end" />
         </Button>

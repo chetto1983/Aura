@@ -77,7 +77,7 @@ function mount(path = '/documents') {
   );
   return { ...result, router };
 }
-it('opens Overview and distinguishes Inbox from Suggestions through back and reload', async () => {
+it('opens Overview and the Inbox, through back and reload', async () => {
   await act(() => i18n.changeLanguage('en'));
   const server = stubServer();
   const { router, unmount } = mount();
@@ -88,22 +88,15 @@ it('opens Overview and distinguishes Inbox from Suggestions through back and rel
   await waitFor(() => {
     expect(server.lists.at(-1)?.get('inbox')).toBe('true');
   });
-  expect(server.lists.at(-1)?.get('needs_review')).toBeNull();
-  fireEvent.click(await screen.findByRole('button', { name: /Suggestions/ }));
-  await waitFor(() => {
-    expect(server.lists.at(-1)?.get('needs_review')).toBe('true');
-  });
   const path = router.state.location.pathname + router.state.location.search;
   await act(() => router.navigate(-1));
-  expect(router.state.location.search).not.toContain('needs_review');
+  expect(await screen.findByRole('heading', { name: 'Overview' })).toBeTruthy();
   unmount();
   mount(path);
-  expect(
-    (await screen.findByRole('button', { name: /Suggestions/ })).getAttribute('aria-pressed'),
-  ).toBe('true');
+  expect(await screen.findByRole('heading', { name: 'Inbox' })).toBeTruthy();
 });
 
-it('keeps mobile search and file type visible while secondary controls open on request', async () => {
+it('keeps the search, the filters and the more button in sight on a phone', async () => {
   await act(() => i18n.changeLanguage('en'));
   stubServer();
   vi.stubGlobal(
@@ -116,11 +109,9 @@ it('keeps mobile search and file type visible while secondary controls open on r
     })),
   );
   mount('/documents/library?type=t-fattura');
-  expect(await screen.findByRole('searchbox', { name: 'Search documents' })).toBeTruthy();
-  expect(screen.getByRole('combobox', { name: 'File type' })).toBeTruthy();
-  expect(screen.queryByRole('combobox', { name: 'Sort by' })).toBeNull();
+  expect(await screen.findByRole('searchbox', { name: 'Search titles and text' })).toBeTruthy();
   expect(await screen.findByRole('button', { name: /Type: Fattura/ })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
-  expect(await screen.findByRole('combobox', { name: 'Sort by' })).toBeTruthy();
-  expect(screen.getByRole('group', { name: 'Display' })).toBeTruthy();
+  for (const name of ['Correspondent', 'Type', 'Tags', 'Date', 'More options'])
+    expect(screen.getByRole('button', { name })).toBeTruthy();
+  expect(screen.queryByRole('group', { name: 'Display' })).toBeNull();
 });

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { readDocumentQuery, writeDocumentQuery, documentHref, resultHref } from './documentRoute';
+import {
+  documentHref,
+  readDocumentQuery,
+  resultHref,
+  savedViewHref,
+  writeDocumentQuery,
+} from './documentRoute';
 
 describe('document result routes', () => {
   it('keeps the document-only default and permits media only through an explicit category', () => {
@@ -12,7 +18,7 @@ describe('document result routes', () => {
   });
   it('round trips filters, paging and display through direct detail links', () => {
     const search =
-      '?q=Cedar&file_type=video&inbox=true&type=t1&type=t2&offset=50&limit=25&sort=-indexed_at&display=cards';
+      '?q=Cedar&file_type=video&inbox=true&type=t1&type=t2&offset=50&limit=50&sort=-indexed_at&display=cards';
     const state = readDocumentQuery(search);
     const link = documentHref('a/b', '/documents/inbox', state);
     expect(link.startsWith('/documents/document/a%2Fb?')).toBe(true);
@@ -26,6 +32,26 @@ describe('document result routes', () => {
         readDocumentQuery('q=Cedar'),
       );
     }
+  });
+  it('reads the old list as the table, and takes the browser view when none is named', () => {
+    expect(readDocumentQuery('display=compact').display).toBe('table');
+    expect(readDocumentQuery('').display).toBe('cards');
+    localStorage.setItem('aura.documents.display', '"table"');
+    expect(readDocumentQuery('').display).toBe('table');
+    expect(readDocumentQuery('display=cards').display).toBe('cards');
+    const view = { id: 'v', name: 'n', version: 1, pinned: false, dashboard: false } as const;
+    expect(savedViewHref({ ...view, query: 'q=x', display: 'compact' })).toContain('display=table');
+    localStorage.clear();
+  });
+  it('opens a page of 50, in an order the list offers, with no filter the page cannot show', () => {
+    const state = readDocumentQuery(
+      'needs_review=true&duplicates=true&include_unreviewed=false&limit=100&sort=indexed_at',
+    );
+    expect(state).toEqual(readDocumentQuery(''));
+    expect(state.page).toEqual({ sort: '-indexed_at', offset: 0, limit: 50 });
+    expect(writeDocumentQuery(state)).not.toMatch(/needs_review|duplicates|include_unreviewed/);
+    expect(readDocumentQuery('sort=-file_name').page.sort).toBe('-file_name');
+    expect(readDocumentQuery('sort=size_bytes').page.sort).toBe('-indexed_at');
   });
   it('rejects external return destinations', () => {
     expect(resultHref(new URLSearchParams('from=https://evil.test'))).toMatch(

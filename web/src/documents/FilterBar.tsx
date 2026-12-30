@@ -3,35 +3,31 @@ import { ChevronDown, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
   EMPTY_FILTER,
-  FILE_TYPES,
-  FILTER_FIELDS,
   type CustomField,
   type DocumentsFilter,
   type Facets,
   type FilterField,
   type Label,
 } from './documentsApi';
-import { displayDate, filterChips, type LabelNames } from './documentsModel';
+import { displayDate, filterChips, isNarrowed, type LabelNames } from './documentsModel';
 import { FieldMenu } from './FieldMenu';
-import { CustomFilters } from './CustomFilters';
+import { CustomFilterChips } from './CustomFilters';
 import { DocumentSearchBox } from './DocumentSearchBox';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
-import { Select } from '@/components/ui/select';
 
 interface FilterBarProps {
-  readonly compact?: boolean;
-  readonly children?: ReactNode;
+  /** Beside the search. */
+  readonly upload: ReactNode;
+  /** At the end of the filters' row: the views and the more button. */
+  readonly children: ReactNode;
   readonly filter: DocumentsFilter;
   readonly onChange: (filter: DocumentsFilter) => void;
   readonly facets: Facets;
   readonly lists: Readonly<Record<FilterField, readonly Label[]>>;
   readonly names: LabelNames;
   readonly customFields: readonly CustomField[];
-  readonly shownFields: readonly string[];
-  readonly onShownFieldsChange: (ids: readonly string[]) => void;
 }
 
 const FIELD_LABEL: Readonly<Record<FilterField, string>> = {
@@ -40,189 +36,98 @@ const FIELD_LABEL: Readonly<Record<FilterField, string>> = {
   tags: 'documents.columns.tags',
 };
 
+/** The menus in the order the toolbar shows them. */
+const MENUS: readonly FilterField[] = ['counterparty', 'type', 'tags'];
+
 /**
- * The bar above the list (spec decision 4, mockup 1): the search box, one dropdown per list with
- * its counts, the date, the custom-field columns, the active filters as chips, and Azzera filtri.
+ * The toolbar above the list: the search and the upload, then one dropdown per list with its counts,
+ * the date, the active filters as chips and Azzera filtri. On a phone the filters scroll in one row.
  * It sits outside the grid, so typing in it never reaches the grid's keyboard handling.
  */
 export function FilterBar(props: FilterBarProps) {
-  const { filter, onChange, facets, lists, names, customFields, shownFields, onShownFieldsChange } =
-    props;
+  const { filter, onChange, facets, lists, names, customFields } = props;
   const { t, i18n } = useTranslation();
-  const chips = filterChips(filter, names, t('documents.filters.unassigned'), (from, to) =>
-    [
-      from && `${t('documents.filters.from')} ${displayDate(from, i18n.language)}`,
-      to && `${t('documents.filters.to')} ${displayDate(to, i18n.language)}`,
-    ]
-      .filter(Boolean)
-      .join(' '),
-  );
-  const filtering =
-    chips.length > 0 ||
-    filter.search.trim() !== '' ||
-    filter.fileType !== 'documents' ||
-    filter.custom.length > 0 ||
-    !filter.includeUnreviewed ||
-    filter.needsReview ||
-    filter.duplicates;
-
-  const advanced = (
-    <>
-      <CustomFilters
-        fields={customFields}
-        filter={filter}
-        onChange={onChange}
-        showChips={!props.compact}
-      />
-      {FILTER_FIELDS.map((field) => (
-        <FieldMenu
-          key={field}
-          field={field}
-          label={t(FIELD_LABEL[field])}
-          labels={lists[field]}
-          facets={facets}
-          filter={filter}
-          onChange={onChange}
-        />
-      ))}
-      <DateMenu filter={filter} onChange={onChange} />
-      <label className="flex items-center gap-2 text-xs text-text-muted">
-        <Checkbox
-          checked={filter.includeUnreviewed}
-          onCheckedChange={(value) => {
-            onChange({ ...filter, includeUnreviewed: value === true });
-          }}
-        />
-        {t('documents.workspace.includeUnreviewed')}
-      </label>
-      {customFields.length > 0 && (
-        <Popover>
-          <PopoverTrigger asChild>
-            <Button type="button" variant="outline" size="sm">
-              {t('documents.columns.fields')}
-              <ChevronDown aria-hidden="true" data-icon="inline-end" />
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent
-            aria-label={t('documents.columns.fields')}
-            align="start"
-            className="flex w-64 flex-col gap-1 p-3"
-          >
-            {customFields.map((cf) => {
-              const on = shownFields.includes(cf.id);
-              return (
-                <label
-                  key={cf.id}
-                  htmlFor={`cf-${cf.id}`}
-                  className="flex min-h-[44px] items-center gap-2"
-                >
-                  <Checkbox
-                    id={`cf-${cf.id}`}
-                    checked={on}
-                    onCheckedChange={() => {
-                      onShownFieldsChange(
-                        on ? shownFields.filter((id) => id !== cf.id) : [...shownFields, cf.id],
-                      );
-                    }}
-                  />
-                  {cf.name}
-                </label>
-              );
-            })}
-          </PopoverContent>
-        </Popover>
-      )}
-      {props.children}
-    </>
+  const chips = filterChips(
+    filter,
+    names,
+    { unassigned: t('documents.filters.unassigned'), unknown: t('documents.unknownLabel') },
+    (from, to) =>
+      [
+        from && `${t('documents.filters.from')} ${displayDate(from, i18n.language)}`,
+        to && `${t('documents.filters.to')} ${displayDate(to, i18n.language)}`,
+      ]
+        .filter(Boolean)
+        .join(' '),
   );
 
   return (
-    <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
-      <DocumentSearchBox
-        value={filter.search}
-        onSearch={(search) => {
-          onChange({ ...filter, search });
-        }}
-      />
-      <Select
-        size="sm"
-        className="min-h-[44px] w-auto md:min-h-8"
-        aria-label={t('documents.workspace.fileType')}
-        value={filter.fileType}
-        options={FILE_TYPES.map((value) => ({
-          value,
-          label: t(`documents.workspace.fileTypes.${value}`),
-        }))}
-        onValueChange={(value) => {
-          onChange({
-            ...filter,
-            fileType: FILE_TYPES.find((type) => type === value) ?? 'documents',
-          });
-        }}
-      />
-      {props.compact ? (
-        <Popover>
-          <PopoverTrigger asChild>
-            <Button variant="outline" className="min-h-[44px]">
-              {t('documents.workspace.filters')}
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent
-            aria-label={t('documents.workspace.filters')}
-            align="end"
-            className="flex max-h-[70dvh] w-[min(360px,calc(100vw-2rem))] flex-wrap gap-3 overflow-y-auto p-4 [&_button]:min-h-[44px]"
-          >
-            {advanced}
-          </PopoverContent>
-        </Popover>
-      ) : (
-        advanced
-      )}
-      {props.compact && (
-        <CustomFilters
-          fields={customFields}
-          filter={filter}
-          onChange={onChange}
-          showControl={false}
-        />
-      )}
-      {chips.map((chip) => {
-        const field =
-          chip.field === 'date' ? t('documents.filters.date') : t(FIELD_LABEL[chip.field]);
-        const text = t(chip.excluded ? 'documents.filters.chipNot' : 'documents.filters.chip', {
-          field,
-          value: chip.label,
-        });
-        return (
-          <Button
-            key={chip.key}
-            type="button"
-            size="sm"
-            variant="outline"
-            title={t('documents.filters.removeChip', { field, value: chip.label })}
-            className="border-info/60 bg-info/10 font-semibold"
-            onClick={() => {
-              onChange(chip.remove(filter));
-            }}
-          >
-            {text}
-            <X aria-hidden="true" data-icon="inline-end" />
-          </Button>
-        );
-      })}
-      {filtering && (
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          className="ml-auto text-info"
-          onClick={() => {
-            onChange({ ...EMPTY_FILTER, inbox: filter.inbox });
+    <div className="flex flex-col gap-2 px-3 py-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <DocumentSearchBox
+          value={filter.search}
+          onSearch={(search) => {
+            onChange({ ...filter, search });
           }}
-        >
-          {t('documents.filters.reset')}
-        </Button>
-      )}
+        />
+        {props.upload}
+      </div>
+      <div className="flex items-start gap-2">
+        {/* The padding keeps a focus ring clear of the scroller's edge. */}
+        <div className="-m-1 flex min-w-0 flex-1 items-center gap-2 overflow-x-auto p-1 md:flex-wrap md:overflow-visible">
+          {MENUS.map((field) => (
+            <FieldMenu
+              key={field}
+              field={field}
+              label={t(FIELD_LABEL[field])}
+              labels={lists[field]}
+              facets={facets}
+              filter={filter}
+              onChange={onChange}
+            />
+          ))}
+          <DateMenu filter={filter} onChange={onChange} />
+          <CustomFilterChips fields={customFields} filter={filter} onChange={onChange} />
+          {chips.map((chip) => {
+            const field =
+              chip.field === 'date' ? t('documents.filters.date') : t(FIELD_LABEL[chip.field]);
+            const text = t(chip.excluded ? 'documents.filters.chipNot' : 'documents.filters.chip', {
+              field,
+              value: chip.label,
+            });
+            return (
+              <Button
+                key={chip.key}
+                type="button"
+                size="sm"
+                variant="outline"
+                title={t('documents.filters.removeChip', { field, value: chip.label })}
+                className="shrink-0 rounded-full border-info/60 bg-info/10 font-semibold"
+                onClick={() => {
+                  onChange(chip.remove(filter));
+                }}
+              >
+                {text}
+                <X aria-hidden="true" data-icon="inline-end" />
+              </Button>
+            );
+          })}
+          {/* The inbox is the page, not a filter to clear. */}
+          {(isNarrowed({ ...filter, inbox: false }) || filter.search.trim() !== '') && (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="shrink-0 text-info"
+              onClick={() => {
+                onChange({ ...EMPTY_FILTER, inbox: filter.inbox });
+              }}
+            >
+              {t('documents.filters.reset')}
+            </Button>
+          )}
+        </div>
+        {props.children}
+      </div>
     </div>
   );
 }
@@ -259,7 +164,13 @@ function DateMenu({
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button type="button" variant="outline" size="sm" aria-label={t('documents.filters.date')}>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="shrink-0 rounded-full bg-surface"
+          aria-label={t('documents.filters.date')}
+        >
           {t('documents.filters.date')}
           <ChevronDown aria-hidden="true" data-icon="inline-end" />
         </Button>

@@ -67,8 +67,8 @@ describe('the lists', () => {
       expect(label.textContent).toContain('2 documenti');
     });
     fireEvent.click(within(label).getByRole('button', { name: /Filtra/ }));
-    expect(await screen.findByRole('button', { name: 'source.rs' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'office.ods' })).toBeTruthy();
+    expect(await screen.findByText('source', { selector: '[data-title]' })).toBeTruthy();
+    expect(screen.getByText('office', { selector: '[data-title]' })).toBeTruthy();
   });
   it('searches organization names without hiding document counts', async () => {
     stubServer();

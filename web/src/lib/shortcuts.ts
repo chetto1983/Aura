@@ -23,6 +23,7 @@ export const SHORTCUTS = [
   { id: 'previous', labelKey: 'shortcuts.previousRow', area: 'documents.list', keys: 'k' },
   { id: 'open', labelKey: 'shortcuts.open', area: 'documents.list', keys: 'Enter' },
   { id: 'upload', labelKey: 'shortcuts.upload', area: 'documents.list', keys: 'u' },
+  { id: 'leave', labelKey: 'shortcuts.leaveSelection', area: 'documents.list', keys: 'Escape' },
   {
     id: 'previous',
     labelKey: 'shortcuts.previousDocument',

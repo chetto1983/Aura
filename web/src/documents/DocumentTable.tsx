@@ -23,6 +23,7 @@ interface Props {
   readonly customFields: readonly CustomField[];
   readonly shownFields: readonly string[];
   readonly selection: SelectionApi;
+  readonly selecting: boolean;
   readonly sort: string;
   readonly onSort: (sort: string) => void;
   readonly onOpen: (id: string) => void;
@@ -34,6 +35,7 @@ export function DocumentTable({
   customFields,
   shownFields,
   selection,
+  selecting,
   sort,
   onSort,
   onOpen,
@@ -43,18 +45,19 @@ export function DocumentTable({
   const [widths, setWidths] = useState(readWidths);
   const Theme = useThemeMode() === 'light' ? Willow : WillowDark;
   const columns = useMemo(
-    () => documentColumns(t, customFields, shownFields, true, widths),
-    [t, customFields, shownFields, widths],
+    () => documentColumns(t, customFields, shownFields, true, widths, selecting),
+    [t, customFields, shownFields, widths, selecting],
   );
-  const sortRef = useRef({ sort, onSort });
+  // The grid keeps the handlers it mounted with: the current ones are read at the click.
+  const handlers = useRef({ sort, onSort, onOpen });
   useEffect(() => {
-    sortRef.current = { sort, onSort };
-  }, [sort, onSort]);
+    handlers.current = { sort, onSort, onOpen };
+  }, [sort, onSort, onOpen]);
   const init = useCallback((api: IApi) => {
     api.intercept('sort-rows', (event) => {
       const key = String(event.key);
       if (key === 'file_name' || key === 'document_date')
-        sortRef.current.onSort(sortRef.current.sort === key ? `-${key}` : key);
+        handlers.current.onSort(handlers.current.sort === key ? `-${key}` : key);
       return false;
     });
     api.on('resize-column', (event) => {
@@ -85,7 +88,7 @@ export function DocumentTable({
                   onFilter(event.field, event.id);
                 }}
                 onOpenDocument={(event: OpenDocumentEvent) => {
-                  onOpen(event.id);
+                  handlers.current.onOpen(event.id);
                 }}
               />
             </SelectionContext.Provider>

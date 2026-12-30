@@ -9,7 +9,15 @@ import {
 } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { gate, labelReads, PAGE, renderDocuments, stubServer, urlOf } from './documentsTestServer';
+import {
+  gate,
+  labelReads,
+  PAGE,
+  renderDocuments,
+  startSelecting,
+  stubServer,
+  urlOf,
+} from './documentsTestServer';
 import { EMPTY_FILTER } from './documentsApi';
 import { useBulkEdit } from './useBulkEdit';
 import { BulkBar } from './BulkBar';
@@ -21,6 +29,8 @@ afterEach(() => {
 });
 
 async function selectBoth() {
+  await screen.findByText('fattura_2026_031', { selector: '[data-title]' });
+  await startSelecting();
   fireEvent.click(await screen.findByRole('checkbox', { name: 'Seleziona fattura_2026_031.pdf' }));
   fireEvent.click(screen.getByRole('checkbox', { name: 'Seleziona fattura_2026_044.pdf' }));
   return screen.getByRole('toolbar', { name: 'Modifica in blocco' });
@@ -102,8 +112,8 @@ describe('a long counterparty name in the bulk bar menu', () => {
         onApply={vi.fn()}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Controparte' }));
-    const menu = await screen.findByRole('dialog', { name: 'Controparte, sui 2 selezionati' });
+    fireEvent.click(screen.getByRole('button', { name: 'Corrispondente' }));
+    const menu = await screen.findByRole('dialog', { name: 'Corrispondente, sui 2 selezionati' });
     const name = within(menu).getByText(long);
     expect(name.getAttribute('title')).toBe(long);
     expect(name.className).toContain('line-clamp-2');
@@ -114,14 +124,37 @@ describe('a long counterparty name in the bulk bar menu', () => {
 });
 
 describe('bulk edit', () => {
+  it('drops a picked document that is gone, and asks again about what is left', async () => {
+    await act(() => i18n.changeLanguage('it'));
+    const server = stubServer(7, [
+      { status: 404, body: { error: 'not_found', message: '1 of 2 documents' } },
+      { status: 200, body: { applied: 1 } },
+    ]);
+    renderDocuments();
+    await selectBoth();
+    // The stub holds d2's detail and none for d1: d1 is the one that is gone.
+    await clearType(screen.getByRole('toolbar', { name: 'Modifica in blocco' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Confermi la modifica?' });
+    await waitFor(() => {
+      expect(confirm.textContent).toContain('Un documento scelto non c’è più');
+    });
+    expect(confirm.textContent).toContain('su 1 documento');
+    expect(confirm.textContent).not.toContain('1 of 2');
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Conferma' }));
+    await waitFor(() => {
+      expect(server.posts).toHaveLength(2);
+    });
+    expect((server.posts[1] as { selection: { ids: string[] } }).selection.ids).toEqual(['d2']);
+  });
+
   it('shows each value on all, some or none of the selected documents', async () => {
     await act(() => i18n.changeLanguage('it'));
     stubServer();
     renderDocuments();
     const bar = await selectBoth();
     expect(within(bar).getByText('2 selezionati')).toBeTruthy();
-    fireEvent.click(within(bar).getByRole('button', { name: 'Controparte' }));
-    const menu = await screen.findByRole('dialog', { name: 'Controparte, sui 2 selezionati' });
+    fireEvent.click(within(bar).getByRole('button', { name: 'Corrispondente' }));
+    const menu = await screen.findByRole('dialog', { name: 'Corrispondente, sui 2 selezionati' });
     expect(within(menu).getByRole('button', { name: /Gialli Import.*su 1 di 2/ })).toBeTruthy();
     expect(within(menu).getByRole('button', { name: /Rossi SRL.*su nessuno/ })).toBeTruthy();
     fireEvent.click(within(bar).getByRole('button', { name: 'Tipo' }));
@@ -134,8 +167,8 @@ describe('bulk edit', () => {
     const { posts } = stubServer();
     renderDocuments();
     const bar = await selectBoth();
-    fireEvent.click(within(bar).getByRole('button', { name: 'Controparte' }));
-    const menu = await screen.findByRole('dialog', { name: 'Controparte, sui 2 selezionati' });
+    fireEvent.click(within(bar).getByRole('button', { name: 'Corrispondente' }));
+    const menu = await screen.findByRole('dialog', { name: 'Corrispondente, sui 2 selezionati' });
     fireEvent.click(within(menu).getByRole('button', { name: /Gialli Import/ }));
     expect(within(menu).getByRole('button', { name: /Gialli Import.*→ tutti/ })).toBeTruthy();
     fireEvent.click(within(bar).getByRole('button', { name: 'Applica' }));
@@ -169,8 +202,8 @@ describe('bulk edit', () => {
     const bar = await selectBoth();
     fireEvent.click(within(bar).getByRole('button', { name: 'seleziona tutti i 24 del filtro' }));
     expect(within(bar).getByText('24 selezionati')).toBeTruthy();
-    fireEvent.click(within(bar).getByRole('button', { name: 'Tag' }));
-    const menu = await screen.findByRole('dialog', { name: 'Tag, sui 24 selezionati' });
+    fireEvent.click(within(bar).getByRole('button', { name: 'Etichette' }));
+    const menu = await screen.findByRole('dialog', { name: 'Etichette, sui 24 selezionati' });
     fireEvent.click(within(menu).getByRole('button', { name: /ricambi/ }));
     fireEvent.click(within(bar).getByRole('button', { name: 'Applica' }));
     let confirm = await screen.findByRole('dialog', { name: 'Confermi la modifica?' });
@@ -200,10 +233,10 @@ describe('bulk edit', () => {
     await act(() => i18n.changeLanguage('it'));
     const server = stubServer();
     server.library.page = { ...PAGE, total: 120 };
-    renderDocuments('/documents/library?limit=25');
+    renderDocuments();
     await screen.findByText('120 documenti');
     fireEvent.click(screen.getByRole('button', { name: 'Pagina successiva' }));
-    await screen.findByText('26–50 di 120');
+    await screen.findByText('51–100 di 120');
     server.library.page = {
       ...PAGE,
       total: 120,
@@ -299,7 +332,7 @@ describe('bulk edit', () => {
     const server = stubServer();
     server.library.page = { ...PAGE, total: 120 };
     const counts = gate((params) => params.get('counts') === 'facets');
-    renderDocuments('/documents/library?limit=25');
+    renderDocuments();
     await screen.findByText('120 documenti');
     const bar = await selectBoth();
     counts.close();
@@ -312,7 +345,7 @@ describe('bulk edit', () => {
       expect(facetRequests(server.lists)).toBe(3);
     });
     counts.open();
-    await screen.findByText('26–50 di 120');
+    await screen.findByText('51–100 di 120');
     await waitFor(() => {
       expect(within(bar).getByRole('button', { name: 'Applica' })).toBeTruthy();
     });
@@ -358,7 +391,7 @@ describe('bulk edit', () => {
       result.current.bar.onSelectFilter();
     });
     act(() => {
-      result.current.clear();
+      result.current.stopSelecting();
     });
     tickTwo();
     act(() => {

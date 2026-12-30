@@ -215,7 +215,7 @@ describe('the review of what the person saw', () => {
     await waitFor(() => {
       expect(screen.getByRole('combobox', { name: 'Tipo' }).textContent).toBe('Contratto');
     });
-    expect(screen.getByRole('combobox', { name: 'Controparte' }).textContent).toContain(
+    expect(screen.getByRole('combobox', { name: 'Corrispondente' }).textContent).toContain(
       'non assegnato',
     );
     expect(screen.getByLabelText(DATE)).toHaveProperty('value', '2026-04-15');
@@ -232,10 +232,10 @@ describe('the review of what the person saw', () => {
 describe('a name picked with the keyboard', () => {
   /** pick types text in the field's search, presses Enter, and returns the rows there were. */
   const pick = async (text: string) => {
-    fireEvent.click(await screen.findByRole('combobox', { name: 'Controparte' }));
+    fireEvent.click(await screen.findByRole('combobox', { name: 'Corrispondente' }));
     const search = await screen.findByRole('combobox', { name: 'Cerca o crea un’etichetta…' });
     if (text !== '') fireEvent.change(search, { target: { value: text } });
-    const rows = within(screen.getByRole('listbox', { name: 'Controparte' }))
+    const rows = within(screen.getByRole('listbox', { name: 'Corrispondente' }))
       .getAllByRole('option')
       .map((row) => row.textContent);
     fireEvent.keyDown(search, { key: 'Enter' });
@@ -247,7 +247,9 @@ describe('a name picked with the keyboard', () => {
     await open();
     expect(await pick('rossi')).toEqual(['Rossi SRL', 'Crea “rossi”']);
     await waitFor(() => {
-      expect(screen.getByRole('combobox', { name: 'Controparte' }).textContent).toBe('Rossi SRL');
+      expect(screen.getByRole('combobox', { name: 'Corrispondente' }).textContent).toBe(
+        'Rossi SRL',
+      );
     });
     expect(server.writes).toHaveLength(0);
   });
@@ -269,7 +271,7 @@ describe('a name picked with the keyboard', () => {
     await open();
     expect((await pick(''))[0]).toBe('— non assegnato —');
     await waitFor(() => {
-      expect(screen.getByRole('combobox', { name: 'Controparte' }).textContent).toBe(
+      expect(screen.getByRole('combobox', { name: 'Corrispondente' }).textContent).toBe(
         '— non assegnato —',
       );
     });

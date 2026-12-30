@@ -10,7 +10,7 @@ import { savedViewHref, type DocumentQuery } from './documentRoute';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/ui/dialog';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 function useViewWrite(identity: string) {
@@ -23,25 +23,32 @@ function useViewWrite(identity: string) {
   });
 }
 
-export function SaveViewButton({
+/** Names the view on screen and keeps it. */
+export function SaveViewDialog({
   identity,
   query,
+  onClose,
 }: {
   readonly identity: string;
   readonly query: DocumentQuery;
+  readonly onClose: () => void;
 }) {
   const { t } = useTranslation();
   const [name, setName] = useState('');
-  const [open, setOpen] = useState(false);
   const write = useViewWrite(identity);
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button size="sm" variant="outline">
-          {t('documents.workspace.saveView')}
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent className="w-72" align="end">
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent
+        aria-describedby={undefined}
+        showCloseButton={false}
+        className="w-[calc(100vw-2rem)] max-w-sm"
+      >
+        <DialogTitle>{t('documents.workspace.saveView')}</DialogTitle>
         <form
           className="space-y-3"
           onSubmit={(event) => {
@@ -57,12 +64,7 @@ export function SaveViewButton({
                   pinned: false,
                   dashboard: false,
                 }),
-              {
-                onSuccess: () => {
-                  setOpen(false);
-                  setName('');
-                },
-              },
+              { onSuccess: onClose },
             );
           }}
         >
@@ -78,17 +80,22 @@ export function SaveViewButton({
               }}
             />
           </label>
-          <Button type="submit" disabled={write.isPending || !name.trim()}>
-            {t('documents.workspace.save')}
-          </Button>
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={onClose}>
+              {t('documents.workspace.cancel')}
+            </Button>
+            <Button type="submit" disabled={write.isPending || !name.trim()}>
+              {t('documents.workspace.save')}
+            </Button>
+          </DialogFooter>
           {write.isError && (
             <p role="alert" className="text-sm text-danger">
               {errorMessage(write.error)}
             </p>
           )}
         </form>
-      </PopoverContent>
-    </Popover>
+      </DialogContent>
+    </Dialog>
   );
 }
 

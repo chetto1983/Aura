@@ -1,9 +1,9 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { UploadQueue } from './DocumentUpload';
-import { renderDetail, renderDocuments, stubServer, urlOf } from './documentsTestServer';
+import { renderDetail, stubServer, urlOf } from './documentsTestServer';
 import type { useDocumentUploads } from './useDocumentUploads';
 import i18n from '@/i18n/i18n';
 
@@ -74,19 +74,4 @@ it('the most recent copy warns, naming the older file; the first copy and a uniq
     expect(screen.queryByRole('alert'), id).toBeNull();
     quiet.unmount();
   }
-});
-
-it('the Duplicati toggle asks the list for duplicates only, and the address keeps it', async () => {
-  const server = stubServer();
-  const { router } = renderDocuments();
-  const toggle = await screen.findByRole('button', { name: 'Duplicati' }, { timeout: 10_000 });
-  expect(toggle.getAttribute('aria-pressed')).toBe('false');
-  fireEvent.click(toggle);
-  await waitFor(() => {
-    expect(server.lists.at(-1)?.get('duplicates')).toBe('true');
-  });
-  expect(router.state.location.search).toContain('duplicates=true');
-  expect(screen.getByRole('button', { name: 'Duplicati' }).getAttribute('aria-pressed')).toBe(
-    'true',
-  );
 });

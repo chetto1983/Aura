@@ -44,13 +44,13 @@ function server() {
 }
 it('opens a direct link with content/history tabs and returns to its exact result context', async () => {
   server();
-  renderDocuments(path);
+  const { router } = renderDocuments(path);
   await screen.findByRole('heading', { name: invoice.file_name });
   fireEvent.mouseDown(screen.getByRole('tab', { name: 'Content' }), { button: 0, ctrlKey: false });
   expect(await screen.findByText('Cedar indexed passage')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Documents' }));
   await screen.findByRole('heading', { name: 'Inbox' });
-  expect(screen.getByRole('combobox', { name: 'File type' }).textContent).toContain('All files');
+  expect(router.state.location.search).toContain('file_type=all');
 });
 
 it('navigates previous and next within current Inbox results without a suggestions query', async () => {
@@ -76,7 +76,7 @@ it('"Looks good, next" opens the next one at the page that holds it', async () =
     'fetch',
     vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
       new URL(urlOf(input), location.origin).pathname === '/api/documents/d2/neighbors'
-        ? Promise.resolve(Response.json({ position: 24, previous: 'd1', next: 'd3' }))
+        ? Promise.resolve(Response.json({ position: 49, previous: 'd1', next: 'd3' }))
         : original(input, init),
     ),
   );
@@ -90,8 +90,8 @@ it('"Looks good, next" opens the next one at the page that holds it', async () =
   expect(router.state.location.pathname).toBe('/documents/document/d3');
   const address = new URLSearchParams(router.state.location.search);
   expect([address.get('offset'), address.get('limit'), address.get('inbox')]).toEqual([
-    '25',
-    '25',
+    '50',
+    '50',
     'true',
   ]);
   expect(writes.map((w) => `${w.method} ${w.path}`)).toEqual(['POST /api/documents/d2/review']);
@@ -143,8 +143,8 @@ it('creates a searched label in context and preserves existing unsaved edits', a
   fireEvent.change(await screen.findByLabelText('Document date'), {
     target: { value: '2026-10-22' },
   });
-  fireEvent.click(screen.getByRole('combobox', { name: 'Counterparty' }));
-  expect(screen.getByRole('listbox', { name: 'Counterparty' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('combobox', { name: 'Correspondent' }));
+  expect(screen.getByRole('listbox', { name: 'Correspondent' })).toBeTruthy();
   fireEvent.change(screen.getByRole('combobox', { name: 'Search or create a label…' }), {
     target: { value: 'New vendor' },
   });

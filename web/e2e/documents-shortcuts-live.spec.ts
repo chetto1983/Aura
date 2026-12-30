@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { api, type LiveRow } from './documentsLive';
+import { api, paper, type LiveRow } from './documentsLive';
 import { cleanFiles, fixturePDF, indexed, openPaperless, uploadSources } from './paperlessFixtures';
 
 // The keyboard shortcuts on the live stack (Task 6 of
@@ -42,8 +42,8 @@ test.describe('keyboard shortcuts, live', () => {
       await indexed(page, nameB);
 
       // The list: "/" searches, "?" shows the sheet, j and k move, Enter opens, u uploads.
-      await page.goto('/documents/library?file_type=all&search_mode=name&sort=file_name');
-      const search = page.getByRole('searchbox', { name: 'Search documents' });
+      await page.goto('/documents/library?file_type=all&sort=file_name');
+      const search = page.getByRole('searchbox', { name: 'Search titles and text' });
       await expect(search).toHaveAttribute('aria-keyshortcuts', '/');
       await page.locator('body').press('/');
       await expect(search).toBeFocused();
@@ -51,8 +51,8 @@ test.describe('keyboard shortcuts, live', () => {
       await page.keyboard.press('j');
       await expect(search).toHaveValue(`kbd-${run}j`);
       await page.keyboard.press('Backspace');
-      const first = page.getByRole('button', { name: nameA, exact: true });
-      const second = page.getByRole('button', { name: nameB, exact: true });
+      const first = paper(page, nameA);
+      const second = paper(page, nameB);
       await expect(second).toBeVisible();
       await search.blur();
 

@@ -5,7 +5,7 @@ import { CustomCell, DateCell, FieldCell, NameCell, StatusCell, TagsCell } from 
 import { SelectCell, SelectPageCell } from './SelectionCells';
 
 /**
- * The list's columns (mockup 1): the selection, the name, the fields, the custom fields the
+ * The list's columns (mockup 1): the selection while selecting, the name, the fields, the custom fields the
  * operator switched on, the tags and the review state. On a wide view the name takes the room the
  * others leave; on a narrow one the others alone overflow it, so the name holds a width of its own
  * and the row scrolls sideways (measured live 2026-10-18: a 17 px name on a 390 px phone). A width
@@ -20,6 +20,7 @@ export function documentColumns(
   shownFields: readonly string[],
   wide: boolean,
   widths: ColumnWidths,
+  selecting: boolean,
 ): IColumnConfig[] {
   // Every column but the selection is resizable, and keeps the width the operator gave it.
   const sized = (id: string, width: number) => ({ resize: true, width: widths[id] ?? width });
@@ -33,7 +34,9 @@ export function documentColumns(
       cell: CustomCell,
     }));
   return [
-    { id: 'select', header: [{ cell: SelectPageCell }], width: 52, cell: SelectCell },
+    ...(selecting
+      ? [{ id: 'select', header: [{ cell: SelectPageCell }], width: 52, cell: SelectCell }]
+      : []),
     {
       id: 'file_name',
       header: t('documents.columns.name'),

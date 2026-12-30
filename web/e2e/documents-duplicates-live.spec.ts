@@ -13,7 +13,7 @@ import {
 // The duplicates of a document on the live stack (Task 1 of
 // docs/superpowers/plans/2026-12-04-documents-paperless-behaviours.md): the same bytes uploaded
 // under a second name warn in the upload queue once indexed, each detail links the other, and the
-// Duplicates toggle keeps exactly the two. Every file the run uploads is deleted at its end.
+// API's duplicates filter keeps exactly the two. Every file the run uploads is deleted at its end.
 //
 //   AURA_E2E_LIVE_DOCUMENTS=1 bash scripts/web_e2e_ci.sh --project=chrome --workers=1 \
 //     e2e/documents-duplicates-live.spec.ts
@@ -95,21 +95,9 @@ test.describe('the duplicates of a document, live', () => {
         const only = await api<{ rows: LiveRow[]; total: number }>(
           page,
           'GET',
-          `/api/documents?file_type=all&search_mode=name&duplicates=true&q=${run}`,
+          `/api/documents?file_type=all&duplicates=true&q=${run}`,
         );
         expect(only.rows.map((row) => row.id).sort()).toEqual([first.id, second.id].sort());
-        await page.goto(`/documents/library?file_type=all&search_mode=name&q=${run}`);
-        // At phone width the list's controls live in the Filters panel (DocumentsWorkspace).
-        if (width === 390) await page.getByRole('button', { name: 'Filters', exact: true }).click();
-        const toggle = page.getByRole('button', { name: 'Duplicates', exact: true });
-        await expect(toggle).toHaveAttribute('aria-pressed', 'false');
-        await toggle.click();
-        await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-        expect(new URL(page.url()).searchParams.get('duplicates')).toBe('true');
-        for (const name of [original, copy]) {
-          await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
-        }
-        await shot(page, testInfo, `library-${String(width)}`);
       } finally {
         await cleanFiles(page, await uploadSources(page, [original, copy]));
       }

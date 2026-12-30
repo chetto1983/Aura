@@ -1,6 +1,14 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { gate, PAGE, renderDocuments, stubServer, urlOf } from './documentsTestServer';
+import {
+  gate,
+  openViewMenu,
+  PAGE,
+  renderDocuments,
+  startSelecting,
+  stubServer,
+  urlOf,
+} from './documentsTestServer';
 import i18n from '@/i18n/i18n';
 
 afterEach(() => {
@@ -25,7 +33,7 @@ describe('useLibraryPage', () => {
     const server = stubServer();
     server.library.page = { ...PAGE, total: 120 };
     const rows = gate(asks('none'));
-    renderDocuments('/documents/library?limit=25');
+    renderDocuments();
     expect(await screen.findByText('120 documenti')).toBeTruthy();
     expect(pageCounts(server)).toEqual(['facets']);
 
@@ -35,43 +43,39 @@ describe('useLibraryPage', () => {
       expect(pageCounts(server)).toEqual(['facets', 'none']);
     });
     expect(screen.getByText('120 documenti')).toBeTruthy();
-    expect(screen.getByText('26–50 di 120')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Controparte' }));
-    const menu = await screen.findByRole('dialog', { name: 'Controparte' });
+    expect(screen.getByText('51–100 di 120')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Corrispondente' }));
+    const menu = await screen.findByRole('dialog', { name: 'Corrispondente' });
     expect(within(menu).getByRole('checkbox', { name: /Gialli Import\s*9/ })).toBeTruthy();
     fireEvent.keyDown(menu, { key: 'Escape' });
     rows.open();
-    expect(await screen.findByText('fattura_2026_044.pdf')).toBeTruthy();
+    expect(await screen.findByText('fattura_2026_044', { selector: '[data-title]' })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Pagina precedente' }));
-    await screen.findByText('1–25 di 120');
-    fireEvent.click(screen.getByRole('button', { name: 'Direzione ordinamento' }));
+    await screen.findByText('1–50 di 120');
+    const menu2 = within(await openViewMenu());
+    fireEvent.click(menu2.getByRole('menuitemradio', { name: 'Titolo' }));
     await waitFor(() => {
-      expect(pageCounts(server)).toHaveLength(4);
+      expect(pageCounts(server)).toEqual(['facets', 'none', 'none', 'none']);
     });
-    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Per pagina' }), { key: 'ArrowDown' });
-    fireEvent.click(await screen.findByRole('option', { name: '50' }));
-    await waitFor(() => {
-      expect(pageCounts(server)).toEqual(['facets', 'none', 'none', 'none', 'none']);
-    });
-    expect(await screen.findByText('1–50 di 120')).toBeTruthy();
   });
 
   it('counts another filter, and the first one again when it comes back', async () => {
     await act(() => i18n.changeLanguage('it'));
     const server = stubServer();
     renderDocuments();
-    const suggestions = await screen.findByRole('button', { name: /Suggerimenti/ });
     await screen.findByText('24 documenti');
-    fireEvent.click(suggestions);
+    const search = screen.getByRole('searchbox');
+    fireEvent.change(search, { target: { value: 'fattura' } });
     await waitFor(() => {
-      expect(server.lists.at(-1)?.get('needs_review')).toBe('true');
+      expect(server.lists.at(-1)?.get('q')).toBe('fattura');
     });
-    fireEvent.click(suggestions);
+    await screen.findByText('24 documenti');
+    fireEvent.change(search, { target: { value: '' } });
     await waitFor(() => {
       expect(pageCounts(server)).toEqual(['facets', 'facets', 'facets']);
     });
-    expect(server.lists.at(-1)?.get('needs_review')).toBeNull();
+    expect(server.lists.at(-1)?.get('q')).toBeNull();
     expect(await screen.findByText('24 documenti')).toBeTruthy();
   });
 
@@ -92,11 +96,12 @@ describe('useLibraryPage', () => {
       expect(pageCounts(server).slice(before)).toEqual(['facets']);
     }
     server.library.page = { ...PAGE, total: 25 };
+    await startSelecting();
     fireEvent.click(
       await screen.findByRole('checkbox', { name: 'Seleziona fattura_2026_031.pdf' }),
     );
     const bar = screen.getByRole('toolbar', { name: 'Modifica in blocco' });
-    fireEvent.click(within(bar).getByRole('button', { name: 'Controparte' }));
+    fireEvent.click(within(bar).getByRole('button', { name: 'Corrispondente' }));
     fireEvent.click(await screen.findByRole('button', { name: /Rossi SRL/ }));
     fireEvent.click(within(bar).getByRole('button', { name: 'Applica' }));
     const confirm = await screen.findByRole('dialog', { name: 'Confermi la modifica?' });
@@ -142,7 +147,7 @@ describe('useLibraryPage', () => {
     await waitFor(() => {
       expect(pageCounts(server)).toEqual(['facets', 'none', 'facets']);
     });
-    expect(await screen.findByText('fattura_2026_044.pdf')).toBeTruthy();
+    expect(await screen.findByText('fattura_2026_044', { selector: '[data-title]' })).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
@@ -160,16 +165,14 @@ describe('useLibraryPage', () => {
     await waitFor(() => {
       expect(pageCounts(server)).toEqual(['facets', 'facets']);
     });
-    expect(await screen.findByText('fattura_2026_044.pdf')).toBeTruthy();
+    expect(await screen.findByText('fattura_2026_044', { selector: '[data-title]' })).toBeTruthy();
   });
 
   it('asks only the total for a number, and the total with the overview’s recent rows', async () => {
     await act(() => i18n.changeLanguage('it'));
     const server = stubServer(7);
     const { router } = renderDocuments();
-    expect(await screen.findByRole('button', { name: /Suggerimenti\s*7/ })).toBeTruthy();
-    const suggestions = server.requests.find((params) => params.get('needs_review') === 'true');
-    expect(suggestions?.get('counts')).toBe('only');
+    await screen.findByText('24 documenti');
 
     await act(() => router.navigate('/documents'));
     expect(await screen.findByText('fattura_2026_031.pdf')).toBeTruthy();
@@ -196,11 +199,11 @@ describe('useLibraryPage', () => {
     const server = stubServer();
     server.library.page = { ...PAGE, total: 120 };
     server.library.ignoreCounts = true;
-    renderDocuments('/documents/library?limit=25');
+    renderDocuments();
     await screen.findByText('120 documenti');
     fireEvent.click(screen.getByRole('button', { name: 'Pagina successiva' }));
-    expect(await screen.findByText('26–50 di 120')).toBeTruthy();
-    expect(await screen.findByText('fattura_2026_044.pdf')).toBeTruthy();
+    expect(await screen.findByText('51–100 di 120')).toBeTruthy();
+    expect(await screen.findByText('fattura_2026_044', { selector: '[data-title]' })).toBeTruthy();
     expect(pageCounts(server)).toEqual(['facets', 'none']);
   });
 
