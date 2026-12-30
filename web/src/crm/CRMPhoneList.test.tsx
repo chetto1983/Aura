@@ -183,6 +183,73 @@ describe('the phone field', () => {
     await saved('+41446681800');
   });
 
+  it.each(['a click', 'Enter'])(
+    'puts the caret at the end of the number after a country is chosen with %s',
+    async (how) => {
+      browser('it-IT');
+      open();
+      type('44 668');
+      fireEvent.click(country());
+      const search = await screen.findByPlaceholderText('Cerca un paese…');
+      fireEvent.change(search, { target: { value: 'Svizzera' } });
+      const option = await screen.findByRole('option', { name: /^Svizzera \+/ });
+      if (how === 'Enter') fireEvent.keyDown(search, { key: 'Enter' });
+      else fireEvent.click(option);
+      await waitFor(() => {
+        expect(document.activeElement).toBe(input());
+      });
+      expect([input().selectionStart, input().selectionEnd]).toEqual([6, 6]);
+      // Still in the box: the wrong number is flagged only once the whole of it is left.
+      expect(input().getAttribute('aria-invalid')).toBe('false');
+      act(() => {
+        input().blur();
+      });
+      expect(input().getAttribute('aria-invalid')).toBe('true');
+    },
+  );
+
+  it('gives the focus back to the country button when the list is closed with Escape', async () => {
+    browser('it-IT');
+    open();
+    act(() => {
+      country().focus();
+    });
+    fireEvent.click(country());
+    const search = await screen.findByPlaceholderText('Cerca un paese…');
+    fireEvent.keyDown(search, { key: 'Escape' });
+    await waitFor(() => {
+      expect(document.activeElement).toBe(country());
+    });
+  });
+
+  // Radix leaves the focus nowhere after a click on nothing; one on another field is where the
+  // person went.
+  it.each(['nothing', 'another field'])(
+    'after a click outside on %s, leaves the focus where it belongs',
+    async (where) => {
+      browser('it-IT');
+      open();
+      fireEvent.click(country());
+      await screen.findByPlaceholderText('Cerca un paese…');
+      // The list starts to watch for outside presses one tick after it opens.
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+      const other = screen.getByLabelText<HTMLInputElement>('Nome');
+      const outside = where === 'nothing' ? document.body : other;
+      fireEvent.pointerDown(outside, { pointerType: 'mouse', button: 0 });
+      fireEvent.pointerUp(outside, { pointerType: 'mouse', button: 0 });
+      fireEvent.click(outside);
+      if (where !== 'nothing') {
+        act(() => {
+          other.focus();
+        });
+      }
+      await waitFor(() => {
+        expect(screen.queryByPlaceholderText('Cerca un paese…')).toBeNull();
+        expect(document.activeElement).toBe(where === 'nothing' ? country() : other);
+      });
+    },
+  );
+
   it('keeps two numbers apart, and the second as it was when the first is removed', async () => {
     browser('it-IT');
     open(person('+393248682055'));
@@ -203,15 +270,15 @@ describe('the phone field', () => {
     browser('it-IT');
     open();
     type('02 7654321 int. 12');
-    expect(input().value).toBe('02 765 4321 ext. 12');
+    expect(input().value).toBe('02 765 4321 int. 12');
     await saved('+39027654321;ext=12');
   });
 
   it('keeps a stored extension when the number changes', async () => {
     browser('it-IT');
     open(person('+39027654321;ext=12'));
-    expect(input().value).toBe('02 765 4321 ext. 12');
-    type('02 765 4322 ext. 12');
+    expect(input().value).toBe('02 765 4321 int. 12');
+    type('02 765 4322 int. 12');
     await saved('+39027654322;ext=12');
   });
 

@@ -7,7 +7,7 @@ import {
   type PhoneNumber,
 } from 'libphonenumber-js/max';
 import metadata from 'libphonenumber-js/max/metadata';
-import { browserRegion, e164Phone, HOME, readPhone } from './phone';
+import { browserRegion, e164Phone, extensionWords, HOME, readPhone } from './phone';
 
 /**
  * A phone box: a country and the text beside its fixed prefix. The form holds one string per box
@@ -83,10 +83,10 @@ function takeCode(text: string, preferred: CountryCode | undefined) {
 /** A valid number as the box shows it beside its prefix: as the country writes it, unless that
  * adds a trunk digit the prefix replaces ("044" after +41). */
 function shownText(number: PhoneNumber): string {
-  const national = number.formatNational();
+  const national = number.formatNational(extensionWords());
   return digitsOf(national) === `${number.nationalNumber}${number.ext ?? ''}`
     ? national
-    : number.formatInternational().replace(/^\+\d+\s*/, '');
+    : number.formatInternational(extensionWords()).replace(/^\+\d+\s*/, '');
 }
 
 /** The box a stored value opens in; an empty one starts from the fallback. */
@@ -96,7 +96,7 @@ export function draftOf(stored: string, fallback: CountryCode): PhoneDraft {
   const number = readPhone(text);
   if (number !== null) {
     if (number.country === undefined) {
-      return { country: undefined, text: number.formatInternational() };
+      return { country: undefined, text: number.formatInternational(extensionWords()) };
     }
     const draft = { country: number.country, text: shownText(number) };
     return entryFor(draft) === e164Phone(text) ? draft : { country: undefined, text };

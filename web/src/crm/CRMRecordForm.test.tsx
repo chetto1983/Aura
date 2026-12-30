@@ -285,6 +285,41 @@ describe('CRMRecordForm', () => {
     });
   });
 
+  // The fields scroll and Salva does not: an error among them stood below what is seen (W70).
+  it('says why a save was refused beside Salva, out of the part that scrolls', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(
+            JSON.stringify({ error: 'crm_refused', message: 'Telefono: al massimo 1 valore.' }),
+            { status: 422 },
+          ),
+        ),
+      ),
+    );
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <CRMRecordForm
+          entity="people"
+          id="p-1"
+          schema={SCHEMA}
+          start={startForm('people', person(''), SCHEMA)}
+          onCancel={() => undefined}
+          onSaved={() => undefined}
+          onDeleted={() => undefined}
+        />
+      </QueryClientProvider>,
+    );
+    fireEvent.change(screen.getByLabelText('Qualifica'), { target: { value: 'CFO' } });
+    const save = screen.getByRole('button', { name: 'Salva' });
+    fireEvent.click(save);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('al massimo 1 valore');
+    expect(alert.closest('.overflow-y-auto')).toBeNull();
+    expect(alert.nextElementSibling).toBe(save.closest('footer'));
+  });
+
   const STAGE_SCHEMA: CRMSchema = {
     custom_fields: {
       stage: {

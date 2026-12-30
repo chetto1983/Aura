@@ -1,3 +1,4 @@
+import i18n from 'i18next';
 import {
   isSupportedCountry,
   parsePhoneNumberFromString,
@@ -12,6 +13,14 @@ import {
  * as in the service, and is written in E.164, the form Relaticle stores.
  */
 export const HOME: CountryCode = 'IT';
+
+/** How an extension is written: "int." (interno) in Italian, where the library writes "ext." for
+ * every country. Both are read back. */
+export function extensionWords() {
+  return i18n.resolvedLanguage === 'it'
+    ? { formatExtension: (number: string, extension: string) => `${number} int. ${extension}` }
+    : {};
+}
 
 /** The browser language's country, its own or the likeliest one ("it" reads as Italy). */
 export function browserRegion(language = navigator.language): CountryCode | undefined {
@@ -127,7 +136,7 @@ export function e164Phone(entry: string, region: CountryCode = HOME): string | n
 /** The number as a person reads it, with its country code (`+39 0141 123456`); null when it is
  * not a phone number. */
 export function shownPhone(entry: string, region: CountryCode = HOME): string | null {
-  return readPhone(entry, region)?.formatInternational() ?? null;
+  return readPhone(entry, region)?.formatInternational(extensionWords()) ?? null;
 }
 
 /** A stored value as a person reads it: each E.164 number in it ("+39…, +49…", Relaticle's

@@ -165,6 +165,11 @@ function PhoneBox({
             onChoose={(country) => {
               if (country !== row.country) onEdit(chooseCountry(row, country));
             }}
+            focusNumber={() => {
+              const field = input.current;
+              field?.focus();
+              field?.setSelectionRange(field.value.length, field.value.length);
+            }}
           />
           <span aria-hidden="true" className="my-2 w-px shrink-0 bg-border-strong" />
           {prefix !== null && (

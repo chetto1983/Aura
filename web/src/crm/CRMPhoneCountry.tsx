@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
 import { Check, ChevronDown, Globe } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { CountryCode } from 'libphonenumber-js/max';
@@ -35,13 +35,17 @@ interface Props {
   /** Marks the list, which is portalled, as part of its phone box. */
   readonly box: string;
   readonly onChoose: (country: CountryCode) => void;
+  /** Takes the focus once the list has closed on a choice: the number is what is typed next. */
+  readonly focusNumber: () => void;
 }
 
 /** The country of a phone box: its flag, and the list of all of them with their codes. */
-export function CRMPhoneCountry({ country, box, onChoose }: Props) {
+export function CRMPhoneCountry({ country, box, onChoose, focusNumber }: Props) {
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const picked = useRef(false);
+  const button = useRef<HTMLButtonElement>(null);
   const all = countryList(i18n.language);
   const chosen = all.find((item) => item.code === country);
   const ordered =
@@ -53,10 +57,12 @@ export function CRMPhoneCountry({ country, box, onChoose }: Props) {
       onOpenChange={(next) => {
         setOpen(next);
         setQuery('');
+        if (next) picked.current = false;
       }}
     >
       <PopoverTrigger asChild>
         <Button
+          ref={button}
           type="button"
           variant="ghost"
           aria-label={t('crm.phone.country', { country: name })}
@@ -75,6 +81,15 @@ export function CRMPhoneCountry({ country, box, onChoose }: Props) {
         collisionPadding={8}
         aria-label={t('crm.phone.list')}
         data-phone-countries={box}
+        onCloseAutoFocus={(event) => {
+          if (picked.current) {
+            event.preventDefault();
+            focusNumber();
+          } else if (document.activeElement === document.body) {
+            // Radix gives the button the focus back after Escape, not after a click outside.
+            button.current?.focus();
+          }
+        }}
         className="w-72 max-w-[calc(100vw-1rem)] p-0"
       >
         <Command shouldFilter={false} label={t('crm.phone.list')}>
@@ -95,6 +110,7 @@ export function CRMPhoneCountry({ country, box, onChoose }: Props) {
                 onSelect={() => {
                   rememberCountry(item.code);
                   onChoose(item.code);
+                  picked.current = true;
                   setOpen(false);
                 }}
               >

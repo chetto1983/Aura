@@ -191,12 +191,16 @@ export function CRMRecordForm({
             />
           </Field>
         ))}
-        {save.isError && (
-          <p role="alert" className="text-sm text-danger">
-            {crmErrorText(save.error, t)}
-          </p>
-        )}
       </div>
+      {/* Beside Salva, outside the fields that scroll: among them it stood below what is seen. */}
+      {save.isError && (
+        <p
+          role="alert"
+          className="border-t border-border px-4 pt-3 text-sm wrap-anywhere text-danger"
+        >
+          {crmErrorText(save.error, t)}
+        </p>
+      )}
       <footer className="flex justify-end gap-2 border-t border-border px-4 py-3">
         {id !== null && (
           <DeleteRecord entity={entity} id={id} name={start.name} onDeleted={onDeleted} />
