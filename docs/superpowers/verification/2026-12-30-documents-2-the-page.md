@@ -107,4 +107,6 @@ Build `aura:lab-2efeafabc` and `aura-ingest:lab-2efeafabc`: this branch at `425b
   that mail.
 - **"Elimina" on four papers, then on one:** they go to the Trash, "Annulla" brings the paper back with its company, kind and date, and so does "Ripristina" from the Trash. **Found:** for some
   seconds the moved papers stay in the list without their data.
+- **A cut PDF loaded with the earlier build**, which could not record it, stood on "Lo sto leggendo" and was read by itself at the full pass that runs every 30 minutes: "È rovinato, non riesco
+  ad aprirlo".
 - **Not proven:** a real phone on this build, "Elimina" on hundreds of papers, a library of thousands.
