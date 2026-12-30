@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import i18n from '../../i18n/i18n';
-import { approvalQuestion } from '../approvalQuestion';
+import { approvalTitle } from '../../activity/activityWords';
+import { approvalHeading, approvalPairs, approvalQuestion } from '../approvalQuestion';
 import type { Approval } from '../useApprovals';
 
 function approval(overrides: Partial<Approval> = {}): Approval {
@@ -332,4 +333,25 @@ describe('approvalQuestion', () => {
     });
     expect(approvalQuestion(marked, i18n.t)).toBe(marked.question);
   });
+});
+
+it('names a built-in tool in words, wherever its approval is listed', async () => {
+  await i18n.changeLanguage('it');
+  const row = approval({
+    title: 'skill_manage',
+    presentation: {
+      key: 'approval.gateway.mutation',
+      params: { tool: 'skill_manage', risk: 'destructive', args: 'action: delete\nname: fatture' },
+    },
+  });
+  expect(approvalHeading(row, i18n.t)).toEqual({ title: 'Gestione delle competenze' });
+  expect(approvalTitle(row, i18n.t)).toBe('Gestione delle competenze');
+  expect(approvalTitle({ toolName: 'skill_manage', recipients: 'x@example.net' }, i18n.t)).toBe(
+    'Gestione delle competenze · a x@example.net',
+  );
+  // The call's values stay as they are, each with its name.
+  expect(approvalPairs(row, i18n.t)?.pairs).toEqual([
+    { name: 'action', value: 'delete' },
+    { name: 'name', value: 'fatture' },
+  ]);
 });

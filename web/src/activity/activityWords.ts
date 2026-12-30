@@ -1,4 +1,5 @@
 import type { TFunction } from 'i18next';
+import { toolLabel } from '../chat/toolLabel';
 import { approvalQuestion } from '../approvals/approvalQuestion';
 import type { ApprovalGrant } from '../approvals/useApprovalGrants';
 import type { Approval } from '../approvals/useApprovals';
@@ -141,13 +142,14 @@ export function present(text: string | undefined): text is string {
 
 /**
  * An approval in its tool's own words, decided or pending: the title its server declares, else the
- * tool's name, then whom it sends to.
+ * tool's name, then whom it sends to. A built-in's name is said in words.
  */
 export function approvalTitle(
   approval: { readonly title?: string; readonly toolName?: string; readonly recipients?: string },
   t: TFunction,
 ): string {
-  const what = present(approval.title) ? approval.title : (approval.toolName ?? '');
+  const named = present(approval.title) ? approval.title : (approval.toolName ?? '');
+  const what = toolLabel(named, t, []);
   return present(approval.recipients)
     ? [what, t('activity.approval.to', { who: approval.recipients })].join(' · ')
     : what;

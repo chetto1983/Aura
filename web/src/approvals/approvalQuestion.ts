@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next';
 import { argPairs, type ArgPair } from './approvalArgs';
+import { toolLabel } from '../chat/toolLabel';
 import {
   parseScheduledConsent,
   SCHEDULED_CONSENT_KEY,
@@ -132,7 +133,8 @@ function shellPairs(
 }
 
 /** The title the tool's server declares, with the tool's code name under it to say whose title it
- * is; without one, the code name alone; a plain "approval" when the request names no tool. */
+ * is; without one, a built-in's own name in words and any other code name; a plain "approval" when
+ * the request names no tool. */
 export function approvalHeading(
   approval: Approval,
   t: TFunction,
@@ -143,7 +145,7 @@ export function approvalHeading(
   const tool = approval.presentation?.params.tool ?? '';
   const title = approval.title ?? '';
   if (title === '' || title === tool) {
-    return { title: tool === '' ? t('approval.frame.approval') : tool };
+    return { title: tool === '' ? t('approval.frame.approval') : toolLabel(tool, t, []) };
   }
   return tool === '' ? { title } : { title, caption: tool };
 }
