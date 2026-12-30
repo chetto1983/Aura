@@ -22,6 +22,8 @@
 - **Models:** `opus` for Tasks 1, 4 and 5 and for the final review, `sonnet` for the rest and for the reviews.
 - **Tests:** only the task's own by name, Go in WSL, web on Windows. Each task closes with its E2E on the lab VM, in the operator's Chrome and on their phone, with invented papers marked and deleted after.
 
+- **The approved drawing decides the look** (`.superpowers/sdd/2026-12-27-documents/mock/disegno.png`, "perfetto", 2026-12-27). Where this plan and the drawing differ, the drawing wins; "Invia un link" in it is the third plan's.
+
 ## Review Focus
 
 1. **A search that finds by name but not by text, or the reverse,** in a library where one of the two has no hit at all: the answer is the union, never empty because one side is. Task 1.
@@ -32,7 +34,7 @@
 
 ## Decisions taken while writing this plan
 
-1. **Muse, looked at live on 2026-12-30** (Libreria → Documenti): pictures four in a row with the name and one grey line; one round button holds the order and "Visualizza come griglia / lista", with a tick on the current one; "Seleziona" turns the title into "1 selezionato", dims the cards that are not picked and leaves "Elimina", "Seleziona tutti" and a cross. Taken: the one button, and the selection as it is. Its cards name the file first; ours name who it is from, as Paperless does and the spec says.
+1. **Muse, looked at live on 2026-12-30** (Libreria → Documenti): pictures four in a row with the name and one grey line; one round button holds the order and "Visualizza come griglia / lista", with a tick on the current one; "Seleziona" turns the title into "1 selezionato", dims the cards that are not picked and leaves "Elimina", "Seleziona tutti" and a cross. Taken: the selection as it is, and one button for the order and the rest; the two views stay two buttons in sight, as drawn. Its cards name the file first; ours name who it is from, as Paperless does and the spec says.
 2. **One search mode.** The list matches a document when its name contains the words or its text holds the phrase. `search_mode` stays in the API for whoever sends it (`name`, `content`); absent, it is both.
 3. **The page shows "Da controllare" as a strip of at most eight papers, newest first,** with its number and "Vedi tutti". When nothing waits the strip is not there. "Tutti" follows, with the filters. The side column's "Da controllare" is the same list without the strip.
 4. **A renamed paper changes its id,** because the id is made from its key (`services/ingest/identity.py`). So a new title is saved with the rest, the page then moves to the new address, and until the ingest has read the new key (seconds) it shows the fields it already has.
@@ -67,7 +69,7 @@
 
 **Interfaces — Consumes:** `useLibraryPage`, `SelectionApi`. **Produces:** `DocumentDisplay = 'cards' | 'table'`; `selecting: boolean`, `startSelecting()`, `stopSelecting()` on `useBulkEdit`.
 
-- [ ] **Step 1: Failing tests.** A card shows the picture with the tags on it, then the correspondent in bold, the title without its ending, "Fattura · 24 marzo 2026"; with no correspondent the title is in bold and the line under it says only what is known. Pictures are the first view; `display=compact` opens the list; on the phone it is the list with small pictures. The toolbar has the search, Corrispondente, Tipo, Etichette, Data and one more button; that button has the order, the view, the custom fields and the file type, with a tick on what is on. "Seleziona" shows the boxes and turns the title into "3 selezionati"; the cross and Escape leave the mode; a changed filter empties the selection; without the mode there is no box and a tap opens the paper.
+- [ ] **Step 1: Failing tests.** A card shows the picture with the tags on it, then the correspondent in bold, the title without its ending, "Fattura · 24 marzo 2026"; with no correspondent the title is in bold and the line under it says only what is known. Pictures are the first view; `display=compact` opens the list; on the phone it is the list with small pictures. The toolbar has the search ("Cerca nel titolo e nel testo"), Carica, then Corrispondente, Tipo, Etichette, Data, the two views and one more button; that button has the order, the custom fields, the file type, "Seleziona" and "Salva questa vista", with a tick on what is on. "Seleziona" shows the boxes and turns the title into "3 selezionati"; the cross and Escape leave the mode; a changed filter empties the selection; without the mode there is no box and a tap opens the paper.
 - [ ] **Step 2: Run.** Expected: FAIL.
 - [ ] **Step 3: Implement.** Pages of 50 with the numbers on one line at every width. "Suggerimenti", "Duplicati", "Includi suggerimenti nei filtri", the page size, the direction button and the order "indicizzazione" go; the order offers "Più recenti", "Data del documento", "Titolo".
 - [ ] **Step 4: Run, commit** "Show each document by its picture and who it is from".
@@ -89,7 +91,7 @@
 
 **Files:** Modify `DocumentDetail.tsx` (split: `DocumentDetailHeader.tsx`, `DocumentDetailMore.tsx`), `DetailFields.tsx`, `DocumentHistory.tsx`, `DocumentPreview.tsx`.
 
-- [ ] **Step 1: Failing tests.** On a computer the paper is beside the fields; on the phone the paper comes first, the fields under it, and "Va bene, avanti" and "Salta" stay at the bottom within reach of the thumb. The fields are Titolo, Corrispondente, Tipo, Data, Etichette, then the person's own; under the date the other dates of the paper, one tap each. "Salta" opens the next and leaves this one to be checked; at the last one both lead back to the list. Content, history, similar papers and notes are under "Altro". Storico says "Tipo: Fattura, riconosciuto da Aura", with no source name, score or key. "Salva" is there only when something changed. The move to the Trash and its undo stay.
+- [ ] **Step 1: Failing tests.** On a computer the paper is beside the fields; on the phone the paper comes first, the fields under it, and "Va bene, avanti" and "Salta" stay at the bottom within reach of the thumb. The fields are Titolo, Corrispondente, Tipo, Data, Etichette, then the person's own; under the date the other dates of the paper, one tap each. "Salta" opens the next and leaves this one to be checked; at the last one both lead back to the list. The tabs are Dettagli, Testo, Note, Storico, as drawn; the similar papers are behind "…", with nothing lost. The way back says "Da controllare · 1 di 4". Storico says "Tipo: Fattura, riconosciuto da Aura", with no source name, score or key. "Salva" is there only when something changed. The move to the Trash and its undo stay.
 - [ ] **Step 2: Run.** Expected: FAIL. **Step 3: Implement. Step 4: Run, commit** "Open a document with the paper beside its fields".
 - [ ] **Step 5: Live, lab VM.** On the phone, from the notice of the page to five papers confirmed, one skipped, one corrected: counted in taps, at most eight for the five.
 
