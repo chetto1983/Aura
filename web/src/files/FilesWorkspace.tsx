@@ -189,7 +189,7 @@ export default function FilesWorkspace() {
           would just repeat the mode tab that opened this surface. */}
       <header className="flex items-center gap-2 border-b border-border px-3 py-2 md:hidden">
         <PageHeading className="text-[15px] font-semibold text-text">
-          {t('files.title')}
+          {t('documents.workspace.files')}
         </PageHeading>
       </header>
       {error !== '' && (

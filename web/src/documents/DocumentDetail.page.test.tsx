@@ -57,7 +57,7 @@ describe('the open document on a computer', () => {
     expect(screen.getByRole('region', { name: 'Foglio' })).toBeTruthy();
     expect(screen.queryByText(/Nome file archiviato|Anteprima/)).toBeNull();
     // The column of the lists is not beside it.
-    expect(screen.queryByRole('navigation', { name: 'Navigazione documenti' })).toBeNull();
+    expect(screen.queryByRole('navigation', { name: 'Sezioni' })).toBeNull();
   });
 
   it('has four tabs, and the similar papers behind "…"', async () => {
@@ -403,7 +403,7 @@ describe('the open document on the phone', () => {
     expect(await screen.findByText('1 di 3')).toBeTruthy();
     expect(button('Da controllare · 1 di 3')).toBeTruthy();
     expect(screen.queryByRole('tab')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Navigazione documenti' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Sezioni' })).toBeNull();
     const scroller = screen.getByRole('combobox', { name: 'Tipo' }).closest('[data-group]');
     expect(scroller?.contains(screen.getByRole('region', { name: 'Foglio' }))).toBe(true);
     // Outside what scrolls, so always in reach.

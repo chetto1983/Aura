@@ -23,7 +23,6 @@ import type { ShortcutArea } from '@/lib/shortcuts';
 import { Drawer } from '@/shell/Drawer';
 import { Button } from '@/components/ui/button';
 import { useCapabilities } from '@/admin/useAdmin';
-import { usePhoneShell } from '@/shell/breakpoints';
 
 const DocumentsWorkspace = lazy(() => import('./DocumentsWorkspace'));
 const FilesWorkspace = lazy(() => import('@/files/FilesWorkspace'));
@@ -77,7 +76,6 @@ function Surface({
   const [drawer, setDrawer] = useState(false);
   const [compact, setCompact] = useState(false);
   const [trashed, setTrashed] = useState<TrashOutcome | null>(null);
-  const phone = usePhoneShell();
   const closeUndo = useCallback(() => {
     setTrashed(null);
   }, []);
@@ -91,11 +89,6 @@ function Surface({
     if (!listing) uploads.forgetSeen();
   });
   const query = readDocumentQuery(params.toString());
-  // The phone's bar already says "Documents": only a section's own name is new.
-  const title =
-    listing && destination !== 'inbox'
-      ? t('documents.title')
-      : t(`documents.${reading ? 'title' : `workspace.${destination}`}`);
   const nav = (counting: boolean, narrow: boolean) => (
     <DocumentsNavigation
       identity={identity}
@@ -219,19 +212,17 @@ function Surface({
         {!reading && (
           <DocumentsPhoneBar>
             {mobileMenu}
+            {/* Each page says its own name: this row is the way to the others. */}
             <Button
               variant="ghost"
-              size="icon"
-              aria-label={t('documents.workspace.nav')}
+              className="min-h-11"
               onClick={() => {
                 setDrawer(true);
               }}
             >
-              <Files aria-hidden="true" />
+              <Files aria-hidden="true" data-icon="inline-start" />
+              {t('documents.workspace.nav')}
             </Button>
-            {phone && title === t('documents.title') ? null : (
-              <span className="font-semibold">{title}</span>
-            )}
           </DocumentsPhoneBar>
         )}
         <Suspense

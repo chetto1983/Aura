@@ -83,7 +83,7 @@ export function ListsPage({ onClose, onFilter }: ListsPageProps) {
         <button
           type="button"
           onClick={onClose}
-          className="inline-flex w-fit items-center gap-1 text-[13px] text-info underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+          className="inline-flex w-fit items-center gap-1 text-[13px] max-md:min-h-11 text-info underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
         >
           <ArrowLeft aria-hidden="true" className="size-3.5" />
           {t('documents.lists.back')}

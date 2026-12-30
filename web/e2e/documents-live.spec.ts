@@ -240,8 +240,7 @@ test.describe('the Documenti view, live', () => {
 
           await page.keyboard.press('Escape');
           // On a phone the Documents navigation is a drawer behind its own button.
-          if (device.isMobile)
-            await page.getByRole('button', { name: 'Navigazione documenti' }).click();
+          if (device.isMobile) await page.getByRole('button', { name: 'Sezioni' }).click();
           await page.getByRole('link', { name: 'Organizzazione' }).click();
           await expect(page.getByRole('heading', { name: 'Etichette e tipi' })).toBeVisible();
           await expect(page.getByRole('heading', { name: typeName, level: 3 })).toBeVisible();

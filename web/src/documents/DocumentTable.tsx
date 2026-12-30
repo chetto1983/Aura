@@ -86,7 +86,11 @@ export function DocumentTable({
   return (
     // The keyboard picks a row by its name or its box; this only widens what a pointer can hit.
     // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
-    <div className="relative min-h-[min(24rem,50dvh)] flex-1" onClick={pickRow}>
+    <div
+      // SVAR sizes its table to the whole width and then adds a border: 2 px to scroll sideways.
+      className="relative min-h-[min(24rem,50dvh)] flex-1 [&_.wx-table-box]:!box-border"
+      onClick={pickRow}
+    >
       <div className="absolute inset-0 [&>*]:h-full">
         <Theme fonts={false}>
           <Locale words={documentsWords(i18n.language)}>

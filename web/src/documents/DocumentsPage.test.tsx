@@ -44,7 +44,7 @@ const WAITING = {
 };
 
 const strip = () => screen.queryByRole('region', { name: 'Da controllare' });
-const nav = () => screen.getByRole('navigation', { name: 'Navigazione documenti' });
+const nav = () => screen.getByRole('navigation', { name: 'Sezioni' });
 
 /** listed waits for the list itself, so that what is absent is absent for good. */
 async function listed() {
@@ -326,7 +326,7 @@ describe('the strip and what the person was reading', () => {
   });
 
   it('shows its first papers although the mouse rests on the page', async () => {
-    const matches = Element.prototype.matches;
+    const matches = Reflect.get(Element.prototype, 'matches') as (s: string) => boolean;
     vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, s: string) {
       return s === ':hover' || matches.call(this, s);
     });

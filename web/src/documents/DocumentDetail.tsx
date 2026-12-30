@@ -40,7 +40,8 @@ const TOOL =
  * over it. The elements are the same on both, so that a window made narrow closes no editor. */
 const PHONE_PAGE = [
   // Chrome's Tab and TalkBack follow what is seen: the paper, then the fields.
-  'max-md:!flex-col max-md:!overflow-y-auto max-md:[reading-flow:flex-visual]',
+  // No bar in the phone's frame, in a narrow window too: one that came with "Salva" shifted the page.
+  'max-md:!flex-col max-md:!overflow-y-auto max-md:[reading-flow:flex-visual] max-md:![scrollbar-width:none]',
   'max-md:[&>[data-panel]]:!max-h-none max-md:[&>[data-panel]]:!flex-none max-md:[&>[data-panel]>div]:!max-h-none max-md:[&>[data-panel]>div]:!overflow-visible',
   'max-md:[&>[data-panel]:first-of-type>div]:!grid max-md:[&>[data-panel]:first-of-type]:relative max-md:[&>[data-panel]:first-of-type]:z-[3] max-md:[&>[data-panel]:first-of-type]:!grow',
   'max-md:[&>[data-panel]:last-of-type]:sticky max-md:[&>[data-panel]:last-of-type]:top-0 max-md:[&>[data-panel]:last-of-type]:-order-1 max-md:[&>[data-panel]:last-of-type]:!h-[43dvh]',

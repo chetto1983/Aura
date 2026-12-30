@@ -46,7 +46,7 @@ it('accepts a file drop and keeps successful uploads waiting across document des
     expect(folders).toHaveLength(2);
   });
   expect(await screen.findAllByText('Reading it')).toHaveLength(2);
-  const nav = () => within(screen.getByRole('navigation', { name: 'Document navigation' }));
+  const nav = () => within(screen.getByRole('navigation', { name: 'Sections' }));
   fireEvent.click(nav().getByRole('link', { name: 'Trash' }));
   expect(await screen.findByText('preventivo.pdf')).toBeTruthy();
   fireEvent.click(nav().getByRole('link', { name: /^All/ }));
@@ -80,7 +80,7 @@ it('opens the list and the papers to check, through back and reload', async () =
   const { router, unmount } = mount();
   expect(await screen.findByRole('heading', { name: 'All' })).toBeTruthy();
   expect(screen.queryByText('file manager')).toBeNull();
-  const nav = screen.getByRole('navigation', { name: 'Document navigation' });
+  const nav = screen.getByRole('navigation', { name: 'Sections' });
   fireEvent.click(within(nav).getByRole('link', { name: /^To check/ }));
   await waitFor(() => {
     expect(server.lists.at(-1)?.get('inbox')).toBe('true');

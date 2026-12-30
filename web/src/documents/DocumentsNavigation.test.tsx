@@ -75,7 +75,7 @@ async function mountPinnedViews() {
 it('names the pinned view before deleting and sends no write when cancelled', async () => {
   const fixture = await mountPinnedViews();
   const location = fixture.router.state.location;
-  const nav = screen.getByRole('navigation', { name: 'Document navigation' });
+  const nav = screen.getByRole('navigation', { name: 'Sections' });
   const action = within(nav).getByRole('button', { name: 'More options: Cedar contracts' });
   await chooseDelete(action);
   const dialog = screen.getByRole('dialog', { name: 'Delete this saved view?' });
@@ -93,7 +93,7 @@ it('names the pinned view before deleting and sends no write when cancelled', as
 it('deletes only the selected saved view and refreshes its identity without changing documents or location', async () => {
   const fixture = await mountPinnedViews();
   const location = fixture.router.state.location;
-  const nav = screen.getByRole('navigation', { name: 'Document navigation' });
+  const nav = screen.getByRole('navigation', { name: 'Sections' });
   await chooseDelete(within(nav).getByRole('button', { name: 'More options: Cedar contracts' }));
   fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
   await waitFor(() => {

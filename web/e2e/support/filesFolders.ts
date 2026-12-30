@@ -10,7 +10,7 @@ export async function openFilesFolders(page: Page): Promise<void> {
   await openPage(page, /^(Documents|Documenti)$/);
   // .first(): the shell's region; Files / folders nests its own region of the same name.
   await expect(page.getByRole('region', { name: /Documents|Documenti/ }).first()).toBeVisible();
-  const navName = /Document navigation|Navigazione documenti/;
+  const navName = /Sections|Sezioni/;
   // Tailwind's lg breakpoint, where DocumentsSurface swaps the drawer for the side rail.
   if ((page.viewportSize()?.width ?? 0) < 1024) {
     await page.getByRole('button', { name: navName }).click();

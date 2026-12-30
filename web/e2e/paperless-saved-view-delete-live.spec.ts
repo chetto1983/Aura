@@ -43,9 +43,8 @@ for (const width of [1440, 390]) {
         if (request.method() === 'DELETE') deletes.push(new URL(request.url()).pathname);
       });
       await page.goto(`/documents/library?file_type=all&q=${token}&display=cards`);
-      if (width < 1024)
-        await page.getByRole('button', { name: 'Document navigation', exact: true }).click();
-      const nav = page.getByRole('navigation', { name: 'Document navigation', exact: true });
+      if (width < 1024) await page.getByRole('button', { name: 'Sections', exact: true }).click();
+      const nav = page.getByRole('navigation', { name: 'Sections', exact: true });
       const action = nav.getByRole('button', { name: `More options: ${target.name}`, exact: true });
       const askDelete = async () => {
         await action.click();

@@ -390,3 +390,11 @@ i[class*=' wxi-']:before {
   font-weight: 700;
   font-display: swap;
 }
+
+/* A finger needs 44 px: the File page's search box and view buttons are drawn at 30 and 32. */
+@media (pointer: coarse) {
+  .wx-filemanager .wx-segment,
+  .wx-filemanager input.wx-text {
+    min-height: 44px;
+  }
+}

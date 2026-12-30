@@ -16,10 +16,9 @@ import {
 
 /** openSavedView opens a view from the side column, in its drawer on a narrow screen. */
 async function openSavedView(page: Page, name: string, width: number): Promise<void> {
-  if (width < 1024)
-    await page.getByRole('button', { name: 'Document navigation', exact: true }).click();
+  if (width < 1024) await page.getByRole('button', { name: 'Sections', exact: true }).click();
   await page
-    .getByRole('navigation', { name: 'Document navigation', exact: true })
+    .getByRole('navigation', { name: 'Sections', exact: true })
     .getByRole('link', { name: new RegExp(`^${name}`) })
     .click();
 }

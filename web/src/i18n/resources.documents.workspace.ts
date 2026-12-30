@@ -1,7 +1,7 @@
 export const workspaceEn = {
   clearSelectedOnly:
     'To clear custom fields, select individual documents. You can set values across the full result.',
-  nav: 'Document navigation',
+  nav: 'Sections',
   library: 'All',
   inbox: 'To check',
   views: 'Saved views',
@@ -95,7 +95,7 @@ export const workspaceEn = {
 export const workspaceIt = {
   clearSelectedOnly:
     'Per svuotare campi personalizzati, seleziona singoli documenti. Puoi impostare valori su tutto il risultato.',
-  nav: 'Navigazione documenti',
+  nav: 'Sezioni',
   library: 'Tutti',
   inbox: 'Da controllare',
   views: 'Viste salvate',
