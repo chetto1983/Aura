@@ -90,3 +90,21 @@ it('gives the phone’s Back to the sheet first', async () => {
   expect(router.state.location.pathname).toBe('/documents/document/d2');
   expect(button('Va bene, avanti')).toBeTruthy();
 });
+
+it.each([false, true])('stands on the value the field holds (phone: %s)', async (phone) => {
+  if (phone) onPhone();
+  await open();
+  fireEvent.click(field('Corrispondente'));
+  fireEvent.click(await screen.findByRole('option', { name: 'Rossi SRL' }));
+  await waitFor(() => {
+    expect(screen.queryByRole('option')).toBeNull();
+  });
+  fireEvent.click(field('Corrispondente'));
+  const chosen = await screen.findByRole('option', { name: 'Rossi SRL' });
+  await waitFor(() => {
+    expect(chosen.getAttribute('aria-selected')).toBe('true');
+  });
+  expect(
+    screen.getByRole('option', { name: '— non assegnato —' }).getAttribute('aria-selected'),
+  ).toBe('false');
+});

@@ -31,6 +31,9 @@ interface Props {
 const IN_SHEET =
   'h-auto overflow-visible rounded-none bg-surface *:data-[slot=command-input-wrapper]:sticky *:data-[slot=command-input-wrapper]:top-0 *:data-[slot=command-input-wrapper]:z-1 *:data-[slot=command-input-wrapper]:h-12 *:data-[slot=command-input-wrapper]:border-border *:data-[slot=command-input-wrapper]:bg-surface';
 
+/** The row that takes the value away, when nothing is typed. */
+const NONE = 'no-label';
+
 /** A row a finger hits on a phone. */
 const ROW = 'max-md:min-h-12 max-md:px-3 max-md:text-[0.95rem]';
 
@@ -137,7 +140,13 @@ export function DocumentLabelPicker({
   );
   const choices = (
     <>
-      <Command shouldFilter={false} label={hint} className={cn(phone && IN_SHEET)}>
+      <Command
+        shouldFilter={false}
+        label={hint}
+        // Opening, the highlight stands on what the field holds, so Enter changes nothing.
+        defaultValue={kind === 'tag' ? undefined : value || NONE}
+        className={cn(phone && IN_SHEET)}
+      >
         <CommandInput
           aria-label={hint}
           placeholder={hint}
@@ -152,6 +161,7 @@ export function DocumentLabelPicker({
           {kind !== 'tag' && typed === '' && (
             <CommandItem
               className={ROW}
+              value={NONE}
               onSelect={() => {
                 select('');
               }}
