@@ -184,8 +184,9 @@
     const answer = await call(method, fill(path, row.saved), body === undefined ? undefined : fill(body, row.saved));
     if (!save) return;
     if (save === 'account') {
+      // The workspace's owner is Aura's own account, which is nobody's colleague.
       const colleague = answer.members
-        .filter((member) => member.id !== answer.user.id)
+        .filter((member) => member.id !== answer.user.id && member.name !== 'Aura')
         .sort((a, b) => a.name.localeCompare(b.name))[0];
       row.saved.account = { user: { id: answer.user.id, name: answer.user.name }, ...(colleague && { colleague }) };
       return;
