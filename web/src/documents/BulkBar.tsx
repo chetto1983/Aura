@@ -63,9 +63,6 @@ export function BulkBar(props: BulkBarProps) {
         {(['counterparty', 'type', 'tags'] as const).map((field) => (
           <BulkFieldMenu key={field} field={field} {...props} />
         ))}
-        <Button type="button" size="sm" disabled={!canApply} onClick={onApply}>
-          {t('documents.bulk.apply')}
-        </Button>
         <BulkCustomFields
           fields={props.customFields}
           pending={props.pending}
@@ -73,11 +70,20 @@ export function BulkBar(props: BulkBarProps) {
           canClear={props.canClearCustom}
         />
       </div>
+      {/* Beside the cross, never inside the row that scrolls: it must be in sight. */}
+      <Button
+        type="button"
+        size="sm"
+        className="max-md:ml-auto"
+        disabled={!canApply}
+        onClick={onApply}
+      >
+        {t('documents.bulk.apply')}
+      </Button>
       <Button
         type="button"
         size="icon"
         variant="ghost"
-        className="ml-auto md:ml-0"
         aria-label={t('documents.bulk.clearSelection')}
         onClick={onClear}
       >

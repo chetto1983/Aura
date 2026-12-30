@@ -28,7 +28,7 @@ function pageCounts(server: Server): (string | null)[] {
 const asks = (counts: string) => (params: URLSearchParams) => params.get('counts') === counts;
 
 describe('useLibraryPage', () => {
-  it('counts a filter once, then reads rows alone to turn pages, sort and resize', async () => {
+  it('counts a filter once, then reads rows alone to turn pages and sort', async () => {
     await act(() => i18n.changeLanguage('it'));
     const server = stubServer();
     server.library.page = { ...PAGE, total: 120 };
@@ -170,7 +170,7 @@ describe('useLibraryPage', () => {
 
   it('asks only the total for a number, and the total with the overview’s recent rows', async () => {
     await act(() => i18n.changeLanguage('it'));
-    const server = stubServer(7);
+    const server = stubServer();
     const { router } = renderDocuments();
     await screen.findByText('24 documenti');
 

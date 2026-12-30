@@ -126,7 +126,7 @@ describe('a long counterparty name in the bulk bar menu', () => {
 describe('bulk edit', () => {
   it('drops a picked document that is gone, and asks again about what is left', async () => {
     await act(() => i18n.changeLanguage('it'));
-    const server = stubServer(7, [
+    const server = stubServer([
       { status: 404, body: { error: 'not_found', message: '1 of 2 documents' } },
       { status: 200, body: { applied: 1 } },
     ]);
@@ -194,7 +194,7 @@ describe('bulk edit', () => {
 
   it('applies to every document of the filter, and asks again when the count changed', async () => {
     await act(() => i18n.changeLanguage('it'));
-    const { posts } = stubServer(7, [
+    const { posts } = stubServer([
       { status: 409, body: { error: 'count_changed', count: 25 } },
       { status: 200, body: { applied: 25 } },
     ]);
@@ -257,7 +257,7 @@ describe('bulk edit', () => {
 
   it('counts again on a changed count, and removes what the second count names', async () => {
     await act(() => i18n.changeLanguage('it'));
-    const server = stubServer(7, [
+    const server = stubServer([
       { status: 409, body: { error: 'count_changed', count: 25 } },
       { status: 200, body: { applied: 25 } },
     ]);
@@ -308,7 +308,7 @@ describe('bulk edit', () => {
 
   it('says so, and sends nothing more, when a changed count cannot be counted again', async () => {
     await act(() => i18n.changeLanguage('it'));
-    const server = stubServer(7, [{ status: 409, body: { error: 'count_changed', count: 25 } }]);
+    const server = stubServer([{ status: 409, body: { error: 'count_changed', count: 25 } }]);
     const counts = failCounts();
     renderDocuments();
     const bar = await selectBoth();

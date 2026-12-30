@@ -86,6 +86,13 @@ describe.each(['computer', 'phone'])('a paper on the %s', (device) => {
     expect(document.body.textContent).not.toMatch(/new:|classifier|any "|2026-10-18/);
   });
 
+  it('prints a date it cannot read as it is, and keeps the list', async () => {
+    const { library } = stubServer();
+    library.page = { ...PAGE, rows: [paper({ values: [value('document_date', '2026/06/03')] })] };
+    renderDocuments();
+    expect(lines(await card('fattura_2026_031'))).toEqual(['fattura_2026_031', '2026/06/03']);
+  });
+
   it('shows an unknown value by words, never by its key', async () => {
     const { library } = stubServer();
     library.page = {
@@ -149,6 +156,18 @@ describe('the pictures', () => {
     const item = await card('appunti');
     expect(item.querySelector('img')).toBeNull();
     expect(within(item).getByText('Testo')).toBeTruthy();
+  });
+
+  it('keep a failed picture failed when the mode changes', async () => {
+    const { library } = stubServer();
+    library.page = { ...PAGE, rows: [paper({ file_type: 'pdf' })] };
+    renderDocuments();
+    const item = await card('fattura_2026_031');
+    const picture = item.querySelector('img');
+    if (!picture) throw new Error('no picture');
+    fireEvent.error(picture);
+    await startSelecting();
+    expect(document.querySelector('li img')).toBeNull();
   });
 
   it('open the paper on a tap', async () => {

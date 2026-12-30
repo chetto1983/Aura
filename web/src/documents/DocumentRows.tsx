@@ -39,7 +39,8 @@ export function DocumentRows({
       <ul
         className={
           shape === 'card'
-            ? 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,11rem),1fr))] gap-3.5'
+            ? // Never more than six in a row: a column is at least a sixth of it, less the five gaps.
+              'grid grid-cols-[repeat(auto-fill,minmax(max(min(100%,11rem),calc((100%-4.375rem)/6)),1fr))] gap-3.5'
             : 'flex flex-col gap-2'
         }
       >

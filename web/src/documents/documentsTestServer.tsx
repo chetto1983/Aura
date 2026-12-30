@@ -299,18 +299,15 @@ export function gate(holds: (params: URLSearchParams) => boolean) {
   return state;
 }
 
-/** stubServer answers the documents API, records every list request's query (requests also the
- * suggestions counter's, which lists leaves out), every bulk
+/** stubServer answers the documents API, records every list request's query, every bulk
  * request's body and every other write, answers the bulk route with the given responses in turn,
  * and every other write with refuse when one is given. A list answers library.page, which a test
  * may replace, shaped by the request's counts unless library.ignoreCounts. */
 export function stubServer(
-  reviewCount = 7,
   bulk: readonly BulkAnswer[] = [{ status: 200, body: { applied: 1 } }],
   refuse?: BulkAnswer,
 ) {
   const lists: URLSearchParams[] = [];
-  const requests: URLSearchParams[] = [];
   const posts: unknown[] = [];
   const writes: Write[] = [];
   const notes = [{ id: 'n1', text: '<b>x</b>', author: 'operator', at: '2026-12-05T09:00:00Z' }];
@@ -387,20 +384,11 @@ export function stubServer(
       }
       if (url.pathname !== '/api/documents') return json({ error: 'not_found' }, 404);
       const internal = new Headers(init?.headers).has(INTERNAL);
-      if (!internal) requests.push(url.searchParams);
-      const counts = url.searchParams.get('counts');
-      if (
-        url.searchParams.get('needs_review') === 'true' &&
-        url.searchParams.get('limit') === '1'
-      ) {
-        const review = { rows: [], total: reviewCount, facets: {} };
-        return counted(review, counts, library.ignoreCounts);
-      }
       if (!internal) lists.push(url.searchParams);
-      return counted(library.page, counts, library.ignoreCounts);
+      return counted(library.page, url.searchParams.get('counts'), library.ignoreCounts);
     }),
   );
-  return { lists, requests, posts, writes, trash, library, fill };
+  return { lists, posts, writes, trash, library, fill };
 }
 
 /** The trash the stub starts with: "occupato" was deleted from a name another file holds now. */

@@ -97,7 +97,7 @@ describe('the lines over the documents', () => {
   });
 
   it('keeps the line and says so when the press does not go through', async () => {
-    const server = stubServer(7, [], { status: 503, body: { error: 'unavailable' } });
+    const server = stubServer([], { status: 503, body: { error: 'unavailable' } });
     server.fill.before = 120;
     renderDocuments();
     fireEvent.click(await screen.findByRole('button', { name: 'Compilali' }));

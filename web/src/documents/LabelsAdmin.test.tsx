@@ -126,7 +126,7 @@ describe('the lists', () => {
 
   it("shows the server's message when it refuses a rule", async () => {
     const message = 'invalid matching pattern: error parsing regexp: missing closing ): `(fattura`';
-    const { writes } = stubServer(7, undefined, {
+    const { writes } = stubServer(undefined, {
       status: 400,
       body: { error: 'invalid', message },
     });

@@ -20,9 +20,21 @@ const PICTURED = ['pdf', 'word', 'spreadsheet', 'presentation', 'image', 'video'
 /** The pills a picture has room for. */
 const SHOWN_TAGS = 2;
 
+/** What a picture was made from: a new one is asked for again after a failure. */
+const revisionOf = (row: DocumentRow) => row.raw_sha256 ?? row.indexed_at;
+
 /** The paper's first page, or its kind when there is none to show. */
-function Thumbnail({ row, small }: { readonly row: DocumentRow; readonly small: boolean }) {
-  const [failed, setFailed] = useState(false);
+function Thumbnail({
+  row,
+  small,
+  failed,
+  onFail,
+}: {
+  readonly row: DocumentRow;
+  readonly small: boolean;
+  readonly failed: boolean;
+  readonly onFail: () => void;
+}) {
   const { t } = useTranslation();
   const kind = row.file_type ?? 'other';
   const Icon = ICONS[kind] ?? FileText;
@@ -30,11 +42,9 @@ function Thumbnail({ row, small }: { readonly row: DocumentRow; readonly small: 
     return (
       <img
         loading="lazy"
-        src={`/api/documents/${encodeURIComponent(row.id)}/thumbnail?v=${encodeURIComponent(row.raw_sha256 ?? row.indexed_at)}`}
+        src={`/api/documents/${encodeURIComponent(row.id)}/thumbnail?v=${encodeURIComponent(revisionOf(row))}`}
         alt=""
-        onError={() => {
-          setFailed(true);
-        }}
+        onError={onFail}
         className="size-full object-cover object-top"
       />
     );
@@ -91,6 +101,8 @@ export function DocumentCard(props: DocumentCardProps) {
   const { row, names, shape, selecting, selected, dimmed, onToggle, onOpen } = props;
   const { t, i18n } = useTranslation();
   const card = shape === 'card';
+  // Held here: selecting draws the paper anew, and must not ask for a picture that already failed.
+  const [failedRevision, setFailedRevision] = useState<string>();
   const named = (field: 'type' | 'counterparty' | 'tags') =>
     valuesFor(row, field).map(
       ({ value_key: key }) =>
@@ -99,12 +111,11 @@ export function DocumentCard(props: DocumentCardProps) {
   const [correspondent] = named('counterparty');
   const title = titleOf(row.file_name);
   const day = valuesFor(row, 'document_date')[0]?.value_key ?? '';
-  const known = [
-    named('type')[0],
-    Number.isNaN(Date.parse(day)) ? '' : formatDay(day, i18n.language),
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  // A value that is no day is printed as it is: formatting it would throw, and take the list down.
+  const shownDay = Number.isNaN(Date.parse(`${day}T12:00:00`))
+    ? day
+    : formatDay(day, i18n.language);
+  const known = [named('type')[0], shownDay].filter(Boolean).join(' · ');
   const bold = 'truncate text-sm font-semibold text-text';
   const plain = 'truncate text-xs text-text-muted';
 
@@ -120,7 +131,14 @@ export function DocumentCard(props: DocumentCardProps) {
           dimmed && 'opacity-50',
         )}
       >
-        <Thumbnail key={`${row.id}:${row.raw_sha256 ?? row.indexed_at}`} row={row} small={!card} />
+        <Thumbnail
+          row={row}
+          small={!card}
+          failed={failedRevision === revisionOf(row)}
+          onFail={() => {
+            setFailedRevision(revisionOf(row));
+          }}
+        />
         {card && <Tags tags={named('tags')} />}
       </span>
       <span className={cn('flex min-w-0 flex-col', card ? 'w-full px-3 py-2.5' : 'flex-1')}>
