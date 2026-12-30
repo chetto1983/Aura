@@ -73,6 +73,9 @@ func (s *Store) create(ctx context.Context, c Caller, o Origin, e Entity, w Writ
 			saved.change(link.code(), link.label, "relation", none, logged(one, checked.names[link.table][one]))
 		}
 	}
+	if err := s.moveFiles(ctx, c, saved, checked.files); err != nil {
+		return Record{}, err
+	}
 	if err := s.addHistory(ctx, saved); err != nil {
 		return Record{}, err
 	}
@@ -84,6 +87,7 @@ type checkedWrite struct {
 	values []value
 	// names are those of the rows it points at or links to, by table and id.
 	names map[string]map[string]string
+	files fileMoves
 }
 
 // check refuses at once everything that is wrong with a write, whose values bring has locked. held is the
@@ -105,6 +109,9 @@ func (s *Store) check(ctx context.Context, c Caller, e Entity, w Write, held hol
 	}
 	checked.values = w.values(e, w.fields, held, &wrong)
 	if err := s.refuseTaken(ctx, c, e, w, checked.values, held, &wrong); err != nil {
+		return checkedWrite{}, err
+	}
+	if checked.files, err = s.moves(ctx, c, e, w, held, checked.values, &wrong); err != nil {
 		return checkedWrite{}, err
 	}
 	return checked, wrong.err()

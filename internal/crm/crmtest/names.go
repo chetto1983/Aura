@@ -24,12 +24,34 @@ var (
 	// upload is what create-upload-url calls a file still to come: Relaticle's three parts, or ours, the
 	// uuid it will have with the end of its name.
 	upload = regexp.MustCompile(`\b(?:0[0-9A-Z]{25}\.0[0-9A-Z]{25}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\.[\w.-]+`)
-	// object is an id in capitals, which names a file in the bucket.
-	object    = regexp.MustCompile(`\b0[0-9A-HJKMNP-TV-Z]{25}\b`)
+	// object is an id in capitals with the end of a name after it: a file in the bucket. Alone it is the
+	// example that a schema gives.
+	object    = regexp.MustCompile(`\b0[0-9A-HJKMNP-TV-Z]{25}\.[a-z]+\b`)
 	expires   = regexp.MustCompile(`\bexpires=(\d{10})\b`)
 	signature = regexp.MustCompile(`\bsignature=[0-9a-f]{64}\b`)
 	mark      = regexp.MustCompile(`<(id|uuid|upload|object) \d+>`)
 )
+
+// idForms are the forms of the ids, in the order in which they are looked for.
+var idForms = []struct {
+	kind string
+	form *regexp.Regexp
+}{{"upload", upload}, {"object", object}, {"id", ulid}, {"uuid", uuid}}
+
+// eachID rewrites the ids of a text, and leaves the end of a file's name as it is.
+func eachID(text string, rewrite func(kind, id string) string) string {
+	for _, one := range idForms {
+		text = one.form.ReplaceAllStringFunc(text, func(found string) string {
+			id, end := found, ""
+			if one.kind == "object" {
+				id, end, _ = strings.Cut(found, ".")
+				end = "." + end
+			}
+			return rewrite(one.kind, id) + end
+		})
+	}
+	return text
+}
 
 // Names puts marks in the place of what is new at every run of a scenario, the ids it makes and the
 // time it runs at, so that two runs can be compared:
@@ -78,14 +100,7 @@ func (n *Names) Step(from, to time.Time) {
 // and of the entries of a list.
 func (n *Names) Mark(value any) any {
 	return walk(value, func(text string) string {
-		text = n.markFixed(text)
-		for _, one := range []struct {
-			kind string
-			form *regexp.Regexp
-		}{{"upload", upload}, {"object", object}, {"id", ulid}, {"uuid", uuid}} {
-			text = one.form.ReplaceAllStringFunc(text, func(id string) string { return n.markID(one.kind, id, id) })
-		}
-		return text
+		return eachID(n.markFixed(text), func(kind, id string) string { return n.markID(kind, id, id) })
 	})
 }
 
@@ -183,7 +198,7 @@ func readMoment(text string) (time.Time, bool) {
 // sortKey is a change's content with every id that has no mark yet written the same.
 func (n *Names) sortKey(t testing.TB, change Change) []byte {
 	t.Helper()
-	blind := func(id string) string {
+	blind := func(_, id string) string {
 		switch {
 		case n.known[id]:
 			return id
@@ -194,11 +209,7 @@ func (n *Names) sortKey(t testing.TB, change Change) []byte {
 	}
 	key := []any{change.Change, change.Before, change.After, change.ID}
 	return canonical(t, walk(key, func(text string) string {
-		text = n.markFixed(text)
-		for _, form := range []*regexp.Regexp{upload, object, ulid, uuid} {
-			text = form.ReplaceAllStringFunc(text, blind)
-		}
-		return text
+		return eachID(n.markFixed(text), blind)
 	}))
 }
 

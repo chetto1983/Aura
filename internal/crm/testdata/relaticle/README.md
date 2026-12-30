@@ -151,6 +151,17 @@ Of a scenario the entry names the step (`scenarios/create-tags#07`).
 | `upsert-clashes-with-another-record#03` | An email in other letters is the same email (W20) |
 | `upsert-merges-past-the-limit#02`, `#05` | A list that a merge made longer than its limit may be saved again (W11) |
 | `upsert-without-the-matched-field-in-the-body#05`, `#06` | The value a row is matched on is always kept, so the same row finds its record again (W12) |
+| `files-*` with `create-upload-url` | A file has its row from when it is announced, and its place in the bucket from when its bytes come: nothing is ever in the bucket without a row, and there is no `tmp/`. The row it ends with is Relaticle's |
+| `files-exchanged-in-a-note`, `files-in-a-task#04`, `files-taken-out-of-a-note` | A file its text no longer links is pending again for a day, and opens; a save never touches the bucket (W59, W60) |
+| `files-uploaded-twice` | A link to upload takes one file, once. `upload-file` asked again answers the same file |
+| `files-finished-by-another-person#03`, `files-of-another-person#02` | A file that no text links yet is of who uploaded it |
+| `files-finished-under-another-name#03`, `files-names-of-another-type` | A name ends as those of the files that can be attached, in one call too |
+| `files-names#25`, `#29`, `files-names-in-three-steps` | A name is kept whole, and `suggested_markdown` shows it as it is |
+| `files-read-links#12`, `#14`, `files-content-refused#13` | A link has its two parameters once each; without a good signature the answer is 403, whether the file is there or not; an empty file is 422 |
+| `files-asked-at-another-address#04`, `#05` | What is kept has the CRM's own address, whichever it was asked at. The signed links of an answer have the caller's |
+| `files-pictures-in-html#07`, `#08` | A picture keeps its attributes in their order, without a style (W10) |
+| `files-in-a-note#12` | The history of one record is all of it (spec 8) |
+| `files-with-an-argument-nobody-declared` | An argument the tool does not declare is refused (W17) |
 
 `crm_oracle.sh back` asks both servers about records that Go wrote, where more shows than the recorded
 rows hold. Those differences are `onTheWayBack` in `internal/crm/crmserver/way_back_differences_test.go`:
@@ -165,7 +176,7 @@ rows hold. Those differences are `onTheWayBack` in `internal/crm/crmserver/way_b
 
 ## How a replay compares a scenario
 
-The replay (`TestReplayCreates`, `-Updates`, `-Links`, `-Deletes`, `-Upserts`) starts each scenario from its own copy of `rows.sql`, sets the clock one second later
+The replay (`TestReplayCreates`, `-Updates`, `-Links`, `-Deletes`, `-Upserts`, `-Settings`, `-Files`) starts each scenario from its own copy of `rows.sql`, sets the clock one second later
 at each step, and puts its own marks. Marks are compared by pairs: what matters is that the id in one place is the id in the
 other place, not the number it got. A scenario of a task still to be written stands in `scenariosNotYet`, by name and task.
 

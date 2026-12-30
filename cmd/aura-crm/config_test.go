@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/base64"
 	"log/slog"
 	"maps"
 	"slices"
@@ -12,6 +13,9 @@ import (
 
 const password = "p@ss/w:rd?#"
 
+// appKey is 32 letters A, as nobody's installation has.
+var appKey = "base64:" + base64.StdEncoding.EncodeToString([]byte(strings.Repeat("A", 32)))
+
 func setEnv(t *testing.T, changes map[string]string) {
 	t.Helper()
 	env := map[string]string{
@@ -19,6 +23,8 @@ func setEnv(t *testing.T, changes map[string]string) {
 		"AURA_CRM_ISSUER": "http://127.0.0.1:9080", "AURA_CRM_JWKS_URL": "http://aura:9080/oauth/jwks",
 		"AURA_CRM_AUDIENCES": "http://aura-crm:8080/mcp, http://127.0.0.1:8098/mcp/,", "AURA_CRM_BASE_URL": "http://aura-crm:8080/",
 		"AURA_CRM_LISTEN": "", "AURA_CRM_TIMEZONE": "",
+		"AURA_CRM_APP_KEY": appKey, "AWS_ENDPOINT": "http://garage:3900", "AWS_BUCKET": "aura-crm", "AWS_ACCESS_KEY_ID": "GKtest",
+		"AWS_SECRET_ACCESS_KEY": password, "AWS_DEFAULT_REGION": "",
 	}
 	maps.Copy(env, changes)
 	for name, value := range env {
@@ -84,6 +90,40 @@ func TestConfigNamesWhatIsWrong(t *testing.T) {
 				t.Errorf("the error shows the password: %v", err)
 			}
 		})
+	}
+}
+
+// Any variable of the files that is missing leaves the CRM without files, and the log says which. A key that is
+// not one stops it: nothing would open, and nobody would know why.
+func TestConfigOfTheFiles(t *testing.T) {
+	setEnv(t, nil)
+	cfg, err := configFromEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := cfg.files; got.signer == nil || got.bucket != "aura-crm" || got.store.Endpoint != "http://garage:3900" || got.store.Region != "garage" || !got.store.PathStyle || len(got.missing) != 0 {
+		t.Errorf("files at %q in %q, missing %q", got.store.Endpoint, got.bucket, got.missing)
+	}
+	if files, err := openFiles(t.Context(), cfg.files, slog.New(slog.DiscardHandler)); err != nil || files == nil {
+		t.Errorf("the files are %v, %v", files, err)
+	}
+	for _, name := range []string{"AURA_CRM_APP_KEY", "AWS_ENDPOINT", "AWS_BUCKET", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"} {
+		setEnv(t, map[string]string{name: " "})
+		cfg, err := configFromEnv()
+		if err != nil || !slices.Equal(cfg.files.missing, []string{name}) {
+			t.Fatalf("without %s: missing %q, %v", name, cfg.files.missing, err)
+		}
+		var logged strings.Builder
+		files, err := openFiles(t.Context(), cfg.files, slog.New(slog.NewTextHandler(&logged, nil)))
+		if said := logged.String(); err != nil || files != nil || !strings.Contains(said, name) || strings.Contains(said, password) || strings.Contains(said, appKey) {
+			t.Errorf("without %s: %v, %v, logs %s", name, files, err, said)
+		}
+	}
+	for _, key := range []string{strings.TrimPrefix(appKey, "base64:"), "base64:QUFB", "base64:not a key", appKey + "QUFB"} {
+		setEnv(t, map[string]string{"AURA_CRM_APP_KEY": key})
+		if _, err := configFromEnv(); err == nil || !strings.Contains(err.Error(), "AURA_CRM_APP_KEY") || strings.Contains(err.Error(), "QUFB") {
+			t.Errorf("a key that is not one = %v", err)
+		}
 	}
 }
 

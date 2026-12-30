@@ -51,14 +51,14 @@ func (s *Store) prepare(ctx context.Context, c Caller, e Entity, w Write) (Write
 			continue
 		}
 		var done formatted
-		done.kept, done.err = readRichText(ctx, text, e.Type == "task")
+		done.kept, done.err = readRichText(ctx, unsigned(text), e.Type == "task")
 		// A caller who gave up while waiting is not told that the text is wrong.
 		if ctx.Err() != nil {
 			return Write{}, ctx.Err()
 		}
 		w.formatted[f.Code] = done
 	}
-	return w, nil
+	return w, s.home(ctx, c, w.formatted)
 }
 
 // restating converts again the texts that the record holds otherwise than the write brings them. Like prepare
@@ -79,7 +79,7 @@ func (s *Store) restating(ctx context.Context, c Caller, e Entity, id string, w 
 		}
 		if done.err != nil {
 			sent, _ := scalarText(opened(w.Custom[f.Code]))
-			if sent == stored.String || sent == answeredHTML(stored.String) {
+			if sent = unsigned(sent); sent == stored.String || sent == answeredHTML(stored.String) {
 				done.kept = stored.String
 				w.formatted[f.Code] = done
 			}
@@ -90,5 +90,8 @@ func (s *Store) restating(ctx context.Context, c Caller, e Entity, id string, w 
 			w.formatted[f.Code] = done
 		}
 	}
-	return w, ctx.Err()
+	if ctx.Err() != nil {
+		return w, ctx.Err()
+	}
+	return w, s.home(ctx, c, w.formatted)
 }

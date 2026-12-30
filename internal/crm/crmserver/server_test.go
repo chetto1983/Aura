@@ -92,9 +92,7 @@ func (s *service) sendWith(headers map[string]string, method, route string, body
 	} {
 		request.Header.Set(name, value)
 	}
-	for name, value := range headers {
-		request.Header.Set(name, value)
-	}
+	crmtest.SetHeaders(request, headers)
 	response, err := http.DefaultClient.Do(request)
 	if err != nil {
 		return 0, nil, err
@@ -229,13 +227,15 @@ func TestToolsDeclareWhatTheyDo(t *testing.T) {
 	if err != nil || len(listed.Tools) == 0 {
 		t.Fatalf("tools: %v, %v", listed, err)
 	}
-	// Reads, creates, changes (updates, attaches, detaches) and deletes declare themselves each their way.
+	// Reads, creates (an upload is one), changes (updates, attaches, detaches) and deletes declare themselves each
+	// their way.
 	kinds := map[string]int{}
 	for _, tool := range listed.Tools {
 		verb, _, _ := strings.Cut(tool.Name, "-")
 		var reads, idempotent, destructive bool
 		switch verb {
-		case "create":
+		case "create", "upload":
+			verb = "create"
 		case "update", "attach", "detach":
 			verb, idempotent = "change", true
 		case "delete":
@@ -250,7 +250,7 @@ func TestToolsDeclareWhatTheyDo(t *testing.T) {
 			t.Errorf("%s declares %+v", tool.Name, hints)
 		}
 	}
-	if kinds["create"] != 5 || kinds["change"] != 9 || kinds["delete"] != 5 {
+	if kinds["create"] != 7 || kinds["change"] != 9 || kinds["delete"] != 5 {
 		t.Errorf("the tools by what they do: %v", kinds)
 	}
 }

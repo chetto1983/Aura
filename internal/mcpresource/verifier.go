@@ -70,6 +70,8 @@ type Config struct {
 	// JSONResponse answers a call with one JSON body and not with an event. A go-sdk client gives up an event
 	// past 16 MiB (DefaultMaxEventSize), and reads a body whole: it is for a server whose answers may be long.
 	JSONResponse bool
+	// Large is the one tool that may be called with a longer body; nil when there is none.
+	Large *LargeCall
 	// RequiredClaims are text claims a token must carry, not blank. Each reaches the
 	// handlers in auth.TokenInfo.Extra under its own name.
 	RequiredClaims []string

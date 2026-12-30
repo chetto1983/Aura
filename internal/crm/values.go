@@ -34,8 +34,9 @@ type choice struct {
 }
 
 // addCustomFields puts its custom_fields in every record, with one query for all of them. A record
-// with no value at all answers {}; one with any answers every field in use, the empty ones too.
-func (s *Store) addCustomFields(ctx context.Context, workspaceID string, fields customFields, records []*row) error {
+// with no value at all answers {}; one with any answers every field in use, the empty ones too. The files of
+// the formatted texts are links that open.
+func (s *Store) addCustomFields(ctx context.Context, c Caller, fields customFields, records []*row) error {
 	if len(records) == 0 {
 		return nil
 	}
@@ -43,7 +44,7 @@ func (s *Store) addCustomFields(ctx context.Context, workspaceID string, fields 
 	for i, record := range records {
 		ids[i] = record.id
 	}
-	values, err := s.queries.RecordValues(ctx, sqlc.RecordValuesParams{WorkspaceID: pgtype.Text{String: workspaceID, Valid: true}, Ids: ids})
+	values, err := s.queries.RecordValues(ctx, sqlc.RecordValuesParams{WorkspaceID: pgtype.Text{String: c.WorkspaceID, Valid: true}, Ids: ids})
 	if err != nil {
 		return fmt.Errorf("read the custom values: %w", err)
 	}
@@ -70,7 +71,7 @@ func (s *Store) addCustomFields(ctx context.Context, workspaceID string, fields 
 		}
 		record.attrs["custom_fields"] = answered
 	}
-	return nil
+	return s.openLinks(ctx, c, fields, records, stored)
 }
 
 // value is what an answer says for this field, given the row that holds it, which is the zero row

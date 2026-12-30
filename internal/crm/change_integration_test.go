@@ -34,6 +34,19 @@ func TestAChangeIsWholeOrNothing(t *testing.T) {
 	bare := one(company, `{"name":"Nuda"}`)
 	full := one(company, `{"name":"Piena","custom_fields":{"settore":"a","dipendenti":1}}`)
 	linked := one(task, `{"title":"Legata","assignee_ids":["`+elena+`"]}`)
+	// Two files that Bruno has stored: the note has the first, and an update gives it the other in its place.
+	const first, second = "0a11ce00-0000-4000-8000-000000000001", "0a11ce00-0000-4000-8000-000000000002"
+	if _, err := pool.Exec(t.Context(), `INSERT INTO media (model_type, model_id, uuid, collection_name, name, file_name, mime_type, disk, size, manipulations,
+		   custom_properties, generated_conversions, responsive_images, order_column, workspace_id)
+		 SELECT 'workspace', $1::text, one::uuid, 'pending-uploads', 'a.pdf', 'A.pdf', 'application/pdf', 's3', 1, '[]', json_build_object('uploaded_by', $2::text), '[]', '[]', 1, $1::text
+		 FROM unnest($3::text[]) one`, caller.WorkspaceID, caller.UserID, []string{first, second}); err != nil {
+		t.Fatal(err)
+	}
+	note := kind(t, "note")
+	linking := func(id string) string {
+		return `{"title":"Con file","custom_fields":{"body":"[a](/media/` + id + `)"}}`
+	}
+	filed := one(note, linking(first))
 	parsed := func(e crm.Entity, text string) map[string][]string { return write(t, e, text).Links }
 
 	changes := map[string]func(ctx context.Context) error{
@@ -49,6 +62,10 @@ func TestAChangeIsWholeOrNothing(t *testing.T) {
 		},
 		"update of links": func(ctx context.Context) error {
 			_, err := store.Update(ctx, caller, byHand, task, linked, write(t, task, `{"title":"Slegata","assignee_ids":[],"company_ids":["`+acme+`"]}`))
+			return err
+		},
+		"update of files": func(ctx context.Context) error {
+			_, err := store.Update(ctx, caller, byHand, note, filed, write(t, note, linking(second)))
 			return err
 		},
 		"attach": func(ctx context.Context) error {
@@ -76,7 +93,7 @@ func TestAChangeIsWholeOrNothing(t *testing.T) {
 	}
 	ways := brokenWays(t, pool)
 	// Each in its turn, broken at each of its statements in both ways, until it is made whole.
-	for _, name := range []string{"update with missing rows", "update", "update of links", "attach", "detach", "row that makes one", "row that changes one", "delete"} {
+	for _, name := range []string{"update with missing rows", "update", "update of links", "update of files", "attach", "detach", "row that makes one", "row that changes one", "delete"} {
 		before := crmtest.Rows(t, pool)
 		for at, made := int64(1), false; !made; at++ {
 			for _, how := range ways {

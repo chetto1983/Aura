@@ -57,6 +57,15 @@ func (a arguments) text(name string) (string, error) {
 	}
 }
 
+// optional reads a string that may be left out, and is then empty.
+func (a arguments) optional(name string) (string, error) {
+	text, isText := a[name].(string)
+	if a[name] != nil && !isText {
+		return "", inputError("Il campo %s deve essere una stringa.", name)
+	}
+	return text, nil
+}
+
 // number reads a whole number from 1 to most, sent as a number or as text; zero means left out.
 func (a arguments) number(name string, most int) (int, error) {
 	var written string

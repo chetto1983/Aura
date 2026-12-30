@@ -57,12 +57,13 @@ func TestNamesMarkFiles(t *testing.T) {
 	}
 	marked := names.Mark(map[string]any{
 		"a": theirs, "b": batch + ".pdf", "c": "uploads/" + batch + "/" + object + ".pdf",
-		"d": link("media/"+batch, 30*time.Minute), "e": link("mcp/uploads/"+theirs, 5*time.Minute), "f": "2026-12-27T21:09:05+00:00",
+		"d": link("media/"+batch, 30*time.Minute), "e": link("mcp/uploads/"+theirs, 5*time.Minute), "f": "2026-12-27T21:09:05+00:00", "g": "an example is " + object,
 	})
 	want := map[string]any{
 		"a": "<upload 1>", "b": "<upload 2>", "c": "uploads/<uuid 1>/<object 1>.pdf",
 		"d": "http://crm.test/media/<uuid 1>?expires=<now+1800>&signature=<signature>",
 		"e": "http://crm.test/mcp/uploads/<upload 1>?expires=<now+300>&signature=<signature>", "f": "<now+300 0000-00-00T00:00:00+00:00>",
+		"g": "an example is " + object,
 	}
 	if !reflect.DeepEqual(marked, want) {
 		t.Errorf("marked %v\nwant   %v", marked, want)

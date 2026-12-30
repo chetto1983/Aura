@@ -253,8 +253,8 @@ fi
 
 if [ "$CRM_SERVER" = go ]; then
   ledger=mcp-live-crm-go
-  # All of TestCRMLive* but one, the pinned tool list, which is Relaticle's: it has the two upload tools
-  # the service does not serve yet and two the spec drops. go test passes a -run that matches nothing, so
+  # All of TestCRMLive* but one, the pinned tool list, which is Relaticle's: it has two tools
+  # that the spec drops. This run has no bucket, so no scenario here attaches a file. go test passes a -run that matches nothing, so
   # each of these is looked for in the output afterwards.
   scenarios=(
     TestCRMLiveSignsEachIdentityIntoTheTeam/a_token_that_names_nobody_is_refused
