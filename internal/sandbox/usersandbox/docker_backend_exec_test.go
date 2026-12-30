@@ -201,6 +201,7 @@ func TestExec_ScrubsSecretEnv(t *testing.T) {
 		"PUBLIC_URL=https://example.com",
 		"SSL_CERT_FILE=/etc/ssl/corp-ca.pem",
 		"NODE_EXTRA_CA_CERTS=/etc/ssl/corp-ca.pem",
+		"SSL_CERT_FILE=https://user:pass@example.invalid/ca.pem",
 		"OPENROUTER_API_KEY=sk-secret",
 		"AWS_SECRET_ACCESS_KEY=abc123",
 		"GITHUB_TOKEN=ghp_xxx",
@@ -232,6 +233,7 @@ func TestExec_ScrubsSecretEnv(t *testing.T) {
 		"SESSION_ID=deadbeef",
 		"DATABASE_URL=postgres://user:pass@host:5432/db",
 		"MALFORMED_NO_EQUALS",
+		"SSL_CERT_FILE=https://user:pass@example.invalid/ca.pem",
 	}
 	for _, kv := range wantDropped {
 		if slices.Contains(got, kv) {

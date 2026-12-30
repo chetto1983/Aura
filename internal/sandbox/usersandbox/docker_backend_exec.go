@@ -302,7 +302,7 @@ func scrubEnv(env []string) []string {
 	out := make([]string, 0, len(env))
 	for _, kv := range env {
 		k, v, ok := strings.Cut(kv, "=")
-		if !ok || (!caBundleEnvKey(k) && secret.IsSecretEnvVar(k, v)) {
+		if !ok || secret.ContainsCredentialURL(v) || (!caBundleEnvKey(k) && secret.IsSecretEnvVar(k, v)) {
 			continue
 		}
 		out = append(out, kv)

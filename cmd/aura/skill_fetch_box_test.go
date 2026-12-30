@@ -24,6 +24,9 @@ type fakeSkillBox struct {
 	copyPath         string
 	tarball          []byte
 	execExit         int
+	cancelOnFind     context.CancelFunc
+	cleanupCtxErr    error
+	cleanupDeadline  bool
 }
 
 func (b *fakeSkillBox) Resolve(_ context.Context, spec usersandbox.SandboxSpec) (usersandbox.BoxHandle, error) {
@@ -31,9 +34,16 @@ func (b *fakeSkillBox) Resolve(_ context.Context, spec usersandbox.SandboxSpec) 
 	return usersandbox.BoxHandle{ContainerID: "box-" + spec.IdentityID, IdentityID: spec.IdentityID}, nil
 }
 
-func (b *fakeSkillBox) Exec(_ context.Context, _ usersandbox.BoxHandle, req usersandbox.ExecRequest) (usersandbox.ExecResult, error) {
+func (b *fakeSkillBox) Exec(ctx context.Context, _ usersandbox.BoxHandle, req usersandbox.ExecRequest) (usersandbox.ExecResult, error) {
 	b.commands = append(b.commands, req.Command)
 	b.envs = append(b.envs, req.Env)
+	if strings.Contains(req.Command, "rm -rf --") {
+		b.cleanupCtxErr = ctx.Err()
+		_, b.cleanupDeadline = ctx.Deadline()
+	}
+	if strings.Contains(req.Command, "npx skills find") && b.cancelOnFind != nil {
+		b.cancelOnFind()
+	}
 	if strings.Contains(req.Command, "npx skills add") && b.execExit != 0 {
 		return usersandbox.ExecResult{Stderr: []byte("boom"), ExitCode: b.execExit}, nil
 	}
@@ -205,5 +215,24 @@ func TestSkillBoxFindBoundsOutputAndCleansLog(t *testing.T) {
 	}
 	if !strings.Contains(joined, "rm -rf -- '/tmp/.aura-skill-find-") {
 		t.Fatalf("find log not cleaned up by deferred removal:\n%s", joined)
+	}
+}
+
+func TestSkillBoxFindCleanupSurvivesCancellation(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	be := &fakeSkillBox{cancelOnFind: cancel}
+	transport := skillBoxTransport{router: usersandbox.NewSandboxRouter(be, config.SandboxConfig{Image: "box:test"})}
+	if _, err := transport.find(ctx, "identity-1", "docx"); err != nil {
+		t.Fatalf("find: %v", err)
+	}
+	if be.cleanupCtxErr != nil {
+		t.Fatalf("cleanup ctx already cancelled: %v", be.cleanupCtxErr)
+	}
+	if !be.cleanupDeadline {
+		t.Fatal("cleanup ctx has no bounded deadline")
+	}
+	if !strings.Contains(strings.Join(be.commands, "\n"), "rm -rf -- '/tmp/.aura-skill-find-") {
+		t.Fatal("find log not cleaned up after cancellation")
 	}
 }
