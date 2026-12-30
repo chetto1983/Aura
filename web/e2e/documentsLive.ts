@@ -72,7 +72,6 @@ export interface LiveRow {
   readonly source_key: string;
   readonly file_name: string;
   readonly values: readonly LiveValue[];
-  readonly needs_review: boolean;
   readonly reviewed_at?: string;
 }
 

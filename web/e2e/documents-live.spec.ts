@@ -228,7 +228,7 @@ test.describe('the Documenti view, live', () => {
           const next = new RegExp(bulkNames.map((name) => name.replace(/\.[^.]+$/, '')).join('|'));
           await expect(detail.getByRole('heading', { name: next })).toBeVisible();
           const [reviewed] = await documentsNamed(page, reviewedName);
-          expect(reviewed?.needs_review).toBe(false);
+          expect(reviewed?.reviewed_at).toBeTruthy();
           expect(reviewed?.values.some((v) => v.value_key === labels.type && v.accepted)).toBe(
             true,
           );

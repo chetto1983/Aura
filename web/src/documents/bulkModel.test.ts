@@ -16,7 +16,6 @@ function doc(id: string, values: readonly [string, string][]): DocumentRow {
       accepted: true,
       set_at: '',
     })),
-    needs_review: false,
   };
 }
 

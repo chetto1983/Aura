@@ -49,7 +49,6 @@ const locked = (unreadable: UnreadableReason): DocumentRow => ({
   size_bytes: 2048,
   indexed_at: '2026-12-30 10:00:00.000',
   values: [],
-  needs_review: false,
   unreadable,
 });
 

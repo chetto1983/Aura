@@ -33,7 +33,6 @@ function paper(id: string, name: string, extra: Partial<DocumentRow> = {}): Docu
     size_bytes: 1,
     indexed_at: '2026-12-30 10:00:00.000',
     values: [],
-    needs_review: false,
     ...extra,
   };
 }

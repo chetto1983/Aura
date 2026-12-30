@@ -34,8 +34,8 @@ describe('DocumentsWorkspace', () => {
     const { reviewed_at: _one, ...guessed } = first;
     const { reviewed_at: _two, ...waiting } = second;
     // A guess on a paper the fill passed by is not a paper in that list.
-    const unread = { ...guessed, needs_review: true, fill: 'skipped' as const };
-    const filled = { ...waiting, needs_review: false, fill: 'filled' as const };
+    const unread = { ...guessed, fill: 'skipped' as const };
+    const filled = { ...waiting, fill: 'filled' as const };
     library.page = { ...PAGE, rows: [unread, filled] };
     renderDocuments('/documents/library?display=table');
     const row = async (name: string) =>

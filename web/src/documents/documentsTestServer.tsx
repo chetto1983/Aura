@@ -60,7 +60,6 @@ function row(
     indexed_at: '2026-10-18 10:00:00.000',
     record_id: values.length > 0 ? `r-${id}` : undefined,
     values,
-    needs_review: needsReview,
     fill: 'filled',
     ...(needsReview || values.length === 0 ? {} : { reviewed_at: '2026-10-18T11:00:00Z' }),
   } as DocumentRow;
