@@ -210,3 +210,18 @@ describe('a stopped answer', () => {
     ).toBeInTheDocument();
   });
 });
+
+describe('a message that is still being written', () => {
+  it('says so until it ends, so that no room is kept under it meanwhile', async () => {
+    const record = conversation({ live_run_id: 'run-7' });
+    const run = await attached(record);
+    expect(messageOf(screen.getByText('Working on it'))).toHaveAttribute('data-running');
+    expect(messageOf(screen.getByText('first question'))).not.toHaveAttribute('data-running');
+    delete record.live_run_id;
+    await run.send({ type: 'RUN_FINISHED', threadId: 'conv-1', runId: 'run-7' });
+    await run.close();
+    await waitFor(() => {
+      expect(messageOf(screen.getByText('Working on it'))).not.toHaveAttribute('data-running');
+    });
+  });
+});

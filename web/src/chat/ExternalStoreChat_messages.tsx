@@ -18,7 +18,8 @@ import { trustedImageDisplays } from './artifacts/trustedImageCandidates';
 import { PageChangesMessage } from './artifacts/pins/PageChangesMessage';
 import { readPageChanges } from './artifacts/pins/readPageChanges';
 import { TrustedImageGallery } from './artifacts/renderers/TrustedImageGallery';
-import { ACTION_ICON, actionProps, CopyAction } from './MessageAction';
+import { CopyAction } from './MessageAction';
+import { ACTION_ICON, actionProps } from './messageActionProps';
 import { BranchPicker } from './BranchPicker';
 import { BrowserTurnCard } from './browser/BrowserTurnCard';
 import { turnBrowser } from './browser/liveBrowserSession';
@@ -189,7 +190,7 @@ export function AssistantMessage({
     () => (turnMessages === null ? null : turnBrowser(turnMessages)),
     [turnMessages],
   );
-  const { identityName } = useCapabilities();
+  const { identityName, isAdmin } = useCapabilities();
   // A message whose work an earlier one draws, as history splits a turn, takes no room.
   const silent = useAuiState((s) =>
     isSilentMessage(s.thread.messages as unknown as readonly WorkMessage[], s.message.index),
@@ -208,6 +209,8 @@ export function AssistantMessage({
       data-last={isLast && atEnd ? '' : undefined}
       // After a stopped answer the next message keeps the space between two moments.
       data-stopped={interrupted === undefined ? undefined : ''}
+      // While it is written no room is kept under it, or the thread would grow and shrink.
+      data-running={message.status?.type === 'running' ? '' : undefined}
       tabIndex={-1}
       className={
         silent && browser === null && scheduled.length === 0
@@ -225,7 +228,7 @@ export function AssistantMessage({
         <BrowserTurnCard browser={browser} conversationId={conversationId} />
       ) : null}
       {/* Amendment #188: a turn the loop budget cut says so under its answer. */}
-      <BudgetLimitNotice limit={messageBudgetLimit(message)} />
+      <BudgetLimitNotice limit={messageBudgetLimit(message)} isAdmin={isAdmin} />
       {/* Migration 0164: a round that ended with no answer says why, in the reader's language. */}
       <InterruptedRoundNotice reason={interrupted} worked={worked} />
       <MessagePrimitive.Error>

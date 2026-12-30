@@ -51,6 +51,7 @@ LIMIT 1
 
 // The newest summary that failed and still counts, which is all the cockpit asks: nothing from before the
 // chat's last summary or its last /clear, which put what failed then behind the chat.
+// A summary on one branch speaks for all of them.
 func (q *Queries) ListContextRotEvents(ctx context.Context, conversationID pgtype.UUID) ([]AuraContextRotEvents, error) {
 	rows, err := q.db.Query(ctx, listContextRotEvents, conversationID)
 	if err != nil {

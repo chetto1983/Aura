@@ -61,7 +61,7 @@ interface SendArgs extends Shared {
   readonly skills: Parameters<typeof resolveSlashSubmission>[1];
   readonly runCommand: (command: string) => void;
   readonly forgetRefusals: () => void;
-  readonly steer: Pick<UseSteerSendResult, 'trySend' | 'onFrame'>;
+  readonly steer: Pick<UseSteerSendResult, 'trySend' | 'onFrame' | 'sent'>;
   readonly forgetStop: () => void;
   readonly createErrorText: string;
 }
@@ -126,6 +126,7 @@ export function useSend({
         runCommand(command);
         return;
       }
+      steer.sent();
       // D-10: with a live run this submit redirects it instead of starting one. Only without
       // attachments: the steer route is text-only (internal/steer.Push), so a file goes on.
       const textOnly = (message.attachments?.length ?? 0) === 0;

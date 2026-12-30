@@ -63,7 +63,7 @@ func TestAClearEndsTheSessionAnswerOfASecondaryChat(t *testing.T) {
 		agenttest.ToolCallTurn(callG2), agenttest.TextChunks("stop", "ok"))
 	token := c.park()["G"]
 	answer := ResponseInput{Action: askuser.ActionAccept, Content: optionValueAs(t, ownerCtx(), c.r.pause, token, gateway.ScopeSession)}
-	accepted := make(chan error)
+	accepted := make(chan error, 1)
 	go func() {
 		for {
 			if _, err := c.r.SubmitAnswer(ownerCtx(), token, answer); !errors.Is(err, ErrThreadBusy) {

@@ -184,3 +184,108 @@ test('an answer of code only and a file sent with no words get no bubble', async
   expect((await box(message(page, 2).locator('pre'))).width).toBeGreaterThan(column * 0.9);
   await expectNoHorizontalOverflow(page);
 });
+
+/** The row is inside what the person sees of the thread. */
+async function inSight(page: Page, row: Locator, seq: number) {
+  const thread = message(page, seq).locator(
+    'xpath=ancestor::*[contains(@class,"overflow-y-auto")][1]',
+  );
+  const seen = await box(thread);
+  const drawn = await box(row);
+  return drawn.y >= seen.y && drawn.y + drawn.height <= seen.y + seen.height;
+}
+
+test('a long answer has its actions in sight at its end', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'a finger has no hover');
+  const report = Array.from({ length: 80 }, (_, i) => `Riga ${String(i)} del rapporto.`);
+  const messages = [
+    { id: 'msg-1', role: 'user', content: 'Il rapporto' },
+    { id: 'msg-2', role: 'assistant', content: `${report.join('\n\n')}\n\nFine del rapporto.` },
+  ];
+  await openTalk(page, messages, 'Fine del rapporto.');
+  await bubble(page, 2).evaluate((element) => {
+    element.scrollIntoView({ block: 'end' });
+  });
+  const words = await box(bubble(page, 2));
+  await page.mouse.move(words.x + 20, words.y + words.height - 10);
+  await expect.poll(() => opacity(actions(page, 2))).toBe('1');
+  expect(await inSight(page, actions(page, 2), 2)).toBe(true);
+});
+
+test('with the branch arrows the actions stay inside the column', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'on a phone they stand under the message');
+  const wide = 'Parole in fila una dietro l’altra. '.repeat(12);
+  const branch = (seq: number, parent: number | null, role: string) => ({
+    id: `msg-${String(seq)}`,
+    parentId: parent === null ? null : `msg-${String(parent)}`,
+    role,
+    content: `Turno ${String(seq)}: ${wide}`,
+  });
+  const messages = [
+    branch(1, null, 'user'),
+    branch(2, 1, 'assistant'),
+    branch(3, null, 'user'),
+    branch(4, 3, 'assistant'),
+    branch(5, 3, 'assistant'),
+  ];
+  for (const width of [700, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await openTalk(page, messages, 'Turno 5:');
+    for (const seq of [3, 5]) {
+      await expect(actions(page, seq)).toContainText('2 / 2');
+      const column = await box(message(page, seq));
+      const row = await box(actions(page, seq));
+      expect(row.x).toBeGreaterThanOrEqual(column.x - 1);
+      expect(row.x + row.width).toBeLessThanOrEqual(column.x + column.width + 1);
+    }
+  }
+});
+
+test('a file sent with no words has its actions under it, at the right', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'on a phone every message has them under it');
+  const messages = [
+    { id: 'msg-1', role: 'user', content: '', attachmentIds: ['upload-1'] },
+    { id: 'msg-2', role: 'assistant', content: 'Ricevuto.' },
+  ];
+  await openTalk(page, messages, 'Ricevuto.');
+  const sent = await box(message(page, 1));
+  const row = await box(actions(page, 1));
+  expect(Math.abs(row.x + row.width - (sent.x + sent.width))).toBeLessThanOrEqual(1);
+  const above = await message(page, 1).evaluate((element) =>
+    Math.max(
+      element.getBoundingClientRect().top,
+      ...Array.from(element.children)
+        .filter((child) => !child.hasAttribute('data-message-actions'))
+        .map((child) => child.getBoundingClientRect().bottom),
+    ),
+  );
+  expect(row.y).toBeGreaterThanOrEqual(above);
+  expect(await message(page, 1).locator(':scope > :not([data-message-actions])').count()).toBe(1);
+});
+
+test('no room is kept under a table while the answer is being written', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'on a phone the actions stay under the message');
+  await openTalk(page);
+  const written = await box(message(page, 6));
+  // jsdom says which message is running; what that does to the room is asked here.
+  await message(page, 6).evaluate((element) => {
+    element.setAttribute('data-running', '');
+  });
+  const writing = await box(message(page, 6));
+  expect(written.height - writing.height).toBeGreaterThanOrEqual(30);
+  // Nothing drawn over the table either.
+  await expect(actions(page, 6)).toBeHidden();
+  // Beside a bubble it takes no room, so it stays.
+  await message(page, 8).evaluate((element) => {
+    element.setAttribute('data-running', '');
+  });
+  await bubble(page, 8).hover();
+  await expect.poll(() => opacity(actions(page, 8))).toBe('1');
+  await expect(actions(page, 8)).toBeVisible();
+});

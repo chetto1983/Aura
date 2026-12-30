@@ -16,8 +16,8 @@ FROM aura.conversations
 WHERE id = $1;
 
 -- name: GetConversationLastInputTokens :one
--- The context-window FILL of the most recent request-bearing turn, for the runtime
--- footer's gauge on a reloaded conversation (no live turn to read).
+-- The context-window FILL of the most recent request-bearing turn, for the cockpit's word
+-- that a chat is nearly full and the chats' figures in Settings (no live turn to read).
 --
 -- context_tokens is the occupancy: the prompt of the round's FINAL call. input_tokens is
 -- the BILL: the sum of every call in the round, because the provider charges each one and
@@ -26,9 +26,10 @@ WHERE id = $1;
 -- 353,321 against a 256,000 window (migration 0115).
 --
 -- Rows written before 0115 have context_tokens = 0, so they fall back to input_tokens:
--- the upper bound the gauge has always shown, rather than a sudden zero. COALESCE => 0
+-- the upper bound the fill has always been, rather than a sudden zero. COALESCE => 0
 -- when the conversation has no request-bearing turn yet, or none since the last /clear or summary:
 -- the next request is not the one those turns measured.
+-- A summary on one branch speaks for all of them.
 SELECT COALESCE((
     SELECT CASE WHEN context_tokens > 0 THEN context_tokens ELSE input_tokens END
     FROM aura.conversation_turns turns

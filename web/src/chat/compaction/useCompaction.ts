@@ -1,6 +1,10 @@
 import { useCallback, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  CONVERSATION_KEY,
+  CONVERSATION_ROT_EVENTS_KEY,
+} from '../../conversations/useConversations';
+import {
   CompactionError,
   NO_COMPACTION,
   compactConversation,
@@ -8,10 +12,6 @@ import {
   type CompactionFailure,
   type CompactionState,
 } from './api';
-import {
-  CONVERSATION_KEY,
-  CONVERSATION_ROT_EVENTS_KEY,
-} from '../../conversations/useConversations';
 
 // useCompaction — the `/compact` command's state, in the one place both surfaces read it:
 // the composer (which runs it and reports the outcome) and the transcript (which draws the

@@ -304,8 +304,8 @@ type Querier interface {
 	// an identity_id owner predicate. A miss is the caller's 404 (read hides existence).
 	// Routed through db.WithIdentityTx so the RLS owner policy backstops a forgotten filter.
 	GetConversationForIdentity(ctx context.Context, arg GetConversationForIdentityParams) (AuraConversations, error)
-	// The context-window FILL of the most recent request-bearing turn, for the runtime
-	// footer's gauge on a reloaded conversation (no live turn to read).
+	// The context-window FILL of the most recent request-bearing turn, for the cockpit's word
+	// that a chat is nearly full and the chats' figures in Settings (no live turn to read).
 	//
 	// context_tokens is the occupancy: the prompt of the round's FINAL call. input_tokens is
 	// the BILL: the sum of every call in the round, because the provider charges each one and
@@ -314,9 +314,10 @@ type Querier interface {
 	// 353,321 against a 256,000 window (migration 0115).
 	//
 	// Rows written before 0115 have context_tokens = 0, so they fall back to input_tokens:
-	// the upper bound the gauge has always shown, rather than a sudden zero. COALESCE => 0
+	// the upper bound the fill has always been, rather than a sudden zero. COALESCE => 0
 	// when the conversation has no request-bearing turn yet, or none since the last /clear or summary:
 	// the next request is not the one those turns measured.
+	// A summary on one branch speaks for all of them.
 	GetConversationLastInputTokens(ctx context.Context, arg GetConversationLastInputTokensParams) (int32, error)
 	GetConversationVersionForIdentity(ctx context.Context, arg GetConversationVersionForIdentityParams) (int64, error)
 	GetGatewayToolPolicy(ctx context.Context, arg GetGatewayToolPolicyParams) (string, error)
@@ -560,6 +561,7 @@ type Querier interface {
 	ListConsentPausedAgentJobs(ctx context.Context) ([]AuraSchedulerTasks, error)
 	// The newest summary that failed and still counts, which is all the cockpit asks: nothing from before the
 	// chat's last summary or its last /clear, which put what failed then behind the chat.
+	// A summary on one branch speaks for all of them.
 	ListContextRotEvents(ctx context.Context, conversationID pgtype.UUID) ([]AuraContextRotEvents, error)
 	// Every branch's durable summary, for the raw export alongside ListTurnDump.
 	ListConversationCompactions(ctx context.Context, conversationID pgtype.UUID) ([]ListConversationCompactionsRow, error)

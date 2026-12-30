@@ -17,6 +17,8 @@ const gone = () =>
   waitFor(() => {
     expect(refusal()).toBeNull();
   });
+/** Lets the time a refusal is on screen for go by. */
+const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 beforeEach(() => {
   reset();
@@ -25,6 +27,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   putLayoutBack();
@@ -38,7 +41,8 @@ async function chat() {
 }
 
 describe('why a command did not happen', () => {
-  it('goes when the answer it speaks of ends', async () => {
+  it('stays five seconds, then goes, when the answer it speaks of ends at once', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     const run = held(answering('turn 6', 5, 6));
     server.runs = [run.answer];
     server.clearStatus = 409;
@@ -52,6 +56,65 @@ describe('why a command did not happen', () => {
       await Promise.resolve();
     });
     await screen.findByText('turn 6');
+    await wait(4000);
+    expect(refusal()).not.toBeNull();
+    await wait(1000);
+    await gone();
+  });
+
+  it('goes too when it arrives after the answer it speaks of has ended', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const run = held(answering('turn 6', 5, 6));
+    const late = held(() => Promise.resolve(new Response('no', { status: 409 })));
+    server.runs = [run.answer];
+    const serve = fetch;
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+      url.endsWith('/clear') ? late.answer() : serve(url, init),
+    );
+    const page = await chat();
+    page.send('turn 5');
+    await screen.findByText('turn 5');
+    page.send('/clear');
+    await act(async () => {
+      run.give();
+      await Promise.resolve();
+    });
+    await screen.findByText('turn 6');
+    await wait(100);
+    await act(async () => {
+      late.give();
+      await Promise.resolve();
+    });
+    await refused();
+    await wait(5000);
+    await gone();
+  });
+
+  it('goes when the answer it speaks of was on another device and ends', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    server.clearStatus = 409;
+    const page = await chat();
+    // The page has not read the run the other device started.
+    server.live = 'run-9';
+    page.send('/clear');
+    await refused();
+    await wait(5000);
+    expect(refusal()).not.toBeNull();
+    server.live = undefined;
+    await act(() => page.client.invalidateQueries());
+    await gone();
+  });
+
+  // The thread is also held by results, wakes and cards written with no run to watch.
+  it('goes after its five seconds when no run can be seen to speak of', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    server.clearStatus = 409;
+    const page = await chat();
+    page.send('/clear');
+    await refused();
+    await wait(4000);
+    expect(refusal()).not.toBeNull();
+    await wait(1000);
     await gone();
   });
 
@@ -84,6 +147,7 @@ describe('why a command did not happen', () => {
   });
 
   it('for a waiting card goes when the card is answered', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     server.clearStatus = 423;
     const page = await chat();
     page.send('/clear');
@@ -98,6 +162,7 @@ describe('why a command did not happen', () => {
     expect(refusal()).not.toBeNull();
     server.approvals = [];
     await act(() => page.client.invalidateQueries());
+    await wait(5000);
     await gone();
   });
 });

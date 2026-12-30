@@ -112,8 +112,8 @@ export function ExternalStoreChat({
   const attachments = useMemo(() => createAuraAttachmentAdapter({ threadId }), [threadId]);
   const skills = useComposerSkills();
   const compaction = useThreadCompaction(threadId, messages);
-  const clear = useThreadClear(threadId);
-  const { run: runClear, dismiss: dismissClear } = clear;
+  const clear = useThreadClear(threadId, isRunning);
+  const { run: runClear, dismiss: dismissClear, cardAnswered } = clear;
   const { runCommand: runCompaction, dismissFailure: dismissCompaction } = compaction;
   /** Why the last command did not happen is old news once the person does something else. */
   const forgetRefusals = useCallback(() => {
@@ -302,17 +302,8 @@ export function ExternalStoreChat({
     composerInput,
     stop,
   });
-  const { failure: refused } = clear;
-  const { dismissNotice } = steer;
-  const onAnswerEnd = useCallback(() => {
-    if (refused === 'busy') dismissClear();
-    dismissNotice();
-  }, [refused, dismissClear, dismissNotice]);
-  useWhenOver(isRunning || liveRunId !== undefined, onAnswerEnd);
-  const onCardAnswered = useCallback(() => {
-    if (refused === 'card') dismissClear();
-  }, [refused, dismissClear]);
-  useWhenOver(approvalPending || questionPending, onCardAnswered);
+  useWhenOver(isRunning || liveRunId !== undefined, steer.dismissNotice);
+  useWhenOver(approvalPending || questionPending, cardAnswered);
   const hit = openAt?.threadId === threadId ? openAt : undefined;
   const parts = useHistoryParts({
     threadId,
@@ -543,13 +534,16 @@ export function ExternalStoreChat({
                   onSteerSubmit={(steerText) => {
                     parts.toEnd();
                     forgetRefusals();
+                    steer.sent();
                     const { command } = resolveSlashSubmission(steerText, skills);
                     if (command !== null) {
                       runCommand(command);
                       return;
                     }
                     void steer.trySend(steerText).then((steered) => {
-                      if (!steered) runtime.thread.append(steerText);
+                      if (steered) return;
+                      steer.sendingOn();
+                      runtime.thread.append(steerText);
                     });
                   }}
                   returnedDraft={steer.refusal}

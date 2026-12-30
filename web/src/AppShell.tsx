@@ -410,7 +410,9 @@ export function AppShell() {
                         conversationId={activeThreadId}
                         navigation={navigation}
                         workspace={workspace}
-                        onShareOpen={mainChat === false ? openShare : undefined}
+                        onShareOpen={
+                          mainId !== undefined && activeThreadId !== mainId ? openShare : undefined
+                        }
                         onClosePanel={closeSide}
                         onOpenBoard={openScheduledTasks}
                         onShowList={showList}

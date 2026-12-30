@@ -6,6 +6,7 @@ INSERT INTO aura.context_rot_events (
 -- name: ListContextRotEvents :many
 -- The newest summary that failed and still counts, which is all the cockpit asks: nothing from before the
 -- chat's last summary or its last /clear, which put what failed then behind the chat.
+-- A summary on one branch speaks for all of them.
 SELECT e.ts, e.conversation_id, e.action, e.pairs_dropped, e.tokens_before, e.tokens_after
 FROM aura.context_rot_events e
 WHERE e.conversation_id = $1

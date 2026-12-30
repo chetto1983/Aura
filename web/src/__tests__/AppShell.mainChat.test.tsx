@@ -166,6 +166,38 @@ describe('AppShell — the main chat', () => {
     });
   }, 20_000);
 
+  const shareButton = () => screen.queryByRole('button', { name: 'Share conversation' });
+
+  const headerDrawn = () =>
+    screen.findByRole('button', { name: 'Toggle the artifacts panel' }, WAIT);
+
+  it('offers no sharing while the list of chats is being read', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = input instanceof Request ? input.url : String(input);
+        if (url === '/api/conversations' || url.startsWith('/api/conversations?'))
+          return new Promise<Response>(() => undefined);
+        return server(input, init);
+      }),
+    );
+    cockpit('/c/main-1');
+    await headerDrawn();
+    expect(shareButton()).toBeNull();
+  }, 20_000);
+
+  it('offers no sharing when the list of chats cannot be read', async () => {
+    listStatus = 500;
+    cockpit('/c/main-1');
+    await headerDrawn();
+    await waitFor(() => {
+      expect(calls).toContain('GET /api/conversations');
+    });
+    // Time for the failure to reach the page.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+    expect(shareButton()).toBeNull();
+  }, 20_000);
+
   it('closes the share box of a chat that is left, and opens it for no other', async () => {
     const { router } = cockpit('/');
     fireEvent.click(await screen.findByRole('button', { name: 'Offer' }, WAIT));

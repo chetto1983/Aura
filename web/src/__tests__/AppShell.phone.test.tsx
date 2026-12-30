@@ -49,6 +49,16 @@ vi.mock('../settings/SettingsWorkspace', () => ({ default: () => <div>settings p
 const server = { liveRunId: '', approvals: 0, asking: 'c1', kind: 'chat' };
 let media: ReturnType<typeof switchableMatchMedia>;
 
+/** The server's list always has the main chat, made on its first read. */
+const mainRow = {
+  ID: 'main-1',
+  Title: 'Aura',
+  TitleSet: true,
+  Status: 'active',
+  Kind: 'main',
+  CreatedAt: '2026-12-23T00:00:00Z',
+};
+
 const conversation = () => ({
   ID: 'c1',
   Title: 'Offerta quadri',
@@ -77,7 +87,7 @@ beforeEach(() => {
       const url = new URL(input instanceof Request ? input.url : String(input), 'http://cockpit');
       const routes: Record<string, unknown> = {
         '/api/me': { identity_id: 'local', capabilities: ['identity.create', 'agent.run'] },
-        '/api/conversations': [conversation()],
+        '/api/conversations': server.kind === 'main' ? [conversation()] : [mainRow, conversation()],
         '/api/conversations/c1': conversation(),
         '/api/approvals': Array.from({ length: server.approvals }, (_, i) => ({
           token: `t${String(i)}`,

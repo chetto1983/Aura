@@ -8,15 +8,24 @@ import type { BudgetLimit } from './sseAdapter_delta';
 // assistant message's metadata (budgetLimit.ts) — a status line under the answer,
 // never a message part the runtime could branch from.
 
-export function BudgetLimitNotice({ limit }: { readonly limit: BudgetLimit | undefined }) {
+export function BudgetLimitNotice({
+  limit,
+  isAdmin,
+}: {
+  readonly limit: BudgetLimit | undefined;
+  /** An administrator has the limit in Settings, and is told where. */
+  readonly isAdmin: boolean;
+}) {
   const { t } = useTranslation();
   if (limit === undefined) return null;
-  const key =
+  const cap =
     limit.reason === 'max_steps'
-      ? 'chat.budget.maxSteps'
+      ? 'maxSteps'
       : limit.reason === 'wallclock'
-        ? 'chat.budget.wallclock'
-        : 'chat.budget.other';
+        ? 'wallclock'
+        : 'other';
+  const key =
+    `chat.budget.${isAdmin || cap === 'other' ? cap : (`${cap}Member` as const)}` as const;
   return (
     <p
       role="status"

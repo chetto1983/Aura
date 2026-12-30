@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { HttpError, postJSON } from '../../api/json';
 import {
@@ -11,6 +11,8 @@ import { COMPACTION_KEY } from '../compaction/useCompaction';
 
 /** How long the status region keeps the words a screen reader says. */
 const SPOKEN_MS = 3000;
+/** The least a refusal is on screen: a command that did nothing never does so in silence. */
+const REFUSAL_MS = 5000;
 
 /** Why a chat was not cleared, as an i18n key under `chat.clear`. */
 export type ClearFailure = 'busy' | 'card' | 'failed';
@@ -25,12 +27,15 @@ export interface ThreadClear {
   readonly failure: ClearFailure | undefined;
   readonly dismiss: () => void;
   readonly run: () => void;
+  /** The card a refusal speaks of has been answered. */
+  readonly cardAnswered: () => void;
   /** Told what the server holds of the chat now: another device may have cleared it. */
   readonly onLook: (conversation: Conversation) => void;
 }
 
-/** `/clear`: from the next message the model reads nothing of what the chat holds. */
-export function useThreadClear(threadId: string): ThreadClear {
+/** `/clear`: from the next message the model reads nothing of what the chat holds.
+ * `answering`: this page has an answer running. */
+export function useThreadClear(threadId: string, answering: boolean): ThreadClear {
   const queryClient = useQueryClient();
   const conversation = useConversation(threadId).data;
   const clearedSeq = conversation === undefined ? undefined : (conversation.ClearedSeq ?? 0);
@@ -46,7 +51,11 @@ export function useThreadClear(threadId: string): ThreadClear {
     void queryClient.invalidateQueries({ queryKey: [CONVERSATION_ROT_EVENTS_KEY, threadId] });
   }, [clearedSeq, queryClient, threadId]);
 
-  const { mutate, reset, variables, data, error } = useMutation({
+  // Kept from the send on: the card may be answered before the refusal lands.
+  const [answered, setAnswered] = useState(false);
+  const [shownLong, setShownLong] = useState(false);
+
+  const { mutate, reset, variables, data, error, submittedAt } = useMutation({
     mutationFn: (id: string) =>
       postJSON<{ cleared_seq: number }>(`/api/conversations/${encodeURIComponent(id)}/clear`, {}),
     onSuccess: ({ cleared_seq }, id) => {
@@ -55,10 +64,21 @@ export function useThreadClear(threadId: string): ThreadClear {
       );
       void queryClient.invalidateQueries({ queryKey: [CONVERSATION_KEY, id] });
     },
+    // The answer may be another device's, of which the page learns by reading the chat again.
+    onError: (refused, id) => {
+      if (failureOf(refused) === 'busy')
+        void queryClient.invalidateQueries({ queryKey: [CONVERSATION_KEY, id] });
+    },
   });
   const run = useCallback(() => {
-    if (threadId !== '') mutate(threadId);
+    if (threadId === '') return;
+    setAnswered(false);
+    setShownLong(false);
+    mutate(threadId);
   }, [mutate, threadId]);
+  const cardAnswered = useCallback(() => {
+    setAnswered(true);
+  }, []);
   const onLook = useCallback(
     ({ ClearedSeq = 0 }: Conversation) => {
       const queryKey = [CONVERSATION_KEY, threadId];
@@ -78,6 +98,24 @@ export function useThreadClear(threadId: string): ThreadClear {
     };
   }, [done, reset]);
 
+  const failure = here && error !== null ? failureOf(error) : undefined;
+  useEffect(() => {
+    if (failure === undefined) return undefined;
+    const read = setTimeout(() => {
+      setShownLong(true);
+    }, REFUSAL_MS);
+    return () => {
+      clearTimeout(read);
+    };
+  }, [failure, submittedAt]);
+  // A busy chat may have no run to watch (a result or a card being written): with none seen, the
+  // refusal has nothing left to wait for.
+  const running = answering || conversation?.live_run_id !== undefined;
+  const stale = shownLong && ((failure === 'busy' && !running) || (failure === 'card' && answered));
+  useEffect(() => {
+    if (stale) reset();
+  }, [stale, reset]);
+
   // Only a refusal: reset while a `/clear` is on its way would lose how it ends.
   const dismiss = useCallback(() => {
     if (error !== null) reset();
@@ -86,9 +124,10 @@ export function useThreadClear(threadId: string): ThreadClear {
   return {
     clearedSeq: clearedSeq ?? 0,
     done,
-    failure: here && error !== null ? failureOf(error) : undefined,
+    failure,
     dismiss,
     run,
+    cardAnswered,
     onLook,
   };
 }

@@ -63,30 +63,43 @@
 
 /* A pointer on a wide screen. */
 @media (pointer: fine) and (min-width: 40rem) {
-  /* Under the message, at the left, in room of its own: where a table, a card or a picture ends the
-     message nothing may be drawn over it, and a browser that cannot anchor has the same place. */
-  [data-message-role='assistant'] > [data-message-actions] {
+  /* Under the message, in room of its own, at the speaker's side: where a table, a card, a picture
+     or a file ends the message nothing may be drawn over it, and a browser that cannot anchor has
+     the same place. */
+  [data-message-role] > [data-message-actions] {
     position: static;
     align-self: flex-start;
   }
 
   [data-message-role='user'] > [data-message-actions] {
-    inset-inline: 0 auto;
+    align-self: flex-end;
   }
 
-  /* Beside the last bubble, at its middle, where the message ends with one. */
+  /* An answer still being written may end with a table now and with prose next: its row takes no
+     room and covers nothing, and is there only where it can stand beside a bubble. */
+  [data-message-role][data-running] > [data-message-actions] {
+    display: none;
+  }
+
+  /* Beside the last bubble, at its middle, where the message ends with one. The width is the room
+     left beside it, so that a row with the branch arrows too wraps inside the column. */
   @supports (anchor-scope: --aura-end) {
     [data-message-role='assistant']
       > [data-message-content]:has(> :last-child > [data-status] > .aura-bubble:last-child)
       + [data-message-actions] {
       position: absolute;
       position-anchor: --aura-end;
-      inset: calc(anchor(center) - 22px) auto auto anchor(right);
+      /* A long answer's middle is off the screen at its end: the row stays near the end. */
+      inset: max(anchor(center) - 22px, anchor(bottom) - 10rem) auto auto anchor(right);
+      width: auto;
+      display: flex;
     }
 
     [data-message-role='user']:has(> .aura-bubble) > [data-message-actions] {
+      position: absolute;
       position-anchor: --aura-end;
       inset: calc(anchor(center) - 22px) anchor(left) auto auto;
+      width: auto;
     }
   }
 
