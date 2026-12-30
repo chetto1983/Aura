@@ -105,4 +105,6 @@ Build `aura:lab-2efeafabc` and `aura-ingest:lab-2efeafabc`: this branch at `425b
   text files, where Aura shows an icon.
 - **Cards decided by the agent in this run:** one approved, the send of an `[aura-misura]` mail to the operator's own address; one declined, a scheduled task that Aura proposed in place of following
   that mail.
-- **Not proven:** "Elimina" and its undo on the VM, a real phone on this build, a library of thousands.
+- **"Elimina" on four papers, then on one:** they go to the Trash, "Annulla" brings the paper back with its company, kind and date, and so does "Ripristina" from the Trash. **Found:** for some
+  seconds the moved papers stay in the list without their data.
+- **Not proven:** a real phone on this build, "Elimina" on hundreds of papers, a library of thousands.
