@@ -100,9 +100,6 @@ type Projection struct {
 	Counterparty, CounterpartyOK string
 	DocumentDate, DocumentDateOK string
 	Tags, TagsOK                 []string
-	// NeedsReview is a document holding a value the operator has not set or accepted: the
-	// Documenti view's "da rivedere".
-	NeedsReview bool
 }
 
 func singleValued(field string) bool { return field != FieldTag }
@@ -305,10 +302,14 @@ func (f *Fields) markReviewed(now time.Time) []Event {
 	return []Event{f.event(ValueRef{}, ActionReviewed, SetByOperator, nil, nil, now)}
 }
 
+// needsReview reports whether the document holds a value the operator has not set or accepted.
+func (f *Fields) needsReview() bool {
+	return slices.ContainsFunc(f.Values, func(v Value) bool { return !v.reviewed() })
+}
+
 func (f *Fields) projection() Projection {
 	var p Projection
 	for _, v := range f.Values {
-		p.NeedsReview = p.NeedsReview || !v.reviewed()
 		if strings.HasPrefix(v.ValueKey, proposedPrefix) {
 			continue
 		}

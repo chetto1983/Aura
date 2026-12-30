@@ -21,7 +21,6 @@ var documentFieldsProjection = []struct {
 	{"df_counterparty", "counterparty", false}, {"df_counterparty_ok", "counterparty_ok", false},
 	{"df_date", "document_date", false}, {"df_date_ok", "document_date_ok", false},
 	{"df_tags", "tags", false}, {"df_tags_ok", "tags_ok", false},
-	{"df_needs_review", "needs_review", false},
 	{"df_reviewed_at", "reviewed_at", true},
 }
 

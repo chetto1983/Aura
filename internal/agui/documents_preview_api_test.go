@@ -17,11 +17,16 @@ import (
 
 type previewDocumentsStore struct{ fakeDocumentsStore }
 
-func (f *previewDocumentsStore) Document(_ context.Context, identity, id string) (docfields.DocumentDetail, error) {
+func (f *previewDocumentsStore) DocumentFile(_ context.Context, identity, id string) (docfields.DocumentRow, error) {
 	if id != identity {
-		return docfields.DocumentDetail{}, docfields.ErrNotFound
+		return docfields.DocumentRow{}, docfields.ErrNotFound
 	}
-	return docfields.DocumentDetail{ID: id, SourceKey: "same.png", FileName: "same.png", SizeBytes: 99999999, RawSHA256: "same-version"}, nil
+	return docfields.DocumentRow{ID: id, SourceKey: "same.png", FileName: "same.png", SizeBytes: 99999999, RawSHA256: "same-version"}, nil
+}
+
+// Document reads the whole library for the paper's copies: a picture must not ask for it.
+func (f *previewDocumentsStore) Document(context.Context, string, string) (docfields.DocumentDetail, error) {
+	return docfields.DocumentDetail{}, errors.New("a picture asked for the whole document")
 }
 
 type apiPreviewer struct {

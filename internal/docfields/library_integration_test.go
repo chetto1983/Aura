@@ -71,6 +71,18 @@ func TestLibraryListFiltersSortsAndCounts(t *testing.T) {
 	}
 }
 
+func TestADocumentsFileIsItsRowAlone(t *testing.T) {
+	s, ctx, id, c := ingestedLibrary(t)
+	filledScan(t, s, ctx, id, c)
+	file, err := s.DocumentFile(ctx, id, idOf(t, id, oldKey))
+	if err != nil || file.SourceKey != oldKey || file.FileName != "scan0001.pdf" || file.RawSHA256 != "sha" || file.RecordID != "" || len(file.Values) != 0 {
+		t.Fatalf("the file = %+v, %v", file, err)
+	}
+	if _, err := s.DocumentFile(ctx, id, "doc_none"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("an unknown id: %v, want ErrNotFound", err)
+	}
+}
+
 // The lists name what documents hold: Contratto is a type no document holds, and lbl-urgente an id whose
 // label is gone, so neither is listed.
 func TestLibraryListsNameTypesAndTagsWithCounts(t *testing.T) {

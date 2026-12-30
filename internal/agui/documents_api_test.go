@@ -80,6 +80,11 @@ func (f *fakeDocumentsStore) Document(_ context.Context, id, documentID string) 
 		f.note(id, "document", documentID)
 }
 
+func (f *fakeDocumentsStore) DocumentFile(ctx context.Context, id, documentID string) (docfields.DocumentRow, error) {
+	doc, err := f.Document(ctx, id, documentID)
+	return doc.DocumentRow, err
+}
+
 // Neighbors answers the document's place in the fake's list: d1 first, then d2.
 func (f *fakeDocumentsStore) Neighbors(_ context.Context, id, documentID string, q docfields.ListQuery) (docfields.Neighbors, error) {
 	f.query, f.ids = q, []string{documentID}

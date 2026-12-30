@@ -44,18 +44,20 @@ func (s *Server) handleDocumentThumbnail(w http.ResponseWriter, r *http.Request,
 		writePreviewError(w, documents.ErrPreviewUnavailable)
 		return
 	}
-	detail, err := store.Document(r.Context(), identityID, r.PathValue("id"))
+	// Its row alone: a page of cards asks for them all at every visit, and is mostly told that nothing
+	// changed.
+	file, err := store.DocumentFile(r.Context(), identityID, r.PathValue("id"))
 	if err != nil {
 		writeDocumentsError(w, err)
 		return
 	}
-	if detail.SourceKey == "" {
+	if file.SourceKey == "" {
 		writeDocumentsError(w, docfields.ErrNotFound)
 		return
 	}
 	// The key of the kept picture names one drawing of one content, so it is the ETag too.
-	etag := strconv.Quote(objectstore.DocumentPreviewKey(detail.RawSHA256))
-	if detail.RawSHA256 != "" && strings.Contains(r.Header.Get("If-None-Match"), etag) {
+	etag := strconv.Quote(objectstore.DocumentPreviewKey(file.RawSHA256))
+	if file.RawSHA256 != "" && strings.Contains(r.Header.Get("If-None-Match"), etag) {
 		allowPictureCopy(w, etag)
 		w.WriteHeader(http.StatusNotModified)
 		return
@@ -63,8 +65,8 @@ func (s *Server) handleDocumentThumbnail(w http.ResponseWriter, r *http.Request,
 	// The picture may wait for its turn behind a page of others.
 	ctx, stop := s.untilShutdown(r.Context())
 	defer stop()
-	picture, err := s.documentPreviews.Preview(ctx, identityID, detail.FileName, detail.RawSHA256,
-		DocumentPreviewSource(s.fileObjects, identityID, detail.SourceKey))
+	picture, err := s.documentPreviews.Preview(ctx, identityID, file.FileName, file.RawSHA256,
+		DocumentPreviewSource(s.fileObjects, identityID, file.SourceKey))
 	if err != nil {
 		writePreviewError(w, err)
 		return
