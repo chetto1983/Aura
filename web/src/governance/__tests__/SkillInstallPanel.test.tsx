@@ -295,9 +295,11 @@ describe('SkillInstallPanel (SKW-01, no-ceremony)', () => {
       expect(installSkill).toHaveBeenCalledWith('anthropics/skills');
     });
     await waitFor(() => {
-      expect(screen.getByText('/var/lib/aura/skills/xlsx')).toBeTruthy();
+      expect(screen.getByText('xlsx')).toBeTruthy();
     });
     expect(screen.getByText('Installed and active.')).toBeTruthy();
+    // A folder on the server, which carries the person's id, says nothing to who installs.
+    expect(screen.queryByText(/\/var\/lib/)).toBeNull();
     // No "staged/queued" copy anywhere.
     expect(screen.queryByText(/Staged for approval/)).toBeNull();
   });
@@ -316,16 +318,16 @@ describe('SkillInstallPanel (SKW-01, no-ceremony)', () => {
     const submit = screen.getByRole('button', { name: 'Install' });
     fireEvent.change(source, { target: { value: 'anthropics/skills@xlsx' } });
     fireEvent.click(submit);
-    expect(await screen.findByText('/var/lib/aura/skills/xlsx')).toBeTruthy();
+    expect(await screen.findByText('xlsx')).toBeTruthy();
 
     fireEvent.change(source, { target: { value: 'anthropics/skills@docx' } });
     fireEvent.click(submit);
 
-    expect(await screen.findByText('/var/lib/aura/skills/docx')).toBeTruthy();
+    expect(await screen.findByText('docx')).toBeTruthy();
     expect(installSkill).toHaveBeenNthCalledWith(2, 'anthropics/skills@docx');
   });
 
-  it('a failed install surfaces the generic governance error, not the source-format hint', async () => {
+  it('a failed install says so, and is not told as a page that did not load', async () => {
     installSkill.mockRejectedValue(new Error('HTTP 502'));
     renderPanel();
     fireEvent.change(screen.getByLabelText('Source'), { target: { value: 'owner/repo' } });
@@ -333,8 +335,9 @@ describe('SkillInstallPanel (SKW-01, no-ceremony)', () => {
 
     await waitFor(() => {
       const alert = screen.getByRole('alert');
-      expect(alert.textContent).toContain("Couldn't load this board");
-      expect(alert.textContent).not.toContain('Enter a valid source');
+      expect(alert.textContent).toBe(
+        'The skill was not installed. Check the source and try again.',
+      );
     });
   });
 

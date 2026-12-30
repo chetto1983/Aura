@@ -33,7 +33,7 @@ describe('i18n bundle parity (en ↔ it)', () => {
       'governance.mcp.install.submit',
       'governance.mcp.env.softWarning.heading',
       'governance.mcp.remove.action',
-      'governance.skills.install.riskBanner',
+      'governance.skills.install.failed',
       'governance.skills.install.submit',
       'governance.skills.collidingRestore',
       'approval.frame.approval',

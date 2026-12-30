@@ -360,7 +360,7 @@ test.describe('Phase 29 — Governance write flow (desktop + mobile)', () => {
     await page.getByRole('button', { name: 'Install skill' }).click();
     await expect(
       page.getByText(
-        "Runs in Aura's container — the install is validated, then activated immediately.",
+        'Aura downloads the skill in your own space, checks it and switches it on at once.',
       ),
     ).toBeVisible();
     await expect(page.getByText(/RISKY — supply-chain input/)).toHaveCount(0);

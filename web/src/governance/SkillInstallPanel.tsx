@@ -15,8 +15,8 @@ import { Label } from '@/components/ui/label';
 // Claude-Code parity (operator directive 2026-06-21): no approval ceremony, no "stage for
 // approval" two-step, no RISKY framing. Catalog search is on by default; a search hit (or a
 // pasted owner/repo, URL, or path in the source field) installs and activates immediately.
-// The skill validation (injection blocklist + the write-boundary checks) still runs inside the
-// container — intrinsic and invisible, not a gate the operator clicks through.
+// The fetch runs in the person's own sandbox box; the skill validation (injection blocklist + the
+// write-boundary checks) is intrinsic and invisible, not a gate the operator clicks through.
 
 export interface SkillInstallPanelProps {
   readonly onClose: () => void;
@@ -211,7 +211,7 @@ export function SkillInstallPanel({ onClose }: SkillInstallPanelProps) {
         {t('governance.skills.install.containerNote')}
       </p>
 
-      {/* After install — the active confirmation (source + active destination). */}
+      {/* After install — the active confirmation (source + the name it is used by). */}
       {installed ? (
         <Card className="gap-2 bg-surface-3 p-4">
           <dl className="flex flex-col gap-2">
@@ -220,8 +220,8 @@ export function SkillInstallPanel({ onClose }: SkillInstallPanelProps) {
               value={installed.source}
             />
             <InstalledField
-              label={t('governance.skills.install.field.destination')}
-              value={installed.destination}
+              label={t('governance.skills.install.field.name')}
+              value={installed.name}
             />
           </dl>
           <p role="status" className="text-[13px] text-success">
@@ -232,7 +232,7 @@ export function SkillInstallPanel({ onClose }: SkillInstallPanelProps) {
 
       {install.isError ? (
         <Alert variant="destructive">
-          <AlertDescription>{t('governance.error')}</AlertDescription>
+          <AlertDescription>{t('governance.skills.install.failed')}</AlertDescription>
         </Alert>
       ) : null}
 
