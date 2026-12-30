@@ -1,28 +1,30 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useAuiState } from '@assistant-ui/react';
 import type { PluggableList } from 'unified';
 import { CitationBubble } from './displays/CitationBubble';
 import { turnSources } from './displays/answerSources';
 import { CITATION_NUMBER_ATTR, indexSources, rehypeCitations } from './displays/rehypeCitations';
 import { FollowedMails } from './FollowedMails';
-import { followsNoteOf, followsOf } from './followedMail';
+import { followsOf } from './followedMail';
 import { MarkdownText, type ExtraMarkdownComponents } from './MarkdownText';
 import { rehypeQuoted } from './quoted';
 import { rehypeBubbles } from './rehypeBubbles';
+import { useUndelivered } from './useUndelivered';
 
 /** An answer, drawn from what it told of followed mail when it carries that, else from its text. */
 export function AnswerText() {
   const follows = useAuiState((s) => followsOf(s.message));
-  const note = useAuiState((s) => followsNoteOf(s.message));
+  const note = useUndelivered();
   return (
     <div className="w-full min-w-0 text-base leading-relaxed text-text">
-      {follows === undefined ? <Prose /> : <FollowedMails told={follows} note={note} />}
+      {follows === undefined ? <Prose note={note} /> : <FollowedMails told={follows} note={note} />}
     </div>
   );
 }
 
-/** An answer's text, where each [n] its turn has a source for is a button to that source. */
-function Prose() {
+/** An answer's text, where each [n] its turn has a source for is a button to that source. The note is
+ * drawn as its last words. */
+function Prose({ note }: { readonly note: string | undefined }) {
   const sources = useAuiState((s) => turnSources(s.thread.messages, s.message.index));
   const { plugins, components } = useMemo(() => {
     const byIndex = indexSources(sources);
@@ -36,5 +38,13 @@ function Prose() {
     return { plugins: citations, components: { span } };
   }, [sources]);
 
-  return <MarkdownText constrainProse extraRehypePlugins={plugins} extraComponents={components} />;
+  const withNote = useCallback((text: string) => `${text}\n\n${note ?? ''}`, [note]);
+  return (
+    <MarkdownText
+      constrainProse
+      extraRehypePlugins={plugins}
+      extraComponents={components}
+      {...(note === undefined ? {} : { preprocess: withNote })}
+    />
+  );
 }

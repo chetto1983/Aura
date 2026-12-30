@@ -11,11 +11,6 @@ export function followsOf(message: Told | undefined): readonly ToldMail[] | unde
   return message?.metadata?.custom?.follows as readonly ToldMail[] | undefined;
 }
 
-/** Aura's note beside it, when the channel it was for could not be told. */
-export function followsNoteOf(message: Told | undefined): string | undefined {
-  return message?.metadata?.custom?.followsNote as string | undefined;
-}
-
 /** Which of the mails told by the message at `index` nothing after it in the chat tells of again, by
  * their place in it. */
 export function lastTold(messages: readonly Told[], index: number): number[] {

@@ -112,7 +112,7 @@ var (
 	followData   = regexp.MustCompile(`(?s)\n*<tool_output source="` + followRecordSource + frameTail)
 	followRecord = regexp.MustCompile(`(?s)\A\[Scheduled task ` + string(cron.KindMailFollow) + ` [0-9a-f-]+\]\n\n` +
 		`<tool_output source="` + regexp.QuoteMeta(WatchRecordSource) + frameTail +
-		`\n\n<tool_output source="` + followRecordSource + frameTail + `(?:\n\n(Not delivered via .*))?\z`)
+		`\n\n<tool_output source="` + followRecordSource + frameTail + `(?:\n\nNot delivered via .*)?\z`)
 )
 
 // FrameFollowRecord is a sweep's record: its words, then what they say as JSON. Both hold other
@@ -122,15 +122,15 @@ func FrameFollowRecord(words, data string) string {
 	return FrameUntrustedPromptContent(WatchRecordSource, words) + "\n\n" + FrameUntrustedPromptContent(followRecordSource, data)
 }
 
-// FollowRecord is the JSON of a sweep's record, "" for any other turn, and Aura's note beside it when
-// its push failed (cron's undeliveredNote). The author line, which cron writes, tells it from a reminder
-// that spells out the frames.
-func FollowRecord(content string) (data, note string) {
+// FollowRecord is the JSON of a sweep's record, "" for any other turn. The author line, which cron
+// writes, tells it from a reminder that spells out the frames. The note of a push that failed may stand
+// after it.
+func FollowRecord(content string) string {
 	match := followRecord.FindStringSubmatch(content)
 	if match == nil {
-		return "", ""
+		return ""
 	}
-	return unescapePromptText(match[2]), match[3]
+	return unescapePromptText(match[2])
 }
 
 // ShowRecord rewrites a turn for a person: each record's frame gives way to its text, unescaped.
@@ -138,22 +138,27 @@ func FollowRecord(content string) (data, note string) {
 // scheduled run's report reads as it did before it was framed. What a sweep told as data goes, for its
 // words stand beside it. The line that names a scheduled
 // record's task goes first, while a report that opens with a line like it is still in its frame.
+// undelivered names the channel its push failed on, "" when none did, for the caller to say.
 // The text is someone else's again and never goes back to a model.
-func ShowRecord(content string, quoteMail func(text string) string) string {
-	words := followData.ReplaceAllString(cron.RecordForPerson(content), "")
-	return recordFrame.ReplaceAllStringFunc(words, func(frame string) string {
+func ShowRecord(content string, quoteMail func(text string) string) (text, undelivered string) {
+	words, undelivered := cron.RecordForPerson(content)
+	return recordFrame.ReplaceAllStringFunc(followData.ReplaceAllString(words, ""), func(frame string) string {
 		match := recordFrame.FindStringSubmatch(frame)
 		text := unescapePromptText(match[2])
 		if match[1] == WatchRecordSource {
 			return quoteMail(text)
 		}
 		return text
-	})
+	}), undelivered
 }
 
 // PlainRecord is ShowRecord for a path that already prints a turn as text.
 func PlainRecord(content string) string {
-	return ShowRecord(content, func(text string) string { return text })
+	text, undelivered := ShowRecord(content, func(text string) string { return text })
+	if undelivered != "" {
+		text += "\n\nNon sono riuscita ad avvisarti su " + undelivered + "."
+	}
+	return text
 }
 
 // FrameUntrustedPromptContent wraps model-facing untrusted data in the shared

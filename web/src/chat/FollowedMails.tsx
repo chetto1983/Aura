@@ -25,7 +25,7 @@ export function FollowedMails({
   note,
 }: {
   readonly told: readonly ToldMail[];
-  /** Aura's own, when the channel it was for could not be told. */
+  /** What Aura says when a channel could not tell the person too (useUndelivered). */
   readonly note: string | undefined;
 }) {
   const chat = useContext(FollowChatContext);

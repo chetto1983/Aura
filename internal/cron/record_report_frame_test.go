@@ -36,7 +36,7 @@ func TestAnAgentJobsDeliveryNoteStaysOutOfItsReport(t *testing.T) {
 	if err := d.Dispatch(context.Background(), task, &Claim{RunID: "run-1"}); err != nil {
 		t.Fatalf("Dispatch: %v", err)
 	}
-	const note = "\n\nNot delivered via whatsapp: Recipient must be provided"
+	const note = "\n\nNot delivered via whatsapp."
 	if len(recorder.appended) != 1 || recorder.appended[0].report != "report body" || recorder.appended[0].note != note {
 		t.Fatalf("recorded %+v, want the report and Aura's note apart", recorder.appended)
 	}

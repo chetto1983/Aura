@@ -193,7 +193,11 @@ a machine's. It replaces the sentences above, "Rimandami", and the choices to ty
 - **"La tua mail" is only a mail the person sent.** The sweep reads the followed mail when it tells of it, and compares
   its sender with the person's addresses. A received mail, an alias no identity lists and a failed read all get the
   words that are true whoever sent it. A delivery report does not say here which address failed, so a person is named
-  only when the mail went to nobody else (To, Cc and Bcc).
+  only when the mail went to nobody else (To, Cc and Bcc), and the person has written nothing since in that
+  conversation.
+- **A push that failed is a sentence.** Under any record of Aura's, a reminder or a result too, a person reads "Non sono
+  riuscita ad avvisarti su Telegram.", in the cockpit's language there. The record names the route alone; the error,
+  which can carry an account or an id, is in the log.
 
 - **Data beside the words.** The sweep's record keeps the words and, in a second frame (`mail_follow`), which
   follow-ups they tell and how. Only the model and the cockpit read that frame. A subject cannot forge it: the

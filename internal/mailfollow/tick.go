@@ -146,7 +146,10 @@ func (w *Watch) sweepAccount(ctx context.Context, identityID string, now time.Ti
 	if err == nil {
 		late, settled = w.settle(ctx, identityID, now, rows, messages, t, func(f Follow, about *Told) {
 			// What someone wrote is told whether this can be read or not.
-			anchor, _ := anchorMessage(reading, w.Mail, f.Account, f.AnchorID)
+			anchor, err := anchorMessage(reading, w.Mail, f.Account, f.AnchorID)
+			if err != nil {
+				slog.Warn("mail follow-ups: a mail to tell of could not be read", "follow_id", f.ID, "class", errorClass(err))
+			}
 			about.about(anchor, own)
 		})
 		late, err = w.anchored(reading, late, own)
