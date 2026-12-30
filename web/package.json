@@ -62,6 +62,7 @@
     "libphonenumber-js": "^1.13.19",
     "lucide-react": "^1.96.0",
     "papaparse": "^5.7.2",
+    "pdfjs-dist": "6.5.438",
     "qrcode.react": "^4.2.0",
     "radix-ui": "^1.9.1",
     "react": "^19.3.1",

@@ -62,6 +62,14 @@ export function titleOf(fileName: string): string {
   return fileName.replace(/(?<=.)\.(?=[a-z0-9]*[a-z])[a-z0-9]{1,5}$/i, '');
 }
 
+/** What a picture was made from: a new one is asked for again after a failure. */
+export const revisionOf = (row: DocumentRow) => row.raw_sha256 ?? row.indexed_at;
+
+/** pictureURL is the picture the library keeps of a document's first page. */
+export function pictureURL(row: DocumentRow): string {
+  return `/api/documents/${encodeURIComponent(row.id)}/thumbnail?v=${encodeURIComponent(revisionOf(row))}`;
+}
+
 /** paperWords is what a paper says of itself: who it is from, its type and day, and its tags. unknown
  * stands for a label that is on no list. */
 export function paperWords(row: DocumentRow, names: LabelNames, unknown: string, language: string) {

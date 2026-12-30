@@ -3,7 +3,7 @@ import { Code, FileText, Film, Image as ImageIcon, Music } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { DocumentMatch } from './DocumentMatch';
 import type { DocumentRow } from './documentsApi';
-import { paperWords, titleOf, type LabelNames } from './documentsModel';
+import { paperWords, pictureURL, revisionOf, titleOf, type LabelNames } from './documentsModel';
 import { Checkbox } from '@/components/ui/checkbox';
 import { cn } from '@/lib/utils';
 
@@ -18,9 +18,6 @@ const PICTURED = ['pdf', 'word', 'spreadsheet', 'presentation', 'image', 'video'
 
 /** The pills a picture has room for. */
 const SHOWN_TAGS = 2;
-
-/** What a picture was made from: a new one is asked for again after a failure. */
-const revisionOf = (row: DocumentRow) => row.raw_sha256 ?? row.indexed_at;
 
 /** The paper's first page, or its kind when there is none to show. */
 export function Thumbnail({
@@ -41,7 +38,7 @@ export function Thumbnail({
     return (
       <img
         loading="lazy"
-        src={`/api/documents/${encodeURIComponent(row.id)}/thumbnail?v=${encodeURIComponent(revisionOf(row))}`}
+        src={pictureURL(row)}
         alt=""
         onError={onFail}
         className="size-full object-cover object-top"

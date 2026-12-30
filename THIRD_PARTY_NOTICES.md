@@ -69,3 +69,21 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## mozilla/pdf.js
+
+- Source: `https://github.com/mozilla/pdf.js`, as the npm package `pdfjs-dist` 6.5.438
+- License: Apache License 2.0 (`LICENSE` of the package, served by Aura at
+  `/assets/pdfjs/6.5.438/LICENSE`)
+- Use in Aura: the paper of an open document (`web/src/documents/pdfView.ts`) is drawn by its
+  library, its viewer component and its worker, which are bundled and not changed.
+- Adapted file:
+  - `web/src/documents/pdfView.css`, a part of its `web/pdf_viewer.css`, changed
+- Carried with it, each with its licence beside it in the same folder of the cockpit: the Foxit
+  fonts (`standard_fonts/LICENSE_FOXIT`), the Liberation fonts
+  (`standard_fonts/LICENSE_LIBERATION`), Adobe's character maps (`cmaps/LICENSE`), the colour
+  profile (`iccs/LICENSE`) and the OpenJPEG, JBIG2 and qcms decoders (`wasm/LICENSE_*`).
+- Required hygiene:
+  - Keep the attribution comment at the top of `pdfView.css`.
+  - A new version changes the folder's name and this entry; the stylesheet is compared with the
+    package's own then.

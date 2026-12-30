@@ -55,3 +55,6 @@ go.sum                  linguist-generated=true
 *.opus  binary
 *.m4a   binary
 *.onnx  binary
+*.pfb   binary
+*.bcmap binary
+*.icc   binary

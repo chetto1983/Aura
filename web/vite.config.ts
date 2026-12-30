@@ -78,6 +78,8 @@ function auraPwaPlugin(): Plugin {
 
       const bundleEntries = Object.values(bundle)
         .filter((item) => !item.fileName.endsWith('.map'))
+        // Hundreds of fonts and maps that few papers ask for: the network has them.
+        .filter((item) => !item.fileName.startsWith(PDFJS_PREFIX))
         .map((item) => {
           const source = item.type === 'chunk' ? item.code : item.source;
           return { url: `/${item.fileName}`, revision: revisionOf(String(source)) };
@@ -121,6 +123,48 @@ self.addEventListener('fetch',(event)=>{
 ${readFileSync(new URL('./pwa/push-worker.js', import.meta.url), 'utf8')}`;
 
       this.emitFile({ type: 'asset', fileName: 'sw.js', source: swSource });
+    },
+  };
+}
+
+// pdf.js asks for its fonts, character maps, colour profile and decoders by name, from a folder it
+// is told: they cannot carry a hash in their names, so the folder carries the library's version.
+// The dev server serves the same files from node_modules (src/documents/pdfView.ts).
+
+const PDFJS = new URL('./node_modules/pdfjs-dist/', import.meta.url);
+
+/** The build's folder for them, up to the version. */
+const PDFJS_PREFIX = 'assets/pdfjs/';
+
+/** Everything but QuickJS, which runs a PDF's scripts: the cockpit runs none. */
+const PDFJS_FOLDERS: Readonly<Record<string, RegExp>> = {
+  cmaps: /./,
+  iccs: /./,
+  standard_fonts: /./,
+  wasm: /^(jbig2|openjpeg|qcms_bg)\.wasm$|^LICENSE_(?!.*QUICKJS)/,
+};
+
+function pdfjsAssetsPlugin(): Plugin {
+  return {
+    name: 'aura-pdfjs-assets',
+    apply: 'build',
+    generateBundle() {
+      const { version } = JSON.parse(readFileSync(new URL('package.json', PDFJS), 'utf8')) as {
+        version: string;
+      };
+      const emit = (name: string) => {
+        this.emitFile({
+          type: 'asset',
+          fileName: `${PDFJS_PREFIX}${version}/${name}`,
+          source: readFileSync(new URL(name, PDFJS)),
+        });
+      };
+      emit('LICENSE');
+      for (const [folder, wanted] of Object.entries(PDFJS_FOLDERS)) {
+        for (const name of readdirSync(new URL(`${folder}/`, PDFJS))) {
+          if (wanted.test(name)) emit(`${folder}/${name}`);
+        }
+      }
     },
   };
 }
@@ -181,6 +225,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
     auraCssCompatLintPlugin(),
+    pdfjsAssetsPlugin(),
     auraPwaPlugin(),
   ],
   build: {
@@ -246,6 +291,14 @@ export default defineConfig({
             {
               name: 'shiki-lang-tools',
               test: /[\\/]node_modules[\\/]@shikijs[\\/]langs[\\/]dist[\\/](bash|go|python|shellscript|sql)\.mjs$/,
+            },
+            {
+              name: 'pdfjs-viewer',
+              test: /[\\/]node_modules[\\/]pdfjs-dist[\\/]legacy[\\/]web[\\/]/,
+            },
+            {
+              name: 'pdfjs',
+              test: /[\\/]node_modules[\\/]pdfjs-dist[\\/]legacy[\\/]build[\\/]pdf\.mjs$/,
             },
             {
               name: 'editor-prosemirror',

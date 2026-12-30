@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { DETAILS, renderDetail, renderDocuments, stubServer } from './documentsTestServer';
 import i18n from '@/i18n/i18n';
-import { mediaQueryList, switchableMatchMedia } from '@/test/mediaQuery';
+import { switchableMatchMedia } from '@/test/mediaQuery';
 
 beforeEach(async () => {
   await act(() => i18n.changeLanguage('en'));
@@ -41,6 +41,15 @@ function server() {
     }),
   );
   return result;
+}
+/** editPdf puts the PDF's editor in the paper's place, and answers its frame. */
+async function editPdf() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+  return waitFor(() => {
+    const found = document.querySelector('iframe');
+    if (!found) throw new Error('Missing native frame');
+    return found;
+  });
 }
 it('opens a direct link with content/history tabs and returns to its exact result context', async () => {
   server();
@@ -100,10 +109,7 @@ it('"Looks good, next" opens the next one at the page that holds it', async () =
 it('keeps the native iframe mounted across tabs and cancellation dispatches no review', async () => {
   const { writes } = server();
   renderDocuments(path);
-  const frame = (await screen.findAllByTitle(invoice.file_name)).find(
-    (element) => element.tagName === 'IFRAME',
-  );
-  if (!(frame instanceof HTMLIFrameElement)) throw new Error('Missing native frame');
+  const frame = await editPdf();
   void act(() =>
     window.dispatchEvent(
       new MessageEvent('message', {
@@ -254,11 +260,7 @@ it('still guards route navigation after a confirmed file-discard review fails', 
     ),
   );
   renderDocuments(path);
-  const frame = await waitFor(() => {
-    const found = document.querySelector('iframe');
-    if (!found) throw new Error('Missing native frame');
-    return found;
-  });
+  const frame = await editPdf();
   void act(() =>
     window.dispatchEvent(
       new MessageEvent('message', {
@@ -314,11 +316,7 @@ it.each([false, true])(
     server();
     renderDocuments(path);
     await screen.findByRole('heading', { name: invoice.file_name });
-    const frame = await waitFor(() => {
-      const found = document.querySelector('iframe');
-      if (!found) throw new Error('Missing native frame');
-      return found;
-    });
+    const frame = await editPdf();
     const nativeWindow = frame.contentWindow;
     // A window made narrow keeps the app that was opened wide, with what was typed in it.
     act(() => {
@@ -357,16 +355,3 @@ it.each([false, true])(
     expect(await screen.findByRole('dialog', { name: 'Close without saving?' })).toBeTruthy();
   },
 );
-
-it('offers a PDF for download on a phone, and starts no app', async () => {
-  vi.stubGlobal('matchMedia', (query: string) => mediaQueryList(query, true));
-  server();
-  renderDocuments(path);
-  fireEvent.mouseDown(await screen.findByRole('tab', { name: 'Preview' }), {
-    button: 0,
-    ctrlKey: false,
-  });
-  const link = await screen.findByRole('link', { name: 'Download file' });
-  expect(link.getAttribute('download')).toBe(invoice.file_name);
-  expect(document.querySelector('iframe')).toBeNull();
-});
