@@ -1,5 +1,5 @@
 -- The 66 of Relaticle 3.17.0's 84 tables that Aura's CRM does not use. Only on an installation Relaticle
--- made are there any to drop; there the updater has taken a copy of the whole database first.
+-- made are there any to drop; there a copy of the whole database is the updater's to take first: nothing in the service checks that it did.
 --
 -- One statement, so they go together or not at all, and without CASCADE: whatever somebody else tied
 -- to one of them stops it. unusedTables reads the names here, to check and count before it runs.

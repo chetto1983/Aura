@@ -21,14 +21,14 @@ import (
 )
 
 const (
-	// Relaticle's database before the service ever ran on it, and after it ran at version 1.
+	// An old installation's database before the service ever ran on it, and after it ran at version 1.
 	neverMigrated = "DROP TABLE aura_crm_migrations"
 	atVersionOne  = "UPDATE aura_crm_migrations SET version = 1"
 
 	private = "nobody-is-to-read-this"
 )
 
-// installation is a database as Relaticle leaves it, its unused tables included, some with rows.
+// installation is a database as an old installation has it, its unused tables included, some with rows.
 func installation(t *testing.T, came string) (pool *pgxpool.Pool, address string) {
 	t.Helper()
 	address = crmtest.RecordedDatabase(t)
@@ -84,7 +84,7 @@ func besidesTheMigrations(t *testing.T, pool *pgxpool.Pool) map[string]string {
 }
 
 func TestDropUnused(t *testing.T) {
-	for name, came := range map[string]string{"straight from Relaticle": neverMigrated, "from version 1": atVersionOne} {
+	for name, came := range map[string]string{"never migrated": neverMigrated, "from version 1": atVersionOne} {
 		t.Run(name, func(t *testing.T) {
 			address := crmtest.RecordedDatabase(t)
 			pool := crmtest.Open(t, address)
@@ -105,7 +105,7 @@ func TestDropUnused(t *testing.T) {
 				t.Error("a key, an index or a reference of a table that stays has changed")
 			}
 			want := []map[string]any{
-				{"level": "INFO", "msg": "crm: dropping the tables the CRM does not use", "tables": 66.0, "rows": map[string]any{"cache": 2.0, "favorites": 1.0}},
+				{"level": "INFO", "msg": "crm: about to drop the tables the CRM does not use", "tables": 66.0, "rows": map[string]any{"cache": 2.0, "favorites": 1.0}},
 				{"level": "INFO", "msg": "crm: leaving the tables the CRM does not know", "tables": []any{"somebodys"}},
 			}
 			if got := logged(); !reflect.DeepEqual(got, want) {
@@ -140,12 +140,31 @@ func TestDropUnusedIsDoneOnce(t *testing.T) {
 	}
 }
 
-// A start that died while it dropped has dropped nothing and left its version marked.
+// A start killed while it dropped leaves its version marked, whether or not the statement had already
+// taken the tables. Either way the next start finishes.
 func TestDropUnusedAfterAStartCutShort(t *testing.T) {
-	pool, address := installation(t, "UPDATE aura_crm_migrations SET version = 2, dirty = true")
-	start(t, address)
-	if left := unusedIn(t, pool); len(left) > 0 {
-		t.Errorf("the next start left %v", left)
+	const marked = "UPDATE aura_crm_migrations SET version = 2, dirty = true"
+	for name, gone := range map[string]bool{"the tables still there": false, "dirty at 2, tables already gone": true} {
+		t.Run(name, func(t *testing.T) {
+			address := crmtest.RecordedDatabase(t)
+			pool := crmtest.Open(t, address)
+			exec(t, pool, marked)
+			if !gone {
+				addUnused(t, pool)
+			}
+			rows := crmtest.Rows(t, pool)
+			start(t, address)
+			if left := unusedIn(t, pool); len(left) > 0 {
+				t.Errorf("the next start left %v", left)
+			}
+			var dirty bool
+			if err := pool.QueryRow(t.Context(), "SELECT dirty FROM aura_crm_migrations").Scan(&dirty); err != nil || dirty {
+				t.Errorf("the version is still marked: %t, %v", dirty, err)
+			}
+			if !maps.Equal(crmtest.Rows(t, pool), rows) {
+				t.Error("the rows that stay have changed")
+			}
+		})
 	}
 }
 
@@ -202,7 +221,7 @@ func TestNothingIsDroppedFromADatabaseThatIsRefused(t *testing.T) {
 			refusedUntouched(t, pool, address, one.missing)
 		})
 	}
-	// Many programs have a table with one of these names. Here nothing is Relaticle's.
+	// Many programs have a table with one of these names. Here nothing is the CRM's.
 	t.Run("another program's", func(t *testing.T) {
 		address := crmtest.EmptyDatabase(t)
 		pool := crmtest.Open(t, address)

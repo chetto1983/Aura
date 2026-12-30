@@ -1,5 +1,5 @@
-// Package crmdb is the CRM's database: the tables it runs on, which Relaticle or the migration here
-// made, and the queries asked of them.
+// Package crmdb is the CRM's database: the tables it runs on, which the migration here makes where
+// an installation does not already have them, and the queries asked of them.
 package crmdb
 
 import (
@@ -21,12 +21,12 @@ import (
 //go:embed migrations/*.sql
 var migrations embed.FS
 
-// migrationsTable is the service's own. Relaticle's framework keeps its list in `migrations`, which
-// is never touched.
+// migrationsTable is the service's own. An older installation also has a table `migrations`, which is
+// not the service's list: migration 0002 drops it.
 const migrationsTable = "aura_crm_migrations"
 
-// Migrate makes the tables that are missing from the database at url, and drops those of Relaticle's
-// that the service does not use: beforeMigrating is to come first. Every migration here must be one
+// Migrate makes the tables that are missing from the database at url, and drops those an older
+// installation has that the service does not use: beforeMigrating is to come first. Every migration here must be one
 // that can run again on what it has already done: see rerunCutShort.
 func Migrate(ctx context.Context, url string) (err error) {
 	// The pool's reading of the address: pgx's own would send Postgres the pool's settings, such as

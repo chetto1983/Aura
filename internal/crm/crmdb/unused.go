@@ -26,7 +26,7 @@ var dropUnused string
 // dropUnusedVersion is that migration's number.
 const dropUnusedVersion = 2
 
-// unusedTables are the tables of Relaticle's that the service does not use, read from the migration
+// unusedTables are the tables of an older installation that the service does not use, read from the migration
 // that drops them: what is checked and counted is what goes.
 func unusedTables() []string {
 	_, names, _ := strings.Cut(dropUnused, "DROP TABLE IF EXISTS")
@@ -64,7 +64,7 @@ func logUnused(ctx context.Context, pool *pgxpool.Pool, going, there []string) e
 	if err != nil {
 		return err
 	}
-	slog.Info("crm: dropping the tables the CRM does not use", "tables", len(going), "rows", rows)
+	slog.Info("crm: about to drop the tables the CRM does not use", "tables", len(going), "rows", rows)
 	kept := keptTables()
 	unknown := slices.DeleteFunc(slices.Clone(there), func(table string) bool {
 		return slices.Contains(going, table) || slices.Contains(kept, table)
