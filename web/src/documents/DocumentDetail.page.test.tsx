@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DocumentDetail, FieldValue } from './documentsApi';
-import { renderDetail, renderDocuments } from './documentsTestServer';
+import { renderDetail, renderDocuments, urlOf } from './documentsTestServer';
 import {
   button,
   choose,
@@ -554,4 +554,21 @@ describe('the history in words', () => {
       `Tipo: Fattura, messo · ${day}`,
     ]);
   });
+});
+
+it('keeps "Va bene, avanti" off until the fields are there', async () => {
+  waiting();
+  const original = fetch;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
+      urlOf(input).includes('/api/documents/labels')
+        ? new Promise<Response>(() => undefined)
+        : original(input, init),
+    ),
+  );
+  renderDocuments(inbox('d2'));
+  await title('fattura_2026_044');
+  await ready('Salta');
+  expect(button('Va bene, avanti')).toHaveProperty('disabled', true);
 });

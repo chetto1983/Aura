@@ -81,7 +81,7 @@ export function DetailActions({
       {waits && (
         <div className="flex gap-2.5">
           <Button
-            disabled={busy || lost || gone || lists.failed}
+            disabled={busy || lost || gone || lists.failed || !lists.settled}
             onClick={detail.confirm}
             className="h-[50px] min-w-0 flex-1 rounded-full font-semibold!"
           >
