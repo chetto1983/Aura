@@ -53,6 +53,7 @@ The operator put the modules ahead of the week of real use on 2026-12-27.
 | [settings-redesign-2b](plans/2026-12-24-settings-redesign-2b.md) | Not started, three tasks: Persone and Telegram, Accesso remoto, signing out with unsaved text. After the week of use |
 | [daily-briefing](plans/2026-10-30-daily-briefing.md) (item 5) | Five working days against the no-model baseline. One run from chat passed on 2026-12-14 |
 | [documents-2-the-page](plans/2026-12-30-documents-2-the-page.md) | In progress, six tasks: Documenti as one page, papers shown by their picture and who they are from, one search, the paper beside its fields. Second of the three plans of Next 2 |
+| [documents-3-the-rest](plans/2026-12-30-documents-3-the-rest.md) | Written, six tasks, not started: why a file cannot be read, a second try soon after a service fails, electronic invoices, photographed papers, a link for one paper, the fields set from the chat. Third of the three plans of Next 2; it starts when the page is closed |
 | [remove-mail-alerts](plans/2026-12-27-remove-mail-alerts.md) | In progress. Task 1, the alerts gone, [ran on the lab VM](verification/2026-12-27-remove-mail-alerts.md). Left: a followed mail told on the phone where reminders are: the main chat has been their place since 2026-12-30 |
 | [work-board](plans/2026-10-09-work-board.md) (item 3) | A run on a phone; a week of real use |
 | [anthropic-deferred-tools](plans/2026-11-28-anthropic-deferred-tools.md) | Measured on the wire, not built: loading a tool still rewrites Claude's cached prefix |
@@ -86,7 +87,7 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
 2. **Documents that arrive filled in, as in Paperless-ngx** ([spec](specs/2026-12-27-documents-like-paperless-design.md), measured in
    `spikes/documents-fill/`). The operator chose to do in Aura what Paperless does, with the decision model for the labels, and approved all of it on
    2026-12-27. Three plans, each live before the next, all before the week of use. The first, the fields filled in, closed on 2026-12-30
-   ([run](verification/2026-12-28-documents-1-filled-in.md)). The page is [in progress](plans/2026-12-30-documents-2-the-page.md); the rest has no plan yet.
+   ([run](verification/2026-12-28-documents-1-filled-in.md)). The page is [in progress](plans/2026-12-30-documents-2-the-page.md); the rest [is planned](plans/2026-12-30-documents-3-the-rest.md).
 3. **The rest of the scheduled task's sheet**: what it may do, and "edit in chat". The sheet itself (on/off, run
    history, run now, delete, for members too) closed with the main chat ([run](verification/2026-12-27-main-chat.md)). To spec.
 4. **Memoria, Strumenti and one size of icon** ([spec](specs/2026-12-24-memory-tools-icons-design.md)): the
