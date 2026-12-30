@@ -11,11 +11,12 @@ import os
 import pathlib
 import sys
 import time
+from collections.abc import Callable
 
 import cocoindex as coco
 
 # A note nobody has written for longer than the longest wait (scanLastWait, 30 days) is of a file
-# that has gone.
+# that has gone, whatever the passes say.
 _FORGET_AFTER_SEC = 45 * 24 * 3600
 
 
@@ -45,24 +46,49 @@ def ask_again_later(note: pathlib.Path) -> None:
     coco.use_data_dep(_LEFT_ALONE, key=str(note), state=int(json.loads(note.read_text())["retry_at"]))
 
 
-def forget(errors: int) -> None:
+def left_alone(note: pathlib.Path | None) -> bool:
+    """Whether the scan was handed over with pages missing, to be asked for again."""
+    try:
+        kept = _read(note) if note else {}
+    except (OSError, ValueError):
+        return False
+    return bool(kept.get("retry_at")) and not kept.get("done")
+
+
+def forget(clean: bool, indexed: Callable[[set[str]], set[str]]) -> None:
     """Remove the notes that serve no more, after a full pass: they hold what the pages say.
 
-    A scan handed over whole is in CocoIndex's memo once its file's component has finished, so its
-    note goes only when no file of the pass failed. A failure is printed: a note left behind costs
-    nothing and is met again at the next pass.
+    After a clean pass, with no file failed and none missing, every file has its row and is in
+    CocoIndex's memo. A scan handed over whole needs its note no longer, and one whose content is
+    not among those indexed() finds has gone, to the Trash or for good. A failure is printed: a note
+    left behind costs nothing and is met again at the next pass.
     """
     directory = _dir()
-    if directory is None or not directory.is_dir():
-        return
-    for path in directory.iterdir():
+    paths = list(directory.iterdir()) if directory and directory.is_dir() else []
+    live = None
+    if clean and paths:
         try:
-            if time.time() - path.stat().st_mtime > _FORGET_AFTER_SEC or (errors == 0 and _done(path)):
+            live = indexed({_content(path) for path in paths})
+        except Exception as exc:  # the pass is over and good: notes that stay do not make it fail
+            print(f"[scans] the index was not asked for the scans: {exc}", file=sys.stderr, flush=True)
+    for path in paths:
+        try:
+            old = time.time() - path.stat().st_mtime > _FORGET_AFTER_SEC
+            if old or (live is not None and (_content(path) not in live or _done(path))):
                 path.unlink()
         except (OSError, ValueError) as exc:
             print(f"[scans] {path.name} not removed: {type(exc).__name__}", file=sys.stderr, flush=True)
 
 
+def _content(path: pathlib.Path) -> str:
+    """The hash a note, or a draft of one, is named after."""
+    return path.name.partition(".")[0]
+
+
+def _read(path: pathlib.Path) -> dict:
+    note = json.loads(path.read_text())
+    return note if isinstance(note, dict) else {}
+
+
 def _done(path: pathlib.Path) -> bool:
-    note = json.loads(path.read_text()) if path.suffix == ".json" else None
-    return isinstance(note, dict) and bool(note.get("done"))
+    return path.suffix == ".json" and bool(_read(path).get("done"))

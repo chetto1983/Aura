@@ -104,7 +104,7 @@ func TestDocumentSearchOmitsEmptyLocator(t *testing.T) {
 func TestDocumentSearchSaysWhyAFileCannotBeRead(t *testing.T) {
 	t.Parallel()
 	docs := []documents.RetrievalDocument{}
-	for _, reason := range []string{"password", "empty", "broken", "no_text", "too_long", ""} {
+	for _, reason := range []string{"password", "empty", "broken", "no_text", "too_long", "later", ""} {
 		docs = append(docs, documents.RetrievalDocument{DocumentID: "d" + reason, Unreadable: reason,
 			RequiresOpen: true, Evidence: []documents.RetrievalEvidence{}, Passages: []documents.RetrievalPassage{}})
 	}
@@ -123,6 +123,7 @@ func TestDocumentSearchSaysWhyAFileCannotBeRead(t *testing.T) {
 		"the file is damaged and cannot be opened; what helps: loading a new copy of it",
 		"no text was found in it; what helps: loading a clearer scan, or the file it was made from",
 		"it is a scan of more than 20 pages, too long to be read; what helps: splitting it into parts of at most 20 pages and loading those",
+		"it could not be read for now; what helps: nothing the operator has to do, Aura will try it again by herself",
 		nil,
 	}
 	if !reflect.DeepEqual(said, want) {
@@ -133,8 +134,8 @@ func TestDocumentSearchSaysWhyAFileCannotBeRead(t *testing.T) {
 func TestTheDocumentToolsLeaveAFileThatCannotBeReadAlone(t *testing.T) {
 	t.Parallel()
 	for name, test := range map[string]struct{ description, rule string }{
-		"document_search": {(&DocumentSearch{}).Spec().Description, "do not open it and try no other tool on it"},
-		"document_open":   {(&DocumentOpen{}).Spec().Description, "Never use it on a hit that carries unreadable"},
+		"document_search": {(&DocumentSearch{}).Spec().Description, "do not open it and try no other tool on it, unless the operator then asks for it"},
+		"document_open":   {(&DocumentOpen{}).Spec().Description, "Never use it on a hit that carries unreadable, unless the operator then asks for it"},
 	} {
 		if !strings.Contains(test.description, test.rule) {
 			t.Errorf("%s does not say %q", name, test.rule)

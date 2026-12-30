@@ -10,7 +10,7 @@ import time
 
 import pytest
 
-from ingest import scans
+from ingest import arcade, media, scans
 from ingest.tests import disposable
 from ingest.tests.test_unreadable import pdf
 
@@ -71,17 +71,22 @@ def test_a_scan_left_alone_has_a_reason_and_comes_back(run):
     # The two passes below have to end inside the wait, on a slow runner too: six times the two above.
     retry_at = int(time.time() + max(15, 6 * (time.time() - started)))
     assert run(6, retry_at=retry_at) == ["lenta.pdf"]
-    assert rows() == {"buona.pdf": READ, "lenta.pdf": ("no_text", False)}
+    assert rows() == {"buona.pdf": READ, "lenta.pdf": ("later", False)}
     assert run(0, text="mai chiesta") == []
     assert time.time() < retry_at, "the pass above did not end inside the wait"
 
     # Its time has come and the reader still fails: what the person sees stays, and it is asked again.
     time.sleep(max(0, retry_at + 1 - time.time()))
     assert run(1) == ["lenta.pdf"]
-    assert rows()["lenta.pdf"] == ("no_text", False)
+    assert rows()["lenta.pdf"] == ("later", False)
     assert run(0, text="PDF page 1: cancello") == ["lenta.pdf"]
     assert rows() == {"buona.pdf": READ, "lenta.pdf": READ}
     assert run(1) == []
+
+    # What a pass asks the index before it removes a note.
+    known = {row["raw_sha256"] for row in disposable.query(DATABASE, "SELECT raw_sha256 FROM IndexedDocument")}
+    asked = arcade.indexed_hashes(disposable.ARCADE_HTTP, DATABASE, disposable.AUTH, known | {"0" * 64}, 30)
+    assert asked == known and known
 
 
 def test_a_scan_left_alone_keeps_the_pages_that_were_read(run):
@@ -99,26 +104,69 @@ def notes(tmp_path, monkeypatch):
     directory = tmp_path / "scans"
     directory.mkdir()
     old = time.time() - 46 * 24 * 3600
-    for name, content, age in (("fatta", '{"done": true}', None), ("aspetta", '{"retry_at": 9}', None),
-                               ("vecchia", '{"retry_at": 9}', old), ("rotta", '{"done"', None), ("nulla", "null", None)):
-        path = directory / f"{name}.json"
+    for name, content, age in (("fatta.json", '{"done": true}', None), ("aspetta.json", '{"retry_at": 9}', None),
+                               ("aspetta.json.12.tmp", '{"re', None), ("andata.json", '{"retry_at": 9}', None),
+                               ("andata.json.7.tmp", '{"re', None), ("vecchia.json", '{"retry_at": 9}', old),
+                               ("rotta.json", '{"done"', None), ("nulla.json", "null", None)):
+        path = directory / name
         path.write_text(content)
         if age:
             os.utime(path, (age, age))
-    return lambda: sorted(path.stem for path in directory.iterdir())
+    return lambda: sorted(path.name for path in directory.iterdir())
 
 
-def test_a_note_goes_once_its_scan_is_written_down(notes):
-    scans.forget(errors=1)
-    assert notes() == ["aspetta", "fatta", "nulla", "rotta"], "a file failed: its scan may not be in the memo"
-    scans.forget(errors=0)
-    assert notes() == ["aspetta", "nulla", "rotta"]
+KEPT = ["aspetta.json", "aspetta.json.12.tmp", "nulla.json", "rotta.json"]
+LIVE = {"fatta", "aspetta", "rotta", "nulla"}
+
+
+def test_a_note_goes_once_its_scan_is_written_down_or_its_file_has_gone(notes):
+    def not_asked(_hashes):
+        raise AssertionError("asked after a pass that was not clean")
+
+    scans.forget(False, not_asked)
+    assert notes() == sorted([*KEPT, "andata.json", "andata.json.7.tmp", "fatta.json"])
+    asked = []
+    scans.forget(True, lambda hashes: asked.append(hashes) or LIVE)
+    assert notes() == KEPT
+    assert asked == [LIVE | {"andata"}]
+
+
+def test_no_note_goes_when_the_index_does_not_answer(notes, capsys):
+    def down(_hashes):
+        raise arcade.ArcadeSchemaError("connection refused")
+
+    before = notes()
+    scans.forget(True, down)
+    assert notes() == [name for name in before if name != "vecchia.json"]
+    assert "connection refused" in capsys.readouterr().err
+
+
+def test_an_index_with_no_note_beside_it_is_not_asked(tmp_path, monkeypatch):
+    monkeypatch.setenv("COCOINDEX_DB", str(tmp_path / "coco.db"))
+    (tmp_path / "scans").mkdir()
+    scans.forget(True, lambda _hashes: pytest.fail("asked"))
+
+
+@pytest.mark.parametrize(("note", "reason"), [
+    ('{"retry_at": 99}', "later"), ('{"retry_at": 99, "done": true}', "no_text"), ('{"done": true}', "no_text"),
+    ("null", "no_text"), ('{"re', "no_text"), (None, "no_text"),
+])
+def test_a_scan_with_nothing_read_is_not_called_one_without_text(tmp_path, monkeypatch, note, reason):
+    monkeypatch.setenv("COCOINDEX_DB", str(tmp_path / "coco.db"))
+    monkeypatch.setattr(media, "extract_scanned_pdf", lambda _path, _name: "")
+    scan = tmp_path / "scan.pdf"
+    scan.write_bytes(b"%PDF")
+    if note is not None:
+        path = scans.note_for(media._content_sha256(str(scan)))
+        path.parent.mkdir()
+        path.write_text(note)
+    assert media._scan_text(str(scan), "scan.pdf").reason == reason
 
 
 def test_nothing_is_kept_outside_the_supervisor(monkeypatch):
     monkeypatch.setenv("COCOINDEX_DB", "")
     assert scans.note_for("ab12") is None
-    scans.forget(errors=0)
+    scans.forget(True, lambda _hashes: pytest.fail("asked"))
 
 
 def test_a_wait_ends_at_its_time():

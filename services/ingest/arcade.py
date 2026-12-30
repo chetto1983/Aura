@@ -410,6 +410,19 @@ def indexed_source_keys(
     return {row["source_key"] for row in body.get("result", []) if row.get("source_key")}
 
 
+def indexed_hashes(
+    base_url: str, database: str, auth: tuple[str, str], hashes: set[str], timeout_s: float
+) -> set[str]:
+    """Which of these contents the index has a file of."""
+    body = _post(
+        base_url, f"/api/v1/query/{urllib.parse.quote(database, safe='')}",
+        {"language": "sql", "limit": -1, "params": {"hashes": sorted(hashes)},
+         "command": f"SELECT DISTINCT raw_sha256 FROM {DOCUMENT_TYPE} WHERE raw_sha256 IN :hashes"},
+        auth, timeout_s,
+    )
+    return {row["raw_sha256"] for row in body.get("result", [])}
+
+
 def remove_document(
     base_url: str, database: str, auth: tuple[str, str], source_key: str, timeout_s: float
 ) -> None:

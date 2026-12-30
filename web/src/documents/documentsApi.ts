@@ -27,7 +27,7 @@ export interface FieldValue {
 
 /** Why a file cannot be read (docfields.DocumentRow.Unreadable); its words are
  * documents.workspace.unreadable's. */
-export type UnreadableReason = 'password' | 'empty' | 'broken' | 'no_text' | 'too_long';
+export type UnreadableReason = 'password' | 'empty' | 'broken' | 'no_text' | 'too_long' | 'later';
 
 export interface DocumentRow {
   readonly id: string;

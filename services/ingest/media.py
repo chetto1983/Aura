@@ -208,7 +208,11 @@ def _scan_text(path: str, file_name: str) -> str:
         return extract.Unreadable("password" if "Incorrect password" in str(error) else "broken")
     except TooLong:
         return extract.Unreadable("too_long")
-    return text or extract.Unreadable("no_text")
+    if text:
+        return text
+    # Asked of the note, for the memo of extract_scanned_pdf keeps the text alone.
+    left_alone = scans.left_alone(scans.note_for(_content_sha256(path)))
+    return extract.Unreadable("later" if left_alone else "no_text")
 
 
 def _content_sha256(path: str) -> str:

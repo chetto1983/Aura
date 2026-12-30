@@ -67,10 +67,11 @@ func (t *DocumentOpen) Spec() Spec {
 			"Use it whenever a hit reports requires_open, whenever the answer needs the whole file rather than " +
 			"a passage -- any count, sum, average, maximum, grouping, sort, cross-column filter or 'how many' " +
 			"over a spreadsheet or table, and any conversion -- and whenever the passages document_search " +
-			"returned do not actually contain the answer. Never use it on a hit that carries unreadable: no " +
-			"tool reads that file. A spreadsheet especially: it is indexed by its " +
+			"returned do not actually contain the answer. A spreadsheet especially: it is indexed by its " +
 			"description alone and carries no passages at all, so chunked text cannot answer an aggregate over " +
 			"one at any relevance while the file answers it exactly. " +
+			"Never use it on a hit that carries unreadable, " +
+			"unless the operator then asks for it (gives you the password, has you split the file). " +
 			"When a column holds codes rather than quantities -- the card calls them code, and postcodes, " +
 			"ISTAT and Belfiore codes, VAT and tax numbers, SKUs and IBANs all are -- load it as TEXT (pandas: " +
 			"dtype=str), or the leading zeros that make the value valid are silently dropped and the answer is " +

@@ -20,6 +20,7 @@ var unreadableSaid = map[string]string{
 	"broken":   "the file is damaged and cannot be opened; what helps: loading a new copy of it",
 	"no_text":  "no text was found in it; what helps: loading a clearer scan, or the file it was made from",
 	"too_long": "it is a scan of more than 20 pages, too long to be read; what helps: splitting it into parts of at most 20 pages and loading those",
+	"later":    "it could not be read for now; what helps: nothing the operator has to do, Aura will try it again by herself",
 }
 
 // viewDocument shadows the embedded Passages: encoding/json takes the shallower of two fields

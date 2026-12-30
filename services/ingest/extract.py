@@ -73,7 +73,8 @@ _TEXTUAL = {
 } | set(_LEGACY)
 
 class Unreadable(str):
-    """Why a file cannot be read: "password", "empty", "broken", "no_text" or "too_long".
+    """Why a file cannot be read: "password", "empty", "broken", "no_text", "too_long" or "later",
+    for a scan that is asked for again by itself (scans.py).
 
     It stands where the file's text, or the path to read, would: an empty string to all but
     whoever asks for the reason.

@@ -39,6 +39,11 @@ const WORDS: readonly (readonly [UnreadableReason, string, string])[] = [
     'È una scansione di oltre 20 pagine, non riesco a leggerla',
     'It is a scan of more than 20 pages, I can’t read it',
   ],
+  [
+    'later',
+    'Per ora non riesco a leggerlo. Riprovo più tardi.',
+    'I can’t read it for now. I’ll try again later.',
+  ],
 ];
 
 const locked = (unreadable: UnreadableReason): DocumentRow => ({

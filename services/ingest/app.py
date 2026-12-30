@@ -490,6 +490,10 @@ def _bucket_versus_index() -> tuple[set[str], set[str]]:
     )
 
 
+def _indexed_hashes(hashes: set[str]) -> set[str]:
+    return arcade.indexed_hashes(ARCADE_HTTP, ARCADE_DB, ("root", ARCADE_PASSWORD), hashes, 60.0)
+
+
 def _bucket_keys() -> set[str]:
     return source.expected_keys(_S3_CONFIG)
 
@@ -568,7 +572,7 @@ def _catch_up() -> int:
     before = _bucket_keys()
     errors = _error_count(asyncio.run(_update_publishing_status()))
     code = _exit_code(audit_pass(errors, before), errors)
-    scans.forget(errors)
+    scans.forget(code == 0, _indexed_hashes)
     if code == 0 and _DB_URL:
         asyncio.run(changes.prune_covered(_DB_URL, _S3_CONFIG.identity_id, _S3_CONFIG.bucket))
     return code

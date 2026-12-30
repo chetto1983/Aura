@@ -66,7 +66,8 @@ func (t *DocumentSearch) Spec() Spec {
 			"evidence with its size, passage count and index time, and the answer carries an explicit " +
 			"degradation or abstention status. " +
 			"A document with unreadable is in the library but its text could not be read: do not open it and " +
-			"try no other tool on it. Tell the operator which file it is, why it cannot be read and what " +
+			"try no other tool on it, unless the operator then asks for it (gives you the password, has you " +
+			"split the file). Tell the operator which file it is, why it cannot be read and what " +
 			"helps, as the value says, never that nothing was found in it; its score and its place in the " +
 			"list say nothing of whether it holds the answer. " +
 			"Read the passages before answering: a filename match alone is not evidence, and abstained:true " +

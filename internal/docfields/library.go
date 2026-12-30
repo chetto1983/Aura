@@ -36,7 +36,7 @@ type DocumentRow struct {
 	// "skipped" for what is no paper, or "before" for one that waits for the person's word.
 	Fill string `json:"fill,omitempty"`
 	// Unreadable is why the file cannot be read, as the ingest recorded it: "password", "empty",
-	// "broken", "no_text" or "too_long"; absent for one that can.
+	// "broken", "no_text", "too_long" or "later", when it will be tried again; absent for one that can.
 	Unreadable string `json:"unreadable,omitempty"`
 	// Match is the document's best-scoring passage, when a search looked in the text and found it there.
 	Match *PassageMatch `json:"match,omitempty"`
