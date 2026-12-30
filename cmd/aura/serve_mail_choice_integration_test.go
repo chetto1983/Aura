@@ -39,7 +39,7 @@ func (s *scriptedFollows) Tick(context.Context, string) (mailfollow.Outcome, err
 func TestAFollowedMailFollowsTheChoiceToThePhone(t *testing.T) {
 	homes, pool, owner, _ := taskHomes(t)
 	ctx := identityctx.WithIdentityID(t.Context(), owner)
-	devices := phoneOf(t, pool, owner)
+	devices := deviceOf(t, pool, owner)
 	account := int64(uuid.New().ID())
 	if err := db.WithIdentityTxRaw(ctx, pool, owner, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `INSERT INTO aura.telegram_accounts (telegram_user_id, identity_id) VALUES ($1, $2)`, account, owner)
