@@ -42,12 +42,24 @@ func validPhone(number, abroad *phonenumbers.PhoneNumber) (string, error) {
 	// +39 (0)331 1234567 is also a number of Gallarate, but who writes the zero in brackets means it goes.
 	case isItalianMobile(abroad):
 		return writePhone(abroad), nil
-	case phonenumbers.IsValidNumber(number):
+	case isValid(number):
 		return writePhone(number), nil
-	case abroad != nil && phonenumbers.IsValidNumber(abroad):
+	case abroad != nil && isValid(abroad):
 		return writePhone(abroad), nil
 	}
 	return "", errNotAPhone
+}
+
+// isValid is the library's answer, except for a voicemail written without + or 00: Google's data has
+// Italian ones of 11 and 12 digits from 3, which a number abroad without its code would become.
+func isValid(number *phonenumbers.PhoneNumber) bool {
+	switch number.GetCountryCodeSource() {
+	case phonenumbers.PhoneNumber_FROM_DEFAULT_COUNTRY, phonenumbers.PhoneNumber_FROM_NUMBER_WITHOUT_PLUS_SIGN:
+		if phonenumbers.GetNumberType(number) == phonenumbers.VOICEMAIL {
+			return false
+		}
+	}
+	return phonenumbers.IsValidNumber(number)
 }
 
 // readPhone reads a number as it is written and, when there is one in brackets, without its zero.
@@ -70,13 +82,13 @@ func readPhone(entry string) (number, abroad *phonenumbers.PhoneNumber, err erro
 }
 
 func parsePhone(written, extension string) (number, abroad *phonenumbers.PhoneNumber, err error) {
-	number, err = phonenumbers.Parse(written+extension, home)
+	number, err = phonenumbers.ParseAndKeepRawInput(written+extension, home)
 	if err != nil {
 		return nil, nil, errNotAPhone
 	}
 	if shorter := strings.Replace(written, "(0)", "", 1); shorter != written {
 		// What cannot be read without its zero is read with it alone.
-		abroad, _ = phonenumbers.Parse(shorter+extension, home)
+		abroad, _ = phonenumbers.ParseAndKeepRawInput(shorter+extension, home)
 	}
 	return number, abroad, nil
 }

@@ -37,7 +37,9 @@ func TestPhoneIsFoundAsItIsKept(t *testing.T) {
 		{"02 123456", "+3902123456", nil},
 		{"3248682055", "+393248682055", nil},
 		{"0039 02 123456", "+3902123456", nil},
-		{"123456", "+39123456", nil},
+		// What is possible but not valid is looked for only when it is written with a +.
+		{"123456", "", errNotAPhone},
+		{"41 44 668 18 00", "", errNotAPhone},
 		{"12", "", errNotAPhone},
 		{"+39 02 1", "", errNotAPhone},
 		{"+39 1234567890123456", "", errNotAPhone},

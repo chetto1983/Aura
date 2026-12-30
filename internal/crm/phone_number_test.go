@@ -142,6 +142,16 @@ func TestStoredPhone(t *testing.T) {
 		{"(0)335 0000000", "+393350000000"},
 		{"(0)331 1234567", "+393311234567"},
 		{"0331 1234567", "+3903311234567"},
+		// Eleven or twelve digits that begin with 3 are a voicemail of Italy to Google's data: without
+		// their code they are a number abroad, or a mobile with a digit too many.
+		{"33 1 42 68 53 00", ""},
+		{"34 91 123 45 67", ""},
+		{"351 21 234 5678", ""},
+		{"385 1 234 5678", ""},
+		{"386 1 234 56 78", ""},
+		{"335 12345678", ""},
+		// Ten digits that are a number of Italy too are read as one, though written for Brussels.
+		{"32 2 555 12 12", "+393225551212"},
 		{"12", ""},
 		{"chiamare dopo", ""},
 		{"02 7654321 ufficio", ""},
