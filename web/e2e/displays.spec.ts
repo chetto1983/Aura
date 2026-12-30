@@ -219,7 +219,7 @@ test.describe('Phase 26 — typed displays (desktop + mobile)', () => {
     await expect(page.getByText(/metadata host blocked/)).toHaveCount(0);
   });
 
-  test('a swarm_spawn call of an old chat is a step of the turn: no card, no worker id', async ({
+  test('a swarm_spawn call of an old chat is not drawn: no card, no step, no work line', async ({
     page,
   }) => {
     const display = {
@@ -230,9 +230,9 @@ test.describe('Phase 26 — typed displays (desktop + mobile)', () => {
     await openWith(page, 'Workers done.', display, 'swarm_spawn');
 
     await expect(page.getByText('Workers done.')).toBeVisible({ timeout: 15000 });
-    await expandToolRow(page);
-    await expect(page.getByRole('list', { name: 'Agents', exact: true })).toHaveCount(0);
-    await expect(page.getByText(/child-aaa/)).toHaveCount(0);
+    await expect(page.getByTestId('tool-row')).toHaveCount(0);
+    await expect(page.getByTestId('work-line')).toHaveCount(0);
+    await expect(page.getByText(/child-aaa|Agents/)).toHaveCount(0);
   });
 
   test('table card supports sort / filter / copy / CSV and paginates rows', async ({ page }) => {

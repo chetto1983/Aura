@@ -333,7 +333,9 @@ SELECT (job.payload->>'fanout_key')::text AS fanout_key,
           ELSE left(COALESCE(job.payload->>'goal', ''), 60) END)::text AS title,
     COALESCE(job.payload->>'conversation_id', '')::text AS conversation_id,
     COALESCE(job.payload->>'child_id', job.id::text)::text AS child_id,
-    job.status, job.created_at
+    job.status, job.created_at,
+    (CASE WHEN job.status IN ('queued', 'running', 'awaiting_input') THEN NULL
+          ELSE COALESCE(job.completed_at, job.updated_at) END)::timestamptz AS ended_at
 FROM aura.ingestion_jobs job
 WHERE job.identity_id = $1
   AND job.job_type = 'swarm_delegation'
@@ -341,8 +343,13 @@ WHERE job.identity_id = $1
       SELECT recent.payload->>'fanout_key' FROM aura.ingestion_jobs recent
       WHERE recent.identity_id = $1
         AND recent.job_type = 'swarm_delegation'
-        AND (recent.created_at >= $2::timestamptz
-             OR recent.status IN ('queued', 'running', 'awaiting_input'))
+        AND (recent.status IN ('queued', 'running', 'awaiting_input')
+             OR COALESCE(recent.completed_at, recent.updated_at) >= $2::timestamptz)
+  )
+  AND EXISTS (
+      SELECT 1 FROM aura.conversations chat
+      WHERE chat.identity_id = $1
+        AND chat.id::text = job.payload->>'conversation_id'
   )
 ORDER BY job.created_at, COALESCE((job.payload->>'goal_index')::int, 0), job.id
 `
@@ -359,11 +366,12 @@ type ListActivityDelegationJobsRow struct {
 	ChildID        string             `json:"child_id"`
 	Status         string             `json:"status"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	EndedAt        pgtype.Timestamptz `json:"ended_at"`
 }
 
 // The background jobs the Activity panel shows: every worker of each job (one fan-out key) that
-// began since a time or has a worker still unfinished. Named fields only: a payload can hold a
-// parked worker's whole history.
+// has a worker still unfinished or ended since a time, whenever it began. A job of a deleted chat
+// is not listed. Named fields only: a payload can hold a parked worker's whole history.
 func (q *Queries) ListActivityDelegationJobs(ctx context.Context, arg ListActivityDelegationJobsParams) ([]ListActivityDelegationJobsRow, error) {
 	rows, err := q.db.Query(ctx, listActivityDelegationJobs, arg.IdentityID, arg.Since)
 	if err != nil {
@@ -380,6 +388,7 @@ func (q *Queries) ListActivityDelegationJobs(ctx context.Context, arg ListActivi
 			&i.ChildID,
 			&i.Status,
 			&i.CreatedAt,
+			&i.EndedAt,
 		); err != nil {
 			return nil, err
 		}

@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
+	"strings"
 )
 
 // swarmRunner is the engine seam swarm_spawn delegates to. It is defined HERE (in
@@ -120,8 +122,8 @@ func (e *SwarmSpawn) Spec() Spec {
 	}
 }
 
-// Execute unmarshals the arguments, rejects an over-cap call with a model-readable inline
-// error (D-13, no runner call), and otherwise delegates to the injected runner. A
+// Execute unmarshals the arguments, rejects an over-cap call or a blank goal with a model-readable
+// inline error (D-13, no runner call), and otherwise delegates to the injected runner. A
 // missing runner is a real Go error (composition-root wiring bug); domain
 // rejections ride in the NewResult string so the model self-corrects.
 func (e *SwarmSpawn) Execute(ctx context.Context, raw json.RawMessage) (ToolResult, error) {
@@ -133,6 +135,10 @@ func (e *SwarmSpawn) Execute(ctx context.Context, raw json.RawMessage) (ToolResu
 		return NewResult(ctx, fmt.Sprintf(
 			"error: too many goals — %d exceeds the AURA_SWARM_MAX_GOALS cap of %d; split into fewer parallel subtasks or answer directly",
 			len(a.Goals), e.Caps.MaxGoals))
+	}
+	// A job's row is named by its title or its first goal.
+	if slices.ContainsFunc(a.Goals, func(goal string) bool { return strings.TrimSpace(goal) == "" }) {
+		return NewResult(ctx, "error: a goal is blank — every goal must be a complete brief; write it or leave it out")
 	}
 	if e.Runner == nil {
 		return ToolResult{}, fmt.Errorf("swarm_spawn: runner is not configured")

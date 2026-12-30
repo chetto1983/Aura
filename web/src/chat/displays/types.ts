@@ -30,7 +30,6 @@ export type DisplayKind =
   | 'table'
   | 'stats'
   | 'system_event'
-  | 'swarm_report'
   | 'todo'
   | 'terminal'
   | 'diff'
@@ -169,8 +168,6 @@ export interface DisplayPayload {
   readonly table?: DisplayTable;
   readonly stats?: DisplayStats;
   readonly system?: DisplaySystem;
-  /** type=swarm_report: the workers a call sent out, which its row only counts. */
-  readonly swarm?: readonly unknown[];
   readonly todo?: DisplayTodo;
   readonly terminal?: DisplayTerminal;
   readonly diff?: DisplayDiff;

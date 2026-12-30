@@ -22,7 +22,6 @@ func TestSwarmSpawnTitle(t *testing.T) {
 		{"long goal of emoji", "", emoji, strings.Repeat("🧪", 60)},
 		{"long title", emoji, "cerca", strings.Repeat("🧪", 60)},
 		{"quotes and markup survive jsonb", `«Prezzi» <b>"sotto" 400€</b> \n`, "cerca", `«Prezzi» <b>"sotto" 400€</b> \n`},
-		{"nothing to name it by", "", "", ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

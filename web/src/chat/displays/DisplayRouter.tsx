@@ -106,9 +106,6 @@ export function DisplayRouter({ payload, argsText, result }: DisplayRouterProps)
       ) : (
         raw()
       );
-    // A step like any other, but its result holds the workers' ids, which no person is shown.
-    case 'swarm_report':
-      return <ToolResultPanel argsText={argsText} />;
     case 'local_artifact':
       return payload.artifact && typeof payload.artifact.filename === 'string' ? (
         <LocalArtifactDisplay payload={payload} />

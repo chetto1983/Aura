@@ -67,12 +67,22 @@ describe('workStep', () => {
     expect(drawn(messages)).toEqual([[], ['run 0', 'part 1', 'run 2']]);
   });
 
-  it('a swarm_spawn call is a step like any other', () => {
-    const messages = [
-      user,
-      assistant([tool('a'), tool('x', { display: { type: 'swarm_report' } }), tool('b')]),
-    ];
-    expect(ids(messages, 1, 0)).toEqual(['a', 'x', 'b']);
+  const spawn = (over: Partial<WorkPart> = {}) => tool('s', { toolName: 'swarm_spawn', ...over });
+
+  it.each<[string, Partial<WorkPart>]>([
+    ['answered', {}],
+    ['running', { result: undefined }],
+    ['refused', { isError: true }],
+    ['of an old chat, with its report', { display: { type: 'swarm_report' } }],
+  ])('a swarm_spawn call %s is not drawn: no row, no line, no break', (_, over) => {
+    const status = { type: over.result === undefined && 'result' in over ? 'running' : 'complete' };
+    const alone = [user, assistant([spawn(over)], { status })];
+    expect(drawn(alone)).toEqual([[], []]);
+    expect(isSilentMessage(alone, 1)).toBe(true);
+    expect(workStep(alone, 1, 0)).toBeNull();
+
+    const between_ = [user, assistant([tool('a'), spawn(over), tool('b')], { status })];
+    expect(ids(between_, 1, 0)).toEqual(['a', 'b']);
   });
 
   it('an image being made ends the run; a finished or failed media call is a member', () => {

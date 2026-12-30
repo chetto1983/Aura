@@ -57,7 +57,7 @@ function payload(over: Partial<DisplayPayload> & Pick<DisplayPayload, 'type'>): 
 }
 
 describe('resultMeta — collapsed hint per payload type', () => {
-  it('counts web results, table rows, and swarm workers', () => {
+  it('counts web results and table rows', () => {
     expect(
       resultMeta(
         payload({ type: 'web_result', web_results: [{ title: 't', url: 'u' }] }),
@@ -67,15 +67,6 @@ describe('resultMeta — collapsed hint per payload type', () => {
     expect(
       resultMeta(payload({ type: 'table', table: { columns: ['a'], rows: [['1'], ['2']] } }), ''),
     ).toEqual({ key: 'display.table.rowCount', count: 2 });
-    expect(
-      resultMeta(
-        payload({
-          type: 'swarm_report',
-          swarm: [{ goal_index: 0, child_id: 'c', status: 'ok' }],
-        }),
-        '',
-      ),
-    ).toEqual({ key: 'chat.tool.meta.workers', count: 1 });
   });
 
   it('labels code with the resolved lang prefix + line count', () => {

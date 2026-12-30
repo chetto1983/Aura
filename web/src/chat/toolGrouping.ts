@@ -102,6 +102,8 @@ function placeOf(part: WorkPart, messageRunning: boolean): 'work' | 'blank' | 'd
   if (part.type === 'reasoning') return 'work';
   if (part.type === 'text') return (part.text ?? '').trim() === '' ? 'blank' : 'drawn';
   if (part.type !== 'tool-call') return 'drawn';
+  // A background job is told under Aura's figure and in Attività, never in the chat.
+  if (part.toolName === 'swarm_spawn') return 'blank';
   if (part.display !== undefined && INLINE_DISPLAY_TYPES.has(part.display.type)) return 'drawn';
   const running = messageRunning && part.result === undefined && part.isError !== true;
   const state = generationState(part.toolName ?? '', running ? 'running' : 'complete', part.result);

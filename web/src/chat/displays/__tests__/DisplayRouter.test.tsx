@@ -194,20 +194,6 @@ describe('DisplayRouter (DISP-02 / D-FALLBACK)', () => {
     expect(screen.getByText('raw long patch').tagName.toLowerCase()).toBe('pre');
   });
 
-  it('shows a swarm_report call’s arguments and never its result, which names the workers', () => {
-    const payload = { type: 'swarm_report', tool_call_id: 't', swarm: [] } as DisplayPayload;
-    render(
-      <DisplayRouter
-        payload={payload}
-        toolName="swarm_spawn"
-        argsText='{"title":"Tre mini PC","goals":["confronta"]}'
-        result='{"job":"f-1","workers":[{"child_id":"w1-x"}]}'
-      />,
-    );
-    expect(document.body.textContent).toContain('Tre mini PC');
-    expect(document.body.textContent).not.toMatch(/f-1|w1-x/);
-  });
-
   it.each(['system_event', 'local_artifact', 'document', 'web_result', 'code'])(
     'keeps a %s payload with no data slot in the raw panel',
     (type) => {

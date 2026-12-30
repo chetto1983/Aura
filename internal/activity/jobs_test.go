@@ -31,6 +31,9 @@ func workers(key, title string, at time.Time, statuses ...string) []documents.Ac
 			FanoutKey: key, Title: title, ConversationID: "conv-" + key,
 			ChildID: fmt.Sprintf("%s-w%d", key, i+1), Status: status, CreatedAt: at,
 		}
+		if status != "queued" && status != "running" && status != "awaiting_input" {
+			out[i].EndedAt = at.Add(time.Duration(i) * time.Minute)
+		}
 	}
 	return out
 }
@@ -70,15 +73,23 @@ func TestJobRows(t *testing.T) {
 			}
 			row := rows[0]
 			if row.Kind != "job" || row.ID != "f-1" || row.Title != "Tre mini PC" || row.Status != tc.want ||
-				row.ConversationID != "conv-f-1" || !row.At.Equal(midnight.Add(time.Hour)) || len(row.Children) != len(tc.statuses) {
+				row.ConversationID != "conv-f-1" || len(row.Children) != len(tc.statuses) {
 				t.Fatalf("row = %+v, want status %s", row, tc.want)
+			}
+			// Unfinished: the hour it began. Ended: the hour its last worker ended.
+			at := midnight.Add(time.Hour)
+			if tc.want == "done" || tc.want == "stopped" || tc.want == "failed" {
+				at = at.Add(time.Duration(len(tc.statuses)-1) * time.Minute)
+			}
+			if !row.At.Equal(at) {
+				t.Fatalf("at = %v, want %v", row.At, at)
 			}
 		})
 	}
 }
 
-// An unfinished job stands under today however long ago it began; a finished one stands on the day
-// it began, among that day's rows, newest first.
+// An unfinished job stands under today however long ago it began; an ended one stands on the day
+// it ended, whenever it began, newest first.
 func TestJobRowsStandOnTheirDay(t *testing.T) {
 	loc := rome(t)
 	now := time.Date(2026, 12, 30, 10, 0, 0, 0, loc)
@@ -86,8 +97,13 @@ func TestJobRowsStandOnTheirDay(t *testing.T) {
 	var all []documents.ActivityJob
 	all = append(all, workers("f-old-running", "a", midnight.AddDate(0, 0, -5), "running")...)
 	all = append(all, workers("f-y-waiting", "b", midnight.Add(-time.Hour), "awaiting_input")...)
-	all = append(all, workers("f-y-done", "c", midnight.Add(-2*time.Hour), "succeeded")...)
-	all = append(all, workers("f-today-done", "d", midnight.Add(2*time.Hour), "succeeded", "succeeded")...)
+	old := workers("f-old-ended-today", "c", midnight.AddDate(0, 0, -5), "succeeded", "succeeded")
+	old[0].EndedAt, old[1].EndedAt = midnight.Add(3*time.Hour), midnight.AddDate(0, 0, -4)
+	all = append(all, old...)
+	crossed := workers("f-began-y-ended-today", "d", midnight.Add(-2*time.Hour), "succeeded")
+	crossed[0].EndedAt = midnight.Add(time.Hour)
+	all = append(all, crossed...)
+	all = append(all, workers("f-y-done", "e", midnight.Add(-3*time.Hour), "succeeded")...)
 	r := readerAt(&fakeScheduler{}, loc, now)
 	r.Jobs = &fakeJobs{jobs: all}
 	snap, err := r.Snapshot(context.Background(), "alice")
@@ -100,11 +116,34 @@ func TestJobRowsStandOnTheirDay(t *testing.T) {
 		}
 		return out
 	}
-	if got := ids(snap.Days[0].Rows); !slices.Equal(got, []string{"f-today-done", "f-y-waiting", "f-old-running"}) {
-		t.Errorf("today = %v", got)
+	want := []string{"f-old-ended-today", "f-began-y-ended-today", "f-y-waiting", "f-old-running"}
+	if got := ids(snap.Days[0].Rows); !slices.Equal(got, want) {
+		t.Errorf("today = %v, want %v", got, want)
 	}
 	if got := ids(snap.Days[1].Rows); !slices.Equal(got, []string{"f-y-done"}) {
 		t.Errorf("yesterday = %v", got)
+	}
+}
+
+// The day's cap counts an unfinished job but never leaves it out, however old it sorts.
+func TestTheDaysCapKeepsUnfinishedJobs(t *testing.T) {
+	at := time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC)
+	rows := []Row{
+		{Kind: "run", ID: "r1", At: at}, {Kind: "run", ID: "r2", At: at.Add(-time.Minute)},
+		{Kind: "job", ID: "done", Status: "done", At: at.Add(-2 * time.Minute)},
+		{Kind: "job", ID: "running", Status: "running", At: at.Add(-time.Hour)},
+		{Kind: "job", ID: "waiting", Status: "waiting", At: at.Add(-2 * time.Hour)},
+	}
+	day := Assemble(Window{Date: "2026-12-30"}, rows, nil, 3)
+	var got []string
+	for _, row := range day.Rows {
+		got = append(got, row.ID)
+	}
+	if !slices.Equal(got, []string{"r1", "running", "waiting"}) || day.Omitted != 2 {
+		t.Fatalf("rows = %v omitted %d", got, day.Omitted)
+	}
+	if day := Assemble(Window{}, rows, nil, 1); len(day.Rows) != 2 || day.Omitted != 3 {
+		t.Fatalf("more unfinished than the cap: %+v", day)
 	}
 }
 

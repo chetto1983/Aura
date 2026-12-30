@@ -21,8 +21,6 @@ export interface PresenceSignals {
   readonly running: boolean;
   readonly approvalPending: boolean;
   readonly questionPending: boolean;
-  readonly workerRunning: boolean;
-  readonly workerAsking: boolean;
   readonly parked: boolean;
   readonly beat: RunBeat | null;
 }
@@ -31,9 +29,9 @@ export function derivePresenceState(signals: PresenceSignals): PresenceState {
   const ranked: readonly (readonly [boolean, PresenceState])[] = [
     [signals.beat === 'error', 'error'],
     [signals.approvalPending, 'awaiting-approval'],
-    [signals.questionPending || signals.workerAsking, 'needs-input'],
+    [signals.questionPending, 'needs-input'],
     [signals.beat === 'success', 'success'],
-    [signals.running || signals.parked || signals.workerRunning, 'working'],
+    [signals.running || signals.parked, 'working'],
   ];
   return ranked.find(([shown]) => shown)?.[1] ?? 'idle';
 }

@@ -15,10 +15,12 @@ import (
 type ActivityJob struct {
 	FanoutKey, Title, ConversationID, ChildID, Status string
 	CreatedAt                                         time.Time
+	// EndedAt is zero while the worker runs or waits.
+	EndedAt time.Time
 }
 
-// ListActivityDelegationJobs returns the workers of identityID's jobs that began since or have
-// not ended, oldest job first and each job's workers in goal order.
+// ListActivityDelegationJobs returns the workers of identityID's jobs that ended since or have
+// not ended, of chats that are still there, oldest job first and each job's workers in goal order.
 func (s *PostgresIngestionJobStore) ListActivityDelegationJobs(ctx context.Context, identityID string, since time.Time) ([]ActivityJob, error) {
 	owner, err := db.ParseUUID("ingestion job identity id", identityID)
 	if err != nil {
@@ -39,7 +41,7 @@ func (s *PostgresIngestionJobStore) ListActivityDelegationJobs(ctx context.Conte
 	for i, row := range rows {
 		jobs[i] = ActivityJob{
 			FanoutKey: row.FanoutKey, Title: row.Title, ConversationID: row.ConversationID,
-			ChildID: row.ChildID, Status: row.Status, CreatedAt: row.CreatedAt.Time,
+			ChildID: row.ChildID, Status: row.Status, CreatedAt: row.CreatedAt.Time, EndedAt: row.EndedAt.Time,
 		}
 	}
 	return jobs, nil

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { present } from '../../activity/activityWords';
+import { isUnfinished } from '../../activity/jobWords';
 import { useActivity } from '../../activity/useActivity';
 import { AuraLoop } from '../avatar/AuraLoop';
 import { formatElapsed } from '../durationFormat';
@@ -15,8 +16,9 @@ import { useAnimateAura } from '@/theme/animate';
 // hidden in idle; there the visible line is the name, out of the accessibility tree, so a screen
 // reader never hears "Aura" on each return to idle. While Aura works, the line counts the
 // seconds from the moment it started showing them, out of the live region, which would
-// otherwise interrupt every second. While only a background job runs, the line says its title, or
-// how many run: the jobs are the Activity panel's own, so the figure says them on every device.
+// otherwise interrupt every second. When the chat would be idle and a background job is unfinished,
+// Aura works and the line says its title, or how many there are: the jobs are the Activity panel's
+// own, so the figure says them on every device.
 
 function lineKey(state: PresenceState) {
   switch (state) {
@@ -82,25 +84,23 @@ export function AgentPresence({
   const activity = useChatActivity();
   // An unfinished job stands under today.
   const today = useActivity().data?.days[0]?.rows ?? [];
-  const jobs = today.filter((row) => row.kind === 'job');
-  const atWork = jobs.filter((row) => row.status === 'running');
+  const jobs = today.filter((row) => row.kind === 'job' && isUnfinished(row));
   const still = !useAnimateAura();
   const run = useThreadRun(activity);
-  const state = derivePresenceState({
+  const chatState = derivePresenceState({
     running: run.running,
     approvalPending: activity.approvalPending,
     questionPending: activity.questionPending,
-    workerRunning: atWork.length > 0,
-    workerAsking: jobs.some((row) => row.status === 'waiting'),
     parked: run.parked,
     beat: run.beat,
   });
+  const onJobs = chatState === 'idle' && jobs.length > 0;
+  const state = onJobs ? 'working' : chatState;
 
   const idle = state === 'idle';
-  const onJobs = state === 'working' && !run.running && !run.parked && atWork.length > 0;
-  const title = atWork.length === 1 ? atWork[0]?.title : undefined;
+  const title = jobs.length === 1 ? jobs[0]?.title : undefined;
   let words = t(lineKey(state));
-  if (onJobs && atWork.length > 1) words = t('activity.job.count', { count: atWork.length });
+  if (onJobs && jobs.length > 1) words = t('activity.job.count', { count: jobs.length });
   else if (onJobs && present(title)) words = title;
   if (variant === 'bar') {
     return (

@@ -187,27 +187,35 @@ describe('AgentPresence', () => {
     expect(line()).toBe('Waiting for your approval');
   });
 
-  it('says the title of the one job that runs, and how many when there are more', () => {
+  it('says the title of the one unfinished job, and how many when there are more', () => {
     const { rerender } = render(view({}, [job('running')]));
     expect(presence().dataset.state).toBe('working');
     expect(line()).toBe('Tre mini PC');
     expect(screen.queryByTestId('presence-elapsed')).toBeNull();
-    rerender(view({}, [job('running'), job('done', 'Vecchio'), job('running', 'Prezzi')]));
+    rerender(view({}, [job('waiting')]));
+    expect(presence().dataset.state).toBe('working');
+    expect(line()).toBe('Tre mini PC');
+    rerender(view({}, [job('running'), job('done', 'Vecchio'), job('waiting', 'Prezzi')]));
     expect(line()).toBe('2 jobs running');
     rerender(view({}, [job('done'), job('failed'), job('stopped')]));
     expect(line()).toBe('Available');
   });
 
-  it('keeps today’s words over a job while an answer runs or a card waits', () => {
-    const rows = [job('running')];
+  it('keeps today’s words while an answer runs, a card waits or an answer just ended', () => {
+    const rows = [job('waiting')];
     const { rerender } = render(view({ running: true }, rows));
     expect(line()).toBe('Working…');
     rerender(view({ approvalPending: true }, rows));
     expect(line()).toBe('Waiting for your approval');
     rerender(view({ questionPending: true }, rows));
     expect(line()).toBe('Waiting for your answer');
-    rerender(view({}, [job('waiting'), job('running', 'Prezzi')]));
-    expect(line()).toBe('Waiting for your answer');
+    rerender(view({ running: true }, rows));
+    rerender(view({}, rows));
+    expect(line()).toBe('Done');
+    act(() => {
+      vi.advanceTimersByTime(BEAT_MS);
+    });
+    expect(line()).toBe('Tre mini PC');
   });
 
   it('says the job’s title to assistive tech on the phone bar too', () => {

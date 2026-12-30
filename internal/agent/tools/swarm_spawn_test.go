@@ -118,6 +118,22 @@ func TestSwarmSpawnDelegatesContext(t *testing.T) {
 	}
 }
 
+// A job's row is named by its title or its first goal, so no goal may be blank.
+func TestSwarmSpawnRefusesABlankGoal(t *testing.T) {
+	r := &fakeSwarmRunner{}
+	tool := &SwarmSpawn{Runner: r, Caps: SwarmCaps{MaxGoals: 8}}
+	ctx := ctxWith(t, "sess-swarm", "call-swarm")
+	for _, args := range []string{`{"title":"t","goals":[""]}`, `{"goals":["cerca","  \n\t "]}`} {
+		res, err := tool.Execute(ctx, json.RawMessage(args))
+		if err != nil {
+			t.Fatalf("%s: a blank goal is the model's to read, not a Go error: %v", args, err)
+		}
+		if r.called || !strings.HasPrefix(res.Preview, "error: a goal is blank") {
+			t.Fatalf("%s: preview %q, runner called %v", args, res.Preview, r.called)
+		}
+	}
+}
+
 // The title reaches the runner as the model wrote it, and the schema asks for it; a call without
 // one is still a call.
 func TestSwarmSpawnTitleArgument(t *testing.T) {

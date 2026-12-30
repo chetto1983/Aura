@@ -89,7 +89,8 @@ type Day struct {
 	ApprovalsOmitted int
 }
 
-// Assemble orders a window's rows and approvals newest first and keeps the first limit of each.
+// Assemble orders a window's rows and approvals newest first and keeps the first limit of each. An
+// unfinished job counts towards the limit and is kept wherever it sorts.
 func Assemble(w Window, rows, approvals []Row, limit int) Day {
 	day := Day{Date: w.Date}
 	day.Rows, day.Omitted = newestFirst(rows, limit)
@@ -100,10 +101,24 @@ func Assemble(w Window, rows, approvals []Row, limit int) Day {
 func newestFirst(rows []Row, limit int) ([]Row, int) {
 	sorted := append([]Row{}, rows...)
 	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].At.After(sorted[j].At) })
-	if len(sorted) > limit {
-		return sorted[:limit], len(sorted) - limit
+	room := limit
+	for _, row := range sorted {
+		if row.unfinished() {
+			room--
+		}
 	}
-	return sorted, 0
+	kept := make([]Row, 0, min(len(sorted), limit))
+	for _, row := range sorted {
+		switch {
+		case row.unfinished():
+		case room > 0:
+			room--
+		default:
+			continue
+		}
+		kept = append(kept, row)
+	}
+	return kept, len(sorted) - len(kept)
 }
 
 // Snapshot is everything the panel shows, for one identity.
