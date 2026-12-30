@@ -1,0 +1,45 @@
+{
+ "name": "files-of-the-largest-size",
+ "prepare": [],
+ "steps": [
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "create-upload-url",
+   "arguments": {"filename":"grande.pdf"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"expires_at":"<now+300 0000-00-00T00:00:00+00:00>","headers":{"Content-Type":"application/octet-stream"},"upload_id":"<upload 1>","url":"http://127.0.0.1:8089/mcp/uploads/<upload 1>?expires=<now+300>&signature=<signature>"},"type":"text"}],"structuredContent":{"expires_at":"<now+300 0000-00-00T00:00:00+00:00>","headers":{"Content-Type":"application/octet-stream"},"upload_id":"<upload 1>","url":"http://127.0.0.1:8089/mcp/uploads/<upload 1>?expires=<now+300>&signature=<signature>"}},
+   "rows": []},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {"Content-Type":"application/octet-stream"}, "call": "PUT /mcp/uploads/<upload 1>?expires=<expires>&signature=<signature>",
+   "arguments": {"body":"<file largest>"},
+   "is_error": false,
+   "answer": {"status":204},
+   "rows": [],
+   "bucket": [
+    {"change":"created","key":"tmp/<upload 1>","size":10485760,"type":"application/pdf"}
+   ]},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "upload-file",
+   "arguments": {"filename":"grande.pdf","upload_id":"<upload 1>"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"file_id":"<uuid 1>","mime_type":"application/pdf","name":"grande.pdf","size":10485760,"suggested_markdown":"[grande.pdf](http://127.0.0.1:8089/media/<uuid 1>)","url":"http://127.0.0.1:8089/media/<uuid 1>?expires=<now+1800>&signature=<signature>"},"type":"text"}],"structuredContent":{"file_id":"<uuid 1>","mime_type":"application/pdf","name":"grande.pdf","size":10485760,"suggested_markdown":"[grande.pdf](http://127.0.0.1:8089/media/<uuid 1>)","url":"http://127.0.0.1:8089/media/<uuid 1>?expires=<now+1800>&signature=<signature>"}},
+   "rows": [
+    {"table":"media","change":"created","id":"<media 1>","after":{"collection_name":"pending-uploads","conversions_disk":"s3","created_at":"<now 0000-00-00T00:00:00>","custom_properties":{"source":"signed_put","uploaded_by":"01maxk2ma5k4g5mw1kmyhdht9y"},"disk":"s3","file_name":"<object 1>.pdf","generated_conversions":[],"manipulations":[],"mime_type":"application/pdf","model_id":"01maxk2cb3yb7wy2anr34drd5c","model_type":"workspace","name":"grande.pdf","order_column":1,"responsive_images":[],"size":10485760,"updated_at":"<now 0000-00-00T00:00:00>","uuid":"<uuid 1>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ],
+   "bucket": [
+    {"change":"deleted","key":"tmp/<upload 1>","size":10485760,"type":"application/pdf"},
+    {"change":"created","key":"uploads/<uuid 1>/<object 1>.pdf","size":10485760,"type":"application/pdf"}
+   ]},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "upload-file",
+   "arguments": {"base64":"<base64 of largest>","filename":"grande.pdf"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"file_id":"<uuid 2>","mime_type":"application/pdf","name":"grande.pdf","size":10485760,"suggested_markdown":"[grande.pdf](http://127.0.0.1:8089/media/<uuid 2>)","url":"http://127.0.0.1:8089/media/<uuid 2>?expires=<now+1800>&signature=<signature>"},"type":"text"}],"structuredContent":{"file_id":"<uuid 2>","mime_type":"application/pdf","name":"grande.pdf","size":10485760,"suggested_markdown":"[grande.pdf](http://127.0.0.1:8089/media/<uuid 2>)","url":"http://127.0.0.1:8089/media/<uuid 2>?expires=<now+1800>&signature=<signature>"}},
+   "rows": [
+    {"table":"media","change":"created","id":"<media 2>","after":{"collection_name":"pending-uploads","conversions_disk":"s3","created_at":"<now 0000-00-00T00:00:00>","custom_properties":{"source":"base64","uploaded_by":"01maxk2ma5k4g5mw1kmyhdht9y"},"disk":"s3","file_name":"<object 2>.pdf","generated_conversions":[],"manipulations":[],"mime_type":"application/pdf","model_id":"01maxk2cb3yb7wy2anr34drd5c","model_type":"workspace","name":"grande.pdf","order_column":2,"responsive_images":[],"size":10485760,"updated_at":"<now 0000-00-00T00:00:00>","uuid":"<uuid 2>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ],
+   "bucket": [
+    {"change":"created","key":"uploads/<uuid 2>/<object 2>.pdf","size":10485760,"type":"application/pdf"}
+   ]},
+  {"person": "bruno@aura-misura.test", "role": "member", "headers": {}, "call": "GET /media/<uuid 1>?expires=<expires>&signature=<signature>",
+   "arguments": {},
+   "is_error": false,
+   "answer": {"body":"<file largest>","headers":{"Cache-Control":"no-store, private","Content-Disposition":"attachment; filename=grande.pdf","Content-Length":"10485760","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; sandbox","Content-Type":"application/pdf","X-Content-Type-Options":"nosniff"},"status":200},
+   "rows": []}
+ ]
+}

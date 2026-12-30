@@ -19,6 +19,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/chetto1983/aura/internal/crm/crmtest"
+	"github.com/chetto1983/aura/internal/objectstore"
 	"github.com/chetto1983/aura/internal/testenv"
 )
 
@@ -52,6 +53,13 @@ func TestRecord(t *testing.T) {
 	t.Cleanup(func() { _ = db.Close(context.Background()) })
 	started := time.Now()
 	c := newClient(base, startIssuer(t, issuerURL, testenv.Require(t, "AURA_CRM_ORACLE_LISTEN"), base+"/mcp"))
+	c.bucket, err = objectstore.NewS3(t.Context(), objectstore.S3Config{
+		Endpoint: testenv.Require(t, "AURA_CRM_ORACLE_S3_ENDPOINT"), PathStyle: true,
+		AccessKey: testenv.Require(t, "AURA_CRM_ORACLE_S3_ACCESS_KEY"), SecretKey: testenv.Require(t, "AURA_CRM_ORACLE_S3_SECRET_KEY"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	// scripts/crm_oracle.sh scenarios: the writes on the rows already recorded, and no more.
 	if os.Getenv("AURA_CRM_ORACLE_ONLY") == "scenarios" {
 		prefix := os.Getenv("AURA_CRM_ORACLE_PREFIX")

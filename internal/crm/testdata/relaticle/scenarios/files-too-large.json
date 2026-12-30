@@ -1,0 +1,26 @@
+{
+ "name": "files-too-large",
+ "prepare": [],
+ "steps": [
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "create-upload-url",
+   "arguments": {"filename":"grande.pdf"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"expires_at":"<now+300 0000-00-00T00:00:00+00:00>","headers":{"Content-Type":"application/octet-stream"},"upload_id":"<upload 1>","url":"http://127.0.0.1:8089/mcp/uploads/<upload 1>?expires=<now+300>&signature=<signature>"},"type":"text"}],"structuredContent":{"expires_at":"<now+300 0000-00-00T00:00:00+00:00>","headers":{"Content-Type":"application/octet-stream"},"upload_id":"<upload 1>","url":"http://127.0.0.1:8089/mcp/uploads/<upload 1>?expires=<now+300>&signature=<signature>"}},
+   "rows": []},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {"Content-Type":"application/octet-stream"}, "call": "PUT /mcp/uploads/<upload 1>?expires=<expires>&signature=<signature>",
+   "arguments": {"body":"<file too large>"},
+   "is_error": true,
+   "answer": {"status":413},
+   "rows": []},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "upload-file",
+   "arguments": {"filename":"grande.pdf","upload_id":"<upload 1>"},
+   "is_error": true,
+   "answer": {"content":[{"text":"Il caricamento non è stato trovato o è scaduto.","type":"text"}]},
+   "rows": []},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "upload-file",
+   "arguments": {"base64":"<base64 of too large>","filename":"grande.pdf"},
+   "is_error": true,
+   "answer": {"content":[{"text":"Il file supera 10 MB.","type":"text"}]},
+   "rows": []}
+ ]
+}

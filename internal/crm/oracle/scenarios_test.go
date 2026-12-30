@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -17,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/chetto1983/aura/internal/crm/crmtest"
+	"github.com/chetto1983/aura/internal/objectstore"
 )
 
 // scenario is a few calls made one after the other on the recorded rows. prepare is SQL for what no call
@@ -52,6 +54,8 @@ type savedStep struct {
 	IsError   bool              `json:"is_error"`
 	Answer    any               `json:"answer"`
 	Rows      []crmtest.Change  `json:"rows"`
+	// Bucket is what the step put among the files or took from them, left out when that is nothing.
+	Bucket []crmtest.ObjectChange `json:"bucket,omitempty"`
 }
 
 // scenarios gathers them. Its calls take the marks of crmtest.Names for what an earlier step made.
@@ -70,6 +74,7 @@ func allScenarios(t *testing.T, db database) []scenario {
 	s.upserts()
 	s.taskFields()
 	s.settings()
+	s.files()
 	return s.list
 }
 
@@ -190,11 +195,19 @@ func (s savedScenario) lines(t *testing.T) []byte {
 		for _, row := range step.Rows {
 			rows = append(rows, line(row))
 		}
+		bucket := ""
+		if len(step.Bucket) > 0 {
+			var files []string
+			for _, file := range step.Bucket {
+				files = append(files, line(file))
+			}
+			bucket = ",\n   \"bucket\": " + list(files, "   ")
+		}
 		steps = append(steps, fmt.Sprintf(`{"person": %s, "role": %s, "headers": %s, "call": %s,
    "arguments": %s,
    "is_error": %t,
    "answer": %s,
-   "rows": %s}`, line(step.Person), line(step.Role), line(step.Headers), line(step.Call), line(step.Arguments), step.IsError, line(step.Answer), list(rows, "   ")))
+   "rows": %s%s}`, line(step.Person), line(step.Role), line(step.Headers), line(step.Call), line(step.Arguments), step.IsError, line(step.Answer), list(rows, "   "), bucket))
 	}
 	return fmt.Appendf(nil, "{\n \"name\": %s,\n \"prepare\": %s,\n \"steps\": %s\n}\n", line(s.Name), line(s.Prepare), list(steps, " "))
 }
@@ -242,13 +255,15 @@ func restore(t *testing.T, db *pgx.Conn, rows string) {
 func (s scenario) play(t *testing.T, c *client, db *pgx.Conn, rows string) savedScenario {
 	t.Helper()
 	restore(t, db, rows)
+	emptyBucket(t, c.bucket)
 	for _, sql := range s.prepare {
 		if exec(t, db, sql) == 0 {
 			t.Fatalf("%s: nothing prepared by %s", s.name, sql)
 		}
 	}
 	clear(c.calls)
-	names := crmtest.NewNames(rows)
+	names, links := crmtest.NewNames(rows), crmtest.Links{}
+	files := map[string]crmtest.Object{}
 	recording := savedScenario{Name: s.name, Prepare: append([]string{}, s.prepare...)}
 	before := crmtest.TakeSnapshot(t, db)
 	for i, step := range s.steps {
@@ -260,15 +275,20 @@ func (s scenario) play(t *testing.T, c *client, db *pgx.Conn, rows string) saved
 		from := time.Now()
 		// A route names its record in the call itself, which an earlier step may have made.
 		asked := step
-		asked.call = names.Unmark(t, step.call).(string)
-		answered := asked.put(t, c, names.Unmark(t, step.args).(m))
+		asked.call = links.Fill(t, names.Unmark(t, step.call)).(string)
+		answered := asked.put(t, c, links.Fill(t, names.Unmark(t, step.args)).(m))
 		checkQueue(t, db, step.call)
 		names.Step(from, time.Now())
 		after := crmtest.TakeSnapshot(t, db)
+		answer := readTexts(t, answered.Answer)
+		links.Learn(answer)
 		saved := savedStep{
 			Person: step.by.Email, Role: step.by.Role, Headers: step.headers, Call: step.call, Arguments: step.args,
-			IsError: answered.IsError, Answer: names.Mark(readTexts(t, answered.Answer)), Rows: crmtest.Changes(t, before, after, names),
+			IsError: answered.IsError, Answer: names.Mark(answer), Rows: crmtest.Changes(t, before, after, names),
 		}
+		held := crmtest.TakeBucket(t, c.bucket, crmtest.Bucket)
+		saved.Bucket = crmtest.BucketChanges(files, held, names)
+		files = held
 		recording.Steps = append(recording.Steps, saved)
 		before = after
 		changed := []string{}
@@ -279,11 +299,24 @@ func (s scenario) play(t *testing.T, c *client, db *pgx.Conn, rows string) saved
 		if got := outcomeOf(answered); got != step.want {
 			t.Errorf("%s #%d: %s %v answered %s, want %s: %.900v", s.name, i+1, step.call, step.args, got, step.want, answered.Answer)
 		}
+		// Past sixty files an hour every upload is refused in one sentence, which would hide the one asked for.
+		if strings.Contains(string(pretty(t, saved.Answer)), "Limite di caricamenti raggiunto") {
+			t.Fatalf("%s #%d is past Relaticle's hourly limit", s.name, i+1)
+		}
 		if answered.IsError && len(changed) > 0 {
 			t.Errorf("%s #%d is refused and leaves %v", s.name, i+1, changed)
 		}
 	}
 	return recording
+}
+
+func emptyBucket(t *testing.T, bucket objectstore.Store) {
+	t.Helper()
+	for key := range crmtest.TakeBucket(t, bucket, crmtest.Bucket) {
+		if err := bucket.Delete(t.Context(), objectstore.ObjectRef{Bucket: crmtest.Bucket, Key: key}); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 // nextSecond waits for the clock to pass to a second in which no earlier step wrote anything: Relaticle
@@ -294,6 +327,11 @@ func nextSecond() {
 
 func (s step) put(t *testing.T, c *client, args m) reply {
 	t.Helper()
+	if crmtest.IsLinkCall(s.call) {
+		status, answer := crmtest.AskLink(t, c.base, s.call, s.headers, args["body"])
+		return reply{IsError: status >= http.StatusBadRequest, Answer: answer}
+	}
+	args = crmtest.WithSamples(t, args).(m)
 	if method, route, ok := strings.Cut(s.call, " /api/v1/"); ok {
 		return c.rest(t, s.by, method, route, args)
 	}

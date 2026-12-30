@@ -40,7 +40,7 @@ counts differ in the three time zones. Ids and times are new each time; the rest
 | `answers/records` | Lists, order, relations, one record, the schema |
 | `answers/filters` | Filters and searches. `each-*` are generated from the schema: one field, one operator, a value that some records have and some do not. `left-out-*` are the filters the Go service refuses on purpose |
 | `answers/overview` | Pipeline, summary, history, stages, fields and their options |
-| `scenarios` | The writes: `create-*`, `update-*`, `link-*`, `delete-*`, `upsert-*`, and one question about the settings. The next section |
+| `scenarios` | The writes: `create-*`, `update-*`, `link-*`, `delete-*`, `upsert-*`, `settings-*` and `files-*`, and one question about the settings. The next section |
 
 An answer file holds the person's email, their role, the call, its arguments, whether it was an error,
 and the answer whole: `structuredContent` and `content` of a tool, `status` and `body` of a REST route. The
@@ -52,7 +52,7 @@ sorted.
 A scenario is a file of a few calls, played one after the other. Each starts from `rows.sql`, so none depends on
 another. A `create-*` one only creates, and reads. A file is
 
-    {"name", "prepare": [SQL], "steps": [{"person", "role", "headers", "call", "arguments", "is_error", "answer", "rows"}]}
+    {"name", "prepare": [SQL], "steps": [{"person", "role", "headers", "call", "arguments", "is_error", "answer", "rows", "bucket"}]}
 
 - `headers` are those sent beside the token and the role: the run and the actor for the agent's calls, none
   for a click in the cockpit or an import. A run's id is written as Aura sends it, `turn-` and a uuid, in
@@ -64,6 +64,11 @@ another. A `create-*` one only creates, and reads. A file is
   "deleted", "id", "before", "after"}`. A row made or taken away has its columns without the null ones, a changed
   one only the columns that changed. Rows with a number for an id come in the order they were written, the others in that of
   their content, since ids made in one millisecond are in no order.
+- `bucket` is what the call changed in the bucket of the files, which each scenario finds empty: `{"change", "key", "size",
+  "type"}`. Relaticle keeps the files there, as compose.yaml has it do, in a Garage of the recorder's own.
+- A `files-*` scenario also uses the signed links, which go without a token: `PUT /mcp/uploads/…` and `GET /media/…`. The
+  call has the marks of the last link that was answered for that address. Of a file read, the headers that reach the
+  browser are kept.
 - `prepare` is SQL to run after `rows.sql`: two scenarios need what no call of Aura's can make, encrypted
   fields and a user outside the workspace.
 
@@ -74,6 +79,9 @@ What is new at every run has a mark in its place (`internal/crm/crmtest/names.go
 | `<id 1>`, `<uuid 1>` | An id made in the scenario, numbered as it first appears: in the answer, then in the rows, the names of an object in alphabetical order. In a later step's arguments the replay puts its own id |
 | `<noteables 1>` | The same for a table that counts its rows |
 | `<now 0000-00-00T00:00:00Z>` | The time of the step, in the form it was written in. `<step 1 …>` is that of an earlier step |
+| `<upload 1>`, `<object 1>` | What `create-upload-url` calls a file still to come, and the name of one in the bucket |
+| `<now+1800 …>`, `<now+300 …>`, `<signature>` | Until when a link opens a file or takes one, and what signs it. In a call, `<expires>` and `<signature>` are those of the link that was answered, and `<another signature>` has its last character changed |
+| `<file pdf>`, `<base64 of pdf>` | A file of `internal/crm/crmtest/samples.go`, made there and never kept here |
 | `<encrypted>` | A value kept encrypted, with a key that was thrown away |
 
 Two recordings are the same byte for byte. Relaticle runs without the worker that an installation has: the queue is

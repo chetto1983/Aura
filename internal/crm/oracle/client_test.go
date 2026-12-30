@@ -11,6 +11,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/chetto1983/aura/internal/crm/crmtest"
+	"github.com/chetto1983/aura/internal/objectstore"
 )
 
 // callsPerMinute stays under the 120 a minute Relaticle allows one person: past it, it answers 429.
@@ -40,6 +43,8 @@ type client struct {
 	http   *http.Client
 	calls  map[string][]time.Time
 	tokens map[string]string
+	// bucket is where Relaticle keeps the files.
+	bucket objectstore.Store
 }
 
 func newClient(base string, issuer *issuer) *client {
@@ -128,9 +133,7 @@ func (c *client) exchange(t *testing.T, p person, method, path string, body any,
 		request.Header.Set("Accept", "application/json, text/event-stream")
 	}
 	request.Header.Set("Content-Type", "application/json")
-	for name, value := range headers {
-		request.Header.Set(name, value)
-	}
+	crmtest.SetHeaders(request, headers)
 	response, err := c.http.Do(request)
 	if err != nil {
 		t.Fatalf("%s %s: %v", method, path, err)
