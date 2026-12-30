@@ -149,7 +149,8 @@ Of a scenario the entry names the step (`scenarios/create-tags#07`).
 | `upsert-an-owner`, `upsert-keeps-what-the-file-lacks#02` | A row that names an owner is refused, not saved without it (W17) |
 | `upsert-a-value-of-two-records` | A second record cannot take an email in other letters, so the row finds one and nothing is asked (W20); `TestOldDuplicatesAsk` has the question |
 | `upsert-clashes-with-another-record#03` | An email in other letters is the same email (W20) |
-| `upsert-merges-past-the-limit#02`, `#05` | A list that a merge made longer than its limit may be saved again (W11) |
+| `upsert-merges-past-the-limit#02` | A list that a merge made longer than its limit may be saved again (W11) |
+| `upsert-merges-past-the-limit#05`, `create-phones-refused#14`, `create-links-refused#14` | A phone and a link field hold up to five values (W70) |
 | `upsert-without-the-matched-field-in-the-body#05`, `#06` | The value a row is matched on is always kept, so the same row finds its record again (W12) |
 | `files-*` with `create-upload-url` | A file has its row from when it is announced, and its place in the bucket from when its bytes come: nothing is ever in the bucket without a row, and there is no `tmp/`. The row it ends with is Relaticle's |
 | `files-exchanged-in-a-note`, `files-in-a-task#04`, `files-taken-out-of-a-note` | A file its text no longer links is pending again for a day, and opens; a save never touches the bucket (W59, W60) |

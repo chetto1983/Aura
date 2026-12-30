@@ -53,6 +53,7 @@ R are the decisions on the reads (2026-12-27), W those on the writes (2026-12-28
 - **W3.** Owners and assignees are members of the workspace.
 - **W13.** Members are listed by name, then id.
 - **W11.** A list past its limit is refused only if it is longer than what is stored.
+- **W70.** A phone and a link field hold up to 5 values, as emails and domains do, whatever their setting says: Relaticle gives one, and a person at work has an office number and a mobile. The setting in the row is not rewritten. A list already longer stays (W11).
 - **W14.** An empty reference is no reference; on update it clears the company or the owner.
 - **W16.** A link to a deleted record can be detached.
 - **W17.** An argument nobody declared is refused.

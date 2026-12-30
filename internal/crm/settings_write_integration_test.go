@@ -216,6 +216,26 @@ func TestNewFieldIsUsableAtOnce(t *testing.T) {
 	}
 }
 
+// The settings of a new field say one value, and a phone or a link takes five all the same.
+func TestANewPhoneOrLinkFieldTakesFive(t *testing.T) {
+	store, caller, _, _ := settled(t)
+	company := kind(t, "company")
+	for kindOf, values := range map[string]string{
+		"phone": `["+390276543210","+390276543211","+390276543212","+390276543213","+390276543214"]`,
+		"link":  `["a.example","b.example","c.example","d.example","e.example"]`,
+	} {
+		field, err := store.CreateField(t.Context(), caller, byHand, company,
+			crm.ParseNewField(map[string]any{"name": "[aura-misura] " + kindOf, "type": kindOf}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		sent := `{"name":"Cinque ` + kindOf + `","custom_fields":{"` + field.Code + `":` + values + `}}`
+		if _, err := store.Create(t.Context(), caller, byHand, company, write(t, company, sent)); err != nil {
+			t.Errorf("five of %s: %v", kindOf, err)
+		}
+	}
+}
+
 func TestMemberChangesNothing(t *testing.T) {
 	store, caller, pool, _ := settled(t)
 	read := readStages(t, store, caller)

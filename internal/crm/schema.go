@@ -1,6 +1,9 @@
 package crm
 
-import "context"
+import (
+	"context"
+	"fmt"
+)
 
 // Schema is what a kind of record holds and can be filtered by, its custom fields in the order
 // people see them.
@@ -157,6 +160,9 @@ func described(e Entity, f field) customField {
 	said := customField{Name: f.Name, Type: f.Type, Required: f.Required, InputFormat: kind.inputFormat, Example: kind.example}
 	if e.Type == "task" && f.Type == richType {
 		said.InputFormat += checklists
+	}
+	if most := f.limit(); most > 0 && kind.column == jsonColumn {
+		said.InputFormat += fmt.Sprintf("; at most %d", most)
 	}
 	for _, o := range f.Options {
 		said.Options = append(said.Options, schemaOption{ID: o.ID, Label: o.Name, Description: o.Description})
