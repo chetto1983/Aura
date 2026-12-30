@@ -1,10 +1,17 @@
 package mailfollow
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
+
+	"golang.org/x/text/unicode/norm"
+
+	"github.com/chetto1983/aura/internal/gofermail"
+	"github.com/chetto1983/aura/internal/utf8cut"
 )
 
 // Outcome is what one sweep tells: Notice is what the person reads, empty when there is nothing,
@@ -26,6 +33,30 @@ var actionLabels = map[Action]string{
 	ActionDrop:     "Non serve più",
 	ActionLater:    "Rimandami tra 3 giorni",
 	ActionContinue: "Continua a seguirla",
+}
+
+const (
+	// lineRunes is a line's share of the 120 characters a locked screen shows (internal/push), after
+	// its number, "10. " at most.
+	lineRunes    = 120 - 4
+	subjectRunes = 70
+	senderRunes  = 40
+)
+
+// about is the line that says sentence of f's mail. The subject has the room the sentence leaves, for
+// the cut at the end of a line would take who wrote.
+func about(f Follow, sentence string) string {
+	const open, shut = "«", "»: "
+	// The chat keeps the line under NFKC (agent.EscapePromptText), which writes "…" as three points.
+	fixed := utf8.RuneCountInString(norm.NFKC.String(open + "…" + shut + sentence))
+	room := min(subjectRunes, lineRunes-fixed+1)
+	return open + cmp.Or(short(f.Subject, room), gofermail.NoSubject) + shut + sentence
+}
+
+// short is someone else's text on one line of n characters at most, in the form the chat keeps it in:
+// a ligature is counted as what it becomes there.
+func short(text string, n int) string {
+	return utf8cut.EllipsizeRunes(utf8cut.OneLine(norm.NFKC.String(text)), n)
 }
 
 // item is one follow-up's line in a notice, with the answers it offers.

@@ -1,7 +1,6 @@
 package mailfollow
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"log/slog"
@@ -10,7 +9,6 @@ import (
 
 	"github.com/chetto1983/aura/internal/gofermail"
 	"github.com/chetto1983/aura/internal/identityctx"
-	"github.com/chetto1983/aura/internal/utf8cut"
 )
 
 const (
@@ -289,10 +287,6 @@ func (w *Watch) unreadable(ctx context.Context, identityID string, now time.Time
 		}
 	}
 	return err
-}
-
-func subjectOf(f Follow) string {
-	return cmp.Or(utf8cut.OneLine(f.Subject), gofermail.NoSubject)
 }
 
 func (w *Watch) now() time.Time {
