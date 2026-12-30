@@ -234,6 +234,8 @@ Free for whoever ends first: mcp-elicitation-question-card, context-breakdown, O
     (`how-to/operations/auto-backup`). The operator kept the hourly schedule (2026-12-27). The
     cost grows with the memory held: at hundreds of identities, give each database its own
     minute with `set backup config`, and the RPO stays the operator's decision.
+    Measured again on the lab VM on 2026-12-30: one identity's 424 MB took 13 to 64 s, and more than 90 s while
+    papers were read. Meanwhile the memory's probe times out and the cockpit says "Degradato". The disk is 91 % full.
 
 - **Ingest pool** (closed 2026-12-26, [acceptance](verification/2026-12-26-ingest-pool-acceptance.md)).
   On the lab VM ([run](verification/2026-12-27-quiet-stack-lab-vm.md)): a note found 2.8 s after it was
@@ -295,9 +297,8 @@ Free for whoever ends first: mcp-elicitation-question-card, context-breakdown, O
     during a run that fails shows only at the next turn; the thread's saved reasoning effort goes back to
     auto after an answer (read in the code, not reproduced).
 - **The card names what it touches.** [What was checked](verification/2026-12-24-card-names-what-it-touches.md). Left:
-  - Gofer upstream: the split of `delete_messages` is PR #307 (2026-12-27), in the shape its author asked
-    for on #297 and [checked on the VM](verification/2026-12-27-gofer-0.29-deletions.md). Wait for the
-    review. The sender on every mail and the names in the other deletions each need an issue first.
+  - Gofer upstream: the split of `delete_messages` is merged (#307, 2026-12-28). The sender on every mail and the
+    names in the other deletions are issue #320 (2026-12-30): wait for the author's answer before a pull request.
   - Two cards can still read alike: a deletion for good does not say from which account, nor which of two
     identities, signatures or drafts of one name.
   - `send_message` with `draft_id` removes a draft that the card names by its id alone.
