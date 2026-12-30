@@ -8,6 +8,7 @@ import {
   type DocumentsPageRequest,
   type Facets,
 } from './documentsApi';
+import { movedKeys, useMoved, withoutMoved } from './movedAway';
 import { useCapabilities } from '@/admin/useAdmin';
 
 export interface LibraryPage {
@@ -54,9 +55,12 @@ export function useLibraryPage(
     queryFn: async ({ signal }) => {
       const held = client.getQueryState(countsKey);
       if (held?.data !== undefined && !held.isInvalidated) {
-        return (await fetchDocuments(filter, request, 'none', signal)).rows;
+        const { rows } = await fetchDocuments(filter, request, 'none', signal);
+        const gone = movedKeys(client, identityId);
+        return rows.filter((row) => !gone.includes(row.source_key));
       }
-      const answer = await fetchCounted(filter, request, signal);
+      const read = await fetchCounted(filter, request, signal);
+      const answer = await withoutMoved(client, identityId, filter, read, signal);
       // A late answer for a filter the page has left finds no entry, and writes none.
       if (!signal.aborted && client.getQueryCache().find({ queryKey: countsKey, exact: true })) {
         client.setQueryData<LibraryCounts>(countsKey, {
@@ -84,8 +88,13 @@ export function useLibraryPage(
     }
     if (!counted()) throw new Error('the library could not be counted');
   }, [client, identityId, countsKey, filter]);
+  const moved = useMoved(identityId);
+  const rows = useMemo(
+    () => (page.data ?? NO_ROWS).filter((row) => !moved.has(row.source_key)),
+    [page.data, moved],
+  );
   return {
-    rows: page.data ?? NO_ROWS,
+    rows,
     total: counts.data?.total ?? 0,
     facets: counts.data?.facets ?? NO_FACETS,
     isPending: page.isPending || counts.data === undefined,

@@ -21,18 +21,17 @@ var sortColumns = map[string]string{"file_name": "file_name", "indexed_at": "ind
 
 // DocumentRow is one document of the library with its fields.
 type DocumentRow struct {
-	ID          string     `json:"id"`
-	SourceKey   string     `json:"source_key"`
-	FileName    string     `json:"file_name"`
-	FileType    string     `json:"file_type"`
-	SizeBytes   int64      `json:"size_bytes"`
-	IndexedAt   string     `json:"indexed_at"`
-	RawSHA256   string     `json:"raw_sha256,omitempty"`
-	RecordID    string     `json:"record_id,omitempty"`
-	Values      []Value    `json:"values"`
-	Guesses     []Value    `json:"guesses,omitempty"`
-	ReviewedAt  *time.Time `json:"reviewed_at,omitempty"`
-	NeedsReview bool       `json:"needs_review"`
+	ID         string     `json:"id"`
+	SourceKey  string     `json:"source_key"`
+	FileName   string     `json:"file_name"`
+	FileType   string     `json:"file_type"`
+	SizeBytes  int64      `json:"size_bytes"`
+	IndexedAt  string     `json:"indexed_at"`
+	RawSHA256  string     `json:"raw_sha256,omitempty"`
+	RecordID   string     `json:"record_id,omitempty"`
+	Values     []Value    `json:"values"`
+	Guesses    []Value    `json:"guesses,omitempty"`
+	ReviewedAt *time.Time `json:"reviewed_at,omitempty"`
 	// Fill is what became of the fill pass for the document: absent while it is not read yet, "filled",
 	// "skipped" for what is no paper, or "before" for one that waits for the person's word.
 	Fill string `json:"fill,omitempty"`
@@ -123,21 +122,35 @@ func (s *Store) Select(ctx context.Context, identityID string, q ListQuery, excl
 	return ids, nil
 }
 
-// Document reads one document, its rejections and its history.
-func (s *Store) Document(ctx context.Context, identityID, documentID string) (DocumentDetail, error) {
+// DocumentFile reads one document's own row, found by its id: which file it is, with none of its
+// fields. Document also looks for the copies of the file, which reads the whole library.
+func (s *Store) DocumentFile(ctx context.Context, identityID, documentID string) (DocumentRow, error) {
 	c, err := s.client(ctx, identityID)
 	if err != nil {
-		return DocumentDetail{}, err
+		return DocumentRow{}, err
 	}
 	rows, err := c.Query(ctx, "SELECT "+documentRowColumns+" FROM IndexedDocument WHERE search_document_id = :id",
 		map[string]any{"id": documentID})
 	if err != nil && !arcadedb.IsMissingType(err, arcadedb.IndexedDocumentType) {
-		return DocumentDetail{}, fmt.Errorf("read document: %w", err)
+		return DocumentRow{}, fmt.Errorf("read document: %w", err)
 	}
 	if len(rows) == 0 {
-		return DocumentDetail{}, fmt.Errorf("%w: document %s", ErrNotFound, documentID)
+		return DocumentRow{}, fmt.Errorf("%w: document %s", ErrNotFound, documentID)
 	}
-	found, err := withFields(ctx, c, decodeRows(rows))
+	return decodeRows(rows)[0], nil
+}
+
+// Document reads one document, its rejections and its history.
+func (s *Store) Document(ctx context.Context, identityID, documentID string) (DocumentDetail, error) {
+	row, err := s.DocumentFile(ctx, identityID, documentID)
+	if err != nil {
+		return DocumentDetail{}, err
+	}
+	c, err := s.client(ctx, identityID)
+	if err != nil {
+		return DocumentDetail{}, err
+	}
+	found, err := withFields(ctx, c, []DocumentRow{row})
 	if err != nil {
 		return DocumentDetail{}, err
 	}
@@ -348,7 +361,6 @@ func withFields(ctx context.Context, c *arcadedb.Client, rows []DocumentRow) ([]
 		rows[i].RecordID, rows[i].ReviewedAt = f.RecordID, f.ReviewedAt
 		rows[i].Values = append(rows[i].Values, f.Values...)
 		rows[i].Guesses = f.Guesses
-		rows[i].NeedsReview = f.projection().NeedsReview
 	}
 	return rows, nil
 }

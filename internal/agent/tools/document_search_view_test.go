@@ -98,23 +98,46 @@ func TestDocumentSearchOmitsEmptyLocator(t *testing.T) {
 	}
 }
 
-// The agent is told why a file has no text, so it does not answer that nothing was found.
+// The agent is told why a file has no text and what helps, and not to open it: asked about a locked
+// file it opened it, tried the PDF tools and the shell for 80 s, and never said what to do (lab VM,
+// 2026-12-30).
 func TestDocumentSearchSaysWhyAFileCannotBeRead(t *testing.T) {
 	t.Parallel()
 	docs := []documents.RetrievalDocument{}
 	for _, reason := range []string{"password", "empty", "broken", "no_text", "too_long", ""} {
 		docs = append(docs, documents.RetrievalDocument{DocumentID: "d" + reason, Unreadable: reason,
-			Evidence: []documents.RetrievalEvidence{}, Passages: []documents.RetrievalPassage{}})
+			RequiresOpen: true, Evidence: []documents.RetrievalEvidence{}, Passages: []documents.RetrievalPassage{}})
 	}
 	_, payload := searchJSON(t, documents.RetrievalResponse{Documents: docs})
 	said := []any{}
 	for _, doc := range payload["documents"].([]any) {
-		said = append(said, doc.(map[string]any)["unreadable"])
+		file := doc.(map[string]any)
+		said = append(said, file["unreadable"])
+		if toOpen := file["unreadable"] == nil; file["requires_open"] != toOpen {
+			t.Errorf("%v: requires_open = %v, want %v", file["document_id"], file["requires_open"], toOpen)
+		}
 	}
-	want := []any{"it has a password, so its text cannot be read", "the file is empty",
-		"the file is damaged and cannot be opened", "no text was found in it",
-		"it is a scan of more than 20 pages, too long to be read", nil}
+	want := []any{
+		"it has a password, so its text cannot be read; what helps: removing the password and loading the file again",
+		"the file is empty; what helps: loading it again once it has its content",
+		"the file is damaged and cannot be opened; what helps: loading a new copy of it",
+		"no text was found in it; what helps: loading a clearer scan, or the file it was made from",
+		"it is a scan of more than 20 pages, too long to be read; what helps: splitting it into parts of at most 20 pages and loading those",
+		nil,
+	}
 	if !reflect.DeepEqual(said, want) {
 		t.Fatalf("said %v, want %v", said, want)
+	}
+}
+
+func TestTheDocumentToolsLeaveAFileThatCannotBeReadAlone(t *testing.T) {
+	t.Parallel()
+	for name, test := range map[string]struct{ description, rule string }{
+		"document_search": {(&DocumentSearch{}).Spec().Description, "do not open it and try no other tool on it"},
+		"document_open":   {(&DocumentOpen{}).Spec().Description, "Never use it on a hit that carries unreadable"},
+	} {
+		if !strings.Contains(test.description, test.rule) {
+			t.Errorf("%s does not say %q", name, test.rule)
+		}
 	}
 }

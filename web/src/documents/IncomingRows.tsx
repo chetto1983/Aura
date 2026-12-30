@@ -4,12 +4,16 @@ import { Check, Clock, FileText, X } from 'lucide-react';
 import { Thumbnail } from './DocumentCard';
 import { UploadDuplicates } from './DocumentDuplicates';
 import { paperWords, titleOf, type LabelNames } from './documentsModel';
+import { useMoved } from './movedAway';
 import type { IncomingFile, useDocumentUploads } from './useDocumentUploads';
+import { useCapabilities } from '@/admin/useAdmin';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 /** More rows than these would push the documents off the screen (twenty uploads at once). */
 const SHOWN = 3;
+/** How many more a press shows: each row draws a picture and asks about its document. */
+const MORE = 50;
 
 type Phase =
   | 'queued'
@@ -62,8 +66,10 @@ interface IncomingRowsProps {
 /** The files being taken in, each saying in words what Aura has understood of it. */
 export function IncomingRows({ uploads, names, onOpen }: IncomingRowsProps) {
   const { t, i18n } = useTranslation();
-  const [all, setAll] = useState(false);
-  const rows = uploads.items.slice(0, all ? undefined : SHOWN).map((item) => {
+  const [shown, setShown] = useState(SHOWN);
+  const moved = useMoved(useCapabilities().identityId);
+  const items = uploads.items.filter((item) => !moved.has(item.sourceKey ?? ''));
+  const rows = items.slice(0, shown).map((item) => {
     const words =
       item.row && paperWords(item.row, names, t('documents.unknownLabel'), i18n.language);
     return { item, words, phase: phaseOf(item, words?.correspondent) };
@@ -83,8 +89,8 @@ export function IncomingRows({ uploads, names, onOpen }: IncomingRowsProps) {
       document.removeEventListener('visibilitychange', look);
     };
   });
-  if (uploads.items.length === 0) return null;
-  const rest = uploads.items.length - rows.length;
+  if (items.length === 0) return null;
+  const rest = items.length - rows.length;
   return (
     <section aria-label={t('documents.workspace.justUploaded')} className="shrink-0 px-3 py-2">
       {uploads.lookupFailed && (
@@ -110,7 +116,7 @@ export function IncomingRows({ uploads, names, onOpen }: IncomingRowsProps) {
           size="sm"
           className="mt-1 min-h-[44px] text-info md:min-h-8"
           onClick={() => {
-            setAll(true);
+            setShown(shown + MORE);
           }}
         >
           {t('documents.workspace.more_rows', { count: rest })}

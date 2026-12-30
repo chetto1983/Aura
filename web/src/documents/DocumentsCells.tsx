@@ -120,7 +120,7 @@ export function StatusCell({ row }: ICellProps) {
   // The same papers as the list of that name; a file that cannot be read has nothing to check.
   if (doc.fill === 'filled' && doc.reviewed_at === undefined && !doc.unreadable)
     return <span className="font-bold text-warning">{t('documents.status.review')}</span>;
-  if (doc.reviewed_at === undefined) return null;
+  if (doc.reviewed_at === undefined || doc.unreadable) return null;
   return (
     <span className="inline-flex items-center gap-1 text-success">
       <Check aria-hidden="true" className="size-4" />

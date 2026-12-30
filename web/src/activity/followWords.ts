@@ -12,6 +12,8 @@ export interface ToldMail {
   readonly own?: boolean | undefined;
   /** Absent from an undelivered mail that others may have received. */
   readonly who?: string | undefined;
+  /** The mail had more than one recipient. */
+  readonly several?: boolean | undefined;
   readonly subject?: string | undefined;
   /** When the mail that waits was sent, RFC 3339 in the person's zone. */
   readonly sent?: string;
@@ -41,6 +43,7 @@ function isToldMail(value: unknown): value is ToldMail {
     CASES.some((known) => known === mail.case) &&
     (mail.id === undefined || typeof mail.id === 'number') &&
     (mail.own === undefined || typeof mail.own === 'boolean') &&
+    (mail.several === undefined || typeof mail.several === 'boolean') &&
     TEXTS.every((key) => mail[key] === undefined || typeof mail[key] === 'string')
   );
 }
@@ -112,10 +115,18 @@ export interface Piece {
 
 /** Which sentence tells of a mail. One not known to be the person's is told in words that are true
  * whoever sent it. */
-function sentenceOf({ case: told, own = false, who, subject, provider }: ToldMail): string {
+function sentenceOf({
+  case: told,
+  own = false,
+  who,
+  several,
+  subject,
+  provider,
+}: ToldMail): string {
   if (told === 'expired') return own ? 'expired' : 'noWord';
   if (told === 'answered' && !own) return subject === undefined ? 'wroteBare' : 'wrote';
-  if (told === 'undelivered' && who === undefined) return 'undeliveredSome';
+  if (told === 'undelivered' && who === undefined)
+    return several ? 'undeliveredSome' : 'undeliveredUnnamed';
   if (told === 'unread' && provider === undefined) return 'unreadOne';
   return told === 'unread_all' ? 'unreadAll' : told;
 }

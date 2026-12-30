@@ -137,18 +137,6 @@ func (d *Dispatch) pushUpgradeNotice(ctx context.Context, task Task, text string
 	return false, nil
 }
 
-// misses names each account the push did not reach.
-func (p recipientPushes) misses() error {
-	errs := make([]error, 0, len(p.failed)+len(p.unowned))
-	for _, miss := range p.failed {
-		errs = append(errs, miss.err)
-	}
-	for _, account := range p.unowned {
-		errs = append(errs, noChannelFor(account))
-	}
-	return errors.Join(errs...)
-}
-
 // retryable reports whether a retry could reach an account the push missed.
 func (p recipientPushes) retryable() bool {
 	return len(p.unowned) > 0 || slices.ContainsFunc(p.failed, func(miss failedPush) bool { return !permanent(miss.err) })
@@ -168,7 +156,7 @@ func (d *Dispatch) copyUpgradeNotice(ctx context.Context, task Task, text string
 	}
 	note := undeliveredNote(task, undelivered)
 	if retry {
-		note = "\n\nNot delivered via " + task.NotifyRoute + " yet, Aura will try again."
+		note = "\n\nNot delivered via " + task.NotifyRoute + retryWords + "."
 	}
 	_ = d.whenAnswered(ctx, task, "", func(ctx context.Context, task Task) error {
 		err := d.deps.ConversationRecorder.AppendAssistantTurn(ctx, task.OriginConversationID, "upgrade:"+task.ID, scheduledRecordText(task, text+note))

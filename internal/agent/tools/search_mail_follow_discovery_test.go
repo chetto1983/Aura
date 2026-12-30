@@ -26,3 +26,31 @@ func TestToolSearchFindsMailFollowOverTheMailTools(t *testing.T) {
 		}
 	}
 }
+
+// Asked to send a mail and to be told if nobody answered by 23:00, Aura proposed a scheduled task (lab
+// VM, 2026-12-30). The scheduler names mail_follow for it, and naming it there must not put the
+// scheduler ahead of it in the search.
+func TestToolSearchFindsMailFollowAheadOfTheScheduler(t *testing.T) {
+	if rule := "is mail_follow (find it with tool_search), never a task"; !strings.Contains((&TaskTool{}).Spec().Description, rule) {
+		t.Errorf("the scheduler does not say %q", rule)
+	}
+	reg := NewRegistry()
+	for _, spec := range loadManifestFixture(t) {
+		if spec.Name != "task" {
+			reg.Register(manifestTool{spec: spec})
+		}
+	}
+	reg.Register(&TaskTool{})
+	reg.Register(&MailFollowTool{})
+	ts := &ToolSearch{Registry: reg}
+	for _, q := range []string{
+		"mail_follow", "segui la mail e avvisami se non risponde entro stasera",
+		"follow a mail and tell me if nobody answers",
+	} {
+		names := searchNames(ts, q)
+		follow, task := slices.Index(names, "mail_follow"), slices.Index(names, "task")
+		if follow < 0 || (task >= 0 && task < follow) {
+			t.Errorf("tool_search(%q) = %s, want mail_follow, ahead of task", q, strings.Join(names, ","))
+		}
+	}
+}

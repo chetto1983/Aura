@@ -20,6 +20,9 @@ import (
 // that, and degrading on a transient outage would cache a blank answer.
 var ErrNoVisionRoute = errors.New("vision: no route accepts images")
 
+// ErrUnfinished reports an answer that says nothing because the model was cut or filtered.
+var ErrUnfinished = errors.New("vision: the model said nothing and did not finish")
+
 // ImageReader reads one image with the operator-selected model through that model's own
 // client, for a route the HTTP primary arm cannot speak: the ChatGPT plan, whose token only
 // the Responses API accepts, and Claude, which speaks Messages. A wrapped
@@ -98,7 +101,7 @@ type visionChatResponse struct {
 }
 
 // ForPages is this client for the pages of one document, where nothing said by an answer the model
-// cut or filtered is a failure: taken for a page with nothing on it, the document would be kept
+// cut or filtered is ErrUnfinished: taken for a page with nothing on it, the document would be kept
 // without it. The Claude and ChatGPT readers refuse such an answer themselves.
 func (c *VisionClient) ForPages() *VisionClient {
 	strict := *c
@@ -184,7 +187,7 @@ func (c *VisionClient) post(ctx context.Context, baseURL string, keyFunc KeyFunc
 	choice := decoded.Choices[0]
 	if c.cfg.failUnfinished && strings.TrimSpace(choice.Message.Content) == "" &&
 		choice.FinishReason != "" && choice.FinishReason != "stop" {
-		return "", "", fmt.Errorf("vision: empty answer, finish_reason %q", choice.FinishReason)
+		return "", "", fmt.Errorf("%w: finish_reason %q", ErrUnfinished, choice.FinishReason)
 	}
 	return choice.Message.Content, model, nil
 }

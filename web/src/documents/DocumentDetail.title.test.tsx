@@ -158,6 +158,31 @@ describe('the title', () => {
   });
 });
 
+describe('a title changed twice', () => {
+  it('keeps a note that is not added yet through both', async () => {
+    const { path } = await open();
+    await typeNote('Richiamare Zanetti');
+    showDetails();
+    for (const [name, at] of [
+      ['Fattura marzo', 'd2-bis'],
+      ['Fattura aprile', 'd2-bis-bis'],
+    ] as const) {
+      type(name);
+      fireEvent.click(button('Salva'));
+      await title(name);
+      expect(path()).toBe(`/documents/document/${at}`);
+      await waitFor(() => {
+        expect(screen.queryByRole('button', { name: 'Salva' })).toBeNull();
+      });
+    }
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Note' }), { button: 0 });
+    expect(await screen.findByLabelText('Nuova nota')).toHaveProperty(
+      'value',
+      'Richiamare Zanetti',
+    );
+  });
+});
+
 describe('a title that is refused', () => {
   it.each([
     ['title_empty', '', 'Scrivi un titolo: un documento non può restare senza.'],
@@ -434,4 +459,27 @@ it('says in the history that the paper was renamed, without the file’s place',
   expect((await screen.findByRole('list', { name: 'Storico' })).textContent).toBe(
     'Rinominato da te · 18 ott 2026',
   );
+});
+
+describe('Enter in the title', () => {
+  const enter = () => {
+    fireEvent.keyDown(field(), { key: 'Enter' });
+  };
+
+  it('saves as "Salva" does, once however often pressed', async () => {
+    const { sent } = await open();
+    type('Fattura marzo');
+    enter();
+    enter();
+    await title('Fattura marzo');
+    expect(sent()).toEqual(['PUT /api/documents/d2/title']);
+  });
+
+  it('sends nothing when nothing changed, or while a word is composed', async () => {
+    const { sent } = await open();
+    enter();
+    type('Fattura marzo');
+    fireEvent.keyDown(field(), { key: 'Enter', isComposing: true });
+    expect(sent()).toEqual([]);
+  });
 });

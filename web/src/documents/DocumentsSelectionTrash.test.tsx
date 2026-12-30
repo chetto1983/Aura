@@ -17,7 +17,7 @@ const posted = (server: Server, end: string) =>
   server.writes.filter((w) => w.method === 'POST' && w.path.endsWith(end)).map((w) => w.path);
 
 async function pick(...names: readonly string[]) {
-  await screen.findByText('fattura_2026_031', { selector: '[data-title]' });
+  await screen.findAllByText('fattura_2026_031', { selector: '[data-title]' });
   await startSelecting();
   for (const name of names)
     fireEvent.click(await screen.findByRole('checkbox', { name: `Seleziona ${name}` }));
@@ -91,7 +91,7 @@ describe('the picked documents go to the trash', () => {
 
     expect(
       await screen.findByText(
-        'I documenti del filtro sono cambiati: non ho spostato nulla. Controlla il numero e premi di nuovo Elimina.',
+        'I documenti del filtro sono cambiati: non ho spostato nulla. Controlla il numero ed elimina di nuovo.',
       ),
     ).toBeTruthy();
     expect(posted(server, '/trash')).toEqual([]);
@@ -113,8 +113,147 @@ describe('the picked documents go to the trash', () => {
     trash(await pick('fattura_2026_031.pdf', 'fattura_2026_044.pdf'));
 
     expect(
-      await screen.findByText('“d1.pdf” spostato nel cestino. Uno non è stato spostato: riprova.'),
+      await screen.findByText(
+        '«d1.pdf» spostato nel cestino. Uno non è stato spostato: è ancora nell’elenco.',
+      ),
     ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Annulla' })).toBeTruthy();
+  });
+});
+
+const titles = () =>
+  Array.from(document.querySelectorAll('[data-title]'), (node) => node.textContent);
+
+/** lagging is a server that still lists what was moved, as it does until the ingest drops it. */
+function lagging() {
+  const server = stubServer();
+  server.library.page = { ...PAGE, total: PAGE.rows.length };
+  server.toCheck = { rows: PAGE.rows.slice(0, 1), total: 1 };
+  server.taken = (key) => server.library.page.rows.find((row) => row.source_key === key);
+  return server;
+}
+
+/** intercept answers the requests it is given in the server's place. */
+function intercept(answer: (url: URL, method: string) => Promise<Response> | Response | undefined) {
+  const original = fetch;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(urlOf(input), 'http://cockpit.test');
+      const found = answer(url, init?.method ?? 'GET');
+      return found === undefined ? original(input, init) : Promise.resolve(found);
+    }),
+  );
+}
+
+describe('a moved paper', () => {
+  it('leaves the list and the counts while the server still lists it, until "Annulla"', async () => {
+    lagging();
+    const { client } = renderDocuments('/documents/library');
+    const all = PAGE.rows.length;
+    trash(await pick('fattura_2026_031.pdf'));
+
+    await screen.findByText(/spostato nel cestino/);
+    await act(() => client.invalidateQueries({ queryKey: ['documents'] }));
+    await waitFor(() => {
+      expect(screen.getByText(new RegExp(`^${String(all - 1)} document[io]$`))).toBeTruthy();
+    });
+    expect(titles()).not.toContain('fattura_2026_031');
+    expect(titles()).toContain('fattura_2026_044');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Annulla' }));
+    await waitFor(() => {
+      expect(titles()).toContain('fattura_2026_031');
+      expect(screen.getByText(`${String(all)} documenti`)).toBeTruthy();
+    });
+  });
+
+  it('stays in the list when it could not be moved', async () => {
+    lagging();
+    intercept((url) =>
+      url.pathname === '/api/documents/d2/trash' ? new Response('{}', { status: 500 }) : undefined,
+    );
+    renderDocuments('/documents/library');
+    trash(await pick('fattura_2026_031.pdf', 'fattura_2026_044.pdf'));
+    await screen.findByText(/Uno non è stato spostato: è ancora nell’elenco\./);
+    await waitFor(() => {
+      expect(titles()).not.toContain('fattura_2026_031');
+    });
+    expect(titles()).toContain('fattura_2026_044');
+  });
+});
+
+describe('a whole filter that holds more than the page', () => {
+  const extra = { ...PAGE.rows[0], id: 'd9', source_key: 'chat/d9.pdf', file_name: 'd9.pdf' };
+  const count = PAGE.rows.length + 1;
+
+  async function ask(hold?: Promise<void>) {
+    const server = stubServer();
+    server.library.page = { ...PAGE, total: count };
+    intercept((url, method) => {
+      if (method === 'GET' && url.searchParams.get('limit') === '100') {
+        const first = url.searchParams.get('offset') === '0';
+        return Response.json({ rows: first ? [...PAGE.rows, extra] : [], total: count });
+      }
+      if (hold && url.pathname === '/api/documents/d2/trash') {
+        server.writes.push({ method, path: url.pathname, body: undefined });
+        const moved = { record_id: 'r-d2', file_name: 'd2.pdf', original_key: 'chat/d2.pdf' };
+        return hold.then(() => Response.json({ trashed: moved }));
+      }
+      return undefined;
+    });
+    renderDocuments('/documents/library');
+    const bar = await pick('fattura_2026_031.pdf');
+    fireEvent.click(within(bar).getByRole('button', { name: /seleziona tutti/i }));
+    await waitFor(() => {
+      expect(within(bar).getByRole('button', { name: 'Elimina' })).toHaveProperty(
+        'disabled',
+        false,
+      );
+    });
+    trash(bar);
+    const dialog = await screen.findByRole('dialog', {
+      name: `Sposto ${String(count)} documenti nel Cestino?`,
+    });
+    return { server, bar, dialog };
+  }
+
+  it('asks once, and moves exactly those after one yes, however often pressed', async () => {
+    const { server, dialog } = await ask();
+    expect(posted(server, '/trash')).toEqual([]);
+    const yes = within(dialog).getByRole('button', { name: 'Sposta nel Cestino' });
+    fireEvent.click(yes);
+    fireEvent.click(yes);
+    await screen.findByText(`${String(count)} documenti spostati nel cestino.`);
+    expect(posted(server, '/trash')).toHaveLength(count);
+  });
+
+  it('moves nothing when the answer is no', async () => {
+    const { server, dialog } = await ask();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Annulla' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(posted(server, '/trash')).toEqual([]);
+  });
+
+  it('stops at the cross, and says what had gone, with its undo', async () => {
+    let release: () => void = () => undefined;
+    const hold = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { server, bar, dialog } = await ask(hold);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Sposta nel Cestino' }));
+    await waitFor(() => {
+      expect(posted(server, '/trash')).toHaveLength(2);
+    });
+    fireEvent.click(within(bar).getByRole('button', { name: 'Annulla selezione' }));
+    await act(async () => {
+      release();
+      await hold;
+    });
+    await screen.findByText(
+      '2 documenti spostati nel cestino. Mi sono fermata: gli altri sono rimasti dov’erano.',
+    );
+    expect(posted(server, '/trash')).toHaveLength(2);
     expect(screen.getByRole('button', { name: 'Annulla' })).toBeTruthy();
   });
 });

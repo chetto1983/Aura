@@ -14,6 +14,7 @@ import { PageHeading } from '../shell/PageHeading';
 import { EMPTY_FILTER, withField, type DocumentsFilter } from './documentsApi';
 import { BulkBar } from './BulkBar';
 import { BulkConfirmDialog } from './BulkConfirmDialog';
+import { TrashConfirmDialog } from './TrashConfirmDialog';
 import { FilterBar } from './FilterBar';
 import { useBulkEdit } from './useBulkEdit';
 import { readShownFields, saveDisplay, saveShownFields } from './documentsPrefs';
@@ -27,6 +28,7 @@ import {
   toCheckHref,
   writeDocumentQuery,
   type DocumentQuery,
+  FROM_LIST,
 } from './documentRoute';
 import { DocumentTable } from './DocumentTable';
 import { DocumentRows } from './DocumentRows';
@@ -83,13 +85,16 @@ export default function DocumentsWorkspace({
   }, [pathname, search]);
   const { filter, page: request, display } = query;
   const changeQuery = useCallback(
-    (next: DocumentQuery) => {
-      void navigate(`${pathname}?${writeDocumentQuery(next)}`);
+    (next: DocumentQuery, replace = false) => {
+      void navigate(`${pathname}?${writeDocumentQuery(next)}`, { replace });
     },
     [navigate, pathname],
   );
   const changeFilter = (next: DocumentsFilter) => {
-    changeQuery({ ...query, filter: next, page: { ...request, offset: 0 } });
+    // While a search is typed each letter takes the place of the one before, so that one Back
+    // leaves the search.
+    const typing = filter.search !== '' && next.search !== '' && next.search !== filter.search;
+    changeQuery({ ...query, filter: next, page: { ...request, offset: 0 } }, typing);
   };
   const [shownFields, setShownFields] = useState(readShownFields);
   const { lists, names, customFields } = useDocumentLists();
@@ -98,6 +103,7 @@ export default function DocumentsWorkspace({
   const { rows, total, facets } = page;
   // A page past the end is empty too, and there the search did find.
   const notFound = total === 0 ? filter.search.trim() : '';
+  const searchOnly = notFound !== '' && !isNarrowed(filter);
   const recount = page.recount;
   const bulk = useBulkEdit({ rows, total, filter, facets, recount, onTrashed });
   const { selecting, startSelecting, stopSelecting } = bulk;
@@ -110,12 +116,12 @@ export default function DocumentsWorkspace({
   const waiting = useHeld(toCheck.isStale ? undefined : toCheck.data, below);
   const placing = home && !waiting.decided && !toCheck.isError;
   const here = `${filter.inbox ? 'inbox' : 'library'}?${writeDocumentQuery(query)}`;
-  const leave = (to: string) => {
+  const leave = (to: string, state?: typeof FROM_LIST) => {
     placeRef.current = { href: here, top: scroller.current?.scrollTop ?? 0 };
-    void navigate(to);
+    void navigate(to, { state });
   };
   const openPaper = (id: string) => {
-    leave(documentHref(id, pathname, query));
+    leave(documentHref(id, pathname, query), FROM_LIST);
   };
   // Back from a paper, the list is where it was left.
   useLayoutEffect(() => {
@@ -179,7 +185,7 @@ export default function DocumentsWorkspace({
           <BulkBar {...bulk.bar} lists={lists} customFields={customFields} />
         ) : (
           <FilterBar
-            upload={nothingYet ? null : upload}
+            upload={nothingYet ? null : <DocumentUpload onFiles={uploads.add} round />}
             filter={filter}
             onChange={changeFilter}
             facets={facets}
@@ -232,6 +238,7 @@ export default function DocumentsWorkspace({
         )}
       </div>
       <BulkConfirmDialog {...bulk.confirm} names={names} customFields={customFields} />
+      <TrashConfirmDialog {...bulk.trashAsk} />
       <div
         ref={scroller}
         data-page-scroll
@@ -321,7 +328,9 @@ export default function DocumentsWorkspace({
                       },
                     )}
               </h2>
-              <p className="text-sm text-text-muted">{t('documents.workspace.emptyHint')}</p>
+              <p className="text-sm text-text-muted">
+                {t(`documents.workspace.${searchOnly ? 'searchHint' : 'emptyHint'}`)}
+              </p>
               {notFound !== '' && (
                 <Button
                   className="min-h-[44px]"
@@ -338,7 +347,7 @@ export default function DocumentsWorkspace({
                   changeFilter({ ...EMPTY_FILTER, inbox: filter.inbox });
                 }}
               >
-                {t('documents.workspace.clear')}
+                {t(`documents.workspace.${searchOnly ? 'clearSearch' : 'clear'}`)}
               </Button>
             </div>
           ) : table ? (

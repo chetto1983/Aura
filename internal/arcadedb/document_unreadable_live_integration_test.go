@@ -21,7 +21,7 @@ import (
 	"github.com/chetto1983/aura/internal/identityctx"
 )
 
-const lockedSaid = "it has a password, so its text cannot be read"
+const lockedSaid = "it has a password, so its text cannot be read; what helps: removing the password and loading the file again"
 
 // goodPapers are readable documents on the query's vector, each with one passage of size runes.
 func goodPapers(size int) []liveDocument {
@@ -127,6 +127,17 @@ func TestUnreadableByNameAloneIsNotAnAbstention(t *testing.T) {
 	got := askAsTheAgent(t, client, "cosa dice il contratto del notaio?", 5)
 	if got.Abstained || !slices.Equal(got.ids(), []string{"doc_locked"}) || got.Documents[0].Unreadable != lockedSaid {
 		t.Fatalf("answered %+v", got)
+	}
+}
+
+// An accented name goes through the index as the ingest writes it (file_names.py, name_words).
+func TestUnreadableByNameFindsAnAccentedWord(t *testing.T) {
+	client, _ := liveDocumentDatabase(t)
+	lockedPaper(t, client, "doc_city", "perché_città.pdf", "perché_città.pdf perché città pdf")
+	for question, found := range map[string]bool{"cosa dice della città?": true, "CITTÀ": true, "cosa dice della cittadina?": false} {
+		if got := askAsTheAgent(t, client, question, 5).ids(); slices.Contains(got, "doc_city") != found {
+			t.Errorf("%q answered %v", question, got)
+		}
 	}
 }
 

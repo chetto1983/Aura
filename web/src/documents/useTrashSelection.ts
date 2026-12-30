@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
 import { refreshDocuments } from './documentQueries';
+import { showAgain } from './movedAway';
 import { purgeDocument, restoreDocument, type TrashedDocument } from './trashApi';
 import { HttpError } from '@/api/json';
 
@@ -49,9 +50,18 @@ export function useTrashSelection(
   // What the confirmation counted: a document that reaches the trash meanwhile is not in it.
   const [confirming, setConfirming] = useState<readonly TrashedDocument[] | null>(null);
   const refresh = useTrashRefresh(identity);
+  const client = useQueryClient();
   const mutation = useMutation({
     mutationFn: runEach,
-    onSuccess: async ({ done }) => {
+    onSuccess: async ({ action, done }, { targets }) => {
+      if (action === 'restore') {
+        const back = targets.filter((doc) => done.includes(doc.record_id));
+        showAgain(
+          client,
+          identity ?? '',
+          back.map((doc) => doc.original_key),
+        );
+      }
       setSelected((previous) => new Set([...previous].filter((id) => !done.includes(id))));
       await refresh();
     },

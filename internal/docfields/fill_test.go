@@ -92,7 +92,7 @@ func TestGuessesAreSettledWhenTheRecordIsRead(t *testing.T) {
 
 func TestTheProjectionHoldsNoGuess(t *testing.T) {
 	f := Fields{Guesses: []Value{suggestion(FieldType, "lbl-a", SetByClassifier)}}
-	if p := f.projection(); p.Type != "" || p.NeedsReview {
+	if p := f.projection(); p.Type != "" {
 		t.Fatalf("projection = %+v", p)
 	}
 }

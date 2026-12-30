@@ -16,7 +16,6 @@ const doc: DocumentRow = {
   file_name: 'a.pdf',
   size_bytes: 1,
   indexed_at: '2026-10-18 10:00:00.000',
-  needs_review: true,
   values: [
     value('type', 't-fattura', 'rule:t-fattura'),
     value('counterparty', 'c-gialli', 'extractor', true),

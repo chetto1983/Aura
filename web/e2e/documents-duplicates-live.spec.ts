@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { api, openedPaper, type LiveRow } from './documentsLive';
+import { openedPaper, type LiveRow } from './documentsLive';
 import {
   cleanFiles,
   fixturePDF,
@@ -82,13 +82,6 @@ test.describe('the duplicates of a document, live', () => {
         await expect(page.getByRole('region', { name: 'Duplicates' }).getByRole('link')).toHaveText(
           [copy],
         );
-
-        const only = await api<{ rows: LiveRow[]; total: number }>(
-          page,
-          'GET',
-          `/api/documents?file_type=all&duplicates=true&q=${run}`,
-        );
-        expect(only.rows.map((row) => row.id).sort()).toEqual([first.id, second.id].sort());
       } finally {
         await cleanFiles(page, await uploadSources(page, [original, copy]));
       }

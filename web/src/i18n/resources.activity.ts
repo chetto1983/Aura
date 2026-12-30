@@ -126,6 +126,7 @@ export const activityEn = {
         wroteBare: '{{who}} has written to you.',
         undelivered: "Your email {{subject}} to {{who}} doesn't seem to have been delivered.",
         undeliveredSome: 'Your email {{subject}} may not have reached everyone.',
+        undeliveredUnnamed: "Your email {{subject}} doesn't seem to have been delivered.",
         account_gone:
           "I'm no longer following the email {{subject}}: its mail account has been removed.",
         mail_gone: "I can't find the email {{subject}} any more, so I've stopped following it.",
@@ -273,6 +274,7 @@ export const activityIt = {
         wroteBare: '{{who}} ti ha scritto.',
         undelivered: 'La tua mail {{subject}} a {{who}} non risulta consegnata.',
         undeliveredSome: 'La tua mail {{subject}} non risulta consegnata a tutti.',
+        undeliveredUnnamed: 'La tua mail {{subject}} non risulta consegnata.',
         account_gone: 'Non seguo più la mail {{subject}}: il suo account di posta è stato rimosso.',
         mail_gone: 'Non trovo più la mail {{subject}} nella posta: smetto di seguirla.',
         unread:

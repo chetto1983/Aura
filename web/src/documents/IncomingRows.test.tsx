@@ -48,7 +48,6 @@ const made =
     size_bytes: 1,
     indexed_at: '2026-12-30 10:00:00.000',
     values: [],
-    needs_review: false,
     ...extra,
   });
 
@@ -196,6 +195,18 @@ describe('a file being taken in', () => {
     expect(within(list).getAllByRole('listitem')).toHaveLength(3);
     fireEvent.click(within(list).getByRole('button', { name: 'e altri 17' }));
     expect(within(list).getAllByRole('listitem')).toHaveLength(20);
+  });
+
+  it('opens a long queue fifty at a time', async () => {
+    stubServer();
+    renderDocuments('/documents');
+    await listed();
+    upload(...Array.from({ length: 120 }, (_, index) => `f${String(index)}.pdf`));
+    const list = await region();
+    fireEvent.click(within(list).getByRole('button', { name: 'e altri 117' }));
+    expect(within(list).getAllByRole('listitem')).toHaveLength(53);
+    fireEvent.click(within(list).getByRole('button', { name: 'e altri 67' }));
+    expect(within(list).getAllByRole('listitem')).toHaveLength(103);
   });
 
   it('goes when it is opened', async () => {

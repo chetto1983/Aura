@@ -3,14 +3,16 @@ import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from '
 import { useTranslation } from 'react-i18next';
 import { Files, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { DocumentsNavigation } from './DocumentsNavigation';
-import { DocumentsPhoneBar } from './DocumentsPhoneBar';
+import { DocumentsPending, DocumentsPhoneBar } from './DocumentsPhoneBar';
 import { useDocumentUploads } from './useDocumentUploads';
+import { useMovedWatch } from './movedAway';
 import { useIngestion, useSavedViews } from './useDocumentWorkspace';
 import { useWideView } from './useWideView';
 import type { ListPlace } from './DocumentsWorkspace';
 import {
   DOCUMENT_DESTINATIONS,
   documentHref,
+  openedFromList,
   readDocumentQuery,
   resultHref,
   writeDocumentQuery,
@@ -64,7 +66,9 @@ function Surface({
   onAskAura,
 }: DocumentsSurfaceProps & { readonly identity: string }) {
   const { t } = useTranslation();
-  const { pathname, search } = useLocation();
+  const location = useLocation();
+  const { pathname, search } = location;
+  const state: unknown = location.state;
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const { '*': tail = '' } = useParams();
@@ -75,13 +79,18 @@ function Surface({
   const reading = destination === 'document';
   const [drawer, setDrawer] = useState(false);
   const [compact, setCompact] = useState(false);
-  const [trashed, setTrashed] = useState<TrashOutcome | null>(null);
+  // Numbered, so that each outcome gets its own time on the screen.
+  const [trashed, setTrashed] = useState<{ outcome: TrashOutcome; at: number } | null>(null);
+  const showTrashed = useCallback((outcome: TrashOutcome) => {
+    setTrashed((last) => ({ outcome, at: (last?.at ?? 0) + 1 }));
+  }, []);
   const closeUndo = useCallback(() => {
     setTrashed(null);
   }, []);
   const views = useSavedViews(identity);
   useIngestion(identity);
   const uploads = useDocumentUploads(identity);
+  useMovedWatch(identity);
   const wide = useWideView(NARROW);
   const placeRef = useRef<ListPlace | null>(null);
   // What was seen understood goes once the person has left the list.
@@ -104,6 +113,11 @@ function Surface({
       }}
     />
   );
+  // Back to where the paper was opened from; a paper opened by its address has no step behind it.
+  const leavePaper = () => {
+    if (openedFromList(state)) void navigate(-1);
+    else void navigate(resultHref(params));
+  };
   let content: ReactNode;
   switch (destination) {
     case '':
@@ -114,7 +128,7 @@ function Surface({
           uploads={uploads}
           placeRef={placeRef}
           onAskAura={onAskAura}
-          onTrashed={setTrashed}
+          onTrashed={showTrashed}
         />
       );
       break;
@@ -142,16 +156,14 @@ function Surface({
       content = (
         <DocumentDetail
           id={docId}
-          onClose={() => {
-            void navigate(resultHref(params));
-          }}
+          onClose={leavePaper}
           onTrashed={(doc) => {
-            setTrashed({ moved: [doc], failed: 0 });
-            void navigate(resultHref(params));
+            showTrashed({ moved: [doc], failed: 0 });
+            leavePaper();
           }}
           onRenamed={(id) => {
             const from = params.get('from') ?? '/documents/library';
-            void navigate(documentHref(id, from, query), { replace: true });
+            void navigate(documentHref(id, from, query), { replace: true, state });
           }}
           onOpen={(id, offset) => {
             void navigate(
@@ -160,7 +172,7 @@ function Surface({
                 page: { ...query.page, offset: offset ?? query.page.offset },
               }),
               // Back from any paper walked to is the list, not the paper before.
-              { replace: true },
+              { replace: true, state },
             );
           }}
         />
@@ -172,6 +184,11 @@ function Surface({
   if (!PAGES.includes(destination)) {
     return <Navigate replace to={{ pathname: '/documents', search }} />;
   }
+  const waiting = (
+    <p role="status" className="p-6">
+      {t('documents.loading')}
+    </p>
+  );
   return (
     <div
       className="flex h-full min-h-0 min-w-0 bg-bg"
@@ -227,9 +244,7 @@ function Surface({
         )}
         <Suspense
           fallback={
-            <p role="status" className="p-6">
-              {t('documents.loading')}
-            </p>
+            reading ? <DocumentsPending mobileMenu={null}>{waiting}</DocumentsPending> : waiting
           }
         >
           <div
@@ -243,8 +258,10 @@ function Surface({
       <ShortcutsSheet area={shortcutArea(listing ? 'library' : destination)} />
       {trashed && (
         <TrashUndoToast
-          key={trashed.moved[0]?.record_id ?? 'none'}
-          outcome={trashed}
+          key={trashed.at}
+          outcome={trashed.outcome}
+          // On a phone an open paper has its buttons at the bottom.
+          high={reading}
           onDone={closeUndo}
         />
       )}

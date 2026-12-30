@@ -17,7 +17,10 @@ import { usePhoneShell } from '@/shell/breakpoints';
 
 interface DetailFieldsProps {
   readonly doc: DocumentRow;
-  readonly title: Pick<ComponentProps<typeof TitleField>, 'value' | 'refused' | 'onChange'>;
+  readonly title: Pick<
+    ComponentProps<typeof TitleField>,
+    'value' | 'refused' | 'onChange' | 'onEnter'
+  >;
   readonly form: DetailForm;
   readonly onChange: (form: DetailForm) => void;
   readonly lists: DocumentLists['lists'];

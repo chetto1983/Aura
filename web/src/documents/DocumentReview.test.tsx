@@ -263,6 +263,20 @@ describe('a name picked with the keyboard', () => {
     });
   });
 
+  it('clears the correspondent when "non assegnato" is chosen', async () => {
+    const server = invoiceServer();
+    await open();
+    fireEvent.click(screen.getByRole('combobox', { name: 'Corrispondente' }));
+    fireEvent.click(await screen.findByRole('option', { name: '— non assegnato —' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Salva' }));
+    await waitFor(() => {
+      expect(server.writes[0]?.body).toMatchObject({
+        set: [],
+        remove: [{ field: 'counterparty' }],
+      });
+    });
+  });
+
   it('keeps what the field holds when nothing is typed', async () => {
     invoiceServer();
     await open();

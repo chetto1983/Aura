@@ -119,6 +119,13 @@ function resultPath(path: string | null): string {
   return path === '/documents/inbox' ? path : '/documents/library';
 }
 
+/** The history's note on a paper opened from the list on screen: its way back is that step. */
+export const FROM_LIST = { fromList: true } as const;
+
+export function openedFromList(state: unknown): boolean {
+  return typeof state === 'object' && state !== null && 'fromList' in state;
+}
+
 export function documentHref(id: string, from: string, query: DocumentQuery): string {
   const params = new URLSearchParams(writeDocumentQuery(query));
   params.set('from', resultPath(from));

@@ -5,7 +5,7 @@ import subprocess
 
 import cocoindex as coco
 
-from ingest import extract
+from ingest import extract, scans
 
 _IMAGE_EXTENSIONS = frozenset({".gif", ".jpeg", ".jpg", ".png", ".webp"})
 _AUDIO_EXTENSIONS = frozenset({".aac", ".flac", ".m4a", ".mp3", ".oga", ".ogg", ".opus", ".wav"})
@@ -23,6 +23,8 @@ _EXIT_NO_VISION_ROUTE = 3
 _EXIT_CANNOT_OPEN = 4
 # exitTooLong: a scan with more pages than are read.
 _EXIT_TOO_LONG = 5
+# exitLeftAlone: some pages of the scan gave no answer over several passes; stdout is the others.
+_EXIT_LEFT_ALONE = 6
 
 _BINARY = "aura-media-index"
 
@@ -60,6 +62,14 @@ class TooLong(RuntimeError):
     """The scan has more pages than the reader reads."""
 
 
+class LeftAlone(RuntimeError):
+    """Some pages of the scan could not be read, and are not asked for again for a while."""
+
+    def __init__(self, text: str):
+        super().__init__("some pages of the scan could not be read")
+        self.text = text
+
+
 def _run(args: list[str], timeout: float) -> str:
     try:
         done = subprocess.run(
@@ -67,6 +77,7 @@ def _run(args: list[str], timeout: float) -> str:
         )
     except (OSError, subprocess.SubprocessError) as exc:
         raise RuntimeError(f"media indexer could not run: {exc}") from exc
+    text = done.stdout.decode("utf-8", "replace").strip()
     if done.returncode != 0:
         detail = done.stderr.decode("utf-8", "replace").strip()
         if done.returncode == _EXIT_NO_VISION_ROUTE:
@@ -75,10 +86,12 @@ def _run(args: list[str], timeout: float) -> str:
             raise CannotOpen(detail)
         if done.returncode == _EXIT_TOO_LONG:
             raise TooLong(detail)
+        if done.returncode == _EXIT_LEFT_ALONE:
+            raise LeftAlone(text)
         raise RuntimeError(
             f"media indexer exited {done.returncode}" + (f": {detail}" if detail else "")
         )
-    return done.stdout.decode("utf-8", "replace").strip()
+    return text
 
 
 def derive(path: str, file_name: str, media_kind: str) -> str:
@@ -86,14 +99,20 @@ def derive(path: str, file_name: str, media_kind: str) -> str:
 
     A scan's budget is a call per page: on the image budget a long scan was killed every
     cycle, and every cycle read its first pages again on the owner's plan. Each call stays
-    bounded by MULTIMODAL_TIMEOUT_SEC in the indexer itself.
+    bounded by MULTIMODAL_TIMEOUT_SEC in the indexer itself. A scan stopped by its budget all the
+    same goes on from the pages in its note at the next pass.
     """
     request_timeout = max(1, int(os.environ.get("MULTIMODAL_TIMEOUT_SEC", "120")))
     calls = _SCANNED_PDF_PAGE_LIMIT + 1 if media_kind == "pdf" else 3
-    return _run(
-        ["-kind", media_kind, "-name", file_name, path],
-        timeout=(calls * request_timeout) + 30,
-    )
+    note = scans.note_for(_content_sha256(path)) if media_kind == "pdf" else None
+    try:
+        return _run(
+            ["-kind", media_kind, "-name", file_name, *(["-note", str(note)] if note else []), path],
+            timeout=(calls * request_timeout) + 30,
+        )
+    except LeftAlone as left:
+        scans.ask_again_later(note)
+        return left.text
 
 
 # A spreadsheet is queried, not read as text. The product contract already says an aggregate

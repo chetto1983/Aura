@@ -19,7 +19,8 @@ import (
 // such as notify=telegram; account delivery reaches one Telegram account a task named. All
 // keep the tri-state contract: (true,nil)=delivered, (false,nil)=not owned,
 // (false,err)=owns-but-failed, and an err that answers Permanent() true cannot succeed on
-// a retry (see permanent).
+// a retry (see permanent). An err from DeliverToConversation that answers OwnerUnknown() true could
+// not tell whose the conversation is.
 type ChannelDeliverer interface {
 	DeliverToIdentity(ctx context.Context, identityID, text string) (delivered bool, err error)
 	DeliverToConversation(ctx context.Context, identityID, conversationID, text string) (delivered bool, err error)

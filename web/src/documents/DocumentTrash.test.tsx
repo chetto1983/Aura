@@ -30,7 +30,7 @@ it('a delete from the page offers the undo, which restores the document', async 
   const { router } = renderDocuments('/documents/document/d2?from=%2Fdocuments%2Flibrary');
   await screen.findByRole('heading', { name: 'fattura_2026_044' });
   fireEvent.click(screen.getByRole('button', { name: 'Sposta nel cestino' }));
-  const toast = await screen.findByText('“d2.pdf” spostato nel cestino.');
+  const toast = await screen.findByText('«d2.pdf» spostato nel cestino.');
   await waitFor(() => {
     expect(router.state.location.pathname).toBe('/documents/library');
   });
@@ -38,7 +38,7 @@ it('a delete from the page offers the undo, which restores the document', async 
     within(toast.closest('div') ?? document.body).getByRole('button', { name: 'Annulla' }),
   );
   expect(
-    await screen.findByText('“d2.pdf” è tornato. Rientra nella ricerca in pochi secondi.'),
+    await screen.findByText('«d2.pdf» è tornato. Rientra nella ricerca in pochi secondi.'),
   ).toBeTruthy();
   expect(server.writes).toContainEqual(
     expect.objectContaining({ method: 'POST', path: '/api/documents/trash/r-d2/restore' }),
@@ -61,7 +61,7 @@ it('the trash lists, restores, refuses a taken name, and purges only after the c
   ).toBeTruthy();
 
   fireEvent.click(within(list).getByRole('button', { name: 'Elimina per sempre listino.pdf' }));
-  const dialog = await screen.findByRole('dialog', { name: 'Eliminare “listino.pdf” per sempre?' });
+  const dialog = await screen.findByRole('dialog', { name: 'Eliminare «listino.pdf» per sempre?' });
   expect(server.writes.some((w) => w.method === 'DELETE')).toBe(false);
   fireEvent.click(within(dialog).getByRole('button', { name: 'Elimina per sempre' }));
   await waitFor(() => {
@@ -108,13 +108,13 @@ it('the undo offer leaves after its window', async () => {
   renderDocuments('/documents/document/d2?from=%2Fdocuments%2Flibrary');
   await screen.findByRole('heading', { name: 'fattura_2026_044' });
   fireEvent.click(screen.getByRole('button', { name: 'Sposta nel cestino' }));
-  await screen.findByText('“d2.pdf” spostato nel cestino.');
+  await screen.findByText('«d2.pdf» spostato nel cestino.');
   await act(async () => {
     await vi.advanceTimersByTimeAsync(9_000);
   });
-  expect(screen.getByText('“d2.pdf” spostato nel cestino.')).toBeTruthy();
+  expect(screen.getByText('«d2.pdf» spostato nel cestino.')).toBeTruthy();
   await act(async () => {
     await vi.advanceTimersByTimeAsync(1_000);
   });
-  expect(screen.queryByText('“d2.pdf” spostato nel cestino.')).toBeNull();
+  expect(screen.queryByText('«d2.pdf» spostato nel cestino.')).toBeNull();
 });

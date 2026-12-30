@@ -106,8 +106,8 @@ func TestTaskPushReachesBothLinkedChats(t *testing.T) {
 	if got := reached(); !slices.Equal(got, both[:1]) {
 		t.Fatalf("after the unlink the push reached %v, want only %d", got, first)
 	}
-	// A person reads the record: it says that a push failed and not which account it was for.
-	if last := record.texts[len(record.texts)-1]; !strings.HasSuffix(last, "\n\nNot delivered via telegram.") {
+	// The model reads that a push failed and not which account it was for; the person was reached.
+	if last := record.texts[len(record.texts)-1]; !strings.HasSuffix(last, "\n\nNot delivered via telegram to every linked account.") {
 		t.Fatalf("record = %q", last)
 	}
 }

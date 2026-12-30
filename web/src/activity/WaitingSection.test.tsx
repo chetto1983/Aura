@@ -77,7 +77,7 @@ describe('WaitingSection', () => {
     expect(titles()).toEqual(['Offerta', 'Dopo', 'Ordine', 'Preventivo']);
     expect(screen.getByText('entro ven 26 dic · Marco Rossi')).toBeInTheDocument();
     expect(screen.getByText('ha risposto · Marco Rossi')).toBeInTheDocument();
-    expect(screen.getByText('non consegnata · Marco Rossi')).toBeInTheDocument();
+    expect(screen.getByText('non consegnata')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Offerta' })).toHaveAttribute('href', '/c/conv-a');
     expect(screen.queryByRole('link', { name: 'Ordine' })).toBeNull();
     expect(

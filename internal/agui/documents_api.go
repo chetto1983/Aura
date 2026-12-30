@@ -28,6 +28,7 @@ type documentsStore interface {
 	List(ctx context.Context, identityID string, q docfields.ListQuery) (docfields.ListResult, error)
 	Select(ctx context.Context, identityID string, q docfields.ListQuery, exclude []string) ([]string, error)
 	Document(ctx context.Context, identityID, documentID string) (docfields.DocumentDetail, error)
+	DocumentFile(ctx context.Context, identityID, documentID string) (docfields.DocumentRow, error)
 	Neighbors(ctx context.Context, identityID, documentID string, q docfields.ListQuery) (docfields.Neighbors, error)
 	Similar(ctx context.Context, identityID, documentID string) (docfields.Similar, error)
 	Notes(ctx context.Context, identityID, documentID string) ([]docfields.Note, error)

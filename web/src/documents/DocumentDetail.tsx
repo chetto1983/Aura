@@ -62,8 +62,9 @@ export function DocumentDetail({
   });
   const steppedFromRef = useRef<string | null>(null);
   // A renamed document has another id and is the same page: a note half written stays on it.
-  const [renamed, setRenamed] = useState<{ id: string; page: string } | null>(null);
-  const page = renamed?.id === id ? renamed.page : id;
+  const [renamed, setRenamed] = useState<{ from: string; id: string; page: string } | null>(null);
+  // The address changes a moment after the answer: until then it is still the one it came from.
+  const page = renamed && (renamed.id === id || renamed.from === id) ? renamed.page : id;
   const gone = detail.error instanceof HttpError && detail.error.status === 404;
   if (detail.data)
     return (
@@ -75,7 +76,7 @@ export function DocumentDetail({
         steppedFromRef={steppedFromRef}
         {...navigation}
         onRenamed={(to) => {
-          setRenamed({ id: to, page });
+          setRenamed({ from: id, id: to, page });
           navigation.onRenamed(to);
         }}
       />

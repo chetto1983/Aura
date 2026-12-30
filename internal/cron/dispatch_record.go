@@ -2,6 +2,7 @@ package cron
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"regexp"
@@ -85,8 +86,16 @@ func (d *Dispatch) queueForDevices(ctx context.Context, task Task, runID string)
 // undeliveredNote is Aura's line beside a record whose push failed; empty when it did not. Why it
 // failed is in the log alone: the error can carry an account or an id of the person's.
 func undeliveredNote(task Task, undelivered error) string {
-	if undelivered == nil {
+	var owner interface{ OwnerUnknown() bool }
+	var partly partlyDelivered
+	switch {
+	case undelivered == nil:
 		return ""
+	case task.NotifyRoute == string(RouteStdout) && errors.As(undelivered, &owner) && owner.OwnerUnknown():
+		// This conversation may be on no channel at all, and then the record is all there was to deliver.
+		return ""
+	case errors.As(undelivered, &partly):
+		return "\n\nNot delivered via " + task.NotifyRoute + partlyWords + "."
 	}
 	return "\n\nNot delivered via " + task.NotifyRoute + "."
 }
@@ -123,13 +132,20 @@ func scheduledAuthor(task Task) string {
 // rows: one newline after it, and before that "report —" with the id's first eight characters.
 var authorLine = regexp.MustCompile(`\A\[Scheduled task (?:report — )?[a-z_]+ [0-9a-f]{8}(?:(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})?\]\n\n?`)
 
+// partlyWords and retryWords follow the route in the note of a push that is no news to a person: it
+// reached them on another of their accounts, or a later try may still.
+const (
+	partlyWords = " to every linked account"
+	retryWords  = " yet, Aura will try again"
+)
+
 // deliveryNote matches the note a record ends with, undeliveredNote's and copyUpgradeNotice's. Until
-// 2026-12-30 the error followed the route after a colon.
-var deliveryNote = regexp.MustCompile(`(?s)\A(.*)\n\nNot delivered via (stdout|telegram|whatsapp)` +
-	`(?: yet, Aura will try again)?(?:\.|: (.*))\z`)
+// 2026-12-30 the error followed the route after a colon, and email was a route until 2026-12-14.
+var deliveryNote = regexp.MustCompile(`(?s)\A(.*)\n\nNot delivered via (stdout|telegram|whatsapp|email)` +
+	`(` + partlyWords + `|` + retryWords + `)?(?:\.|: (.*))\z`)
 
 // RecordForPerson is a stored record in its words alone, and the name of the channel its push failed
-// on, "" when none did: the author line and the note serve the model (operator, 2026-12-27 and
+// on for good, "" when none did: the author line and the note serve the model (operator, 2026-12-27 and
 // 2026-12-30).
 func RecordForPerson(record string) (words, undelivered string) {
 	words = authorLine.ReplaceAllString(record, "")
@@ -138,11 +154,17 @@ func RecordForPerson(record string) (words, undelivered string) {
 	}
 	note := deliveryNote.FindStringSubmatch(words)
 	// A note stands after the report's frame: one inside it is the report's own words.
-	if note == nil || strings.Contains(note[3], "</tool_output>") {
+	if note == nil || strings.Contains(note[4], "</tool_output>") {
 		return words, ""
 	}
-	if note[2] == string(RouteWhatsApp) {
+	if note[3] != "" {
+		return note[1], ""
+	}
+	switch note[2] {
+	case string(RouteWhatsApp):
 		return note[1], "WhatsApp"
+	case "email":
+		return note[1], "email"
 	}
 	// stdout pushes into the chat the task was asked in, and only Telegram has chats of its own.
 	return note[1], "Telegram"

@@ -25,7 +25,7 @@ export const chatTurnNoticesEn = {
     retry: 'Try loading later messages again',
   },
   backToLatest: 'Back to the latest',
-  undelivered: "I couldn't tell you on {{channel}}.",
+  undelivered: "I couldn't reach you on {{channel}}.",
 };
 export const chatTurnNoticesIt = {
   steer: chatSteerIt,

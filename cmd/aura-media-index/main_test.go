@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/llm"
@@ -269,6 +270,7 @@ func TestScannedPDFRendererProbesPastTheAcceptedPageLimit(t *testing.T) {
 func TestScannedPDFRejectsAProbePageBeyondTheLimit(t *testing.T) {
 	t.Parallel()
 	runtime := mediaRuntime{
+		now: time.Now,
 		renderPDF: func(_ context.Context, _, _ string) ([]string, error) {
 			pages := make([]string, maxScannedPDFPages+1)
 			return pages, nil

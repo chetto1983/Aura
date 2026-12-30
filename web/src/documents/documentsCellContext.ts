@@ -26,6 +26,8 @@ export interface SelectionApi {
   readonly toggle: (row: DocumentRow) => void;
   /** How much of the current page is selected, for the header's checkbox. */
   readonly pageState: 'all' | 'some' | 'none';
+  /** The filter holds more than this page: its own button says "this page". */
+  readonly morePages: boolean;
   readonly togglePage: () => void;
 }
 

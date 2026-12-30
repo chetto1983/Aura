@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useBeforeUnload, useBlocker } from 'react-router';
+import { useBeforeUnload, useBlocker, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { formDiff, formWithDiff, shownOf, type DetailForm } from './detailModel';
 import { refreshDocuments } from './documentQueries';
@@ -18,6 +18,7 @@ import {
   type TitleRefusal,
 } from './documentsApi';
 import { titleOf } from './documentsModel';
+import { hideMoved } from './movedAway';
 import { trashDocument, type TrashedDocument } from './trashApi';
 import type { DocumentListsState } from './useDocumentLists';
 import type { usePlace } from './useListPlace';
@@ -107,6 +108,12 @@ export function useDocumentDetail({
   }
   const [pending, setPending] = useState<{ way: WayOn; go: () => void } | null>(null);
   const allowNavigation = useRef(false);
+  // A step back in the history arrives later than the call that asked for it, so the pass it was
+  // given holds until the address has changed.
+  const { key: address } = useLocation();
+  useEffect(() => {
+    allowNavigation.current = false;
+  }, [address]);
   const inFlight = useRef(false);
   // The page stands a moment longer once the next one is asked for: a press there must not count.
   const left = useRef(false);
@@ -165,13 +172,9 @@ export function useDocumentDetail({
     else onClose();
   };
   /** freely changes the address without the question. */
-  const freely = <T>(action: () => T): T => {
+  const freely = (action: () => void) => {
     allowNavigation.current = true;
-    try {
-      return action();
-    } finally {
-      allowNavigation.current = false;
-    }
+    action();
   };
   const guarded = (action: () => void) => {
     if (busy) return;
@@ -281,6 +284,7 @@ export function useDocumentDetail({
     guarded(() => {
       run(async (signal) => {
         const trashed = await trashDocument(doc.id);
+        hideMoved(client, identity, [trashed]);
         if (signal.aborted) return;
         freely(() => {
           onTrashed(trashed);
@@ -340,6 +344,9 @@ export function useDocumentDetail({
       onChange: (title: string) => {
         setTypedTitle(title);
         setTitleRefused(undefined);
+      },
+      onEnter: () => {
+        if (canSave) save(false);
       },
     },
     change: (next: DetailForm) => {

@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
+	"sync"
 	"time"
 
 	"github.com/chetto1983/aura/internal/objectstore"
@@ -18,6 +20,11 @@ import (
 // previewStoreTimeout bounds one read or write of a kept picture: a store that hangs must not
 // hold a picture that can be drawn, or one that already is.
 const previewStoreTimeout = 5 * time.Second
+
+// failedDrawingRest is how long a document whose drawing failed is not drawn again. A paper that breaks
+// its converter holds the one drawing slot of the installation for up to previewTimeout, and its card
+// asks at every look. It is short because a box that starts slowly fails in the same way.
+const failedDrawingRest = 15 * time.Minute
 
 // PreviewObjects reads and writes one object in an identity's own bucket.
 type PreviewObjects interface {
@@ -43,11 +50,18 @@ type KeptPreviews struct {
 	draw    PreviewDrawer
 	objects PreviewObjects
 	flights singleflight.Group
+	mu      sync.Mutex
+	failed  map[string]failedDrawing
+}
+
+type failedDrawing struct {
+	err   error
+	until time.Time
 }
 
 // NewKeptPreviews keeps what draw draws in objects.
 func NewKeptPreviews(draw PreviewDrawer, objects PreviewObjects) *KeptPreviews {
-	return &KeptPreviews{draw: draw, objects: objects}
+	return &KeptPreviews{draw: draw, objects: objects, failed: map[string]failedDrawing{}}
 }
 
 // Preview returns the picture of the document whose indexed bytes have contentHash, kept or drawn
@@ -97,6 +111,11 @@ func (k *KeptPreviews) keptOrDrawn(ctx context.Context, identityID, fileName, co
 	if !objectstore.IsNotFound(err) {
 		slog.Warn("documents: a kept picture cannot be used and is drawn again", "identity_id", identityID, "key", key, "err", err)
 	}
+	kind, _ := previewKind(fileName)
+	drawing := identityID + "/" + contentHash + "/" + kind
+	if err := k.failure(drawing); err != nil {
+		return Picture{}, err
+	}
 	drawnFrom := sha256.New()
 	body, err = k.draw.Preview(ctx, identityID, fileName, func(ctx context.Context) (io.ReadCloser, int64, error) {
 		source, size, err := open(ctx)
@@ -109,6 +128,7 @@ func (k *KeptPreviews) keptOrDrawn(ctx context.Context, identityID, fileName, co
 		}{io.TeeReader(source, drawnFrom), source}, size, nil
 	})
 	if err != nil {
+		k.remember(ctx, drawing, err)
 		return Picture{}, err
 	}
 	// The index names the bytes it last read. A file replaced since is shown as it is now, and its
@@ -120,6 +140,32 @@ func (k *KeptPreviews) keptOrDrawn(ctx context.Context, identityID, fileName, co
 		slog.Warn("documents: a drawn picture was not kept", "identity_id", identityID, "key", key, "err", err)
 	}
 	return Picture{PNG: body, Exact: true}, nil
+}
+
+// failure is why the drawing failed the last time, while it rests.
+func (k *KeptPreviews) failure(drawing string) error {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if last := k.failed[drawing]; time.Now().Before(last.until) {
+		return last.err
+	}
+	return nil
+}
+
+// remember lets a drawing rest when the document is what failed it: bytes no app draws, too large a
+// picture, or the whole of previewTimeout. A person who left, a store or a box that is not there say
+// nothing of the document.
+func (k *KeptPreviews) remember(ctx context.Context, drawing string, err error) {
+	tooSlow := errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil
+	ofTheDocument := errors.Is(err, ErrPreviewInvalid) || errors.Is(err, ErrPreviewTooLarge) || tooSlow
+	if !ofTheDocument || errors.Is(err, ErrPreviewUnavailable) {
+		return
+	}
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	now := time.Now()
+	maps.DeleteFunc(k.failed, func(_ string, last failedDrawing) bool { return !now.Before(last.until) })
+	k.failed[drawing] = failedDrawing{err: err, until: now.Add(failedDrawingRest)}
 }
 
 func (k *KeptPreviews) kept(ctx context.Context, identityID, key string) ([]byte, error) {

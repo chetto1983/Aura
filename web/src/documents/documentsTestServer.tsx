@@ -60,7 +60,6 @@ function row(
     indexed_at: '2026-10-18 10:00:00.000',
     record_id: values.length > 0 ? `r-${id}` : undefined,
     values,
-    needs_review: needsReview,
     fill: 'filled',
     ...(needsReview || values.length === 0 ? {} : { reviewed_at: '2026-10-18T11:00:00Z' }),
   } as DocumentRow;
@@ -372,7 +371,7 @@ export function stubServer(
           );
         return method === 'GET' ? json({ notes }) : json({ ok: true });
       }
-      const trashAnswer = trashRoute(trash, method, url.pathname);
+      const trashAnswer = trashRoute(trash, method, url.pathname, library.page.rows);
       if (trashAnswer !== undefined) {
         if (method !== 'GET') writes.push({ method, path: url.pathname, body });
         return trashAnswer;
@@ -447,14 +446,19 @@ const TRASH = [
 
 type Trashed = (typeof TRASH)[number];
 
-function trashRoute(trash: Trashed[], method: string, path: string): Promise<Response> | undefined {
+function trashRoute(
+  trash: Trashed[],
+  method: string,
+  path: string,
+  rows: readonly DocumentRow[],
+): Promise<Response> | undefined {
   if (path === '/api/documents/trash' && method === 'GET') return json({ documents: trash });
   const trashed = /^\/api\/documents\/([^/]+)\/trash$/.exec(path)?.[1];
   if (trashed !== undefined && method === 'POST') {
     const doc = {
       record_id: `r-${trashed}`,
       file_name: `${trashed}.pdf`,
-      original_key: `archivio/${trashed}.pdf`,
+      original_key: rows.find((row) => row.id === trashed)?.source_key ?? `archivio/${trashed}.pdf`,
       trashed_at: '2026-12-05T10:00:00Z',
       purge_after: '2027-01-04T10:00:00Z',
     };

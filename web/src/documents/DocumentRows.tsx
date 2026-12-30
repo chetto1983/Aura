@@ -33,7 +33,7 @@ export function DocumentRows({
             }
             onCheckedChange={selection.togglePage}
           />
-          {t('documents.bulk.selectPage')}
+          {t(`documents.bulk.${selection.morePages ? 'selectThisPage' : 'selectPage'}`)}
         </label>
       )}
       <ul

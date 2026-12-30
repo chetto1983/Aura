@@ -30,8 +30,10 @@ type Answers struct {
 	CanProactiveMessage *bool
 	CustomInstructions  string
 
-	// DefaultNotify is where followed mails are told, and where reminders and scheduled
-	// results go when a request names no channel: "" (not set) or a cron.ValidNotifyRoute.
-	// The editor sets it; the seed form never asks.
+	// DefaultNotify is where reminders and scheduled results go when a request names no channel:
+	// "" (not set) or a cron.ValidNotifyRoute. Followed mails take from it only Aura's chat and
+	// no notice at all; with any other choice, WhatsApp too, they go to Telegram when it is
+	// linked, else to Aura's chat (cmd/aura/serve_mail_route.go, DeliveryFor). The editor sets
+	// it; the seed form never asks.
 	DefaultNotify string
 }

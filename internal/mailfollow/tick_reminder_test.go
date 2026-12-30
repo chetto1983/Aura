@@ -119,7 +119,7 @@ func TestTickEndsOpenAfterAReportAndANewerResendInOneRead(t *testing.T) {
 		for range 4 {
 			told += tick(t, w).Notice
 		}
-		want := "La tua mail «s» non risulta consegnata a tutti."
+		want := "La tua mail «s» non risulta consegnata."
 		if row.State == StateUndelivered {
 			want = ""
 		}

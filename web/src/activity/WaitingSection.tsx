@@ -57,7 +57,12 @@ export function WaitingSection({ timeZone }: { readonly timeZone: string }) {
             title={followSubject(follow, t)}
             clampTitle
             clampLine
-            line={[statusOf(follow, t, timeZone, i18n.language), follow.counterpart]
+            // A report may be about another recipient than the first: an undelivered mail names
+            // nobody, as its message does when it cannot tell.
+            line={[
+              statusOf(follow, t, timeZone, i18n.language),
+              follow.state === 'undelivered' ? '' : follow.counterpart,
+            ]
               .filter((part) => part !== '')
               .join(' · ')}
             {...(follow.conversation_id === null ? {} : { conversationId: follow.conversation_id })}

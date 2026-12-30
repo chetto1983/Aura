@@ -24,7 +24,8 @@ type Deliverer interface {
 // A channel returns true only when both the identity and conversation belong to
 // that channel. Owning the identity alone is insufficient: asynchronous outcomes
 // must stay on the surface they originated from. The tri-state contract is the
-// same as Deliverer.
+// same as Deliverer. An error whose OwnerUnknown() reports true (errors.As) came before the channel
+// could tell whether the conversation is its own.
 type ConversationDeliverer interface {
 	DeliverConversation(ctx context.Context, identityID, conversationID, text string) (delivered bool, err error)
 }

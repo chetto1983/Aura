@@ -3,6 +3,7 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import { refreshDocuments } from './documentQueries';
 import { errorMessage, type DocumentRow } from './documentsApi';
 import { getJSON } from '@/api/json';
+import i18n from '@/i18n/i18n';
 import { createFileManagerProvider } from '@/files/filesApi';
 
 export interface UploadItem {
@@ -39,7 +40,6 @@ function restored(identity: string): UploadItem[] {
           entry.seen !== true
         );
       })
-      .slice(-100)
       .map((item) => ({ ...item, status: item.sourceKey ? 'waiting' : 'needs_file' }));
   } catch {
     return [];
@@ -60,6 +60,40 @@ function persist(identity: string, items: readonly UploadItem[]) {
  * confirmed. */
 const settled = (row: DocumentRow) =>
   row.unreadable !== undefined || row.fill !== undefined || row.reviewed_at !== undefined;
+
+/** The most files one lookup asks about: a page of the list, and half of what the server takes. */
+const LOOKUP_GROUP = 100;
+
+/** lookUp reads the documents these files have become, a group at a time. A failed group fails the
+ * whole answer: a file it does not name is taken for gone. */
+async function lookUp(keys: readonly string[], signal: AbortSignal) {
+  const groups = Array.from({ length: Math.ceil(keys.length / LOOKUP_GROUP) }, (_, at) =>
+    keys.slice(at * LOOKUP_GROUP, (at + 1) * LOOKUP_GROUP),
+  );
+  const answers = await Promise.all(
+    groups.map((group) => {
+      const query = new URLSearchParams({ file_type: 'all', limit: '100', counts: 'none' });
+      group.forEach((key) => {
+        query.append('source_key', key);
+      });
+      return getJSON<{ rows: readonly DocumentRow[] }>(
+        `/api/documents?${query.toString()}`,
+        signal,
+      );
+    }),
+  );
+  return { rows: answers.flatMap((answer) => answer.rows) };
+}
+
+/** The largest request the upload route reads (config.DefaultAssetMaxDocumentBytes). */
+const LARGEST_UPLOAD = 100 * 1024 * 1024;
+
+/** refusedUpload says why this file can never go up, before it is sent. */
+function refusedUpload(file: File): string | undefined {
+  if (file.size > LARGEST_UPLOAD) return i18n.t('documents.workspace.said.tooLarge');
+  if (file.name.startsWith('.')) return i18n.t('documents.workspace.said.dotName');
+  return undefined;
+}
 
 export function useDocumentUploads(identity: string) {
   const client = useQueryClient();
@@ -110,6 +144,12 @@ export function useDocumentUploads(identity: string) {
             current.map((entry) => (entry.key === item.key ? { ...entry, ...values } : entry)),
           );
         };
+        const refused = refusedUpload(item.file);
+        if (refused !== undefined) {
+          // Without its file the row offers no "Riprova", which could not succeed.
+          patch({ status: 'failed', error: refused, file: undefined });
+          continue;
+        }
         patch({ status: 'uploading' });
         try {
           const form = new FormData();
@@ -144,16 +184,7 @@ export function useDocumentUploads(identity: string) {
   const lookup = useQuery({
     queryKey: ['documents', identity, 'uploads', keys],
     enabled: !!identity && keys.length > 0,
-    queryFn: ({ signal }) => {
-      const query = new URLSearchParams({ file_type: 'all', limit: '100', counts: 'none' });
-      keys.forEach((key) => {
-        query.append('source_key', key);
-      });
-      return getJSON<{ rows: readonly DocumentRow[] }>(
-        `/api/documents?${query.toString()}`,
-        signal,
-      );
-    },
+    queryFn: ({ signal }) => lookUp(keys, signal),
     // A new upload changes the key: what was already known stays on the page meanwhile.
     placeholderData: keepPreviousData,
     refetchInterval: ({ state: { data } }) =>
@@ -205,7 +236,7 @@ export function useDocumentUploads(identity: string) {
       if (!identity || session?.identity !== identity) return;
       update(session, (current) => [
         ...current,
-        ...files.slice(0, 100 - current.length).map((file) => {
+        ...files.map((file) => {
           const key = crypto.randomUUID();
           return {
             key,

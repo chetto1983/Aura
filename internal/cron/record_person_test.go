@@ -2,6 +2,7 @@ package cron
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -43,8 +44,15 @@ func TestAPersonReadsAFailedPushAsItsChannel(t *testing.T) {
 		{"stdout", undeliveredNote(Task{NotifyRoute: "stdout"}, errors.New("down")), "Telegram"},
 		{"telegram", undeliveredNote(Task{NotifyRoute: "telegram"}, nil), ""},
 		{"telegram", old + "telegram: identity 01a2b809-0ae9-70f3-a2ca-7c2534206164: down\n\nsend to 7: 403", "Telegram"},
-		{"telegram", old + "telegram yet, Aura will try again: telegram is down", "Telegram"},
-		{"telegram", old + "telegram yet, Aura will try again.", "Telegram"},
+		// One that Aura tries again is not said as final.
+		{"telegram", old + "telegram yet, Aura will try again: telegram is down", ""},
+		{"telegram", old + "telegram yet, Aura will try again.", ""},
+		// It reached another of their accounts.
+		{"telegram", undeliveredNote(Task{NotifyRoute: "telegram"}, partlyDelivered{errors.New("send to 7: blocked")}), ""},
+		{"telegram", undeliveredNote(Task{NotifyRoute: "telegram"}, ownerUnknown{}), "Telegram"},
+		// The person may have no Telegram.
+		{"stdout", undeliveredNote(Task{NotifyRoute: "stdout"}, fmt.Errorf("push: %w", ownerUnknown{})), ""},
+		{"email", old + "email: smtp: 550", "email"},
 	} {
 		record := scheduledRecordText(Task{ID: recordTask, Kind: KindReminder}, "Call Anna"+c.note)
 		if words, undelivered := RecordForPerson(record); words != "Call Anna" || undelivered != c.want {
@@ -52,6 +60,11 @@ func TestAPersonReadsAFailedPushAsItsChannel(t *testing.T) {
 		}
 	}
 }
+
+type ownerUnknown struct{}
+
+func (ownerUnknown) Error() string      { return "database down" }
+func (ownerUnknown) OwnerUnknown() bool { return true }
 
 func TestWordsThatImitateTheNoteStay(t *testing.T) {
 	t.Parallel()

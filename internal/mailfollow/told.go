@@ -36,8 +36,10 @@ type Told struct {
 	Case Case  `json:"case"`
 	// Own is a mail the person is known to have sent.
 	Own bool `json:"own,omitempty"`
-	// Who is "" for an undelivered mail that others may have received.
+	// Who is "" for an undelivered mail that others may have received, and Several says it had more than
+	// one recipient.
 	Who     string `json:"who,omitempty"`
+	Several bool   `json:"several,omitempty"`
 	Subject string `json:"subject,omitempty"`
 	// Sent is when the mail that waits was sent, in the person's zone.
 	Sent time.Time `json:"sent,omitzero"`
@@ -73,8 +75,13 @@ func tell(f Follow, c Case) Told {
 // named for not having received it. The zero message, one that could not be read, says neither.
 func (t *Told) about(anchor gofermail.Message, own map[string]bool) {
 	t.Own = own[gofermail.BareAddress(anchor.From.Email)]
+	if t.Case != CaseUndelivered {
+		return
+	}
 	// The report does not say which address failed.
-	if t.Case == CaseUndelivered && (!t.Own || len(anchor.To)+len(anchor.CC)+len(anchor.BCC) != 1) {
+	recipients := len(anchor.To) + len(anchor.CC) + len(anchor.BCC)
+	t.Several = recipients > 1
+	if !t.Own || recipients != 1 {
 		t.Who = ""
 	}
 }
@@ -104,8 +111,11 @@ func (t Told) text(now time.Time) string {
 		}
 		return t.line(who+" ti ha scritto: ", ".")
 	case CaseUndelivered:
-		if t.Who == "" {
+		if t.Several {
 			return t.line("La tua mail ", " non risulta consegnata a tutti.")
+		}
+		if t.Who == "" {
+			return t.line("La tua mail ", " non risulta consegnata.")
 		}
 		return t.line("La tua mail ", " a "+who+" non risulta consegnata.")
 	case CaseAccountGone:

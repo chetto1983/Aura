@@ -55,10 +55,10 @@ func TestLibraryListFiltersSortsAndCounts(t *testing.T) {
 	if all.Facets["type"][fattura.ID] != 2 || all.Facets["tags"]["lbl-urgente"] != 1 {
 		t.Fatalf("facets = %v", all.Facets)
 	}
-	if c := all.Rows[0]; c.RecordID != "" || c.Values == nil || len(c.Values) != 0 || c.NeedsReview {
+	if c := all.Rows[0]; c.RecordID != "" || c.Values == nil || len(c.Values) != 0 {
 		t.Fatalf("an unlabelled document = %+v", c)
 	}
-	if b := all.Rows[1]; b.RecordID == "" || len(b.Values) != 2 || !b.NeedsReview || b.ID != docID("chat/b.xlsx") {
+	if b := all.Rows[1]; b.RecordID == "" || len(b.Values) != 2 || b.ID != docID("chat/b.xlsx") {
 		t.Fatalf("a labelled document = %+v", b)
 	}
 
@@ -68,6 +68,18 @@ func TestLibraryListFiltersSortsAndCounts(t *testing.T) {
 	}
 	if _, err := s.List(ctx, id, ListQuery{Sort: "size; DROP"}); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("an unknown sort: err = %v, want ErrInvalid", err)
+	}
+}
+
+func TestADocumentsFileIsItsRowAlone(t *testing.T) {
+	s, ctx, id, c := ingestedLibrary(t)
+	filledScan(t, s, ctx, id, c)
+	file, err := s.DocumentFile(ctx, id, idOf(t, id, oldKey))
+	if err != nil || file.SourceKey != oldKey || file.FileName != "scan0001.pdf" || file.RawSHA256 != "sha" || file.RecordID != "" || len(file.Values) != 0 {
+		t.Fatalf("the file = %+v, %v", file, err)
+	}
+	if _, err := s.DocumentFile(ctx, id, "doc_none"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("an unknown id: %v, want ErrNotFound", err)
 	}
 }
 
