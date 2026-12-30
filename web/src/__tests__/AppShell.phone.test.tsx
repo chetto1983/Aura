@@ -8,22 +8,18 @@ import { PHONE_QUERY } from '../shell/breakpoints';
 import { useSidePanelSlot, type SidePanelSlot } from '../shell/sidePanelContext';
 import { htmlVersions } from '../test/htmlArtifactVersions';
 import { switchableMatchMedia } from '../test/mediaQuery';
-import { useWatchWorker, type WorkerWatchController } from '../chat/workers/workerWatchControls';
 import { closeRequest, liveWatchers, stubCloseWatcher } from '../shell/__tests__/closeWatcherStub';
 
 // The shell below 48rem: one bar, its two sheets, and what the chat publishes once it is gone.
 
 // The slot the chat sees is how a chat card opens an artifact in the side panel.
 let chatSlot: SidePanelSlot | null = null;
-let watchWorker: WorkerWatchController['watchWorker'] = () => undefined;
 vi.mock('../chat/ExternalStoreChat', () => ({
   ExternalStoreChat: () => {
     chatSlot = useSidePanelSlot();
-    ({ watchWorker } = useWatchWorker());
     return <textarea aria-label="composer" />;
   },
 }));
-vi.mock('../chat/workers/WorkerPane', () => ({ WorkerPane: () => <div>worker pane</div> }));
 vi.mock('../browserLive/BrowserLiveView', () => ({
   BrowserLiveView: () => <div>browser view</div>,
 }));
@@ -472,30 +468,15 @@ describe('AppShell on a phone', () => {
     }
   });
 
-  // The same conversation: another one drops a worker and a browser by itself.
-  it.each([
-    [
-      'a worker',
-      'worker pane',
-      () => {
-        watchWorker('w1', [{ child_id: 'w1', goal_index: 0, status: 'running' }]);
-      },
-    ],
-    [
-      'the browser',
-      'browser view',
-      () => {
-        chatSlot?.openBrowser('default');
-      },
-    ],
-  ])('closes %s for a notification', async (_, shown, raise) => {
+  // The same conversation: another one drops a browser by itself.
+  it('closes the browser for a notification', async () => {
     try {
       const { tap } = openWithNotices();
       await titleButton();
       act(() => {
-        raise();
+        chatSlot?.openBrowser('default');
       });
-      expect(await screen.findByText(shown)).toBeTruthy();
+      expect(await screen.findByText('browser view')).toBeTruthy();
       await tap('/c/c1?from=push');
       expect(screen.queryByRole('dialog')).toBeNull();
     } finally {

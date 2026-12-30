@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { present } from '../../activity/activityWords';
+import { useActivity } from '../../activity/useActivity';
 import { AuraLoop } from '../avatar/AuraLoop';
 import { formatElapsed } from '../durationFormat';
-import { liveWorkerStatus, useWatchWorker } from '../workers/workerWatchControls';
 import { useChatActivity } from './chatActivity';
 import { derivePresenceState, useThreadRun, type PresenceState } from './presenceState';
 import { useNow } from '@/lib/useNow';
@@ -14,7 +15,8 @@ import { useAnimateAura } from '@/theme/animate';
 // hidden in idle; there the visible line is the name, out of the accessibility tree, so a screen
 // reader never hears "Aura" on each return to idle. While Aura works, the line counts the
 // seconds from the moment it started showing them, out of the live region, which would
-// otherwise interrupt every second.
+// otherwise interrupt every second. While only a background job runs, the line says its title, or
+// how many run: the jobs are the Activity panel's own, so the figure says them on every device.
 
 function lineKey(state: PresenceState) {
   switch (state) {
@@ -24,8 +26,6 @@ function lineKey(state: PresenceState) {
       return 'chat.presence.awaitingApproval';
     case 'needs-input':
       return 'chat.presence.needsInput';
-    case 'queued':
-      return 'chat.presence.queued';
     case 'success':
       return 'chat.presence.success';
     case 'error':
@@ -80,23 +80,28 @@ export function AgentPresence({
 }: AgentPresenceProps) {
   const { t } = useTranslation();
   const activity = useChatActivity();
-  const { workers, statuses } = useWatchWorker();
+  // An unfinished job stands under today.
+  const today = useActivity().data?.days[0]?.rows ?? [];
+  const jobs = today.filter((row) => row.kind === 'job');
+  const atWork = jobs.filter((row) => row.status === 'running');
   const still = !useAnimateAura();
   const run = useThreadRun(activity);
-  const workerStatuses = workers.map((worker) => liveWorkerStatus(worker, statuses));
-  const workerRunning = workerStatuses.includes('running');
   const state = derivePresenceState({
     running: run.running,
     approvalPending: activity.approvalPending,
     questionPending: activity.questionPending,
-    workerRunning,
-    workerAsking: workerStatuses.includes('needs_user_input'),
-    workerQueued: workerStatuses.includes('queued'),
+    workerRunning: atWork.length > 0,
+    workerAsking: jobs.some((row) => row.status === 'waiting'),
     parked: run.parked,
     beat: run.beat,
   });
 
   const idle = state === 'idle';
+  const onJobs = state === 'working' && !run.running && !run.parked && atWork.length > 0;
+  const title = atWork.length === 1 ? atWork[0]?.title : undefined;
+  let words = t(lineKey(state));
+  if (onJobs && atWork.length > 1) words = t('activity.job.count', { count: atWork.length });
+  else if (onJobs && present(title)) words = title;
   if (variant === 'bar') {
     return (
       <div
@@ -115,7 +120,7 @@ export function AgentPresence({
           <AuraLoop state={state} still={still} />
         </button>
         <span role={quiet ? undefined : 'status'} className="sr-only">
-          {t(lineKey(state))}
+          {words}
         </span>
         {idle ? null : <span aria-hidden="true" className="aura-presence__dot" />}
       </div>
@@ -152,9 +157,9 @@ export function AgentPresence({
           </span>
         ) : null}
         <span role="status" className={named ? 'sr-only' : 'truncate'}>
-          {t(lineKey(state))}
+          {words}
         </span>
-        {run.running || workerRunning ? <Elapsed shown={state === 'working'} /> : null}
+        {run.running ? <Elapsed shown={state === 'working'} /> : null}
       </span>
     </div>
   );

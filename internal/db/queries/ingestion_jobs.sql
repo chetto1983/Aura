@@ -183,6 +183,28 @@ WHERE identity_id = sqlc.arg(identity_id)
   AND (sqlc.narg(child_id)::text IS NULL OR payload->>'child_id' = sqlc.narg(child_id)::text)
 ORDER BY created_at DESC
 LIMIT sqlc.arg(row_limit);
+-- name: ListActivityDelegationJobs :many
+-- The background jobs the Activity panel shows: every worker of each job (one fan-out key) that
+-- began since a time or has a worker still unfinished. Named fields only: a payload can hold a
+-- parked worker's whole history.
+SELECT (job.payload->>'fanout_key')::text AS fanout_key,
+    (CASE WHEN jsonb_typeof(job.payload->'title') = 'string' AND btrim(job.payload->>'title') <> ''
+          THEN left(job.payload->>'title', 60)
+          ELSE left(COALESCE(job.payload->>'goal', ''), 60) END)::text AS title,
+    COALESCE(job.payload->>'conversation_id', '')::text AS conversation_id,
+    COALESCE(job.payload->>'child_id', job.id::text)::text AS child_id,
+    job.status, job.created_at
+FROM aura.ingestion_jobs job
+WHERE job.identity_id = sqlc.arg(identity_id)
+  AND job.job_type = 'swarm_delegation'
+  AND job.payload->>'fanout_key' IN (
+      SELECT recent.payload->>'fanout_key' FROM aura.ingestion_jobs recent
+      WHERE recent.identity_id = sqlc.arg(identity_id)
+        AND recent.job_type = 'swarm_delegation'
+        AND (recent.created_at >= sqlc.arg(since)::timestamptz
+             OR recent.status IN ('queued', 'running', 'awaiting_input'))
+  )
+ORDER BY job.created_at, COALESCE((job.payload->>'goal_index')::int, 0), job.id;
 -- name: ParkIngestionJobAwaitingInput :execrows
 -- 51-06b (SWARM-06 SC#4, Task 1): a claim-loop worker's AwaitingInput report parks its
 -- row instead of succeeding, failing or dead-lettering. The conditional UPDATE (status

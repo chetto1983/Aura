@@ -47,6 +47,8 @@ const DelegationRetryBackoff = 15 * time.Second
 // SWARM-01's goal/context split (plan 51-03); until that split lands, the
 // full brief travels in Goal and Context stays empty.
 type DelegationPayload struct {
+	// Title names the whole swarm_spawn call for the person; every worker of it carries the same.
+	Title          string `json:"title"`
 	Goal           string `json:"goal"`
 	Context        string `json:"context,omitempty"`
 	ConversationID string `json:"conversation_id"`

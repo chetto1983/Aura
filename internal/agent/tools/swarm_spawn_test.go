@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -11,12 +12,14 @@ import (
 // the over-cap path short-circuits BEFORE any engine call.
 type fakeSwarmRunner struct {
 	called     bool
+	gotTitle   string
 	gotGoals   []string
 	gotContext string
 }
 
-func (f *fakeSwarmRunner) Run(ctx context.Context, goals []string, context string) (ToolResult, error) {
+func (f *fakeSwarmRunner) Run(ctx context.Context, title string, goals []string, context string) (ToolResult, error) {
 	f.called = true
+	f.gotTitle = title
 	f.gotGoals = goals
 	f.gotContext = context
 	return NewResult(ctx, `[]`)
@@ -115,6 +118,33 @@ func TestSwarmSpawnDelegatesContext(t *testing.T) {
 	}
 }
 
+// The title reaches the runner as the model wrote it, and the schema asks for it; a call without
+// one is still a call.
+func TestSwarmSpawnTitleArgument(t *testing.T) {
+	r := &fakeSwarmRunner{}
+	tool := &SwarmSpawn{Runner: r, Caps: SwarmCaps{MaxGoals: 8}}
+	ctx := ctxWith(t, "sess-swarm", "call-swarm")
+
+	if _, err := tool.Execute(ctx, json.RawMessage(`{"title":"Tre mini PC","goals":["x"]}`)); err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+	if r.gotTitle != "Tre mini PC" {
+		t.Fatalf("runner got title %q", r.gotTitle)
+	}
+	if _, err := tool.Execute(ctx, json.RawMessage(`{"goals":["x"]}`)); err != nil || r.gotTitle != "" {
+		t.Fatalf("a call without a title: title %q, err %v", r.gotTitle, err)
+	}
+	var schema struct {
+		Required []string `json:"required"`
+	}
+	if err := json.Unmarshal(tool.Spec().Parameters, &schema); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(schema.Required, "title") {
+		t.Fatalf("required = %v, want title among them", schema.Required)
+	}
+}
+
 // TestSwarmSpawnSchema asserts the tool is always loaded (the model never loaded it when
 // deferred, lab VM 2026-12-18), a goals array with required:["goals"], and NO tier key (D-03).
 func TestSwarmSpawnSchema(t *testing.T) {
@@ -139,8 +169,8 @@ func TestSwarmSpawnSchema(t *testing.T) {
 	if _, ok := schema.Properties["tier"]; ok {
 		t.Fatal("Parameters must NOT declare a tier property (D-03 — no tier in v1)")
 	}
-	if len(schema.Required) != 1 || schema.Required[0] != "goals" {
-		t.Fatalf("required = %v, want [goals]", schema.Required)
+	if !slices.Equal(schema.Required, []string{"title", "goals"}) {
+		t.Fatalf("required = %v, want [title goals]", schema.Required)
 	}
 }
 

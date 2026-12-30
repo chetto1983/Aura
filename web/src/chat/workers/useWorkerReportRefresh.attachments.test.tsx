@@ -8,8 +8,8 @@ import { useWorkerReportRefresh } from './useWorkerReportRefresh';
 // 2026-10-27: the card of a photo sent with an earlier turn vanished at that refresh and came
 // back only on a page reload, because the snapshot names the turn's files by id alone.
 
-vi.mock('./workerWatchControls', () => ({
-  useWatchWorker: () => ({
+vi.mock('./useWorkerStatuses', () => ({
+  useWorkerStatuses: () => ({
     statuses: new Map([['w1', { child_id: 'w1', reported: true }]]),
     coordinator: undefined,
   }),

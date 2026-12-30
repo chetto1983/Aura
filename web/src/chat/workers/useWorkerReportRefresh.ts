@@ -3,7 +3,7 @@ import type { ThreadMessageLike } from '@assistant-ui/react';
 import { keepLiveTimes } from '../liveTimes';
 import { backendSeqOf, lastSeqOf } from '../messageSeq';
 import { fetchThreadHistory, putOnScreen } from '../threadHistory';
-import { useWatchWorker } from './workerWatchControls';
+import { useWorkerStatuses } from './useWorkerStatuses';
 
 // The history has database ids and the live messages their own: a turn that changed id would become
 // a branch in the runtime. A message is the turn whose number it has, wherever that stands now:
@@ -74,7 +74,7 @@ export function useWorkerReportRefresh({
   readonly setMessages: Dispatch<SetStateAction<ThreadMessageLike[]>>;
   readonly onCoordinatorRun?: (threadId: string) => void;
 }) {
-  const { statuses, coordinator } = useWatchWorker();
+  const { statuses, coordinator } = useWorkerStatuses(threadId);
   const reported = [...statuses.values()]
     .filter((worker) => worker.reported)
     .map((worker) => worker.child_id)

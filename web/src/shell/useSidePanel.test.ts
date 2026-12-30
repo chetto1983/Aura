@@ -111,32 +111,7 @@ describe('useSidePanel', () => {
     expect(result.current.surfaces.navOpen).toBe(false);
   });
 
-  it('restores the saved mobile drawer after conversation hydration and honors explicit close', async () => {
-    desktop = false;
-    localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({ kind: 'worker', conversationId: 'thread-1', childId: 'nested-child' }),
-    );
-    const { result, rerender } = renderHook(({ conversationId }) => useSlot(conversationId), {
-      initialProps: { conversationId: '' },
-    });
-    expect(result.current.side.active).toBe(false);
-    rerender({ conversationId: 'thread-1' });
-    await waitFor(() => {
-      expect(result.current.side.active).toBe(true);
-    });
-    expect(result.current.side.tenant).toEqual({ kind: 'worker', childId: 'nested-child' });
-    act(() => {
-      result.current.side.close();
-    });
-    await waitFor(() => {
-      expect(result.current.side.active).toBe(false);
-    });
-    rerender({ conversationId: 'thread-1' });
-    expect(result.current.side.active).toBe(false);
-  });
-
-  it('holds one tenant: opening the worker replaces the list, opening the browser replaces the worker', () => {
+  it('holds one tenant: opening the browser replaces the list, and the list replaces it', () => {
     const { result } = renderHook(() => useSlot());
 
     act(() => {
@@ -144,12 +119,6 @@ describe('useSidePanel', () => {
     });
     expect(result.current.side.tenant?.kind).toBe('list');
     expect(result.current.side.panelIds).toEqual([...BASE_PANEL_IDS, SIDE_PANEL_IDS.list]);
-
-    act(() => {
-      result.current.side.open({ kind: 'worker', childId: 'child-1' });
-    });
-    expect(result.current.side.tenant).toEqual({ kind: 'worker', childId: 'child-1' });
-    expect(result.current.side.panelIds).toEqual([...BASE_PANEL_IDS, SIDE_PANEL_IDS.worker]);
 
     act(() => {
       result.current.side.open(BROWSER);
@@ -163,91 +132,13 @@ describe('useSidePanel', () => {
     expect(result.current.side.panelIds).toEqual([...BASE_PANEL_IDS, SIDE_PANEL_IDS.list]);
   });
 
-  it('persists the last open worker intent and contributes one dynamic panel id', () => {
-    localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({ kind: 'worker', conversationId: 'thread-1', childId: 'child-restored' }),
-    );
-
-    const { result } = renderHook(() => useSlot());
-    expect(result.current.side.tenant).toEqual({ kind: 'worker', childId: 'child-restored' });
-    expect(result.current.side.panelMounted).toBe(true);
-    expect(result.current.side.panelIds).toEqual([...BASE_PANEL_IDS, 'chat-worker']);
-  });
-
-  it('clears the watched child identity when the pane closes', async () => {
-    const { result } = renderHook(() => useSlot());
-
-    act(() => {
-      result.current.side.open({ kind: 'worker', childId: 'child-1' });
-    });
-    expect(readStored()).toEqual({
-      kind: 'worker',
-      conversationId: 'thread-1',
-      childId: 'child-1',
-    });
-
-    act(() => {
-      result.current.side.close();
-    });
-
-    expect(result.current.side.tenant).toEqual({ kind: 'activity' });
-    expect(result.current.side.panelMounted).toBe(true);
-    await waitFor(() => {
-      expect(readStored()).toBeNull();
-    });
-  });
-
-  it('does not restore a persisted worker under another conversation', async () => {
-    localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({ kind: 'worker', conversationId: 'thread-a', childId: 'child-a' }),
-    );
-
-    const { result } = renderHook(() => useSlot('thread-b'));
-
-    expect(result.current.side.tenant).toEqual({ kind: 'activity' });
-    expect(result.current.side.panelMounted).toBe(true);
-    await waitFor(() => {
-      expect(readStored()).toBeNull();
-    });
-  });
-
-  it('closes the persisted worker immediately when the active conversation changes', async () => {
-    const { result, rerender } = renderHook(({ conversationId }) => useSlot(conversationId), {
-      initialProps: { conversationId: 'thread-a' },
-    });
-
-    act(() => {
-      result.current.side.open({ kind: 'worker', childId: 'child-a' });
-    });
-    expect(result.current.side.panelMounted).toBe(true);
-
-    rerender({ conversationId: 'thread-b' });
-
-    expect(result.current.side.tenant).toEqual({ kind: 'activity' });
-    expect(result.current.side.panelMounted).toBe(true);
-    await waitFor(() => {
-      expect(readStored()).toBeNull();
-    });
-  });
-
-  it('autoOpen takes an empty slot, the list or a browser, never a worker', () => {
+  it('autoOpen takes an empty slot, the list or a browser', () => {
     const { result } = renderHook(() => useSlot());
 
     act(() => {
       result.current.side.autoOpen(BROWSER);
     });
     expect(result.current.side.tenant).toMatchObject(BROWSER);
-
-    act(() => {
-      result.current.side.close();
-      result.current.side.open({ kind: 'worker', childId: 'child-1' });
-    });
-    act(() => {
-      result.current.side.autoOpen(BROWSER);
-    });
-    expect(result.current.side.tenant).toEqual({ kind: 'worker', childId: 'child-1' });
 
     act(() => {
       result.current.side.open({ kind: 'list' });
@@ -532,11 +423,20 @@ describe('useSidePanel', () => {
     expect(second.result.current.side.tenant).toEqual({ kind: 'list' });
   });
 
-  it('toggles the list off, and replaces a worker with it', () => {
+  it('falls back to the base from a worker pane saved before it went', async () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ kind: 'worker', conversationId: 'thread-1', childId: 'child-1' }),
+    );
     const { result } = renderHook(() => useSlot());
-    act(() => {
-      result.current.side.open({ kind: 'worker', childId: 'child-1' });
+    expect(result.current.side.tenant).toEqual({ kind: 'activity' });
+    await waitFor(() => {
+      expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
     });
+  });
+
+  it('toggles the list on and off', () => {
+    const { result } = renderHook(() => useSlot());
     act(() => {
       result.current.side.toggleList();
     });

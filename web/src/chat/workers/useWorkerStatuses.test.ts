@@ -68,7 +68,7 @@ describe('useWorkerStatuses', () => {
     });
 
     expect(view.result.current.statuses).toHaveLength(6);
-    expect(view.result.current.statuses.get('worker-4')?.duration_sec).toBe(4);
+    expect(view.result.current.statuses.get('worker-4')?.child_id).toBe('worker-4');
     view.unmount();
     expect(FakeEventSource.instances[0]?.closed).toBe(true);
   });

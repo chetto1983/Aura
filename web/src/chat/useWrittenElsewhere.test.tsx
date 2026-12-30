@@ -11,7 +11,6 @@ import {
 } from './__tests__/chatTestHarness';
 import { ExternalStoreChat } from './ExternalStoreChat';
 import type { CoordinatorRunStatus } from './workers/workerStream';
-import { WorkerWatchContext } from './workers/workerWatchControls';
 import { useWrittenElsewhere } from './useWrittenElsewhere';
 
 // What a scheduled run writes in the conversation that is open (internal/cron/dispatch_record.go).
@@ -112,27 +111,29 @@ const turn = (text: string, head: number, leaf: number) =>
     ),
   );
 
+/** The run the workers' stream reports: what this file's chat is told. */
+const watched = vi.hoisted(() => ({ coordinator: undefined as CoordinatorRunStatus | undefined }));
+vi.mock('./workers/useWorkerStatuses', () => ({
+  useWorkerStatuses: (conversationId: string) => ({
+    conversationId,
+    statuses: new Map(),
+    ...(watched.coordinator === undefined ? {} : { coordinator: watched.coordinator }),
+  }),
+}));
+
 function open(thread = 'c-1') {
   // As the app's own (queryClient.ts): no read of its own when the page comes back.
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
   });
-  const chat = (id: string, coordinator?: CoordinatorRunStatus) => (
-    <QueryClientProvider client={client}>
-      <WorkerWatchContext
-        value={{
-          workers: [],
-          statuses: new Map(),
-          registerWorkers: () => () => undefined,
-          watchWorker: () => undefined,
-          viewReport: () => undefined,
-          ...(coordinator !== undefined ? { coordinator } : {}),
-        }}
-      >
+  const chat = (id: string, coordinator?: CoordinatorRunStatus) => {
+    watched.coordinator = coordinator;
+    return (
+      <QueryClientProvider client={client}>
         <ExternalStoreChat threadId={id} />
-      </WorkerWatchContext>
-    </QueryClientProvider>
-  );
+      </QueryClientProvider>
+    );
+  };
   const view = render(chat(thread));
   return {
     unmount: view.unmount,

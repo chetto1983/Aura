@@ -12,11 +12,7 @@ import { messageInterruptedReason } from './interruptedRound';
 // person, or over. An answer resumes the run in a message after the one that stopped, so none has
 // to clear a flag; only a cancel adds no message, and settleApproval ends the one it cancels.
 
-export const INLINE_DISPLAY_TYPES = new Set<unknown>([
-  'system_event',
-  'local_artifact',
-  'swarm_report',
-]);
+export const INLINE_DISPLAY_TYPES = new Set<unknown>(['system_event', 'local_artifact']);
 
 /** The fields read from a message part; the runtime's part state is a superset. */
 export interface WorkPart {

@@ -5,7 +5,7 @@ import i18n from '../../i18n/i18n';
 import type { Approval } from '../../approvals/useApprovals';
 import { usePendingMessageDrafts } from '../../approvals/usePendingMessageDrafts';
 import { ExternalStoreChat } from '../ExternalStoreChat';
-import { WorkerWatchContext, type WorkerWatchController } from '../workers/workerWatchControls';
+import type { CoordinatorRunStatus } from '../workers/workerStream';
 import { approvalsFetch, historyResponse, row } from './approvalChatHarness';
 import { sendPrompt, sseBody } from './chatTestHarness';
 import {
@@ -64,13 +64,15 @@ function stream(frames: readonly object[], open = false): Response {
   return new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
 }
 
-const WATCH: WorkerWatchController = {
-  workers: [],
-  statuses: new Map(),
-  registerWorkers: () => () => undefined,
-  watchWorker: () => undefined,
-  viewReport: () => undefined,
-};
+/** The run the workers' stream reports: what this file's chat is told. */
+const watched = vi.hoisted(() => ({ coordinator: undefined as CoordinatorRunStatus | undefined }));
+vi.mock('../workers/useWorkerStatuses', () => ({
+  useWorkerStatuses: (conversationId: string) => ({
+    conversationId,
+    statuses: new Map(),
+    ...(watched.coordinator === undefined ? {} : { coordinator: watched.coordinator }),
+  }),
+}));
 
 const DRAFT = {
   id: 'd1',
@@ -149,14 +151,15 @@ function chat(options: {
     }),
   );
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const tree = (threadId: string, watch: WorkerWatchController | null = null) => (
-    <QueryClientProvider client={client}>
-      {options.draftReread !== undefined ? <PendingDrafts /> : null}
-      <WorkerWatchContext value={watch}>
+  const tree = (threadId: string, coordinator?: CoordinatorRunStatus) => {
+    watched.coordinator = coordinator;
+    return (
+      <QueryClientProvider client={client}>
+        {options.draftReread !== undefined ? <PendingDrafts /> : null}
         <ExternalStoreChat threadId={threadId} />
-      </WorkerWatchContext>
-    </QueryClientProvider>
-  );
+      </QueryClientProvider>
+    );
+  };
   const view = render(tree('c-1'));
   return {
     posted,
@@ -164,7 +167,7 @@ function chat(options: {
     reads: () => read,
     /** What the worker stream says at a run's end, which refreshes the history. */
     finished: (run_id: string) => {
-      view.rerender(tree('c-1', { ...WATCH, coordinator: { run_id, status: 'finished' } }));
+      view.rerender(tree('c-1', { run_id, status: 'finished' }));
     },
     show: (threadId: string) => {
       view.rerender(tree(threadId));

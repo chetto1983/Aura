@@ -29,8 +29,8 @@ func Days(now time.Time, loc *time.Location) (today, yesterday Window) {
 		Window{Date: before.Format(dateLayout), From: before, To: midnight}
 }
 
-// Row is one thing that happened. Kind is "run" or "approval"; the fields in use depend on it.
-// ID is the run's or the card's own id, the row's stable key.
+// Row is one thing that happened. Kind is "run", "approval" or "job"; the fields in use depend on it.
+// ID is the run's or the card's own id, or the job's fan-out key: the row's stable key.
 type Row struct {
 	At                                     time.Time
 	Kind, ID                               string
@@ -43,6 +43,8 @@ type Row struct {
 	Failed                                 bool
 	// Edits is what the operator changed in the message of an approval before accepting it.
 	Edits []approvaltext.FieldValue
+	// Children are a job's worker ids, for reading their steps and stopping them.
+	Children []string
 }
 
 // CollapseRetries turns runs, oldest first, into rows. Consecutive failures of one task become

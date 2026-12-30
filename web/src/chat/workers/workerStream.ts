@@ -2,7 +2,29 @@ import type { ThreadMessageLike } from '@assistant-ui/react';
 import { reduceFrame } from '../sseAdapter';
 import type { AguiFrame } from '../sseAdapter_frames';
 import { newAssistantTurn } from '../sseAdapter_parts';
-import { isSwarmStatus, type SwarmStatus } from '../displays/swarmRow';
+
+const SWARM_STATUSES = [
+  'ok',
+  'failed',
+  'needs_user_input',
+  'running',
+  'stalled',
+  'dead_letter',
+  'canceled',
+  'queued',
+] as const;
+
+export type SwarmStatus = (typeof SWARM_STATUSES)[number];
+
+function isSwarmStatus(value: string): value is SwarmStatus {
+  return (SWARM_STATUSES as readonly string[]).includes(value);
+}
+
+export function isTerminalSwarmStatus(status: SwarmStatus): boolean {
+  return (
+    status === 'ok' || status === 'failed' || status === 'dead_letter' || status === 'canceled'
+  );
+}
 
 export interface WorkerStreamHandlers {
   readonly onMessages: (messages: readonly ThreadMessageLike[]) => void;
@@ -16,14 +38,8 @@ export interface WorkerStreamSubscription {
 export interface WorkerStatus {
   readonly child_id: string;
   readonly status: SwarmStatus;
-  readonly last_event_at: string;
-  readonly events: number;
-  readonly duration_sec: number;
   readonly reported?: boolean;
-  readonly goal?: string;
-  readonly parent_child_id?: string;
   readonly run_id?: string;
-  readonly can_steer?: boolean;
   readonly can_cancel?: boolean;
 }
 
@@ -128,26 +144,15 @@ function decodeWorkerStatus(value: unknown): WorkerStatus | null {
   if (
     typeof candidate.child_id !== 'string' ||
     typeof candidate.status !== 'string' ||
-    !isSwarmStatus(candidate.status) ||
-    typeof candidate.last_event_at !== 'string' ||
-    typeof candidate.events !== 'number' ||
-    typeof candidate.duration_sec !== 'number'
+    !isSwarmStatus(candidate.status)
   ) {
     return null;
   }
   return {
     child_id: candidate.child_id,
     status: candidate.status,
-    last_event_at: candidate.last_event_at,
-    events: candidate.events,
-    duration_sec: candidate.duration_sec,
     ...(candidate.reported === true ? { reported: true } : {}),
-    ...(typeof candidate.goal === 'string' ? { goal: candidate.goal } : {}),
-    ...(typeof candidate.parent_child_id === 'string'
-      ? { parent_child_id: candidate.parent_child_id }
-      : {}),
     ...(typeof candidate.run_id === 'string' ? { run_id: candidate.run_id } : {}),
-    ...(candidate.can_steer === true ? { can_steer: true } : {}),
     ...(candidate.can_cancel === true ? { can_cancel: true } : {}),
   };
 }

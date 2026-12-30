@@ -9,7 +9,6 @@ export const phoneEn = {
     waiting_other: '{{count}} decisions are waiting',
     conversation: {
       actions: 'Conversation actions',
-      busy: 'An agent is working',
     },
     composer: {
       more: 'Add or adjust',
@@ -25,7 +24,6 @@ export const phoneIt = {
     waiting_other: '{{count}} decisioni ti aspettano',
     conversation: {
       actions: 'Azioni della conversazione',
-      busy: 'Un agente sta lavorando',
     },
     composer: {
       more: 'Aggiungi o regola',

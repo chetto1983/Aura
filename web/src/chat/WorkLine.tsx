@@ -10,7 +10,7 @@ import { ReasoningPill } from './ReasoningPill';
 import { ToolActivityCard } from './ToolActivityCard';
 import { sameRun, workStep, type WorkMessage, type WorkPart, type WorkRun } from './toolGrouping';
 import { useToolLabel } from './toolLabel';
-import { summarizeArgs } from './toolSummary';
+import { stepWords } from './stepWords';
 import { showNearest } from './useHeldCard';
 import { collapseKeepingFocus, useLineOpen } from './workOpen';
 import { isRow, stepStatus, workSummary, type WorkSummary } from './workSummary';
@@ -88,12 +88,9 @@ function CurrentStep({ parts }: { readonly parts: readonly WorkPart[] }) {
   const call = parts.findLast(
     (part) => part.type === 'tool-call' && stepStatus(part) === 'running',
   );
-  const name = call?.toolName ?? '';
-  const label = call === undefined ? t('chat.reasoning.label') : toolLabel(name);
-  const detail = summarizeArgs(name, call?.argsText ?? '');
   return (
     <p data-testid="work-current" className="truncate ps-6 text-[0.75rem] text-text-faint">
-      {detail === '' ? label : `${label}: ${detail}`}
+      {stepWords(call, t('chat.reasoning.label'), toolLabel)}
     </p>
   );
 }

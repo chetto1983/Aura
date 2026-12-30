@@ -7,8 +7,8 @@ import { preserveMessageIDs, useWorkerReportRefresh } from './useWorkerReportRef
 
 let reported = true;
 let coordinator: { run_id: string; status: 'running' | 'finished' } | undefined;
-vi.mock('./workerWatchControls', () => ({
-  useWatchWorker: () => ({
+vi.mock('./useWorkerStatuses', () => ({
+  useWorkerStatuses: () => ({
     statuses: new Map([['w1', { child_id: 'w1', reported }]]),
     coordinator,
   }),

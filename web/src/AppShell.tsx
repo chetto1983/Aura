@@ -9,6 +9,7 @@ import { usePhoneShell } from './shell/breakpoints';
 import { ConversationSidebar } from './conversations/ConversationSidebar';
 import { PhoneShellBar } from './shell/PhoneShellBar';
 import { useShellSheet } from './shell/useShellSheet';
+import { JobSheetProvider } from './activity/JobSheetProvider';
 import { ScheduledTaskSheetProvider } from './activity/ScheduledTaskSheetProvider';
 import { NavigationDrawer } from './shell/NavigationDrawer';
 import { ShellHeader } from './shell/ShellHeader';
@@ -26,7 +27,6 @@ import { useMainChatQuery } from './conversations/useConversations';
 import { MainChatWait } from './shell/MainChatWait';
 import { SidePanelDrawer } from './shell/ChatSidePanel';
 import { DesktopChatLayout } from './shell/DesktopChatLayout';
-import { WorkerWatchProvider } from './chat/workers/WorkerWatchProvider';
 import { SidePanelContext } from './shell/sidePanelContext';
 import { useComposerDraft } from './shell/useComposerDraft';
 import { PrepareReminderContext } from './activity/prepareReminderContext';
@@ -136,12 +136,6 @@ export function AppShell() {
   const closeSide = useCallback(() => {
     closeSidePanel();
   }, [closeSidePanel]);
-  const watchWorker = useCallback(
-    (childId: string) => {
-      openSide({ kind: 'worker', childId });
-    },
-    [openSide],
-  );
   const phone = usePhoneShell();
   const [sheet, setSheet] = useShellSheet(
     surface,
@@ -344,11 +338,7 @@ export function AppShell() {
       <SystemUpdateProvider>
         <SidePanelContext.Provider value={side.slot}>
           <PrepareReminderContext.Provider value={prepareReminder}>
-            <WorkerWatchProvider
-              conversationId={activeThreadId}
-              onWatchWorker={watchWorker}
-              onViewReport={showList}
-            >
+            <JobSheetProvider>
               <ChatActivityProvider>
                 {/* `relative` is load-bearing, not cosmetic: it makes the shell the containing
           block for stray position:absolute descendants (sr-only status spans in the
@@ -479,7 +469,7 @@ export function AppShell() {
                   <SystemUpdateLayer suppressed={onboardingOpen || firstRun.open} />
                 </div>
               </ChatActivityProvider>
-            </WorkerWatchProvider>
+            </JobSheetProvider>
           </PrepareReminderContext.Provider>
         </SidePanelContext.Provider>
       </SystemUpdateProvider>

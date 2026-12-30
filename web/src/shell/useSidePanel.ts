@@ -5,7 +5,7 @@ import type { SidePanelSlot } from './sidePanelContext';
 import { usePinsInSight } from './usePinsInSight';
 import type { CloseIntent, SurfaceRestore } from './useSurfaceRestore';
 
-// The slot after the chat holds one tenant at a time: the artifact list, the activity, a worker,
+// The slot after the chat holds one tenant at a time: the artifact list, the activity,
 // the agent's browser or one HTML artifact. The last one opened replaces the one before.
 // On a desktop the activity is the base: shown whenever nothing else is held, unless the person
 // collapsed it. A phone has no base, so the chat is never covered on load.
@@ -15,7 +15,6 @@ import type { CloseIntent, SurfaceRestore } from './useSurfaceRestore';
 export type SidePanelTenant =
   | { readonly kind: 'list' }
   | { readonly kind: 'activity' }
-  | { readonly kind: 'worker'; readonly childId: string }
   | { readonly kind: 'browser'; readonly session: string; readonly epoch: number }
   | {
       readonly kind: 'artifact';
@@ -41,7 +40,6 @@ export type SidePanelRequest =
 export const SIDE_PANEL_IDS = {
   list: 'chat-artifacts',
   activity: 'chat-activity',
-  worker: 'chat-worker',
   browser: 'chat-browser',
   artifact: 'chat-artifact',
 } as const;
@@ -62,7 +60,7 @@ export interface SidePanelState {
   readonly panelIds: readonly string[];
   readonly open: (request: SidePanelRequest) => void;
   /**
-   * Takes an empty slot, the list or a browser out of sight, never a worker or an artifact; a
+   * Takes an empty slot, the list or a browser out of sight, never an artifact; a
    * browser also re-keys a browser. Once per `onceKey`.
    */
   readonly autoOpen: (request: SidePanelRequest, onceKey?: string) => void;
@@ -81,14 +79,12 @@ export interface SidePanelState {
   readonly slot: SidePanelSlot;
 }
 
-// What the slot holds. `ownerId` is the conversation a worker belongs to: it stays when the
-// conversation is not yet known, and is dropped when another one becomes active.
+// What the slot holds.
 interface Slot {
   readonly conversationId: string;
   /** What was opened; null leaves the base (a desktop's activity) or, collapsed, nothing. */
   readonly tenant: SidePanelTenant | null;
   readonly collapsed: boolean;
-  readonly ownerId: string;
   readonly resetCount: number;
   readonly browserEpoch: number;
 }
@@ -113,8 +109,8 @@ function useIsDesktop(): boolean {
   return isDesktop;
 }
 
-function readStored(): { tenant: SidePanelTenant | null; ownerId: string; collapsed: boolean } {
-  const base = { tenant: null, ownerId: '', collapsed: false };
+function readStored(): { tenant: SidePanelTenant | null; collapsed: boolean } {
+  const base = { tenant: null, collapsed: false };
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     const value: unknown = raw === null ? null : JSON.parse(raw);
@@ -122,20 +118,6 @@ function readStored(): { tenant: SidePanelTenant | null; ownerId: string; collap
     const collapsed = 'collapsed' in value && value.collapsed === true;
     if (!('kind' in value)) return { ...base, collapsed };
     if (value.kind === 'list') return { ...base, tenant: { kind: 'list' }, collapsed };
-    if (
-      value.kind === 'worker' &&
-      'conversationId' in value &&
-      typeof value.conversationId === 'string' &&
-      'childId' in value &&
-      typeof value.childId === 'string' &&
-      value.childId.length > 0
-    ) {
-      return {
-        tenant: { kind: 'worker', childId: value.childId },
-        ownerId: value.conversationId,
-        collapsed,
-      };
-    }
     return { ...base, collapsed };
   } catch {
     return base;
@@ -149,11 +131,6 @@ function writeStored(slot: Slot): void {
     const flag = collapsed ? { collapsed } : {};
     if (tenant?.kind === 'list') {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...tenant, ...flag }));
-    } else if (tenant?.kind === 'worker') {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({ ...tenant, conversationId: slot.ownerId, ...flag }),
-      );
     } else if (collapsed) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(flag));
     } else {
@@ -175,15 +152,11 @@ function removeRetiredKeys(): void {
 function followConversation(slot: Slot, conversationId: string): Slot {
   if (slot.conversationId === conversationId) return slot;
   const { tenant } = slot;
-  const drop =
-    tenant?.kind === 'browser' ||
-    tenant?.kind === 'artifact' ||
-    (tenant?.kind === 'worker' && conversationId.length > 0 && slot.ownerId !== conversationId);
+  const drop = tenant?.kind === 'browser' || tenant?.kind === 'artifact';
   return {
     conversationId,
     tenant: drop ? null : tenant,
     collapsed: slot.collapsed,
-    ownerId: slot.ownerId,
     resetCount: slot.resetCount + (drop ? 1 : 0),
     browserEpoch: slot.browserEpoch,
   };
@@ -199,19 +172,9 @@ function initialSlot(conversationId: string): Slot {
 
 const BASE_TENANT: SidePanelTenant = { kind: 'activity' };
 
-// A worker is shown only under the conversation it belongs to; until the conversation is known
-// (hydration) the stored one waits. Nothing held shows the base on a desktop, unless collapsed.
-function shownTenant(
-  slot: Slot,
-  conversationId: string,
-  isDesktop: boolean,
-): SidePanelTenant | null {
-  const held =
-    slot.tenant?.kind === 'worker' &&
-    !(conversationId.length > 0 && slot.ownerId === conversationId)
-      ? null
-      : slot.tenant;
-  return held ?? (isDesktop && !slot.collapsed ? BASE_TENANT : null);
+// Nothing held shows the base on a desktop, unless collapsed.
+function shownTenant(slot: Slot, isDesktop: boolean): SidePanelTenant | null {
+  return slot.tenant ?? (isDesktop && !slot.collapsed ? BASE_TENANT : null);
 }
 
 function tenantPanelIds(basePanelIds: readonly string[], tenant: SidePanelTenant | null) {
@@ -232,7 +195,7 @@ export function useSidePanel(
     slot = followConversation(stored, conversationId);
     setSlot(slot);
   }
-  const tenant = shownTenant(slot, conversationId, isDesktop);
+  const tenant = shownTenant(slot, isDesktop);
   const active = tenant !== null && (isDesktop || overlayOpen);
   usePinsInSight(tenant, isDesktop, overlayOpen, openOverlay);
 
@@ -246,14 +209,6 @@ export function useSidePanel(
   useEffect(() => {
     writeStored(slot);
   }, [slot]);
-
-  // A saved worker comes back on a phone once the conversation is known; the list and the activity never do.
-  const restorePending = useRef(true);
-  useEffect(() => {
-    if (!restorePending.current || conversationId.length === 0) return;
-    restorePending.current = false;
-    if (tenant?.kind === 'worker' && !isDesktop) openOverlay();
-  }, [conversationId, isDesktop, openOverlay, tenant?.kind]);
 
   const handledReset = useRef(0);
   useEffect(() => {
@@ -270,7 +225,6 @@ export function useSidePanel(
           conversationId,
           tenant: next.kind === 'browser' ? { ...next, epoch: browserEpoch } : next,
           collapsed: next.kind === 'activity' ? false : current.collapsed,
-          ownerId: conversationId,
           resetCount: current.resetCount,
           browserEpoch,
         };
@@ -282,13 +236,10 @@ export function useSidePanel(
 
   const open = useCallback(
     (next: SidePanelRequest) => {
-      if (next.kind === 'worker' && (next.childId.length === 0 || conversationId.length === 0)) {
-        return;
-      }
       if (next.kind === 'browser' && next.session.length === 0) return;
       show(next);
     },
-    [conversationId, show],
+    [show],
   );
 
   const autoOpen = useCallback(
@@ -299,12 +250,10 @@ export function useSidePanel(
         onceKeys.current.add(onceKey);
       }
       const { tenant: held, active: shown } = heldRef.current;
-      // What the operator opened stays: a worker or an artifact blocks every auto-open (an artifact
-      // follows its new version itself), and a browser in sight yields only to another browser.
+      // What the operator opened stays: an artifact blocks every auto-open (it follows its new
+      // version itself), and a browser in sight yields only to another browser.
       const blocked =
-        held?.kind === 'worker' ||
-        held?.kind === 'artifact' ||
-        (held?.kind === 'browser' && shown && next.kind !== 'browser');
+        held?.kind === 'artifact' || (held?.kind === 'browser' && shown && next.kind !== 'browser');
       if (!blocked) open(next);
     },
     [open],

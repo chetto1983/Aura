@@ -12,7 +12,6 @@
 // remap, so the contract drift surface is exactly one literal pin test.
 
 import type { McpViewDescriptor } from '../mcpapps/hostProtocol';
-import type { SwarmStatus } from './swarmRow';
 
 /**
  * The discriminant — one per Go `display.Kind` constant, plus `mcp_view`.
@@ -131,20 +130,6 @@ export interface DisplaySystem {
   readonly severity: 'error' | 'warning';
 }
 
-/** A swarm child report (type=swarm_report). Wire-identical to swarm.ChildReport. */
-export interface DisplayChildReport {
-  readonly goal_index: number;
-  readonly child_id: string;
-  readonly status: SwarmStatus;
-  readonly goal?: string;
-  readonly attempts?: number;
-  readonly summary?: string;
-  readonly error?: string;
-  readonly question?: string;
-  readonly options?: readonly string[];
-  readonly tool_call_id?: string;
-}
-
 /** A task a call scheduled (type=scheduled_task). Mirrors display.ScheduledTask. */
 export interface DisplayScheduledTask {
   readonly taskId: string;
@@ -184,7 +169,8 @@ export interface DisplayPayload {
   readonly table?: DisplayTable;
   readonly stats?: DisplayStats;
   readonly system?: DisplaySystem;
-  readonly swarm?: readonly DisplayChildReport[];
+  /** type=swarm_report: the workers a call sent out, which its row only counts. */
+  readonly swarm?: readonly unknown[];
   readonly todo?: DisplayTodo;
   readonly terminal?: DisplayTerminal;
   readonly diff?: DisplayDiff;

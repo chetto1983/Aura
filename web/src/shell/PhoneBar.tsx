@@ -17,7 +17,6 @@ interface PhoneBarProps {
   readonly onAura: () => void;
   /** Present where the title opens something: it becomes a button with a small arrow. */
   readonly onTitle?: (() => void) | undefined;
-  readonly titleBusy?: boolean;
   /** Aura's panel is open and says her state itself. */
   readonly panelOpen?: boolean;
 }
@@ -33,7 +32,6 @@ export function PhoneBar({
   pendingCount,
   onAura,
   onTitle,
-  titleBusy = false,
   panelOpen = false,
 }: PhoneBarProps) {
   const { t } = useTranslation();
@@ -87,16 +85,8 @@ export function PhoneBar({
             className="mx-auto flex min-h-12 max-w-full items-center gap-1 rounded-md px-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span className="truncate">{title}</span>
-            <span className="relative shrink-0">
-              <ChevronDown aria-hidden="true" className="size-4 text-text-muted" />
-              {titleBusy ? (
-                <Dot testId="title-busy-dot" className="absolute -top-0.5 -right-1" />
-              ) : null}
-            </span>
-            <span className="sr-only">
-              , {t('phone.conversation.actions')}
-              {titleBusy ? `, ${t('phone.conversation.busy')}` : ''}
-            </span>
+            <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-text-muted" />
+            <span className="sr-only">, {t('phone.conversation.actions')}</span>
           </button>
         )}
       </h1>

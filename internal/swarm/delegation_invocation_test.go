@@ -39,7 +39,7 @@ func TestDelegationInvocationSeparatesFreshCallsAndPreservesRetry(t *testing.T) 
 		if err != nil {
 			t.Fatal(err)
 		}
-		result, err := adapter.Run(ctx, goals, brief)
+		result, err := adapter.Run(ctx, "", goals, brief)
 		if err != nil {
 			t.Fatal(err)
 		}

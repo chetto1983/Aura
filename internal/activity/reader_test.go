@@ -48,6 +48,7 @@ func readerAt(sched *fakeScheduler, loc *time.Location, now time.Time) Reader {
 	return Reader{
 		Scheduler: sched,
 		Approvals: &fakeApprovals{},
+		Jobs:      &fakeJobs{},
 		Zone:      func(context.Context, string) *time.Location { return loc },
 		Now:       func() time.Time { return now },
 	}

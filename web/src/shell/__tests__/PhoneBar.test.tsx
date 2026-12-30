@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import i18n from '../../i18n/i18n';
+import { QueryWrapper } from '../../test/QueryWrapper';
 import { PhoneBar } from '../PhoneBar';
 
 function mount(props: Partial<ComponentProps<typeof PhoneBar>> = {}) {
@@ -16,6 +17,7 @@ function mount(props: Partial<ComponentProps<typeof PhoneBar>> = {}) {
       pendingCount={0}
       {...props}
     />,
+    { wrapper: QueryWrapper },
   );
   return { onMenu, onAura };
 }
@@ -61,15 +63,8 @@ describe('PhoneBar', () => {
     mount({ onTitle });
     const title = screen.getByRole('button', { name: /Offerta.*Conversation actions/ });
     expect(title.querySelector('svg')).not.toBeNull();
-    expect(screen.queryByText('An agent is working')).toBeNull();
     fireEvent.click(title);
     expect(onTitle).toHaveBeenCalledOnce();
-  });
-
-  it('puts a dot with words on the arrow while an agent works', () => {
-    mount({ onTitle: vi.fn(), titleBusy: true });
-    expect(screen.getByRole('button', { name: /An agent is working/ })).toBeTruthy();
-    expect(screen.getByTestId('title-busy-dot')).toBeTruthy();
   });
 
   it('cuts a long title and never shrinks Aura', () => {
@@ -120,10 +115,5 @@ describe('PhoneBar', () => {
     mount();
     const menu = screen.getByRole('button', { name: 'Menu' });
     expect(menu.querySelector('span.rounded-full')).toBeNull();
-  });
-
-  it('has the one dot of the cockpit on the title too, while an agent works', () => {
-    mount({ onTitle: vi.fn(), titleBusy: true });
-    expect(screen.getByTestId('title-busy-dot')).toHaveClass('size-[8px]', 'bg-accent-text');
   });
 });

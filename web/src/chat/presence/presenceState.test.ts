@@ -15,7 +15,6 @@ const QUIET: PresenceSignals = {
   questionPending: false,
   workerRunning: false,
   workerAsking: false,
-  workerQueued: false,
   parked: false,
   beat: null,
 };
@@ -33,8 +32,6 @@ describe('derivePresenceState', () => {
       'awaiting-approval',
     ],
     ['an approval mid-run', { running: true, approvalPending: true }, 'awaiting-approval'],
-    ['a worker queued with nothing else on', { workerQueued: true }, 'queued'],
-    ['work over a queued worker', { running: true, workerQueued: true }, 'working'],
     ['a parked run', { parked: true }, 'working'],
     ['an approval over a parked run', { parked: true, approvalPending: true }, 'awaiting-approval'],
     ['a question over a parked run', { parked: true, questionPending: true }, 'needs-input'],

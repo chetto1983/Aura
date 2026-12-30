@@ -12,6 +12,7 @@ import { rowLine, rowTitle, rowTone, timeOf, TONE_LED } from './activityWords';
 import { ApprovalsTab, DecidedDays, GrantsSection } from './ApprovalsTab';
 import { PanelHead } from './PanelHead';
 import { PendingSection } from './PendingSection';
+import { useOpenJob } from './jobSheetContext';
 import { useOpenScheduledTask } from './scheduledTaskSheetContext';
 import { openedFrom } from './scheduledTaskState';
 import { useActivity } from './useActivity';
@@ -22,7 +23,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 // The side panel's `activity` tenant, read from GET /api/activity, in two tabs: Attività, the mail
 // conversations Aura waits on, what it will run next and what it ran on its own today and
-// yesterday; Approvazioni, what waits for the person, the standing grants and the cards the person
+// yesterday, the background jobs among them; Approvazioni, what waits for the person, the standing grants and the cards the person
 // decided. A dot on Approvazioni says something waits. A phone's sheet has no tabs: what waits comes
 // first, and the sheet scrolls through the rest.
 
@@ -88,13 +89,25 @@ function RowEntry({
   readonly language: string;
 }) {
   const { t } = useTranslation();
+  const openJob = useOpenJob();
   return (
     <Entry
       led={TONE_LED[rowTone(row)]}
       title={rowTitle(row, t)}
       meta={timeOf(row.at, timeZone, language)}
       line={rowLine(row, t)}
-      {...(row.conversationId === undefined ? {} : { conversationId: row.conversationId })}
+      {...(row.kind === 'job'
+        ? {
+            opens: {
+              taskId: row.id,
+              onOpen: () => {
+                openJob(row);
+              },
+            },
+          }
+        : row.conversationId === undefined
+          ? {}
+          : { conversationId: row.conversationId })}
     />
   );
 }

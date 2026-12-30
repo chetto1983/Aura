@@ -44,6 +44,7 @@ type DelegationEnqueuer struct {
 // Workers' entries deliberately mirror ChildReport's own json tags so they
 // decode straight into it.
 type delegationQueuedResult struct {
+	Job     string                   `json:"job"`
 	Queued  int                      `json:"queued"`
 	Note    string                   `json:"note"`
 	Workers []delegationQueuedWorker `json:"workers"`
@@ -67,8 +68,23 @@ const delegationEnqueueNote = "These workers run on their own in the background 
 	"re-dispatch the same goals. Answer the user now; each worker's report will arrive on its own as it finishes. " +
 	"Call swarm_status with a worker's child_id to check its progress."
 
+// jobTitleRunes bounds the title a person reads in the panel and under the figure.
+const jobTitleRunes = 60
+
+// jobTitle is the model's own title, else the start of the first goal.
+func jobTitle(title, firstGoal string) string {
+	title = strings.TrimSpace(title)
+	if title == "" {
+		title = strings.TrimSpace(firstGoal)
+	}
+	if runes := []rune(title); len(runes) > jobTitleRunes {
+		return string(runes[:jobTitleRunes])
+	}
+	return title
+}
+
 // EnqueueDelegation writes one durable row per goal and returns a
-// model-readable JSON summary immediately (51-11: queued/note/workers,
+// model-readable JSON summary immediately (51-11: job/queued/note/workers,
 // replacing the prose string) -- no worker is constructed here (the claim
 // loop does that out of band). An empty goal slice is a model-readable
 // rejection, not a Go error (D-15's established domain-rejection idiom), so
@@ -90,6 +106,7 @@ func EnqueueDelegation(ctx context.Context, enq *DelegationEnqueuer, identityID 
 		invocationKey = string(operation.Key.Scope) + ":" + operation.Key.Key
 	}
 	fanoutKey := delegationFanoutKey(identityID, brief.ConversationID, invocationKey, goals)
+	brief.Title = jobTitle(brief.Title, goals[0])
 	workers := make([]delegationQueuedWorker, 0, len(goals))
 	requests := make([]documents.CreateIngestionJobRequest, 0, len(goals))
 	for i, goal := range goals {
@@ -136,7 +153,7 @@ func EnqueueDelegation(ctx context.Context, enq *DelegationEnqueuer, identityID 
 	if enq.WakeParent {
 		note = tools.SwarmCompletionGuidance
 	}
-	b, err := json.Marshal(delegationQueuedResult{Queued: len(requests), Note: note, Workers: workers})
+	b, err := json.Marshal(delegationQueuedResult{Job: fanoutKey, Queued: len(requests), Note: note, Workers: workers})
 	if err != nil {
 		return "", fmt.Errorf("swarm: delegation queued result: %w", err)
 	}

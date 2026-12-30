@@ -269,14 +269,12 @@ describe('useSidePanel closing for a notification', () => {
     return view.result.current.side.active;
   };
 
-  it.each([
-    { kind: 'activity' },
-    { kind: 'list' },
-    BROWSER,
-    { kind: 'worker', childId: 'w1' },
-  ] as const)('closes %o, which holds nothing typed', (request) => {
-    expect(dismiss(opened(request))).toBe(false);
-  });
+  it.each([{ kind: 'activity' }, { kind: 'list' }, BROWSER] as const)(
+    'closes %o, which holds nothing typed',
+    (request) => {
+      expect(dismiss(opened(request))).toBe(false);
+    },
+  );
 
   it('keeps an artifact, which may hold unsaved work', () => {
     expect(dismiss(opened(artifact('chat')))).toBe(true);

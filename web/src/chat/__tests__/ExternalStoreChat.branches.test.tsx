@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AssistantRuntime } from '@assistant-ui/react';
 import '../../i18n/i18n';
 import { ExternalStoreChat } from '../ExternalStoreChat';
-import { WorkerWatchContext, type WorkerWatchController } from '../workers/workerWatchControls';
 import type { CoordinatorRunStatus } from '../workers/workerStream';
 import {
   isHistoryURL,
@@ -34,6 +33,7 @@ vi.mock('@assistant-ui/react', async (importOriginal) => {
 });
 
 afterEach(() => {
+  watched.coordinator = undefined;
   vi.unstubAllGlobals();
   captured.runtime = undefined;
 });
@@ -97,23 +97,20 @@ function stubServer(history: Record<string, readonly Record<string, unknown>[]>)
   return { posted, historyReads, replies, gates };
 }
 
-function watching(coordinator?: CoordinatorRunStatus): WorkerWatchController {
-  return {
-    workers: [],
+/** The run the workers' stream reports: what this file's chat is told. */
+const watched = vi.hoisted(() => ({ coordinator: undefined as CoordinatorRunStatus | undefined }));
+vi.mock('../workers/useWorkerStatuses', () => ({
+  useWorkerStatuses: (conversationId: string) => ({
+    conversationId,
     statuses: new Map(),
-    ...(coordinator !== undefined ? { coordinator } : {}),
-    registerWorkers: () => () => undefined,
-    watchWorker: () => undefined,
-    viewReport: () => undefined,
-  };
-}
+    ...(watched.coordinator === undefined ? {} : { coordinator: watched.coordinator }),
+  }),
+}));
 
-function watchedChat(controller: WorkerWatchController) {
-  return (
-    <WorkerWatchContext.Provider value={controller}>
-      <ExternalStoreChat threadId="conv-1" />
-    </WorkerWatchContext.Provider>
-  );
+/** The chat of conv-1, told of the coordinator's run. */
+function watchedChat(coordinator?: CoordinatorRunStatus) {
+  watched.coordinator = coordinator;
+  return <ExternalStoreChat threadId="conv-1" />;
 }
 
 function renderChat(ui: ReactElement) {
@@ -211,7 +208,7 @@ describe('ExternalStoreChat conversation branches', () => {
   // operator's, and the late read must not take the thread back.
   it('keeps the branch switched to while the read after a run is in flight', async () => {
     const server = stubServer({ 'conv-1': twoBranches });
-    const rerender = renderChat(watchedChat(watching()));
+    const rerender = renderChat(watchedChat());
     await screen.findByText('answer to the rewrite');
     let release: () => void = () => undefined;
     server.gates.push(
@@ -219,7 +216,7 @@ describe('ExternalStoreChat conversation branches', () => {
         release = done;
       }),
     );
-    rerender(watchedChat(watching({ run_id: 'run-1', status: 'finished' })));
+    rerender(watchedChat({ run_id: 'run-1', status: 'finished' }));
     await waitFor(() => {
       expect(server.historyReads).toHaveLength(2);
     });

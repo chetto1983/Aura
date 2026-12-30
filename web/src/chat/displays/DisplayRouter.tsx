@@ -9,7 +9,6 @@ import { SidecarTableDisplay } from './SidecarTableDisplay';
 import { sidecarTableSpec } from './sidecarTableSpec';
 import { nativeListSpec } from './nativeListSpec';
 import { SystemEventCard } from './SystemEventCard';
-import { SwarmReportTable } from './SwarmReportTable';
 import { LocalArtifactDisplay } from './LocalArtifactDisplay';
 import { DocumentDisplay } from './DocumentDisplay';
 import { WebResultDisplay } from './WebResultDisplay';
@@ -47,7 +46,7 @@ export function DisplayRouter({ payload, argsText, result }: DisplayRouterProps)
   const raw = () => <ToolResultPanel argsText={argsText} result={result} />;
   switch (payload.type) {
     // Per-type cases. The "data / status" half (table, system_event,
-    // swarm_report, local_artifact) lands in 26-04; the evidence half (web_result,
+    // local_artifact) lands in 26-04; the evidence half (web_result,
     // document, code) in 26-05. Each returns its typed display for payload.<slot>.
     case 'table': {
       const table = payload.table;
@@ -107,8 +106,9 @@ export function DisplayRouter({ payload, argsText, result }: DisplayRouterProps)
       ) : (
         raw()
       );
+    // A step like any other, but its result holds the workers' ids, which no person is shown.
     case 'swarm_report':
-      return Array.isArray(payload.swarm) ? <SwarmReportTable payload={payload} /> : raw();
+      return <ToolResultPanel argsText={argsText} />;
     case 'local_artifact':
       return payload.artifact && typeof payload.artifact.filename === 'string' ? (
         <LocalArtifactDisplay payload={payload} />

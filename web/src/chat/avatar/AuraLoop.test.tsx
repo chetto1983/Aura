@@ -64,7 +64,7 @@ describe('AuraLoop', () => {
   });
 
   it('latest state wins a race', () => {
-    const { rerender } = render(<AuraLoop state="queued" />);
+    const { rerender } = render(<AuraLoop state="needs-input" />);
     const first = front();
     rerender(<AuraLoop state="working" />);
     rerender(<AuraLoop state="success" />);
@@ -75,10 +75,10 @@ describe('AuraLoop', () => {
   });
 
   it('returning to the front state before playing cancels the swap', () => {
-    const { rerender } = render(<AuraLoop state="queued" />);
+    const { rerender } = render(<AuraLoop state="needs-input" />);
     const original = front();
     rerender(<AuraLoop state="working" />);
-    rerender(<AuraLoop state="queued" />);
+    rerender(<AuraLoop state="needs-input" />);
     expect(front()).toBe(original);
     expect(held()).not.toContain(fileOf(AURA_LOOPS.working.video));
   });

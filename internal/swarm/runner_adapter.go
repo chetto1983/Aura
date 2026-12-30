@@ -52,7 +52,7 @@ func NewRunnerAdapter(cfg config.Config) *RunnerAdapter {
 // sidecar (D-15 — the ONLY spillover path). context is the SWARM-01 goal/context
 // split (plan 51-03) — threaded into RunConfig.Context, which both the
 // synchronous runChild path and the background EnqueueDelegation payload read.
-func (a *RunnerAdapter) Run(ctx context.Context, goals []string, context string) (tools.ToolResult, error) {
+func (a *RunnerAdapter) Run(ctx context.Context, title string, goals []string, context string) (tools.ToolResult, error) {
 	sc, ok := agent.SwarmContext(ctx)
 	if !ok {
 		return tools.ToolResult{}, errors.New(
@@ -67,6 +67,7 @@ func (a *RunnerAdapter) Run(ctx context.Context, goals []string, context string)
 		Cfg:            a.Cfg,
 		ConvID:         sc.ConvID,
 		Depth:          a.Depth,
+		Title:          title,
 		Context:        context,
 		Gateway:        sc.Gateway, // relay the parent's PEP to each worker (Open Q1 full enforcement)
 		Controls:       a.Controls, Steer: a.Steer, ParentChildID: a.ParentChildID, RecordCancellation: a.RecordCancellation,

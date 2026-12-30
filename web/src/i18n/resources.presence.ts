@@ -9,7 +9,6 @@ export const chatPresenceEn = {
   working: 'Working…',
   awaitingApproval: 'Waiting for your approval',
   needsInput: 'Waiting for your answer',
-  queued: 'A task is queued',
   success: 'Done',
   error: 'Something went wrong',
 };
@@ -20,7 +19,6 @@ export const chatPresenceIt = {
   working: 'Sto lavorando…',
   awaitingApproval: 'Aspetto la tua approvazione',
   needsInput: 'Aspetto una tua risposta',
-  queued: 'Un compito è in coda',
   success: 'Fatto',
   error: 'Qualcosa è andato storto',
 };

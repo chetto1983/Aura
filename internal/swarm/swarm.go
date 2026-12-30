@@ -59,6 +59,8 @@ type RunConfig struct {
 	Steer              *steer.PostgresStore
 	ParentChildID      string
 	RecordCancellation func(context.Context, string) error
+	// Title is what the person reads of a background job; the synchronous path has none.
+	Title string
 	// Context is the SWARM-01 goal/context split (plan 51-03), framed with the goal
 	// as untrusted RoleUser data. Shared across every goal in this call.
 	Context string
@@ -118,6 +120,7 @@ func Run(ctx context.Context, rc RunConfig, goals []string) (string, error) {
 	// waves below, regardless of whether an Enqueuer happens to be configured.
 	if rc.Enqueuer != nil && rc.Depth <= 1 {
 		return EnqueueDelegation(ctx, rc.Enqueuer, rc.IdentityID, goals, DelegationPayload{
+			Title:          rc.Title,
 			Context:        rc.Context,
 			ConversationID: rc.ConvID,
 			ParentRunID:    rc.ParentRunID,

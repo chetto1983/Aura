@@ -5,7 +5,6 @@ import { vi } from 'vitest';
 import type { Approval } from '../../approvals/useApprovals';
 import { ExternalStoreChat } from '../ExternalStoreChat';
 import { THREAD_ATTRIBUTE } from '../useHeldCard';
-import { WorkerWatchContext } from '../workers/workerWatchControls';
 import type { CoordinatorRunStatus } from '../workers/workerStream';
 import { jsonResponse, sseResponse, withTurnSeqs } from './chatTestHarness';
 
@@ -198,6 +197,16 @@ export function held(give = () => Promise.resolve(new Response('', { status: 500
   };
 }
 
+/** The run the workers' stream reports: what this file's chat is told. */
+const watched = vi.hoisted(() => ({ coordinator: undefined as CoordinatorRunStatus | undefined }));
+vi.mock('../workers/useWorkerStatuses', () => ({
+  useWorkerStatuses: (conversationId: string) => ({
+    conversationId,
+    statuses: new Map(),
+    ...(watched.coordinator === undefined ? {} : { coordinator: watched.coordinator }),
+  }),
+}));
+
 type Props = Partial<ComponentProps<typeof ExternalStoreChat>>;
 const DEFAULTS: Props = { mainChat: true };
 
@@ -206,19 +215,10 @@ export function open(props: Props = DEFAULTS, coordinator?: CoordinatorRunStatus
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
   });
-  const watch = {
-    workers: [],
-    statuses: new Map(),
-    ...(coordinator === undefined ? {} : { coordinator }),
-    registerWorkers: () => () => undefined,
-    watchWorker: () => undefined,
-    viewReport: () => undefined,
-  };
+  watched.coordinator = coordinator;
   const chat = (now: Props) => (
     <QueryClientProvider client={client}>
-      <WorkerWatchContext value={watch}>
-        <ExternalStoreChat threadId={MAIN} {...now} />
-      </WorkerWatchContext>
+      <ExternalStoreChat threadId={MAIN} {...now} />
     </QueryClientProvider>
   );
   const view = render(chat(props));

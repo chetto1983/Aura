@@ -55,7 +55,6 @@ describe('workStep', () => {
     ['answer text', say('here')],
     ['a system notice', tool('x', { display: { type: 'system_event' } })],
     ['a delivered file', tool('x', { display: { type: 'local_artifact' } })],
-    ["the workers' report", tool('x', { display: { type: 'swarm_report' } })],
     [
       'a deferred generation',
       tool('x', { toolName: 'video_generate', result: '{"status":"in_progress","job_id":"j"}' }),
@@ -66,6 +65,14 @@ describe('workStep', () => {
     expect(ids(messages, 1, 2)).toEqual(['b']);
     expect(workStep(messages, 1, 1)).toBeNull();
     expect(drawn(messages)).toEqual([[], ['run 0', 'part 1', 'run 2']]);
+  });
+
+  it('a swarm_spawn call is a step like any other', () => {
+    const messages = [
+      user,
+      assistant([tool('a'), tool('x', { display: { type: 'swarm_report' } }), tool('b')]),
+    ];
+    expect(ids(messages, 1, 0)).toEqual(['a', 'x', 'b']);
   });
 
   it('an image being made ends the run; a finished or failed media call is a member', () => {

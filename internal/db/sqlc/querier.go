@@ -505,6 +505,10 @@ type Querier interface {
 	// also matches a row granted view+edit.
 	ListAccessibleResources(ctx context.Context, arg ListAccessibleResourcesParams) ([]pgtype.UUID, error)
 	ListActiveTasks(ctx context.Context) ([]AuraSchedulerTasks, error)
+	// The background jobs the Activity panel shows: every worker of each job (one fan-out key) that
+	// began since a time or has a worker still unfinished. Named fields only: a payload can hold a
+	// parked worker's whole history.
+	ListActivityDelegationJobs(ctx context.Context, arg ListActivityDelegationJobsParams) ([]ListActivityDelegationJobsRow, error)
 	// Cross-thread pending list (APRV-01 / D-04): the same SELECT as
 	// ListPendingPausedStates with NO conversation_id filter, so the approval center
 	// can aggregate every still-pending pause across ALL conversations. KEEPS the

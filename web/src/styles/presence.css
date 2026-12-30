@@ -44,11 +44,6 @@
   background: var(--color-warning);
 }
 
-.aura-presence[data-state='queued'] .aura-presence__dot {
-  background: var(--color-accent-text);
-  opacity: 0.6;
-}
-
 .aura-presence[data-state='success'] .aura-presence__dot {
   background: var(--color-success);
 }
