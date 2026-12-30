@@ -60,7 +60,7 @@ describe('RemindersPage', () => {
       'Ask me every time',
       'Telegram',
       'WhatsApp',
-      'The conversation it was scheduled from',
+      'Aura',
       'No notification',
     ]);
   });
