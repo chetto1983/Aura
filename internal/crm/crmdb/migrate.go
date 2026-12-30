@@ -13,6 +13,7 @@ import (
 	"github.com/golang-migrate/migrate/v4/database/postgres"
 	"github.com/golang-migrate/migrate/v4/source"
 	"github.com/golang-migrate/migrate/v4/source/iofs"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 )
@@ -24,8 +25,9 @@ var migrations embed.FS
 // is never touched.
 const migrationsTable = "aura_crm_migrations"
 
-// Migrate makes the tables that are missing from the database at url. Every migration here must be
-// one that can run again on what it has already made: see rerunCutShort.
+// Migrate makes the tables that are missing from the database at url, and drops those of Relaticle's
+// that the service does not use: beforeMigrating is to come first. Every migration here must be one
+// that can run again on what it has already done: see rerunCutShort.
 func Migrate(ctx context.Context, url string) (err error) {
 	// The pool's reading of the address: pgx's own would send Postgres the pool's settings, such as
 	// pool_max_conns, as parameters it does not know.
@@ -89,10 +91,15 @@ func rerunCutShort(migrator *migrate.Migrate, files source.Driver) error {
 	return migrator.Force(int(previous))
 }
 
-// inShort leaves out the text of the whole migration, which golang-migrate puts in its error.
+// inShort leaves out the text of the whole migration, which golang-migrate puts in its error, and
+// says what holds a table that could not be dropped, which Postgres keeps apart.
 func inShort(err error) error {
-	if failed, ok := errors.AsType[database.Error](err); ok {
-		return fmt.Errorf("%s: %w", failed.Err, failed.OrigErr)
+	failed, ok := errors.AsType[database.Error](err)
+	if !ok {
+		return err
 	}
-	return err
+	if refused, ok := errors.AsType[*pgconn.PgError](failed.OrigErr); ok && refused.Code == dependentObjects {
+		return fmt.Errorf("%s: %w: %s", failed.Err, failed.OrigErr, refused.Detail)
+	}
+	return fmt.Errorf("%s: %w", failed.Err, failed.OrigErr)
 }

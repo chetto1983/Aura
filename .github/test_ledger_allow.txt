@@ -28,7 +28,6 @@ go | internal/conversations/l1_measure_test.go | measure | measure: prints the L
 go | internal/conversations/toon_measure_test.go | measure | measure: prints TOON and optional-field weights and asserts nothing
 go | internal/crm/crmserver TestMeasureALargeCRM | measure | crm_measure: times the CRM's calls on 20,000 companies, 50,000 people and 10,000 deals and prints them with the plans; run by hand once per part of the CRM rewrite
 go | internal/cron/e2e_test.go | paid | cot_eval: the scheduler North-Star smoke drives DeepSeek-V4 over OpenRouter, operator-authorized
-go | internal/crm/crmserver TestTheWayBack | measure | crm_oracle: scripts/crm_oracle.sh back has the Go service write on one database and asks Relaticle itself whether it reads it all; run by hand at each part of the CRM rewrite, until Relaticle goes
 go | internal/crm/oracle TestRecord | measure | crm_oracle: records Relaticle's answers to a file (scripts/crm_oracle.sh record) and gates nothing; the replay tests CI runs read that file
 go | internal/documents/retrieval_coding_questions_bench_test.go | measure | retrieval_eval: scores coding questions over the real corpus
 go | internal/documents/retrieval_fusion_bench_test.go | measure | retrieval_eval: the fusion benchmark over the real corpus, and the test of its own scorer

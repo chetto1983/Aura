@@ -3,6 +3,7 @@ package crmdb
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -24,7 +25,7 @@ func Ready(ctx context.Context, url string) (*pgxpool.Pool, error) {
 }
 
 func prepare(ctx context.Context, url string, pool *pgxpool.Pool) error {
-	if err := checkRelaticle(ctx, pool); err != nil {
+	if err := beforeMigrating(ctx, pool); err != nil {
 		return err
 	}
 	if err := Migrate(ctx, url); err != nil {
@@ -36,21 +37,36 @@ func prepare(ctx context.Context, url string, pool *pgxpool.Pool) error {
 	return Seed(ctx, pool, time.Now())
 }
 
-// checkRelaticle holds every table of an installation the service never migrated to its columns,
-// before anything is made in it: the migration would make a table that is gone anew, empty, beside the
-// records, and on one switched off since an older Relaticle it would add tables to a database that is
-// then refused.
-func checkRelaticle(ctx context.Context, pool *pgxpool.Pool) error {
-	found, err := sqlc.New(pool).ColumnTypes(ctx, []string{"users", migrationsTable})
+// beforeMigrating holds an installation to the tables the service knows before anything in it is made
+// or dropped. On one the service never migrated, the migration would make a table that is gone anew,
+// empty, beside the records, and on one switched off since an older Relaticle it would add tables to a
+// database that is then refused. On one that still has tables to drop, whoever made it, there is no
+// way to have them back.
+func beforeMigrating(ctx context.Context, pool *pgxpool.Pool) error {
+	there, err := sqlc.New(pool).Tables(ctx)
 	if err != nil {
 		return fmt.Errorf("read the CRM database's tables: %w", err)
 	}
-	there := map[string]bool{}
-	for _, column := range found {
-		there[column.TableName] = true
+	migrated := slices.Contains(there, migrationsTable)
+	if migrated {
+		if dropped, err := unusedDropped(ctx, pool); err != nil || dropped {
+			return err
+		}
 	}
-	if there["users"] && !there[migrationsTable] {
-		return CheckColumns(ctx, pool)
+	var going []string
+	for _, table := range unusedTables() {
+		if slices.Contains(there, table) {
+			going = append(going, table)
+		}
 	}
-	return nil
+	if len(going) == 0 && (migrated || !slices.Contains(there, "users")) {
+		return nil
+	}
+	if err := CheckColumns(ctx, pool); err != nil {
+		return err
+	}
+	if len(going) == 0 {
+		return nil
+	}
+	return logUnused(ctx, pool, going, there)
 }

@@ -1,0 +1,1 @@
+-- Nothing to undo: the rows are only in the updater's copy, crm-before-go.dump.

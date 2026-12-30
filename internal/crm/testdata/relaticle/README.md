@@ -35,6 +35,7 @@ counts differ in the three time zones. Ids and times are new each time; the rest
 | `new.sql` | The same tables on an installation just born, before anybody signs in: the workspace's owner, the workspace, 15 fields and 16 options. It has no sections. The seed of a new installation is compared with it |
 | `answers/new` | What that installation answers an administrator: the schema of the five kinds, the stages and the fields. Asked of a database the Go service seeded |
 | `structure.json` | Columns, primary keys, unique rules, indexes and foreign keys of those tables |
+| `unused.sql` | The other 66 tables, which `crmdb/migrations/0002_drop_unused.up.sql` drops, for its tests: names, primary keys, counters and all 95 foreign keys, none of them from the 18 tables to these. The other columns are left out, since no drop looks at them. Read on 2026-12-30 from the catalogue (`pg_constraint`, `pg_attribute`) of a database that 3.17.0 had just made, where Postgres has no view, type, function or trigger of Relaticle's and no counter without a table. No command records it again |
 | `recorded.json` | `at`, when the questions started: the clock of a replay. The image, the address the record links start with, the issuer, and the five people with what their tokens say |
 | `answers/account` | Who the person is, for administrators and members, with and without a time zone |
 | `answers/records` | Lists, order, relations, one record, the schema |
@@ -163,17 +164,6 @@ Of a scenario the entry names the step (`scenarios/create-tags#07`).
 | `files-pictures-in-html#07`, `#08` | A picture keeps its attributes in their order, without a style (W10) |
 | `files-in-a-note#12` | The history of one record is all of it (spec 8) |
 | `files-with-an-argument-nobody-declared` | An argument the tool does not declare is refused (W17) |
-
-`crm_oracle.sh back` asks both servers about records that Go wrote, where more shows than the recorded
-rows hold. Those differences are `onTheWayBack` in `internal/crm/crmserver/way_back_differences_test.go`:
-
-| Answers on the way back | What differs |
-|---|---|
-| Searches | Go reads a formatted text as words: it does not find what only its markup or its escapes hold (`039` of an apostrophe), and finds what they hide. A kind cut at twenty then shows others at its end (R11) |
-| `get-crm-summary-tool` | Sums are exact to the cent (R7) |
-| History of a note or a task | A formatted text keeps its words apart: `forte link`, not `fortelink` (W56) |
-| History of a company | A plain text is shown as it was written, tags and all (W57) |
-| Schema of companies | Tags of one rank come in no order |
 
 ## How a replay compares a scenario
 

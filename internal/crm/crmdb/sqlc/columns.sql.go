@@ -42,3 +42,30 @@ func (q *Queries) ColumnTypes(ctx context.Context, tables []string) ([]ColumnTyp
 	}
 	return items, nil
 }
+
+const tables = `-- name: Tables :many
+SELECT c.relname::text AS table_name
+  FROM pg_catalog.pg_class c
+ WHERE c.relkind IN ('r', 'p') AND c.relnamespace <> 'pg_catalog'::regnamespace AND pg_table_is_visible(c.oid)
+ ORDER BY c.relname
+`
+
+func (q *Queries) Tables(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, tables)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var table_name string
+		if err := rows.Scan(&table_name); err != nil {
+			return nil, err
+		}
+		items = append(items, table_name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

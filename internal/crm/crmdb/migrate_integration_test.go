@@ -94,7 +94,7 @@ func TestMigrateGoesOnFromAStartCutShort(t *testing.T) {
 	migrate(t, address)
 	pool := crmtest.Open(t, address)
 	exec(t, pool, "DROP TABLE media")
-	exec(t, pool, "UPDATE aura_crm_migrations SET dirty = true WHERE version = 1")
+	exec(t, pool, "UPDATE aura_crm_migrations SET version = 1, dirty = true")
 	migrate(t, address)
 	if len(crmtest.ReadStructure(t, pool)["media"].Columns) == 0 {
 		t.Fatal("the table the cut start had not made is still missing")
