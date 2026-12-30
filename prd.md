@@ -2446,7 +2446,8 @@ overview, and native font substitution remains visible. Evidence:
 - **The title is the file's name.** A new title renames the file, and the document's id changes with
   its key. The server moves the indexed row in the same script as the record, so the paper stays in the
   library while the ingest reads the new key. A name another file has is refused. A move whose answer is
-  lost leaves the file under both names rather than lose it.
+  lost leaves the file under both names rather than lose it. Tested on a disposable ArcadeDB with the
+  ingest's own writes imitated, not yet on the VM.
 
 **What this does not prove:** a library of thousands on the lab VM, and the real ingest writing on a
 renamed paper's row. The page's last changes (the words, the selection's "Elimina", the phone's
