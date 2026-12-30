@@ -19,7 +19,8 @@ dated back from the moment of the recording, and before that hour none falls on 
 
 `bash scripts/crm_oracle.sh scenarios` records only the writes (`scenarios/`), on the `rows.sql` that is
 already here, in about ten minutes and at any hour. It first asks four of the recorded questions and stops if one is
-answered otherwise. `record` records the scenarios too, on its own new rows.
+answered otherwise. `record` records the scenarios too, on its own new rows. With a prefix, as `scenarios settings-`, it records only the
+scenarios whose name begins so and leaves every other file as it is.
 
 The questions and the records are in `internal/crm/oracle/`. Everything here but this file is replaced
 together, and only when every question got the kind of answer it expects: records, an empty list or a

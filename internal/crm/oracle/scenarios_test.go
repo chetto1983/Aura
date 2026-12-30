@@ -69,6 +69,7 @@ func allScenarios(t *testing.T, db database) []scenario {
 	s.deletes()
 	s.upserts()
 	s.taskFields()
+	s.settings()
 	return s.list
 }
 
@@ -198,12 +199,15 @@ func (s savedScenario) lines(t *testing.T) []byte {
 	return fmt.Appendf(nil, "{\n \"name\": %s,\n \"prepare\": %s,\n \"steps\": %s\n}\n", line(s.Name), line(s.Prepare), list(steps, " "))
 }
 
-// runScenarios plays each scenario on the rows of a recording and returns its file.
-func runScenarios(t *testing.T, c *client, db *pgx.Conn, rows string) map[string]any {
+// runScenarios plays each scenario whose name begins so on the rows of a recording and returns its file.
+func runScenarios(t *testing.T, c *client, db *pgx.Conn, rows, prefix string) map[string]any {
 	t.Helper()
 	files, steps := map[string]any{}, 0
 	restore(t, db, rows)
 	for _, one := range allScenarios(t, db) {
+		if !strings.HasPrefix(one.name, prefix) {
+			continue
+		}
 		file := filepath.Join("scenarios", one.name+".json")
 		if files[file] != nil || len(one.steps) == 0 {
 			t.Fatalf("two scenarios are called %s, or it has no step", one.name)
@@ -214,6 +218,9 @@ func runScenarios(t *testing.T, c *client, db *pgx.Conn, rows string) map[string
 		}
 		files[file] = content
 		steps += len(one.steps)
+	}
+	if len(files) == 0 {
+		t.Fatalf("no scenario begins with %q", prefix)
 	}
 	t.Logf("%d scenarios, %d steps", len(files), steps)
 	return files
@@ -251,7 +258,10 @@ func (s scenario) play(t *testing.T, c *client, db *pgx.Conn, rows string) saved
 			nextSecond()
 		}
 		from := time.Now()
-		answered := step.put(t, c, names.Unmark(t, step.args).(m))
+		// A route names its record in the call itself, which an earlier step may have made.
+		asked := step
+		asked.call = names.Unmark(t, step.call).(string)
+		answered := asked.put(t, c, names.Unmark(t, step.args).(m))
 		checkQueue(t, db, step.call)
 		names.Step(from, time.Now())
 		after := crmtest.TakeSnapshot(t, db)
@@ -317,7 +327,7 @@ func readTexts(t *testing.T, answer m) m {
 
 // recordScenarios plays them on the rows already recorded, once Relaticle is seen to be the one that
 // answered about them and to answer the same.
-func recordScenarios(t *testing.T, c *client, db *pgx.Conn, out, image string) map[string]any {
+func recordScenarios(t *testing.T, c *client, db *pgx.Conn, out, image, prefix string) map[string]any {
 	t.Helper()
 	read := func(name string) []byte {
 		content, err := os.ReadFile(filepath.Join(out, name))
@@ -340,7 +350,7 @@ func recordScenarios(t *testing.T, c *client, db *pgx.Conn, out, image string) m
 			t.Fatalf("%s is not answered as recorded: %.2000v\nwant %.2000v", name, got, want)
 		}
 	}
-	files := runScenarios(t, c, db, rows)
+	files := runScenarios(t, c, db, rows, prefix)
 	if t.Failed() {
 		t.Fatal("nothing saved")
 	}

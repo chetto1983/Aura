@@ -1,0 +1,11 @@
+{
+ "name": "settings-options-remove-and-move-to-a-new-one",
+ "prepare": [],
+ "steps": [
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "PUT /api/v1/aura/fields/company/01maxk2t8aje0y43smmgrwk713/options",
+   "arguments": {"options":[{"id":"01maxk2t9a3rcckaavqxr8sjty","name":"Centro","was":"Centro"},{"id":"01maxk2t9qkadjbz1dmm023ke8","name":"Sud","was":"Sud"},{"name":"Nuova"}],"removed":["01maxk2t8vrvgjv22ma0z3423y"],"replacements":{"01maxk2t8vrvgjv22ma0z3423y":"Nuova"}},
+   "is_error": true,
+   "answer": {"body":{"errors":{"options":["I record con \"Nord\" devono passare a un'opzione del nuovo elenco."]},"message":"I record con \"Nord\" devono passare a un'opzione del nuovo elenco."},"status":422},
+   "rows": []}
+ ]
+}

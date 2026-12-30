@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# crm_oracle.sh record | new | scenarios | back
+# crm_oracle.sh record | new | scenarios [prefix] | back
 #
 # record asks Relaticle, the team CRM in PHP, a fixed list of questions about a
 # synthetic database and saves its answers, with the rows they came from, in
@@ -10,7 +10,8 @@
 # record records too.
 #
 # scenarios records only the writes (scenarios/): short sequences of calls on the rows of the recording
-# already there, each with its answers and the rows it changed. record records them too.
+# already there, each with its answers and the rows it changed. record records them too. With a prefix it
+# records only the scenarios whose name begins so, and leaves every other file as it is.
 #
 # back checks that an installation can return to Relaticle. On one database Relaticle, then the Go
 # service (docker/aura-crm-go), then Relaticle again must each know the people the others met. Then,
@@ -38,8 +39,10 @@ cd "$(git rev-parse --show-toplevel)"
 source scripts/lib/disposable_stack.sh
 
 mode="${1:-}"
-if [ "$#" -ne 1 ] || { [ "$mode" != record ] && [ "$mode" != new ] && [ "$mode" != scenarios ] && [ "$mode" != back ]; }; then
-  echo "usage: $0 record|new|scenarios|back" >&2
+prefix="${2:-}"
+if { [ "$#" -ne 1 ] && { [ "$#" -ne 2 ] || [ "$mode" != scenarios ]; }; } ||
+  { [ "$mode" != record ] && [ "$mode" != new ] && [ "$mode" != scenarios ] && [ "$mode" != back ]; }; then
+  echo "usage: $0 record|new|scenarios [prefix]|back" >&2
   exit 2
 fi
 
@@ -116,7 +119,7 @@ if [ "$mode" = back ]; then
   exit 0
 fi
 
-AURA_CRM_ORACLE_ONLY="$mode" AURA_CRM_ORACLE_BASE_URL="$BASE_URL" AURA_CRM_ORACLE_ISSUER="$ISSUER" \
+AURA_CRM_ORACLE_ONLY="$mode" AURA_CRM_ORACLE_PREFIX="$prefix" AURA_CRM_ORACLE_BASE_URL="$BASE_URL" AURA_CRM_ORACLE_ISSUER="$ISSUER" \
   AURA_CRM_ORACLE_LISTEN="0.0.0.0:$KEYS_PORT" AURA_CRM_ORACLE_OUT="$OUT" \
   AURA_CRM_ORACLE_IMAGE="$UPSTREAM with docker/aura-crm at tree $OURS" \
   AURA_CRM_ORACLE_DB_URL="postgres://aura_migrate:$PG_PASSWORD@127.0.0.1:$PG_PORT/$DB?sslmode=disable" \

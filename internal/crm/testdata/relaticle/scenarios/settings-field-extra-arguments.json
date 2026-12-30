@@ -1,0 +1,24 @@
+{
+ "name": "settings-field-extra-arguments",
+ "prepare": [],
+ "steps": [
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "POST /api/v1/aura/fields/company",
+   "arguments": {"code":"scelto_da_me","entity_type":"people","name":"Con codice","settings":{"encrypted":true},"type":"text"},
+   "is_error": false,
+   "answer": {"body":{"data":{"active":true,"code":"con_codice","currency":null,"id":"<id 1>","name":"Con codice","system":false,"type":"text"}},"status":201},
+   "rows": [
+    {"table":"custom_fields","change":"created","id":"<id 1>","after":{"active":true,"code":"con_codice","created_at":"<now 0000-00-00T00:00:00>","entity_type":"company","name":"Con codice","settings":{"additional":[],"allow_multiple":false,"enable_option_colors":false,"encrypted":false,"list_toggleable_hidden":false,"max_values":1,"searchable":false,"unique_per_entity_type":false,"visible_in_list":true,"visible_in_view":true},"sort_order":24,"system_defined":false,"tenant_id":"01maxk2cb3yb7wy2anr34drd5c","type":"text","updated_at":"<now 0000-00-00T00:00:00>"}},
+    {"table":"activity_log","change":"created","id":"<activity_log 1>","after":{"attribute_changes":{"attributes":{"active":true,"name":"Con codice","settings":{"additional":[],"allow_multiple":false,"enable_option_colors":false,"encrypted":false,"list_toggleable_hidden":false,"max_values":1,"searchable":false,"unique_per_entity_type":false,"visible_in_list":true,"visible_in_view":true}}},"batch_uuid":"<uuid 1>","causer_id":"01maxk2ma5k4g5mw1kmyhdht9y","causer_type":"user","created_at":"<now 0000-00-00T00:00:00>","description":"created","event":"created","log_name":"crm","properties":{"source":"api"},"subject_id":"<id 1>","subject_type":"custom_field","updated_at":"<now 0000-00-00T00:00:00>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ]},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "POST /api/v1/aura/fields/task",
+   "arguments": {"name":"Di un compito","type":"text"},
+   "is_error": true,
+   "answer": {"body":{"message":"The route api/v1/aura/fields/task could not be found."},"status":404},
+   "rows": []},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "POST /api/v1/aura/fields/note",
+   "arguments": {"name":"Di una nota","type":"text"},
+   "is_error": true,
+   "answer": {"body":{"message":"The route api/v1/aura/fields/note could not be found."},"status":404},
+   "rows": []}
+ ]
+}
