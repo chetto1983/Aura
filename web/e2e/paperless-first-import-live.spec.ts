@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import type { IngestionState } from '../src/documents/workspaceApi';
+import { paper } from './documentsLive';
 import { createIdentity, removeIdentity, signInAs, skipFirstRunSetup } from './identities';
 import { cleanFiles, fixturePDF, indexingTimeout, openPaperless } from './paperlessFixtures';
 
@@ -92,7 +93,7 @@ test('a first Files import refreshes an already mounted empty Library', async ({
     const completed = (await (await completedResponse).json()) as { indexing: IngestionState };
     expect(completed.indexing).toMatchObject({ status: 'ready', in_progress: 0, errors: 0 });
     expect(completed.indexing.finished).toBeGreaterThan(0);
-    await expect(tenant.getByText(name, { exact: true })).toBeVisible({ timeout: 10_000 });
+    await expect(paper(tenant, name)).toBeVisible({ timeout: 10_000 });
     expect(tenant.url()).toBe(libraryURL);
     expect(navigations).toBe(0);
     expect(await mounted.evaluate((element) => element.isConnected)).toBe(true);
