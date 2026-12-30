@@ -1,1 +1,1 @@
--- Nothing to undo: the rows are only in the updater's copy, crm-before-go.dump.
+-- Nothing to undo: the rows are gone, and the updater deletes its copy once the service is checked.
