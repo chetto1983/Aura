@@ -2,8 +2,12 @@ package agui
 
 import (
 	"context"
+	"errors"
+	"log/slog"
 	"net/http"
 	"path"
+
+	"github.com/chetto1983/aura/internal/assets"
 )
 
 // The write half of the SVAR File Manager REST contract, matching its official Go reference
@@ -96,6 +100,21 @@ func (s *Server) fileWriteContext(w http.ResponseWriter, r *http.Request) (strin
 	return identityID, body, true
 }
 
+// fileRefusal is what a refused write answers: a code the page has a sentence for. The cause names
+// object keys, so it goes to the log and not to the person.
+func fileRefusal(err error) string {
+	slog.Warn("aura files: a write was refused", "err", sanitizeErr(err))
+	switch {
+	case errors.Is(err, assets.ErrDestinationHeld):
+		return "name_taken"
+	case errors.Is(err, assets.ErrUnsettled):
+		return "unsure"
+	case errors.Is(err, assets.ErrTooManyObjects):
+		return "too_many"
+	}
+	return "failed"
+}
+
 func (s *Server) handleFileCreate(w http.ResponseWriter, r *http.Request) {
 	identityID, body, ok := s.fileWriteContext(w, r)
 	if !ok {
@@ -103,7 +122,7 @@ func (s *Server) handleFileCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	id, err := s.fileOps.Create(r.Context(), identityID, r.PathValue("path"), body.Name, body.Type)
 	if err != nil {
-		writeJSONStatus(w, http.StatusBadRequest, fileResult{Error: sanitizeErr(err)})
+		writeJSONStatus(w, http.StatusBadRequest, fileResult{Error: fileRefusal(err)})
 		return
 	}
 	writeJSON(w, fileResult{Result: &fileRecord{ID: id, Name: path.Base(id)}})
@@ -120,7 +139,7 @@ func (s *Server) handleFileRename(w http.ResponseWriter, r *http.Request) {
 	}
 	id, err := s.fileOps.Rename(r.Context(), identityID, r.PathValue("path"), body.Name)
 	if err != nil {
-		writeJSONStatus(w, http.StatusBadRequest, fileResult{Error: sanitizeErr(err)})
+		writeJSONStatus(w, http.StatusBadRequest, fileResult{Error: fileRefusal(err)})
 		return
 	}
 	writeJSON(w, fileResult{Result: &fileRecord{ID: id, Name: path.Base(id)}})
@@ -147,7 +166,7 @@ func (s *Server) handleFileBulk(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		writeJSONStatus(w, http.StatusBadRequest, fileResults{Error: sanitizeErr(err)})
+		writeJSONStatus(w, http.StatusBadRequest, fileResults{Error: fileRefusal(err)})
 		return
 	}
 	records := make([]fileRecord, 0, len(moved))
@@ -167,7 +186,7 @@ func (s *Server) handleFileDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.fileOps.Delete(r.Context(), identityID, body.IDs); err != nil {
-		writeJSONStatus(w, http.StatusBadRequest, fileResults{Error: sanitizeErr(err)})
+		writeJSONStatus(w, http.StatusBadRequest, fileResults{Error: fileRefusal(err)})
 		return
 	}
 	writeJSON(w, fileResults{})

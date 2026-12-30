@@ -24,7 +24,7 @@ export const fileManagerBase = '/api/filemanager';
  * The failure. Its send logs a refused request to the console and resolves undefined, so a
  * write the server stopped part way reads as done to the widget, which has already changed
  * its view. Measured on 2026-10-18: a delete failed, the folder looked emptied, and the
- * operator saw no word. Here a refusal rejects, with the server's own message, and a write's
+ * operator saw no word. Here a refusal rejects, with what the server answered (for a write, a code), and a write's
  * refusal also reaches every onWriteFailed listener, so the page can say so and show what is
  * stored.
  */

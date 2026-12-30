@@ -85,13 +85,22 @@ describe('FilesWorkspace and its provider', () => {
     );
 
     act(() => {
-      provider.writeFailed?.('remove /kept.txt: boom');
+      provider.writeFailed?.('s3: NoSuchKey uploads/9f/x.pdf');
     });
 
-    expect((await screen.findByRole('alert')).textContent).toBe(
-      i18n.t('files.writeFailed', { message: 'remove /kept.txt: boom' }),
-    );
+    expect((await screen.findByRole('alert')).textContent).toBe(i18n.t('files.writeFailed'));
     await card(container, '/kept.txt');
+  });
+
+  it('has a sentence of its own for a name another file holds', async () => {
+    const { container } = render(<FilesWorkspace />);
+    await card(container, '/clip.mp4');
+
+    act(() => {
+      provider.writeFailed?.('name_taken');
+    });
+
+    expect((await screen.findByRole('alert')).textContent).toBe(i18n.t('files.writeTaken'));
   });
 
   it('fetches a folder the first time it is opened', async () => {

@@ -4,10 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/chetto1983/aura/internal/assets"
 )
 
 type fakeFileOps struct {
@@ -250,20 +253,31 @@ func TestFileWritesRefuseWithoutAProviderOrPrincipal(t *testing.T) {
 	}
 }
 
-// A store refusal must reach the component as an error envelope, not a silent success: the
-// row is already on screen, so a swallowed failure leaves a file the user thinks exists.
+// A store refusal must reach the component as an error envelope, not a silent success: the row
+// is already on screen. It carries a code, never the store's words, which name object keys.
 func TestFileWritesSurfaceStoreFailures(t *testing.T) {
-	ops := &fakeFileOps{err: errors.New("bucket unreachable")}
-	rec := serveWrite(t, ops, http.MethodDelete, fileManagerBase+"/files", `{"ids":["/a.txt"]}`)
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("status = %d, want 400", rec.Code)
+	writes := map[string]struct{ method, target, body string }{
+		"create": {http.MethodPost, fileManagerBase + "/files/%2Fcontabilita", `{"name":"2027","type":"folder"}`},
+		"rename": {http.MethodPut, fileManagerBase + "/files/%2Fa.txt", `{"operation":"rename","name":"x.pdf"}`},
+		"bulk":   {http.MethodPut, fileManagerBase + "/files", `{"operation":"move","ids":["/a.txt"],"target":"/x"}`},
+		"delete": {http.MethodDelete, fileManagerBase + "/files", `{"ids":["/a.txt"]}`},
 	}
-	var envelope fileResults
-	if err := json.Unmarshal(rec.Body.Bytes(), &envelope); err != nil {
-		t.Fatal(err)
-	}
-	if envelope.Error == "" {
-		t.Fatalf("no error in the envelope: %s", rec.Body)
+	for cause, code := range map[error]string{
+		fmt.Errorf("%w: chat/9f/a.pdf", assets.ErrDestinationHeld): "name_taken",
+		fmt.Errorf("%w: arcadedb: EOF", assets.ErrUnsettled):       "unsure",
+		assets.ErrTooManyObjects:                                   "too_many",
+		errors.New("s3: NoSuchKey uploads/9f/x.pdf"):               "failed",
+	} {
+		for name, write := range writes {
+			rec := serveWrite(t, &fakeFileOps{err: cause}, write.method, write.target, write.body)
+			var envelope struct{ Error string }
+			if err := json.Unmarshal(rec.Body.Bytes(), &envelope); err != nil {
+				t.Fatal(err)
+			}
+			if rec.Code != http.StatusBadRequest || envelope.Error != code {
+				t.Fatalf("%s after %v = %d %q, want 400 %q", name, cause, rec.Code, envelope.Error, code)
+			}
+		}
 	}
 }
 

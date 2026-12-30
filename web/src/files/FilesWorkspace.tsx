@@ -27,6 +27,13 @@ import { useShareFiles } from '@/chat/artifacts/useSaveFile';
 import { isIOSHomeScreenApp } from '@/lib/installedApp';
 import { useThemeMode } from '@/theme/useThemeMode';
 
+/** The sentence for each code a refused write answers (internal/agui/files_api_write.go). */
+const REFUSALS: Readonly<Record<string, string>> = {
+  name_taken: 'files.writeTaken',
+  unsure: 'files.writeUnsure',
+  too_many: 'files.writeTooMany',
+};
+
 /**
  * The corpus browser IS the component: SVAR React File Manager (MIT), driven by its OWN
  * RestDataProvider against a mount that speaks its REST dialect. Every write -- create,
@@ -74,8 +81,8 @@ export default function FilesWorkspace() {
   // showing a folder the bucket does not hold. Say why, and read the open folder again.
   useEffect(
     () =>
-      provider.onWriteFailed((message) => {
-        setError(t('files.writeFailed', { message }));
+      provider.onWriteFailed((code) => {
+        setError(t(REFUSALS[code] ?? 'files.writeFailed'));
         const api = apiRef.current;
         if (api === null) return;
         const { panels, activePanel } = api.getState();
