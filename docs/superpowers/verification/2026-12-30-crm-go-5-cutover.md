@@ -43,4 +43,5 @@ the recording, and this branch's `aura-crm` from `compose.yaml`. The functions o
 - Relaticle's rows were loaded from the recording, not written by people over months.
 - The CRM had no bucket here: the files kept on Garage do not move in the cutover, and were not looked at.
 - A machine that restarts after a failed copy or a refusal has the new `compose.yaml` already, so `aura.service` may start the Go service with no copy taken. The next update then copies
-  before it removes anything of Relaticle, but by then the unused tables may be gone.
+  before it removes anything of Relaticle, but by then the unused tables are gone: that copy stays, and the cockpit says that nobody knows whether they held something. The nightly
+  dump of the night before has them.

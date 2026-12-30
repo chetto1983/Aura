@@ -141,14 +141,14 @@ prepare_crm_cutover() {
       [[ "${databases}${served}" =~ ^1[tf]$ ]] || { echo "crm: Postgres does not say what the CRM's database holds." >&2 && exit 1; }
       if crm_copy_is_good "${served}"; then
         echo "crm: the copy taken before the change is good; kept."
-        # What it asks about has gone since: a copy without an answer is never deleted.
-        [[ "${served}" == f ]] || { APPLY_ERROR='' && return 0; }
       else
         copy_crm_files "${volume}" || exit 1
         copy_crm_database || exit 1
         echo "crm: copied to crm-before-go.dump in the backup directory, and read back whole."
       fi
-      ask_go_about_the_database || exit 1
+      # Once the service has run, the tables it would tell of have gone: a copy without its answer is
+      # never deleted.
+      [[ "${served}" == t ]] || ask_go_about_the_database || exit 1
     fi
   fi
   APPLY_ERROR=''
@@ -225,7 +225,7 @@ finish_crm_cutover() {
   elif [[ -n "${gone}" ]]; then
     CRM_NOTICE="Il vecchio CRM aveva dei dati che il nuovo non usa (${gone}). ${kept}"
   elif ! grep -qx checked <<<"${before}"; then
-    CRM_NOTICE="Non si sa se il vecchio CRM aveva dei dati che il nuovo non usa. ${kept}"
+    CRM_NOTICE='Non si sa se il vecchio CRM aveva dei dati che il nuovo non usa. Una copia è stata conservata: è crm-before-go.dump, nella cartella dei backup, accanto a quelle di ogni notte.'
   fi
   if [[ -n "${CRM_NOTICE}" ]]; then
     echo "crm: the copy is kept: ${missing:-${gone:-the new service was never asked about the database}}."

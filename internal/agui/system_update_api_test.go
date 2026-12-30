@@ -76,6 +76,19 @@ func TestSystemUpdateTellsAMemberOnlyWhatIsHappening(t *testing.T) {
 	}
 }
 
+// With no build waiting the updater may still have something to say, as when it keeps the copy of the
+// CRM's data (deploy/aura-crm-cutover.sh).
+func TestSystemUpdateTellsAnAdminWhatTheLastUpdateLeftToSay(t *testing.T) {
+	const said = "Nel nuovo CRM ci sono meno dati di prima del cambio (attività: 8, prima 9). La copia è crm-before-go.dump."
+	s, _ := updateServer(t, "state=current\nrunning_rev=7886200e5abc\nerror="+said+"\n")
+	if body := getUpdate(t, s, updateAdminID); body["state"] != "current" || body["error"] != said {
+		t.Fatalf("an admin reads %v, want the updater's words", body)
+	}
+	if body := getUpdate(t, s, updateMemberID); body["error"] != nil {
+		t.Fatalf("a member was shown the updater's words: %v", body)
+	}
+}
+
 func TestSystemUpdateShowsAnAdminWhatANowWouldInterrupt(t *testing.T) {
 	s, dir := updateServer(t, pendingStatus)
 	writeTestActivity(t, dir)

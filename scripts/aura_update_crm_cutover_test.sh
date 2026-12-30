@@ -521,5 +521,8 @@ echo "ok: rows that went missing or a service that never answers keep the copy, 
   applies "the update after that boot"
   [[ "$(dumps_taken)" == 1 ]] || fail "the CRM was not copied before Relaticle went"
   relaticle_is_gone "the update after that boot"
+  # By then the service has dropped the tables it does not use: nobody can say what was in them.
+  expect_copy "the update after that boot" "$whole"
+  expect_cockpit "the update after that boot" current 'Non si sa se'
 )
 echo "ok: a refused removal is tried again at the next tick, and nothing goes without a copy"
