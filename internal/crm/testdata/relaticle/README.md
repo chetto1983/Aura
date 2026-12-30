@@ -5,27 +5,12 @@ of questions about it. The tests of the Go service load the rows, ask the same q
 ([spec](../../../../docs/superpowers/specs/2026-12-27-crm-go-design.md), section 9). Everyone in it is
 invented, and every address ends in `.example`, `.test` or `.invalid`.
 
-## Record again
+## These files are fixed
 
-From WSL or Linux, with Docker, in about thirteen minutes, the first three of which do not cross midnight in
-UTC, in Rome or in Kiritimati (10:00 UTC). In winter it also does not start between 23:00 and 05:42 UTC: the deals are
-dated back from the moment of the recording, and before that hour none falls on the Rome day that
-`created-on-a-day-in-rome` asks for (seen 2026-12-28):
-
-    bash scripts/crm_oracle.sh record
-
-`bash scripts/crm_oracle.sh new` records only what an installation just born holds (`new.sql` and
-`answers/new`), and leaves the rest as it is. `record` records them too.
-
-`bash scripts/crm_oracle.sh scenarios` records only the writes (`scenarios/`), on the `rows.sql` that is
-already here, in about ten minutes and at any hour. It first asks four of the recorded questions and stops if one is
-answered otherwise. `record` records the scenarios too, on its own new rows. With a prefix, as `scenarios settings-`, it records only the
-scenarios whose name begins so and leaves every other file as it is.
-
-The questions and the records are in `internal/crm/oracle/`. Everything here but this file is replaced
-together, and only when every question got the kind of answer it expects: records, an empty list or a
-refusal, when each operator that Relaticle declares for each field is asked alone, and when the summary
-counts differ in the three time zones. Ids and times are new each time; the rest of the diff is what changed.
+They were recorded before the service took Relaticle's place, and nothing records them again: they are the tests'
+ground, and change only if a test is wrong. An answer was kept only if it was of the kind its question expects:
+records, an empty list or a refusal, with each operator declared for each field asked alone, and the summary
+counted differently in the three time zones. Ids and times are those of the run that was kept.
 
 ## What is here
 

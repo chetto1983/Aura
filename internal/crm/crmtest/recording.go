@@ -1,4 +1,4 @@
-//go:build db_integration || crm_oracle
+//go:build db_integration
 
 // Package crmtest is what the tests of the CRM's packages share: Relaticle's recorded answers with
 // the rows they came from (internal/crm/testdata/relaticle), and a database made of them.
