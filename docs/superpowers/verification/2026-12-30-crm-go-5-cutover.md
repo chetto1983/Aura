@@ -2,7 +2,7 @@
 
 - **Plan:** [crm-go-5-cutover](../plans/2026-12-27-crm-go-5-cutover.md). **No way back** (operator, 2026-12-30): Relaticle, its containers, its volume, its images and
   the copy taken before the change all go. Part 6 is published with it.
-- **State:** Task 2 is checked on a Docker of its own, below. The lab VM and the installations are still to do.
+- **State:** checked on a Docker of its own and, with the real updater, on the lab VM. The other installations move by themselves at their next night.
 
 ## What the night's update does
 
@@ -49,11 +49,34 @@ the recording, and this branch's `aura-crm` from `compose.yaml`. The functions o
 | the night after | no copy, no container made again |
 | a new installation | it starts with no `AURA_CRM_COPIED`, and none is written |
 
+## On the lab VM, with the real updater (2026-12-30, 19:36 to 20:10, `b928c4f22`)
+
+The machine's own `aura-image-update.service`, installed on 2026-12-27, with the images of Aura and of the CRM fetched from a registry on the VM itself. Relaticle was running, module on,
+with the synthetic team's records. Gofer, the document reader and the voice image were pinned in `.env`, so that nothing else changed.
+
+| When | What was done | What happened |
+|---|---|---|
+| 19:48 | a tick in the day | 8 min 26 s of downloads, nothing touched: "waits for an admin, or for 03:00" |
+| 19:58 | `systemctl restart aura.service`, with the new images there and the old `compose.yaml` | the Go service ends at once on the old settings, the database is not touched; the first `up` fails and the second, 30 s later, brings the rest: Posta and WhatsApp were away for about three minutes |
+| 20:01 | the tick after the restart, with somebody's table that refers to `imports` | the updater installs its successor and hands over; the copy is taken (466 KB) and read back; refused: "misura_stranger holds imports"; the cockpit's notice says that the CRM is stopped and its data untouched |
+| 20:05 | that table taken away, one more tick | 4 min 9 s. 66 tables dropped, in 5 s; worker, scheduler and volume removed; the copy deleted; no notice; "the appliance is healthy" |
+
+**The same before and after**, by the digest of every row: 63 companies, 209 people, 95 deals, 22 tasks, 53 notes, 1,479 values, 17 options, 16 fields, 1,528 lines of history, 2 files, 73 links, 2 users.
+What the dropped tables held was Relaticle's own doing: its cache, its list of migrations, a session, a token, credits, settings, one empty conversation.
+
+| | Relaticle | Go |
+|---|---|---|
+| containers | 3 | 1 |
+| image | 1.97 GB | 66 MB |
+| memory at rest | not measured again | 14.4 MiB |
+| tables | 84 | 19 |
+| database | 20 MB | 17 MB |
+
 ## What this does not prove
 
-- Aura was a stand-in: the updater's whole tick, with Aura's own containers, is run against a stub (`scripts/aura_update_crm_cutover_test.sh`) and still has to be run on the lab VM.
-- Relaticle's rows were loaded from the recording, not written by people over months.
-- The CRM had no bucket here: the files kept on Garage do not move in the cutover, and were not looked at.
-- No machine was restarted: the `up` of `aura.service` was given by hand after a refusal. An `up` between the new `compose.yaml` and the copy is run only against the stub.
+- Any installation but the lab VM. The one other machine known did not answer: what its tables hold is read by the updater on the night itself.
+- Records written by people over months: the lab's are synthetic, partly written by the Go service in the runs of parts 2 to 4.
+- An `up` of `aura.service` between the new `compose.yaml` and the copy, which is run only against the stub, and a power cut.
+- The published images: the lab's were made from the same commit, Aura's as a child of the image that was running.
 - After a refusal or a failed copy, a restart leaves the CRM stopped until an update succeeds: Relaticle's container is gone, and the Go service waits.
 - With the old CRM's volume but no tables in the database, the volume goes with no copy of its files.
