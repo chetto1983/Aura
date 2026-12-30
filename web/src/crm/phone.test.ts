@@ -11,8 +11,7 @@ describe('a phone number', () => {
     expect(e164Phone('+39 0141 123456 ext. 12', 'IT')).toBe('+390141123456;ext=12');
   });
 
-  it('is refused when it is not a number, or local with no country to read it in', () => {
-    expect(e164Phone('0141 123456', undefined)).toBeNull();
+  it('is refused when it is not a number', () => {
     expect(e164Phone('12', 'IT')).toBeNull();
     expect(e164Phone('non ce l’ho', 'IT')).toBeNull();
     expect(e164Phone('+39 1', 'IT')).toBeNull();

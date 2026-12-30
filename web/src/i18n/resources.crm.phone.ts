@@ -5,6 +5,7 @@ export const crmPhoneEn = {
   list: 'Countries',
   search: 'Search for a country…',
   noMatch: 'No country found.',
+  two: 'Write one number in each box, and an extension as int. 12.',
 };
 
 export const crmPhoneIt: typeof crmPhoneEn = {
@@ -13,4 +14,5 @@ export const crmPhoneIt: typeof crmPhoneEn = {
   list: 'Paesi',
   search: 'Cerca un paese…',
   noMatch: 'Nessun paese trovato.',
+  two: 'Scrivi un numero per casella, e un interno come int. 12.',
 };

@@ -245,6 +245,51 @@ describe('the phone field', () => {
     expect(save().disabled).toBe(true);
   });
 
+  it('flags a foreign number typed under Italy without its code, never sending it as +39', () => {
+    browser('it-IT');
+    open();
+    type('33 1 42 68 53 00');
+    expect(input().getAttribute('aria-invalid')).toBe('true');
+    expect(prefix()).toBe('+39');
+    expect(save().disabled).toBe(true);
+    type('+33 1 42 68 53 00');
+    expect(prefix()).toBe('+33');
+    expect(input().getAttribute('aria-invalid')).toBe('false');
+  });
+
+  it('asks for one number a box, and leaves what may be two as written', () => {
+    browser('it-IT');
+    open();
+    type('02 7654321/8');
+    expect(input().value).toBe('02 7654321/8');
+    expect(screen.getByText(/un numero per casella, e un interno come int\. 12/).id).toBe(
+      input().getAttribute('aria-describedby'),
+    );
+    expect(save().disabled).toBe(true);
+    // Typed key by key: the tail is not spaced into the number.
+    fireEvent.focus(input());
+    for (const value of ['02 7654321 -', '02 7654321 - ', '02 7654321 - 1', '02 7654321 - 12']) {
+      fireEvent.change(input(), { target: { value } });
+      expect(input().value).toBe(value);
+    }
+    fireEvent.blur(input());
+    expect(input().value).toBe('02 7654321 - 12');
+  });
+
+  // Safari gives a tapped button no focus: the box must not take that tap for leaving it.
+  it('keeps the focus in the number through a tap on the rest of the box', async () => {
+    browser('it-IT');
+    open();
+    const box = found(input().closest('[data-slot="phone-box"]'));
+    const prefixed = found(box.querySelector('[data-slot="phone-prefix"]'));
+    expect(fireEvent.mouseDown(country())).toBe(false);
+    expect(fireEvent.mouseDown(prefixed)).toBe(false);
+    expect(fireEvent.mouseDown(input())).toBe(true);
+    fireEvent.click(country());
+    // The list is portalled out of the box: its own taps are left alone.
+    expect(fireEvent.mouseDown(await screen.findByPlaceholderText('Cerca un paese…'))).toBe(true);
+  });
+
   it('puts the caret in the number on a tap on the prefix', () => {
     browser('it-IT');
     open();

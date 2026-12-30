@@ -3,7 +3,7 @@ import { Plus, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { getCountryCallingCode } from 'libphonenumber-js/max';
 import { CRMPhoneCountry } from './CRMPhoneCountry';
-import { e164Phone } from './phone';
+import { e164Phone, isTwoPhones } from './phone';
 import {
   chooseCountry,
   defaultCountry,
@@ -125,6 +125,7 @@ function PhoneBox({
     <div className="flex flex-col gap-1">
       <div className="flex items-center gap-1.5">
         <div
+          role="presentation"
           data-slot="phone-box"
           className={cn(
             'flex min-h-[44px] min-w-0 flex-1 items-stretch rounded-md border bg-surface-3 transition-colors focus-within:ring-2',
@@ -132,6 +133,15 @@ function PhoneBox({
               ? 'border-danger focus-within:ring-danger'
               : 'border-input focus-within:ring-ring',
           )}
+          onMouseDown={(event) => {
+            // A tap on the box outside the number (the country, the prefix) does not take the
+            // focus from it: Safari gives a tapped button none, and the box would seem left. The
+            // list is portalled out, so its own taps are not the box's.
+            const tapped = event.target as Node;
+            if (tapped !== input.current && event.currentTarget.contains(tapped)) {
+              event.preventDefault();
+            }
+          }}
           onFocus={() => {
             setTyping(true);
           }}
@@ -213,7 +223,7 @@ function PhoneBox({
       </div>
       {invalid && (
         <p id={`${box}-error`} className="text-xs text-danger">
-          {t('crm.form.phoneInvalid')}
+          {t(isTwoPhones(row.entry) ? 'crm.phone.two' : 'crm.form.phoneInvalid')}
         </p>
       )}
     </div>

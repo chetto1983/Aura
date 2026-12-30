@@ -7,7 +7,7 @@ import {
   type PhoneNumber,
 } from 'libphonenumber-js/max';
 import metadata from 'libphonenumber-js/max/metadata';
-import { browserRegion, e164Phone, readPhone } from './phone';
+import { AFTER_NUMBER, browserRegion, e164Phone, readPhone } from './phone';
 
 /**
  * A phone box: a country and the text beside its fixed prefix. The form holds one string per box
@@ -114,13 +114,19 @@ export function entryFor({ country, text }: PhoneDraft): string {
     const international = withPlus(typed);
     return e164Phone(international) ?? international;
   }
+  const national = e164Phone(typed, country);
+  if (national !== null) return national;
   const prefixed = `+${getCountryCallingCode(country)} ${typed}`;
-  return e164Phone(typed, country) ?? e164Phone(prefixed) ?? prefixed;
+  // Written with a "+" the guard against an Italian voicemail would not see it: kept as typed,
+  // the form refuses it too.
+  if (readPhone(prefixed)?.getType() === 'VOICEMAIL') return typed;
+  return e164Phone(prefixed) ?? prefixed;
 }
 
 /** Digits spaced as the country writes them so far; anything else (an extension) as it is. */
 function spaced(text: string, country: CountryCode): string {
-  if (!/^[\d\s().-]*\d$/.test(text)) return text;
+  // A tail that may be a second number must not melt into the first.
+  if (!/^[\d\s().-]*\d$/.test(text) || AFTER_NUMBER.test(text)) return text;
   const digits = digitsOf(text);
   const national = new AsYouType(country).input(digits);
   if (/\D/.test(national) && digitsOf(national) === digits) return national;
