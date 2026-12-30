@@ -40,9 +40,8 @@ var optionColors = []string{
 // took too (SUR). ParseISO alone does not know the newest ones offered (MRU) and takes XXX.
 var settableCurrencies = sync.OnceValue(func() map[string]bool {
 	codes := map[string]bool{}
-	for line := range strings.Lines(currencyTable) {
-		code, _, _ := strings.Cut(line, "\t")
-		codes[code] = true
+	for _, offered := range Currencies(nil) {
+		codes[offered.Code] = true
 	}
 	for past := currency.Query(currency.Historical); past.Next(); {
 		codes[past.Unit().String()] = true
