@@ -199,7 +199,7 @@ func buildBaseRegistryWithHandles(
 	// a live pool is available (serve/chat boot, ts!=nil) the write actions are wired to
 	// the durable, gated Writer (11-05); the pool-free manifest path (`aura tools`) gets
 	// a read-only tool whose write actions error loudly.
-	handles.SkillManage, handles.Pack = registerSkillTools(reg, cfg, taskStorePool(ts))
+	handles.SkillManage, handles.Pack = registerSkillTools(reg, cfg, taskStorePool(ts), sandboxRouter)
 	// mcp_server is bound at serve boot to the cockpit's MCP write provider (bindMCPServerTool).
 	handles.MCPServer = &tools.MCPServerTool{}
 	reg.Register(handles.MCPServer)

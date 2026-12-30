@@ -22,6 +22,7 @@ type fakeSkillsWrite struct {
 	failWith        error           // when set, the targeted call returns it
 	calls           []string        // one entry per provider call (install/restore/archive/mutate/search)
 	lastInstallName string
+	lastSearchActor string
 }
 
 func newFakeSkillsWrite() *fakeSkillsWrite {
@@ -61,7 +62,8 @@ func (f *fakeSkillsWrite) Install(_ context.Context, _ /*actor*/, source string)
 	}, nil
 }
 
-func (f *fakeSkillsWrite) Search(_ context.Context, q string) (SkillsCatalogResult, error) {
+func (f *fakeSkillsWrite) Search(_ context.Context, actor, q string) (SkillsCatalogResult, error) {
+	f.lastSearchActor = actor
 	f.calls = append(f.calls, "search:"+q)
 	if f.failWith != nil {
 		return SkillsCatalogResult{}, f.failWith
@@ -366,6 +368,9 @@ func TestGovernanceWriteSkillsCatalogFlagGated(t *testing.T) {
 	}
 	if !on.Enabled || len(on.Hits) == 0 {
 		t.Errorf("catalog must return enabled+hits when discovery is on: %+v", on)
+	}
+	if fake.lastSearchActor != govWriteActorID {
+		t.Errorf("catalog search actor = %q, want the request principal %q", fake.lastSearchActor, govWriteActorID)
 	}
 }
 

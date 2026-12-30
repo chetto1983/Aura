@@ -153,7 +153,7 @@ type SkillsValidation struct {
 // having no description. The route answered an error and deleted nothing.
 type SkillsWriteProvider interface {
 	Install(ctx context.Context, actorIdentityID, source string) (SkillsInstallInfo, error)
-	Search(ctx context.Context, q string) (SkillsCatalogResult, error)
+	Search(ctx context.Context, actorIdentityID, q string) (SkillsCatalogResult, error)
 	Restore(ctx context.Context, actorIdentityID, name string) error
 	Archive(ctx context.Context, actorIdentityID, name string) error
 	Delete(ctx context.Context, actorIdentityID, name string) error

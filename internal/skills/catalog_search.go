@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/chetto1983/aura/internal/identityctx"
 	"golang.org/x/sync/singleflight"
 )
 
@@ -182,19 +183,22 @@ func (s *catalogSearchService) Search(
 	if hits, ok := s.cached(key); ok {
 		return hits, nil
 	}
-	result := s.group.DoChan(key, func() (any, error) {
+	// The fallback runs in the caller's box, so callers never share one flight:
+	// the flight key carries the identity, the cache stays query-only.
+	flightKey := identityctx.IdentityID(ctx) + "\x00" + key
+	result := s.group.DoChan(flightKey, func() (any, error) {
 		if hits, ok := s.cached(key); ok {
 			return hits, nil
 		}
 		primaryCtx, cancelPrimary := context.WithTimeout(
-			context.Background(),
+			context.WithoutCancel(ctx),
 			s.options.httpTimeout,
 		)
 		hits, primaryErr := s.primary(primaryCtx, query)
 		cancelPrimary()
 		if primaryErr != nil {
 			fallbackCtx, cancelFallback := context.WithTimeout(
-				context.Background(),
+				context.WithoutCancel(ctx),
 				s.options.fallbackTimeout,
 			)
 			var fallbackErr error
