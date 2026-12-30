@@ -106,7 +106,8 @@ func TestTaskPushReachesBothLinkedChats(t *testing.T) {
 	if got := reached(); !slices.Equal(got, both[:1]) {
 		t.Fatalf("after the unlink the push reached %v, want only %d", got, first)
 	}
-	if last := record.texts[len(record.texts)-1]; !strings.Contains(last, fmt.Sprintf("telegram account %d is no longer linked", second)) {
-		t.Fatalf("the origin conversation read %q, want it to name the skipped account", last)
+	// A person reads the record: it says that a push failed and not which account it was for.
+	if last := record.texts[len(record.texts)-1]; !strings.HasSuffix(last, "\n\nNot delivered via telegram.") {
+		t.Fatalf("record = %q", last)
 	}
 }

@@ -84,7 +84,7 @@ func TestAFollowedMailIsDrawnFromItsRecordsData(t *testing.T) {
 	turns := []conversations.DisplayTurn{
 		{Seq: 1, Message: llm.Message{Role: llm.RoleAssistant, Content: content}},
 		{Seq: 2, ParentSeq: 1, Message: llm.Message{Role: llm.RoleAssistant, Content: content}},
-		{Seq: 3, ParentSeq: 2, Message: llm.Message{Role: llm.RoleAssistant, Content: content + "\n\nNot delivered via telegram: down"}},
+		{Seq: 3, ParentSeq: 2, Message: llm.Message{Role: llm.RoleAssistant, Content: content + "\n\nNot delivered via telegram."}},
 	}
 	snap := projectDisplaySnapshotWithFacts(turns, goodID, nil, nil)
 	attachTurnReasoning(&snap, []conversations.TurnReasoning{{Seq: 1, Record: true}, {Seq: 2}, {Seq: 3, Record: true}})
@@ -95,7 +95,8 @@ func TestAFollowedMailIsDrawnFromItsRecordsData(t *testing.T) {
 	var got []struct {
 		Content string          `json:"content"`
 		Follows json.RawMessage `json:"follows"`
-		Note    string          `json:"followsNote"`
+		// Undelivered is the channel the push failed on, for the cockpit to say in its own language.
+		Undelivered string `json:"undelivered"`
 	}
 	if err := json.Unmarshal(wire, &got); err != nil || len(got) != 3 {
 		t.Fatalf("messages %s, %v", wire, err)
@@ -103,11 +104,13 @@ func TestAFollowedMailIsDrawnFromItsRecordsData(t *testing.T) {
 	if string(got[0].Follows) != data || got[1].Follows != nil {
 		t.Errorf("follows %s and %s, want %s and none", got[0].Follows, got[1].Follows, data)
 	}
-	if string(got[2].Follows) != data || got[2].Note != "Not delivered via telegram: down" || got[0].Note != "" {
-		t.Errorf("beside a push that failed: follows %s, note %q", got[2].Follows, got[2].Note)
+	if string(got[2].Follows) != data || got[2].Undelivered != "Telegram" || got[0].Undelivered != "" {
+		t.Errorf("beside a push that failed: follows %s, channel %q", got[2].Follows, got[2].Undelivered)
 	}
-	if got[0].Content != "```quoted\nElena non ha risposto.\n```" {
-		t.Errorf("content %q", got[0].Content)
+	for _, m := range got {
+		if m.Content != "```quoted\nElena non ha risposto.\n```" {
+			t.Errorf("content %q", m.Content)
+		}
 	}
 }
 

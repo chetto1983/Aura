@@ -25,6 +25,7 @@ export const chatTurnNoticesEn = {
     retry: 'Try loading later messages again',
   },
   backToLatest: 'Back to the latest',
+  undelivered: "I couldn't tell you on {{channel}}.",
 };
 export const chatTurnNoticesIt = {
   steer: chatSteerIt,
@@ -40,4 +41,6 @@ export const chatTurnNoticesIt = {
     retry: 'Riprova a caricare i messaggi successivi',
   },
   backToLatest: 'Torna ai più recenti',
+  // Telegram and what is exported say it from internal/agent/trust.go.
+  undelivered: 'Non sono riuscita ad avvisarti su {{channel}}.',
 };

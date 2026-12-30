@@ -112,12 +112,12 @@ func TestTaskPushReachesEachTelegramRecipient(t *testing.T) {
 		if len(run.notifier.texts) != 0 {
 			t.Fatalf("the route notifier was asked %v, want nothing", run.notifier.texts)
 		}
-		if got := run.record(); !strings.Contains(got, "Not delivered via telegram: telegram: network down") {
-			t.Fatalf("record = %q, want it to name the failure", got)
+		if got := run.record(); !strings.HasSuffix(got, "\n\nNot delivered via telegram.") {
+			t.Fatalf("record = %q, want it to say that the push failed and no more", got)
 		}
 	})
 
-	t.Run("a permanent failure and an unlinked account queue nothing and the record names both", func(t *testing.T) {
+	t.Run("a permanent failure and an unlinked account queue nothing and the record names neither", func(t *testing.T) {
 		t.Parallel()
 		channel := &accountChannel{results: map[int64]error{
 			2: permanentErr{"telegram account 2 is no longer linked"},
@@ -130,10 +130,8 @@ func TestTaskPushReachesEachTelegramRecipient(t *testing.T) {
 		if len(run.store.inserted) != 0 {
 			t.Fatalf("queued %v, want nothing: no retry can deliver these", run.queued())
 		}
-		for _, want := range []string{"telegram account 2 is no longer linked", "send to 3: bot was blocked by the user"} {
-			if !strings.Contains(run.record(), want) {
-				t.Fatalf("record = %q, want it to name %q", run.record(), want)
-			}
+		if got := run.record(); !strings.HasSuffix(got, "\n\nNot delivered via telegram.") {
+			t.Fatalf("record = %q, want no account and no error in it", got)
 		}
 	})
 
@@ -171,8 +169,8 @@ func TestTaskPushReachesEachTelegramRecipient(t *testing.T) {
 		if len(run.notifier.texts) != 0 {
 			t.Fatalf("the route notifier was asked %v, want nothing", run.notifier.texts)
 		}
-		if !strings.Contains(run.record(), "telegram account 2: no channel could push") {
-			t.Fatalf("record = %q, want it to name account 2", run.record())
+		if !strings.HasSuffix(run.record(), "\n\nNot delivered via telegram.") {
+			t.Fatalf("record = %q, want it to say that a push failed", run.record())
 		}
 	})
 

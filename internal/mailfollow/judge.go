@@ -27,6 +27,10 @@ func judge(f Follow, messages []Message, now time.Time, loc *time.Location) verd
 	if reported && f.State != StateUndelivered {
 		// "Non risulta": the same senders also report a delay the server is still retrying.
 		undelivered := tell(f, CaseUndelivered)
+		// The report may be about what the person wrote since, maybe to others too.
+		if _, again := newest(messages, f, func(m Message) bool { return m.Own && m.At.After(f.AnchorAt) }); again {
+			undelivered.Who = ""
+		}
 		undelivered.Open = pageOf(report)
 		return verdict{to: StateUndelivered, told: undelivered}
 	}

@@ -411,8 +411,8 @@ it.each(['mail_gone', 'account_gone'] as const)(
 );
 
 it('has its buttons, and says so, when Telegram could not be told', async () => {
-  const note = 'Not delivered via telegram: down';
-  await show([{ ...told(3, LATE), followsNote: note }]);
+  const note = 'Non sono riuscita ad avvisarti su Telegram.';
+  await show([{ ...told(3, LATE), undelivered: 'Telegram' }]);
   expect(buttons()).toHaveLength(3);
   expect(bubbles().map((bubble) => bubble.textContent)).toEqual([expect.any(String), note]);
 });

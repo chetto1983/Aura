@@ -411,6 +411,9 @@ func (d *Dispatch) notify(ctx context.Context, task Task, runID, summary string,
 	// (delivered, or owns-but-failed-and-queued) — only fall through to the per-task
 	// route when the explicit route is not a channel projection.
 	if handled, undelivered := d.deliverToOrigin(ctx, task, runID, text, buttons); handled {
+		if undelivered != nil {
+			slog.Warn("dispatch channel push undelivered", "task", task.ID, "route", task.NotifyRoute, "err", undelivered)
+		}
 		return undelivered
 	}
 	err := d.deps.Notifier.Notify(ctx, NotifyRoute(task.NotifyRoute), text)

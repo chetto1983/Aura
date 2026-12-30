@@ -16,6 +16,7 @@ import (
 	"github.com/chetto1983/aura/internal/conversations"
 	"github.com/chetto1983/aura/internal/gateway"
 	"github.com/chetto1983/aura/internal/llm"
+	"github.com/chetto1983/aura/internal/mailfollow"
 	"github.com/chetto1983/aura/internal/toolapprovals"
 	"github.com/chetto1983/aura/internal/toolinvocations"
 )
@@ -65,7 +66,10 @@ type displaySnapshotMessage struct {
 	WorkerReport bool                            `json:"workerReport,omitempty"`
 	// Record marks a message Aura wrote by herself: the cockpit offers no Regenerate under it.
 	Record bool `json:"record,omitempty"`
-	followsTold
+	// Undelivered names the channel the record's push failed on.
+	Undelivered string `json:"undelivered,omitempty"`
+	// Follows is what a sweep of followed mail told, which the cockpit draws in place of Content.
+	Follows             []mailfollow.Told         `json:"follows,omitempty"`
 	ToolCalls           []displaySnapshotToolCall `json:"toolCalls,omitempty"`
 	Reasoning           string                    `json:"reasoning,omitempty"`
 	ReasoningDurationMs int64                     `json:"reasoningDurationMs,omitempty"`
@@ -84,8 +88,8 @@ type displaySnapshotMessage struct {
 	// callSeq is, for a tool message, the seq of the assistant turn whose call it answers, 0 when
 	// none is drawn. Call ids repeat across rounds, so a parked call is matched by both (D20).
 	callSeq int
-	// told is what the turn's text gives as followsTold, once the turn is known to be a record.
-	told followsTold
+	// told is what the turn's text gives as Follows, once the turn is known to be a record.
+	told []mailfollow.Told
 	// recoveryPlaceholder marks the result the repair invented for a call with none
 	// (conversations.RecoveryToolResultContent). It never reaches the wire.
 	recoveryPlaceholder bool
@@ -171,6 +175,7 @@ func projectDisplaySnapshotWithFacts(turns []conversations.DisplayTurn, conversa
 			Held:                neverRan,
 			OutcomeUnknown:      isTool && outcome.unknown,
 			ToolCalls:           projectDisplayToolCalls(m.ToolCalls, displays, views),
+			Undelivered:         undeliveredOn(m),
 			told:                toldFollows(m),
 			recoveryPlaceholder: placeholder,
 		})
@@ -261,7 +266,8 @@ func snapshotContent(m llm.Message) string {
 	case llm.RoleUser:
 		return stripAuraContextEnvelope(m.Content)
 	case llm.RoleAssistant:
-		return displayRecord(m.Content)
+		text, _ := displayRecord(m.Content)
+		return text
 	case llm.RoleTool:
 		return agent.PlainToolOutput(m.Content)
 	default:

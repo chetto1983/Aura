@@ -3,9 +3,10 @@ import { useAuiState } from '@assistant-ui/react';
 import { Check, Copy } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { thisDay, toldText } from '../activity/followWords';
-import { followsNoteOf, followsOf } from './followedMail';
+import { followsOf } from './followedMail';
 import { ACTION_ICON, actionProps } from './messageActionProps';
 import { withQuotedWords } from './quoted';
+import { useUndelivered } from './useUndelivered';
 
 const copyText = (text: string) => navigator.clipboard.writeText(text);
 
@@ -14,11 +15,13 @@ export function CopyAction() {
   const { t, i18n } = useTranslation();
   const answer = useAuiState((s) => s.message.role === 'assistant');
   const follows = useAuiState((s) => followsOf(s.message));
-  const note = useAuiState((s) => followsNoteOf(s.message));
+  const note = useUndelivered();
   const wordsOf = (text: string) => {
     if (!answer) return text;
-    if (follows === undefined) return withQuotedWords(text);
-    const said = follows.map((mail) => toldText(mail, thisDay(), t, i18n.language));
+    const said =
+      follows === undefined
+        ? [withQuotedWords(text)]
+        : follows.map((mail) => toldText(mail, thisDay(), t, i18n.language));
     return [...said, ...(note === undefined ? [] : [note])].join('\n\n');
   };
   const { copy, disabled, isCopied } = useActionBarCopy({

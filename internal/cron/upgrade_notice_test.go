@@ -166,8 +166,8 @@ func TestAFailedUpgradeNoticeIsCopiedOnceWithItsNote(t *testing.T) {
 		t.Fatalf("recorded %v; want each notice once", store.recorded)
 	}
 	want := []string{
-		"[Scheduled task agent_job down]\n\n" + upgradeNoticeText(down) + "\n\nNot delivered via telegram yet, Aura will try again: telegram is down",
-		"[Scheduled task agent_job gone]\n\n" + upgradeNoticeText(gone) + "\n\nNot delivered via telegram: bot blocked",
+		"[Scheduled task agent_job down]\n\n" + upgradeNoticeText(down) + "\n\nNot delivered via telegram yet, Aura will try again.",
+		"[Scheduled task agent_job gone]\n\n" + upgradeNoticeText(gone) + "\n\nNot delivered via telegram.",
 	}
 	if len(recorder.appended) != 2 || recorder.appended[0].text != want[0] || recorder.appended[1].text != want[1] {
 		t.Fatalf("copies %+v; want one per task, each saying how its push failed", recorder.appended)

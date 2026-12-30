@@ -341,23 +341,16 @@ function drawnFromSnapshot(
   ];
   if (text.length > 0 || content.length === 0) content.push({ type: 'text', text });
   const follows = toldMails(raw.follows);
-  const { followsNote } = raw;
+  const custom = {
+    ...(raw.record === true ? { record: true, ...(follows === undefined ? {} : { follows }) } : {}),
+    ...(typeof raw.undelivered === 'string' ? { undelivered: raw.undelivered } : {}),
+  };
   return {
     id,
     role: 'assistant',
     content,
     status: { type: 'complete', reason: 'stop' },
-    ...(raw.record === true
-      ? {
-          metadata: {
-            custom: {
-              record: true,
-              ...(follows === undefined ? {} : { follows }),
-              ...(typeof followsNote === 'string' ? { followsNote } : {}),
-            },
-          },
-        }
-      : {}),
+    ...(Object.keys(custom).length > 0 ? { metadata: { custom } } : {}),
   };
 }
 

@@ -18,29 +18,27 @@ import (
 // draw and copy it as ordinary words (web/src/chat/quoted.ts), and speech read it. A delegated worker's or a scheduled run's
 // report renders as it did before its record was framed (2026-11-28).
 
-func displayRecord(content string) string {
+func displayRecord(content string) (text, undelivered string) {
 	return agent.ShowRecord(content, plainTextBlock)
 }
 
-// toldFollows is what the sweep that wrote m told, with Aura's note when its push failed; the zero
-// value for any other turn.
-func toldFollows(m llm.Message) followsTold {
-	var told followsTold
+// undeliveredOn names the channel the push of m's record failed on, "" for any other turn. The cockpit
+// says it in the reader's language, so the text it is given does not.
+func undeliveredOn(m llm.Message) string {
 	if m.Role != llm.RoleAssistant {
-		return told
+		return ""
 	}
-	data, note := agent.FollowRecord(m.Content)
-	if json.Unmarshal([]byte(data), &told.Follows) != nil {
-		return followsTold{}
-	}
-	told.FollowsNote = note
-	return told
+	_, undelivered := displayRecord(m.Content)
+	return undelivered
 }
 
-// followsTold is what a sweep of followed mail told, which the cockpit draws in place of Content.
-type followsTold struct {
-	Follows     []mailfollow.Told `json:"follows,omitempty"`
-	FollowsNote string            `json:"followsNote,omitempty"`
+// toldFollows is what the sweep that wrote m told, nil for any other turn.
+func toldFollows(m llm.Message) []mailfollow.Told {
+	var told []mailfollow.Told
+	if m.Role != llm.RoleAssistant || json.Unmarshal([]byte(agent.FollowRecord(m.Content)), &told) != nil {
+		return nil
+	}
+	return told
 }
 
 // plainTextBlock fences text with a fence longer than any it holds, so no line can close it.

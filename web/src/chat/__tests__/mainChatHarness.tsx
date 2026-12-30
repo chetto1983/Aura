@@ -24,7 +24,8 @@ export interface Turn {
   /** Aura wrote it by herself, and what it told of the person's followed mail. */
   readonly record?: boolean;
   readonly follows?: unknown;
-  readonly followsNote?: string;
+  /** The channel its push failed on. */
+  readonly undelivered?: string;
 }
 
 export const MAIN = 'main-1';
@@ -118,7 +119,7 @@ export function part(query: URLSearchParams) {
         content: t.content,
         ...(t.record === undefined ? {} : { record: t.record }),
         ...(t.follows === undefined ? {} : { follows: t.follows }),
-        ...(t.followsNote === undefined ? {} : { followsNote: t.followsNote }),
+        ...(t.undelivered === undefined ? {} : { undelivered: t.undelivered }),
         ...(t.attachmentIds === undefined ? {} : { attachmentIds: t.attachmentIds }),
         createdAt: t.createdAt ?? '2026-12-27T09:00:00Z',
       })),

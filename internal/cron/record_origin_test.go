@@ -1,8 +1,11 @@
 package cron
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
+	"strings"
 	"sync"
 	"testing"
 )
@@ -205,7 +208,7 @@ func TestUndeliveredPushIsSaidInTheOriginConversation(t *testing.T) {
 			name:    "notifier refuses",
 			route:   "whatsapp",
 			deps:    DispatchDeps{Notifier: &captureNotifier{err: errors.New("Recipient must be provided")}},
-			wantTxt: reminderPrefix + "drink water\n\nNot delivered via whatsapp: Recipient must be provided",
+			wantTxt: reminderPrefix + "drink water\n\nNot delivered via whatsapp.",
 		},
 		{
 			name:  "origin channel fails",
@@ -214,7 +217,7 @@ func TestUndeliveredPushIsSaidInTheOriginConversation(t *testing.T) {
 				delivered bool
 				err       error
 			}{"id-1": {err: errors.New("telegram down")}}}},
-			wantTxt: reminderPrefix + "drink water\n\nNot delivered via stdout: telegram down",
+			wantTxt: reminderPrefix + "drink water\n\nNot delivered via stdout.",
 		},
 		{
 			name:    "delivered",
@@ -276,5 +279,18 @@ func TestOnlyAFollowedMailIsRecordedWithoutNotification(t *testing.T) {
 		if got := len(recorder.appended) == 1; got != (kind == KindMailFollow) {
 			t.Errorf("%s: %d records", kind, len(recorder.appended))
 		}
+	}
+}
+
+// What failed, an account or an id among it, is for whoever keeps Aura: the record no longer holds it.
+func TestAChannelsFailedPushIsLogged(t *testing.T) {
+	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	channel := &accountChannel{results: map[int64]error{3: permanentErr{"send to 3: bot was blocked by the user"}}}
+	dispatchToRecipients(t, channel, &captureNotifier{}, KindReminder, DispatchDeps{}, 3)
+	if !strings.Contains(logs.String(), "send to 3: bot was blocked by the user") {
+		t.Fatalf("log %q", logs.String())
 	}
 }

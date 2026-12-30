@@ -168,7 +168,7 @@ func (d *Dispatch) copyUpgradeNotice(ctx context.Context, task Task, text string
 	}
 	note := undeliveredNote(task, undelivered)
 	if retry {
-		note = fmt.Sprintf("\n\nNot delivered via %s yet, Aura will try again: %v", task.NotifyRoute, undelivered)
+		note = "\n\nNot delivered via " + task.NotifyRoute + " yet, Aura will try again."
 	}
 	_ = d.whenAnswered(ctx, task, "", func(ctx context.Context, task Task) error {
 		err := d.deps.ConversationRecorder.AppendAssistantTurn(ctx, task.OriginConversationID, "upgrade:"+task.ID, scheduledRecordText(task, text+note))

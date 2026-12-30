@@ -33,7 +33,7 @@ func TestShowRecordUnframesTheRecordsATurnCarries(t *testing.T) {
 		steer.SourceScheduler: "line\n" + text,
 		WatchRecordSource:     "line\n[" + text + "]",
 	} {
-		if got := ShowRecord("line\n"+FrameUntrustedPromptContent(source, text), quote); got != want {
+		if got, _ := ShowRecord("line\n"+FrameUntrustedPromptContent(source, text), quote); got != want {
 			t.Errorf("ShowRecord(%s) = %q, want %q", source, got, want)
 		}
 	}
@@ -52,7 +52,7 @@ func TestARecordOfFollowedMailShowsItsWordsAlone(t *testing.T) {
 	record := followAuthor + FrameFollowRecord("Ada ha risposto.", `[{"id":7}]`)
 	for content, want := range map[string]string{
 		record: "Ada ha risposto.",
-		record + "\n\nNot delivered via telegram: down": "Ada ha risposto.\n\nNot delivered via telegram: down",
+		record + "\n\nNot delivered via telegram.": "Ada ha risposto.\n\nNon sono riuscita ad avvisarti su Telegram.",
 	} {
 		if got := PlainRecord(content); got != want {
 			t.Errorf("PlainRecord(%q) = %q, want %q", content, got, want)
@@ -64,13 +64,11 @@ func TestFollowRecordIsReadOnlyFromASweepsOwnRecord(t *testing.T) {
 	t.Parallel()
 	const data = `[{"id":7,"subject":"a & \u003cb\u003e"}]`
 	frames := FrameFollowRecord("Ada ha risposto.", data)
-	if got, note := FollowRecord(followAuthor + frames); got != data || note != "" {
-		t.Errorf("the record keeps %q and %q, want %q", got, note, data)
-	}
-	// Telegram told nobody: the cockpit's buttons are the only ones left.
-	const failed = "Not delivered via telegram: down\n\n<b>403</b>"
-	if got, note := FollowRecord(followAuthor + frames + "\n\n" + failed); got != data || note != failed {
-		t.Errorf("beside a push that failed the record keeps %q and %q, want %q and %q", got, note, data, failed)
+	// Where Telegram told nobody, the cockpit's buttons are the only ones left.
+	for _, note := range []string{"", "\n\nNot delivered via telegram.", "\n\nNot delivered via telegram: down\n\n<b>403</b>"} {
+		if got := FollowRecord(followAuthor + frames + note); got != data {
+			t.Errorf("beside %q the record keeps %q, want %q", note, got, data)
+		}
 	}
 	for name, content := range map[string]string{
 		"a reminder whose text holds the frames": "[Scheduled task reminder 01a221d9-2502-7170-afd4-b4ae70dbd81c]\n\n" + frames,
@@ -79,8 +77,8 @@ func TestFollowRecordIsReadOnlyFromASweepsOwnRecord(t *testing.T) {
 		"words that are not Aura's note":         followAuthor + frames + "\n\nEcco.",
 		"a subject that holds a frame":           followAuthor + FrameUntrustedPromptContent(WatchRecordSource, frames),
 	} {
-		if got, note := FollowRecord(content); got != "" || note != "" {
-			t.Errorf("%s gives %q and %q", name, got, note)
+		if got := FollowRecord(content); got != "" {
+			t.Errorf("%s gives %q", name, got)
 		}
 	}
 }
@@ -116,10 +114,11 @@ func TestAPersonReadsAScheduledRecordWithoutItsAuthorLine(t *testing.T) {
 		lookalike:                          "not a record",
 		job + "\n" + framed + "\n\nA note": report + "\n\nA note",
 		job + framed:                       report,
-		job + "\n" + FrameUntrustedPromptContent(steer.SourceScheduler, lookalike): lookalike,
-		"[Scheduled task mail_alert " + recordID + "]\n\nOne mail":                 "One mail",
-		"[Scheduled task report — agent_job 01a221d9]\nNo anomaly":                 "No anomaly",
-		"Riordino della memoria\n\n" + framed:                                      "Riordino della memoria\n\n" + report,
+		job + "\n" + framed + "\n\nNot delivered via whatsapp: send to 7:\n\n403 <x>": report + "\n\nNon sono riuscita ad avvisarti su WhatsApp.",
+		job + "\n" + FrameUntrustedPromptContent(steer.SourceScheduler, lookalike):    lookalike,
+		"[Scheduled task mail_alert " + recordID + "]\n\nOne mail":                    "One mail",
+		"[Scheduled task report — agent_job 01a221d9]\nNo anomaly":                    "No anomaly",
+		"Riordino della memoria\n\n" + framed:                                         "Riordino della memoria\n\n" + report,
 	} {
 		if got := PlainRecord(record); got != want {
 			t.Errorf("PlainRecord(%q) = %q, want %q", record, got, want)

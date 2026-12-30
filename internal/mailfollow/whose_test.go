@@ -1,8 +1,11 @@
 package mailfollow
 
 import (
+	"bytes"
 	"errors"
+	"log/slog"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -53,6 +56,20 @@ func TestAMailIsCalledThePersonsOnlyWhenTheySentIt(t *testing.T) {
 	}
 }
 
+// Why a mail reads as nobody's is in the log, and nothing of the mail is.
+func TestAToldMailThatCannotBeReadIsLogged(t *testing.T) {
+	defer func(l *slog.Logger) { slog.SetDefault(l) }(slog.Default())
+	var log bytes.Buffer
+	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
+	w, _, mail := world(watched(1, "a1", "t-1", "File"))
+	mail.fail["read_message/a1/t-1"] = errors.New("502 for ada@example.net")
+	replyFrom(mail, "a1", "t-1", "Ada", tickNow.Add(-time.Minute))
+	tick(t, w)
+	if got := log.String(); !strings.Contains(got, "level=WARN") || !strings.Contains(got, "follow_id=1") || strings.Contains(got, "ada@") {
+		t.Errorf("log %q", got)
+	}
+}
+
 // A delivery report is found by its conversation and names no address here: a person is named only
 // when the mail went to nobody else.
 func TestAnUndeliveredMailNamesThePersonOnlyWhenItWentToNobodyElse(t *testing.T) {
@@ -80,6 +97,34 @@ func TestAnUndeliveredMailNamesThePersonOnlyWhenItWentToNobodyElse(t *testing.T)
 		out := tick(t, w)
 		if out.Notice != c.want || (out.Told[0].Who == "") != (c.want == everyone) {
 			t.Errorf("%s: %q, told %+v", name, out.Notice, out.Told)
+		}
+	}
+}
+
+// The recipients read are the followed mail's: once the person has written again in the conversation,
+// the report may be about that one, sent to others too.
+func TestAnUndeliveredMailNamesNobodyOnceThePersonWroteAgain(t *testing.T) {
+	for name, c := range map[string]struct {
+		wrote time.Time
+		own   bool
+		want  string
+	}{
+		"after the followed mail": {tickNow.Add(-90 * time.Minute), true, "La tua mail «Offerta» non risulta consegnata a tutti."},
+		"the followed mail alone": {tickNow.Add(-2 * time.Hour), true, "La tua mail «Offerta» a Ada Rossi non risulta consegnata."},
+		"in another conversation": {tickNow.Add(-90 * time.Minute), false, "La tua mail «Offerta» a Ada Rossi non risulta consegnata."},
+	} {
+		row := watched(1, "a1", "t-1", "Offerta")
+		// Followed as soon as it was sent: the line starts at the mail.
+		row.AnchorAt, row.LineAt = tickNow.Add(-2*time.Hour), tickNow.Add(-2*time.Hour)
+		w, _, mail := world(row)
+		thread := "t-1"
+		if !c.own {
+			thread = "t-7"
+		}
+		sentByMe(mail, thread, c.wrote)
+		mail.put("a1", "inbox", mailRow("2", "t-1", "Postmaster", "postmaster@example.net", tickNow.Add(-time.Minute)))
+		if got := tick(t, w).Notice; got != c.want {
+			t.Errorf("%s: %q", name, got)
 		}
 	}
 }
