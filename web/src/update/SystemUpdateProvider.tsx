@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { readSessionValue, writeSessionValue } from '../lib/sessionValue';
 import { UpdateCenterContext, type DeferOutcome, type UpdateCenter } from './updateCenterContext';
-import { awaitsDecision, deferredUntil } from './updateModel';
+import { awaitsDecision, deferredUntil, leftNotice } from './updateModel';
 import { useSystemUpdate } from './useSystemUpdate';
 
 const DISMISSED_KEY = 'aura.update.dismissedRev';
@@ -23,19 +23,23 @@ export function SystemUpdateProvider({ children }: { readonly children: ReactNod
   );
 
   const deciding = awaitsDecision(status);
+  const noticing = leftNotice(status);
   const rev = status?.available_rev ?? '';
   // Every piece of dialog state names the build it belongs to, so none of it can resurface
   // over a newer one.
   const deferOutcome = deferred?.rev === rev ? deferred.outcome : undefined;
   const prompted = deciding && deferredUntil(status, now) === undefined && dismissedRev !== rev;
-  const dialogOpen = deciding && (prompted || forcedRev === rev || deferOutcome !== undefined);
+  // A notice waits for the click: it asks nothing.
+  const dialogOpen =
+    (deciding && (prompted || deferOutcome !== undefined)) ||
+    ((deciding || noticing) && forcedRev === rev);
 
   const center: UpdateCenter = {
     status,
     restarting,
     now,
     dialogOpen,
-    indicatorVisible: deciding && !dialogOpen,
+    indicatorVisible: (deciding || noticing) && !dialogOpen,
     deferOutcome,
     openDialog: () => {
       setForcedRev(rev);

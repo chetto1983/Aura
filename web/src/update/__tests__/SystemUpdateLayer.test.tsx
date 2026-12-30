@@ -316,6 +316,40 @@ describe('SystemUpdateLayer — the admin decision', () => {
     expect(screen.getByRole('dialog', { name: 'Update available' })).toBeTruthy();
   });
 
+  it('tells an admin what the last update left to say, with no build waiting', async () => {
+    const said = 'Nel nuovo CRM ci sono meno dati di prima del cambio (contatti: 8, prima 9).';
+    stubDaemon(adminPending({ state: 'current', available_rev: '', error: said }));
+    renderCenter();
+
+    const indicator = await screen.findByRole('button', { name: 'Notice from the last update' });
+    expect(indicator.getAttribute('data-state')).toBe('current');
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    fireEvent.click(indicator);
+    const dialog = await screen.findByRole('dialog', { name: 'Notice from the last update' });
+    expect(within(dialog).getByText(said)).toBeTruthy();
+    expect(within(dialog).queryByRole('button', { name: 'Update now' })).toBeNull();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'OK' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(screen.getByRole('button', { name: 'Notice from the last update' })).toBeTruthy();
+  });
+
+  it('shows no notice to a member, and none when there is nothing to say', async () => {
+    stubDaemon({ ...member('current'), error: 'a table is short' });
+    const first = renderCenter();
+    await settle();
+    expect(screen.queryByRole('button')).toBeNull();
+    first.unmount();
+
+    stubDaemon(adminPending({ state: 'current' }));
+    renderCenter();
+    await settle();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
   it('flags a failed build in the header', async () => {
     window.sessionStorage.setItem(DISMISSED_KEY, AVAILABLE_REV);
     stubDaemon(adminPending({ state: 'failed', error: 'boom' }));

@@ -5,20 +5,25 @@ import { Dot } from '@/components/Dot';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
-// The way back to a dismissed or postponed update decision: quiet by design, it only reopens
-// the dialog and never decides anything itself.
+// The way back to a dismissed or postponed update decision, and to what the last update left to
+// say: quiet by design, it only opens the dialog and never decides anything itself.
 export function UpdateIndicator({ onOpen }: { readonly onOpen?: () => void }) {
   const { t } = useTranslation();
   const center = useUpdateCenter();
   if (center?.status === undefined || !center.indicatorVisible) return null;
-  const failed = center.status.state === 'failed';
-  const label = failed ? t('update.indicator.failed') : t('update.indicator.pending');
+  const { state } = center.status;
+  const label =
+    state === 'failed'
+      ? t('update.indicator.failed')
+      : state === 'current'
+        ? t('update.notice.title')
+        : t('update.indicator.pending');
   return (
     <Button
       type="button"
       variant="outline"
       size="sm"
-      data-state={center.status.state}
+      data-state={state}
       aria-label={label}
       title={label}
       onClick={() => {
@@ -33,7 +38,7 @@ export function UpdateIndicator({ onOpen }: { readonly onOpen?: () => void }) {
       <Dot
         className={cn(
           'absolute top-[0.45rem] right-[0.45rem] ring-2 ring-surface',
-          failed && 'bg-danger',
+          state !== 'pending' && 'bg-danger',
         )}
       />
     </Button>
