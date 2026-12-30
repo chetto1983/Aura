@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight, LayoutGrid, List } from 'lucide-react';
@@ -83,6 +83,15 @@ export default function DocumentsWorkspace({
     const row = rows.find((item) => item.id === id);
     if (row) bulk.selectionApi.toggle(row);
   };
+  // The toolbar and the selection bar take each other's place, with the control that had the focus:
+  // it goes to the cross of the one, and back to the more button of the other.
+  const wasSelecting = useRef(selecting);
+  useEffect(() => {
+    if (wasSelecting.current === selecting) return;
+    wasSelecting.current = selecting;
+    const next = selecting ? '[data-leave-selection]' : '[data-more]';
+    document.querySelector<HTMLElement>(next)?.focus();
+  }, [selecting]);
   useShortcuts('documents.list', {
     search: () => document.querySelector<HTMLElement>('[data-document-search]')?.focus(),
     next: () => {
@@ -108,75 +117,75 @@ export default function DocumentsWorkspace({
     >
       <div className="shrink-0">
         <FillNotices />
-        <FilterBar
-          upload={upload}
-          filter={filter}
-          onChange={changeFilter}
-          facets={facets}
-          lists={lists}
-          names={names}
-          customFields={customFields}
-        >
-          {wide && (
-            <div
-              className="flex shrink-0 gap-1"
-              role="group"
-              aria-label={t('documents.workspace.display')}
-            >
-              {(['cards', 'table'] as const).map((mode) => {
-                const Icon = mode === 'cards' ? LayoutGrid : List;
-                return (
-                  <Button
-                    key={mode}
-                    size="icon"
-                    variant={display === mode ? 'secondary' : 'ghost'}
-                    aria-pressed={display === mode}
-                    aria-label={t(`documents.workspace.${mode}`)}
-                    title={t(`documents.workspace.${mode}`)}
-                    onClick={() => {
-                      saveDisplay(mode);
-                      changeQuery({ ...query, display: mode });
-                    }}
-                  >
-                    <Icon aria-hidden="true" />
-                  </Button>
-                );
-              })}
-            </div>
-          )}
-          <ViewMenu
-            identity={identityId}
-            query={query}
-            onSort={sort}
-            onFilterChange={changeFilter}
-            customFields={customFields}
-            shownFields={shownFields}
-            onShownFieldsChange={(ids) => {
-              setShownFields(ids);
-              saveShownFields(ids);
-            }}
-            columns={table}
-            selecting={selecting}
-            onSelectingChange={(on) => {
-              if (on) startSelecting();
-              else stopSelecting();
-            }}
-          />
-        </FilterBar>
+        {/* While selecting, the selection bar takes the whole toolbar's place, as Paperless's
+            bulk editor does: two rows of the same names were easy to confuse. */}
         {selecting ? (
           <BulkBar {...bulk.bar} lists={lists} customFields={customFields} />
         ) : (
-          <header className="flex flex-wrap items-baseline gap-2 px-4 py-2">
-            <PageHeading className="font-display text-xl font-semibold">
-              {t(`documents.workspace.${filter.inbox ? 'inbox' : 'library'}`)}
-            </PageHeading>
-            {/* While the counts are missing the total is 0 and pending: no false zero is shown. */}
-            {(!page.isPending || total > 0) && (
-              <span className="text-xs text-text-muted">
-                {t('documents.total', { count: total })}
-              </span>
-            )}
-          </header>
+          <>
+            <FilterBar
+              upload={upload}
+              filter={filter}
+              onChange={changeFilter}
+              facets={facets}
+              lists={lists}
+              names={names}
+              customFields={customFields}
+            >
+              {wide && (
+                <div
+                  className="flex shrink-0 gap-1"
+                  role="group"
+                  aria-label={t('documents.workspace.display')}
+                >
+                  {(['cards', 'table'] as const).map((mode) => {
+                    const Icon = mode === 'cards' ? LayoutGrid : List;
+                    return (
+                      <Button
+                        key={mode}
+                        size="icon"
+                        variant={display === mode ? 'secondary' : 'ghost'}
+                        aria-pressed={display === mode}
+                        aria-label={t(`documents.workspace.${mode}`)}
+                        title={t(`documents.workspace.${mode}`)}
+                        onClick={() => {
+                          saveDisplay(mode);
+                          changeQuery({ ...query, display: mode });
+                        }}
+                      >
+                        <Icon aria-hidden="true" />
+                      </Button>
+                    );
+                  })}
+                </div>
+              )}
+              <ViewMenu
+                identity={identityId}
+                query={query}
+                onSort={sort}
+                onFilterChange={changeFilter}
+                customFields={customFields}
+                shownFields={shownFields}
+                onShownFieldsChange={(ids) => {
+                  setShownFields(ids);
+                  saveShownFields(ids);
+                }}
+                columns={table}
+                onSelect={startSelecting}
+              />
+            </FilterBar>
+            <header className="flex flex-wrap items-baseline gap-2 px-4 py-2">
+              <PageHeading className="font-display text-xl font-semibold">
+                {t(`documents.workspace.${filter.inbox ? 'inbox' : 'library'}`)}
+              </PageHeading>
+              {/* While the counts are missing the total is 0 and pending: no false zero is shown. */}
+              {(!page.isPending || total > 0) && (
+                <span className="text-xs text-text-muted">
+                  {t('documents.total', { count: total })}
+                </span>
+              )}
+            </header>
+          </>
         )}
       </div>
       <BulkConfirmDialog {...bulk.confirm} names={names} customFields={customFields} />

@@ -4,7 +4,13 @@ import type { CustomField, DocumentsFilter } from './documentsApi';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
-import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/ui/dialog';
+import {
+  Dialog,
+  DialogContent,
+  type DialogContentProps,
+  DialogFooter,
+  DialogTitle,
+} from '@/components/ui/dialog';
 
 export function CustomValueInput({
   field,
@@ -68,11 +74,13 @@ export function CustomFilterDialog({
   filter,
   onChange,
   onClose,
+  onCloseAutoFocus,
 }: {
   readonly fields: readonly CustomField[];
   readonly filter: DocumentsFilter;
   readonly onChange: (filter: DocumentsFilter) => void;
   readonly onClose: () => void;
+  readonly onCloseAutoFocus: NonNullable<DialogContentProps['onCloseAutoFocus']>;
 }) {
   const { t } = useTranslation();
   const [fieldId, setFieldId] = useState('');
@@ -90,6 +98,7 @@ export function CustomFilterDialog({
       <DialogContent
         aria-describedby={undefined}
         showCloseButton={false}
+        onCloseAutoFocus={onCloseAutoFocus}
         className="w-[calc(100vw-2rem)] max-w-sm"
       >
         <DialogTitle>{t('documents.workspace.custom')}</DialogTitle>

@@ -497,5 +497,5 @@ export async function openViewMenu() {
 /** startSelecting turns the list's selection mode on, from that menu. */
 export async function startSelecting() {
   const menu = await openViewMenu();
-  fireEvent.click(within(menu).getByRole('menuitemcheckbox', { name: /^(Seleziona|Select)$/ }));
+  fireEvent.click(within(menu).getByRole('menuitem', { name: /^(Seleziona|Select)$/ }));
 }

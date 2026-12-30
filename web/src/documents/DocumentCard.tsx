@@ -62,7 +62,9 @@ function Thumbnail({
 function Tags({ tags }: { readonly tags: readonly string[] }) {
   if (tags.length === 0) return null;
   const rest = tags.slice(SHOWN_TAGS);
-  const pill = 'max-w-full truncate rounded-full bg-surface-3 px-2.5 py-0.5 text-xs text-text';
+  // An edge and a shadow: on a scanned page a flat grey pill was lost.
+  const pill =
+    'max-w-full truncate rounded-full border border-border-strong bg-surface px-2.5 py-0.5 text-xs text-text shadow-sm';
   return (
     <span className="absolute inset-x-2 bottom-2 flex flex-wrap justify-end gap-1">
       {tags.slice(0, SHOWN_TAGS).map((tag, index) => (
@@ -121,26 +123,6 @@ export function DocumentCard(props: DocumentCardProps) {
 
   const body = (
     <>
-      <span
-        data-picture
-        className={cn(
-          'relative block shrink-0 overflow-hidden bg-surface-2',
-          card
-            ? 'aspect-[5/4] border-b border-border'
-            : 'h-14 w-12 rounded-md border border-border',
-          dimmed && 'opacity-50',
-        )}
-      >
-        <Thumbnail
-          row={row}
-          small={!card}
-          failed={failedRevision === revisionOf(row)}
-          onFail={() => {
-            setFailedRevision(revisionOf(row));
-          }}
-        />
-        {card && <Tags tags={named('tags')} />}
-      </span>
       <span className={cn('flex min-w-0 flex-col', card ? 'w-full px-3 py-2.5' : 'flex-1')}>
         {correspondent !== undefined && (
           <span data-line className={bold} title={correspondent}>
@@ -161,6 +143,27 @@ export function DocumentCard(props: DocumentCardProps) {
           </span>
         )}
         <DocumentMatch match={row.match} />
+      </span>
+      <span
+        data-picture
+        className={cn(
+          // Drawn first, read last: the tags on it follow the paper's name.
+          'relative order-first block shrink-0 overflow-hidden bg-surface-2',
+          card
+            ? 'aspect-[5/4] border-b border-border'
+            : 'h-14 w-12 rounded-md border border-border',
+          dimmed && 'opacity-50',
+        )}
+      >
+        <Thumbnail
+          row={row}
+          small={!card}
+          failed={failedRevision === revisionOf(row)}
+          onFail={() => {
+            setFailedRevision(revisionOf(row));
+          }}
+        />
+        {card && <Tags tags={named('tags')} />}
       </span>
     </>
   );
@@ -189,7 +192,8 @@ export function DocumentCard(props: DocumentCardProps) {
             checked={selected}
             onCheckedChange={onToggle}
             className={cn(
-              'absolute h-[44px] w-[44px] rounded-full bg-surface/90',
+              // The target is 44 px; the disc behind the box is smaller, to leave the letterhead.
+              'absolute isolate h-[44px] w-[44px] rounded-full before:absolute before:inset-2 before:-z-10 before:rounded-full before:bg-surface/90',
               card ? 'top-1 left-1' : 'top-1/2 right-1 -translate-y-1/2',
             )}
           />

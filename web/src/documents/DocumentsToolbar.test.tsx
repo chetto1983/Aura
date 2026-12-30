@@ -32,7 +32,7 @@ describe('the toolbar', () => {
     await loaded();
     const search = screen.getByRole('searchbox', { name: 'Cerca nel titolo e nel testo' });
     expect(search.getAttribute('placeholder')).toBe('Cerca nel titolo e nel testo');
-    expect(screen.getByRole('button', { name: 'Carica file' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Carica' })).toBeTruthy();
     for (const name of ['Corrispondente', 'Tipo', 'Etichette', 'Data', 'Altre opzioni'])
       expect(screen.getByRole('button', { name })).toBeTruthy();
     const views = within(screen.getByRole('group', { name: 'Visualizzazione' }));
@@ -191,17 +191,44 @@ describe('selecting', () => {
     expect(title('0 selezionati')).toBeTruthy();
   });
 
-  it('ticks "Seleziona" while it is on, and leaves the mode from there', async () => {
+  it('takes the whole toolbar away, and brings it back as it was', async () => {
+    stubServer();
+    renderDocuments('/documents/library?type=t-fattura');
+    await loaded();
+    await startSelecting();
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Visualizzazione' })).toBeNull();
+    for (const name of ['Carica', 'Data', 'Altre opzioni', /Tipo: Fattura/])
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    // What is left are the selection bar's own, named once.
+    for (const name of ['Corrispondente', 'Tipo', 'Etichette'])
+      expect(screen.getAllByRole('button', { name })).toHaveLength(1);
+    escape();
+    expect(screen.getByRole('searchbox')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Tipo: Fattura/ })).toBeTruthy();
+  });
+
+  it('keeps the keyboard somewhere as the toolbar goes and comes back', async () => {
     stubServer();
     renderDocuments();
     await loaded();
     await startSelecting();
-    const item = within(await openViewMenu()).getByRole('menuitemcheckbox', { name: 'Seleziona' });
-    expect(item.getAttribute('aria-checked')).toBe('true');
-    fireEvent.click(item);
     await waitFor(() => {
-      expect(screen.queryByRole('checkbox')).toBeNull();
+      expect(document.activeElement?.getAttribute('aria-label')).toBe('Annulla selezione');
     });
+    escape(focused());
+    await waitFor(() => {
+      expect(document.activeElement?.getAttribute('aria-label')).toBe('Altre opzioni');
+    });
+  });
+
+  it('offers no change while nothing is picked, the custom fields neither', async () => {
+    stubServer();
+    renderDocuments();
+    await loaded();
+    await startSelecting();
+    for (const name of ['Tipo', 'Modifica campi personalizzati'])
+      expect(screen.getByRole('button', { name })).toHaveProperty('disabled', true);
   });
 
   it('leaves the mode on Escape, but closes an open menu or dialog first', async () => {
@@ -210,14 +237,8 @@ describe('selecting', () => {
     await loaded();
     await startSelecting();
     pick('fattura_2026_031.pdf');
-    await openViewMenu();
-    escape(focused());
-    await waitFor(() => {
-      expect(screen.queryByRole('menu')).toBeNull();
-    });
-    expect(title('1 selezionato')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Data' }));
-    await screen.findByRole('dialog', { name: 'Data' });
+    fireEvent.click(screen.getByRole('button', { name: 'Tipo' }));
+    await screen.findByRole('dialog', { name: /^Tipo/ });
     escape(focused());
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull();
@@ -230,18 +251,51 @@ describe('selecting', () => {
   it('keeps the picked papers across pages and empties them on a changed filter', async () => {
     const { library } = stubServer();
     library.page = { ...PAGE, total: 120 };
-    renderDocuments();
+    const { router } = renderDocuments();
     await loaded();
     await startSelecting();
     pick('fattura_2026_031.pdf');
     fireEvent.click(screen.getByRole('button', { name: 'Pagina successiva' }));
     await screen.findByText('51–100 di 120');
     expect(title('1 selezionato')).toBeTruthy();
-    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'fattura' } });
+    // The toolbar is away: a filter changes by the browser's back button or a link.
+    await act(() => router.navigate('/documents/library?q=fattura'));
     await waitFor(() => {
       expect(title('0 selezionati')).toBeTruthy();
     });
     expect(await screen.findAllByRole('checkbox', { name: /^Seleziona fattura/ })).toHaveLength(2);
+  });
+
+  it('picks a row of the table from any cell, and no cell filters', async () => {
+    stubServer();
+    renderDocuments('/documents/library?display=table');
+    const name = await screen.findByRole('button', { name: 'fattura_2026_031.pdf' });
+    const row = () => {
+      const found = screen.getByText('fattura_2026_031.pdf').closest<HTMLElement>('.wx-row');
+      if (!found) throw new Error('no row');
+      return within(found);
+    };
+    expect(name).toBeTruthy();
+    expect(row().getByRole('button', { name: 'Gialli Import' })).toBeTruthy();
+    await startSelecting();
+    await waitFor(() => {
+      expect(row().queryByRole('button', { name: 'Gialli Import' })).toBeNull();
+    });
+    expect(row().queryByRole('button', { name: 'Fattura' })).toBeNull();
+    expect(row().queryByRole('button', { name: 'ricambi' })).toBeNull();
+    fireEvent.click(row().getByText('Gialli Import'));
+    expect(title('1 selezionato')).toBeTruthy();
+    fireEvent.click(row().getByText('27/03/2026'));
+    expect(title('0 selezionati')).toBeTruthy();
+    fireEvent.click(row().getByRole('checkbox'));
+    expect(title('1 selezionato')).toBeTruthy();
+  });
+
+  it('sets the name level with the other cells, with room only for a found passage', async () => {
+    stubServer();
+    renderDocuments('/documents/library?display=table');
+    const name = await screen.findByRole('button', { name: 'fattura_2026_031.pdf' });
+    expect(name.parentElement?.className).not.toContain('py-1');
   });
 
   it('picks in the table too, where a name picks instead of opening', async () => {
@@ -253,6 +307,36 @@ describe('selecting', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'fattura_2026_044.pdf' }));
     expect(title('1 selezionato')).toBeTruthy();
     expect(router.state.location.pathname).toBe('/documents/library');
+  });
+});
+
+describe('the dialogs of the more button', () => {
+  it.each(['Filtri personalizzati', 'Salva questa vista'])(
+    'give the focus back to it as "%s" closes',
+    async (name) => {
+      stubServer();
+      renderDocuments();
+      await loaded();
+      const menu = within(await openViewMenu());
+      fireEvent.click(await menu.findByText(name));
+      const dialog = await screen.findByRole('dialog', { name });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Annulla' }));
+      await waitFor(() => {
+        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Altre opzioni' }));
+      });
+    },
+  );
+});
+
+describe('the rows that scroll on a phone', () => {
+  it('show no scrollbar', async () => {
+    stubServer();
+    renderDocuments();
+    await loaded();
+    const rail = () => screen.getByRole('button', { name: 'Tipo' }).closest('.scroll-rail');
+    expect(rail()).toBeTruthy();
+    await startSelecting();
+    expect(rail()).toBeTruthy();
   });
 });
 

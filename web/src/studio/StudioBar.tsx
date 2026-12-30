@@ -92,7 +92,7 @@ export function StudioBar({
       />
 
       <div className="studio-controls">
-        <div className="studio-controls-rail">
+        <div className="studio-controls-rail scroll-rail">
           <ToggleGroup
             type="single"
             spacing={0}

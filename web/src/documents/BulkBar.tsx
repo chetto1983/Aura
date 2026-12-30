@@ -34,7 +34,7 @@ const FIELD_LABEL: Readonly<Record<FilterField, string>> = {
 };
 
 /**
- * The title's row while selecting (mockup 2): how many are picked, each value with its three states
+ * What stands in the toolbar's place while selecting (mockup 2): how many are picked, each value with its three states
  * on the selection, Apply, which sends only what the operator touched, and the cross that leaves.
  */
 export function BulkBar(props: BulkBarProps) {
@@ -59,7 +59,7 @@ export function BulkBar(props: BulkBarProps) {
         </button>
       )}
       {/* On a phone the actions are a row of their own, which scrolls as the filters do. */}
-      <div className="order-last -m-1 flex w-full items-center gap-2 overflow-x-auto p-1 md:order-none md:ml-auto md:w-auto md:flex-wrap md:overflow-visible [&>*]:shrink-0">
+      <div className="scroll-rail order-last -m-1 flex w-full items-center gap-2 overflow-x-auto p-1 md:order-none md:ml-auto md:w-auto md:flex-wrap md:overflow-visible [&>*]:shrink-0">
         {(['counterparty', 'type', 'tags'] as const).map((field) => (
           <BulkFieldMenu key={field} field={field} {...props} />
         ))}
@@ -68,6 +68,7 @@ export function BulkBar(props: BulkBarProps) {
           pending={props.pending}
           onChange={props.onPendingChange}
           canClear={props.canClearCustom}
+          disabled={count === 0}
         />
       </div>
       {/* Beside the cross, never inside the row that scrolls: it must be in sight. */}
@@ -84,6 +85,7 @@ export function BulkBar(props: BulkBarProps) {
         type="button"
         size="icon"
         variant="ghost"
+        data-leave-selection
         aria-label={t('documents.bulk.clearSelection')}
         onClick={onClear}
       >

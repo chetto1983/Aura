@@ -11,11 +11,13 @@ export function BulkCustomFields({
   pending,
   onChange,
   canClear,
+  disabled,
 }: {
   readonly fields: readonly CustomField[];
   readonly pending: BulkPending;
   readonly onChange: (pending: BulkPending) => void;
   readonly canClear: boolean;
+  readonly disabled: boolean;
 }) {
   const { t } = useTranslation();
   const set = (field: string, value: string | null | undefined) => {
@@ -25,7 +27,7 @@ export function BulkCustomFields({
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button size="sm" variant="secondary">
+        <Button size="sm" variant="secondary" disabled={disabled}>
           {t('documents.workspace.customEdit')}
         </Button>
       </PopoverTrigger>

@@ -8,8 +8,10 @@ import {
   DocumentsCellContext,
   FILTER_VALUE_ACTION,
   OPEN_DOCUMENT_ACTION,
+  SelectingContext,
 } from './documentsCellContext';
 import { displayDate, proposedName, valuesFor } from './documentsModel';
+import { cn } from '@/lib/utils';
 
 type CellAction = ICellProps['onAction'];
 
@@ -25,9 +27,11 @@ function LabelValue({
 }) {
   const { t } = useTranslation();
   const names = useContext(DocumentsCellContext);
+  const selecting = useContext(SelectingContext);
   const proposed = proposedName(value.value_key);
   if (proposed !== undefined) return <span className="truncate">{proposed}</span>;
   const name = names?.[field].get(value.value_key) ?? t('documents.unknownLabel');
+  if (selecting) return <span className="truncate">{name}</span>;
   return (
     <span className="inline-flex min-w-0 items-center">
       <button
@@ -48,7 +52,7 @@ function LabelValue({
 export function NameCell({ row, onAction }: ICellProps) {
   const doc = row as unknown as DocumentRow;
   return (
-    <span className="flex min-w-0 flex-col py-1">
+    <span className={cn('flex min-w-0 flex-col', doc.match !== undefined && 'py-1')}>
       <button
         type="button"
         data-action="ignore-click"

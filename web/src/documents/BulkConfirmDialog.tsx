@@ -32,6 +32,8 @@ const FIELD_LABEL: Readonly<Record<'type' | 'counterparty', string>> = {
 export function BulkConfirmDialog(props: BulkConfirmDialogProps) {
   const { open, onOpenChange, pending, names, count, changedCount, error, busy, onConfirm } = props;
   const { t } = useTranslation();
+  // Every picked paper was gone: there is nothing left to confirm, and nothing was written.
+  const allGone = props.gone > 0 && count === 0;
   const nameOf = (field: FilterField, id: string) =>
     names[field].get(id) ?? t('documents.unknownLabel');
   const changes: string[] = [];
@@ -68,29 +70,38 @@ export function BulkConfirmDialog(props: BulkConfirmDialogProps) {
       confirmLabel={t('documents.bulk.confirm')}
       confirmVariant="default"
       confirmPending={busy}
+      confirmDisabled={allGone}
       onConfirm={onConfirm}
     >
-      {changedCount !== null && (
+      {allGone ? (
         <p role="status" className="text-sm font-semibold text-warning">
-          {t('documents.bulk.countChanged', { count: changedCount })}
+          {t('documents.bulk.allGone', { count: props.gone })}
         </p>
-      )}
-      {props.gone > 0 && (
-        <p role="status" className="text-sm font-semibold text-warning">
-          {t('documents.bulk.gone', { count: props.gone })}
-        </p>
-      )}
-      <ul className="list-disc pl-5 text-sm">
-        {changes.map((line) => (
-          <li key={line}>{line}</li>
-        ))}
-      </ul>
-      <p className="text-sm font-semibold">{t('documents.bulk.onDocuments', { count })}</p>
-      <p className="text-xs text-text-muted">{t('documents.bulk.history')}</p>
-      {error !== '' && (
-        <p role="alert" className="text-sm text-danger">
-          {error}
-        </p>
+      ) : (
+        <>
+          {changedCount !== null && (
+            <p role="status" className="text-sm font-semibold text-warning">
+              {t('documents.bulk.countChanged', { count: changedCount })}
+            </p>
+          )}
+          {props.gone > 0 && (
+            <p role="status" className="text-sm font-semibold text-warning">
+              {t('documents.bulk.gone', { count: props.gone })}
+            </p>
+          )}
+          <ul className="list-disc pl-5 text-sm">
+            {changes.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+          <p className="text-sm font-semibold">{t('documents.bulk.onDocuments', { count })}</p>
+          <p className="text-xs text-text-muted">{t('documents.bulk.history')}</p>
+          {error !== '' && (
+            <p role="alert" className="text-sm text-danger">
+              {error}
+            </p>
+          )}
+        </>
       )}
     </ConfirmDialog>
   );

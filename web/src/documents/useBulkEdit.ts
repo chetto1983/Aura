@@ -52,17 +52,26 @@ const CLOSED: ConfirmState = {
   busy: false,
 };
 
-/** missingAmong is which of these documents the library no longer holds. */
-async function missingAmong(ids: readonly string[]): Promise<ReadonlySet<string>> {
-  const missing = await Promise.all(
-    ids.map((id) =>
-      fetchDocument(id).then(
-        () => null,
-        (error: unknown) => (error instanceof HttpError && error.status === 404 ? id : null),
+/** How many picked documents are read at a time: a browser's own connections to one server. */
+const READS_AT_ONCE = 6;
+
+/** missingAmong is which of these documents the library no longer holds. It reads them a few at a
+ * time, and stops once the answer is no longer wanted. */
+async function missingAmong(
+  ids: readonly string[],
+  wanted: () => boolean,
+): Promise<ReadonlySet<string>> {
+  const gone = new Set<string>();
+  for (let from = 0; from < ids.length && wanted(); from += READS_AT_ONCE) {
+    await Promise.all(
+      ids.slice(from, from + READS_AT_ONCE).map((id) =>
+        fetchDocument(id).catch((error: unknown) => {
+          if (error instanceof HttpError && error.status === 404) gone.add(id);
+        }),
       ),
-    ),
-  );
-  return new Set(missing.filter((id) => id !== null));
+    );
+  }
+  return gone;
 }
 
 /** without is a selection that no longer names the given documents. */
@@ -103,6 +112,8 @@ export function useBulkEdit({ rows, total, filter, facets, recount }: BulkEditIn
   const [counting, setCounting] = useState(false);
   // Which select-all the counts answer: a clear or a newer select-all outdates an older one.
   const selectRun = useRef(0);
+  // Which write the dialog waits for: closing it, leaving the mode or a newer write outdates it.
+  const writeRun = useRef(0);
   const resultKey = JSON.stringify(filter);
   const [selectedResult, setSelectedResult] = useState(resultKey);
   if (selectedResult !== resultKey) {
@@ -114,6 +125,7 @@ export function useBulkEdit({ rows, total, filter, facets, recount }: BulkEditIn
   }
   useEffect(() => {
     selectRun.current++;
+    writeRun.current++;
   }, [resultKey]);
 
   const count =
@@ -133,6 +145,7 @@ export function useBulkEdit({ rows, total, filter, facets, recount }: BulkEditIn
     setPending(NO_PENDING);
     setConfirm(CLOSED);
     selectRun.current++;
+    writeRun.current++;
     setCounting(false);
   }, []);
   // Android's Back leaves the mode, as it closes any other layer.
@@ -190,21 +203,24 @@ export function useBulkEdit({ rows, total, filter, facets, recount }: BulkEditIn
   );
 
   // A document trashed or renamed since it was picked refuses the whole write. It leaves the
-  // selection, and the operator confirms what is left.
-  async function dropMissing(): Promise<boolean> {
+  // selection, and the operator is told: to confirm what is left, or that nothing was changed.
+  async function dropMissing(wanted: () => boolean): Promise<boolean> {
     if (selection?.kind !== 'ids') return false;
-    const gone = await missingAmong([...selection.rows.keys()]);
+    const gone = await missingAmong([...selection.rows.keys()], wanted);
+    if (!wanted()) return true;
     if (gone.size === 0) return false;
     const left = selection.rows.size - gone.size;
-    setSelection(without(selection, gone));
+    setSelection((current) => without(current, gone));
     await refreshDocuments(queryClient, identityId);
-    setConfirm(left === 0 ? CLOSED : { ...CLOSED, open: true, expected: left, gone: gone.size });
+    if (wanted()) setConfirm({ ...CLOSED, open: true, expected: left, gone: gone.size });
     return true;
   }
 
   async function send(expected: number) {
     if (selection === null) return;
     setConfirm((c) => ({ ...c, busy: true, error: '' }));
+    const run = ++writeRun.current;
+    const wanted = () => writeRun.current === run;
     try {
       await bulkApply(
         selection.kind === 'ids'
@@ -218,8 +234,8 @@ export function useBulkEdit({ rows, total, filter, facets, recount }: BulkEditIn
     } catch (error) {
       if (error instanceof CountChangedError) {
         if (selection.kind === 'filter') {
-          const gone = await missingAmong(selection.exclude);
-          if (gone.size > 0) setSelection((current) => without(current, gone));
+          const gone = await missingAmong(selection.exclude, wanted);
+          if (wanted() && gone.size > 0) setSelection((current) => without(current, gone));
         }
         try {
           await recount();
@@ -233,10 +249,12 @@ export function useBulkEdit({ rows, total, filter, facets, recount }: BulkEditIn
           }));
           return;
         }
-        setConfirm({ ...CLOSED, open: true, expected: error.count, changedCount: error.count });
+        if (wanted()) {
+          setConfirm({ ...CLOSED, open: true, expected: error.count, changedCount: error.count });
+        }
         return;
       }
-      if (error instanceof HttpError && error.status === 404 && (await dropMissing())) return;
+      if (error instanceof HttpError && error.status === 404 && (await dropMissing(wanted))) return;
       const message = errorMessage(error);
       setConfirm((c) => ({ ...c, busy: false, error: t('documents.bulk.failed', { message }) }));
     }
@@ -294,7 +312,9 @@ export function useBulkEdit({ rows, total, filter, facets, recount }: BulkEditIn
     confirm: {
       open: confirm.open,
       onOpenChange: (open: boolean) => {
-        if (!open) setConfirm(CLOSED);
+        if (open) return;
+        writeRun.current++;
+        setConfirm(CLOSED);
       },
       pending,
       count: confirm.expected,

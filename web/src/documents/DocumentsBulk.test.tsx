@@ -124,6 +124,126 @@ describe('a long counterparty name in the bulk bar menu', () => {
 });
 
 describe('bulk edit', () => {
+  it('says so when the only picked document is gone, and that nothing changed', async () => {
+    await act(() => i18n.changeLanguage('it'));
+    const server = stubServer([{ status: 404, body: { error: 'not_found' } }]);
+    renderDocuments();
+    await screen.findByText('fattura_2026_031', { selector: '[data-title]' });
+    await startSelecting();
+    // The stub has no detail for d1: it is the one that is gone.
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Seleziona fattura_2026_031.pdf' }));
+    await clearType(screen.getByRole('toolbar', { name: 'Modifica in blocco' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Confermi la modifica?' });
+    await waitFor(() => {
+      expect(dialog.textContent).toContain(
+        'Il documento scelto non c’è più: non è stato cambiato nulla.',
+      );
+    });
+    expect(dialog.textContent).not.toMatch(/conferma di nuovo|su 0 documenti|Togli tipo/);
+    expect(within(dialog).getByRole('button', { name: 'Conferma' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    expect(screen.getByRole('heading', { name: '0 selezionati', hidden: true })).toBeTruthy();
+    expect(server.posts).toHaveLength(1);
+  });
+
+  it.each(['Annulla', 'Escape'])(
+    'lets a %s during the re-read win: nothing comes back',
+    async (how) => {
+      await act(() => i18n.changeLanguage('it'));
+      const server = stubServer([{ status: 404, body: { error: 'not_found' } }]);
+      let release: () => void = () => undefined;
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let reads = 0;
+      const original = fetch;
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+          if (/\/api\/documents\/d\d$/.test(urlOf(input))) {
+            reads++;
+            await held;
+          }
+          return original(input, init);
+        }),
+      );
+      renderDocuments();
+      await selectBoth();
+      await clearType(screen.getByRole('toolbar', { name: 'Modifica in blocco' }));
+      await waitFor(() => {
+        expect(reads).toBe(2);
+      });
+      const dialog = screen.getByRole('dialog', { name: 'Confermi la modifica?' });
+      if (how === 'Annulla')
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Annulla' }));
+      else fireEvent.keyDown(dialog, { key: 'Escape' });
+      await act(async () => {
+        release();
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.getByRole('heading', { name: '2 selezionati' })).toBeTruthy();
+      expect(server.posts).toHaveLength(1);
+    },
+  );
+
+  it('reads the picked documents a few at a time', async () => {
+    const first = PAGE.rows[0];
+    if (!first) throw new Error('Missing document fixture');
+    const many = Array.from({ length: 20 }, (_, i) => ({ ...first, id: `m${String(i)}` }));
+    let running = 0;
+    let most = 0;
+    let reads = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        if (urlOf(input).endsWith('/bulk'))
+          return new Response('{"error":"not_found"}', { status: 404 });
+        // Only a document's own read counts: the page also asks who is signed in.
+        if (!/\/api\/documents\/m\d+$/.test(urlOf(input))) return new Response('{}');
+        reads++;
+        most = Math.max(most, ++running);
+        await new Promise((resolve) => setTimeout(resolve, 1));
+        running--;
+        return new Response('{}', { status: 404 });
+      }),
+    );
+    const { result } = renderHook(
+      () =>
+        useBulkEdit({
+          rows: many,
+          total: 24,
+          filter: EMPTY_FILTER,
+          facets: PAGE.facets,
+          recount: () => Promise.resolve(),
+        }),
+      {
+        wrapper: ({ children }) => (
+          <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+        ),
+      },
+    );
+    act(() => {
+      result.current.startSelecting();
+    });
+    act(() => {
+      result.current.selectionApi.togglePage();
+    });
+    act(() => {
+      result.current.bar.onPendingChange({ ...NO_PENDING, type: null });
+    });
+    act(() => {
+      result.current.confirm.onConfirm();
+    });
+    await waitFor(() => {
+      expect(result.current.confirm.gone).toBe(20);
+    });
+    expect(reads).toBe(20);
+    expect(most).toBeLessThanOrEqual(6);
+  });
+
   it('drops a picked document that is gone, and asks again about what is left', async () => {
     await act(() => i18n.changeLanguage('it'));
     const server = stubServer([

@@ -30,3 +30,6 @@ export interface SelectionApi {
 }
 
 export const SelectionContext = createContext<SelectionApi | null>(null);
+
+/** While selecting, a row's values are plain text: the row is picked, and nothing in it filters. */
+export const SelectingContext = createContext(false);

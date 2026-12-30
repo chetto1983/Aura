@@ -74,6 +74,16 @@ select {
   background: var(--color-accent-muted);
 }
 
+/* A row of controls that scrolls sideways under a finger shows no bar: the one cut at the edge
+ * says there is more, and on a phone the bar above is a thick grey stripe under them. */
+.scroll-rail {
+  scrollbar-width: none;
+}
+
+.scroll-rail::-webkit-scrollbar {
+  display: none;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;

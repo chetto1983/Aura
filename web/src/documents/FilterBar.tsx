@@ -73,7 +73,7 @@ export function FilterBar(props: FilterBarProps) {
       </div>
       <div className="flex items-start gap-2">
         {/* The padding keeps a focus ring clear of the scroller's edge. */}
-        <div className="-m-1 flex min-w-0 flex-1 items-center gap-2 overflow-x-auto p-1 md:flex-wrap md:overflow-visible">
+        <div className="scroll-rail -m-1 flex min-w-0 flex-1 items-center gap-2 overflow-x-auto p-1 md:flex-wrap md:overflow-visible">
           {MENUS.map((field) => (
             <FieldMenu
               key={field}

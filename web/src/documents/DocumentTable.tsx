@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Grid, Willow, WillowDark, type IApi } from '@svar-ui/react-grid';
 import { Locale } from '@svar-ui/react-core';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +8,7 @@ import { documentColumns } from './documentsColumns';
 import { readWidths, saveWidth } from './documentsPrefs';
 import {
   DocumentsCellContext,
+  SelectingContext,
   SelectionContext,
   type SelectionApi,
   type FilterValueEvent,
@@ -71,27 +72,42 @@ export function DocumentTable({
       order: sort.startsWith('-') ? ('desc' as const) : ('asc' as const),
     },
   };
+  // While selecting, a click anywhere on a row picks it. The name and the box do it themselves.
+  const pickRow = (event: MouseEvent) => {
+    if (!selecting || !(event.target instanceof Element)) return;
+    if (event.target.closest('button, [role="checkbox"]')) return;
+    // SVAR writes a string id with a leading ":" (measured on @svar-ui/react-grid's cells).
+    const id = event.target
+      .closest('[data-row-id]')
+      ?.getAttribute('data-row-id')
+      ?.replace(/^:/, '');
+    if (id) onOpen(id);
+  };
   return (
-    <div className="min-h-0 flex-1 [&>*]:h-full">
+    // The keyboard picks a row by its name or its box; this only widens what a pointer can hit.
+    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
+    <div className="min-h-0 flex-1 [&>*]:h-full" onClick={pickRow}>
       <Theme fonts={false}>
         <Locale words={documentsWords(i18n.language)}>
           <DocumentsCellContext.Provider value={names}>
-            <SelectionContext.Provider value={selection}>
-              <Grid
-                data={rows.map((row) => ({ ...row }))}
-                columns={columns}
-                sortMarks={sortMarks}
-                init={init}
-                select={false}
-                autoRowHeight={rows.some((row) => row.match !== undefined)}
-                onFilterValue={(event: FilterValueEvent) => {
-                  onFilter(event.field, event.id);
-                }}
-                onOpenDocument={(event: OpenDocumentEvent) => {
-                  handlers.current.onOpen(event.id);
-                }}
-              />
-            </SelectionContext.Provider>
+            <SelectingContext.Provider value={selecting}>
+              <SelectionContext.Provider value={selection}>
+                <Grid
+                  data={rows.map((row) => ({ ...row }))}
+                  columns={columns}
+                  sortMarks={sortMarks}
+                  init={init}
+                  select={false}
+                  autoRowHeight={rows.some((row) => row.match !== undefined)}
+                  onFilterValue={(event: FilterValueEvent) => {
+                    onFilter(event.field, event.id);
+                  }}
+                  onOpenDocument={(event: OpenDocumentEvent) => {
+                    handlers.current.onOpen(event.id);
+                  }}
+                />
+              </SelectionContext.Provider>
+            </SelectingContext.Provider>
           </DocumentsCellContext.Provider>
         </Locale>
       </Theme>

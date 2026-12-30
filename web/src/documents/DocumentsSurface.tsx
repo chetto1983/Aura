@@ -98,7 +98,12 @@ function Surface({
       break;
     case 'library':
     case 'inbox':
-      content = <DocumentsWorkspace upload={uploadButton} onAskAura={onAskAura} />;
+      content = (
+        <DocumentsWorkspace
+          upload={<DocumentUpload onFiles={uploads.add} short />}
+          onAskAura={onAskAura}
+        />
+      );
       break;
     case 'processing':
       content = (

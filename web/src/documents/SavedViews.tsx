@@ -10,7 +10,13 @@ import { savedViewHref, type DocumentQuery } from './documentRoute';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/ui/dialog';
+import {
+  Dialog,
+  DialogContent,
+  type DialogContentProps,
+  DialogFooter,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 function useViewWrite(identity: string) {
@@ -28,10 +34,12 @@ export function SaveViewDialog({
   identity,
   query,
   onClose,
+  onCloseAutoFocus,
 }: {
   readonly identity: string;
   readonly query: DocumentQuery;
   readonly onClose: () => void;
+  readonly onCloseAutoFocus: NonNullable<DialogContentProps['onCloseAutoFocus']>;
 }) {
   const { t } = useTranslation();
   const [name, setName] = useState('');
@@ -46,6 +54,7 @@ export function SaveViewDialog({
       <DialogContent
         aria-describedby={undefined}
         showCloseButton={false}
+        onCloseAutoFocus={onCloseAutoFocus}
         className="w-[calc(100vw-2rem)] max-w-sm"
       >
         <DialogTitle>{t('documents.workspace.saveView')}</DialogTitle>

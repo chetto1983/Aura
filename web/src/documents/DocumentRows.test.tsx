@@ -121,6 +121,35 @@ describe('the pictures', () => {
     expect(within(item).queryByText('Rivisto')).toBeNull();
   });
 
+  it('name a paper by who it is from and what it is, and its tags last', async () => {
+    stubServer();
+    renderDocuments();
+    const item = await card('fattura_2026_031');
+    await within(item).findByText('ricambi');
+    const read = item.querySelector('button')?.textContent ?? '';
+    expect(read.indexOf('Gialli Import')).toBeLessThan(read.indexOf('fattura_2026_031'));
+    expect(read.indexOf('27 mar 2026')).toBeLessThan(read.indexOf('ricambi'));
+  });
+
+  it('draw a tag with an edge, which a scanned page does not hide', async () => {
+    stubServer();
+    renderDocuments();
+    const tag = await screen.findByText('ricambi', { selector: '[data-picture] span' });
+    expect(tag.className).toContain('border-border-strong');
+    expect(tag.className).toContain('bg-surface ');
+  });
+
+  it('keep a 44 px target with a smaller disc behind the box', async () => {
+    stubServer();
+    renderDocuments();
+    await card('fattura_2026_031');
+    await startSelecting();
+    const box = screen.getByRole('checkbox', { name: 'Seleziona fattura_2026_031.pdf' });
+    expect(box.className).toContain('h-[44px] w-[44px]');
+    expect(box.className).toContain('before:inset-2');
+    expect(box.className).not.toMatch(/(^| )bg-surface/);
+  });
+
   it('show two tags and count the rest', async () => {
     const { library } = stubServer();
     const values = ['new:Uno', 'new:Due', 'new:Tre', 'new:Quattro'].map((key) => value('tag', key));

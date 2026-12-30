@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { MoreHorizontal } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { CustomFilterDialog } from './CustomFilters';
@@ -45,8 +45,8 @@ interface ViewMenuProps {
   readonly onShownFieldsChange: (ids: readonly string[]) => void;
   /** True where the list has columns, which the custom fields can be among. */
   readonly columns: boolean;
-  readonly selecting: boolean;
-  readonly onSelectingChange: (selecting: boolean) => void;
+  /** Turns the selection mode on; its bar then takes the toolbar's place. */
+  readonly onSelect: () => void;
 }
 
 /**
@@ -54,7 +54,7 @@ interface ViewMenuProps {
  * saving the view, with a tick on what is on.
  */
 export function ViewMenu(props: ViewMenuProps) {
-  const { identity, query, onSort, onFilterChange, customFields, shownFields, selecting } = props;
+  const { identity, query, onSort, onFilterChange, customFields, shownFields } = props;
   const { filter, page } = query;
   const { t } = useTranslation();
   const subOffset = usePhoneShell() ? OVER_PARENT : 4;
@@ -62,12 +62,20 @@ export function ViewMenu(props: ViewMenuProps) {
   const close = () => {
     setDialog(null);
   };
+  // The dialogs have no trigger of their own: the focus goes back to the button that led to them.
+  const more = useRef<HTMLButtonElement>(null);
+  const refocus = (event: Event) => {
+    event.preventDefault();
+    more.current?.focus();
+  };
   const narrowing = filter.fileType !== 'documents' || filter.custom.length > 0;
   return (
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
+            ref={more}
+            data-more
             variant="outline"
             size="icon"
             aria-label={t('documents.workspace.more')}
@@ -163,13 +171,9 @@ export function ViewMenu(props: ViewMenuProps) {
             </DropdownMenuSubContent>
           </DropdownMenuSub>
           <DropdownMenuSeparator />
-          <DropdownMenuCheckboxItem
-            className={TAP}
-            checked={selecting}
-            onCheckedChange={props.onSelectingChange}
-          >
+          <DropdownMenuItem className={cn(TAP, 'pl-8')} onSelect={props.onSelect}>
             {t('documents.workspace.select')}
-          </DropdownMenuCheckboxItem>
+          </DropdownMenuItem>
           <DropdownMenuItem
             className={cn(TAP, 'pl-8')}
             onSelect={() => {
@@ -186,9 +190,17 @@ export function ViewMenu(props: ViewMenuProps) {
           filter={filter}
           onChange={onFilterChange}
           onClose={close}
+          onCloseAutoFocus={refocus}
         />
       )}
-      {dialog === 'save' && <SaveViewDialog identity={identity} query={query} onClose={close} />}
+      {dialog === 'save' && (
+        <SaveViewDialog
+          identity={identity}
+          query={query}
+          onClose={close}
+          onCloseAutoFocus={refocus}
+        />
+      )}
     </>
   );
 }

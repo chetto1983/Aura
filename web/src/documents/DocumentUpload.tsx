@@ -10,10 +10,14 @@ import { ariaKeys, useShortcuts } from '@/lib/shortcuts';
 
 export function DocumentUpload({
   onFiles,
+  short = false,
 }: {
   readonly onFiles: (files: readonly File[]) => void;
+  /** Beside the search, where one word says it. */
+  readonly short?: boolean;
 }) {
   const { t } = useTranslation();
+  const label = t(`documents.workspace.${short ? 'uploadShort' : 'upload'}`);
   const input = useRef<HTMLInputElement>(null);
   useShortcuts('documents.list', { upload: () => input.current?.click() });
   return (
@@ -24,7 +28,7 @@ export function DocumentUpload({
         aria-keyshortcuts={ariaKeys('documents.list', 'upload')}
       >
         <Upload aria-hidden="true" className="size-4" />
-        {t('documents.workspace.upload')}
+        {label}
       </Button>
       <input
         ref={input}
@@ -33,7 +37,7 @@ export function DocumentUpload({
         hidden
         aria-hidden="true"
         tabIndex={-1}
-        aria-label={t('documents.workspace.upload')}
+        aria-label={label}
         onChange={(event) => {
           onFiles(Array.from(event.target.files ?? []));
           event.target.value = '';
