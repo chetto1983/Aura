@@ -22,7 +22,7 @@ export function personVCard(record: CRMRecord): string {
   if (title !== '') card.addJobTitle(title);
   for (const address of fieldLabels(fields.emails)) card.addEmail({ address });
   for (const number of fieldLabels(fields.phone_number)) card.addPhoneNumber({ number });
-  // A link field is a list, as the emails are (the CRM refuses a lone string).
+  // A link field is a list, as the emails are.
   for (const url of fieldLabels(fields.linkedin)) card.addUrl({ url });
   return card.toString();
 }

@@ -294,6 +294,7 @@ describe('CRMWorkspace', () => {
     await screen.findByText('Marco Ferraris');
     const links = screen.queryAllByRole('link').map((link) => link.getAttribute('href') ?? '');
     expect(links.filter((href) => href.includes('github.com'))).toEqual([]);
+    expect(screen.queryByRole('link', { name: /modifiche di Aura/i })).toBeNull();
   });
 
   it('creates a deal from the pipeline and stays on the pipeline', async () => {

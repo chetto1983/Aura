@@ -150,7 +150,7 @@ export const accountQuery = {
   retry: false,
 } as const;
 
-/** The CRM's summary tool, as measured on 2026-12-06: the counts, the pipeline by stage name
+/** The summary tool's answer, as measured on 2026-12-06: the counts, the pipeline by stage name
  * (stages without deals left out), and the team's tasks due in the reader's time zone. */
 export interface CRMSummary {
   readonly as_of: { readonly date: string; readonly timezone: string };

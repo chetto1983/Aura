@@ -337,9 +337,8 @@ func TestPrompt_DocumentsGoToTheCraftServers(t *testing.T) {
 }
 
 // The roster names the crm tools but says nothing of how to use them, and the CRM keeps two people who
-// differ only in an email's letter case and two companies of the same name (measured 2026-12-05,
-// docs/superpowers/plans/2026-12-05 (CRM identities).md, Task 3). The skill is
-// what makes the agent search first, so the family line must name it.
+// differ only in an email's letter case and two companies of the same name (measured 2026-12-05). The
+// skill is what makes the agent search first, so the family line must name it.
 func TestPrompt_TheCRMFamilyNamesItsSkill(t *testing.T) {
 	if !strings.Contains(SystemPrompt, "Load the crm-aura skill before its first call") {
 		t.Error("the team CRM family no longer sends the agent to the crm-aura skill")

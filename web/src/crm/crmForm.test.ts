@@ -12,7 +12,7 @@ import {
   unwritablePhones,
 } from './crmForm';
 
-// Field types and values as the CRM's schema and records gave them on 2026-12-05.
+// Field types and values as recorded from a schema and its records on 2026-12-05.
 const SCHEMA: CRMSchema = {
   custom_fields: {
     job_title: { name: 'Qualifica', type: 'text' },

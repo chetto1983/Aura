@@ -24,7 +24,7 @@ func (f *fakeCRMTokens) AccessToken(_ context.Context, server string) (string, e
 	return f.token, f.err
 }
 
-// crmUpsertServer answers like the CRM's upsert, measured on 2026-12-05.
+// crmUpsertServer answers as an upsert was recorded on 2026-12-05.
 func crmUpsertServer(t *testing.T, status int, answer string, seen *[]*http.Request, bodies *[]map[string]any) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

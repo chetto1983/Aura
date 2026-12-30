@@ -29,8 +29,8 @@ const liveCRMResource = "http://127.0.0.1:8098/mcp"
 
 // The team CRM (docker/aura-crm) is one workspace every person shares, so the property
 // is not isolation: it is that each identity is signed in as its own person, by tokens Aura's
-// own plugin mints and aura serve's JWKS verifies (plan 2026-12-05 (CRM identities),
-// Task 1). The running image must also serve exactly the tools of this commit.
+// own plugin mints and aura serve's JWKS verifies.
+// The running image must also serve exactly the tools of this commit.
 func TestCRMLiveSignsEachIdentityIntoTheTeam(t *testing.T) {
 	ignoreExisting := goleak.IgnoreCurrent()
 	t.Cleanup(func() { goleak.VerifyNone(t, ignoreExisting) })

@@ -30,7 +30,7 @@ import { HttpError } from '@/api/json';
 import i18n from '@/i18n/i18n';
 import { localDay } from '@/lib/day';
 
-// Fixtures in the shape the CRM answered on 2026-12-05 through /api/crm.
+// Fixtures in the shape recorded on 2026-12-05 through /api/crm.
 const PERSON: CRMRecord = {
   id: '01m939jmk5t7fp7aa8he4zch2q',
   attributes: {

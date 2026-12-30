@@ -19,8 +19,8 @@ import { blankHtml } from '@/components/mailHtml';
  * from, and the write a save sends. The CRM reads a list field (emails, phones, links,
  * domains) as `[{id, label}]` and writes it as a list of strings; a choice is read as
  * `{id, label}` and written by its id; a rich text is written as HTML and read back as HTML; a
- * date-time takes a day alone and stores its midnight UTC, as a date does (measured 2026-12-05 on
- * the CRM). A phone is written in E.164 (phone.ts); one that is not a number is written as
+ * date-time takes a day alone and stores its midnight UTC, as a date does (measured 2026-12-05).
+ * A phone is written in E.164 (phone.ts); one that is not a number is written as
  * typed, and unwritablePhones keeps it from being sent.
  */
 
