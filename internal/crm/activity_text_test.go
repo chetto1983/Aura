@@ -75,6 +75,25 @@ func TestAChangeIsReadAsAPersonDoes(t *testing.T) {
 	}
 }
 
+// A value that reads as nothing is no value, before and after: the page says so in words.
+func TestAValueThatReadsAsNothingIsNone(t *testing.T) {
+	t.Parallel()
+	for kind, logged := range map[string]string{
+		richType:       `{"value":"<p> </p><p><br></p>","label":"<p> </p><p><br></p>"}`,
+		"multi-select": `{"value":[],"label":""}`,
+		"text":         `{"value":"  \n ","label":"  \n "}`,
+	} {
+		var change loggedChange
+		if err := json.Unmarshal([]byte(`{"old":`+logged+`,"new":`+logged+`}`), &change); err != nil {
+			t.Fatal(err)
+		}
+		change.Type = kind
+		if read := change.read(); read.Old != nil || read.New != nil {
+			t.Errorf("%s %s: old %v, new %v, want neither", kind, logged, read.Old, read.New)
+		}
+	}
+}
+
 func TestAColumnsChangesAreNamed(t *testing.T) {
 	t.Parallel()
 	store := New(nil, Options{})
