@@ -43,13 +43,12 @@ export function RemindersPage() {
     );
   }
 
-  const chosen = save.isPending ? save.variables : profile.data.defaultNotify;
   return (
     <div className="flex flex-col gap-2">
       <SettingsCard>
         <ChoiceRows
           label={t('settings.pages.reminders')}
-          value={chosen}
+          value={save.isPending ? save.variables : profile.data.defaultNotify}
           options={ROUTES.map((route) => ({ value: route, label: t(routeLabelKey(route)) }))}
           onChange={(route) => {
             // What a read that is still running finds is older than the choice.
@@ -62,9 +61,6 @@ export function RemindersPage() {
         <p role="alert" className="px-3 text-[0.9rem] text-danger">
           {t('settings.notifications.error')}
         </p>
-      ) : null}
-      {chosen === 'whatsapp' ? (
-        <p className="px-3 text-[0.9rem]">{t('settings.notifications.followedOnWhatsApp')}</p>
       ) : null}
       <p className="px-3 text-[0.9rem] text-text-faint">{t('profile.hints.defaultNotify')}</p>
     </div>
