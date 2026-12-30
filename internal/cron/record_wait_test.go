@@ -65,7 +65,7 @@ func newWaitRig(t *testing.T) *waitRig {
 	}}
 	rig.queue.recorder = &rig.recorder
 	handler := &fakeHandler{summary: "fatto"}
-	rig.d = NewDispatch(map[TaskKind]Handler{KindReminder: handler, KindAgentJob: handler, KindMemoryTidy: handler}, DispatchDeps{
+	rig.d = NewDispatch(map[TaskKind]Handler{KindReminder: handler, KindAgentJob: handler, KindMemoryTidy: handler, KindMailFollow: handler}, DispatchDeps{
 		Store: &fakeCompleter{}, ConversationRecorder: &rig.recorder, RunNotices: &rig.queue,
 		TaskConversations: &rig.convs, TaskOrigins: &rig.origins, Turns: &rig.turns,
 	})
@@ -184,5 +184,38 @@ func TestAResultWhoseChatWentDuringTheWaitIsInTheMainOne(t *testing.T) {
 		if len(rig.origins.set) != 0 {
 			t.Errorf("a task moved again, to %v", rig.origins.set)
 		}
+	})
+}
+
+// A followed mail's notice is read from its line, so it is queued with it: once, however often the
+// line waits, and never before.
+func TestAFollowedMailIsQueuedWithItsLine(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		rig := newWaitRig(t)
+		end, endMain := rig.answer("chat"), rig.answer("main")
+		rig.ends(KindMailFollow, "chat", "run-1")
+		rig.ends(KindMailFollow, "main", "run-2")
+		synctest.Wait()
+		queued := func(when string, want ...string) {
+			t.Helper()
+			synctest.Wait()
+			if !slices.Equal(rig.queue.runs, want) {
+				t.Errorf("%s the devices are told of %q, want %q", when, rig.queue.runs, want)
+			}
+		}
+		queued("during the answers")
+		rig.convs.listed["chat"] = false
+		end()
+		queued("with the first line waiting again, in the main chat")
+		endMain()
+		rig.stands("after both", "main run-2", "main run-1")
+		queued("after both", "id-1 run-2", "id-1 run-1")
+
+		defer rig.answer("main")()
+		rig.ends(KindMailFollow, "main", "run-3")
+		if err := rig.d.WriteWaiting(t.Context()); err != nil {
+			t.Error(err)
+		}
+		queued("with Aura closing", "id-1 run-2", "id-1 run-1", "id-1 run-3")
 	})
 }

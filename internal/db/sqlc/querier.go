@@ -374,6 +374,8 @@ type Querier interface {
 	GetTelegramAccountByTelegramID(ctx context.Context, telegramUserID int64) (AuraTelegramAccounts, error)
 	GetTelegramSetupPending(ctx context.Context, onboardingToken string) (AuraTelegramSetupPending, error)
 	GetToolInvocationEnd(ctx context.Context, arg GetToolInvocationEndParams) (AuraToolInvocations, error)
+	// One record, for the notice that quotes it.
+	GetTurnByDeliveryKey(ctx context.Context, arg GetTurnByDeliveryKeyParams) (GetTurnByDeliveryKeyRow, error)
 	// D-09 (CHAT-05): a turn's own branch/parent pointers, used by the fork path to read the
 	// diverging turn's parent_seq (the new sibling chains off the SAME parent so it replaces
 	// the diverging turn rather than appending after it). Returns pgx.ErrNoRows when the seq

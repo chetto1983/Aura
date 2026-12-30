@@ -18,6 +18,8 @@ type oneRun struct {
 	run                        cron.IdentityRun
 	runErr, convErr, tgErr     error
 	conversationGone, telegram bool
+	record                     string
+	recordErr                  error
 }
 
 func (o oneRun) GetIdentityRun(_ context.Context, identityID, runID string) (cron.IdentityRun, error) {
@@ -32,6 +34,13 @@ func (o oneRun) ConversationExists(_ context.Context, conversationID, identityID
 		return false, fmt.Errorf("asked for %s as %q", conversationID, identityID)
 	}
 	return !o.conversationGone, o.convErr
+}
+
+func (o oneRun) RunRecord(_ context.Context, conversationID, identityID, runID string) (string, error) {
+	if identityID != "anna" || conversationID != o.run.OriginConversationID || runID != "run" {
+		return "", fmt.Errorf("asked for the record of %s in %s as %q", runID, conversationID, identityID)
+	}
+	return o.record, o.recordErr
 }
 
 func (o oneRun) LinkedAccounts(_ context.Context, identityID string) ([]telegram.Account, error) {
@@ -54,6 +63,12 @@ func TestScheduledRunsTellsHowARunEnded(t *testing.T) {
 	onTelegram.OriginConversationID = telegram.ThreadConversationID(annasTelegram)
 	nowhere := run(cron.KindReminder, "completed", `{"text":"x"}`)
 	nowhere.OriginConversationID = ""
+	followed := func(status string) cron.IdentityRun {
+		return run(cron.KindMailFollow, status, `{"text":"Mail seguite"}`)
+	}
+	followedOnTelegram := followed("completed")
+	followedOnTelegram.OriginConversationID = onTelegram.OriginConversationID
+	const line = "«s»: ha scritto Ada."
 	const reminder, goal = `{"text":"Chiama Mario\nalle 8"}`, `{"goal":"obiettivo segreto"}`
 	for name, c := range map[string]struct {
 		read oneRun
@@ -66,6 +81,11 @@ func TestScheduledRunsTellsHowARunEnded(t *testing.T) {
 		"a finished task":                  {oneRun{run: run(cron.KindAgentJob, "completed", goal)}, push.RunNotice{ConversationID: "c", Kind: push.RunFinished}},
 		"a memory tidy":                    {oneRun{run: run(cron.KindMemoryTidy, "completed", reminder)}, push.RunNotice{ConversationID: "c", Kind: push.RunFinished}},
 		"a failed task":                    {oneRun{run: run(cron.KindAgentJob, "failed", goal)}, push.RunNotice{ConversationID: "c", Kind: push.RunFailed}},
+		"a followed mail":                  {oneRun{run: followed("completed"), record: line}, push.RunNotice{ConversationID: "c", Kind: push.RunFollowedMail, Text: line}},
+		"a followed mail, end not kept":    {oneRun{run: followed("running"), record: line}, push.RunNotice{ConversationID: "c", Kind: push.RunFollowedMail, Text: line}},
+		"a followed mail, its line gone":   {oneRun{run: followed("completed")}, push.RunNotice{}},
+		"a sweep that failed":              {oneRun{run: followed("failed")}, push.RunNotice{}},
+		"a followed mail on Telegram":      {oneRun{run: followedOnTelegram, telegram: true, record: line}, push.RunNotice{}},
 		"in the cockpit, with a Telegram":  {oneRun{run: run(cron.KindAgentJob, "completed", goal), telegram: true}, push.RunNotice{ConversationID: "c", Kind: push.RunFinished}},
 		"in a Telegram chat":               {oneRun{run: onTelegram, telegram: true}, push.RunNotice{}},
 		"in a chat of an unlinked account": {oneRun{run: onTelegram}, push.RunNotice{ConversationID: onTelegram.OriginConversationID, Kind: push.RunReminder, Text: "x"}},
@@ -85,6 +105,7 @@ func TestScheduledRunsTellsHowARunEnded(t *testing.T) {
 		"the run":          {run: whole, runErr: errors.New("down")},
 		"the conversation": {run: whole, convErr: errors.New("down")},
 		"the accounts":     {run: whole, tgErr: errors.New("down")},
+		"the record":       {run: followed("completed"), record: line, recordErr: errors.New("down")},
 	} {
 		if got, err := (scheduledRuns{runs: read, conversations: read, telegram: read}).Run(t.Context(), "anna", "run"); err == nil || got != (push.RunNotice{}) {
 			t.Errorf("%s unread = %+v, %v; want an error and nothing to tell", name, got, err)

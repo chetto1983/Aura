@@ -171,7 +171,7 @@ describe('the page of the settings', () => {
     const { router } = await cockpit([CHAT, SETTINGS]);
     await tap('notifications');
     await tap('reminders');
-    expect(title()).toBe('Reminders and results');
+    expect(title()).toBe('Reminders, results and followed mails');
     await tap('arrow');
     expect(shown()).toBe('settings/notifications');
     await tap('arrow');

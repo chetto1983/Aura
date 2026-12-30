@@ -83,7 +83,11 @@ const PERSONAL: readonly [string, string, (page: Page) => Locator][] = [
   ['permissions', "Aura's permissions", (page) => page.getByText(TOOL).first()],
   ['sharing', 'Shared links', (page) => page.getByRole('button', { name: 'Revoke all' })],
   ['security', 'Security', (page) => page.getByLabel('Current password', { exact: true })],
-  ['reminders', 'Reminders and results', (page) => page.getByRole('radio', { name: 'Telegram' })],
+  [
+    'reminders',
+    'Reminders, results and followed mails',
+    (page) => page.getByRole('radio', { name: 'Telegram' }),
+  ],
 ];
 
 test.describe('on a phone', () => {
@@ -139,10 +143,14 @@ test.describe('on a phone', () => {
 
   test('a link opens its page over the list, and a reload keeps the place', async ({ page }) => {
     await gotoAuthenticated(page, '/?settings=reminders');
-    await expect(title(page, 'Reminders and results')).toBeVisible({ timeout: 15_000 });
+    await expect(title(page, 'Reminders, results and followed mails')).toBeVisible({
+      timeout: 15_000,
+    });
     await expect(page).toHaveURL(/\/$/);
     await page.reload();
-    await expect(title(page, 'Reminders and results')).toBeVisible({ timeout: 15_000 });
+    await expect(title(page, 'Reminders, results and followed mails')).toBeVisible({
+      timeout: 15_000,
+    });
     await arrow(page).tap();
     await expect(title(page, 'Notifications')).toBeVisible();
     await arrow(page).tap();
@@ -201,9 +209,9 @@ test.describe('on a phone', () => {
     await expect(page.getByLabel('From')).toBeVisible();
     await expectNoSidewaysScroll(page, 'Notifications');
 
-    await page.getByRole('button', { name: 'Reminders and results' }).tap();
+    await page.getByRole('button', { name: 'Reminders, results and followed mails' }).tap();
     await expect(page.getByRole('radio', { name: 'Telegram' })).toBeAttached();
-    await expectNoSidewaysScroll(page, 'Reminders and results');
+    await expectNoSidewaysScroll(page, 'Reminders, results and followed mails');
     await page.goBack();
     await expect(deviceSwitch(page)).toBeVisible();
   });

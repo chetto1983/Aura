@@ -14,7 +14,7 @@ import (
 // kindRun is the notice of a scheduled run; every other one is of a pause.
 const kindRun = "run"
 
-// RunKind is what a scheduled run has to say, a finished task unless it is one of the other two.
+// RunKind is what a scheduled run has to say, a finished task unless it is one of the others.
 type RunKind int
 
 // The kinds a locked screen tells apart.
@@ -22,11 +22,12 @@ const (
 	RunFinished RunKind = iota
 	RunReminder
 	RunFailed
+	RunFollowedMail
 )
 
 // RunNotice is a scheduled run as a notice tells it. ConversationID is where its result was written,
-// empty when there is nothing to tell any more. Text is a reminder's own words; no other kind shows
-// any.
+// empty when there is nothing to tell any more. Text is a reminder's own words, or the line the chat
+// shows of a followed mail; no other kind shows any.
 type RunNotice struct {
 	ConversationID string
 	Kind           RunKind
@@ -39,8 +40,8 @@ type RunReader interface {
 	Run(ctx context.Context, identityID, runID string) (RunNotice, error)
 }
 
-// reminderRunes is how much of a reminder a locked screen shows.
-const reminderRunes = 120
+// textRunes is how much of a notice's words a locked screen shows.
+const textRunes = 120
 
 // QueueRun has the person's devices told of a run whose result is in its conversation, 20 seconds
 // from now so that a cockpit in use has the time to say so. Without a device, or for a run that is
@@ -60,9 +61,9 @@ func (s *Store) QueueRun(ctx context.Context, identityID, runID string) error {
 }
 
 // tellRun tells a run. A reminder is told always, like an alarm clock: whoever is at the cockpit may
-// have another page of it open. A finished or failed task is not told while its person uses the
-// cockpit, where its result waits. A finished one waits for the end of the quiet hours; a reminder
-// and a failure do not.
+// have another page of it open. Any other run is not told while its person uses the cockpit, where its
+// result waits. A finished one and a followed mail wait for the end of the quiet hours; a reminder and
+// a failure do not.
 func (w sweeper) tellRun(ctx context.Context, notice sqlc.ClaimPushNoticeRow) (quietUntil time.Time, err error) {
 	owed, err := w.owed(ctx, notice)
 	if err != nil || len(owed) == 0 {
@@ -94,7 +95,11 @@ func (r RunNotice) message(runID string, ttl time.Duration) Message {
 	case RunReminder:
 		// Its words are what it is for, so nothing takes its place.
 		m.Tag += "-" + runID
-		m.Title, m.Body = "Promemoria", utf8cut.EllipsizeRunes(strings.Join(strings.Fields(r.Text), " "), reminderRunes)
+		m.Title, m.Body = "Promemoria", utf8cut.EllipsizeRunes(strings.Join(strings.Fields(r.Text), " "), textRunes)
+	case RunFollowedMail:
+		m.Tag += "-" + runID
+		// OneLine, unlike a reminder: these are other people's words.
+		m.Title, m.Body = "Mail seguita", utf8cut.EllipsizeRunes(utf8cut.OneLine(r.Text), textRunes)
 	case RunFailed:
 		m.Title = "Attività non riuscita"
 	}

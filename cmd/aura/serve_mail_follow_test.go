@@ -41,11 +41,11 @@ func followSweep(tasks *fakeLiveTasks, routes mailRoute) error {
 }
 
 func noTelegram() mailRoute {
-	return mailRoute{accounts: stubAccounts{err: fmt.Errorf("none: %w", pgx.ErrNoRows)}, threads: &stubThreads{}}
+	return mailRoute{profiles: stubProfile{}, accounts: stubAccounts{err: fmt.Errorf("none: %w", pgx.ErrNoRows)}, threads: &stubThreads{}}
 }
 
 func linkedTelegram() mailRoute {
-	return mailRoute{accounts: stubAccounts{account: telegram.Account{TelegramUserID: 42}}, threads: &stubThreads{}}
+	return mailRoute{profiles: stubProfile{}, accounts: stubAccounts{account: telegram.Account{TelegramUserID: 42}}, threads: &stubThreads{}}
 }
 
 func TestMailFollowSweepIsCreatedOnce(t *testing.T) {
@@ -94,7 +94,7 @@ func TestMailFollowSweepIsMovedAndResumed(t *testing.T) {
 
 func TestMailFollowSweepFailsOrJoinsTheWinner(t *testing.T) {
 	broken := errors.New("telegram store down")
-	down := mailRoute{accounts: stubAccounts{err: broken}, threads: &stubThreads{}}
+	down := mailRoute{profiles: stubProfile{}, accounts: stubAccounts{err: broken}, threads: &stubThreads{}}
 	tasks := &fakeLiveTasks{}
 	if err := followSweep(tasks, down); !errors.Is(err, broken) || len(tasks.created) != 0 {
 		t.Fatalf("err %v, created %d", err, len(tasks.created))
@@ -123,7 +123,7 @@ func TestMailFollowAnswersNeedADatabase(t *testing.T) {
 	if mailFollowAnswers(chat) == nil {
 		t.Fatal("no answers with a database")
 	}
-	if handler := mailFollowHandler(chat); handler.Watch.(*mailfollow.Watch).Zone == nil {
+	if handler := mailFollowHandler(chat); handler.Watch.(routedSweep).MailFollows.(*mailfollow.Watch).Zone == nil {
 		t.Fatal("the sweep has no time zone")
 	}
 }

@@ -116,12 +116,14 @@ func TestSweepTellsARunOnce(t *testing.T) {
 		RunReminder: `"title":"Promemoria","body":"testo segreto"`,
 		RunFinished: `"title":"Attività finita","body":""`,
 		RunFailed:   `"title":"Attività non riuscita","body":""`,
+
+		RunFollowedMail: `"title":"Mail seguita","body":"testo segreto"`,
 	} {
 		run := s.finished(s.runOf(kind))
 		s.sweep()
 		s.gone(run)
 		tag := "run-" + s.conv
-		if kind == RunReminder {
+		if kind == RunReminder || kind == RunFollowedMail {
 			tag += "-" + run
 		}
 		whole := `{"web_push":8030,"notification":{` + want + `,"navigate":"https://aura.example.it/c/` + s.conv +
@@ -133,13 +135,13 @@ func TestSweepTellsARunOnce(t *testing.T) {
 			t.Errorf("TTL %d, want what is left of a day", s.ttl)
 		}
 	}
-	s.tells("after three runs and one more sweep", 3)
+	s.tells("after four runs and one more sweep", 4)
 
 	early := s.openRun()
 	if err := s.store.QueueRun(t.Context(), s.person, early); err != nil {
 		t.Fatal(err)
 	}
-	s.tells("before the 20 seconds are over", 3)
+	s.tells("before the 20 seconds are over", 4)
 }
 
 // Who is at the cockpit finds the result there. A reminder is an alarm clock: it rings all the same,
@@ -152,7 +154,7 @@ func TestSweepIsSilentOnARunWhileTheCockpitIsInUse(t *testing.T) {
 	s.tells("with somebody else at the cockpit", 1)
 
 	s.store.Ping(s.person)
-	for _, kind := range []RunKind{RunFinished, RunFailed} {
+	for _, kind := range []RunKind{RunFinished, RunFailed, RunFollowedMail} {
 		run := s.finished(s.runOf(kind))
 		s.tells("in use", 1)
 		s.gone(run)
@@ -196,15 +198,20 @@ func TestSweepHoldsAFinishedTaskInQuietHours(t *testing.T) {
 	s := newStreet(t)
 	s.device("phone")
 	s.quiet = time.Now().Add(8 * time.Hour)
+	mail := s.finished(s.runOf(RunFollowedMail))
 	task, reminder, failure := s.finished(s.runOf(RunFinished)), s.finished(s.runOf(RunReminder)), s.finished(s.runOf(RunFailed))
 	s.tells("in the quiet hours", 2)
 	s.gone(reminder)
 	s.gone(failure)
 	s.waits(task, 300, 0, 0)
+	s.waits(mail, 300, 0, 0)
 	s.quiet = time.Time{}
 	s.due(task)
 	s.tells("after them", 3)
 	s.gone(task)
+	s.due(mail)
+	s.tells("after them, of a followed mail", 4)
+	s.gone(mail)
 }
 
 func TestSweepIsSilentOnARunItCannotTell(t *testing.T) {

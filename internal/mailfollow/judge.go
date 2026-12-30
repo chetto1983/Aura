@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"github.com/chetto1983/aura/internal/utf8cut"
 )
 
 // verdict is what one good read means for a row. The zero value is nothing.
@@ -53,7 +55,8 @@ func judge(f Follow, messages []Message, now time.Time, loc *time.Location) verd
 	}
 	return verdict{
 		to: StateExpired, actions: []Action{ActionPrepare, ActionDrop, ActionLater},
-		line: fmt.Sprintf("«%s»: nessuna risposta da %s entro %s.", subjectOf(f), f.Counterpart, shortDate(f.Deadline.In(loc))),
+		line: fmt.Sprintf("«%s»: nessuna risposta da %s entro %s.", subjectOf(f),
+			utf8cut.OneLine(f.Counterpart), shortDate(f.Deadline.In(loc))),
 	}
 }
 

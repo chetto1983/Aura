@@ -234,6 +234,12 @@ SELECT COALESCE(MAX(seq), 0)::int AS seq
 FROM aura.conversation_turns
 WHERE conversation_id = $1;
 
+-- name: GetTurnByDeliveryKey :one
+-- One record, for the notice that quotes it.
+SELECT seq, content, content_sidecar_path
+FROM aura.conversation_turns
+WHERE conversation_id = sqlc.arg(conversation_id) AND delivery_key = sqlc.arg(delivery_key)::text;
+
 -- name: LeafAfterRecords :one
 -- The turn a message continues when its writer last saw the turn seq: that one, or the last of the
 -- records that follow it. A record is a turn delivered from outside the conversation's own turns, a

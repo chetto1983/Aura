@@ -86,7 +86,7 @@ func TestQuietHoursAndFollowedMailsReadTheSameZone(t *testing.T) {
 		t.Fatalf("the Profile is unreadable here, so the deployment zone answers: %q", want)
 	}
 	for name, zone := range map[string]func(context.Context, string) *time.Location{
-		"quiet hours": quiet.Zone, "followed mails": mailFollowHandler(chat).Watch.(*mailfollow.Watch).Zone,
+		"quiet hours": quiet.Zone, "followed mails": mailFollowHandler(chat).Watch.(routedSweep).MailFollows.(*mailfollow.Watch).Zone,
 	} {
 		if got := zone(ctx, "00000000-0000-0000-0000-000000000001").String(); got != want {
 			t.Errorf("%s read %q, not %q", name, got, want)

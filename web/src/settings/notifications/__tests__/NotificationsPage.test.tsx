@@ -65,6 +65,9 @@ describe('NotificationsPage', () => {
     ]);
     const what = await card('Che cosa ti avvisa');
     expect(within(what).getAllByRole('button')).toHaveLength(1);
+    expect(
+      within(what).getByRole('button', { name: 'Promemoria, risultati e mail seguite' }),
+    ).toBeInTheDocument();
     expect(within(what).getByText('Aura aspetta una tua risposta')).toBeInTheDocument();
     expect(within(what).getByText('Sempre')).toBeInTheDocument();
     expect(within(await card('Quando')).getByLabelText('Dalle')).toHaveValue('22:00');
@@ -72,7 +75,7 @@ describe('NotificationsPage', () => {
 
   it('opens the channel, with the one in use beside it', async () => {
     const { open } = draw();
-    const channel = screen.getByRole('button', { name: 'Reminders and results' });
+    const channel = screen.getByRole('button', { name: 'Reminders, results and followed mails' });
     await waitFor(() => {
       expect(channel).toHaveAccessibleDescription('Telegram');
     });
@@ -94,7 +97,9 @@ describe('NotificationsPage', () => {
     });
     expect(screen.queryByText('When')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Reminders and results' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Reminders, results and followed mails' }),
+    ).toBeInTheDocument();
   });
 
   it('sends an admin to remote access from an address without notifications, never a member', async () => {

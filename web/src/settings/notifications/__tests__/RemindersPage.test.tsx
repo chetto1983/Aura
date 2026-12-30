@@ -51,7 +51,9 @@ describe('RemindersPage', () => {
     serve(STORED);
     draw();
     expect(await screen.findByRole('radio', { name: 'Telegram' })).toBeChecked();
-    expect(screen.getByRole('radiogroup', { name: 'Reminders and results' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('radiogroup', { name: 'Reminders, results and followed mails' }),
+    ).toBeInTheDocument();
     expect(
       screen.getAllByRole('radio').map((radio) => radio.closest('label')?.textContent),
     ).toEqual([

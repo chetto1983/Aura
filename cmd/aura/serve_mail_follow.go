@@ -8,15 +8,17 @@ import (
 	"time"
 
 	"github.com/chetto1983/aura/internal/agent/tools"
+	"github.com/chetto1983/aura/internal/agui"
 	"github.com/chetto1983/aura/internal/channels/telegram"
 	"github.com/chetto1983/aura/internal/cron"
 	"github.com/chetto1983/aura/internal/cron/handlers"
 	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/mailfollow"
 	mcpmanager "github.com/chetto1983/aura/internal/mcp/manager"
+	"github.com/chetto1983/aura/internal/onboarding"
 )
 
-// mailFollowTitle names the conversation a person without Telegram reads the follow-ups in.
+// mailFollowTitle is what the sweep's task says it does.
 const mailFollowTitle = "Mail seguite"
 
 // bindMailFollowTool binds mail_follow to the follow-ups' store, the live `mail` mount, the person's
@@ -38,11 +40,33 @@ func mailFollowHandler(chat *chatEnv) handlers.MailFollowHandler {
 	if chat.pool == nil {
 		return handlers.MailFollowHandler{}
 	}
-	return handlers.MailFollowHandler{Watch: &mailfollow.Watch{
-		Store: mailfollow.NewStore(chat.pool),
-		Mail:  mountCaller{host: chat.mountHost(mcpmanager.MailServerName)},
-		Zone:  chat.locale().Location,
+	return handlers.MailFollowHandler{Watch: routedSweep{
+		MailFollows: &mailfollow.Watch{
+			Store: mailfollow.NewStore(chat.pool),
+			Mail:  mountCaller{host: chat.mountHost(mcpmanager.MailServerName)},
+			Zone:  chat.locale().Location,
+		},
+		move: mailSweepMover(chat),
 	}}
+}
+
+func mailSweepMover(chat *chatEnv) func(ctx context.Context, identityID string) {
+	return func(ctx context.Context, identityID string) {
+		moveMailSweep(ctx, cron.New(chat.pool), newMailRoute(chat), identityID)
+	}
+}
+
+// profileEditor is the cockpit's read and write of the profile.
+func profileEditor(chat *chatEnv) agui.ProfileEditor {
+	profiles := onboarding.NewProfileStore(chat.pool)
+	if chat.pool == nil {
+		return profiles
+	}
+	return mailMovingProfiles{ProfileEditor: profiles, move: mailSweepMover(chat)}
+}
+
+func newMailRoute(chat *chatEnv) mailRoute {
+	return mailRoute{profiles: onboarding.NewProfileStore(chat.pool), accounts: telegram.New(chat.pool), threads: chat}
 }
 
 // followAnswers applies a button press at the time it is made, in the person's zone.
@@ -70,8 +94,7 @@ func mailFollowAnswers(chat *chatEnv) *followAnswers {
 
 // ensureMailFollowTask makes sure the person's sweep runs and reports where their mail does.
 func ensureMailFollowTask(ctx context.Context, chat *chatEnv, identityID string) error {
-	routes := mailRoute{accounts: telegram.New(chat.pool), threads: chat}
-	return ensureMailSweep(ctx, cron.New(chat.pool), routes, chat.locale().Location(ctx, identityID), identityID)
+	return ensureMailSweep(ctx, cron.New(chat.pool), newMailRoute(chat), chat.locale().Location(ctx, identityID), identityID)
 }
 
 // ensureMailSweep creates the identity's one sweep, or moves and resumes the one it has. A task

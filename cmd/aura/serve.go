@@ -34,7 +34,6 @@ import (
 	"github.com/chetto1983/aura/internal/envutil"
 	"github.com/chetto1983/aura/internal/gateway"
 	"github.com/chetto1983/aura/internal/messagedrafts"
-	"github.com/chetto1983/aura/internal/onboarding"
 	"github.com/chetto1983/aura/internal/readiness"
 	"github.com/chetto1983/aura/internal/steer"
 )
@@ -408,7 +407,7 @@ func bootServe(ctx context.Context, channelOverride func(name string) (enabled, 
 	// telegram-status are self-scoped and carry RequireAuth alone.
 	aguiServer.SetOnboardingService(buildOnboardingService(ctx, chat, onboardingAuthulaProvider, memoryProvisioner))
 	aguiServer.SetOnboardingStatusSource(newOnboardingStatusAdapter(chat))
-	aguiServer.SetProfileEditor(onboarding.NewProfileStore(chat.pool))
+	aguiServer.SetProfileEditor(profileEditor(chat))
 	aguiServer.SetScheduledMessageCanceller(messagedrafts.NewStore(chat.pool))
 	aguiServer.SetApprovalPauseExpirer(chat.run)
 	aguiServer.SetHostUpdate(chat.cfg.UpdateStateDir)

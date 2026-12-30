@@ -131,8 +131,8 @@ func TestCounterpartIsTheOtherParty(t *testing.T) {
 
 func TestReadAnchorPutsMailTextOnOneBoundedLine(t *testing.T) {
 	m := message()
-	m["subject"] = "a\x00b\r\nsecond\tline " + strings.Repeat("è", 10000)
-	m["to"] = []any{address("Mario\nRossi\x00", "mario@example.net")}
+	m["subject"] = "\u202ea\x00b\r\nsecond\u2066\tline " + strings.Repeat("è", 10000)
+	m["to"] = []any{address("Mario\n\u202eRossi\x00", "mario@example.net")}
 	got, err := readAnchor(t, m)
 	if err != nil {
 		t.Fatal(err)
@@ -265,5 +265,14 @@ func TestSinceAsksFromADayBeforeTheOldestLine(t *testing.T) {
 	args := mail.args["search_messages"]
 	if args["after"] != "2026-12-19" || args["account_id"] != "a1" || args["folder_id"] != nil {
 		t.Fatalf("args %v", args)
+	}
+}
+
+// A subject of characters nobody sees is a mail with none, which the notice says.
+func TestReadAnchorTakesAnInvisibleSubjectForNone(t *testing.T) {
+	m := message()
+	m["subject"] = "\u200b\u202e \u2060"
+	if got, err := readAnchor(t, m); err != nil || got.Subject != "" {
+		t.Fatalf("subject %q, %v", got.Subject, err)
 	}
 }
