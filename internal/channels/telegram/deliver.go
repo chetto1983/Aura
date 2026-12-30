@@ -58,7 +58,7 @@ func (t *Telegram) deliver(ctx context.Context, identityID, requiredConversation
 	}
 	acct, found, err := recipient(ctx, resolver, identityID, requiredConversationID)
 	if err != nil {
-		return false, fmt.Errorf("telegram deliver: resolve identity %s: %w", identityID, err)
+		return false, unresolved{fmt.Errorf("telegram deliver: resolve identity %s: %w", identityID, err)}
 	}
 	if !found {
 		return false, nil // not my user → try next channel
@@ -68,6 +68,13 @@ func (t *Telegram) deliver(ctx context.Context, identityID, requiredConversation
 	}
 	return true, nil
 }
+
+// unresolved is a push whose account could not be looked up: the person may have none.
+type unresolved struct{ err error }
+
+func (u unresolved) Error() string    { return u.err.Error() }
+func (u unresolved) Unwrap() error    { return u.err }
+func (unresolved) OwnerUnknown() bool { return true }
 
 // pushSeams reads the sender under t.mu (it may be nil after Stop — Pitfall 4: never deref a
 // racing nil bot) and the account resolver. ok=false, either missing, means the channel cannot

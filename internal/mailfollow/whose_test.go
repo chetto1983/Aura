@@ -76,6 +76,7 @@ func TestAnUndeliveredMailNamesThePersonOnlyWhenItWentToNobodyElse(t *testing.T)
 	const (
 		one      = "La tua mail «Offerta» a Ada Rossi non risulta consegnata."
 		everyone = "La tua mail «Offerta» non risulta consegnata a tutti."
+		nobody   = "La tua mail «Offerta» non risulta consegnata."
 	)
 	ada := []any{address("Ada Rossi", "ada@example.net")}
 	for name, c := range map[string]struct {
@@ -87,15 +88,15 @@ func TestAnUndeliveredMailNamesThePersonOnlyWhenItWentToNobodyElse(t *testing.T)
 		"two":                    {map[string]any{"to": slices.Concat(ada, bob)}, everyone},
 		"one and a copy":         {map[string]any{"cc": bob}, everyone},
 		"one and a hidden copy":  {map[string]any{"bcc": bob}, everyone},
-		"nobody":                 {map[string]any{"to": nil}, everyone},
-		"a mail they received":   {fromAda, everyone},
-		"sent by who knows whom": {map[string]any{"from": address("", "")}, everyone},
+		"nobody":                 {map[string]any{"to": nil}, nobody},
+		"a mail they received":   {fromAda, nobody},
+		"sent by who knows whom": {map[string]any{"from": address("", "")}, nobody},
 	} {
 		w, _, mail := world(watched(1, "a1", "t-1", "Offerta"))
 		mail.anchors["a1/t-1"] = c.anchor
 		mail.put("a1", "inbox", mailRow("2", "t-1", "Postmaster", "postmaster@example.net", tickNow.Add(-time.Minute)))
 		out := tick(t, w)
-		if out.Notice != c.want || (out.Told[0].Who == "") != (c.want == everyone) {
+		if out.Notice != c.want || (out.Told[0].Who == "") != (c.want != one) || out.Told[0].Several != (c.want == everyone) {
 			t.Errorf("%s: %q, told %+v", name, out.Notice, out.Told)
 		}
 	}
@@ -109,7 +110,7 @@ func TestAnUndeliveredMailNamesNobodyOnceThePersonWroteAgain(t *testing.T) {
 		own   bool
 		want  string
 	}{
-		"after the followed mail": {tickNow.Add(-90 * time.Minute), true, "La tua mail «Offerta» non risulta consegnata a tutti."},
+		"after the followed mail": {tickNow.Add(-90 * time.Minute), true, "La tua mail «Offerta» non risulta consegnata."},
 		"the followed mail alone": {tickNow.Add(-2 * time.Hour), true, "La tua mail «Offerta» a Ada Rossi non risulta consegnata."},
 		"in another conversation": {tickNow.Add(-90 * time.Minute), false, "La tua mail «Offerta» a Ada Rossi non risulta consegnata."},
 	} {

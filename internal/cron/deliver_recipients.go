@@ -40,9 +40,7 @@ func (d *Dispatch) deliverToRecipients(ctx context.Context, task Task, recipient
 	if len(pushed.unowned) == len(recipients) {
 		return false, nil
 	}
-	var errs []error
 	for _, miss := range pushed.failed {
-		errs = append(errs, miss.err)
 		if !permanent(miss.err) {
 			d.queueRecipientRetry(ctx, task, miss.account, runID, text, buttons, miss.err)
 		}
@@ -50,11 +48,9 @@ func (d *Dispatch) deliverToRecipients(ctx context.Context, task Task, recipient
 	// The channel stopped part way through (a token swap): retry the accounts it did not
 	// reach, never the ones it did.
 	for _, account := range pushed.unowned {
-		err := noChannelFor(account)
-		errs = append(errs, err)
-		d.queueRecipientRetry(ctx, task, account, runID, text, buttons, err)
+		d.queueRecipientRetry(ctx, task, account, runID, text, buttons, noChannelFor(account))
 	}
-	return true, errors.Join(errs...)
+	return true, pushed.misses()
 }
 
 // recipientPushes sorts one push to each recipient: how many landed, the accounts whose push
@@ -85,6 +81,28 @@ func (d *Dispatch) pushToEachRecipient(ctx context.Context, task Task, recipient
 	}
 	return pushed
 }
+
+// misses names each account the push did not reach. When it reached another, the person was told all
+// the same: the error is a partlyDelivered.
+func (p recipientPushes) misses() error {
+	errs := make([]error, 0, len(p.failed)+len(p.unowned))
+	for _, miss := range p.failed {
+		errs = append(errs, miss.err)
+	}
+	for _, account := range p.unowned {
+		errs = append(errs, noChannelFor(account))
+	}
+	if len(errs) > 0 && p.landed > 0 {
+		return partlyDelivered{errors.Join(errs...)}
+	}
+	return errors.Join(errs...)
+}
+
+// partlyDelivered is a push that reached some of the accounts it was for.
+type partlyDelivered struct{ err error }
+
+func (p partlyDelivered) Error() string { return p.err.Error() }
+func (p partlyDelivered) Unwrap() error { return p.err }
 
 func noChannelFor(account int64) error {
 	return fmt.Errorf("telegram account %d: no channel could push", account)

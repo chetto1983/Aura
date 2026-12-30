@@ -112,7 +112,7 @@ func TestTaskPushReachesEachTelegramRecipient(t *testing.T) {
 		if len(run.notifier.texts) != 0 {
 			t.Fatalf("the route notifier was asked %v, want nothing", run.notifier.texts)
 		}
-		if got := run.record(); !strings.HasSuffix(got, "\n\nNot delivered via telegram.") {
+		if got := run.record(); !strings.HasSuffix(got, "\n\nNot delivered via telegram to every linked account.") {
 			t.Fatalf("record = %q, want it to say that the push failed and no more", got)
 		}
 	})
@@ -130,7 +130,7 @@ func TestTaskPushReachesEachTelegramRecipient(t *testing.T) {
 		if len(run.store.inserted) != 0 {
 			t.Fatalf("queued %v, want nothing: no retry can deliver these", run.queued())
 		}
-		if got := run.record(); !strings.HasSuffix(got, "\n\nNot delivered via telegram.") {
+		if got := run.record(); !strings.HasSuffix(got, "\n\nNot delivered via telegram to every linked account.") {
 			t.Fatalf("record = %q, want no account and no error in it", got)
 		}
 	})
@@ -169,7 +169,7 @@ func TestTaskPushReachesEachTelegramRecipient(t *testing.T) {
 		if len(run.notifier.texts) != 0 {
 			t.Fatalf("the route notifier was asked %v, want nothing", run.notifier.texts)
 		}
-		if !strings.HasSuffix(run.record(), "\n\nNot delivered via telegram.") {
+		if !strings.HasSuffix(run.record(), "\n\nNot delivered via telegram to every linked account.") {
 			t.Fatalf("record = %q, want it to say that a push failed", run.record())
 		}
 	})
