@@ -60,6 +60,11 @@ describe('what a sweep told, in words', () => {
       "Your email “Preventivo tetto” doesn't seem to have been delivered.",
     ],
     [
+      { ...LATE, who: undefined, several: true, case: 'undelivered' as const },
+      'La tua mail «Preventivo tetto» non risulta consegnata a tutti.',
+      'Your email “Preventivo tetto” may not have reached everyone.',
+    ],
+    [
       { ...LATE, case: 'answered' as const },
       'Elena Conti ha risposto alla tua mail «Preventivo tetto».',
       'Elena Conti has replied to your email “Preventivo tetto”.',
