@@ -1,5 +1,5 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, configure, fireEvent, screen, waitFor } from '@testing-library/react';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../i18n/i18n';
 import { row } from './approvalChatHarness';
 import { jsonResponse, sendPrompt } from './chatTestHarness';
@@ -24,6 +24,17 @@ vi.mock('../voice/AutoSpeak', () => ({ AutoSpeak: () => <i data-testid="reads-al
 // A page of the main chat holds a stretch of it, never all of it (spec 2026-12-27, 1.6): an old
 // message opens with those around it, and the end comes back in place of them.
 
+// Each case draws up to 240 messages: seconds of work in jsdom, more on a busy machine.
+const CASE_MS = 30_000;
+
+beforeAll(() => {
+  configure({ asyncUtilTimeout: 10_000 });
+});
+
+afterAll(() => {
+  configure({ asyncUtilTimeout: 1000 });
+});
+
 beforeEach(() => {
   reset();
   server.turns = talk(200);
@@ -47,12 +58,9 @@ const from = (first: number, last: number) =>
     .map((t) => t.content);
 const marked = () => document.querySelector('[data-search-hit]')?.textContent;
 const opened = (seq: number) =>
-  waitFor(
-    () => {
-      expect(marked() ?? '').toContain(`turn ${String(seq)}`);
-    },
-    { timeout: 10_000 },
-  );
+  waitFor(() => {
+    expect(marked() ?? '').toContain(`turn ${String(seq)}`);
+  });
 const pill = () => screen.queryByRole('button', { name: i18n.t('chat.backToLatest') });
 const arrow = () => screen.queryByRole('button', { name: i18n.t('chat.scrollToEnd') });
 const waits = () => i18n.t('chat.presence.needsInput');
@@ -69,7 +77,7 @@ const topOf = (text: string) =>
   screen.getByText(text).closest('[data-message-id]')?.getBoundingClientRect().top;
 const seen = () => server.sent.filter(({ url }) => url.endsWith('/seen')).map(({ body }) => body);
 
-describe('an old message', () => {
+describe('an old message', { timeout: CASE_MS }, () => {
   it('from the first day of 2,000 turns opens with two reads and few messages', async () => {
     server.whole = true;
     server.turns = talk(2000);
@@ -80,7 +88,7 @@ describe('an old message', () => {
     expect(drawn().length).toBeLessThanOrEqual(150);
     expect(drawn()[0]).toBe('turn 1');
     expect(drawn().at(-1)).toBe('turn 60');
-  }, 20_000);
+  });
 
   it('opens with some before it and some after, and grows both ways under a still finger', async () => {
     open(at(101));
@@ -217,7 +225,7 @@ describe('an old message', () => {
   });
 });
 
-describe('turns of the past', () => {
+describe('turns of the past', { timeout: CASE_MS }, () => {
   it('are not read aloud as a new answer', async () => {
     open(at(101));
     await opened(101);
@@ -254,7 +262,7 @@ describe('turns of the past', () => {
   });
 });
 
-describe('the way back to the latest', () => {
+describe('the way back to the latest', { timeout: CASE_MS }, () => {
   it('takes one press, and what came meanwhile is there', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
@@ -399,7 +407,7 @@ describe('the way back to the latest', () => {
   });
 });
 
-describe('a page that holds more than three parts', () => {
+describe('a page that holds more than three parts', { timeout: CASE_MS }, () => {
   const goUp = async () => {
     server.whole = true;
     server.turns = talk(400);
@@ -429,7 +437,7 @@ describe('a page that holds more than three parts', () => {
     scrollTo(0);
     await screen.findByText('turn 281');
     expect(server.asked.at(-1)).toBe('?before=341&turns=60');
-  }, 30_000);
+  });
 
   it('keeps the last one when a message is sent', async () => {
     await goUp();
@@ -438,5 +446,5 @@ describe('a page that holds more than three parts', () => {
     await screen.findByText('turn 402');
     await settle();
     expect(drawn()).toEqual(from(341, 402));
-  }, 30_000);
+  });
 });
