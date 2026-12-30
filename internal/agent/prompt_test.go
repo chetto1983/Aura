@@ -346,6 +346,16 @@ func TestPrompt_TheCRMFamilyNamesItsSkill(t *testing.T) {
 	}
 }
 
+// "Store it immediately" won over the CRM in four runs of four on the lab VM: the phone of a contact went
+// to the memory, where the team does not see it (docs/superpowers/verification/2026-12-30-crm-go-4-agent.md).
+func TestPrompt_WhatTheCRMHoldsIsNotStoredInTheMemory(t *testing.T) {
+	_, memory, _ := strings.Cut(SystemPrompt, "<memory>")
+	memory, _, _ = strings.Cut(memory, "</memory>")
+	if !strings.Contains(memory, "With a team CRM, the phone, email, role and company of a customer's, supplier's or partner's person (not the operator's private contacts) go in it, not here; read them there too: it wins over a recalled fact.") {
+		t.Error("the memory's order to store at once makes no exception for the CRM's people")
+	}
+}
+
 // The host parks a call that needs the operator and asks on its own card, so the prompt no
 // longer carries the exception that let a tool result route its approval through ask_user.
 func TestPrompt_HostOwnsApprovals(t *testing.T) {

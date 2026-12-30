@@ -14,6 +14,7 @@ import (
 
 	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/db"
+	"github.com/chetto1983/aura/internal/sidecardb"
 )
 
 func runDB(args []string) {
@@ -70,7 +71,7 @@ func dbMigrate(ctx context.Context, cfg *config.Config) {
 				return fmt.Errorf("ensure authula readable: %w", err)
 			}
 		}
-		return ensureCRMDatabase(ctx, cfg, bootstrap)
+		return ensureSidecarDatabases(ctx, cfg, bootstrap, sidecardb.All())
 	})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -83,19 +84,22 @@ func dbMigrate(ctx context.Context, cfg *config.Config) {
 	fmt.Printf("ok: %d migration(s) applied\n", applied)
 }
 
-// ensureCRMDatabase gives the team CRM its database when AURA_CRM_DB_PASSWORD is set. It needs the
-// bootstrap connection, which only POSTGRES_PASSWORD opens, so a password without it is said, not
-// skipped in silence: the CRM would otherwise start against a database that does not exist.
-func ensureCRMDatabase(ctx context.Context, cfg *config.Config, bootstrap bool) error {
-	if cfg.DB.CRMPassword == "" {
-		return nil
-	}
-	if !bootstrap {
-		fmt.Fprintln(os.Stderr, "warning: AURA_CRM_DB_PASSWORD is set, but without POSTGRES_PASSWORD there is no bootstrap connection: the CRM's database was not ensured")
-		return nil
-	}
-	if err := db.EnsureCRMDatabase(ctx, cfg.DB.BootstrapURL, db.CRMDatabase, cfg.DB.CRMPassword); err != nil {
-		return fmt.Errorf("ensure crm database: %w", err)
+// ensureSidecarDatabases gives each sidecar whose password is set its database. It needs the bootstrap
+// connection, which only POSTGRES_PASSWORD opens, so a password without it is said, not skipped in
+// silence: the sidecar would otherwise start against a database that does not exist.
+func ensureSidecarDatabases(ctx context.Context, cfg *config.Config, bootstrap bool, sidecars []sidecardb.Database) error {
+	for _, d := range sidecars {
+		password := d.Password()
+		if password == "" {
+			continue
+		}
+		if !bootstrap {
+			fmt.Fprintf(os.Stderr, "warning: %s is set, but without POSTGRES_PASSWORD there is no bootstrap connection: the database %s was not ensured\n", d.PasswordEnv, d.Name)
+			continue
+		}
+		if err := sidecardb.Ensure(ctx, cfg.DB.BootstrapURL, d, password); err != nil {
+			return fmt.Errorf("ensure database %s: %w", d.Name, err)
+		}
 	}
 	return nil
 }

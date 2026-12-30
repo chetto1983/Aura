@@ -61,7 +61,7 @@ type bothSides struct {
 func theRecordsComeBack(t *testing.T, s *service, pool *pgxpool.Pool, database, relaticle, goService, base string, prefixes ...string) {
 	recording := crmtest.ReadRecording(t)
 	tables := strings.Join(crmtest.Tables, ", ")
-	// cache: what Relaticle keeps of the fields it had when it was born.
+	// cache: what Relaticle keeps of the fields, for 60 s; on an installation it forgets it by itself.
 	for _, sql := range []string{"TRUNCATE " + tables + " CASCADE", "TRUNCATE cache"} {
 		if _, err := pool.Exec(t.Context(), sql); err != nil {
 			t.Fatalf("%s: %v", sql, err)

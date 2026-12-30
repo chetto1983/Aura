@@ -59,7 +59,7 @@ func (s *Store) holdField(ctx context.Context, c Caller, e Entity, column, value
 	return f, nil
 }
 
-// named are the fields of a kind of record, hidden ones too.
+// namedField is the name of a field, which may be a hidden one, and what orders it.
 type namedField struct {
 	ID, Code, Name string
 	Order          int64

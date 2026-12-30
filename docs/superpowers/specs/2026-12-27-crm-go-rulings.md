@@ -106,3 +106,15 @@ R are the decisions on the reads (2026-12-27), W those on the writes (2026-12-28
 
 - **W48.** A record that cannot be read raises no card and is not deleted. One with no name says "senza nome".
 - **W49, W54.** The card says the name and when the record was added, to the second, in the reader's time zone, and never an id.
+
+## Aura's memory and the CRM
+
+- **W85.** The phone, email, role and company of a customer's, supplier's or partner's person go in the CRM and are read there: it wins over the memory. One sentence of the
+  system prompt says it, because the sentence that orders to store at once stands there. The price is one call for a contact's phone the memory already has.
+- **W86.** The operator's private contacts (family, friends, a doctor, a lawyer) stay in the memory, whatever employer is named. When unsure, the CRM is searched; what it
+  does not know stays in the memory.
+- **W87.** A phone or a role changed in the CRM is forgotten in the memory, not superseded: superseding writes the new value there too.
+
+## The cutover
+
+- **W88.** The copy taken before it is `crm-before-go.dump`: the nightly cleaning removes every `aura_crm-*.dump` after 14 days.

@@ -6363,6 +6363,18 @@ No installation runs it yet.
 - **Not proved:** an iPhone; a file attached from the phone's gallery; two administrators on one list at the same moment outside the database tests; a file
   near 10 MB on the VM; the service under a team's use for days.
 
+**Aura on the CRM, twenty requests on both servers, measured 2026-12-30**
+(`docs/superpowers/verification/2026-12-30-crm-go-4-agent.md`, [decisions](docs/superpowers/specs/2026-12-27-crm-go-rulings.md)).
+- **The servers are equal for Aura:** 16 and 17 right of 20 on Relaticle, 17 and 17 on Go, no duplicate on either. With the texts put right, 19 on both.
+- **What was lost was not the CRM's.** Aura wrote a contact's phone and role in her own memory, where the team does not see them, because the system prompt orders to store
+  at once. One sentence there now sends a customer's, supplier's or partner's person to the CRM, which also wins over the memory when it is read. The operator's private
+  contacts stay in the memory.
+- **A delete is confirmed once,** by its card: Aura no longer asks for it in words first.
+- **No condition on a related record is needed:** "le persone delle aziende del comparto…" is answered right in every run, with a few calls more.
+- **The CRM needs no table in Aura's classifier** once the Go service is in place: its annotations give the same read, write and delete. The table goes with part 5.
+- **Not proved:** another model than `mistralai/mistral-5-flash`; requests nobody had read before the texts were written; a person's voice through the phone (five requests
+  spoken by a computer: four right, one lost to a word misheard).
+
 ## 14. Skills and sharing
 
 Postgres owns catalog and grants; filesystem roots hold bodies. Names are owner-scoped.
@@ -8463,8 +8475,9 @@ sidecar o aura deve ripartire da sola" (`docs/superpowers/specs/2026-12-04-self-
   - `docker-autoheal` restarts a service labelled `autoheal=true` whose health turns
     `unhealthy`. A service is labelled only when its probe is liveness-shaped, can fail at all,
     and every start fits its health window.
-  - Aura mounts an MCP sidecar that was missing at its start later: 30 s, 1, 2, 5, 10 and 30 min
-    after the failure, then every 60 min for the life of the process.
+  - Aura mounts an MCP sidecar that was missing at its start later: 5 s, 10 s, 30 s, 1, 2, 5, 10 and
+    30 min after the failure, then every 60 min for the life of the process. The first two steps came
+    on 2026-12-30: with them the Go CRM answers 5.4 s after its module is switched on (30 s before).
   - Aura exports `aura_container_health`, `aura_container_started_at_seconds` and
     `aura_mcp_reconnect_total`. Two Prometheus rules flag a restart loop and a container that
     stays unhealthy for 5 min.

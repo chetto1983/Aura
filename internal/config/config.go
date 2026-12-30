@@ -403,7 +403,6 @@ func loadBase() *Config {
 			MigrateURL:   migrateURL,
 			BootstrapURL: bootstrapURL,
 			Password:     pgPassword,
-			CRMPassword:  os.Getenv("AURA_CRM_DB_PASSWORD"),
 		},
 		DocumentRetrieval: loadDocumentRetrievalConfig(),
 		Embed:             LoadEmbed(),

@@ -167,5 +167,11 @@ func described(e Entity, f field) customField {
 	for _, o := range f.Options {
 		said.Options = append(said.Options, schemaOption{ID: o.ID, Label: o.Name, Description: o.Description})
 	}
+	if kind.choice && len(f.Options) > 0 {
+		said.Example = f.Options[0].Name
+		if kind.column == jsonColumn {
+			said.Example = []string{f.Options[0].Name}
+		}
+	}
 	return said
 }

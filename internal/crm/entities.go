@@ -171,6 +171,20 @@ func (e Entity) includeNames() []string {
 	return append(names, counts...)
 }
 
+// Includes are the names the tools advertise, each as it is sent: of a list of related records a page takes
+// only the count, a single record the records.
+func (e Entity) Includes(single bool) []string {
+	var names, counts []string
+	for _, r := range e.relations {
+		if single || !r.many() {
+			names = append(names, r.include)
+		} else {
+			counts = append(counts, r.include+"Count")
+		}
+	}
+	return append(names, counts...)
+}
+
 // include reads one name asked beside a record; single is false in a list. A list name of a relation
 // that only a single record reads answers that relation with nothing asked of it, and false.
 func (e Entity) include(name string, single bool) (included, bool) {

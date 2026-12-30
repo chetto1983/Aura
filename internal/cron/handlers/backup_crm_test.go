@@ -9,6 +9,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/chetto1983/aura/internal/sidecardb"
 )
 
 // The team CRM's database sits in Aura's Postgres, so the nightly job dumps it too
@@ -117,5 +119,52 @@ func TestBackupRunAnAuraFailureStillDumpsTheCRM(t *testing.T) {
 	}
 	if !containsFileWith(dir, "aura_crm-", ".dump") {
 		t.Fatal("the CRM's dump should still have been promoted")
+	}
+}
+
+// A second entry in the list is dumped under its own prefix, as its own role, with no other change.
+func TestEverySidecarDatabaseIsBackedUp(t *testing.T) {
+	dir := t.TempDir()
+	setBackupEnv(t, dir)
+	t.Setenv("AURA_CRM_DB_PASSWORD", "crm-secret")
+	t.Setenv("AURA_TEST_SIDECAR_PASSWORD", `second "secret"`)
+	t.Setenv("AURA_TEST_ABSENT_PASSWORD", "")
+
+	var got recordedDumps
+	handler := fakePostgresHandler(got.dumper(""))
+	handler.sidecars = append(sidecardb.All(),
+		sidecardb.Database{Name: "aura_second", PasswordEnv: "AURA_TEST_SIDECAR_PASSWORD", BackupPrefix: "second"},
+		sidecardb.Database{Name: "aura_absent", PasswordEnv: "AURA_TEST_ABSENT_PASSWORD", BackupPrefix: "absent"})
+	summary, err := handler.Run(context.Background(), Job{})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if len(got.reqs) != 3 {
+		t.Fatalf("pg_dump ran %d times, want Aura's database and the two installed sidecars'", len(got.reqs))
+	}
+	second := got.reqs[2]
+	second.Dest = ""
+	want := postgresDumpRequest{Host: "postgres", Port: "5432", User: "aura_second", Password: `second "secret"`, Database: "aura_second"}
+	if second != want {
+		t.Fatalf("the second sidecar's dump = %+v, want %+v", second, want)
+	}
+	if !strings.Contains(summary, "backup second ok") || !containsFileWith(dir, "second-", ".dump") || containsFileWith(dir, "absent-", ".dump") {
+		t.Fatalf("want a second- dump and no absent- one in %s (%q)", dir, summary)
+	}
+}
+
+func TestBackupRunWithAnEmptySidecarListDumpsAuraOnly(t *testing.T) {
+	dir := t.TempDir()
+	setBackupEnv(t, dir)
+	t.Setenv("AURA_CRM_DB_PASSWORD", "crm-secret")
+
+	var got recordedDumps
+	handler := fakePostgresHandler(got.dumper(""))
+	handler.sidecars = []sidecardb.Database{}
+	if _, err := handler.Run(context.Background(), Job{}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if len(got.reqs) != 1 {
+		t.Fatalf("pg_dump ran %d times, want Aura's alone", len(got.reqs))
 	}
 }

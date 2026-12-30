@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/chetto1983/aura/internal/db"
+	"github.com/chetto1983/aura/internal/sidecardb"
 )
 
 const (
@@ -27,7 +27,7 @@ const (
 
 // BackupVariant selects the store a BackupHandler dumps.
 //
-// This handler owns Postgres only: Aura's database, and the team CRM's when it has one. ArcadeDB's
+// This handler owns Postgres only: Aura's database, and those of its sidecars (sidecardb). ArcadeDB's
 // native scheduler backs up each identity database using docker/arcadedb/backup.json and a separate
 // backup volume.
 type BackupVariant string
@@ -44,6 +44,7 @@ type pgDumper func(context.Context, postgresDumpRequest) error
 type BackupHandler struct {
 	Variant  BackupVariant
 	pgDumper pgDumper
+	sidecars []sidecardb.Database // nil: sidecardb.All(); empty: none
 }
 
 // Meta declares the backup contract: a missed nightly backup reschedules on
@@ -71,7 +72,11 @@ func (h BackupHandler) Run(ctx context.Context, job Job) (string, error) {
 	now := time.Now().UTC()
 	var summaries []string
 	var errs []error
-	for _, target := range postgresTargets() {
+	sidecars := h.sidecars
+	if sidecars == nil {
+		sidecars = sidecardb.All()
+	}
+	for _, target := range postgresTargets(sidecars) {
 		summary, err := h.backupOne(runCtx, dir, target, now)
 		if err != nil {
 			errs = append(errs, err)
@@ -89,18 +94,21 @@ type backupTarget struct {
 	err    error
 }
 
-// postgresTargets is Aura's database, then the team CRM's when AURA_CRM_DB_PASSWORD is set: the same
-// condition under which `aura db migrate` creates it. The CRM's database is dumped as aura_crm, the
-// role that owns it, on the server Aura's dump reaches.
-func postgresTargets() []backupTarget {
+// postgresTargets is Aura's database, then each sidecar's whose password is set: the same condition
+// under which `aura db migrate` creates it. A sidecar's database is dumped as the role that owns it,
+// on the server Aura's dump reaches.
+func postgresTargets(sidecars []sidecardb.Database) []backupTarget {
 	aura, err := postgresDumpRequestFromEnv()
 	targets := []backupTarget{{prefix: "postgres", req: aura, err: err}}
-	password := os.Getenv("AURA_CRM_DB_PASSWORD")
-	if password == "" {
-		return targets
+	for _, d := range sidecars {
+		password := d.Password()
+		if password == "" {
+			continue
+		}
+		req := postgresDumpRequest{Host: aura.Host, Port: aura.Port, User: d.Name, Password: password, Database: d.Name}
+		targets = append(targets, backupTarget{prefix: d.BackupPrefix, req: req, err: req.validate()})
 	}
-	crm := postgresDumpRequest{Host: aura.Host, Port: aura.Port, User: db.CRMDatabase, Password: password, Database: db.CRMDatabase}
-	return append(targets, backupTarget{prefix: db.CRMDatabase, req: crm, err: crm.validate()})
+	return targets
 }
 
 func (h BackupHandler) backupOne(ctx context.Context, dir string, target backupTarget, now time.Time) (string, error) {

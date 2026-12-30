@@ -17,15 +17,17 @@ import (
 
 const lateOwner = "b130c94d-a213-463a-a797-ec124104363a"
 
-func TestLateMountDelaySchedule(t *testing.T) {
+func TestLateMountSchedule(t *testing.T) {
 	for attempt, want := range map[int]time.Duration{
-		0:   30 * time.Second,
-		1:   time.Minute,
-		2:   2 * time.Minute,
-		3:   5 * time.Minute,
-		4:   10 * time.Minute,
-		5:   30 * time.Minute,
-		6:   60 * time.Minute,
+		0:   5 * time.Second,
+		1:   10 * time.Second,
+		2:   30 * time.Second,
+		3:   time.Minute,
+		4:   2 * time.Minute,
+		5:   5 * time.Minute,
+		6:   10 * time.Minute,
+		7:   30 * time.Minute,
+		8:   60 * time.Minute,
 		100: 60 * time.Minute,
 	} {
 		if got := lateMountDelay(attempt); got != want {
@@ -40,7 +42,7 @@ func TestLateMountMountsWhenTheServerComesUp(t *testing.T) {
 	live, sidecar, clock, reader := lateMountFixture(t, 2)
 
 	done := runRetryLate(live, "memory")
-	for _, want := range []time.Duration{30 * time.Second, time.Minute, 2 * time.Minute} {
+	for _, want := range []time.Duration{lateMountDelay(0), lateMountDelay(1), lateMountDelay(2)} {
 		clock.advance(t, want)
 	}
 	waitDone(t, done, "the loop did not end after the server mounted")
@@ -70,8 +72,8 @@ func TestLateMountStopsWhenTheServerIsDisabled(t *testing.T) {
 	live, sidecar, clock, reader := lateMountFixture(t, 1_000)
 
 	done := runRetryLate(live, "memory")
-	clock.advance(t, 30*time.Second)
-	clock.waitAsleep(t, time.Minute)
+	clock.advance(t, lateMountDelay(0))
+	clock.waitAsleep(t, lateMountDelay(1))
 	seedMCPRegistry(t, withDefaultOnRecipesOff(mcp.ManagedConfig{MCPServers: map[string]mcp.ManagedServer{
 		"memory": disabled(lateServer()),
 	}}))
@@ -93,7 +95,7 @@ func TestLateMountStopsWhenTheOwnerIsGone(t *testing.T) {
 	live.ownerContext = noGrantOwner
 
 	done := runRetryLate(live, "memory")
-	clock.advance(t, 30*time.Second)
+	clock.advance(t, lateMountDelay(0))
 	waitDone(t, done, "the loop went on with no grant owner")
 
 	if got := sidecar.counts().opens; got != 0 {
@@ -108,7 +110,7 @@ func TestLateMountAndMountNowLeaveOneMount(t *testing.T) {
 	t.Run("MountNow while the retry sleeps", func(t *testing.T) {
 		live, sidecar, clock, reader := lateMountFixture(t, 0)
 		done := runRetryLate(live, "memory")
-		clock.waitAsleep(t, 30*time.Second)
+		clock.waitAsleep(t, lateMountDelay(0))
 
 		live.MountNow(identityctx.WithIdentityID(t.Context(), lateOwner), "memory", lateServer())
 		clock.wake(t)
@@ -140,7 +142,7 @@ func TestLateMountAndMountNowLeaveOneMount(t *testing.T) {
 		}()
 		waitDone(t, entered, "the operator's mount never opened the sidecar")
 		done := runRetryLate(live, "memory")
-		clock.advance(t, 30*time.Second)
+		clock.advance(t, lateMountDelay(0))
 		waitDone(t, atLock, "the late attempt never reached the server's lock")
 		release()
 		waitDone(t, mounted, "the operator's mount never finished")
@@ -161,7 +163,7 @@ func TestLateMountAndMountNowLeaveOneMount(t *testing.T) {
 		live, sidecar, clock, reader := lateMountFixture(t, 0)
 		entered, release := sidecar.blockNextOpen()
 		done := runRetryLate(live, "memory")
-		clock.advance(t, 30*time.Second)
+		clock.advance(t, lateMountDelay(0))
 		waitDone(t, entered, "the late attempt never opened the sidecar")
 
 		mounted := make(chan struct{})
@@ -195,7 +197,7 @@ func TestLateMountSeesADisableThatLandsBeforeItsLock(t *testing.T) {
 		return ownedByLateOwner(ctx, name, server)
 	}
 	done := runRetryLate(live, "memory")
-	clock.advance(t, 30*time.Second)
+	clock.advance(t, lateMountDelay(0))
 	waitDone(t, read, "the late attempt never read the registry")
 	seedMCPRegistry(t, withDefaultOnRecipesOff(mcp.ManagedConfig{MCPServers: map[string]mcp.ManagedServer{
 		"memory": disabled(lateServer()),
@@ -225,8 +227,8 @@ func TestLateMountRetriesAFailedOwnerLookup(t *testing.T) {
 		return ownedByLateOwner(ctx, name, server)
 	}
 	done := runRetryLate(live, "memory")
-	clock.advance(t, 30*time.Second)
-	clock.advance(t, time.Minute)
+	clock.advance(t, lateMountDelay(0))
+	clock.advance(t, lateMountDelay(1))
 	waitDone(t, done, "the loop did not end after the lookup recovered")
 
 	if got := sidecar.counts().opens; got != 1 || !live.Mounted("memory") {
@@ -250,7 +252,7 @@ func TestLateMountCloseEndsAHungOwnerLookup(t *testing.T) {
 		return ctx, ctx.Err()
 	}
 	live.scheduleLateMount(context.Background(), "memory")
-	clock.advance(t, 30*time.Second)
+	clock.advance(t, lateMountDelay(0))
 	waitDone(t, inLookup, "the late attempt never looked up the owner")
 
 	closed := make(chan struct{})
@@ -286,7 +288,7 @@ func TestLateMountCloseEndsAHungRegistryReadUnderTheLock(t *testing.T) {
 		return mcp.ManagedConfig{}, ctx.Err()
 	}
 	live.scheduleLateMount(context.Background(), "memory")
-	clock.advance(t, 30*time.Second)
+	clock.advance(t, lateMountDelay(0))
 	waitDone(t, underLock, "the late attempt never read the registry under the lock")
 
 	closed := make(chan struct{})
@@ -307,7 +309,7 @@ func TestLateMountCloseEndsAHungRegistryReadUnderTheLock(t *testing.T) {
 func TestLateMountRunsOneLoopPerServer(t *testing.T) {
 	live, _, clock, _ := lateMountFixture(t, 1_000)
 	first := runRetryLate(live, "memory")
-	clock.waitAsleep(t, 30*time.Second)
+	clock.waitAsleep(t, lateMountDelay(0))
 
 	waitDone(t, runRetryLate(live, "memory"), "a second loop for the same server did not stand down")
 

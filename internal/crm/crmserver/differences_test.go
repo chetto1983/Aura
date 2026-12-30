@@ -61,6 +61,8 @@ var accepted = []difference{
 	{reason: "W8: a name of blanks alone, hard ones too, is none", files: []string{"scenarios/create-name-kept#09"}, settle: refusedInstead("Nome: è obbligatorio.")},
 	{reason: "W9: the example of a phone is one a filter and a save take", files: []string{"records/schema-*", "new/schema-*"},
 		settle: reworded("+1234567890", "+390212345678")},
+	{reason: "W83: the example of a choice is one of the field's own labels", files: []string{"records/schema-*", "new/schema-*", "scenarios/settings-field-choice#04"},
+		settle: ownChoiceAsExample},
 	{reason: "W9: an Italian mobile with a zero in brackets", files: []string{"scenarios/create-phones-refused#01"},
 		settle: keptAs("custom_field_values", "json_value", `["+393350000000"]`)},
 	{reason: "W9: a zero in brackets that is no part of the number", files: []string{"scenarios/create-phones-refused#13"},
@@ -344,6 +346,33 @@ func sameTexts(want, got map[string]map[string]any, keys ...string) {
 	for name, member := range want {
 		for _, key := range keys {
 			sameText(member, got[name], key)
+		}
+	}
+}
+
+// ownChoiceAsExample takes our example of a choice for Relaticle's fixed one, when it is a label of the
+// field, alone or in a list as theirs is.
+func ownChoiceAsExample(want, got *answer) {
+	theirs := map[string]bool{`"In progress"`: true, `["Enterprise","EU"]`: true}
+	gotten := answers(got)
+	for i, wanted := range answers(want) {
+		if i >= len(gotten) {
+			return
+		}
+		ours := members(gotten[i], "custom_fields")
+		for code, field := range members(wanted, "custom_fields") {
+			written, _ := json.Marshal(field["example"])
+			example, isList := ours[code]["example"].([]any)
+			if !isList {
+				example = []any{ours[code]["example"]}
+			}
+			options, _ := field["options"].([]any)
+			own := len(example) == 1 && slices.ContainsFunc(options, func(option any) bool {
+				return option.(map[string]any)["label"] == example[0]
+			})
+			if _, wasList := field["example"].([]any); theirs[string(written)] && own && wasList == isList {
+				field["example"] = ours[code]["example"]
+			}
 		}
 	}
 }

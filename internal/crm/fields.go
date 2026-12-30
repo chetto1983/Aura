@@ -48,12 +48,13 @@ type fieldKind struct {
 	// choice values are option ids.
 	choice      bool
 	inputFormat string
-	example     any
+	// example is nil for a choice, whose example is one of the field's own options.
+	example any
 }
 
 var (
-	choiceOne  = fieldKind{column: stringColumn, sortable: true, choice: true, inputFormat: "an option's label or id", example: "In progress"}
-	choiceMany = fieldKind{column: jsonColumn, choice: true, inputFormat: "a list of option labels or ids", example: []string{"Enterprise", "EU"}}
+	choiceOne  = fieldKind{column: stringColumn, sortable: true, choice: true, inputFormat: "an option's label or id"}
+	choiceMany = fieldKind{column: jsonColumn, choice: true, inputFormat: "a list of option labels or ids"}
 	switched   = fieldKind{column: booleanColumn, sortable: true, inputFormat: "true or false", example: true}
 )
 

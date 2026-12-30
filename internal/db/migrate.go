@@ -106,7 +106,7 @@ func EnsureRoles(ctx context.Context, bootstrapURL, password string) error {
 	defer pool.Close()
 
 	for _, role := range []string{"aura_app", "aura_migrate"} {
-		if err := ensureLoginRole(ctx, pool, role, password); err != nil {
+		if err := EnsureLoginRole(ctx, pool, role, password); err != nil {
 			return err
 		}
 	}
@@ -188,11 +188,11 @@ func EnsureAuthulaReadable(ctx context.Context, bootstrapURL, password string) e
 	return nil
 }
 
-// ensureLoginRole creates role, or sets its password if it exists. Postgres rejects bound
+// EnsureLoginRole creates role, or sets its password if it exists. Postgres rejects bound
 // parameters in CREATE/ALTER ROLE PASSWORD clauses, so the password is inlined as a SQL
 // literal with each single quote doubled, and scrubbed from any error wrap
 // (redactErrorPassword) so Postgres echo paths can't leak it. The role name is quoted.
-func ensureLoginRole(ctx context.Context, pool *pgxpool.Pool, role, password string) error {
+func EnsureLoginRole(ctx context.Context, pool *pgxpool.Pool, role, password string) error {
 	var exists bool
 	if err := pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_roles WHERE rolname = $1)`, role).Scan(&exists); err != nil {
 		return fmt.Errorf("check role %s: %w", role, redactErrorPassword(err, password))

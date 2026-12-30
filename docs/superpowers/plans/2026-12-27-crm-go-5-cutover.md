@@ -2,6 +2,10 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+> **Changed by the operator on 2026-12-30: "debella relaticle del tutto".** Parts 5 and 6 are published together, in one push. There is no night between them and no way
+> back to Relaticle: what speaks of a revert, of a pinned image or of waiting a night no longer holds. A checked copy is still taken before anything is replaced
+> (`crm-before-go.dump`, whole, with the volume's files beside it), and it goes too, by their word: once the Go service answers and holds at least the rows counted before.
+
 **Goal:** every installation runs the CRM on the Go service after its next night, with its data as they were, and one commit can bring Relaticle back.
 
 **Architecture:** the list of databases a sidecar owns becomes a package of its own. Then one commit changes everything that must change together: compose, the updater, the image under the name `aura-crm`, the module's containers, the risk table, the days of history, the note about Relaticle. The updater copies the CRM's database before the first swap.
@@ -14,7 +18,7 @@
 
 - The spec's "Rules for every part" hold.
 - **One commit, and it reverts cleanly.** Task 2 is a single commit; nothing that belongs to it lands before or after. The way back is `git revert` of it plus the pin of Relaticle's last image by digest, `ghcr.io/chetto1983/aura-crm@sha256:…`, written in the verification file before the commit is pushed.
-- **No customer's record is lost.** The updater writes `aura_crm-before-go.dump` in the backup directory before it starts any container of the new version, and checks that `pg_restore --list` reads it. If that fails, nothing of the CRM is replaced, the update stops for that night, the cockpit says so, and the next night tries again. The copy is not swept with the nightly ones.
+- **No customer's record is lost.** The updater writes `crm-before-go.dump` in the backup directory before it starts any container of the new version, and checks that `pg_restore --list` reads it. If that fails, nothing of the CRM is replaced, the update stops for that night, the cockpit says so, and the next night tries again. The copy is not swept with the nightly ones.
 - **A module that is off stays off,** through the update, the way back and the way forward.
 - **The database role, its password, the port 8098, the address `aura-crm:8080` and the bucket do not change.** No new key in `.env`.
 - **The unused tables and the volume `aura-crm-storage` stay** until part 6.
@@ -35,6 +39,9 @@
 - **What tells the updater that the swap is the first** is a container named `aura-crm-worker`, running or stopped. After the swap it no longer exists.
 - **`docker/aura-crm-go/` takes the place of `docker/aura-crm/`,** whose Relaticle files are deleted in the same commit. A revert brings them back.
 - **The recorded answers stay in the repository** as the tests' ground. `scripts/crm_oracle.sh` stays too, on the pinned image, until the way back closes.
+- **The files' facts** (part 3, 2026-12-30): two large uploads in base64 at once take about 170 MiB, to count in the container's memory limit; if `/tmp` becomes a
+  tmpfs, each upload under way costs up to 10 MiB more; an upload Relaticle left half done (`tmp/<upload>`, no row) is never cleaned by Go; compose gives Relaticle the
+  key as `APP_KEY` and Go reads `AURA_CRM_APP_KEY`, without which it logs a warning and keeps no files.
 - **Names of Relaticle in comments** are changed only in files this plan touches anyway. The rest goes when the way back closes.
 
 ## File structure
@@ -59,9 +66,18 @@
 ### Task 2: One commit
 
 - [ ] **Step 1: failing tests** of the updater, in the manner of `scripts/aura_update_pim_retire_test.sh`: `worker present → copy, checked, then swap`; `copy fails → no compose up, non-zero, half copy removed, words in the cockpit's notice`; `copy already good → kept`; `no database → no copy`; `worker and scheduler removed, no image of aura-crm removed`; `module off → aura-crm created and not started`.
-- [ ] **Step 2: failing tests in Go:** `modules.CRM` has one container; `TestCrmNeedsNoTable` without the table; the history asks for no number of days; the hidden list has no email tool of Relaticle's; the cockpit's CRM shows no link to Relaticle's source.
-- [ ] **Step 3: implement** the commit. The health check is the Go service's `/health`. The skill loses what part 4 left in its list for this moment.
+- [ ] **Step 2: failing tests in Go:** `modules.CRM` has one container; `TestCrmNeedsNoTable` without the table; the history asks for no number of days; the hidden list has no email tool of Relaticle's; the nightly sweep of old dumps leaves `crm-before-go.dump` where it is; the cockpit's CRM shows no link to Relaticle's source.
+- [ ] **Step 3: implement** the commit. The health check is the Go service's `/health`. The skill changes as the list below says.
 - [ ] **Step 4: run** the touched packages, the updater's tests, `scripts/tagged_tier_compile.sh`, the web's CRM specs, and a build of every image the workflow publishes. Review by `opus`. Then `git revert` on a throwaway branch: it applies without conflict and the same tests pass on the other side.
+
+**What the skill `crm-aura` may say only on Go** (left by part 4, 2026-12-30). Relaticle's behaviour makes each of the old sentences necessary.
+
+| Now | At the cutover |
+|---|---|
+| "The CRM does not stop every duplicate: two companies with the same name are both created." | "An email or a web domain the CRM already has is refused, with whose it is. A name is not: two companies with the same name are both created." |
+| "No match: create, with the email in lower case: the CRM may take the same address in other letters for a new one." | "No match: create." (W20: a create compares without letter case) |
+
+The system prompt names neither server and keeps its two sentences on the CRM.
 
 ### Task 3: The night, back, and forward again
 
