@@ -304,6 +304,18 @@ describe('the steps of an open job', () => {
     expect(sheet.scrollTop).toBe(sheet.scrollHeight - 300);
   });
 
+  it('leaves a reader who scrolled up when the stream then fails', async () => {
+    const sheet = await running();
+    measured(sheet, 700);
+    await step(sheet, 'w1-feedbeef', 'c1', 'primo');
+    sheet.scrollTop = 120;
+    act(() => {
+      FakeEventSource.open(steps('w1-feedbeef'))?.push({ type: 'error' });
+    });
+    expect(await within(sheet).findByRole('alert')).toBeInTheDocument();
+    expect(sheet.scrollTop).toBe(120);
+  });
+
   it('never moves a sheet read from above', async () => {
     const into = vi.spyOn(Element.prototype, 'scrollIntoView');
     const sheet = await running(['w1-feedbeef', 'w2-feedbeef']);

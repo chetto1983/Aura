@@ -12,11 +12,19 @@ import { resolveLang } from './displays/shiki';
 const SUMMARY_MAX = 120;
 const COMMAND_MAX = 64;
 
+// Where document_open writes (internal/documents/staged_path.go): its name is the document's id
+// hashed, so a subject keeps the file alone.
+const STAGED_DIR = /(?:\/workspace\/)?documents\/document-[0-9a-f]{24}(?![0-9a-f])\/?/g;
+
+function withoutStagedDir(_key: string, value: unknown): unknown {
+  return typeof value === 'string' ? value.replace(STAGED_DIR, '') : value;
+}
+
 function parseArgs(argsText: string): Record<string, unknown> | null {
   const candidates = [argsText, `${argsText}"}`, `${argsText}}`];
   for (const candidate of candidates) {
     try {
-      const parsed: unknown = JSON.parse(candidate);
+      const parsed: unknown = JSON.parse(candidate, withoutStagedDir);
       if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
         return parsed as Record<string, unknown>;
       }

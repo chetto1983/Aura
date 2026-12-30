@@ -145,3 +145,30 @@ describe('summarizeArgs — an id is never the subject', () => {
     expect(summarizeArgs(tool, JSON.stringify(args))).toBe(expected);
   });
 });
+
+// internal/documents/staged_path.go: "documents/document-<24 hex>", under /workspace in the box.
+describe('summarizeArgs — a staged document is named by its file', () => {
+  const dir = 'documents/document-0123456789abcdef01234567';
+
+  it.each<[string, Record<string, unknown>, string]>([
+    ['read_file', { path: `/workspace/${dir}/offerta.pdf` }, 'offerta.pdf'],
+    ['read_file', { path: `${dir}/offerta.pdf` }, 'offerta.pdf'],
+    [
+      'shell_exec',
+      { command: `pdftotext "/workspace/${dir}/offerta.pdf" - | grep -c IVA "${dir}/offerta.pdf"` },
+      'pdftotext "offerta.pdf" - | grep -c IVA "offerta.pdf"',
+    ],
+    ['read_file', { path: `/workspace/${dir}` }, ''],
+    ['read_file', { path: `/workspace/${dir}/` }, ''],
+    ['memory_recall', { query: `/workspace/${dir}` }, 'recall'],
+    ['task', { payload: { title: `Leggi ${dir}/offerta.pdf` } }, 'Leggi offerta.pdf'],
+    ['read_file', { path: '/workspace/documents/offerta.pdf' }, '/workspace/documents/offerta.pdf'],
+    [
+      'read_file',
+      { path: '/workspace/documents/document-2026/a.pdf' },
+      '/workspace/documents/document-2026/a.pdf',
+    ],
+  ])('%s %o → "%s"', (tool, args, expected) => {
+    expect(summarizeArgs(tool, JSON.stringify(args))).toBe(expected);
+  });
+});

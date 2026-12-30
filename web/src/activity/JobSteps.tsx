@@ -75,6 +75,7 @@ function useWorkerRead(
         setRead({ parts: partsOf(messages), failed: false });
       },
       onError: () => {
+        beforeRead.current();
         setRead((current) => ({ ...current, failed: true }));
       },
     });
