@@ -2459,7 +2459,7 @@ failing at every pass, and the page and `document_search` say it. It has no vect
 words of its name (measured: a zero vector scores 0 under the dense floor) and answers it after the ranked
 documents, three at most. A scan with a blank page among written ones is read. Such a file is listed, renamed and trashed like any other; it is not
 filled, drawn or under "Da controllare". The reason is a fact about the file: a reader that fails, times out or is out of
-credit still raises, and `aura-media-index` asks `pdfinfo` before any setting or network (exit 4). Measured in
+credit raises (a scan it fails several times is the next paragraph's), and `aura-media-index` asks `pdfinfo` before any setting or network (exit 4). Measured in
 the ingest image and a disposable ArcadeDB, not on the lab VM: Tika answers nothing and no error for a
 locked Office or PDF file and fails on a cut one; LibreOffice exits 0 with "source file could not be loaded"
 for both. An existing library reads nothing again: `process_file` and `_extract` keep their memo fingerprints,

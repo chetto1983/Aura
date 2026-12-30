@@ -63,15 +63,17 @@ READ = ("", True)
 
 def test_a_scan_left_alone_has_a_reason_and_comes_back(run):
     # While its passes fail it has no record, and the other scan is not paid for again.
+    started = time.time()
     assert sorted(run(1)) == ["buona.pdf", "lenta.pdf"]
     assert run(1) == ["lenta.pdf"]
     assert rows() == {"buona.pdf": READ}
 
-    retry_at = int(time.time()) + 20
+    # The two passes below have to end inside the wait, on a slow runner too: six times the two above.
+    retry_at = int(time.time() + max(15, 6 * (time.time() - started)))
     assert run(6, retry_at=retry_at) == ["lenta.pdf"]
     assert rows() == {"buona.pdf": READ, "lenta.pdf": ("no_text", False)}
     assert run(0, text="mai chiesta") == []
-    assert time.time() < retry_at, "the pass above has to be inside the wait"
+    assert time.time() < retry_at, "the pass above did not end inside the wait"
 
     # Its time has come and the reader still fails: what the person sees stays, and it is asked again.
     time.sleep(max(0, retry_at + 1 - time.time()))
