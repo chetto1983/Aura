@@ -256,14 +256,15 @@ decide_update() {
   RUNNING_REV="$(image_revision "${running}")"
   if ! update_pending; then
     ! read_request 2>/dev/null || HANDLED_REQUEST="${REQ_ID}"
-    AVAILABLE_REV='' AVAILABLE_BUILT=0 PENDING_SINCE=0 APPLY_AT=0 DEADLINE=0 DEFERRED_UNTIL=0 DEFERRED_BY='' UPDATE_ERROR=''
+    AVAILABLE_REV='' AVAILABLE_BUILT=0 PENDING_SINCE=0 APPLY_AT=0 DEADLINE=0 DEFERRED_UNTIL=0 DEFERRED_BY='' UPDATE_ERROR="${CRM_NOTICE}"
     record_status current
     return 1
   fi
   case "${PREV_STATE}" in
     pending | failed | applying) ((PENDING_SINCE > 0)) || PENDING_SINCE="${now}" ;;
-    *) PENDING_SINCE="${now}" APPLY_AT=0 DEFERRED_UNTIL=0 DEFERRED_BY='' ;;
+    *) PENDING_SINCE="${now}" APPLY_AT=0 DEFERRED_UNTIL=0 DEFERRED_BY='' UPDATE_ERROR='' ;;
   esac
+  [[ -z "${CRM_NOTICE}" ]] || UPDATE_ERROR="${CRM_NOTICE}"
   ((APPLY_AT > 0)) || APPLY_AT="$(next_apply_at "${PENDING_SINCE}")"
   DEADLINE=$((PENDING_SINCE + MAX_DEFER_SECONDS))
   AVAILABLE_REV="$(image_revision "${tag}")"
@@ -302,7 +303,8 @@ decide_update() {
 # UPDATE_AT every tick would otherwise retry it, all through the day. An admin can retry now.
 on_apply_exit() {
   (($1 != 0)) || return 0
-  UPDATE_ERROR="the update stopped with exit code $1; see journalctl -u aura-image-update"
+  finish_crm_cutover
+  UPDATE_ERROR="${APPLY_ERROR:-${CRM_NOTICE:-the update stopped with exit code $1; see journalctl -u aura-image-update}}"
   APPLY_AT="$(next_apply_at "$(date +%s)")"
   record_status failed || true
 }

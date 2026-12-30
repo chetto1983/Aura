@@ -520,6 +520,7 @@ download_file deploy/aura-image-update.timer deploy/aura-image-update.timer
 download_file deploy/aura-update-consent.sh deploy/aura-update-consent.sh
 download_file deploy/aura-image-home.sh deploy/aura-image-home.sh
 download_file deploy/aura-health.sh deploy/aura-health.sh
+download_file deploy/aura-crm-cutover.sh deploy/aura-crm-cutover.sh
 download_file deploy/aura-update-request.path deploy/aura-update-request.path
 download_file scripts/garage_bootstrap.sh scripts/garage_bootstrap.sh
 download_file scripts/install_env.sh scripts/install_env.sh
@@ -548,6 +549,8 @@ chmod +x scripts/garage_bootstrap.sh scripts/fetch_embedding_model.sh scripts/fe
 source scripts/install_env.sh
 # shellcheck source=deploy/aura-health.sh
 source deploy/aura-health.sh
+# shellcheck source=deploy/aura-crm-cutover.sh
+source deploy/aura-crm-cutover.sh
 step "Writing the configuration"
 write_env_if_missing
 ensure_embed_backend_env
@@ -568,6 +571,10 @@ ensure_stt_model
 ensure_decide_model
 step "Starting the stack (this waits for every service to report healthy, then for Aura to be ready)"
 docker compose pull aura-cloudflared
+# A machine that still has Relaticle: the updater then removes what is left of it.
+HEALTH_TIMEOUT_SECONDS=300
+prepare_crm_cutover
+stop_relaticle_helpers
 docker compose up -d --wait --wait-timeout 300
 wait_aura_ready 300
 record_applied_update "$aura_image"

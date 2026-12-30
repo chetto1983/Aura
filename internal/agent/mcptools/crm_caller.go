@@ -13,8 +13,6 @@ const (
 	crmSchemaTool    = "get-crm-schema-tool"
 	crmAggregateTool = "aggregate-opportunities-tool"
 	crmActivityTool  = "list-activity-tool"
-	// crmHistoryDays is the most history Relaticle's activity tool reads back (ListActivityTool::MAX_DAYS).
-	crmHistoryDays = 30
 )
 
 // crmWorkspaceTools are the verbs that take no entity: three read across the workspace, two upload
@@ -49,7 +47,7 @@ func crmRoute(entity, verb string) (string, map[string]any, bool) {
 			return crmAggregateTool, map[string]any{"group_by": "stage"}, true
 		}
 	case mcp.CRMHistory:
-		return crmActivityTool, map[string]any{"record_type": e.SchemaType, "days": crmHistoryDays}, true
+		return crmActivityTool, map[string]any{"record_type": e.SchemaType}, true
 	case mcp.CRMCreate:
 		return e.Create, nil, e.Writes != nil
 	case mcp.CRMUpdate:

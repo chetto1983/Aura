@@ -29,6 +29,9 @@ source "$repo_root/deploy/aura-image-update.sh"
 source "$repo_root/deploy/aura-update-consent.sh"
 # shellcheck source=deploy/aura-image-home.sh
 source "$repo_root/deploy/aura-image-home.sh"
+# shellcheck disable=SC2034 # read by the sourced decide_update and on_apply_exit
+CRM_NOTICE='' APPLY_ERROR=''
+finish_crm_cutover() { :; } # aura_update_crm_cutover_test.sh drives the real one
 [[ "$UPDATE_AT" == 03:00 && "$NIGHT_SECONDS" == 10800 && "$MAX_DEFER_SECONDS" == 86400 && "$ACTIVITY_STALE_SECONDS" == 180 ]] ||
   fail "default policy is $UPDATE_AT/$NIGHT_SECONDS/$MAX_DEFER_SECONDS/$ACTIVITY_STALE_SECONDS"
 for given in 25:00 3:00 '03:00;reboot' ''; do

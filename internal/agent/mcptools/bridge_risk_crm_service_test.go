@@ -1,7 +1,6 @@
 package mcptools
 
 import (
-	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -9,12 +8,13 @@ import (
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/chetto1983/aura/internal/crm/crmserver"
+	"github.com/chetto1983/aura/internal/mcp"
+	mcpmanager "github.com/chetto1983/aura/internal/mcp/manager"
 )
 
-// The Go CRM declares on its tools what the table says of Relaticle's: with Aura's classifier and no table,
-// each tool it serves gets the table's answer, so that the table can go at the cutover. Its deletes have a
-// title, which heads their approval card.
-func TestCrmNeedsNoTable(t *testing.T) {
+// servedCRMTools is the tool list of the CRM service of this commit.
+func servedCRMTools(t *testing.T) []*sdkmcp.Tool {
+	t.Helper()
 	ours, theirs := sdkmcp.NewInMemoryTransports()
 	served, err := crmserver.NewMCP(nil).Connect(t.Context(), theirs, nil)
 	if err != nil {
@@ -26,35 +26,70 @@ func TestCrmNeedsNoTable(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = session.Close() }()
-
-	notServed := maps.Clone(crmRecipeActions)
-	seen := map[mcpActionClass]int{}
+	var tools []*sdkmcp.Tool
 	for tool, err := range session.Tools(t.Context(), nil) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		class, listed := crmRecipeActions[tool.Name]
-		if !listed {
-			t.Errorf("%s is not in the CRM's table", tool.Name)
-			continue
+		tools = append(tools, tool)
+	}
+	return tools
+}
+
+// What each tool of the CRM is to Aura, from its own annotations: reads never ask, what the team can
+// change back runs, and the five deletes stop the turn for a card, because nobody can restore a record
+// from MCP or the cockpit. A delete's title heads that card.
+func TestCrmNeedsNoTable(t *testing.T) {
+	policy := recipePolicy(t, mcpmanager.CRMServerName)
+	if policy.recipeSource != mcp.SourceRecipeCRM || !policy.identityScoped {
+		t.Fatalf("a crm mount's policy is source %q identity-scoped %v", policy.recipeSource, policy.identityScoped)
+	}
+	if _, ok := authoritativeRecipeActions[mcp.SourceRecipeCRM]; ok || trustedRecipeActions[mcp.SourceRecipeCRM] != nil {
+		t.Error("the CRM has a table of its own again")
+	}
+	want := map[mcpActionClass][]string{
+		mcpActionRead: {
+			"aggregate-opportunities-tool", "get-company-tool", "get-crm-schema-tool", "get-crm-summary-tool",
+			"get-note-tool", "get-opportunity-tool", "get-people-tool", "get-task-tool", "list-activity-tool",
+			"list-companies-tool", "list-notes-tool", "list-opportunities-tool", "list-people-tool", "list-tasks-tool",
+			"search", "who-ami-tool",
+		},
+		mcpActionMutate: {
+			"attach-note-to-entities-tool", "attach-task-to-entities-tool", "create-company-tool", "create-note-tool",
+			"create-opportunity-tool", "create-people-tool", "create-task-tool", "create-upload-url",
+			"detach-note-from-entities-tool", "detach-task-from-entities-tool", "update-company-tool", "update-note-tool",
+			"update-opportunity-tool", "update-people-tool", "update-task-tool", "upload-file",
+		},
+		mcpActionDestructive: {
+			"delete-company-tool", "delete-note-tool", "delete-opportunity-tool", "delete-people-tool", "delete-task-tool",
+		},
+	}
+	got := map[mcpActionClass][]string{}
+	for _, tool := range servedCRMTools(t) {
+		class := mcpActionRead
+		switch mutating, destructive := mcpToolRisk(policy, tool); {
+		case destructive:
+			class = mcpActionDestructive
+			if !strings.HasPrefix(declaredTitle(tool), "Elimina un") {
+				t.Errorf("%s is called %q on its card", tool.Name, declaredTitle(tool))
+			}
+		case mutating:
+			class = mcpActionMutate
 		}
-		delete(notServed, tool.Name)
-		seen[class]++
-		mutating, destructive := classifyToolRisk(bridgePolicy{}, tool)
-		wantMutating, wantDestructive := tableToolRisk(crmRecipeActions, tool.Name)
-		if mutating != wantMutating || destructive != wantDestructive {
-			t.Errorf("%s: its annotations give mutating %t destructive %t, the table %t %t", tool.Name, mutating, destructive, wantMutating, wantDestructive)
-		}
-		if destructive && !strings.HasPrefix(declaredTitle(tool), "Elimina un") {
-			t.Errorf("%s is called %q on its card", tool.Name, declaredTitle(tool))
+		got[class] = append(got[class], tool.Name)
+	}
+	for class, names := range want {
+		if sorted := slices.Sorted(slices.Values(got[class])); !slices.Equal(sorted, names) {
+			t.Errorf("class %d:\n got %v\nwant %v", class, sorted, names)
 		}
 	}
-	// Creates, updates, attaches, detaches and the two that store a file; deletes.
-	if seen[mcpActionMutate] != 16 || seen[mcpActionDestructive] != 5 || seen[mcpActionRead] != 16 {
-		t.Errorf("the service serves %v by class", seen)
-	}
-	// R14: the two reads the service leaves out.
-	if left := slices.Sorted(maps.Keys(notServed)); !slices.Equal(left, []string{"fetch", "list-custom-fields-tool"}) {
-		t.Errorf("the table names %v, which the service does not serve", left)
+}
+
+// The email tools of the CRM before this one were dropped by name. The service has none, so every tool
+// it serves reaches the agent.
+func TestTheCRMHidesNoTool(t *testing.T) {
+	served := servedCRMTools(t)
+	if visible := visibleTools(mcp.SourceRecipeCRM, served); len(hiddenTools[mcp.SourceRecipeCRM]) != 0 || len(visible) != len(served) {
+		t.Fatalf("hidden %v, %d visible of %d", hiddenTools[mcp.SourceRecipeCRM], len(visible), len(served))
 	}
 }

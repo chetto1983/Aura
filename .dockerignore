@@ -20,8 +20,6 @@
 !docker/aura/**
 !docker/arcadedb-mcp/
 !docker/arcadedb-mcp/**
-!docker/aura-crm-go/
-!docker/aura-crm-go/**
 !docker/aura-crm/
 !docker/aura-crm/**
 !docker/caddy/

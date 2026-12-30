@@ -20,8 +20,9 @@ A stage, a task status or a priority is written with an option label FROM THE SC
 
 ## Search before you create
 
-The CRM does not stop every duplicate: two companies with the same name are both created. So, before
-`create-people-tool` or `create-company-tool`, look the record up:
+An email or a web domain the CRM already has is refused, with whose it is. A name is not: two companies
+with the same name are both created. So, before `create-people-tool` or `create-company-tool`, look the
+record up:
 1. A person with an email: `crm__list-people-tool {filter: {custom_fields: {emails: {$has_any:
    ["<email>"]}}}}`. `$eq` is refused on emails and domains.
 2. A company with a website or an email domain: `crm__list-companies-tool {filter: {custom_fields:
@@ -31,8 +32,7 @@ The CRM does not stop every duplicate: two companies with the same name are both
    `search` answers titles and URLs: the record id is what the URL ends with.
 
 One clear match: update it, do not create. Several plausible matches: ask the operator which one,
-naming them. No match: create, with the email in lower case: the CRM may take the same address in
-other letters for a new one.
+naming them. No match: create.
 
 ## A person's phone, email, role or company
 

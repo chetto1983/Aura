@@ -1597,12 +1597,11 @@ jobs:
     timeout-minutes: 25
     # The first-party MCP resource servers behind a real `aura serve` as their OAuth issuer: per
     # subject, WhatsApp and memory each show one token's data and never another's, and
-    # the team CRM signs each subject in as its own person and serves the tools its risk tables
-    # pin. scripts/mcp_live_integration.sh starts its own Postgres and ArcadeDB containers, brings
+    # the team CRM signs each subject in as its own person and serves the tools of this
+    # commit. scripts/mcp_live_integration.sh starts its own Postgres and ArcadeDB containers, brings
     # up aura serve and the memory MCP (both built from this commit, under `env -i` allowlists),
     # the published WhatsApp MCP and the CRM built from docker/aura-crm, then
     # runs the tier and removes all of it; this job provides only the stateless embedding sidecar.
-    # It runs once per CRM server: Relaticle, and the service in Go that will take its place.
     # NO-SKIP-AS-GREEN: the tier t.Fatals under $CI when any env it reads is unset.
     env:
       CI: "true"
@@ -1659,14 +1658,6 @@ jobs:
           fi
 
       - name: Live mcp_live_integration tier
-        run: bash scripts/mcp_live_integration.sh
-
-      # The same tier once more with the CRM service in Go on an empty database: most of the CRM's
-      # scenarios, about two minutes. A step, not a matrix leg, because the test ledger
-      # knows a job's artifact by the job's name.
-      - name: Live mcp_live_integration tier, CRM in Go
-        env:
-          AURA_CRM_LIVE_SERVER: go
         run: bash scripts/mcp_live_integration.sh
 
       - name: Tear down

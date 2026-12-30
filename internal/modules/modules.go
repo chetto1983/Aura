@@ -31,7 +31,7 @@ var all = []Module{
 		Name:       CRM,
 		Recipe:     mcp.SourceRecipeCRM,
 		Skill:      "crm-aura",
-		Containers: []string{"aura-crm", "aura-crm-worker", "aura-crm-scheduler"},
+		Containers: []string{"aura-crm"},
 	},
 }
 

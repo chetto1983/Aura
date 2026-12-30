@@ -1,6 +1,6 @@
 # What Relaticle answered
 
-A synthetic CRM and what Relaticle 3.17.0, with `docker/aura-crm` laid over it, answered to a fixed list
+A synthetic CRM and what Relaticle 3.17.0, with the overlay Aura had for it, answered to a fixed list
 of questions about it. The tests of the Go service load the rows, ask the same questions and compare
 ([spec](../../../../docs/superpowers/specs/2026-12-27-crm-go-design.md), section 9). Everyone in it is
 invented, and every address ends in `.example`, `.test` or `.invalid`.

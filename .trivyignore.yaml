@@ -88,7 +88,7 @@ vulnerabilities:
   # base ships libc6 2.41-12+deb13u5 (fixed in deb13u6) and libssl3t64 3.5.9-1~deb13u1 (fixed in
   # 3.5.10-1~deb13u1), with no package manager to upgrade them. Like the zlib1g and libzstd1
   # entries above, an OS purl also hides the same version in any other Debian 13.8 image the scan
-  # reads (whatsapp-mcp, aura-crm) until that image's own upgrade moves past it. The operator
+  # reads (whatsapp-mcp) until that image's own upgrade moves past it. The operator
   # approved this on 2026-12-09 (issue #354).
   - id: CVE-2026-136270
     purls:

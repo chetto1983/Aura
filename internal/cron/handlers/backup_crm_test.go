@@ -122,6 +122,38 @@ func TestBackupRunAnAuraFailureStillDumpsTheCRM(t *testing.T) {
 	}
 }
 
+// The copy the move to the Go CRM took (deploy/aura-crm-cutover.sh) is the updater's to delete: the
+// nightly retention leaves it alone however old it is.
+func TestBackupRetentionLeavesTheCopyOfTheCutoverAlone(t *testing.T) {
+	dir := t.TempDir()
+	setBackupEnv(t, dir)
+	t.Setenv("AURA_CRM_DB_PASSWORD", "crm-secret")
+	old := time.Now().Add(-365 * 24 * time.Hour)
+	kept := []string{"crm-before-go.dump", "crm-before-go-files.tar", "crm-before-go.counts"}
+	for _, name := range append(kept, "aura_crm-20200101T000000Z.dump") {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte("old"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(path, old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var got recordedDumps
+	if _, err := fakePostgresHandler(got.dumper("")).Run(context.Background(), Job{}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	for _, name := range kept {
+		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
+			t.Errorf("the nightly backup touched %s: %v", name, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, "aura_crm-20200101T000000Z.dump")); !os.IsNotExist(err) {
+		t.Error("the retention swept nothing, so this test proves nothing")
+	}
+}
+
 // A second entry in the list is dumped under its own prefix, as its own role, with no other change.
 func TestEverySidecarDatabaseIsBackedUp(t *testing.T) {
 	dir := t.TempDir()
