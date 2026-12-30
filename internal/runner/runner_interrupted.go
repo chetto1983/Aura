@@ -48,6 +48,8 @@ func interruptionReason(cause error) conversations.InterruptedReason {
 		return conversations.InterruptedUnavailable
 	case "permission":
 		return conversations.InterruptedPermission
+	case "credit":
+		return conversations.InterruptedCredit
 	case "invalid":
 		return conversations.InterruptedInvalid
 	default:
@@ -62,6 +64,7 @@ var interruptionPhrases = map[conversations.InterruptedReason]string{
 	conversations.InterruptedTimeout:     "the model did not answer in time",
 	conversations.InterruptedUnavailable: "the model provider was unavailable or overloaded",
 	conversations.InterruptedPermission:  "the model provider refused the request",
+	conversations.InterruptedCredit:      "the model provider's account has run out of credit",
 	conversations.InterruptedInvalid:     "the model provider rejected the request",
 	conversations.InterruptedInternal:    "an internal error stopped it",
 }
