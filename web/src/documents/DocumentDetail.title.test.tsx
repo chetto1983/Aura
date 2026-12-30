@@ -232,6 +232,23 @@ describe('a title that is refused', () => {
     await ready('Va bene, avanti');
   });
 
+  it('says both that a value changed and that the title may have', async () => {
+    const { server } = await open();
+    server.refuseTitle = 'title_unsettled';
+    const original = fetch;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
+        urlOf(input).endsWith('/review')
+          ? Promise.resolve(Response.json({ ok: true, confirmed: false }))
+          : original(input, init),
+      ),
+    );
+    type('Fattura marzo');
+    fireEvent.click(button('Va bene, avanti'));
+    expect(await screen.findByText(/Un valore è cambiato.*Non so se il titolo/)).toBeTruthy();
+  });
+
   it('keeps the page when the renamed document cannot be read', async () => {
     const { server, path } = await open();
     server.refuse = (method, asked) =>
@@ -260,7 +277,7 @@ describe('a title that is refused', () => {
 
 describe('a title that may have changed', () => {
   const LOOK =
-    'Non so se il titolo è cambiato. Cerca il documento nell’elenco: può avere già il nome nuovo.';
+    'Non so se il titolo è cambiato. Prima di riprovare, cerca il documento nell’elenco: può avere già il nome nuovo.';
 
   it('sends the person to the list when the server cannot say', async () => {
     const { server } = await open();

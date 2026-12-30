@@ -218,7 +218,7 @@ export function DocumentLabelPicker({
             setSearch('');
           }}
         >
-          {choices}
+          <div id={listId}>{choices}</div>
         </Drawer>
       </>
     );

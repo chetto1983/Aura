@@ -117,14 +117,18 @@ export function DocumentPreview({
   const opener = useRef<HTMLButtonElement>(null);
   const closer = useRef<HTMLButtonElement>(null);
   const wasFull = useRef(false);
+  const page = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (wasFull.current === full) return;
     wasFull.current = full;
-    (full ? closer : opener).current?.focus();
+    // A phone turned while the paper was whole has no button to go back to: the paper takes the focus.
+    ((full ? closer : opener).current ?? page.current)?.focus();
   }, [full]);
   const title = titleOf(doc.file_name);
   return (
     <div
+      ref={page}
+      tabIndex={-1}
       {...(full
         ? {
             role: 'dialog',
@@ -140,7 +144,7 @@ export function DocumentPreview({
       className={
         full
           ? 'fixed inset-0 z-50 flex flex-col bg-surface-3 pb-[env(safe-area-inset-bottom)]'
-          : 'flex h-full min-h-0 flex-col bg-surface-3'
+          : 'flex h-full min-h-0 flex-col bg-surface-3 outline-none'
       }
     >
       {full && (

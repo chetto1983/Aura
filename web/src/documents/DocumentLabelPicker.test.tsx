@@ -53,6 +53,10 @@ it('is a sheet on a phone, and brings no keyboard until its box is tapped', asyn
   fireEvent.click(opener);
   const sheet = await screen.findByRole('dialog', { name: 'Corrispondente' });
   expect(within(sheet).getByTestId('sheet-content')).toBeTruthy();
+  // What the field says it controls is in the sheet.
+  expect(
+    sheet.querySelector(`#${CSS.escape(opener.getAttribute('aria-controls') ?? '')}`),
+  ).not.toBeNull();
   expect(within(sheet).getByPlaceholderText('Cerca o crea un corrispondente…')).toBeTruthy();
   expect(document.activeElement?.matches('input, textarea')).toBe(false);
   expect(sheet.contains(document.activeElement)).toBe(true);

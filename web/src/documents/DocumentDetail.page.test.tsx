@@ -474,6 +474,9 @@ describe('the open document on the phone', () => {
     fireEvent.click(within(full).getByRole('button', { name: 'Chiudi' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('link', { name: 'Scarica' })).toBeTruthy();
+    // The button that opened it is gone with the phone's layout: the focus stays on the paper.
+    expect(document.activeElement?.contains(paper)).toBe(true);
+    expect(document.activeElement).not.toBe(document.body);
   });
 
   it('gives the phone’s Back to the whole screen first', async () => {

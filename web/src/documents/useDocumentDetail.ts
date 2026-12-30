@@ -252,7 +252,10 @@ export function useDocumentDetail({
         }
         const but = refused && !renamed.unsure && (fieldsDirty || next);
         const rest = but ? t('documents.detail.restSaved') : '';
-        const told = unconfirmed || [renamed?.problem, rest].filter(Boolean).join(' ');
+        // That the title may have changed is said even beside another word on the same press.
+        const told = renamed?.unsure
+          ? [unconfirmed, renamed.problem].filter(Boolean).join(' ')
+          : unconfirmed || [renamed?.problem, rest].filter(Boolean).join(' ');
         setError(told);
         let page = { now: doc, read: false };
         if (renamed?.to) page = await follow(renamed.to.id, renamed.to.file_name, signal);

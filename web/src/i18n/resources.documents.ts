@@ -221,7 +221,7 @@ export const documentsEn = {
       },
       titleFailed: 'I could not change the title. Try again.',
       titleUnsure:
-        'I do not know whether the title changed. Look for the document in the list: it may already have the new name.',
+        'I do not know whether the title changed. Before trying again, look for the document in the list: it may already have the new name.',
       restSaved: 'The rest is saved, the title is not.',
       date: 'Date',
       tag: 'Tag',
@@ -505,7 +505,7 @@ export const documentsIt = {
       },
       titleFailed: 'Non sono riuscita a cambiare il titolo. Riprova.',
       titleUnsure:
-        'Non so se il titolo è cambiato. Cerca il documento nell’elenco: può avere già il nome nuovo.',
+        'Non so se il titolo è cambiato. Prima di riprovare, cerca il documento nell’elenco: può avere già il nome nuovo.',
       restSaved: 'Il resto è salvato, il titolo no.',
       date: 'Data',
       tag: 'Etichetta',
