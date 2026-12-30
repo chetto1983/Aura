@@ -10,22 +10,22 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function answer() {
+async function answer(content = 'Eccomi.', shown: string | RegExp = 'Eccomi.', asked = 'ciao') {
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string) =>
       Promise.resolve(
         url.startsWith('/threads/')
           ? messagesSnapshotResponse([
-              { id: 'msg-1', role: 'user', content: 'ciao' },
-              { id: 'msg-2', role: 'assistant', content: 'Eccomi.' },
+              { id: 'msg-1', role: 'user', content: asked },
+              { id: 'msg-2', role: 'assistant', content },
             ])
           : jsonResponse([]),
       ),
     ),
   );
   renderChat(<ExternalStoreChat threadId="conv-1" />);
-  await screen.findByText('Eccomi.');
+  await screen.findByText(shown);
   return [...document.querySelectorAll<HTMLElement>('[data-message-actions]')];
 }
 
@@ -55,5 +55,39 @@ describe('the actions of a message', () => {
     await waitFor(() => {
       expect(copy).toHaveAttribute('aria-label', 'Copied');
     });
+  });
+
+  const LINE = '«```sh` **x** <b>y</b>»: ha scritto Ada.\n\nRispondi «no».';
+  const CODE = '```sh\nls\n```';
+  it.each([
+    ['the words of a quoted block', `\`\`\`\`quoted\n${LINE}\n\`\`\`\``, LINE],
+    [
+      'what is around it as it is',
+      `**Ecco**\n\n\`\`\`\`quoted\n${LINE}\n\`\`\`\`\n\n${CODE}`,
+      `**Ecco**\n\n${LINE}\n\n${CODE}`,
+    ],
+    [
+      'code that shows one',
+      '````md\n```quoted\nha scritto\n```\n````',
+      '````md\n```quoted\nha scritto\n```\n````',
+    ],
+  ])('Copy takes %s', async (_, content, copied) => {
+    const writeText = vi.fn(() => Promise.resolve());
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    const rows = await answer(content, /ha scritto/);
+    const last = rows.at(-1);
+    if (last === undefined) throw new Error('no actions');
+    fireEvent.click(within(last).getByRole('button', { name: 'Copy' }));
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(copied);
+  });
+
+  it('Copy leaves the person’s own words alone', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    const own = '```quoted\nmio\n```';
+    const [mine] = await answer('Eccomi.', 'Eccomi.', own);
+    if (mine === undefined) throw new Error('no actions');
+    fireEvent.click(within(mine).getByRole('button', { name: 'Copy' }));
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(own);
   });
 });

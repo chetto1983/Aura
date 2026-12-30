@@ -84,6 +84,56 @@ describe('AnswerText', () => {
     expect(container.textContent).toContain('list[1]');
   });
 
+  /** What the server sends for a followed mail's line (internal/agui/server_display_watch.go). */
+  const quoted = (text: string) => answer('a', `\`\`\`\`quoted\n${text}\n\`\`\`\``);
+
+  it.each([
+    'Preventivo tetto',
+    '**x** _y_ ~~z~~',
+    '[a](http://b.test) <http://b.test>',
+    'http://b.test www.b.test ada@example.net',
+    '# x',
+    '`x` ```y```',
+    '<b>x</b> <img src=x onerror="alert(1)">',
+    '![x](http://b.test/pixel.png)',
+    '| a | b |',
+    'x [1]',
+  ])('says %s of a followed mail in the bubble, as plain text', async (subject) => {
+    const line = `«${subject}»: ha scritto Ada.`;
+    const { container } = render(
+      <Thread turns={[user('u'), search('c', ['Alpha']), quoted(`${subject}\n${line}`)]} />,
+    );
+    await screen.findByText((_, node) => node?.tagName === 'P');
+    const bubble = container.querySelector('.aura-bubble');
+    expect(bubble?.textContent).toBe(`${subject}\n${line}`);
+    expect([...container.querySelectorAll('.aura-bubble *')].map((node) => node.tagName)).toEqual([
+      'P',
+      'BR',
+    ]);
+    expect(container.querySelector('pre, code, a, img, button')).toBeNull();
+    expect(bubble?.firstElementChild).toHaveClass('[overflow-wrap:anywhere]');
+  });
+
+  it('parts the lines of followed mails from what to answer, and leaves code alone', async () => {
+    const mails = '1. «a»: ha scritto Ada.\n2. «b»: nessuna risposta.';
+    const { container } = render(
+      <Thread
+        turns={[
+          user('u'),
+          quoted(`${mails}\n\nRispondi «non serve più».`),
+          user('u2'),
+          { ...answer('b', '```text\nun  blocco\n```'), id: 'b' },
+        ]}
+      />,
+    );
+    await screen.findByText('Rispondi «non serve più».');
+    expect([...container.querySelectorAll('.aura-bubble p')].map((p) => p.textContent)).toEqual([
+      mails,
+      'Rispondi «non serve più».',
+    ]);
+    expect(container.querySelector('pre')?.textContent).toContain('un  blocco');
+  });
+
   it('keeps an open card open while the answer goes on', async () => {
     const before = [user('u'), search('c', ['Alpha'])];
     const { rerender } = render(<Thread turns={[...before, answer('a', 'So [1]')]} />);
