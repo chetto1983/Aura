@@ -10,7 +10,7 @@ import (
 )
 
 var (
-	errNotAPhone = errors.New("non è un numero di telefono valido con il prefisso internazionale, come +39 02 1234567")
+	errNotAPhone = errors.New("non è un numero di telefono valido: scrivilo come 02 1234567, o con il prefisso se è estero, come +41 44 668 18 00")
 	errTwoPhones = errors.New("non è un numero solo: scrivi un numero per volta, e un interno come +39 02 1234567 int. 12")
 )
 
