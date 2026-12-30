@@ -88,3 +88,37 @@ func TestBounded(t *testing.T) {
 		}
 	}
 }
+
+// A correspondent was filled as "Ditta: Serramenti Aldighieri S.r.l." (lab VM, 2026-12-30).
+func TestWithoutLabel(t *testing.T) {
+	for name, want := range map[string]string{
+		"Ditta: Serramenti Aldighieri S.r.l.": "Serramenti Aldighieri S.r.l.",
+		"CLIENTE : Rossi":                     "Rossi",
+		"Fornitore:Rossi":                     "Rossi",
+		"Destinatario:\u00a0Rossi":            "Rossi",
+		"Mittente: Ottavio Lanzarini":         "Ottavio Lanzarini",
+		"Customer: Smith Ltd":                 "Smith Ltd",
+		"Supplier: Smith":                     "Smith",
+		"Messrs. Smith & Sons":                "Smith & Sons",
+		"Spett.le Rossi S.r.l.":               "Rossi S.r.l.",
+		"Spett. le Rossi":                     "Rossi",
+		"SPETTABILE Rossi":                    "Rossi",
+		"Spett. Rossi":                        "Rossi",
+		"Spett.li: Rossi":                     "Rossi",
+		"Spett.le Ditta: Rossi":               "Rossi",
+		"Cliente: Spett.le Rossi":             "Rossi",
+		// A word of the name, and not a label of it.
+		"Ditta Rossi Mario":         "Ditta Rossi Mario",
+		"Spettacoli Rossi S.r.l.":   "Spettacoli Rossi S.r.l.",
+		"Clienti: Rossi":            "Clienti: Rossi",
+		"Studio Rossi: consulenza":  "Studio Rossi: consulenza",
+		"Firmani S.r.l.":            "Firmani S.r.l.",
+		"Fromagerie Dupont: Milano": "Fromagerie Dupont: Milano",
+		"Ditta:":                    "Ditta:",
+		"":                          "",
+	} {
+		if got := WithoutLabel(name); got != want {
+			t.Errorf("WithoutLabel(%q) = %q, want %q", name, got, want)
+		}
+	}
+}

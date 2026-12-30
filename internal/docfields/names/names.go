@@ -113,6 +113,24 @@ func Index(text, name []string) int {
 	return -1
 }
 
+// partyLabel is what a paper writes before a party's name to say which one it is: "Ditta:", "Customer :",
+// "Spett.le", which needs no colon. Without its colon "Ditta" can be the name's own first word.
+var partyLabel = regexp.MustCompile(`(?i)^(?:(?:ditta|cliente|fornitore|mittente|destinatario|company|firm|customer|client|` +
+	`supplier|vendor|sender|from|recipient|addressee)` + Space + `*:|(?:spett(?:\.` + Space + `?l[ei]|l[ei]|abil[ei]|\.)|messrs)\.?(?::|` + Space + `))` + Space + `*`)
+
+// WithoutLabel is name without the labels before it: "Spett.le Ditta: Rossi S.r.l." is "Rossi S.r.l.".
+// A name that is nothing else stays as it is.
+func WithoutLabel(name string) string {
+	bare := strings.TrimSpace(name)
+	for {
+		next := partyLabel.ReplaceAllString(bare, "")
+		if next == bare || next == "" {
+			return bare
+		}
+		bare = next
+	}
+}
+
 // Bounded is a name taken from a paper as it may be shown: one line, without control and invisible
 // characters. ok is false for one longer than MaxRunes, or with no letter: a customer's number.
 func Bounded(name string) (bounded string, ok bool) {

@@ -25,7 +25,7 @@ var (
 	employee = regexp.MustCompile(`(?i)(?:^|[^\pL\pN_])(?:dipendente|lavoratore)[\s\pZ]*:[\s\pZ]*[^\n]*?(?:\n|\t| {2}|[,;]| - |$)`)
 	// description is an article or a preposition before a small letter: "A tutto il personale".
 	description = regexp.MustCompile(`^(?:(?:Il|Lo|La|I|Gli|Le|Un|Una|A|Al|Allo|Alla|Ai|Agli|Alle|Da|Dal|Dalla|Per|Con|In) |L['’])[a-zà-öø-ÿ]`)
-	leadPattern = regexp.MustCompile(`(?i)^(?:(?:elaborat|emess|redatt|inviat|fornit|rilasciat|compilat)[oaie] da|a cura di|tra|mittente:|da:) +`)
+	leadPattern = regexp.MustCompile(`(?i)^(?:(?:elaborat|emess|redatt|inviat|fornit|rilasciat|compilat)[oaie] da|a cura di|tra|da:) +`)
 	tailPattern = regexp.MustCompile(`(?i) *(?:, *(?:residente|con sede|nat[oa]|domiciliat[oa])(?:[^\pL\pN_].*)?|\([^)]*\))$`)
 )
 
@@ -97,11 +97,11 @@ func couldBeAName(piece string) bool {
 	return letters >= 3 && capital && digits < 5 && !notAName.MatchString(piece) && !description.MatchString(piece)
 }
 
-// cleanName is the name in a piece without the words around it: a leading "Elaborato da", whatever
+// cleanName is the name in a piece without the words around it: a leading "Elaborato da" or "Ditta:", whatever
 // follows its company form and, with no company form, a closing "(venditrice)" or ", residente a …".
 // ok is false when what is left is too long for a name.
 func cleanName(piece string) (name string, ok bool) {
-	name = leadPattern.ReplaceAllString(piece, "")
+	name = names.WithoutLabel(leadPattern.ReplaceAllString(names.WithoutLabel(piece), ""))
 	if end := names.EndOfForm(name); end >= 0 {
 		name = name[:end]
 	} else if bare := strings.TrimSpace(tailPattern.ReplaceAllString(name, "")); bare != "" {

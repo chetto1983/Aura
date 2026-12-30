@@ -140,6 +140,8 @@ func TestTheWordsAroundANameGo(t *testing.T) {
 		"EMESSA DA: Rossi":                                 "EMESSA DA: Rossi",
 		"A cura di Studio Lazzarin":                        "Studio Lazzarin",
 		"Mittente: Ottavio Lanzarini":                      "Ottavio Lanzarini",
+		"Ditta: Serramenti Aldighieri S.r.l.":              "Serramenti Aldighieri S.r.l.",
+		"A cura di Ditta: Lazzarin":                        "Lazzarin",
 		"tra Berenice Toffanin (venditrice)":               "Berenice Toffanin",
 		"Berenice Toffanin, residente a Borgosile":         "Berenice Toffanin",
 		"Berenice Toffanin, nata a Borgosile (VI) il":      "Berenice Toffanin",

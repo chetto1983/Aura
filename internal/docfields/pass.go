@@ -141,7 +141,7 @@ func (l passLists) extract(pair string) (Value, bool) {
 		}
 		v.Field, v.ValueKey = FieldDocumentDate, date
 	case slices.Contains(counterpartyKeys, name):
-		party, ok := names.Bounded(value)
+		party, ok := names.Bounded(names.WithoutLabel(value))
 		if !ok || l.own(party) {
 			return Value{}, false
 		}
