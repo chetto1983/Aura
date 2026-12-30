@@ -1,6 +1,6 @@
 # The CRM in Go, part 3: the runs on the lab VM
 
-- **Plan:** `docs/superpowers/plans/2026-12-27-crm-go-3-settings-files.md`. **Spec:** `docs/superpowers/specs/2026-12-27-crm-go-design.md`.
+- **Plan:** crm-go-3-settings-files, closed on 2026-12-30 and read from git. **Spec:** `docs/superpowers/specs/2026-12-27-crm-go-design.md`.
 - **How:** as in part 2: only `aura-crm` is swapped, with the CRM module off, and Aura is not restarted; Relaticle goes back at the end. The cockpit in
   the operator's Chrome, records marked `[aura-misura]`.
 
@@ -75,3 +75,17 @@ With a lab build of Aura of the same commit and the operator's Android phone, in
 again, it takes the new one.
 
 **It does not prove** a long press on a file (it can still open it outside the app, on the sign-in page), an iPhone, nor the hourly turn after the first.
+
+## The way back to Relaticle, on the workstation (2026-12-30, `3b3ff35a0`)
+
+`bash scripts/crm_oracle.sh back` with `AURA_CRM_ORACLE_SETTINGS=1`, 26 min 52 s: Go writes, Relaticle 3.17.0 takes its place on the same tables and bucket, and is asked.
+
+| | |
+|---|---|
+| Records | 343 written by 833 calls; Relaticle opens, lists and finds the 337 that are left, and not the 6 deleted; 1,854 questions, no difference beyond the accepted ones |
+| Files and settings | 86 scenarios; 965 questions, no difference but the empty fields made after a record (W81), which Relaticle leaves out |
+| Files | Relaticle opens a PDF and a PNG that Go attached, Go a Word file of Relaticle's, byte for byte; each one's cleaning takes what the other left unlinked |
+| Phones | without a country code (W61) and several in one contact (W70), both played |
+| The Go service at the end | 13.6 MiB of memory; its image is 66 MB (46 MB in part 2) |
+
+**It does not prove** a file Relaticle had left half sent before the change (it has no row, so Go never cleans it).

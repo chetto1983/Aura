@@ -24,7 +24,7 @@ function texts(message: ReturnType<typeof project>): string[] {
 }
 
 describe('persisted interrupted rounds', () => {
-  it.each(['stopped', 'timeout', 'unavailable', 'permission', 'invalid', 'internal'])(
+  it.each(['stopped', 'timeout', 'unavailable', 'permission', 'credit', 'invalid', 'internal'])(
     'carries the %s code and drops the English text',
     (code) => {
       const message = project({ interrupted: code });
