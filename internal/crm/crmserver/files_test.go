@@ -29,6 +29,8 @@ import (
 type filing struct {
 	changing
 	bucket    objectstore.Store
+	store     *crm.Store
+	files     *crm.Files
 	colleague string
 	// later is how much later than now the service believes it is, in seconds.
 	later *atomic.Int64
@@ -39,10 +41,11 @@ func newFiling(t *testing.T, bucket objectstore.Store) filing {
 	recording := crmtest.ReadRecording(t)
 	pool := crmtest.Open(t, crmtest.RecordedDatabase(t))
 	later := &atomic.Int64{}
-	store := crm.New(pool, crm.Options{BaseURL: "http://crm.test", Files: filesIn(t, bucket), Now: func() time.Time {
+	files := filesIn(t, bucket)
+	store := crm.New(pool, crm.Options{BaseURL: "http://crm.test", Files: files, Now: func() time.Time {
 		return time.Now().Add(time.Duration(later.Load()) * time.Second)
 	}})
-	return filing{changing{serve(t, store, recording), t, pool, recording.People[0].Email}, bucket, recording.People[1].Email, later}
+	return filing{changing{serve(t, store, recording), t, pool, recording.People[0].Email}, bucket, store, files, recording.People[1].Email, later}
 }
 
 // as is the same service called by another person.

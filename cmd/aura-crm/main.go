@@ -45,6 +45,7 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	// From here on a stop lets the calls in progress finish; before, it ends the process at once.
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	defer startCleaning(ctx, logger, store, files)()
 	logger.Info("listening", "addr", cfg.listen, "timezone", cfg.timezone)
 	return mcpresource.Serve(ctx, cfg.listen, handler, logger)
 }
