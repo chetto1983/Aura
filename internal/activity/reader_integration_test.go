@@ -18,6 +18,7 @@ import (
 	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/db/sqlc"
 	"github.com/chetto1983/aura/internal/dbtest/pgtest"
+	"github.com/chetto1983/aura/internal/documents"
 	"github.com/chetto1983/aura/internal/toolapprovals"
 )
 
@@ -128,6 +129,7 @@ func TestSnapshotApprovalsTwoIdentities(t *testing.T) {
 	reader := Reader{
 		Scheduler: cron.New(pool),
 		Approvals: seed.store,
+		Jobs:      documents.NewPostgresIngestionJobStore(pool),
 		Zone:      func(context.Context, string) *time.Location { return loc },
 		Now:       func() time.Time { return now },
 	}
@@ -222,6 +224,7 @@ func TestSnapshotApprovalOutcomeAndDetailsRoundTrip(t *testing.T) {
 
 	snap, err := Reader{
 		Scheduler: cron.New(pool), Approvals: seed.store,
+		Jobs: documents.NewPostgresIngestionJobStore(pool),
 		Zone: func(context.Context, string) *time.Location { return loc }, Now: func() time.Time { return now },
 	}.Snapshot(ctx, owner)
 	if err != nil {
@@ -276,6 +279,7 @@ func TestSnapshotLeavesMailRunsOut(t *testing.T) {
 	}
 	snap, err := Reader{
 		Scheduler: cron.New(pool), Approvals: seed.store,
+		Jobs: documents.NewPostgresIngestionJobStore(pool),
 		Zone: func(context.Context, string) *time.Location { return loc }, Now: func() time.Time { return now },
 	}.Snapshot(ctx, owner)
 	if err != nil {

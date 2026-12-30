@@ -14,7 +14,7 @@ import (
 
 func TestQueuedWorkerCancellationDeliversWithoutStartingModel(t *testing.T) {
 	pool := delegationDisposablePool(t)
-	owner, conv := seedDelegationDeliveryConversation(t, pool)
+	owner, conv := seedOwnerAndConversation(t, pool)
 	store := documents.NewPostgresIngestionJobStore(pool)
 	job, err := store.Create(t.Context(), documents.CreateIngestionJobRequest{
 		IdentityID: owner, JobType: JobTypeSwarmDelegation, Status: "queued", IdempotencyKey: uuid.NewString(), MaxAttempts: 3,
@@ -61,7 +61,7 @@ func TestQueuedWorkerCancellationDeliversWithoutStartingModel(t *testing.T) {
 	// No client or registry exists: constructing an agent cannot pass this proof.
 	loop := &DelegationClaimLoop{Store: store, IdentityID: owner, WorkerID: controlClaimOwner,
 		Worker:   RunConfig{Cfg: config.Config{RunDir: t.TempDir()}},
-		Delivery: &DelegationDelivery{Recorder: recorder, Steer: &fakeSteerPublisher{}, Archiver: successfulReportArchiver()},
+		Delivery: &DelegationDelivery{Recorder: recorder},
 	}
 	if err := loop.processJob(t.Context(), claimed[0]); err != nil {
 		t.Fatal(err)
@@ -83,7 +83,7 @@ func TestQueuedWorkerCancellationDeliversWithoutStartingModel(t *testing.T) {
 
 func TestQueuedWorkerCancellationCannotOverwritePendingDeliveryOrLaterAttempt(t *testing.T) {
 	pool := delegationDisposablePool(t)
-	owner, conv := seedDelegationDeliveryConversation(t, pool)
+	owner, conv := seedOwnerAndConversation(t, pool)
 	store, job := claimedControlJob(t, pool, owner, conv)
 	req := documents.QueuedWorkerCancellationRequest{IdentityID: owner, ConversationID: conv, ChildID: "w-control", JobID: job.ID}
 	if err := store.RequestQueuedWorkerCancellation(t.Context(), req); !errors.Is(err, documents.ErrIngestionJobLeaseLost) {
@@ -101,7 +101,7 @@ func TestQueuedWorkerCancellationCannotOverwritePendingDeliveryOrLaterAttempt(t 
 		t.Fatal(err)
 	}
 
-	owner, conv = seedDelegationDeliveryConversation(t, pool)
+	owner, conv = seedOwnerAndConversation(t, pool)
 	_, other := claimedControlJob(t, pool, owner, conv)
 	req.IdentityID, req.ConversationID = owner, conv
 	other.Payload["pending_delivery"] = map[string]any{"target_status": "succeeded"}

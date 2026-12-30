@@ -2,6 +2,7 @@ package assets
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"slices"
 	"sort"
@@ -236,6 +237,10 @@ func (s *fakeAssetStore) SetResult(_ context.Context, id, identityID string, res
 
 // Adoption is a no-op here: the fake has no unclaimed-thread notion, and every test
 // that exercises the real claim drives the store.
+func (s *fakeAssetStore) BringIntoThread(context.Context, string, string, string, string) (Asset, error) {
+	return Asset{}, errors.New("no worker delivers through this store")
+}
+
 func (s *fakeAssetStore) AdoptIntoThread(_ context.Context, id, identityID, threadID string) (Asset, error) {
 	return s.update(id, identityID, func(a *Asset) {
 		if a.ThreadID == "" {

@@ -86,8 +86,8 @@ type serveEnv struct {
 	assetProcessingWorker *runtimeProcessingWorkers
 
 	// delegationWorker claims durable swarm_delegation ingestion jobs (Phase 51,
-	// SWARM-03/09) and runs each through the swarm engine's own runChild, pushing
-	// the consolidated report via steer.SourceWorker. runServe Start/Stops it with
+	// SWARM-03/09) and runs each through the swarm engine's own runChild, and
+	// answers each job that ended (serve_job_answers.go). runServe Start/Stops it with
 	// the daemon, same lifecycle as assetProcessingWorker.
 	delegationWorker *runtimeProcessingWorkers
 

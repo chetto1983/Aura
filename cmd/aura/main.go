@@ -283,17 +283,12 @@ func buildBaseRegistryWithHandles(
 	// budget/registry/client/llmCfg/convID off the tool-call ctx (agent.WithSwarmContext).
 	swarmAdapter := swarm.NewRunnerAdapter(*cfg)
 	automaticDelegation := cfg.AGUIRun.Detach && cfg.AGUISteer.Enabled && taskStorePool(ts) != nil
-	// SWARM-03/09: a top-level swarm_spawn call needs the durable delegation queue
-	// (aura.ingestion_jobs, job_type=swarm_delegation) to background instead of
-	// blocking the turn. Only wired when a real pool exists — the same nil-guard
-	// DocumentOpen uses just above — so a pool-less boot (tests, some CLI paths)
-	// keeps the synchronous path byte-for-byte unchanged (RunnerAdapter.Enqueuer stays
-	// nil, and swarm.Run's background branch is a strict no-op without it).
-	if pool := taskStorePool(ts); pool != nil {
-		swarmAdapter.Enqueuer = &swarm.DelegationEnqueuer{
-			Store:      documents.NewPostgresIngestionJobStore(pool),
-			WakeParent: automaticDelegation,
-		}
+	// SWARM-03/09: a top-level swarm_spawn call goes to the background only where its answer can come
+	// back by itself, as a run of its own: the queue (aura.ingestion_jobs, job_type=swarm_delegation),
+	// the detached runs and the inbox its reports wait in. Without them the call keeps the synchronous
+	// path: RunnerAdapter.Enqueuer stays nil, and its results are the call's own.
+	if automaticDelegation {
+		swarmAdapter.Enqueuer = &swarm.DelegationEnqueuer{Store: documents.NewPostgresIngestionJobStore(taskStorePool(ts))}
 	}
 	reg.Register(&tools.SwarmSpawn{Runner: swarmAdapter, WakeParent: automaticDelegation, Caps: tools.SwarmCaps{
 		MaxGoals:      cfg.MaxSwarmGoals,

@@ -85,10 +85,8 @@ func runDelegation(t *testing.T, client llm.Client, setup func(*RunConfig)) *fak
 		Payload: map[string]any{"goal": "send the note", "conversation_id": "conv1", "fanout_key": "f1"},
 	}}}
 	loop := &DelegationClaimLoop{
-		Store: store,
-		Delivery: &DelegationDelivery{
-			Recorder: &fakeConversationRecorder{}, Steer: &fakeSteerPublisher{}, Archiver: successfulReportArchiver(),
-		},
+		Store:      store,
+		Delivery:   delivering(&fakeJobResults{}),
 		IdentityID: retryIdentityID, Worker: rc, LeaseDuration: time.Minute,
 	}
 	if _, err := loop.ProcessOnce(withToolCtx(context.Background(), t)); err != nil {
@@ -192,7 +190,7 @@ func TestDelegationRetriesOnlyAWorkerThatChangedNothing(t *testing.T) {
 				t.Fatalf("staged delivery = %+v, %v", staged, err)
 			}
 			if staged.Report.Status != StatusFailed {
-				t.Fatalf("report status = %q, want %q: the card prints the reason only for a failure", staged.Report.Status, StatusFailed)
+				t.Fatalf("report status = %q, want %q", staged.Report.Status, StatusFailed)
 			}
 			for _, want := range []string{"Not retried", tc.wantCause} {
 				if !strings.Contains(staged.Report.Error, want) {

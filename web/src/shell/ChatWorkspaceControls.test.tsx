@@ -4,6 +4,7 @@ import '../i18n/i18n';
 import { IDLE_CHAT_ACTIVITY, usePublishChatActivity } from '../chat/presence/chatActivity';
 import { ChatActivityProvider } from '../chat/presence/ChatActivityProvider';
 import { VoiceModeContext, type VoiceModeState } from '../chat/voice/voiceModeContext';
+import { QueryWrapper } from '../test/QueryWrapper';
 import { ChatWorkspaceControls } from './ChatWorkspaceControls';
 
 // ChatWorkspaceControls.test.tsx — a 37F plan 14 deviation test. The plan's own acceptance
@@ -53,6 +54,7 @@ function renderControls(
       </VoiceModeContext.Provider>
       {running ? <RunningChat /> : null}
     </ChatActivityProvider>,
+    { wrapper: QueryWrapper },
   );
 }
 
@@ -89,6 +91,7 @@ describe('ChatWorkspaceControls', () => {
           />
         </VoiceModeContext.Provider>
       </ChatActivityProvider>,
+      { wrapper: QueryWrapper },
     );
     expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
       'Activity',
@@ -107,7 +110,7 @@ describe('ChatWorkspaceControls', () => {
     const { container } = renderControls(vi.fn(), vi.fn(), true);
     const row = container.querySelector('[data-chat-workspace-controls]');
     const presence = screen.getByTestId('agent-presence');
-    expect(row?.children[1]).toBe(presence);
+    expect(row?.children[0]).toBe(presence);
     expect(presence.dataset.state).toBe('working');
     expect(screen.getByRole('status').textContent).toBe('Working…');
   });

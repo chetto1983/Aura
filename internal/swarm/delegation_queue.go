@@ -6,9 +6,8 @@
 // SAME runChild every synchronous worker uses -- one worker construction, one
 // event loop, so this new path cannot drift from runChild's own
 // delegated-dispatch-reservation fix (959467847) or its idempotency guard
-// (76ad00053). The consolidated report re-enters the conversation via the
-// shipped steer rail under steer.SourceWorker (D-04), never a second delivery
-// mechanism or envelope.
+// (76ad00053). A worker's report waits in the queue of its job (delegation_delivery.go)
+// until the job's own answer brings it to the person.
 package swarm
 
 import (
@@ -16,9 +15,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
+	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/documents"
 	"github.com/chetto1983/aura/internal/identityctx"
 )
@@ -47,6 +48,8 @@ const DelegationRetryBackoff = 15 * time.Second
 // SWARM-01's goal/context split (plan 51-03); until that split lands, the
 // full brief travels in Goal and Context stays empty.
 type DelegationPayload struct {
+	// Title names the whole swarm_spawn call for the person; every worker of it carries the same.
+	Title          string `json:"title"`
 	Goal           string `json:"goal"`
 	Context        string `json:"context,omitempty"`
 	ConversationID string `json:"conversation_id"`
@@ -60,10 +63,9 @@ type DelegationPayload struct {
 	// files, instead of every background worker sharing runChild's own "w1"
 	// fallback. GoalIndex is this goal's position in the ORIGINAL swarm_spawn
 	// call -- runWithHeartbeat always calls runChild with a hardcoded index 0,
-	// so deliverSuccess/deliverDeadLetter restore the real index from here.
+	// so WorkerResult restores the real index from here.
 	// FanoutKey is the ONE identity every goal of the SAME swarm_spawn call
-	// shares (delegationFanoutKey) -- the grouping key the fan-out nudge sweep
-	// (delegation_fanout.go) claims and delivers by.
+	// shares (delegationFanoutKey): it names the job, which has one answer.
 	ChildID   string `json:"child_id,omitempty"`
 	GoalIndex int    `json:"goal_index,omitempty"`
 	FanoutKey string `json:"fanout_key,omitempty"`
@@ -76,18 +78,14 @@ type DelegationPayload struct {
 	// a fresh brief.
 	Resume            *DelegationResumeState `json:"resume,omitempty"`
 	OperatorCancelled bool                   `json:"operator_cancelled,omitempty"`
-	WakeParent        bool                   `json:"wake_parent,omitempty"`
 }
 
-// SteerPublisher is the narrow steer-push seam the claim loop needs to
-// deliver a consolidated worker report (D-04). Declared HERE (the consuming
-// package), never importing a concrete steer type directly -- the same shape
-// as SteerInbox (internal/agent/llm_agent_steer.go) and ChannelDeliverer
-// (internal/cron/deliver.go). *steer.PostgresStore satisfies this by
-// construction. A terminal report is pushed through the idempotent, fan-out keyed
-// PushDelegationResultIdempotent (idempotentSteerPublisher, delegation_delivery.go).
-type SteerPublisher interface {
-	Push(conv, source, text string) error
+// deliveredBefore are the files the worker delivered before it stopped to ask.
+func (p DelegationPayload) deliveredBefore() []ReportFile {
+	if p.Resume == nil {
+		return nil
+	}
+	return slices.Clone(p.Resume.Files)
 }
 
 // DelegationJobStore is the seam over the shared Postgres ingestion-job queue
@@ -121,10 +119,8 @@ type DelegationJobStore interface {
 // job from its payload.
 type DelegationClaimLoop struct {
 	Store DelegationJobStore
-	// Delivery is the SC#1 conversation record + present-operator steer push +
-	// absent-operator channel nudge (plan 51-10, delegation_delivery.go). A nil
-	// Delivery degrades deliverSuccess to a hard config error (Deliver's own
-	// nil-receiver guard) rather than silently skipping the SC#1 write.
+	// Delivery queues a worker's report for its job's answer. Without one the delivery is retried,
+	// never skipped.
 	Delivery      *DelegationDelivery
 	IdentityID    string
 	WorkerID      string
@@ -135,8 +131,7 @@ type DelegationClaimLoop struct {
 	// PauseParker is the 51-06b Task 1 seam: a claimed job's AwaitingInput report opens
 	// its own attributed pause and parks its row in ONE transaction (delegation_resume.go).
 	// A nil PauseParker degrades a StatusNeedsUserInput report to a hard config error
-	// (openPauseAndPark's own guard), never a silent skip -- mirrors Delivery's own
-	// nil-receiver posture for the SC#1 write.
+	// (openPauseAndPark's own guard), never a silent skip.
 	PauseParker PauseAndPark
 
 	// slots bounds the jobs in flight at once (batchSize); inFlight joins them
@@ -253,9 +248,9 @@ func (l *DelegationClaimLoop) processJob(ctx context.Context, job documents.Inge
 	// The ONE place a claimed row's identity is bound onto ctx. The claim loop's own
 	// ctx (ProcessOnce's daemon background loop, never a per-request context) carries
 	// no identityctx, and every per-identity write downstream reads it: the worker's
-	// own identity-scoped tools (delegationOperationContext), Deliver's
+	// own identity-scoped tools (delegationOperationContext) and the stopped worker's
 	// ConversationRecorder (conversations.Store.AppendTurn sets the RLS carrier from
-	// identityctx.IdentityID), and the pause-and-park question delivery. Measured live
+	// identityctx.IdentityID). Measured live
 	// 2026-08-29 (live-check/d03/RESULTS.md defect A) when only the worker had the bind:
 	// every report failed "conversation not found", the queue re-ran the WHOLE worker
 	// per attempt and dead-lettered. Binding per call site fixed it and was then
@@ -264,11 +259,11 @@ func (l *DelegationClaimLoop) processJob(ctx context.Context, job documents.Inge
 
 	payload, err := delegationPayloadFromJob(job)
 	if err != nil {
-		return l.recordFailure(ctx, job, fmt.Errorf("delegation payload: %w", err))
+		return l.recordFailure(ctx, job, ChildReport{}, fmt.Errorf("delegation payload: %w", err))
 	}
 	pending, err := pendingDeliveryFromJob(job)
 	if err != nil {
-		return l.recordFailure(ctx, job, err)
+		return l.recordFailure(ctx, job, ChildReport{}, err)
 	}
 	if payload.ChildID == "" {
 		payload.ChildID = job.ID
@@ -287,7 +282,7 @@ func (l *DelegationClaimLoop) processJob(ctx context.Context, job documents.Inge
 	// count, so a running row reclaimed after its final attempt arrives here at
 	// max+1 and must be dead-lettered without constructing another worker.
 	if job.MaxAttempts > 0 && job.AttemptCount > job.MaxAttempts {
-		return l.recordFailure(ctx, job, errors.New("delegation lease expired after final attempt"))
+		return l.recordFailure(ctx, job, ChildReport{}, errors.New("delegation lease expired after final attempt"))
 	}
 
 	// 51-06b (T-51-36, D-00's second LibreChat trap): a resume state whose
@@ -298,7 +293,7 @@ func (l *DelegationClaimLoop) processJob(ctx context.Context, job documents.Inge
 	// "lease lost mid-run", which must NOT record a failure -- a distinct case this
 	// check keeps separate).
 	if payload.Resume != nil && payload.Resume.AgentIdentity != job.IdentityID {
-		return l.recordFailure(ctx, job, fmt.Errorf(
+		return l.recordFailure(ctx, job, ChildReport{}, fmt.Errorf(
 			"delegation resume: agent identity mismatch (state=%s job=%s) -- refusing to rebuild",
 			payload.Resume.AgentIdentity, job.IdentityID))
 	}
@@ -332,14 +327,13 @@ func (l *DelegationClaimLoop) processJob(ctx context.Context, job documents.Inge
 			return l.failWithoutRetry(ctx, job, payload, report, "it would fail the same way. "+
 				"Do not delegate the same goal again.", msg)
 		}
-		return l.recordFailure(ctx, job, errors.New(msg))
+		return l.recordFailure(ctx, job, report, errors.New(msg))
 	}
 }
 
 // failWithoutRetry ends a job a new run cannot help. A retry runs the whole worker again: one that
 // has already acted could send or delete twice (prd.md §5, agent_job's rule), and one that filled the
-// model's window would pay for every page again to fill it again. The report keeps
-// the worker's own failure status, because the card prints the reason only for those.
+// model's window would pay for every page again to fill it again.
 func (l *DelegationClaimLoop) failWithoutRetry(ctx context.Context, job documents.IngestionJob, payload DelegationPayload, report ChildReport, why, cause string) error {
 	report.Error = "Not retried: " + why + " Cause: " + cause
 	slog.Warn("swarm.delegation.not_retried", "job_id", job.ID, "attempts", job.AttemptCount, "err", cause)
@@ -381,20 +375,12 @@ func (l *DelegationClaimLoop) deliverSuccess(ctx context.Context, job documents.
 }
 
 // deliverWorkerReport persists a worker's terminal report under the active lease before
-// projecting it to the conversation and steer queues. Any projection or final
+// queueing it for its job's answer. Any delivery or final
 // transition failure schedules a delivery-only retry; processJob detects the
 // staged payload on the next claim and never invokes the model again.
 func (l *DelegationClaimLoop) deliverWorkerReport(ctx context.Context, job documents.IngestionJob, payload DelegationPayload, report ChildReport, targetStatus, errorCode, errorMessage, eventType, eventMessage string) error {
-	// Goal/Attempts/GoalIndex (51-11) travel from the payload/job row, not from
-	// runChild's own report -- a worker never sees its own dispatch metadata,
-	// only its goal text as a prompt, and runWithHeartbeat always calls
-	// runChild with a hardcoded index 0 (the index only feeds the SYNCHRONOUS
-	// wave's own per-goal report slot). ChildID needs no override here: once
-	// runWithHeartbeat sets rc.ChildID = payload.ChildID, runChild's own
-	// report already carries the correct, stable id.
-	report.Goal = payload.Goal
-	report.GoalIndex = payload.GoalIndex
 	report.Attempts = job.AttemptCount
+	report.Files = append(payload.deliveredBefore(), report.Files...)
 	pending, err := l.stageTerminalDelivery(ctx, job, payload, report, targetStatus, errorCode, errorMessage,
 		eventType, eventMessage)
 	if err != nil {
@@ -405,11 +391,11 @@ func (l *DelegationClaimLoop) deliverWorkerReport(ctx context.Context, job docum
 
 // recordFailure reuses jobs_worker.go's recordHandlerFailure branch verbatim:
 // retry with backoff below max_attempts, dead_letter at the cap. No second
-// retry/backoff implementation.
-func (l *DelegationClaimLoop) recordFailure(ctx context.Context, job documents.IngestionJob, cause error) error {
-	message := cause.Error()
+// retry/backoff implementation. got is what the attempt left, which the person is still given.
+func (l *DelegationClaimLoop) recordFailure(ctx context.Context, job documents.IngestionJob, got ChildReport, cause error) error {
+	message := db.PostgresTextSafe(cause.Error())
 	if job.MaxAttempts > 0 && job.AttemptCount >= job.MaxAttempts {
-		return l.deliverDeadLetter(ctx, job, message)
+		return l.deliverDeadLetter(ctx, job, got, message)
 	}
 	if _, err := l.Store.Retry(ctx, documents.RetryIngestionJobRequest{
 		IdentityID: job.IdentityID, JobID: job.ID, WorkerID: l.workerID(),
@@ -434,7 +420,7 @@ func (l *DelegationClaimLoop) recordFailure(ctx context.Context, job documents.I
 // -- a row enqueued before this field existed. recordFailure can fire before
 // any worker ever started (a payload decode failure, an identity mismatch),
 // so there is no worker-produced child id to prefer instead.
-func (l *DelegationClaimLoop) deliverDeadLetter(ctx context.Context, job documents.IngestionJob, message string) error {
+func (l *DelegationClaimLoop) deliverDeadLetter(ctx context.Context, job documents.IngestionJob, got ChildReport, message string) error {
 	payload, err := delegationPayloadFromJob(job)
 	if err != nil {
 		slog.Warn("swarm.delegation.dead_letter_record_skipped", "job_id", job.ID, "err", err)
@@ -450,21 +436,10 @@ func (l *DelegationClaimLoop) deliverDeadLetter(ctx context.Context, job documen
 	if childID == "" {
 		childID = job.ID
 	}
-	report := ChildReport{
-		ChildID:   childID,
-		GoalIndex: payload.GoalIndex,
-		Status:    StatusDeadLetter,
-		Error:     message,
-		Goal:      payload.Goal,
-		Attempts:  job.AttemptCount,
-	}
-	pending, err := l.stageTerminalDelivery(ctx, job, payload, report, "dead_letter", "handler_failed", message,
-		"swarm_delegation.dead_letter", message)
-	if err != nil {
-		return err
-	}
 	slog.Warn("swarm.delegation.dead_letter", "job_id", job.ID, "attempts", job.AttemptCount, "err", message)
-	return l.deliverPending(ctx, job, payload, pending)
+	return l.deliverWorkerReport(ctx, job, payload, ChildReport{
+		ChildID: childID, Status: StatusDeadLetter, Error: message, Summary: got.Summary, Files: got.Files,
+	}, "dead_letter", "handler_failed", message, "swarm_delegation.dead_letter", message)
 }
 
 func (l *DelegationClaimLoop) workerID() string {

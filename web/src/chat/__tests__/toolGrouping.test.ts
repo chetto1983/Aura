@@ -55,7 +55,6 @@ describe('workStep', () => {
     ['answer text', say('here')],
     ['a system notice', tool('x', { display: { type: 'system_event' } })],
     ['a delivered file', tool('x', { display: { type: 'local_artifact' } })],
-    ["the workers' report", tool('x', { display: { type: 'swarm_report' } })],
     [
       'a deferred generation',
       tool('x', { toolName: 'video_generate', result: '{"status":"in_progress","job_id":"j"}' }),
@@ -66,6 +65,23 @@ describe('workStep', () => {
     expect(ids(messages, 1, 2)).toEqual(['b']);
     expect(workStep(messages, 1, 1)).toBeNull();
     expect(drawn(messages)).toEqual([[], ['run 0', 'part 1', 'run 2']]);
+  });
+
+  const spawn = (over: Partial<WorkPart> = {}) => tool('s', { toolName: 'swarm_spawn', ...over });
+
+  it.each<[string, Partial<WorkPart>]>([
+    ['answered', {}],
+    ['running', { result: undefined }],
+    ['refused', { isError: true }],
+  ])('a swarm_spawn call %s is not drawn: no row, no line, no break', (_, over) => {
+    const status = { type: over.result === undefined && 'result' in over ? 'running' : 'complete' };
+    const alone = [user, assistant([spawn(over)], { status })];
+    expect(drawn(alone)).toEqual([[], []]);
+    expect(isSilentMessage(alone, 1)).toBe(true);
+    expect(workStep(alone, 1, 0)).toBeNull();
+
+    const between_ = [user, assistant([tool('a'), spawn(over), tool('b')], { status })];
+    expect(ids(between_, 1, 0)).toEqual(['a', 'b']);
   });
 
   it('an image being made ends the run; a finished or failed media call is a member', () => {

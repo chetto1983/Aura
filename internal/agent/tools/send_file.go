@@ -37,6 +37,9 @@ type SendFile struct {
 	// (D-02). The ingest is best-effort: any miss keeps the path-only descriptor and never errors
 	// the turn.
 	Assets AssetDeliverer
+	// Library holds the files background workers stored; nil where there is none, and an asset_id is
+	// then refused.
+	Library AgentFiles
 }
 
 // maxSendFileBytes is the upload ceiling enforced before a descriptor is emitted
@@ -47,6 +50,7 @@ const maxSendFileBytes = 50 << 20 // 50 MiB
 
 type sendFileArgs struct {
 	Path    string `json:"path"`
+	AssetID string `json:"asset_id"`
 	Caption string `json:"caption"`
 }
 
@@ -64,6 +68,7 @@ func (a *sendFileArgs) UnmarshalJSON(data []byte) error {
 		File         string `json:"file"`
 		Filepath     string `json:"filepath"`
 		AbsolutePath string `json:"absolute_path"`
+		AssetID      string `json:"asset_id"`
 		Caption      string `json:"caption"`
 	}
 	if err := json.Unmarshal(data, &raw); err != nil {
@@ -75,7 +80,7 @@ func (a *sendFileArgs) UnmarshalJSON(data []byte) error {
 			break
 		}
 	}
-	a.Caption = raw.Caption
+	a.AssetID, a.Caption = strings.TrimSpace(raw.AssetID), raw.Caption
 	return nil
 }
 
@@ -84,9 +89,9 @@ func (s *SendFile) Spec() Spec {
   "type": "object",
   "properties": {
     "path": {"type": "string", "description": "Absolute path, inside your workspace container and under /workspace, of the file to deliver to the user, e.g. \"/workspace/results.xlsx\". Aliases also accepted: file_path, file."},
+    "asset_id": {"type": "string", "description": "Instead of path: the asset_id of a file listed in a background job's result."},
     "caption": {"type": "string", "description": "Optional short caption shown alongside the file."}
-  },
-  "required": ["path"]
+  }
 }`)
 	return Spec{
 		Name:    "send_file",
@@ -94,6 +99,7 @@ func (s *SendFile) Spec() Spec {
 		Description: "Deliver a file you produced or found in your workspace directly to the user as an attachment. " +
 			"Use it when the user should receive an actual file (a spreadsheet, a PDF, an image, a generated report) rather than its contents pasted into the chat. " +
 			"Give the absolute path of the file under /workspace and an optional short caption; a path outside /workspace is refused, so copy such a file into /workspace first and deliver the copy. " +
+			"A file of a finished background job is delivered by the asset_id its result lists, without a path. " +
 			"The file is read and queued for delivery; you do not need to know how the user's channel renders it. " +
 			"A file larger than the 50 MB upload limit, or a path that cannot be read, comes back as a small {error,message} object you should read and adapt to — it is not a tool failure. " +
 			"Delivering a file also adds it to the user's document library (the Documenti page), where document_search finds it a few seconds later, so this is how you put a file in their documents. " +
@@ -116,9 +122,12 @@ func (s *SendFile) Execute(ctx context.Context, raw json.RawMessage) (ToolResult
 	if err := json.Unmarshal(raw, &a); err != nil {
 		return ToolResult{}, fmt.Errorf("send_file args: %w", err)
 	}
+	if a.AssetID != "" {
+		return s.deliverAsset(ctx, a.AssetID, a.Caption), nil
+	}
 	path := strings.TrimSpace(a.Path)
 	if path == "" {
-		return errorResult("file_unreadable", "no file path was provided; pass the absolute path of the file under \"path\" (aliases accepted: file_path, file)"), nil
+		return errorResult("file_unreadable", "no file path was provided; pass the absolute path of the file under \"path\" (aliases accepted: file_path, file), or the \"asset_id\" of a background job's file"), nil
 	}
 
 	// The requested path is a BOX path — stage it out of the box before delivery; a box that
@@ -175,13 +184,12 @@ func (s *SendFile) emitDelivery(ctx context.Context, boxPath, path, caption stri
 		descriptor["asset_id"] = assetID
 		descriptor["mime_type"] = mimeType
 	}
-	meta := ToolResultMeta{"artifact": descriptor}
-	preview := fmt.Sprintf("queued %s for delivery", filename)
-	return ToolResult{
-		Preview: preview,
-		Bytes:   len(preview),
-		Meta:    &meta,
-	}
+	return deliveryResult(descriptor)
+}
+
+func deliveryResult(descriptor map[string]any) ToolResult {
+	preview := fmt.Sprintf("queued %s for delivery", descriptor["filename"])
+	return ToolResult{Preview: preview, Bytes: len(preview), Meta: &ToolResultMeta{"artifact": descriptor}}
 }
 
 // fenceWithinRoot is the symlink-resolving fence applied to the STAGED copy, rooted at the staging

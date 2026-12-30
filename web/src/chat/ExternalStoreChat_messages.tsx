@@ -341,8 +341,7 @@ export function AssistantSpeakerControl() {
  * unchanged (convertMessage: identity), so the field survives.
  *
  * What is drawn in the thread comes first: a trusted inline display (a delivered image or clip is
- * local_artifact, and worker activity stays visible because a completed spawn call does not mean
- * its children finished), then the generation frame of a running or detached media call. Every
+ * local_artifact), then the generation frame of a running or detached media call. Every
  * other call is a step of the turn's work, which WorkParts draws without coming here.
  */
 export const ToolFallback: ToolCallMessagePartComponent = ({

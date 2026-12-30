@@ -50,16 +50,17 @@ func (a testWorkerPauseLister) ListExpiredWorkerPauses(ctx context.Context, iden
 
 type testWorkerPauseQueue struct {
 	store *documents.PostgresIngestionJobStore
-	err   error // injected: a failing resolution must roll the pause claim and the trace back too
+	err   error // injected: a failing resolution must roll the pause claim back too
 }
 
-func (a testWorkerPauseQueue) ResolveAwaitingInputTx(ctx context.Context, q *sqlc.Queries, identityID, jobID, errorMessage string) (int64, error) {
+func (a testWorkerPauseQueue) ResolveAwaitingInputTx(ctx context.Context, q *sqlc.Queries, identityID, jobID, errorMessage string) (bool, error) {
 	if a.err != nil {
-		return 0, a.err
+		return false, a.err
 	}
-	return a.store.ResolveIngestionJobAwaitingInputTx(ctx, q, documents.ResolveAwaitingInputRequest{
+	_, resolved, err := a.store.ResolveIngestionJobAwaitingInputTx(ctx, q, documents.ResolveAwaitingInputRequest{
 		IdentityID: identityID, JobID: jobID, ErrorMessage: errorMessage,
 	})
+	return resolved, err
 }
 
 // parkedWorkerPause is one REAL claim -> pause -> park cycle against the store, the
@@ -181,12 +182,11 @@ func resumedAnswer(t *testing.T, pool *pgxpool.Pool, token string) askuser.Resum
 	return answer
 }
 
-// TestExpireWorkerPausesExpiresWithTraceAndResolvesQueueRow is Task 3's named
-// acceptance: an unanswered worker pause past TTL is marked expired, its readable
-// trace lands in the ORIGIN conversation as an assistant turn naming the worker and
-// the question, and its parked queue row reaches the stated terminal state (failed /
-// awaiting_input_expired) -- all in one pass; a second pass expires nothing.
-func TestExpireWorkerPausesExpiresWithTraceAndResolvesQueueRow(t *testing.T) {
+// TestExpireWorkerPausesResolvesQueueRowAndWritesNoTurn is Task 3's named acceptance: an
+// unanswered worker pause past TTL is marked expired and its parked queue row reaches the
+// stated terminal state (failed / awaiting_input_expired) -- all in one pass; a second pass
+// expires nothing. The chat gets no turn from it: the job's answer says it.
+func TestExpireWorkerPausesResolvesQueueRowAndWritesNoTurn(t *testing.T) {
 	pool := migratedRunnerPool(t)
 	r, convStore, pauseStore := newIntegrationRunner(t, pool, agenttest.NewFakeClient())
 	convID := newIntegrationConversation(t, pool, convStore)
@@ -199,7 +199,7 @@ func TestExpireWorkerPausesExpiresWithTraceAndResolvesQueueRow(t *testing.T) {
 	fresh := parkWorkerPause(t, pool, store, pauseStore, convID, "sweep-fresh", "Still thinking?", now)
 	deps := WorkerPauseSweepDeps{
 		Lister:  testWorkerPauseLister{store: store},
-		Expirer: NewPoolWorkerPauseExpirer(pool, convStore, pauseStore, testWorkerPauseQueue{store: store}),
+		Expirer: NewPoolWorkerPauseExpirer(pool, pauseStore, testWorkerPauseQueue{store: store}),
 	}
 
 	expired, err := r.ExpireWorkerPauses(ctx, deps, localIdentityID, now, ttl, 10)
@@ -212,12 +212,8 @@ func TestExpireWorkerPausesExpiresWithTraceAndResolvesQueueRow(t *testing.T) {
 	if status, code := workerJobState(t, pool, due.jobID); status != "failed" || code != "awaiting_input_expired" {
 		t.Fatalf("queue row = %s/%s, want failed/awaiting_input_expired (dead_letter would mean retried to exhaustion)", status, code)
 	}
-	traces := assistantTurnContents(t, pool, convID)
-	if len(traces) != 1 || !strings.Contains(traces[0], due.jobID) || !strings.Contains(traces[0], due.question) {
-		t.Fatalf("assistant trace turns = %q; want exactly one naming worker %s and question %q", traces, due.jobID, due.question)
-	}
 	if n := countPersistedToolTurns(t, pool, convID); n != 0 {
-		t.Fatalf("persisted tool turns = %d, want 0 -- the trace is an assistant turn, never an orphan RoleTool", n)
+		t.Fatalf("persisted tool turns = %d, want 0", n)
 	}
 	if ts := resumedAt(t, pool, fresh.token); ts != nil {
 		t.Fatal("the pause still inside its TTL was expired")
@@ -233,15 +229,15 @@ func TestExpireWorkerPausesExpiresWithTraceAndResolvesQueueRow(t *testing.T) {
 	if err != nil || again != 0 {
 		t.Fatalf("second pass = %d, %v; want 0, nil (idempotent)", again, err)
 	}
-	if traces := assistantTurnContents(t, pool, convID); len(traces) != 1 {
-		t.Fatalf("second pass wrote %d trace turns, want the original 1", len(traces))
+	if turns := assistantTurnContents(t, pool, convID); len(turns) != 0 {
+		t.Fatalf("the sweep wrote %q in the chat, want nothing", turns)
 	}
 }
 
 // TestExpireWorkerPausesRollsBackWhenTheQueueRowCannotBeResolved proves D-08 extended
-// to the queue row: the pause claim, the trace and the row resolution are ONE
-// transaction, so a failing resolution leaves the pause pending (resumed_at IS NULL),
-// writes no trace, and keeps the row parked -- the next pass retries the whole
+// to the queue row: the pause claim and the row resolution are ONE
+// transaction, so a failing resolution leaves the pause pending (resumed_at IS NULL)
+// and keeps the row parked -- the next pass retries the whole
 // outcome rather than leaving an expired pause with a row nobody will ever resolve.
 func TestExpireWorkerPausesRollsBackWhenTheQueueRowCannotBeResolved(t *testing.T) {
 	pool := migratedRunnerPool(t)
@@ -256,7 +252,7 @@ func TestExpireWorkerPausesRollsBackWhenTheQueueRowCannotBeResolved(t *testing.T
 
 	expired, err := r.ExpireWorkerPauses(ctx, WorkerPauseSweepDeps{
 		Lister:  testWorkerPauseLister{store: store},
-		Expirer: NewPoolWorkerPauseExpirer(pool, convStore, pauseStore, testWorkerPauseQueue{store: store, err: injected}),
+		Expirer: NewPoolWorkerPauseExpirer(pool, pauseStore, testWorkerPauseQueue{store: store, err: injected}),
 	}, localIdentityID, now, ttl, 10)
 	if expired != 0 || !errors.Is(err, injected) {
 		t.Fatalf("ExpireWorkerPauses = %d, %v; want 0 and the injected error", expired, err)
@@ -274,7 +270,7 @@ func TestExpireWorkerPausesRollsBackWhenTheQueueRowCannotBeResolved(t *testing.T
 	// The next pass, with a healthy resolver, completes the SAME outcome.
 	expired, err = r.ExpireWorkerPauses(ctx, WorkerPauseSweepDeps{
 		Lister:  testWorkerPauseLister{store: store},
-		Expirer: NewPoolWorkerPauseExpirer(pool, convStore, pauseStore, testWorkerPauseQueue{store: store}),
+		Expirer: NewPoolWorkerPauseExpirer(pool, pauseStore, testWorkerPauseQueue{store: store}),
 	}, localIdentityID, now, ttl, 10)
 	if err != nil || expired != 1 {
 		t.Fatalf("retry pass = %d, %v; want 1, nil", expired, err)
@@ -306,7 +302,7 @@ func TestExpireWorkerPausesSkipsAPauseTheOperatorAnsweredFirst(t *testing.T) {
 
 	expired, err := r.ExpireWorkerPauses(ctx, WorkerPauseSweepDeps{
 		Lister:  testWorkerPauseLister{store: store},
-		Expirer: NewPoolWorkerPauseExpirer(pool, convStore, pauseStore, testWorkerPauseQueue{store: store}),
+		Expirer: NewPoolWorkerPauseExpirer(pool, pauseStore, testWorkerPauseQueue{store: store}),
 	}, localIdentityID, now, ttl, 10)
 	if err != nil || expired != 0 {
 		t.Fatalf("ExpireWorkerPauses = %d, %v; want 0, nil (an answered pause is not the sweep's)", expired, err)

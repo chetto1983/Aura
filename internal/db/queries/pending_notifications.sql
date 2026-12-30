@@ -1,12 +1,12 @@
 -- name: InsertPendingNotification :one
--- Exactly one of run_id / steer_queue_id owns the row (migration 0109). Route and
--- identity are mandatory snapshots; cron.Store mirrors all three invariants before the
--- round trip. buttons is NULL for a notice that offers none (migration 0179).
+-- The run owns the row: steer_queue_id is of rows older than the answers of background jobs. Route
+-- and identity are mandatory snapshots; cron.Store mirrors these invariants before the round trip.
+-- buttons is NULL for a notice that offers none (migration 0179).
 INSERT INTO aura.pending_notifications (
     id, run_id, notify_route, body, notify_after, attempts, last_error, status,
-    identity_id, steer_queue_id, telegram_user_id, buttons
+    identity_id, telegram_user_id, buttons
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 RETURNING id, run_id, notify_route, body, notify_after, attempts, last_error,
     status, created_at, updated_at, identity_id, steer_queue_id, telegram_user_id, buttons;
 

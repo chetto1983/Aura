@@ -3,7 +3,7 @@ import { fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n/i18n';
 import { stopRunning } from '../ExternalStoreChat_folds';
-import { withHistory } from '../workers/useWorkerReportRefresh';
+import { withHistory } from '../showHistory';
 import {
   answer,
   asked,
@@ -29,7 +29,7 @@ import {
 import type { Thread } from './WorkThread';
 
 // What a pause does to a turn's line, and the refresh that puts the history in place of the live
-// messages at the end of every run, a paused one included (useWorkerReportRefresh).
+// messages at the end of every run, a paused one included (useRunRefresh).
 
 const drawnRuns: string[] = [];
 vi.mock('../../questions/ToolCallReceipts', async (original) => ({

@@ -163,7 +163,7 @@ services:
       # overrode the temperature the serving model publishes for itself. Unset means the
       # model's own default wins (llm/sampling_defaults.go).
       AURA_LLM_TEMPERATURE: ${AURA_LLM_TEMPERATURE:-}
-      AURA_LLM_MAX_TOKENS: ${AURA_LLM_MAX_TOKENS:-4096}
+      AURA_LLM_MAX_TOKENS: ${AURA_LLM_MAX_TOKENS:-}
       AURA_LLM_ADAPTIVE_REASONING: ${AURA_LLM_ADAPTIVE_REASONING:-true}
       AURA_SHOW_REASONING: ${AURA_SHOW_REASONING:-true}
       # Declares this deployment fit to host more than one identity: while it is off the

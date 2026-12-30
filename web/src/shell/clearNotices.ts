@@ -23,10 +23,12 @@ export function clearStaleNotices(waiting: readonly string[]): Promise<void> {
   );
 }
 
-/** A conversation's finished work (`run-<conversation>`) and reminders (`run-<conversation>-<run>`). */
+/** A conversation's finished work (`run-<conversation>`, `job-<conversation>`) and reminders
+ * (`run-<conversation>-<run>`). */
 export function clearRunNotices(conversationID: string): Promise<void> {
   const run = `run-${conversationID}`;
-  return closeNotices((tag) => tag === run || tag.startsWith(`${run}-`));
+  const job = `job-${conversationID}`;
+  return closeNotices((tag) => tag === run || tag === job || tag.startsWith(`${run}-`));
 }
 
 /** A notice that stays is only stale: nothing to tell the person, and the next time tries again. */

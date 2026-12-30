@@ -7,9 +7,8 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/chetto1983/aura/internal/agent"
+	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/documents"
-	"github.com/chetto1983/aura/internal/identityctx"
 )
 
 const pendingDeliveryPayloadKey = "pending_delivery"
@@ -31,16 +30,17 @@ const pendingDeliveryPayloadKey = "pending_delivery"
 // outlast a restart of the store or the object store, short enough to be a bounded cost.
 const deliveryRetryAllowance = 12
 
+// terminalDeliveryKey names what a worker left when it ended.
+func terminalDeliveryKey(jobID string) string { return jobID + ":terminal" }
+
 type delegationPendingDelivery struct {
-	DeliveryKey    string      `json:"delivery_key"`
-	Report         ChildReport `json:"report"`
-	ElapsedSeconds int64       `json:"elapsed_seconds"`
-	TargetStatus   string      `json:"target_status"`
-	ErrorCode      string      `json:"error_code,omitempty"`
-	ErrorMessage   string      `json:"error_message,omitempty"`
-	EventType      string      `json:"event_type"`
-	EventMessage   string      `json:"event_message"`
-	ArtifactName   string      `json:"artifact_name,omitempty"`
+	DeliveryKey  string      `json:"delivery_key"`
+	Report       ChildReport `json:"report"`
+	TargetStatus string      `json:"target_status"`
+	ErrorCode    string      `json:"error_code,omitempty"`
+	ErrorMessage string      `json:"error_message,omitempty"`
+	EventType    string      `json:"event_type"`
+	EventMessage string      `json:"event_message"`
 }
 
 func pendingDeliveryFromJob(job documents.IngestionJob) (*delegationPendingDelivery, error) {
@@ -59,7 +59,7 @@ func pendingDeliveryFromJob(job documents.IngestionJob) (*delegationPendingDeliv
 	if pending.DeliveryKey == "" || pending.Report.ChildID == "" {
 		return nil, fmt.Errorf("delegation pending delivery is incomplete")
 	}
-	if pending.DeliveryKey != job.ID+":terminal" {
+	if pending.DeliveryKey != terminalDeliveryKey(job.ID) {
 		return nil, fmt.Errorf("delegation pending delivery key does not match job %s", job.ID)
 	}
 	if pending.TargetStatus != "succeeded" && pending.TargetStatus != "dead_letter" && pending.TargetStatus != "canceled" {
@@ -70,10 +70,9 @@ func pendingDeliveryFromJob(job documents.IngestionJob) (*delegationPendingDeliv
 
 func (l *DelegationClaimLoop) stageTerminalDelivery(ctx context.Context, job documents.IngestionJob, payload DelegationPayload, report ChildReport, targetStatus, errorCode, errorMessage, eventType, eventMessage string) (*delegationPendingDelivery, error) {
 	pending := &delegationPendingDelivery{
-		DeliveryKey: job.ID + ":terminal", Report: report,
-		ElapsedSeconds: int64(time.Since(job.CreatedAt) / time.Second),
-		TargetStatus:   targetStatus, ErrorCode: errorCode, ErrorMessage: errorMessage,
-		EventType: eventType, EventMessage: eventMessage,
+		DeliveryKey: terminalDeliveryKey(job.ID), Report: storable(report),
+		TargetStatus: targetStatus, ErrorCode: errorCode, ErrorMessage: db.PostgresTextSafe(errorMessage),
+		EventType: eventType, EventMessage: db.PostgresTextSafe(eventMessage),
 	}
 	if err := l.persistPendingDelivery(ctx, job, payload, pending); err != nil {
 		return nil, err
@@ -98,43 +97,15 @@ func (l *DelegationClaimLoop) persistPendingDelivery(ctx context.Context, job do
 }
 
 func (l *DelegationClaimLoop) deliverPending(ctx context.Context, job documents.IngestionJob, payload DelegationPayload, pending *delegationPendingDelivery) error {
-	if l.Delivery == nil {
-		return l.retryPendingDelivery(ctx, job, pending, fmt.Errorf("delegation delivery is not configured"))
+	// A stopped job has no answer to wake: its record is all there is of it.
+	deliver := func() error {
+		return l.Delivery.Queue(ctx, job.IdentityID, pending.DeliveryKey, payload, pending.Report)
 	}
-	if pending.ArtifactName == "" {
-		artifactName, err := archivePreparedReport(ctx, l.Delivery.Archiver, identityctx.IdentityID(ctx),
-			payload.ConversationID, pending.DeliveryKey, pending.Report.ChildID,
-			DelegationReportMarkdown(pending.Report, time.Duration(pending.ElapsedSeconds)*time.Second))
-		if err != nil {
-			return l.retryPendingDelivery(ctx, job, pending, err)
-		}
-		pending.ArtifactName = artifactName
-		if err := l.persistPendingDelivery(ctx, job, payload, pending); err != nil {
-			return l.retryPendingDelivery(ctx, job, pending, fmt.Errorf("checkpoint delegation report archive: %w", err))
-		}
+	if pending.TargetStatus == "canceled" {
+		deliver = func() error { return l.Delivery.RecordStopped(ctx, pending.DeliveryKey, payload) }
 	}
-
-	recorded, err := l.Delivery.DeliverPreparedReport(ctx, payload, pending.Report,
-		time.Duration(pending.ElapsedSeconds)*time.Second, pending.ArtifactName, pending.DeliveryKey)
-	if err != nil || !recorded {
-		if err == nil {
-			err = fmt.Errorf("delegation report was not recorded to its origin conversation %s", payload.ConversationID)
-		}
+	if err := deliver(); err != nil {
 		return l.retryPendingDelivery(ctx, job, pending, err)
-	}
-	if l.Worker.Cfg.RunDir != "" && pending.Report.ChildID != "" {
-		// The model's terminal marker precedes report persistence. Notify viewers
-		// only after the report is committed, so they can refresh without a race.
-		if err := dumpTranscript(l.Worker.Cfg.RunDir, payload.ConversationID, pending.Report.ChildID, agent.Event{
-			Author: pending.Report.ChildID, Timestamp: time.Now().UTC(),
-			Actions: agent.Actions{StateDelta: map[string]any{
-				"swarm_child_status":       pending.Report.Status,
-				"swarm_child_duration_sec": pending.ElapsedSeconds,
-				"swarm_report_recorded":    true,
-			}},
-		}); err != nil {
-			return l.retryPendingDelivery(ctx, job, pending, err)
-		}
 	}
 	if _, err := l.Store.UpdateStatus(ctx, documents.TransitionIngestionJobRequest{
 		IdentityID: job.IdentityID, JobID: job.ID, WorkerID: l.workerID(),

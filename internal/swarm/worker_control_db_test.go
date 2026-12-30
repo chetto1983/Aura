@@ -58,7 +58,7 @@ func assertCanceledJob(t *testing.T, pool *pgxpool.Pool, job documents.Ingestion
 
 func TestWorkerCancellationIsFencedAndSurvivesStaleDeliverySnapshot(t *testing.T) {
 	pool := delegationDisposablePool(t)
-	owner, conv := seedDelegationDeliveryConversation(t, pool)
+	owner, conv := seedOwnerAndConversation(t, pool)
 	store, job := claimedControlJob(t, pool, owner, conv)
 	req := controlCancellation(job)
 	wrong := req
@@ -84,7 +84,7 @@ func TestWorkerCancellationIsFencedAndSurvivesStaleDeliverySnapshot(t *testing.T
 
 func TestWorkerCancellationRecoveryDoesNotConstructAnotherAgent(t *testing.T) {
 	pool := delegationDisposablePool(t)
-	owner, conv := seedDelegationDeliveryConversation(t, pool)
+	owner, conv := seedOwnerAndConversation(t, pool)
 	store, job := claimedControlJob(t, pool, owner, conv)
 	if err := store.RequestWorkerCancellation(t.Context(), controlCancellation(job)); err != nil {
 		t.Fatal(err)
@@ -103,7 +103,7 @@ func TestWorkerCancellationRecoveryDoesNotConstructAnotherAgent(t *testing.T) {
 	}
 	model := newRouter().route("controlled work", outcome{kind: "fail"})
 	recorder := &fakeConversationRecorder{}
-	loop := &DelegationClaimLoop{Store: store, IdentityID: owner, WorkerID: controlClaimOwner, Worker: testRunConfig(t, model, 25), Delivery: &DelegationDelivery{Recorder: recorder, Steer: &fakeSteerPublisher{}, Archiver: successfulReportArchiver()}}
+	loop := &DelegationClaimLoop{Store: store, IdentityID: owner, WorkerID: controlClaimOwner, Worker: testRunConfig(t, model, 25), Delivery: &DelegationDelivery{Recorder: recorder}}
 	if err := loop.processJob(t.Context(), reclaimed[0]); err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +137,7 @@ func (c *controlBlockingClient) Stream(ctx context.Context, _ llm.Request) (<-ch
 
 func TestWorkerStopPersistsCancellationWithoutRetry(t *testing.T) {
 	pool := delegationDisposablePool(t)
-	owner, conv := seedDelegationDeliveryConversation(t, pool)
+	owner, conv := seedOwnerAndConversation(t, pool)
 	store, job := claimedControlJob(t, pool, owner, conv)
 	ctx, cancel := context.WithCancel(identityctx.WithIdentityID(t.Context(), owner))
 	defer cancel()
@@ -146,7 +146,7 @@ func TestWorkerStopPersistsCancellationWithoutRetry(t *testing.T) {
 	worker := testRunConfig(t, model, 25)
 	worker.Controls = runtime
 	worker.Steer = steer.NewPostgresStore(pool, steer.Config{Max: 8, MaxBytes: 4096})
-	loop := &DelegationClaimLoop{Store: store, IdentityID: owner, WorkerID: controlClaimOwner, LeaseDuration: time.Minute, Worker: worker, Delivery: &DelegationDelivery{Recorder: &fakeConversationRecorder{}, Steer: &fakeSteerPublisher{}, Archiver: successfulReportArchiver()}}
+	loop := &DelegationClaimLoop{Store: store, IdentityID: owner, WorkerID: controlClaimOwner, LeaseDuration: time.Minute, Worker: worker, Delivery: &DelegationDelivery{Recorder: &fakeConversationRecorder{}}}
 	done := make(chan error, 1)
 	go func() { done <- loop.processJob(ctx, job); close(done) }()
 	t.Cleanup(func() { cancel(); <-done })

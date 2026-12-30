@@ -37,8 +37,8 @@ const TASK = {
   ConsecutiveFailures: 0,
 };
 
-async function open(page: Page) {
-  let tasks = [TASK];
+async function open(page: Page, title = NAME) {
+  let tasks = [{ ...TASK, Payload: { ...TASK.Payload, title } }];
   const sent: string[] = [];
   await installCalmPrismFixture(page, 'dark', false, false);
   await page.route('**/threads/*/messages*', (route) =>
@@ -73,7 +73,7 @@ async function open(page: Page) {
     if (method === 'GET') return route.fulfill(json({ tasks }));
     sent.push(`${method} ${verb}`.trim());
     if (method === 'DELETE') tasks = [];
-    if (verb === 'pause') tasks = [{ ...TASK, Status: 'paused' }];
+    if (verb === 'pause') tasks = tasks.map((task) => ({ ...task, Status: 'paused' }));
     return route.fulfill(json({ status: 'ok' }));
   });
   await openCalmPrism(page, false, false);
@@ -214,6 +214,34 @@ test('with no network the change fails at once and the switch stays', async ({ p
   await expect(sheet(page).getByRole('alert')).toHaveText('It did not work. Try again.');
   await expect(toggle).toBeChecked();
   await context.setOffline(false);
+});
+
+test('a name too long for the top stands whole under it, and a short one once', async ({
+  page,
+}) => {
+  const long = Array.from({ length: 8 }, () => NAME).join(', ');
+  await open(page, long);
+  await opener(page).click();
+  const task = page.getByRole('dialog', { name: long });
+  const heading = task.getByRole('heading', { name: long });
+  await expect(heading).toBeInViewport({ ratio: 1 });
+  const lines = await heading.evaluate((el) =>
+    Math.round(el.clientHeight / parseFloat(getComputedStyle(el).lineHeight)),
+  );
+  expect(lines).toBe(2);
+  const whole = task.locator('p').filter({ hasText: long });
+  await expect(whole).toBeVisible();
+  expect(await whole.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+  // It goes away under the top, which stays.
+  await task.getByRole('button', { name: 'Delete' }).scrollIntoViewIfNeeded();
+  await expect(heading).toBeInViewport({ ratio: 1 });
+});
+
+test('a name that fits is written once', async ({ page }) => {
+  await open(page, 'Basil');
+  await opener(page).click();
+  const task = page.getByRole('dialog', { name: 'Basil' });
+  await expect(task.getByText('Basil', { exact: true })).toHaveCount(1);
 });
 
 test('nothing is cut on the narrowest phone', async ({ page, isMobile }) => {

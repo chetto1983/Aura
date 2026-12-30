@@ -48,6 +48,7 @@ type activityRowWire struct {
 	OmittedArgs    int             `json:"omittedArgs,omitempty"`
 	Failed         bool            `json:"failed,omitempty"`
 	Edits          []messageEdit   `json:"edits,omitempty"`
+	Children       []string        `json:"children,omitempty"`
 }
 
 type activityDayWire struct {
@@ -102,7 +103,7 @@ func activityRowsWire(rows []activity.Row) []activityRowWire {
 			Brief: SanitizeString(row.Brief), ToolName: SanitizeString(row.ToolName),
 			Title: SanitizeString(row.Title), Recipients: SanitizeString(row.Recipients),
 			Details: SanitizeString(row.Details), OmittedChars: row.OmittedChars, OmittedArgs: row.OmittedArgs,
-			Failed: row.Failed, Edits: edits,
+			Failed: row.Failed, Edits: edits, Children: row.Children,
 		})
 	}
 	return out

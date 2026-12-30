@@ -24,8 +24,6 @@ const (
 	KindStats Kind = "stats"
 	// KindSystemEvent identifies a sanitized system status or error payload.
 	KindSystemEvent Kind = "system_event"
-	// KindSwarmReport identifies a swarm child-report payload.
-	KindSwarmReport Kind = "swarm_report"
 	// KindTodo identifies a validated todo_write checklist snapshot.
 	KindTodo Kind = "todo"
 	// KindTerminal identifies a verified completed shell result.
@@ -53,7 +51,6 @@ type Payload struct {
 	Table         *Table         `json:"table,omitempty"`
 	Stats         *Stats         `json:"stats,omitempty"`
 	System        *System        `json:"system,omitempty"`
-	Swarm         []ChildReport  `json:"swarm,omitempty"`
 	Todo          *Todo          `json:"todo,omitempty"`
 	Terminal      *Terminal      `json:"terminal,omitempty"`
 	Diff          *Diff          `json:"diff,omitempty"`
@@ -133,26 +130,6 @@ type System struct {
 	Reason   string `json:"reason,omitempty"`
 	Message  string `json:"message,omitempty"`
 	Severity string `json:"severity,omitempty"`
-}
-
-// ChildReport is the wire-identical mirror of swarm.ChildReport (swarm/report.go
-// :32-41). It is redeclared here rather than imported because swarm imports
-// internal/agent, and event.go (package agent) imports this package — importing
-// swarm here would close an agent→display→swarm→agent cycle. The same redeclare-
-// to-break-a-cycle idiom is used by agent.PauseOption (event.go:135). The JSON
-// tags match swarm.ChildReport byte-for-byte so the swarm_spawn result decodes
-// straight into this shape (D-08 / SWARM-01).
-type ChildReport struct {
-	GoalIndex  int      `json:"goal_index"`
-	ChildID    string   `json:"child_id"`
-	Status     string   `json:"status"`
-	Summary    string   `json:"summary,omitempty"`
-	Error      string   `json:"error,omitempty"`
-	Question   string   `json:"question,omitempty"`
-	Options    []string `json:"options,omitempty"`
-	ToolCallID string   `json:"tool_call_id,omitempty"`
-	Goal       string   `json:"goal,omitempty"`
-	Attempts   int      `json:"attempts,omitempty"`
 }
 
 // Source is one registry entry (D-05 / R5). RefID is the stable URL-keyed id the

@@ -11,32 +11,14 @@ import (
 )
 
 // queue_sweep_unit_test.go is the daemon-free half of the sweep's coverage (no build
-// tag, no Postgres): expiryReasonFor is covered in pg_store_unit_test.go alongside the
-// other kind-derivation logic; this file covers expiryTraceFor (the D-08 readable
-// trace text) and ExpireDue's own not-configured guard.
+// tag, no Postgres): expiryTraceFor (the D-08 readable trace text) and ExpireDue's own
+// not-configured guard.
 
-func TestExpiryTraceForNamesKindAndSource(t *testing.T) {
-	t.Run("delegation_result names the worker's report", func(t *testing.T) {
-		row := sqlc.AuraSteerQueue{Kind: string(KindDelegationResult), Source: SourceWorker}
-		got := expiryTraceFor(row)
-		if !strings.Contains(got, "worker") {
-			t.Errorf("trace = %q, want it to name a worker's report", got)
-		}
-		if !strings.Contains(got, SourceWorker) {
-			t.Errorf("trace = %q, want it to contain the source %q", got, SourceWorker)
-		}
-	})
-
-	t.Run("steer names an operator redirect", func(t *testing.T) {
-		row := sqlc.AuraSteerQueue{Kind: string(KindSteer), Source: "cockpit"}
-		got := expiryTraceFor(row)
-		if !strings.Contains(got, "operator") {
-			t.Errorf("trace = %q, want it to name an operator steer", got)
-		}
-		if !strings.Contains(got, "cockpit") {
-			t.Errorf("trace = %q, want it to contain the source %q", got, "cockpit")
-		}
-	})
+func TestExpiryTraceNamesTheRedirectAndItsSource(t *testing.T) {
+	got := expiryTraceFor(sqlc.AuraSteerQueue{Source: "cockpit"})
+	if !strings.Contains(got, "operator") || !strings.Contains(got, "cockpit") {
+		t.Errorf("trace = %q, want it to name an operator steer and its source", got)
+	}
 }
 
 func TestExpireDueNotConfiguredGuard(t *testing.T) {

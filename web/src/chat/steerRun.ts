@@ -1,5 +1,5 @@
 import { errorDetail } from './http';
-import { runControlURL, type WorkerControlTarget } from './runControlTarget';
+import { runControlURL } from './runControlTarget';
 
 // steerRun — the cockpit's client for POST /agent/runs/{runID}/steer (amendment #132,
 // D-01/D-02, contract read from internal/agui/server_run_steer.go as 52-04/52-05 left it,
@@ -41,14 +41,14 @@ export interface SteerSend {
  * a runId-scoped POST with no streaming reply — mints the Idempotency-Key ONCE here (not per
  * fetch), and classifies every response into the ratified refusal ladder.
  */
-export function steerRun(runId: string, text: string, target?: WorkerControlTarget): SteerSend {
+export function steerRun(runId: string, text: string): SteerSend {
   const idempotencyKey = crypto.randomUUID();
   const send = async (signal?: AbortSignal): Promise<void> => {
-    const res = await fetch(runControlURL(runId, 'steer', target), {
+    const res = await fetch(runControlURL(runId, 'steer'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
       credentials: 'same-origin',
-      body: JSON.stringify(target === undefined ? { text } : { run_id: runId, text }),
+      body: JSON.stringify({ text }),
       ...(signal === undefined ? {} : { signal }),
     });
     if (res.status === 202) return;
@@ -60,7 +60,7 @@ export function steerRun(runId: string, text: string, target?: WorkerControlTarg
         res.headers.get('Retry-After') ?? undefined,
       );
     }
-    if (res.status === 410 || (target !== undefined && res.status === 404)) {
+    if (res.status === 410) {
       throw new SteerRefusal('ended', await errorDetail(res));
     }
     throw new Error(await errorDetail(res));

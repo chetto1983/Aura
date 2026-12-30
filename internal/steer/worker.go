@@ -62,7 +62,7 @@ func (s *PostgresStore) PushWorker(ctx context.Context, conv, childID, runID, te
 		return idempotency.ErrOperationContext
 	}
 	key := "worker-steer:" + string(op.Key.Scope) + ":" + op.Key.Key
-	return s.pushScoped(ctx, conv, "cockpit", text, KindSteer, "", key, scope)
+	return s.push(ctx, conv, "cockpit", text, key, scope)
 }
 
 // WorkerInbox implements the existing agent drain contract without treating the

@@ -43,6 +43,33 @@ func (q *Queries) ConversationOwner(ctx context.Context, conversationID string) 
 	return identity_id, err
 }
 
+const drainJobResults = `-- name: DrainJobResults :execrows
+UPDATE aura.steer_queue
+SET drained_at = now()
+WHERE identity_id = $1
+  AND conversation_id = $2
+  AND fanout_key = $3::text
+  AND kind = 'delegation_result'
+  AND drained_at IS NULL
+  AND expired_at IS NULL
+`
+
+type DrainJobResultsParams struct {
+	IdentityID     pgtype.UUID `json:"identity_id"`
+	ConversationID string      `json:"conversation_id"`
+	FanoutKey      string      `json:"fanout_key"`
+}
+
+// Runs once the job's answer is stored. The rows it takes are its idempotency key: the phone is
+// told in the same transaction, and only by the caller that took some.
+func (q *Queries) DrainJobResults(ctx context.Context, arg DrainJobResultsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, drainJobResults, arg.IdentityID, arg.ConversationID, arg.FanoutKey)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const drainSteerRows = `-- name: DrainSteerRows :many
 WITH owner AS (
     SELECT aura.conversation_owner($1) AS identity_id
@@ -51,6 +78,7 @@ WITH owner AS (
     FROM aura.steer_queue q, owner
     WHERE q.conversation_id = $1
       AND q.identity_id = owner.identity_id
+      AND q.kind = 'steer'
       AND ($2::uuid IS NULL OR owner.identity_id = $2::uuid)
       AND q.target_run_id IS NOT DISTINCT FROM $3::text
       AND q.drained_at IS NULL
@@ -93,6 +121,8 @@ type DrainSteerRowsRow struct {
 	TargetRunID    pgtype.Text        `json:"target_run_id"`
 }
 
+// A job's result is not a steer: a running answer leaves it alone, and the job's own answer
+// takes it (ListJobResults).
 // The drain IS the claim (the same conditional-update-as-idempotency-key idiom as
 // MarkPausedStateResumed, not a second concurrency story): FOR UPDATE serializes two
 // concurrent Drain calls for the SAME conversation_id rather than racing them, so the
@@ -143,16 +173,17 @@ UPDATE aura.steer_queue
 SET expires_at = NULL
 WHERE conversation_id = $1
   AND identity_id = aura.conversation_owner($1)
+  AND kind = 'steer'
   AND drained_at IS NULL
   AND expired_at IS NULL
   AND target_worker_id IS NULL
   AND expires_at IS NOT NULL
 `
 
-// Holds the conversation's queued rows behind an open parked turn: a NULL expires_at never
-// expires (the sweep skips it, Drain and the nudge queries read it as live), so a steer
-// waits for the turn to close instead of lapsing while the operator decides. A worker's row
-// is never held: its own runner reads its expiry (worker.go).
+// Holds the conversation's queued steers behind an open parked turn: a NULL expires_at never
+// expires (the sweep skips it, Drain reads it as live), so a steer waits for the turn to close
+// instead of lapsing while the operator decides. A worker's row is never held: its own runner
+// reads its expiry (worker.go).
 func (q *Queries) HoldSteerRows(ctx context.Context, conversationID string) (int64, error) {
 	result, err := q.db.Exec(ctx, holdSteerRows, conversationID)
 	if err != nil {
@@ -163,7 +194,8 @@ func (q *Queries) HoldSteerRows(ctx context.Context, conversationID string) (int
 
 const listDueSteerRows = `-- name: ListDueSteerRows :many
 SELECT id, identity_id, conversation_id, kind, source, body, created_at, expires_at, drained_at, expired_at, expiry_reason, nudged_at, fanout_key, delivery_key, target_worker_id, target_run_id FROM aura.steer_queue
-WHERE drained_at IS NULL
+WHERE kind = 'steer'
+  AND drained_at IS NULL
   AND expired_at IS NULL
   AND expires_at IS NOT NULL
   AND expires_at <= $1::timestamptz
@@ -219,21 +251,13 @@ func (q *Queries) ListDueSteerRows(ctx context.Context, arg ListDueSteerRowsPara
 	return items, nil
 }
 
-const listPendingDelegationResults = `-- name: ListPendingDelegationResults :many
-SELECT s.id, s.identity_id, s.conversation_id, s.kind, s.source, s.body, s.created_at, s.expires_at, s.drained_at, s.expired_at, s.expiry_reason, s.nudged_at, s.fanout_key, s.delivery_key, s.target_worker_id, s.target_run_id FROM aura.steer_queue s
+const listEndedJobs = `-- name: ListEndedJobs :many
+SELECT s.conversation_id, s.fanout_key::text AS fanout_key
+FROM aura.steer_queue s
 WHERE s.identity_id = $1
-  AND kind = 'delegation_result'
-  AND fanout_key IS NOT NULL
-  AND drained_at IS NULL
-  AND expired_at IS NULL
-  AND (expires_at IS NULL OR expires_at > now())
-  AND EXISTS (
-    SELECT 1 FROM aura.ingestion_jobs registered
-    WHERE registered.identity_id = s.identity_id
-      AND registered.job_type = 'swarm_delegation'
-      AND registered.payload->>'fanout_key' = s.fanout_key
-      AND registered.payload->>'wake_parent' = 'true'
-  )
+  AND s.kind = 'delegation_result'
+  AND s.drained_at IS NULL
+  AND s.expired_at IS NULL
   AND NOT EXISTS (
     SELECT 1 FROM aura.ingestion_jobs j
     WHERE j.identity_id = s.identity_id
@@ -241,43 +265,33 @@ WHERE s.identity_id = $1
       AND j.payload->>'fanout_key' = s.fanout_key
       AND j.status IN ('queued', 'running', 'awaiting_input')
   )
-ORDER BY created_at, id
+GROUP BY s.conversation_id, s.fanout_key
+ORDER BY min(s.created_at), s.fanout_key
 LIMIT $2
 `
 
-type ListPendingDelegationResultsParams struct {
+type ListEndedJobsParams struct {
 	IdentityID pgtype.UUID `json:"identity_id"`
 	RowLimit   int32       `json:"row_limit"`
 }
 
-// A phone notification does not consume the coordinator's saved input.
-func (q *Queries) ListPendingDelegationResults(ctx context.Context, arg ListPendingDelegationResultsParams) ([]AuraSteerQueue, error) {
-	rows, err := q.db.Query(ctx, listPendingDelegationResults, arg.IdentityID, arg.RowLimit)
+type ListEndedJobsRow struct {
+	ConversationID string `json:"conversation_id"`
+	FanoutKey      string `json:"fanout_key"`
+}
+
+// The person's jobs whose answer is owed: a result waits, and no worker of the job is still at
+// work or waits for an answer. Run in the identity's transaction, for the jobs' row security.
+func (q *Queries) ListEndedJobs(ctx context.Context, arg ListEndedJobsParams) ([]ListEndedJobsRow, error) {
+	rows, err := q.db.Query(ctx, listEndedJobs, arg.IdentityID, arg.RowLimit)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []AuraSteerQueue{}
+	items := []ListEndedJobsRow{}
 	for rows.Next() {
-		var i AuraSteerQueue
-		if err := rows.Scan(
-			&i.ID,
-			&i.IdentityID,
-			&i.ConversationID,
-			&i.Kind,
-			&i.Source,
-			&i.Body,
-			&i.CreatedAt,
-			&i.ExpiresAt,
-			&i.DrainedAt,
-			&i.ExpiredAt,
-			&i.ExpiryReason,
-			&i.NudgedAt,
-			&i.FanoutKey,
-			&i.DeliveryKey,
-			&i.TargetWorkerID,
-			&i.TargetRunID,
-		); err != nil {
+		var i ListEndedJobsRow
+		if err := rows.Scan(&i.ConversationID, &i.FanoutKey); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -288,119 +302,36 @@ func (q *Queries) ListPendingDelegationResults(ctx context.Context, arg ListPend
 	return items, nil
 }
 
-const listUnnudgedDelegationResults = `-- name: ListUnnudgedDelegationResults :many
-SELECT id, identity_id, conversation_id, kind, source, body, created_at, expires_at, drained_at, expired_at, expiry_reason, nudged_at, fanout_key, delivery_key, target_worker_id, target_run_id FROM aura.steer_queue
-WHERE kind = 'delegation_result'
-  AND fanout_key IS NOT NULL
-  AND drained_at IS NULL
-  AND expired_at IS NULL
-  AND nudged_at IS NULL
-  AND created_at < $1::timestamptz
-ORDER BY created_at, id
-LIMIT $2
-`
-
-type ListUnnudgedDelegationResultsParams struct {
-	Cutoff   pgtype.Timestamptz `json:"cutoff"`
-	RowLimit int32              `json:"row_limit"`
-}
-
-// Plan 51-10's absent-operator leg: delegation_result rows the operator never drained
-// (drained_at IS NULL), not expired, not already nudged, past the nudge grace window.
-// A drained row is EXCLUDED by construction (the operator already received it inside a
-// turn -- D-04 -- so nudging it would tell them twice). Unscoped by identity like
-// ListDueSteerRows (aura.steer_queue carries no RLS, migration 0103): a system-wide
-// sweep, not a per-identity request -- each returned row carries its own identity_id.
-func (q *Queries) ListUnnudgedDelegationResults(ctx context.Context, arg ListUnnudgedDelegationResultsParams) ([]AuraSteerQueue, error) {
-	rows, err := q.db.Query(ctx, listUnnudgedDelegationResults, arg.Cutoff, arg.RowLimit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []AuraSteerQueue{}
-	for rows.Next() {
-		var i AuraSteerQueue
-		if err := rows.Scan(
-			&i.ID,
-			&i.IdentityID,
-			&i.ConversationID,
-			&i.Kind,
-			&i.Source,
-			&i.Body,
-			&i.CreatedAt,
-			&i.ExpiresAt,
-			&i.DrainedAt,
-			&i.ExpiredAt,
-			&i.ExpiryReason,
-			&i.NudgedAt,
-			&i.FanoutKey,
-			&i.DeliveryKey,
-			&i.TargetWorkerID,
-			&i.TargetRunID,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const markFanoutNudged = `-- name: MarkFanoutNudged :many
-UPDATE aura.steer_queue
-SET nudged_at = now()
+const listJobResults = `-- name: ListJobResults :many
+SELECT body FROM aura.steer_queue
 WHERE identity_id = $1
-  AND fanout_key = $2
-  AND nudged_at IS NULL
+  AND conversation_id = $2
+  AND fanout_key = $3::text
+  AND kind = 'delegation_result'
   AND drained_at IS NULL
   AND expired_at IS NULL
-  AND (expires_at IS NULL OR expires_at > now())
-RETURNING id, identity_id, conversation_id, body, fanout_key
+ORDER BY created_at, id
 `
 
-type MarkFanoutNudgedParams struct {
-	IdentityID pgtype.UUID `json:"identity_id"`
-	FanoutKey  pgtype.Text `json:"fanout_key"`
-}
-
-type MarkFanoutNudgedRow struct {
-	ID             pgtype.UUID `json:"id"`
+type ListJobResultsParams struct {
 	IdentityID     pgtype.UUID `json:"identity_id"`
 	ConversationID string      `json:"conversation_id"`
-	Body           string      `json:"body"`
-	FanoutKey      pgtype.Text `json:"fanout_key"`
+	FanoutKey      string      `json:"fanout_key"`
 }
 
-// The conditional UPDATE is the claim-before-push idempotency key for one complete
-// (identity, fanout_key) set. RETURNING tells the caller which rows THIS pass won: two
-// concurrent sweep passes over the SAME complete fan-out race for the SAME set of
-// unclaimed rows, and the loser's UPDATE matches zero of them (every row already has
-// nudged_at set by the winner), so it returns an empty result and sends nothing.
-// Returning the complete delivery inputs is load-bearing: a sibling result can be
-// inserted after the sweep's candidate SELECT but before this UPDATE. The claim sees
-// and marks that late row, so the renderer must use this atomic result set rather than
-// its stale pre-claim snapshot or the late report is permanently omitted.
-func (q *Queries) MarkFanoutNudged(ctx context.Context, arg MarkFanoutNudgedParams) ([]MarkFanoutNudgedRow, error) {
-	rows, err := q.db.Query(ctx, markFanoutNudged, arg.IdentityID, arg.FanoutKey)
+func (q *Queries) ListJobResults(ctx context.Context, arg ListJobResultsParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, listJobResults, arg.IdentityID, arg.ConversationID, arg.FanoutKey)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []MarkFanoutNudgedRow{}
+	items := []string{}
 	for rows.Next() {
-		var i MarkFanoutNudgedRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.IdentityID,
-			&i.ConversationID,
-			&i.Body,
-			&i.FanoutKey,
-		); err != nil {
+		var body string
+		if err := rows.Scan(&body); err != nil {
 			return nil, err
 		}
-		items = append(items, i)
+		items = append(items, body)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -433,6 +364,37 @@ func (q *Queries) MarkSteerRowExpired(ctx context.Context, arg MarkSteerRowExpir
 	return result.RowsAffected(), nil
 }
 
+const pushJobResult = `-- name: PushJobResult :exec
+INSERT INTO aura.steer_queue (identity_id, conversation_id, kind, source, body, fanout_key, delivery_key)
+VALUES ($1, $2, 'delegation_result', $3,
+        $4, $5::text, $6::text)
+ON CONFLICT (identity_id, conversation_id, delivery_key) WHERE delivery_key IS NOT NULL DO NOTHING
+`
+
+type PushJobResultParams struct {
+	IdentityID     pgtype.UUID `json:"identity_id"`
+	ConversationID string      `json:"conversation_id"`
+	Source         string      `json:"source"`
+	Body           string      `json:"body"`
+	FanoutKey      string      `json:"fanout_key"`
+	DeliveryKey    string      `json:"delivery_key"`
+}
+
+// A worker's report waits here until its job's answer is stored: no cap and no expiry, because
+// this row is the only thing that brings the result to the person. The owner is the job's own,
+// so a report outlives a chat deleted meanwhile.
+func (q *Queries) PushJobResult(ctx context.Context, arg PushJobResultParams) error {
+	_, err := q.db.Exec(ctx, pushJobResult,
+		arg.IdentityID,
+		arg.ConversationID,
+		arg.Source,
+		arg.Body,
+		arg.FanoutKey,
+		arg.DeliveryKey,
+	)
+	return err
+}
+
 const pushSteerRow = `-- name: PushSteerRow :execrows
 
 WITH owner AS (
@@ -442,6 +404,7 @@ WITH owner AS (
     FROM aura.steer_queue q, owner
     WHERE q.conversation_id = $1
       AND q.identity_id = owner.identity_id
+      AND q.kind = 'steer'
       AND q.drained_at IS NULL
       AND q.expired_at IS NULL
       AND (q.expires_at IS NULL OR q.expires_at > now())
@@ -454,16 +417,16 @@ WITH owner AS (
       AND q.delivery_key = $2::text
 )
 INSERT INTO aura.steer_queue (
-    identity_id, conversation_id, kind, source, body, expires_at, fanout_key, delivery_key,
+    identity_id, conversation_id, kind, source, body, expires_at, delivery_key,
     target_worker_id, target_run_id
 )
-SELECT owner.identity_id, $1, $3, $4,
-       $5, $6, $7, $2,
-       $8, $9
+SELECT owner.identity_id, $1, 'steer', $3,
+       $4, $5, $2,
+       $6, $7
 FROM owner, capacity
 WHERE owner.identity_id IS NOT NULL
-  AND ($10::uuid IS NULL OR owner.identity_id = $10::uuid)
-  AND (capacity.n < $11::int OR EXISTS (SELECT 1 FROM existing_delivery))
+  AND ($8::uuid IS NULL OR owner.identity_id = $8::uuid)
+  AND (capacity.n < $9::int OR EXISTS (SELECT 1 FROM existing_delivery))
 ON CONFLICT (identity_id, conversation_id, delivery_key) WHERE delivery_key IS NOT NULL
 DO UPDATE SET delivery_key = EXCLUDED.delivery_key
 `
@@ -471,18 +434,16 @@ DO UPDATE SET delivery_key = EXCLUDED.delivery_key
 type PushSteerRowParams struct {
 	ConversationID     string             `json:"conversation_id"`
 	DeliveryKey        pgtype.Text        `json:"delivery_key"`
-	Kind               string             `json:"kind"`
 	Source             string             `json:"source"`
 	Body               string             `json:"body"`
 	ExpiresAt          pgtype.Timestamptz `json:"expires_at"`
-	FanoutKey          pgtype.Text        `json:"fanout_key"`
 	TargetWorkerID     pgtype.Text        `json:"target_worker_id"`
 	TargetRunID        pgtype.Text        `json:"target_run_id"`
 	ExpectedIdentityID pgtype.UUID        `json:"expected_identity_id"`
 	MaxQueue           int32              `json:"max_queue"`
 }
 
-// The D-06/D-07/D-08 durable steer/delegation-result queue. Push and Drain satisfy a
+// The D-06/D-07/D-08 durable queue of steers and of ended jobs' results. Push and Drain satisfy a
 // LOCKED interface contract (Push(conv, source, text string) error /
 // Drain(conv string) []Message) that carries neither an identity nor a context.Context,
 // so identity is derived from conv via aura.conversation_owner() (migration 0103) rather
@@ -496,16 +457,15 @@ type PushSteerRowParams struct {
 // preserving the pre-Postgres Inbox's exact per-conversation Max semantic, D-11's
 // catalogue-vs-behavior drift guard). The two are disambiguated in Go by a second,
 // cheap owner-only probe (conversationOwner) only when execrows is 0 -- never a second
-// round trip on the (overwhelmingly common) success path.
+// round trip on the (overwhelmingly common) success path. A job's result takes no place in
+// the cap: the person may write while results wait.
 func (q *Queries) PushSteerRow(ctx context.Context, arg PushSteerRowParams) (int64, error) {
 	result, err := q.db.Exec(ctx, pushSteerRow,
 		arg.ConversationID,
 		arg.DeliveryKey,
-		arg.Kind,
 		arg.Source,
 		arg.Body,
 		arg.ExpiresAt,
-		arg.FanoutKey,
 		arg.TargetWorkerID,
 		arg.TargetRunID,
 		arg.ExpectedIdentityID,
@@ -519,28 +479,24 @@ func (q *Queries) PushSteerRow(ctx context.Context, arg PushSteerRowParams) (int
 
 const releaseSteerRows = `-- name: ReleaseSteerRows :execrows
 UPDATE aura.steer_queue
-SET expires_at = CASE kind WHEN 'steer' THEN $1::timestamptz
-                           ELSE $2::timestamptz END
-WHERE conversation_id = $3
-  AND identity_id = aura.conversation_owner($3)
+SET expires_at = $1::timestamptz
+WHERE conversation_id = $2
+  AND identity_id = aura.conversation_owner($2)
+  AND kind = 'steer'
   AND drained_at IS NULL
   AND expired_at IS NULL
   AND target_worker_id IS NULL
   AND expires_at IS NULL
-  AND ((kind = 'steer' AND $1::timestamptz IS NOT NULL)
-    OR (kind = 'delegation_result' AND $2::timestamptz IS NOT NULL))
 `
 
 type ReleaseSteerRowsParams struct {
-	SteerExpiresAt            pgtype.Timestamptz `json:"steer_expires_at"`
-	DelegationResultExpiresAt pgtype.Timestamptz `json:"delegation_result_expires_at"`
-	ConversationID            string             `json:"conversation_id"`
+	ExpiresAt      pgtype.Timestamptz `json:"expires_at"`
+	ConversationID string             `json:"conversation_id"`
 }
 
-// Gives the conversation's held rows their kind's TTL back, counted from now. A kind with no
-// expiry was NULL from its push and is passed NULL here, so it stays NULL.
+// Gives the conversation's held steers their time to live back, counted from now.
 func (q *Queries) ReleaseSteerRows(ctx context.Context, arg ReleaseSteerRowsParams) (int64, error) {
-	result, err := q.db.Exec(ctx, releaseSteerRows, arg.SteerExpiresAt, arg.DelegationResultExpiresAt, arg.ConversationID)
+	result, err := q.db.Exec(ctx, releaseSteerRows, arg.ExpiresAt, arg.ConversationID)
 	if err != nil {
 		return 0, err
 	}

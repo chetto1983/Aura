@@ -66,7 +66,7 @@ export type { ExternalStoreChatProps } from './ExternalStoreChat_props';
 import { AutoSpeak } from './voice/AutoSpeak';
 import { VoiceOverlay } from './voice/VoiceOverlay';
 import { useVoiceRuntime } from './voice/useVoiceRuntime';
-import { useWorkerReportRefresh } from './workers/useWorkerReportRefresh';
+import { useRunRefresh } from './useRunRefresh';
 import { useWrittenElsewhere } from './useWrittenElsewhere';
 
 const ignoreDraftPrompt = () => undefined;
@@ -163,16 +163,18 @@ export function ExternalStoreChat({
       if (id.length === 0) return;
       void queryClient.invalidateQueries({ queryKey: [CONVERSATION_KEY, id] });
       void queryClient.invalidateQueries({ queryKey: [CONVERSATION_ROT_EVENTS_KEY, id] });
+      // The page may attach to a run after the frame that tells of its file (useRunSignals).
+      void queryClient.invalidateQueries({ queryKey: ['assets', id] });
     },
     [queryClient, threadId],
   );
-  useWorkerReportRefresh({
+  useRunRefresh({
     threadId,
     isRunning,
     historyRequestRef,
     historySeqRef,
     setMessages,
-    onCoordinatorRun: invalidateRuntimeReads,
+    onRun: invalidateRuntimeReads,
   });
 
   useEffect(

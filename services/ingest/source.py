@@ -41,7 +41,7 @@ _ESCAPES_WELL_FORMED = re.compile(r"(?:[^%]|%[0-9A-Fa-f]{2})*")
 # (TestReservedPrefixesMatchTheIngest reads this line). ".aura-trash/" holds the documents
 # the operator deleted until their purge: out of the index, so out of every search. Its dot keeps
 # it off any folder name the file manager lets a person create. ".aura-reports/" holds what helpers
-# reported to the agent (Go objectstore.FolderReports): opened from its chat, no document of theirs.
+# reported to the agent before 2026-12-30, still in the buckets: no document of theirs.
 # ".aura-previews/" holds the pictures Aura drew of the documents (Go objectstore.PreviewsPrefix).
 #
 # Reconciling them was actively wrong, not merely wasteful. "identity/" is the asset

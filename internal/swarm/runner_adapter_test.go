@@ -25,7 +25,7 @@ func withToolCtx(ctx context.Context, t *testing.T) context.Context {
 func TestRunnerAdapterMissingContext(t *testing.T) {
 	defer goleak.VerifyNone(t)
 	a := NewRunnerAdapter(testRunConfig(t, newRouter(), 25).Cfg)
-	_, err := a.Run(withToolCtx(context.Background(), t), []string{"x"}, "")
+	_, err := a.Run(withToolCtx(context.Background(), t), "", []string{"x"}, "")
 	if err == nil {
 		t.Fatal("missing context must return an execution error")
 	}
@@ -47,7 +47,7 @@ func TestRunnerAdapterDrivesEngine(t *testing.T) {
 		rc.ParentBudget, rc.ParentRegistry, rc.Client, rc.LLM, rc.ConvID, rc.Gateway)
 	a := NewRunnerAdapter(rc.Cfg)
 
-	res, err := a.Run(ctx, []string{"alpha task", "bravo task"}, "")
+	res, err := a.Run(ctx, "", []string{"alpha task", "bravo task"}, "")
 	if err != nil {
 		t.Fatalf("adapter Run: %v", err)
 	}
@@ -82,7 +82,7 @@ func TestRunnerAdapterThreadsContextToWorkerBrief(t *testing.T) {
 		rc.ParentBudget, rc.ParentRegistry, rc.Client, rc.LLM, rc.ConvID, rc.Gateway)
 	a := NewRunnerAdapter(rc.Cfg)
 
-	res, err := a.Run(ctx, []string{"a goal with no marker in it"}, contextMarker)
+	res, err := a.Run(ctx, "", []string{"a goal with no marker in it"}, contextMarker)
 	if err != nil {
 		t.Fatalf("adapter Run: %v", err)
 	}
@@ -277,7 +277,7 @@ func TestRunnerAdapterBackgroundsWhenEnqueuerConfigured(t *testing.T) {
 		rc.ParentBudget, rc.ParentRegistry, rc.Client, rc.LLM, rc.ConvID, rc.Gateway)
 	ctx = identityctx.WithIdentityID(ctx, "identity-adapter-test")
 
-	res, err := a.Run(ctx, []string{"alpha task", "bravo task"}, "shared background context")
+	res, err := a.Run(ctx, "", []string{"alpha task", "bravo task"}, "shared background context")
 	if err != nil {
 		t.Fatalf("adapter Run: %v", err)
 	}

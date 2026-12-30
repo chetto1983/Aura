@@ -189,6 +189,8 @@ type Deps struct {
 	// SteerHold is the same store as Steer, seen as what holds a steer behind an open parked turn
 	// (D24) and releases it when the turn closes. nil with steering off; SteerHolderOrNil boxes it.
 	SteerHold SteerHolder
+	// Jobs holds what ended background jobs left for their answers. nil answers none.
+	Jobs JobInbox
 	// BackgroundCalls is the process-wide registry a tool call still running after its
 	// window moves to (prd.md §15). Only interactive turns get it: their conversation is
 	// what the completion wakes. nil keeps every call in its turn.
@@ -285,6 +287,7 @@ func New(d Deps) *Runner {
 		paths:                     d.Paths,
 		steer:                     d.Steer,
 		steerHold:                 d.SteerHold,
+		jobs:                      d.Jobs,
 		backgroundCalls:           d.BackgroundCalls,
 		// stopDone starts nil: the first waitWorkers arms the wg-drain waiter, and each
 		// clean drain resets it to nil so a later Stop re-arms (WR-02).

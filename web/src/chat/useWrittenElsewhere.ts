@@ -12,7 +12,7 @@ import { clearRunNotices } from '../shell/clearNotices';
 import { HISTORY_READ_MS } from './ExternalStoreChat_history';
 import { lastSeqOf } from './messageSeq';
 import { fetchThreadHistory } from './threadHistory';
-import { showHistory } from './workers/useWorkerReportRefresh';
+import { showHistory } from './showHistory';
 
 /** How long an open chat waits, after one look at the turn written last, before the next. */
 const LOOK_EVERY_MS = 20_000;

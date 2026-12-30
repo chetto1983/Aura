@@ -11,10 +11,11 @@ import (
 
 func TestConfigValidateTokenBudget(t *testing.T) {
 	valid := llm.Config{
-		ContextWindow:   128_000,
-		TotalTimeoutSec: 120,
-		MaxTokens:       4096,
-		MaxOutputTokens: 32_768,
+		ContextWindow:       128_000,
+		TotalTimeoutSec:     120,
+		MaxTokens:           4096,
+		MaxTokensConfigured: true,
+		MaxOutputTokens:     32_768,
 	}
 	cases := []struct {
 		name   string

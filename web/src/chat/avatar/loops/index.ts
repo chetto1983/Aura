@@ -10,8 +10,6 @@ import listeningPoster from './listening.webp';
 import listeningVideo from './listening.mp4';
 import needsInputPoster from './needs-input.webp';
 import needsInputVideo from './needs-input.mp4';
-import queuedPoster from './queued.webp';
-import queuedVideo from './queued.mp4';
 import speakingPoster from './speaking.webp';
 import speakingVideo from './speaking.mp4';
 import successPoster from './success.webp';
@@ -34,7 +32,6 @@ export const AURA_LOOPS: Readonly<Record<LoopState, { video: string; poster: str
   working: { video: workingVideo, poster: workingPoster },
   'awaiting-approval': { video: awaitingApprovalVideo, poster: awaitingApprovalPoster },
   'needs-input': { video: needsInputVideo, poster: needsInputPoster },
-  queued: { video: queuedVideo, poster: queuedPoster },
   success: { video: successVideo, poster: successPoster },
   error: { video: errorVideo, poster: errorPoster },
   listening: { video: listeningVideo, poster: listeningPoster },

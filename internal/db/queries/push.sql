@@ -97,6 +97,20 @@ WHERE r.id = sqlc.arg(run_id) AND r.identity_id = sqlc.arg(identity_id)::uuid::t
   AND EXISTS (SELECT 1 FROM aura.push_devices d WHERE d.identity_id = sqlc.arg(identity_id)::uuid AND d.removed_at IS NULL)
 ON CONFLICT (kind, ref) DO NOTHING;
 
+-- QueueJobNotice runs in the transaction that settles a job's answer. Its ref is the job's first
+-- worker, because a ref is a uuid and the job's own key is not. A job queued twice is told once.
+-- name: QueueJobNotice :exec
+INSERT INTO aura.push_notices (identity_id, kind, ref, due_at, expires_at)
+SELECT j.identity_id, 'job', j.id, now() + interval '20 seconds', now() + interval '24 hours'
+FROM aura.ingestion_jobs j
+WHERE j.identity_id = sqlc.arg(identity_id)
+  AND j.job_type = 'swarm_delegation'
+  AND j.payload->>'fanout_key' = sqlc.arg(fanout_key)::text
+  AND EXISTS (SELECT 1 FROM aura.push_devices d WHERE d.identity_id = j.identity_id AND d.removed_at IS NULL)
+ORDER BY j.created_at, j.id
+LIMIT 1
+ON CONFLICT (kind, ref) DO NOTHING;
+
 -- name: DeleteExpiredPushNotices :exec
 DELETE FROM aura.push_notices WHERE expires_at <= now();
 

@@ -7,7 +7,7 @@ import type { ChatActivity } from './chatActivity';
 // because a run that parks on an approval ends its stream, and "done" would then be false.
 
 export type PresenceState =
-  'idle' | 'working' | 'awaiting-approval' | 'needs-input' | 'queued' | 'success' | 'error';
+  'idle' | 'working' | 'awaiting-approval' | 'needs-input' | 'success' | 'error';
 
 /** The moment a run ends, shown for BEAT_MS before the steady state returns. */
 export type RunBeat = 'success' | 'error';
@@ -21,9 +21,6 @@ export interface PresenceSignals {
   readonly running: boolean;
   readonly approvalPending: boolean;
   readonly questionPending: boolean;
-  readonly workerRunning: boolean;
-  readonly workerAsking: boolean;
-  readonly workerQueued: boolean;
   readonly parked: boolean;
   readonly beat: RunBeat | null;
 }
@@ -32,10 +29,9 @@ export function derivePresenceState(signals: PresenceSignals): PresenceState {
   const ranked: readonly (readonly [boolean, PresenceState])[] = [
     [signals.beat === 'error', 'error'],
     [signals.approvalPending, 'awaiting-approval'],
-    [signals.questionPending || signals.workerAsking, 'needs-input'],
+    [signals.questionPending, 'needs-input'],
     [signals.beat === 'success', 'success'],
-    [signals.running || signals.parked || signals.workerRunning, 'working'],
-    [signals.workerQueued, 'queued'],
+    [signals.running || signals.parked, 'working'],
   ];
   return ranked.find(([shown]) => shown)?.[1] ?? 'idle';
 }

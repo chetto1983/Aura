@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
 import { usePendingDecisions } from '../activity/usePendingDecisions';
 import { AwayChatActivity } from '../chat/presence/AwayChatActivity';
-import { activeWorkers, useWatchWorker } from '../chat/workers/workerWatchControls';
 import { displayTitle, useAnyUnread, useConversation } from '../conversations/useConversations';
 import { useUpdateLabel } from '../update/useUpdateLabel';
 import { useAreaBar } from './area/areaShell';
@@ -52,7 +51,6 @@ export function PhoneShellBar({
   const [lastId, setLastId] = useState(conversationId);
   if (conversationId !== '' && conversationId !== lastId) setLastId(conversationId);
   const { data: conversation } = useConversation(chat ? conversationId : '');
-  const { workers, statuses } = useWatchWorker();
   const updateLabel = useUpdateLabel();
   const { count } = usePendingDecisions();
   const unread = useAnyUnread(chat ? conversationId : '');
@@ -86,7 +84,6 @@ export function PhoneShellBar({
                 }
               : undefined
           }
-          titleBusy={chat && activeWorkers(workers, statuses).length > 0}
         />
       )}
       <MoreSheet

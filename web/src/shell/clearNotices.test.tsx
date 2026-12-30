@@ -113,6 +113,12 @@ describe('clearRunNotices', () => {
     expect(closed()).toEqual([`run-${A}`, `run-${A}-r1`, `run-${A}-r2`]);
   });
 
+  it('closes that of its background job, and no other', async () => {
+    shows(`job-${A}`, `job-${B}`);
+    await clearRunNotices(A);
+    expect(closed()).toEqual([`job-${A}`]);
+  });
+
   it("asks Aura's own worker, not the mail client's", async () => {
     const getRegistration = worksWith(undefined);
     await clearRunNotices(A);

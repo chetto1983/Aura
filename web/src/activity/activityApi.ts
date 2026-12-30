@@ -7,12 +7,13 @@ export const ACTIVITY_PATH = '/api/activity';
 export const ACTIVITY_KEY = 'activity';
 
 /**
- * One thing that happened: a run Aura made on its own, or an approval card the person decided. `id`
- * is the run's or the card's own id. Empty fields are absent on the wire.
+ * One thing that happened: a run Aura made on its own, an approval card the person decided, or a
+ * background job. `id` is the run's or the card's own id, or the job's key. Empty fields are absent
+ * on the wire.
  */
 export interface ActivityRow {
   readonly at: string;
-  readonly kind: 'run' | 'approval';
+  readonly kind: 'run' | 'approval' | 'job';
   readonly id: string;
   readonly taskKind?: string;
   readonly taskPayload?: unknown;
@@ -35,10 +36,12 @@ export interface ActivityRow {
   /** An accepted call whose tool then returned an error. */
   readonly failed?: boolean;
   readonly toolName?: string;
-  /** The title the tool's server declares, recorded when the card was parked. */
+  /** The title the tool's server declares, recorded when the card was parked; or a job's. */
   readonly title?: string;
   /** Whom the card sent to, joined with ", "; a writeOnly field shows as ••••. */
   readonly recipients?: string;
+  /** A job's workers, for reading their steps and stopping them. */
+  readonly children?: readonly string[];
 }
 
 /** A day's runs and its decided approvals, each newest first and capped apart. */

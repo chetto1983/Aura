@@ -15,6 +15,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"net/http"
 	"slices"
 	"strings"
 	"time"
@@ -61,6 +62,17 @@ type renderer struct {
 	plain     bool            // once a 400 forced the plain-text fallback, stay plain for this message
 	tableSent bool            // a table PNG finalized this turn — ignore further flushes (no duplicate photos)
 	textDone  bool            // final text chunks were already sent; ignore duplicate final flushes
+
+	unsent       unsentText   // what Telegram did not take of the open message
+	unsentBefore []unsentText // and of the messages before it
+}
+
+// unsentText is the end of a final message that Telegram did not take: its first chunk edits msg, when
+// there is one, and the others are messages of their own.
+type unsentText struct {
+	msg    *tele.Message
+	chunks []string
+	err    error
 }
 
 // botDeleter is the optional telebot surface for removing a superseded message —
@@ -107,7 +119,7 @@ func (r *renderer) consume(ctx context.Context, ch <-chan events.Event) {
 			// to a draft the agent threw away.
 			if e.Name == agui.DiscardEventName {
 				r.buf.Reset()
-				r.textDone = false
+				r.textDone, r.unsent = false, unsentText{}
 			}
 		case *events.RunFinishedEvent:
 			// Finalize any buffered content the END frame did not flush (a run that
@@ -140,8 +152,11 @@ func (r *renderer) startAnswer(ctx context.Context) {
 	if text := stripProtocolToolBlocks(r.buf.String()); text != "" {
 		r.prior = append(r.prior, text)
 	}
+	if r.unsent.err != nil {
+		r.unsentBefore = append(r.unsentBefore, r.unsent)
+	}
 	r.buf.Reset()
-	r.msg, r.plain, r.tableSent, r.textDone = nil, false, false, false
+	r.msg, r.plain, r.tableSent, r.textDone, r.unsent = nil, false, false, false, unsentText{}
 }
 
 // finalText returns the run's whole answer text: each text message it sent, in order, one
@@ -171,6 +186,7 @@ func (r *renderer) flush(ctx context.Context, final bool) {
 		return // coalesce: within the throttle window, wait for the next delta/END
 	}
 	r.rateLimit(ctx)
+	r.unsent = unsentText{}
 	if r.send(content, final) && final {
 		r.textDone = true
 	}
@@ -244,40 +260,70 @@ func (r *renderer) sendText(content string, final bool) bool {
 		if chunk == "" {
 			continue
 		}
-		if !r.sendTextChunk(chunk, final && i > 0) {
+		if err := r.sendTextChunk(chunk, final && i > 0); err != nil {
+			if final {
+				r.unsent = unsentText{chunks: chunks[i:], err: err}
+				if i == 0 {
+					r.unsent.msg = r.msg
+				}
+			}
 			return i > 0
 		}
 	}
 	return len(chunks) > 0
 }
 
+// unsentErr is why Telegram did not take the whole answer, nil when it did.
+func (r *renderer) unsentErr() error {
+	if len(r.unsentBefore) > 0 {
+		return r.unsentBefore[0].err
+	}
+	return r.unsent.err
+}
+
+// sendUnsent sends what Telegram did not take, up to the first refusal, and returns that.
+func (r *renderer) sendUnsent() error {
+	if r.unsent.err != nil {
+		r.unsentBefore, r.unsent = append(r.unsentBefore, r.unsent), unsentText{}
+	}
+	for len(r.unsentBefore) > 0 {
+		left := &r.unsentBefore[0]
+		for r.msg, r.plain = left.msg, false; len(left.chunks) > 0; left.msg, left.chunks = nil, left.chunks[1:] {
+			r.rateLimit(context.Background())
+			left.err = r.sendTextChunk(left.chunks[0], left.msg == nil)
+			r.lastSend = r.now()
+			if left.err != nil {
+				return left.err
+			}
+		}
+		r.unsentBefore = r.unsentBefore[1:]
+	}
+	return nil
+}
+
 // sendTextChunk sends one Telegram-sized text chunk. forceNew is true for chunk 2+
 // of a finalized long answer; chunk 1 edits the streamed message in place.
-func (r *renderer) sendTextChunk(chunk string, forceNew bool) bool {
+func (r *renderer) sendTextChunk(chunk string, forceNew bool) error {
 	// Once a 400 forced the fallback for this message, stay in plain mode: editing
 	// it back to parsed HTML would just 400 again (the content only grows).
+	mode, text := tele.ModeHTML, RenderTelegramHTML(chunk)
 	if r.plain {
-		if out, err := r.deliver(PlainTextFallback(chunk), tele.ModeDefault, forceNew); err == nil && out != nil {
-			r.msg = out
-			return true
-		}
-		return false
+		mode, text = tele.ModeDefault, PlainTextFallback(chunk)
 	}
-
-	out, err := r.deliver(RenderTelegramHTML(chunk), tele.ModeHTML, forceNew)
-	if isCantParseEntities(err) {
+	out, err := r.deliver(text, mode, forceNew)
+	if !r.plain && isCantParseEntities(err) {
 		// Resend the unescaped original without ParseMode (plain-text fallback) and
 		// latch plain mode so subsequent edits of this message stay plain.
 		r.plain = true
 		out, err = r.deliver(PlainTextFallback(chunk), tele.ModeDefault, forceNew)
 	}
-	if err != nil {
-		return false // best-effort: a failed content send must not wedge the turn
+	if isNotModified(err) {
+		return nil // the message already reads so: its draft was whole
 	}
-	if out != nil {
+	if err == nil && out != nil {
 		r.msg = out
 	}
-	return true
+	return err
 }
 
 // deliver sends a fresh msg #2 or edits the existing one with the given parse mode.
@@ -429,6 +475,12 @@ func suppressPartialProtocolOpen(s string) string {
 // sendOpts builds the SendOptions carrying a parse mode (mode "" disables parsing).
 func sendOpts(mode tele.ParseMode) *tele.SendOptions {
 	return &tele.SendOptions{ParseMode: mode}
+}
+
+// isNotModified is the Bot API's refusal of an edit that changes nothing.
+func isNotModified(err error) bool {
+	te, ok := errors.AsType[*tele.Error](err)
+	return ok && te.Code == http.StatusBadRequest && strings.Contains(te.Description, "message is not modified")
 }
 
 // isCantParseEntities reports whether err is a Bot-API 400 entity-parse rejection

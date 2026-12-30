@@ -23,9 +23,6 @@ vi.mock('@/components/ui/resizable', () => ({
   },
 }));
 vi.mock('../chat/artifacts/HtmlArtifactViewer', () => import('../test/htmlArtifactViewerStub'));
-vi.mock('../chat/workers/WorkerPane', () => ({
-  WorkerPane: () => <div data-testid="worker-pane" />,
-}));
 
 class FakeEventSource {
   static opened: FakeEventSource[] = [];
@@ -167,11 +164,8 @@ describe('SidePanelDrawer on a phone', () => {
     expect(classes()).toContain(height);
   });
 
-  it.each([
-    ['one artifact', artifactFrom('list')],
-    ['a worker', { kind: 'worker', childId: 'w1' } as const],
-  ])('shows %s as a full page from the right', (_, tenant) => {
-    render(panel(tenant, true));
+  it('shows one artifact as a full page from the right', () => {
+    render(panel(artifactFrom('list'), true));
     expect(handle()).toBeNull();
     expect(classes()).toEqual(expect.arrayContaining(['right-0', 'w-full']));
   });
@@ -196,11 +190,8 @@ describe('SidePanelDrawer on a phone', () => {
     expect(within(screen.getByRole('dialog')).getByRole('heading').textContent).toBe('Artifacts');
   });
 
-  it.each([
-    ['the list', { kind: 'list' } as const],
-    ['a worker', { kind: 'worker', childId: 'w1' } as const],
-  ])('keeps %s the narrow right drawer off a phone', (_, tenant) => {
-    render(panel(tenant));
+  it('keeps the list the narrow right drawer off a phone', () => {
+    render(panel({ kind: 'list' }));
     expect(handle()).toBeNull();
     expect(classes()).toEqual(expect.arrayContaining(['right-0', 'w-[min(22rem,88vw)]']));
   });

@@ -1,21 +1,15 @@
 // worker_pause_sweep.go is the per-worker pause TTL sweep (51-06b Task 3, SWARM-06,
 // D-08 extended to the queue row): a background delegation worker's pause that the
-// operator never answered expires with a READABLE trace in the origin conversation and
-// takes its parked aura.ingestion_jobs row with it -- the pause and the parked row were
-// created together (Task 1's one-transaction PauseAndPark) and must die together, or the
-// row stays parked forever waiting for a human who never came.
+// operator never answered expires and takes its parked aura.ingestion_jobs row with it --
+// the pause and the parked row were created together (Task 1's one-transaction
+// PauseAndPark) and must die together, or the row stays parked forever waiting for a human
+// who never came. The person hears of it from the answer of the worker's job, as of any
+// worker that failed; nothing is written in the chat here.
 //
 // A sibling of approval_expiry.go, not a modification of it: that file is
 // approval-specific by name and doc comment (RESEARCH.md File Targets). Same shape --
-// list due, loop, commit each outcome atomically with its trace, skip a vanished row,
-// return (expired, err) -- with one deliberate difference in WHERE the trace lands. An
-// approval's expiry answer is a RoleTool turn keyed by the pause's tool_call_id, because
-// that assistant tool_call turn is in the SAME conversation. A worker's ask_user call
-// lives in the worker's OWN persisted history (DelegationResumeState.History), not in
-// the origin conversation, so a RoleTool turn there would be an orphan with no matching
-// assistant tool_calls entry -- wire-invalid. The trace is therefore a plain assistant
-// turn, exactly the shape plan 51-10's DelegationDelivery used to surface the question
-// in the first place.
+// list due, loop, commit each outcome atomically, skip a vanished row, return
+// (expired, err).
 package runner
 
 import (
@@ -25,15 +19,13 @@ import (
 	"time"
 
 	"github.com/chetto1983/aura/internal/askuser"
-	"github.com/chetto1983/aura/internal/conversations"
-	"github.com/chetto1983/aura/internal/llm"
 )
 
 // ExpiredWorkerPause is one background worker's pause past AURA_ASKUSER_PAUSE_TTL_SEC
 // together with the queue row it parked. JobID is the aura.ingestion_jobs row (also the
 // pause's OwningWorkerID, D-13's level identity); IdentityID scopes the expiry
-// transaction. Pause carries the token, the D-12 fence (PendingActionID), the origin
-// ConversationID and the Question the trace names.
+// transaction. Pause carries the token, the D-12 fence (PendingActionID) and the Question
+// the failure names.
 type ExpiredWorkerPause struct {
 	JobID      string
 	IdentityID string
@@ -50,19 +42,20 @@ type WorkerPauseLister interface {
 }
 
 // WorkerPauseExpiry is ONE expiry outcome the expirer commits atomically: the fenced
-// pause claim (Claim.Token + Claim.ExpectActionID, resolved with Claim.Answer), the
-// readable trace (Claim.Turn, an assistant turn in the origin conversation), and the
-// parked queue row's terminal resolution (JobID under IdentityID, with ErrorMessage
-// as the row's error_message).
+// pause claim (Token + ExpectActionID, resolved with Answer) and the parked queue row's
+// terminal resolution (JobID under IdentityID, with ErrorMessage as the row's
+// error_message).
 type WorkerPauseExpiry struct {
-	Claim        ResumeClaim
-	JobID        string
-	IdentityID   string
-	ErrorMessage string
+	Token          string
+	Answer         askuser.ResumeAnswer
+	ExpectActionID string
+	JobID          string
+	IdentityID     string
+	ErrorMessage   string
 }
 
 // WorkerPauseExpirer commits one WorkerPauseExpiry in ONE transaction: if any leg
-// fails, none of the three is visible. It returns askuser.ErrPauseNotFound (wrapped)
+// fails, neither is visible. It returns askuser.ErrPauseNotFound (wrapped)
 // when the pause has vanished or was answered first -- the sweep skips that row and
 // continues, exactly as ExpirePendingApprovals does for a lost claim.
 // *PoolWorkerPauseExpirer (worker_pause_expirer.go) is the production implementation.
@@ -123,27 +116,15 @@ func (*Runner) ExpireWorkerPauses(ctx context.Context, deps WorkerPauseSweepDeps
 	return expired, nil
 }
 
-// workerPauseExpiry turns one due pause into the three-legged outcome the expirer
-// commits. The trace names WHICH worker asked and WHAT went unanswered, so the agent
-// can truthfully report what did NOT happen (the worker was stopped, its work was not
-// completed); the queue row's error_message carries the same fact for an operator
-// reading aura.ingestion_jobs directly.
+// workerPauseExpiry is what the expirer commits for one due pause. The row's error names what went
+// unanswered: the job's answer says it to the person.
 func workerPauseExpiry(p ExpiredWorkerPause) WorkerPauseExpiry {
-	trace := fmt.Sprintf("Background worker %s asked: %q -- %s before AURA_ASKUSER_PAUSE_TTL_SEC elapsed. The worker was stopped and its task was NOT completed.",
-		p.JobID, p.Pause.Question, expiredWorkerPauseContent)
 	return WorkerPauseExpiry{
-		Claim: ResumeClaim{
-			Token:  p.Pause.Token,
-			Answer: askuser.ResumeAnswer{Action: askuser.ActionExpired, Content: expiredWorkerPauseContent},
-			Turn: conversations.AppendTurnParams{
-				ConversationID: p.Pause.ConversationID,
-				Role:           llm.RoleAssistant,
-				Content:        trace,
-			},
-			ExpectActionID: p.Pause.PendingActionID,
-		},
-		JobID:        p.JobID,
-		IdentityID:   p.IdentityID,
-		ErrorMessage: fmt.Sprintf("%s: %s", expiredWorkerPauseContent, p.Pause.Question),
+		Token:          p.Pause.Token,
+		Answer:         askuser.ResumeAnswer{Action: askuser.ActionExpired, Content: expiredWorkerPauseContent},
+		ExpectActionID: p.Pause.PendingActionID,
+		JobID:          p.JobID,
+		IdentityID:     p.IdentityID,
+		ErrorMessage:   fmt.Sprintf("%s: %s", expiredWorkerPauseContent, p.Pause.Question),
 	}
 }

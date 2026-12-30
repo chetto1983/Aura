@@ -215,12 +215,12 @@ func TestValidateAnthropicModelSetsTheWorkingWindow(t *testing.T) {
 	}
 }
 
-// MaxTokens has no pin flag: below the client's 16,384 floor (the generic 4,096 default
-// included) it becomes 32,768; from the floor up it is the operator's and is kept.
+// A MaxTokens below the client's 16,384 floor becomes 32,768; one the operator chose from
+// the floor up is kept.
 func TestAnthropicMaxTokensFloorAndPin(t *testing.T) {
 	for _, tc := range []struct{ configured, want int }{{4_096, 32_768}, {16_383, 32_768}, {16_384, 16_384}, {20_000, 20_000}} {
 		cfg := claudeProfile(t, "claude-sonnet-5-5")
-		cfg.MaxTokens = tc.configured
+		cfg.MaxTokens, cfg.MaxTokensConfigured = tc.configured, true
 		if err := applyAnthropicCatalogModel(&cfg, claudeModels(), llm.Price{}, false); err != nil {
 			t.Fatal(err)
 		}
@@ -229,7 +229,7 @@ func TestAnthropicMaxTokensFloorAndPin(t *testing.T) {
 		}
 	}
 	above := claudeProfile(t, "claude-sonnet-5-5")
-	above.MaxTokens = 200_000
+	above.MaxTokens, above.MaxTokensConfigured = 200_000, true
 	if applyAnthropicCatalogModel(&above, claudeModels(), llm.Price{}, false) == nil {
 		t.Fatal("accepted max_tokens above what the model allows")
 	}

@@ -88,6 +88,7 @@ func applyLLMTokenSetting(cfg *llm.Config, key, value string) error {
 	switch key {
 	case "AURA_LLM_MAX_TOKENS":
 		cfg.MaxTokens = parsed
+		cfg.MaxTokensConfigured = true
 	case "AURA_MODEL_CONTEXT_WINDOW":
 		cfg.ContextWindow = parsed
 		cfg.ContextWindowConfigured = true

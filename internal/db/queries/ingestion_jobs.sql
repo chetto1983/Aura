@@ -153,24 +153,17 @@ SELECT retried.id, retried.job_type, retried.status, retried.idempotency_key, re
 -- name: CountIngestionJobsByStatus :one
 SELECT count(*) FROM aura.ingestion_jobs
 WHERE identity_id = sqlc.arg(identity_id) AND status = sqlc.arg(status);
--- name: CountUnfinishedDelegationJobsForFanout :one
--- 51-11 Task 3: the fan-out nudge sweep's eligibility check (delegation_fanout.go's
--- nudgeFanout) -- how many job_type=swarm_delegation rows of one identity still carry this
--- fan-out key in their payload and have not reached a terminal outcome. The three
--- non-terminal statuses are named as a literal list (queued, running, awaiting_input), not
--- as a negation over the terminal ones (succeeded, failed, dead_letter, canceled), so a
--- FUTURE status added to the CHECK vocabulary defaults to "terminal, does not block a
--- fan-out" only if someone deliberately adds it here -- a negation would have silently
--- treated it as non-terminal and blocked every fan-out sharing that status forever.
--- awaiting_input blocks on purpose: a parked worker is going to produce a report, and the
--- operator is already being asked about it through the shipped HITL relay (51-06b) -- the
--- fan-out is not done until that answer resolves the pause one way or another. A fan-out
--- key nobody wrote (or one whose every job already finished) returns 0.
-SELECT count(*) FROM aura.ingestion_jobs
-WHERE identity_id = sqlc.arg(identity_id)
-  AND job_type = 'swarm_delegation'
-  AND payload->>'fanout_key' = sqlc.arg(fanout_key)::text
-  AND status IN ('queued', 'running', 'awaiting_input');
+-- name: GetDelegationJobOutcome :one
+-- The whole background job one worker is part of (one fan-out key): its chat, and whether any of its
+-- workers did what it was sent out for.
+SELECT COALESCE(j.payload->>'conversation_id', '')::text AS conversation_id,
+       EXISTS (
+         SELECT 1 FROM aura.ingestion_jobs w
+         WHERE w.identity_id = j.identity_id AND w.job_type = j.job_type AND w.status = 'succeeded'
+           AND w.payload->>'fanout_key' = j.payload->>'fanout_key'
+       ) AS worked
+FROM aura.ingestion_jobs j
+WHERE j.id = sqlc.arg(id) AND j.identity_id = sqlc.arg(identity_id) AND j.job_type = 'swarm_delegation';
 -- name: ListDelegationJobsForConversation :many
 -- The conversation id lives in payload because D-01 reused the generic ingestion queue.
 -- identity_id provides tenant isolation; child_id is optional so targeted reads do
@@ -183,6 +176,36 @@ WHERE identity_id = sqlc.arg(identity_id)
   AND (sqlc.narg(child_id)::text IS NULL OR payload->>'child_id' = sqlc.narg(child_id)::text)
 ORDER BY created_at DESC
 LIMIT sqlc.arg(row_limit);
+-- name: ListActivityDelegationJobs :many
+-- The background jobs the Activity panel shows: every worker of each job (one fan-out key) that
+-- has a worker still unfinished or ended since a time, whenever it began. A job of a deleted chat
+-- is not listed. Named fields only: a payload can hold a parked worker's whole history.
+SELECT (job.payload->>'fanout_key')::text AS fanout_key,
+    left(COALESCE(
+        NULLIF(CASE WHEN jsonb_typeof(job.payload->'title') = 'string'
+                    THEN regexp_replace(job.payload->>'title', '^\s+|\s+$', '', 'g') END, ''),
+        regexp_replace(COALESCE(job.payload->>'goal', ''), '^\s+|\s+$', '', 'g')), 60)::text AS title,
+    COALESCE(job.payload->>'conversation_id', '')::text AS conversation_id,
+    COALESCE(job.payload->>'child_id', job.id::text)::text AS child_id,
+    job.status, job.created_at,
+    (CASE WHEN job.status IN ('queued', 'running', 'awaiting_input') THEN NULL
+          ELSE COALESCE(job.completed_at, job.updated_at) END)::timestamptz AS ended_at
+FROM aura.ingestion_jobs job
+WHERE job.identity_id = sqlc.arg(identity_id)
+  AND job.job_type = 'swarm_delegation'
+  AND job.payload->>'fanout_key' IN (
+      SELECT recent.payload->>'fanout_key' FROM aura.ingestion_jobs recent
+      WHERE recent.identity_id = sqlc.arg(identity_id)
+        AND recent.job_type = 'swarm_delegation'
+        AND (recent.status IN ('queued', 'running', 'awaiting_input')
+             OR COALESCE(recent.completed_at, recent.updated_at) >= sqlc.arg(since)::timestamptz)
+  )
+  AND EXISTS (
+      SELECT 1 FROM aura.conversations chat
+      WHERE chat.identity_id = sqlc.arg(identity_id)
+        AND chat.id::text = job.payload->>'conversation_id'
+  )
+ORDER BY job.created_at, COALESCE((job.payload->>'goal_index')::int, 0), job.id;
 -- name: ParkIngestionJobAwaitingInput :execrows
 -- 51-06b (SWARM-06 SC#4, Task 1): a claim-loop worker's AwaitingInput report parks its
 -- row instead of succeeding, failing or dead-lettering. The conditional UPDATE (status
@@ -223,14 +246,15 @@ SET status = 'queued',
 WHERE id = sqlc.arg(id)
   AND identity_id = sqlc.arg(identity_id)
   AND status = 'awaiting_input';
--- name: ResolveIngestionJobAwaitingInput :execrows
+-- name: ResolveIngestionJobAwaitingInput :many
 -- 51-06b (Task 3, D-08 extended to the queue row): an unanswered worker pause expires
 -- and its parked row must not be left waiting for a human who never came. `failed` (not
 -- dead_letter) is the terminal state: dead_letter means "retried to exhaustion", and a
 -- human declining to answer is a different outcome from the worker's own retry budget
 -- running out. The conditional UPDATE (status must still be 'awaiting_input') is the
 -- idempotency key -- a second sweep pass, or a sweep racing an operator's late answer
--- that already un-parked the row, resolves zero rows.
+-- that already un-parked the row, resolves zero rows. The payload names the job whose answer
+-- tells the person that the question expired.
 UPDATE aura.ingestion_jobs
 SET status = 'failed',
     error_code = 'awaiting_input_expired',
@@ -239,7 +263,8 @@ SET status = 'failed',
     updated_at = now()
 WHERE id = sqlc.arg(id)
   AND identity_id = sqlc.arg(identity_id)
-  AND status = 'awaiting_input';
+  AND status = 'awaiting_input'
+RETURNING payload;
 -- name: ListAnsweredAwaitingInputJobs :many
 -- 51-06b (Task 2): the resume observer's read -- which parked jobs may now resume. The
 -- join crosses into aura.paused_states (RLS-scoped to the SAME identity_id predicate

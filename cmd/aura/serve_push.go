@@ -13,6 +13,7 @@ import (
 	"github.com/chetto1983/aura/internal/channels/telegram"
 	"github.com/chetto1983/aura/internal/conversations"
 	"github.com/chetto1983/aura/internal/cron"
+	"github.com/chetto1983/aura/internal/documents"
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/mailfollow"
 	"github.com/chetto1983/aura/internal/messagedrafts"
@@ -54,7 +55,8 @@ func newPushNotices(chat *chatEnv, devices *push.Store) *conversations.Sweeper {
 		pauses: chat.pause, pauseTTL: time.Duration(chat.cfg.AskUser.PauseTTLSec) * time.Second,
 		cards: toolapprovals.NewStore(chat.pool), drafts: messagedrafts.NewStore(chat.pool),
 	}, scheduledRuns{
-		runs: cron.New(chat.pool), conversations: conversationRecorder{store: chat.conv}, telegram: telegram.New(chat.pool),
+		runs: cron.New(chat.pool), jobs: documents.NewPostgresIngestionJobStore(chat.pool),
+		conversations: conversationRecorder{store: chat.conv}, telegram: telegram.New(chat.pool),
 	}, quietHoursEnd(chat))
 }
 
@@ -125,11 +127,14 @@ func (w waitingPauses) untilDraftCloses(ctx context.Context, identityID string, 
 	return waiting, nil
 }
 
-// scheduledRuns reads a scheduled run for the notice about it: how it ended, and the conversation its
-// result was written in.
+// scheduledRuns reads a scheduled run, or a background job, for the notice about it: how it ended, and
+// the conversation its result was written in.
 type scheduledRuns struct {
 	runs interface {
 		GetIdentityRun(ctx context.Context, identityID, runID string) (cron.IdentityRun, error)
+	}
+	jobs interface {
+		DelegationJobOutcome(ctx context.Context, identityID, jobID string) (conversationID string, worked bool, err error)
 	}
 	conversations interface {
 		ConversationExists(ctx context.Context, conversationID, identityID string) (bool, error)
@@ -177,6 +182,24 @@ func (s scheduledRuns) Run(ctx context.Context, identityID, runID string) (push.
 		return push.RunNotice{}, nil
 	}
 	notice.Text = mailfollow.Headline(notice.Text)
+	return notice, nil
+}
+
+// Job tells nothing of a job whose worker is gone or whose chat was deleted, nor of one that answers in
+// a Telegram chat: there the answer itself is the notice.
+func (s scheduledRuns) Job(ctx context.Context, identityID, jobID string) (push.RunNotice, error) {
+	conversationID, worked, err := s.jobs.DelegationJobOutcome(ctx, identityID, jobID)
+	if err != nil {
+		return push.RunNotice{}, fmt.Errorf("read the job: %w", err)
+	}
+	inCockpit, err := s.inCockpit(ctx, identityID, conversationID)
+	if err != nil || !inCockpit {
+		return push.RunNotice{}, err
+	}
+	notice := push.RunNotice{ConversationID: conversationID, Kind: push.JobFailed}
+	if worked {
+		notice.Kind = push.JobFinished
+	}
 	return notice, nil
 }
 

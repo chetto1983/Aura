@@ -17,7 +17,6 @@ func TestNormalizeDispatch(t *testing.T) {
 	}{
 		{"web_search", "web_search", []web.Result{{Title: "A", URL: "https://a.test/x"}}, KindWebResult},
 		{"web_fetch", "web_fetch", web.Page{Title: "P", URL: "https://a.test/p", ContentMD: "# P"}, KindDocument},
-		{"swarm_spawn", "swarm_spawn", []ChildReport{{GoalIndex: 0, ChildID: "w1", Status: StatusOK}}, KindSwarmReport},
 		{"shell_exec", "shell_exec", CodeInput{Body: "ok", Lang: "bash"}, KindCode},
 		{"sandbox_exec", "sandbox_exec", CodeInput{Body: "ok"}, KindCode},
 		{"web_error", "web_fetch", &web.WebError{Code: web.CodeTimeout}, KindSystemEvent},
@@ -47,10 +46,20 @@ func TestNormalizeUnknownToolFallback(t *testing.T) {
 	}
 }
 
+// TestNormalizeSwarmSpawnDrawsNothing: a job sent out has no display, so no worker id reaches the
+// browser by this way.
+func TestNormalizeSwarmSpawnDrawsNothing(t *testing.T) {
+	const preview = `{"queued":1,"workers":[{"goal_index":0,"child_id":"w1","status":"running"}]}`
+	in := PreviewInput{ToolCallID: "c1", ToolName: "swarm_spawn", ResultPreview: preview}
+	if p, ok := NormalizeToolPreview(in, NewRegistry()); ok {
+		t.Fatalf("swarm_spawn drew %+v", p)
+	}
+}
+
 // TestNormalizeWrongResultTypeFallback: a recognized tool handed a result of the
 // wrong concrete type falls through to D-FALLBACK rather than panicking.
 func TestNormalizeWrongResultTypeFallback(t *testing.T) {
-	for _, tool := range []string{"web_search", "web_fetch", "swarm_spawn", "shell_exec"} {
+	for _, tool := range []string{"web_search", "web_fetch", "shell_exec"} {
 		if _, ok := NormalizeWithRegistry("", tool, 42, NewRegistry()); ok {
 			t.Fatalf("Normalize(%q, wrong-type) recognized=true, want false", tool)
 		}

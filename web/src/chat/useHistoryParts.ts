@@ -26,7 +26,7 @@ import {
   type Stretch,
 } from './threadHistory';
 import { usePartRead } from './usePartRead';
-import { showHistory } from './workers/useWorkerReportRefresh';
+import { showHistory } from './showHistory';
 
 /** One side of the chat on screen, when it goes on there. */
 export interface MoreHistory {

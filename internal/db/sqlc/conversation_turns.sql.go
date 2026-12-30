@@ -1218,6 +1218,42 @@ func (q *Queries) RecordConversationTurnTeacherLabel(ctx context.Context, arg Re
 	return result.RowsAffected(), nil
 }
 
+const recordIsAnswered = `-- name: RecordIsAnswered :one
+SELECT EXISTS (
+    SELECT 1
+    FROM aura.conversation_turns record
+    JOIN aura.conversation_turns answer
+      ON answer.conversation_id = record.conversation_id AND answer.seq > record.seq
+    WHERE record.conversation_id = $1
+      AND record.delivery_key = $2::text
+      AND answer.role = 'assistant'
+      AND answer.tool_calls IS NULL
+      AND answer.interrupted_reason IS NULL
+      AND (answer.delivery_key IS NULL OR answer.delivery_key = record.delivery_key || ':said')
+      AND NOT EXISTS (
+          SELECT 1 FROM aura.conversation_turns message
+          WHERE message.conversation_id = record.conversation_id
+            AND (message.role = 'user' OR message.delivery_key IS NOT NULL)
+            AND message.seq > record.seq AND message.seq < answer.seq
+      )
+)::boolean AS answered
+`
+
+type RecordIsAnsweredParams struct {
+	ConversationID pgtype.UUID `json:"conversation_id"`
+	DeliveryKey    string      `json:"delivery_key"`
+}
+
+// Whether Aura answered the record that carries a delivery key: a last word of hers (no calls, not
+// broken off) stands after it with no message of the person and no other record in between. A record
+// from outside is no answer; the message that stands in for one carries the key with ':said'.
+func (q *Queries) RecordIsAnswered(ctx context.Context, arg RecordIsAnsweredParams) (bool, error) {
+	row := q.db.QueryRow(ctx, recordIsAnswered, arg.ConversationID, arg.DeliveryKey)
+	var answered bool
+	err := row.Scan(&answered)
+	return answered, err
+}
+
 const searchConversationTurns = `-- name: SearchConversationTurns :many
 SELECT conversation_id, seq, content, word_similarity($1, content) AS sim
 FROM aura.conversation_turns

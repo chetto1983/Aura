@@ -45,6 +45,9 @@ type StoreBackend interface {
 	// AdoptIntoThread(ctx, id, identityID, threadID) claims an asset presigned before its
 	// conversation existed. Only an unclaimed row is touched.
 	AdoptIntoThread(context.Context, string, string, string) (Asset, error)
+	// BringIntoThread(ctx, id, identityID, threadID, toolCallID) gives a conversation a file one of
+	// its background workers delivered.
+	BringIntoThread(context.Context, string, string, string, string) (Asset, error)
 	// Rearm(ctx, id, identityID, req) sends a library row back to presigned for an upload
 	// that replaces its file, with req's name, type and declared size.
 	Rearm(context.Context, string, string, CreateRequest) (Asset, error)
@@ -280,6 +283,15 @@ func (s *Service) AdoptIntoThread(ctx context.Context, identityID, assetID, thre
 		return Asset{}, fmt.Errorf("asset service is not configured")
 	}
 	return s.Store.AdoptIntoThread(ctx, assetID, identityID, threadID)
+}
+
+// BringIntoThread gives the conversation a file one of its background workers delivered, on the call
+// that hands it to the person. Any other file is refused as one not there.
+func (s *Service) BringIntoThread(ctx context.Context, identityID, assetID, threadID, toolCallID string) (Asset, error) {
+	if s.Store == nil {
+		return Asset{}, fmt.Errorf("asset service is not configured")
+	}
+	return s.Store.BringIntoThread(ctx, assetID, identityID, threadID, toolCallID)
 }
 
 func (s *Service) Retry(ctx context.Context, identityID, assetID string) (Asset, error) {

@@ -9,15 +9,17 @@ import (
 
 	"github.com/chetto1983/aura/internal/agent/agenttest"
 	"github.com/chetto1983/aura/internal/askuser"
+	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/llm"
 	"github.com/chetto1983/aura/internal/steer"
 	"github.com/chetto1983/aura/internal/toolapprovals"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // withSteer wires the real steer queue as chat_boot does, with the steer TTL set on its Config (P16).
 func (c *continuation) withSteer(ttl time.Duration) *steer.PostgresStore {
-	store := steer.NewPostgresStore(c.pool, steer.Config{Max: 8, MaxBytes: 16384, SteerTTL: ttl, DelegationResultTTL: ttl})
+	store := steer.NewPostgresStore(c.pool, steer.Config{Max: 8, MaxBytes: 16384, SteerTTL: ttl})
 	c.r.steer, c.r.steerHold = store, store
 	return store
 }
@@ -258,21 +260,54 @@ func TestTheExpirySweepRecoversARunningCallNoTurnReaches(t *testing.T) {
 	}
 }
 
-func TestPreparePendingSteerDefersBehindAnOpenParkedTurn(t *testing.T) {
-	c := newContinuation(t, migratedRunnerPool(t), nil, []llm.ToolCall{callG})
-	store := c.withSteer(time.Hour)
-	c.park()
-	if err := store.Push(c.convID, steer.SourceWorker, "a saved report"); err != nil {
+// An ended job's answer never comes between a card and what follows it: it waits while the card is
+// open, and for the run that goes on from an answer just given; a result nobody goes on from is what
+// a crash left, and holds nothing.
+func TestAJobWaitsForTheCardAndForItsContinuation(t *testing.T) {
+	c := newContinuation(t, migratedRunnerPool(t), nil, []llm.ToolCall{askUserCall("Q", "Quale città?", "clarification")},
+		agenttest.ToolCallTurn(textResponseCall("done", "eccolo")))
+	if _, err := drain(c.r.Turn(ownerCtx(), c.convID, new("tidy up"))); err != nil {
 		t.Fatal(err)
 	}
-	seq, ok, err := c.r.PreparePendingSteer(WithThreadLockHeld(ownerCtx()), c.convID)
+	jobs := &fakeJobs{owed: true}
+	c.r.jobs = jobs
+	ready := func() bool {
+		t.Helper()
+		_, ready, err := c.r.PreparePendingSteer(WithThreadLockHeld(ownerCtx()), c.convID, jobKey)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ready
+	}
+	if ready() {
+		t.Fatal("the job is answered under an open question")
+	}
+	pending, err := c.r.pause.ListPending(ownerCtx(), c.convID)
+	if err != nil || len(pending) != 1 {
+		t.Fatalf("open cards = %v, %v", pending, err)
+	}
+	c.answer(c.r, pending[0].Token, askuser.ActionAccept)
+	if ready() {
+		t.Fatal("the job is answered before the question's own run goes on")
+	}
+	if err := db.WithIdentityTxRaw(ownerCtx(), c.pool, localIdentityID, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ownerCtx(), `UPDATE aura.conversation_turns SET created_at = now() - interval '2 minutes' WHERE conversation_id = $1`, c.convID)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if !ready() || len(jobs.settled) != 0 {
+		t.Fatalf("a result nobody goes on from holds the job for ever, or was settled early (%v)", jobs.settled)
+	}
+}
+
+func TestAJobWaitsBehindAnOpenParkedTurn(t *testing.T) {
+	c := newContinuation(t, migratedRunnerPool(t), nil, []llm.ToolCall{callG})
+	c.withSteer(time.Hour)
+	c.park()
+	c.r.jobs = &fakeJobs{owed: true}
+	seq, ok, err := c.r.PreparePendingSteer(WithThreadLockHeld(ownerCtx()), c.convID, jobKey)
 	if seq != nil || ok || err != nil {
 		t.Fatalf("PreparePendingSteer = %v, %v, %v; want nil, false, nil", seq != nil, ok, err)
-	}
-	if at := c.steerExpiry("a saved report"); at.Valid {
-		t.Fatalf("the deferred report expires at %v, want it held behind the parked turn (D4.5)", at.Time)
-	}
-	if got := store.Drain(c.convID); len(got) != 1 || got[0].Text != "a saved report" {
-		t.Fatalf("queue = %+v, want the report untouched", got)
 	}
 }

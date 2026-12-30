@@ -20,9 +20,6 @@ import { ResizableHandle, ResizablePanel } from '@/components/ui/resizable';
 const ArtifactsPanel = lazy(() =>
   import('../chat/artifacts/ArtifactsPanel').then((mod) => ({ default: mod.ArtifactsPanel })),
 );
-const WorkerPane = lazy(() =>
-  import('../chat/workers/WorkerPane').then((mod) => ({ default: mod.WorkerPane })),
-);
 
 interface SidePanelProps {
   readonly tenant: SidePanelTenant;
@@ -35,8 +32,6 @@ function panelTitle(tenant: SidePanelTenant, t: TFunction): string {
       return t('artifacts.title');
     case 'activity':
       return t('activity.title');
-    case 'worker':
-      return t('swarm.pane.title');
     case 'browser':
       return t('browserLive.title');
     case 'artifact':
@@ -50,8 +45,6 @@ function resizeKey(tenant: SidePanelTenant): string {
       return 'shell.resizeArtifacts';
     case 'activity':
       return 'activity.resize';
-    case 'worker':
-      return 'shell.resizeWorker';
     case 'browser':
       return 'browserLive.panel.resize';
     case 'artifact':
@@ -84,8 +77,6 @@ function TenantContent({
         <ArtifactsPanel threadId={conversationId} onClose={onClose} />
       ) : tenant.kind === 'activity' ? (
         <ActivityPanel onClose={onClose} onOpenBoard={onOpenBoard} phone={phone} />
-      ) : tenant.kind === 'worker' ? (
-        <WorkerPane conversationId={conversationId} childId={tenant.childId} onClose={onClose} />
       ) : tenant.kind === 'artifact' ? (
         <ArtifactPanelView
           artifact={tenant}
@@ -237,7 +228,7 @@ export function SidePanelDrawer({
     <Drawer
       open={open}
       side={sheet ? 'bottom' : 'right'}
-      wide={page || (phone === true && tenant.kind === 'worker')}
+      wide={page}
       tall={sheet && tenant.kind === 'activity'}
       hideHeader={ownHeader}
       contentKey={tenant.kind}

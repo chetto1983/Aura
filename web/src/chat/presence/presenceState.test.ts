@@ -13,9 +13,6 @@ const QUIET: PresenceSignals = {
   running: false,
   approvalPending: false,
   questionPending: false,
-  workerRunning: false,
-  workerAsking: false,
-  workerQueued: false,
   parked: false,
   beat: null,
 };
@@ -24,28 +21,19 @@ describe('derivePresenceState', () => {
   it.each<[string, Partial<PresenceSignals>, PresenceState]>([
     ['nothing at all', {}, 'idle'],
     ['a run', { running: true }, 'working'],
-    ['a worker running with the chat idle', { workerRunning: true }, 'working'],
     ['a question', { running: true, questionPending: true }, 'needs-input'],
-    ['a worker asking with the chat idle', { workerAsking: true }, 'needs-input'],
     [
       'an approval over a question',
       { approvalPending: true, questionPending: true },
       'awaiting-approval',
     ],
     ['an approval mid-run', { running: true, approvalPending: true }, 'awaiting-approval'],
-    ['a worker queued with nothing else on', { workerQueued: true }, 'queued'],
-    ['work over a queued worker', { running: true, workerQueued: true }, 'working'],
     ['a parked run', { parked: true }, 'working'],
     ['an approval over a parked run', { parked: true, approvalPending: true }, 'awaiting-approval'],
     ['a question over a parked run', { parked: true, questionPending: true }, 'needs-input'],
     ['the success beat over a parked run', { parked: true, beat: 'success' }, 'success'],
     ['the error beat over a parked run', { parked: true, beat: 'error' }, 'error'],
     ['the success beat', { beat: 'success' }, 'success'],
-    [
-      'the success beat over a worker still running',
-      { beat: 'success', workerRunning: true },
-      'success',
-    ],
     [
       'a parked approval over the success beat',
       { beat: 'success', approvalPending: true },

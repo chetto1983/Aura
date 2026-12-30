@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/chetto1983/aura/internal/askuser"
-	"github.com/chetto1983/aura/internal/llm"
 )
 
 type scriptedWorkerPauseLister struct {
@@ -37,7 +36,7 @@ type scriptedWorkerPauseExpirer struct {
 
 func (s *scriptedWorkerPauseExpirer) ExpireWorkerPause(_ context.Context, expiry WorkerPauseExpiry) error {
 	s.expiries = append(s.expiries, expiry)
-	return s.errs[expiry.Claim.Token]
+	return s.errs[expiry.Token]
 }
 
 func expiredWorkerPauseFixture(token, jobID string) ExpiredWorkerPause {
@@ -56,7 +55,7 @@ func expiredWorkerPauseFixture(token, jobID string) ExpiredWorkerPause {
 	}
 }
 
-func TestExpireWorkerPausesBuildsAFencedExpiryWithAnAssistantTrace(t *testing.T) {
+func TestExpireWorkerPausesBuildsAFencedExpiry(t *testing.T) {
 	due := expiredWorkerPauseFixture("tok-1", "job-1")
 	lister := &scriptedWorkerPauseLister{due: []ExpiredWorkerPause{due}}
 	expirer := &scriptedWorkerPauseExpirer{}
@@ -77,18 +76,14 @@ func TestExpireWorkerPausesBuildsAFencedExpiryWithAnAssistantTrace(t *testing.T)
 		t.Fatalf("expirer received %d expiries, want 1", len(expirer.expiries))
 	}
 	got := expirer.expiries[0]
-	if got.Claim.Token != "tok-1" || got.Claim.ExpectActionID != "fence-tok-1" {
-		t.Fatalf("claim = %#v; want token tok-1 fenced by fence-tok-1 (D-12)", got.Claim)
+	if got.Token != "tok-1" || got.ExpectActionID != "fence-tok-1" {
+		t.Fatalf("claim = %#v; want token tok-1 fenced by fence-tok-1 (D-12)", got)
 	}
-	if got.Claim.Answer.Action != askuser.ActionExpired || got.Claim.Answer.Content != expiredWorkerPauseContent {
-		t.Fatalf("answer = %#v; want the distinct worker-pause expiry refusal", got.Claim.Answer)
+	if got.Answer.Action != askuser.ActionExpired || got.Answer.Content != expiredWorkerPauseContent {
+		t.Fatalf("answer = %#v; want the distinct worker-pause expiry refusal", got.Answer)
 	}
-	turn := got.Claim.Turn
-	if turn.ConversationID != "conv-origin" || turn.Role != llm.RoleAssistant || turn.ToolCallID != "" {
-		t.Fatalf("trace turn = %#v; want a plain assistant turn in the origin conversation (a RoleTool turn keyed by the worker's tool_call_id would be an orphan there)", turn)
-	}
-	if !strings.Contains(turn.Content, "job-1") || !strings.Contains(turn.Content, due.Pause.Question) {
-		t.Fatalf("trace %q does not name which worker asked and what went unanswered", turn.Content)
+	if !strings.Contains(got.ErrorMessage, due.Pause.Question) || strings.Contains(got.ErrorMessage, "job-1") {
+		t.Fatalf("error %q must say what went unanswered, and no id", got.ErrorMessage)
 	}
 	if got.JobID != "job-1" || got.IdentityID != "identity-1" || got.ErrorMessage == "" {
 		t.Fatalf("queue resolution = job %q identity %q error %q; want the parked row named with a non-empty error_message", got.JobID, got.IdentityID, got.ErrorMessage)
@@ -149,7 +144,7 @@ func TestExpireWorkerPausesErrorAndConflictPaths(t *testing.T) {
 		if err != nil || expired != 1 {
 			t.Fatalf("ExpireWorkerPauses = %d, %v; want 1, nil", expired, err)
 		}
-		if len(expirer.expiries) != 2 || expirer.expiries[1].Claim.Token != "second" {
+		if len(expirer.expiries) != 2 || expirer.expiries[1].Token != "second" {
 			t.Fatalf("expiries = %#v; want both candidates attempted in order", expirer.expiries)
 		}
 	})

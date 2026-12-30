@@ -2,10 +2,9 @@ package conversations
 
 import (
 	"context"
-	"strings"
+	"regexp"
 
 	"github.com/chetto1983/aura/internal/db/sqlc"
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -51,12 +50,9 @@ func (s *Store) ListTurnReasoning(ctx context.Context, conversationID string, sp
 	return out, nil
 }
 
-// UUID:terminal is the host-owned delegation receipt key, never model text.
-func isWorkerReportDeliveryKey(key string) bool {
-	const suffix = ":terminal"
-	if len(key) != 36+len(suffix) || !strings.HasSuffix(key, suffix) {
-		return false
-	}
-	_, err := uuid.Parse(strings.TrimSuffix(key, suffix))
-	return err == nil
-}
+// workerReportKey is what the host writes a background job's record under, never model text: the
+// job's own key, or its worker's row for one that was stopped. The message that stands in for an
+// answer carries the job's key with more after it, and a person reads it.
+var workerReportKey = regexp.MustCompile(`\A(?:f-[0-9a-f]{16}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}:terminal)\z`)
+
+func isWorkerReportDeliveryKey(key string) bool { return workerReportKey.MatchString(key) }

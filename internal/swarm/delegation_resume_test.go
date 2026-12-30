@@ -2,13 +2,11 @@ package swarm
 
 import (
 	"context"
-	"strings"
 	"sync"
 	"testing"
 
 	"github.com/chetto1983/aura/internal/askuser"
 	"github.com/chetto1983/aura/internal/documents"
-	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/llm"
 )
 
@@ -51,14 +49,12 @@ func (f *fakePauseAndPark) callsSnapshot() []fakePauseAndParkCall {
 }
 
 // delegation_resume_test.go is the daemon-free (no build tag, no Postgres) half of
-// 51-06b Task 1/2's own pause/park coverage: mintFreshUUID, openPauseAndPark (including
-// its own defect-A RLS identity bind, live-check/d03/RESULTS.md), and buildResumeTurns'
+// 51-06b Task 1/2's own pause/park coverage: mintFreshUUID, openPauseAndPark, and buildResumeTurns'
 // answer-substitution mechanism. DelegationResumeObserver.ProcessOnce and the end-to-end
 // runChild resume/tool-promotion proofs live in delegation_resume_observer_test.go, split
 // out to stay under CLAUDE.md's 600-LOC ceiling. The atomic pause-and-park transaction
 // itself (PauseAndPark) is a consumer-declared interface satisfied at cmd/aura and proven
-// live under db_integration (delegation_delivery_db_test.go's sibling coverage for the
-// analogous Delivery seam).
+// live under db_integration (delegation_resume_db_test.go).
 
 // TestMintFreshUUIDProducesDistinctValidUUIDs pins the fence/token minting Task 1
 // depends on for D-12/D-13: every call must succeed and no two calls may collide.
@@ -79,41 +75,39 @@ func TestMintFreshUUIDProducesDistinctValidUUIDs(t *testing.T) {
 	}
 }
 
-// TestOpenPauseAndParkPassesTheBoundIdentityThrough is openPauseAndPark's own leg of defect A
-// (live-check/d03/RESULTS.md): the question it surfaces through l.Delivery.Deliver shares
-// the SAME ConversationRecorder seam deliverSuccess uses. The identity is bound ONCE, in
-// processJob (delegation_queue_lifecycle_test.go's TestProcessJobBindsTheJobIdentityOnce,
-// "pause question delivery" case); this function must hand that ctx through unchanged.
-func TestOpenPauseAndParkPassesTheBoundIdentityThrough(t *testing.T) {
+// A worker's question is asked by its card alone: no turn, no steer, and the channel that shows cards
+// only when told is told of this one. What the worker had delivered goes on with it.
+func TestAWorkersQuestionIsItsCardAlone(t *testing.T) {
 	parker := newFakePauseAndPark()
-	recorder := &fakeConversationRecorder{}
+	results, recorder := &fakeJobResults{}, &fakeConversationRecorder{}
+	var asked []string
 	l := &DelegationClaimLoop{
 		PauseParker: parker,
-		Delivery:    &DelegationDelivery{Recorder: recorder},
-		IdentityID:  "identity-1",
+		Delivery: &DelegationDelivery{Results: results, Recorder: recorder, Asked: func(_ context.Context, owner, conv, token string) {
+			asked = append(asked, owner+" "+conv+" "+token)
+		}},
 	}
 	job := documents.IngestionJob{ID: "j1", IdentityID: "identity-1"}
-	payload := DelegationPayload{Goal: "g", ConversationID: "conv-7", FanoutKey: "f-test"}
-	report := ChildReport{Question: "which inbox?", ToolCallID: "call-1"}
+	before, now := ReportFile{AssetID: "a1", FileName: "one.xlsx"}, ReportFile{AssetID: "a2", FileName: "two.xlsx"}
+	payload := DelegationPayload{Goal: "g", ConversationID: "conv-7", FanoutKey: "f-test", Resume: &DelegationResumeState{Files: []ReportFile{before}}}
+	if err := l.openPauseAndPark(t.Context(), job, payload, ChildReport{Question: "which inbox?", ToolCallID: "call-1", Files: []ReportFile{now}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if len(results.results) != 0 || len(recorder.appended) != 0 {
+		t.Fatalf("the question queued %d results and wrote %d turns, want none", len(results.results), len(recorder.appended))
+	}
+	calls := parker.callsSnapshot()
+	if len(calls) != 1 || len(asked) != 1 || asked[0] != "identity-1 conv-7 "+calls[0].pause.Token {
+		t.Fatalf("asked %v for the pauses %+v, want this one's card", asked, calls)
+	}
+	parked, err := delegationPayloadFromMap(calls[0].park.Payload)
+	if err != nil || len(parked.deliveredBefore()) != 2 || parked.deliveredBefore()[0] != before || parked.deliveredBefore()[1] != now {
+		t.Fatalf("parked with the files %+v, %v, want both", parked.deliveredBefore(), err)
+	}
 
-	bound := identityctx.WithIdentityID(context.Background(), job.IdentityID)
-	if err := l.openPauseAndPark(bound, job, payload, report, nil); err != nil {
-		t.Fatalf("openPauseAndPark = %v", err)
-	}
-	if len(recorder.appended) != 1 {
-		t.Fatalf("appended = %+v, want exactly one recorded turn (the surfaced question)", recorder.appended)
-	}
-	// The same worker asks the same thing again after its answer: another record, with another key.
-	if err := l.openPauseAndPark(bound, job, payload, report, nil); err != nil {
-		t.Fatalf("the second question = %v", err)
-	}
-	if len(recorder.appended) != 2 || recorder.appended[0].deliveryKey == recorder.appended[1].deliveryKey ||
-		!strings.HasPrefix(recorder.appended[1].deliveryKey, "question:") {
-		t.Fatalf("appended = %+v, want each question under a key of its own", recorder.appended)
-	}
-	if got := recorder.appended[0].identityID; got != job.IdentityID {
-		t.Fatalf("recorder saw identity %q on ctx, want the job's identity %q -- a real "+
-			"conversations.Store would have this write hidden by RLS", got, job.IdentityID)
+	parker.parked = false
+	if err := l.openPauseAndPark(t.Context(), job, payload, ChildReport{Question: "again?"}, nil); err != nil || len(asked) != 1 {
+		t.Fatalf("a pause that was not written was asked: %v, %v", asked, err)
 	}
 }
 

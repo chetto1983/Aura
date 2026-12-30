@@ -167,7 +167,7 @@ func (b *PromptBuilder) buildBase(history []llm.Message, reg *tools.Registry, cf
 		Messages:    msgs,
 		Tools:       reg.RenderToolDefs(activated),
 		Temperature: cfg.Temperature,
-		MaxTokens:   cfg.MaxTokens,
+		MaxTokens:   cfg.AnswerTokens(),
 		Sampling:    cfg.Sampling,
 	}
 	return req

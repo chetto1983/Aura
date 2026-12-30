@@ -22,6 +22,8 @@ func TestSweepSaysWhatARunDid(t *testing.T) {
 		"a finished task":       {RunNotice{Kind: RunFinished, Text: "obiettivo segreto"}, "Attività finita", "", ofTheConversation},
 		"a failed task":         {RunNotice{Kind: RunFailed, Text: "obiettivo segreto"}, "Attività non riuscita", "", ofTheConversation},
 		"a followed mail":       {RunNotice{Kind: RunFollowedMail, Text: "Mario Rossi ha risposto alla tua mail «Offerta quadro»."}, "Mail seguita", "Mario Rossi ha risposto alla tua mail «Offerta quadro».", ofItsOwn},
+		"a finished job":        {RunNotice{Kind: JobFinished, Text: "obiettivo segreto"}, "Lavoro finito", "", "job-" + testConversation},
+		"a failed job":          {RunNotice{Kind: JobFailed, Text: "obiettivo segreto"}, "Lavoro non riuscito", "", "job-" + testConversation},
 		"a kind not known here": {RunNotice{Kind: 42, Text: "obiettivo segreto"}, "Attività finita", "", ofTheConversation},
 	} {
 		c.run.ConversationID = testConversation

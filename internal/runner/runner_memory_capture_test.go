@@ -349,6 +349,72 @@ func TestMemoryCaptureTerminalBarrier(t *testing.T) {
 	})
 }
 
+// A slow or failing memory costs its capture: not the answer it belongs to, and not what comes after.
+func TestALostCaptureCostsNoAnswer(t *testing.T) {
+	r, _, _ := newTestRunner(t, nil)
+	sink := &recordingCaptureSink{err: errors.New("arcadedb unavailable")}
+	r.memoryCaptures = NewMemoryCaptureQueue(sink, MemoryCaptureQueueConfig{MaxAttempts: 1, WriteTimeout: time.Second})
+	ctx := identityctx.WithIdentityID(t.Context(), "identity-a")
+	answer := func() error {
+		return r.persistEvent(ctx, &turnTracker{convID: newConvID(t), llmRuntime: r.llmSnapshot(ctx)}, &agent.Event{
+			RequestID: uuid.New(), Timestamp: time.Now().UTC(),
+			LLMResponse: &agent.LLMResponse{Content: "done", FinishReason: "stop"},
+		})
+	}
+	if _, err := r.memoryCaptures.Accept(ctx, queueCapture("lost")); err != nil {
+		t.Fatal(err)
+	}
+	if err := answer(); err != nil {
+		t.Fatalf("a lost capture took the answer: %v", err)
+	}
+
+	slow := &recordingCaptureSink{started: make(chan struct{}), release: make(chan struct{})}
+	r.memoryCaptures.sink = slow
+	second, err := r.memoryCaptures.Accept(ctx, queueCapture("slow"))
+	if err != nil {
+		t.Fatalf("the queue ended with the lost capture: %v", err)
+	}
+	<-slow.started
+	r.memoryCaptureFlushTimeout = 20 * time.Millisecond
+	if err := answer(); err != nil {
+		t.Fatalf("a slow capture took the answer: %v", err)
+	}
+	close(slow.release)
+	if err := r.memoryCaptures.FlushThrough(ctx, second); err != nil {
+		t.Fatalf("the lost capture is told again: %v", err)
+	}
+	if got := slow.captures(); len(got) != 1 || got[0].Object != "slow" {
+		t.Fatalf("captures after the lost one = %+v", got)
+	}
+}
+
+// With the memory away the queue fills, and a call that has done its work must not wait on it for ever.
+func TestAFullCaptureQueueCostsTheRecordNotTheTurn(t *testing.T) {
+	r, _, _ := newTestRunner(t, nil)
+	r.memoryCaptureFlushTimeout = 20 * time.Millisecond
+	sink := &recordingCaptureSink{started: make(chan struct{}), release: make(chan struct{})}
+	r.memoryCaptures = NewMemoryCaptureQueue(sink, MemoryCaptureQueueConfig{Capacity: 1, WriteTimeout: time.Minute})
+	for _, id := range []string{"writing", "waiting"} {
+		if _, err := r.memoryCaptures.Accept(t.Context(), queueCapture(id)); err != nil {
+			t.Fatal(err)
+		}
+		<-sink.started
+	}
+	tr := &turnTracker{convID: "conversation-a"}
+	r.acceptMemoryCapture(context.WithoutCancel(identityctx.WithIdentityID(t.Context(), "identity-a")), tr, captureEvent("write_file", "ok", "call-write", map[string]any{
+		tools.MetaDurableArtifact: tools.DurableArtifactEvidence{
+			Path: "/workspace/report.md", Operation: "write", ActorRunID: "01991f4c-7a00-7000-8000-000000000001", ActorRole: "parent",
+		},
+	}))
+	if tr.lastAcceptedCapture != 0 {
+		t.Fatalf("the full queue took a record: %d", tr.lastAcceptedCapture)
+	}
+	close(sink.release)
+	if err := r.memoryCaptures.Close(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestMemoryCaptureRetryDiscard(t *testing.T) {
 	sink := &recordingCaptureSink{}
 	queue := NewMemoryCaptureQueue(sink, MemoryCaptureQueueConfig{})

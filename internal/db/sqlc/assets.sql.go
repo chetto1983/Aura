@@ -184,6 +184,71 @@ func (q *Queries) AssetNamesByObjectKey(ctx context.Context, arg AssetNamesByObj
 	return items, nil
 }
 
+const bringAgentAssetIntoThread = `-- name: BringAgentAssetIntoThread :one
+UPDATE aura.assets
+SET thread_id = $1,
+    tool_call_id = $2,
+    updated_at = now()
+WHERE id = $3
+  AND identity_id = $4
+  AND source_kind = 'agent'
+  AND deleted_at IS NULL
+  AND (thread_id = $1 OR starts_with(thread_id, $1::text || '-swarm-'))
+RETURNING id, identity_id, source_kind, source_ref, thread_id, scope, modality, status, file_name, mime_type, declared_size_bytes, size_bytes, content_hash, object_bucket, object_key, object_etag, document_id, summary, metadata, error_code, error_message, created_at, uploaded_at, accepted_at, processed_at, completed_at, deleted_at, updated_at, tool_call_id
+`
+
+type BringAgentAssetIntoThreadParams struct {
+	ThreadID   string      `json:"thread_id"`
+	ToolCallID string      `json:"tool_call_id"`
+	ID         pgtype.UUID `json:"id"`
+	IdentityID pgtype.UUID `json:"identity_id"`
+}
+
+// A file a background worker delivered into its own session becomes the conversation's, on the call
+// that hands it to the person. Only a file of the conversation or of one of its workers
+// (<conversation>-swarm-<worker>) is taken: an id cannot pull a file out of another chat.
+func (q *Queries) BringAgentAssetIntoThread(ctx context.Context, arg BringAgentAssetIntoThreadParams) (AuraAssets, error) {
+	row := q.db.QueryRow(ctx, bringAgentAssetIntoThread,
+		arg.ThreadID,
+		arg.ToolCallID,
+		arg.ID,
+		arg.IdentityID,
+	)
+	var i AuraAssets
+	err := row.Scan(
+		&i.ID,
+		&i.IdentityID,
+		&i.SourceKind,
+		&i.SourceRef,
+		&i.ThreadID,
+		&i.Scope,
+		&i.Modality,
+		&i.Status,
+		&i.FileName,
+		&i.MimeType,
+		&i.DeclaredSizeBytes,
+		&i.SizeBytes,
+		&i.ContentHash,
+		&i.ObjectBucket,
+		&i.ObjectKey,
+		&i.ObjectEtag,
+		&i.DocumentID,
+		&i.Summary,
+		&i.Metadata,
+		&i.ErrorCode,
+		&i.ErrorMessage,
+		&i.CreatedAt,
+		&i.UploadedAt,
+		&i.AcceptedAt,
+		&i.ProcessedAt,
+		&i.CompletedAt,
+		&i.DeletedAt,
+		&i.UpdatedAt,
+		&i.ToolCallID,
+	)
+	return i, err
+}
+
 const createAsset = `-- name: CreateAsset :one
 INSERT INTO aura.assets (
     identity_id, source_kind, source_ref, thread_id, scope, modality,

@@ -21,7 +21,6 @@ type swarmWorkerStatusPayload struct {
 	LastEventAt   string `json:"last_event_at"`
 	Events        int    `json:"events"`
 	DurationSec   int64  `json:"duration_sec"`
-	Reported      bool   `json:"reported,omitempty"`
 	Goal          string `json:"goal,omitempty"`
 	ParentChildID string `json:"parent_child_id,omitempty"`
 	RunID         string `json:"run_id,omitempty"`
@@ -36,7 +35,6 @@ type swarmWorkerStatusState struct {
 	lastEvent     *agent.Event
 	events        int
 	durationSec   int64
-	reported      bool
 	goal          string
 	parentChildID string
 	emitted       bool
@@ -151,9 +149,6 @@ func (s *swarmWorkerStatusState) ingest(childID string, chunk []byte, observedAt
 			s.parentChildID = parent
 		}
 		s.events++
-		if recorded, _ := ev.Actions.StateDelta["swarm_report_recorded"].(bool); recorded {
-			s.reported = true
-		}
 		if duration, ok := swarmMarkerDuration(ev.Actions.StateDelta["swarm_child_duration_sec"]); ok {
 			s.durationSec = duration
 		} else if !s.firstEventAt.IsZero() && !s.lastEventAt.Before(s.firstEventAt) {
@@ -173,7 +168,6 @@ func (s *swarmWorkerStatusState) payload(childID string, now time.Time, idle tim
 		LastEventAt: lastEventAt,
 		Events:      s.events,
 		DurationSec: s.durationSec,
-		Reported:    s.reported,
 	}
 }
 

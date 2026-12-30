@@ -148,7 +148,7 @@ describe('worker status stream', () => {
         events: 3,
         duration_sec: 8,
       }),
-    ).toEqual(expect.objectContaining({ child_id: 'child', status: 'stalled', events: 3 }));
+    ).toEqual({ child_id: 'child', status: 'stalled' });
   });
 
   it('filters unrelated and invalid frames while surfacing stream errors', () => {

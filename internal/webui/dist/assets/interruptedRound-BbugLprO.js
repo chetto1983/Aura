@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-EGe-iR-J.js";function t(n){return r.includes(n)}function e(n){let e=n.metadata?.custom?.interruptedReason;return t(e)?e:void 0}var r;function i(){return(i=n((()=>{r=[`stopped`,`timeout`,`unavailable`,`permission`,`credit`,`invalid`,`internal`]})))()}export{t as n,e as r,i as t};

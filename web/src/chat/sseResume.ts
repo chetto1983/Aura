@@ -438,7 +438,6 @@ export async function cancelRun(
   runId: string,
   options?: {
     readonly target: WorkerControlTarget;
-    readonly signal?: AbortSignal;
     readonly idempotencyKey: string;
     readonly queuedTarget?: QueuedWorkerTarget;
   },
@@ -454,7 +453,6 @@ export async function cancelRun(
             'Idempotency-Key': options.idempotencyKey,
           },
           body: JSON.stringify(options.queuedTarget ?? { run_id: runId }),
-          signal: options.signal,
         }),
   });
   if (!res.ok) throw new HttpError(res.status, await errorDetail(res));

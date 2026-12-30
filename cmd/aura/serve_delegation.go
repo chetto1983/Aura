@@ -1,34 +1,24 @@
-// serve_delegation.go wires the SWARM-03/09 background delegation claim loop
-// (plus its plan 51-10 delivery concern: the SC#1 conversation record, the
-// present-operator steer push, and the absent-operator channel nudge) into the
-// daemon composition root. Split from serve.go (boot/lifecycle) to keep it off
-// the 600-LOC ceiling, mirroring serve_dispatch.go's own split rationale.
+// serve_delegation.go wires the SWARM-03/09 background delegation claim loop, the resume of parked
+// workers and the answers of ended jobs into the daemon composition root. Split from serve.go
+// (boot/lifecycle) to keep it off the 600-LOC ceiling, mirroring serve_dispatch.go's own split
+// rationale.
 package main
 
 import (
 	"context"
-	"fmt"
-	"strings"
 	"time"
 
 	"github.com/chetto1983/aura/internal/agui"
 	"github.com/chetto1983/aura/internal/askuser"
-	"github.com/chetto1983/aura/internal/assets"
 	"github.com/chetto1983/aura/internal/channels"
-	"github.com/chetto1983/aura/internal/conversations"
-	"github.com/chetto1983/aura/internal/cron"
-	"github.com/chetto1983/aura/internal/db"
+	"github.com/chetto1983/aura/internal/channels/telegram"
 	"github.com/chetto1983/aura/internal/db/sqlc"
 	"github.com/chetto1983/aura/internal/documents"
 	"github.com/chetto1983/aura/internal/identity"
 	"github.com/chetto1983/aura/internal/identityctx"
-	"github.com/chetto1983/aura/internal/objectstore"
 	"github.com/chetto1983/aura/internal/runner"
 	"github.com/chetto1983/aura/internal/steer"
 	"github.com/chetto1983/aura/internal/swarm"
-	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // runtimeDelegationWorkerIDPrefix names the delegation claim loop's per-identity
@@ -36,216 +26,8 @@ import (
 // locked_by column value unambiguously identifies which loop holds a lease.
 const runtimeDelegationWorkerIDPrefix = "aura-swarm-delegation"
 
-// runtimeDelegationNudgeBatchSize bounds one NudgeUndrained pass. The nudge
-// sweep is system-wide (unscoped by identity, mirroring the steer TTL sweep),
-// NOT a per-tenant request, so it is not scaled by identity count the way the
-// claim loop's per-identity worker width is.
-const runtimeDelegationNudgeBatchSize = 20
-
-// var _ asserts at the composition root that *channels.Registry satisfies the
-// swarm-local conversation-scoped ChannelDeliverer seam —
-// the assertion lives in cmd/aura, NOT in swarm (swarm must not import channels).
-var _ swarm.ChannelDeliverer = (*channels.Registry)(nil)
-
-// delegationConversationRecorder adapts *conversations.Store onto
-// swarm.ConversationRecorder — the SAME out-of-band append
-// serve_dispatch.go's own conversationRecorder makes for the scheduler (Seq 0:
-// "the scheduler is not inside the turn loop that would otherwise be
-// numbering these" applies identically to a claim loop's worker, one layer
-// further out). A distinct type from serve_dispatch.go's conversationRecorder
-// keeps the two composition-root concerns independently readable.
-type delegationConversationRecorder struct {
-	store *conversations.Store
-}
-
-func (r delegationConversationRecorder) AppendAssistantTurnIdempotent(ctx context.Context, conversationID, deliveryKey, text string) error {
-	if r.store == nil {
-		return nil
-	}
-	return r.store.AppendTurn(ctx, conversations.AppendTurnParams{
-		ConversationID: conversationID,
-		Seq:            0,
-		Role:           "assistant",
-		Content:        text,
-		DeliveryKey:    deliveryKey,
-	})
-}
-
-var _ swarm.ConversationRecorder = delegationConversationRecorder{}
-
-// steerNudgeAdapter adapts *steer.PostgresStore onto swarm.SteerNudgeStore:
-// the two packages declare structurally-identical row types independently
-// (internal/steer must never import internal/swarm, which already imports
-// internal/steer for steer.SourceWorker, so a shared type would cycle). This
-// is the ONE translation layer the delegation delivery wiring needs — every
-// other seam (ConversationRecorder above, ChannelDeliverer, SteerPublisher) is
-// satisfied by construction.
-type steerNudgeAdapter struct {
-	store *steer.PostgresStore
-}
-
-func (a steerNudgeAdapter) ListUnnudgedDelegationResults(ctx context.Context, cutoff time.Time, limit int) ([]swarm.UndrainedResult, error) {
-	rows, err := a.store.ListUnnudgedDelegationResults(ctx, cutoff, limit)
-	if err != nil {
-		return nil, err
-	}
-	return projectDelegationResultRows(rows), nil
-}
-
-func (a steerNudgeAdapter) ListPendingDelegationResults(ctx context.Context, limit int) ([]swarm.UndrainedResult, error) {
-	rows, err := a.store.ListPendingDelegationResults(ctx, limit)
-	if err != nil {
-		return nil, err
-	}
-	return projectDelegationResultRows(rows), nil
-}
-
-func projectDelegationResultRows(rows []steer.UnnudgedDelegationResult) []swarm.UndrainedResult {
-	out := make([]swarm.UndrainedResult, 0, len(rows))
-	for _, r := range rows {
-		out = append(out, swarm.UndrainedResult{ID: r.ID, IdentityID: r.IdentityID, ConversationID: r.ConversationID, Body: r.Body, FanoutKey: r.FanoutKey})
-	}
-	return out
-}
-
-var _ swarm.SteerNudgeStore = steerNudgeAdapter{}
-
-// delegationPendingNotifier adapts *cron.Store onto
-// swarm.PendingNotificationStore for the absent-operator leg's owns-but-
-// failed retry (migration 0105's steer_queue_id leg) — the SAME store
-// internal/cron/deliver.go's own owns-but-failed leg already writes through
-// for a scheduled task, never a second outbox (D-02).
-type delegationPendingNotifier struct {
-	pool  *pgxpool.Pool
-	store *cron.Store
-}
-
-func (n delegationPendingNotifier) ClaimFanoutNotification(ctx context.Context, candidates []swarm.UndrainedResult, build swarm.FanoutBodyBuilder) (swarm.FanoutNotification, bool, error) {
-	if n.pool == nil || n.store == nil {
-		return swarm.FanoutNotification{}, false, fmt.Errorf("delegation fanout outbox is not configured")
-	}
-	if len(candidates) == 0 {
-		return swarm.FanoutNotification{}, false, fmt.Errorf("delegation fanout claim has no candidates")
-	}
-	identityID, fanoutKey := candidates[0].IdentityID, candidates[0].FanoutKey
-	identity, err := uuid.Parse(identityID)
-	if err != nil {
-		return swarm.FanoutNotification{}, false, fmt.Errorf("delegation fanout identity: %w", err)
-	}
-	var notification swarm.FanoutNotification
-	claimed := false
-	err = db.WithTx(ctx, n.pool, func(q *sqlc.Queries) error {
-		rows, queryErr := q.MarkFanoutNudged(ctx, sqlc.MarkFanoutNudgedParams{
-			IdentityID: pgtype.UUID{Bytes: identity, Valid: true},
-			FanoutKey:  pgtype.Text{String: fanoutKey, Valid: true},
-		})
-		if queryErr != nil || len(rows) == 0 {
-			return queryErr
-		}
-		claimedRows := make([]swarm.UndrainedResult, 0, len(rows))
-		for _, row := range rows {
-			projected := swarm.UndrainedResult{
-				ID: uuid.UUID(row.ID.Bytes).String(), IdentityID: uuid.UUID(row.IdentityID.Bytes).String(),
-				ConversationID: row.ConversationID, Body: row.Body, FanoutKey: row.FanoutKey.String,
-			}
-			if projected.IdentityID != identityID || projected.FanoutKey != fanoutKey ||
-				(len(claimedRows) > 0 && projected.ConversationID != claimedRows[0].ConversationID) {
-				return fmt.Errorf("delegation fanout claim returned a mismatched route")
-			}
-			claimedRows = append(claimedRows, projected)
-		}
-		body, buildErr := build(claimedRows)
-		if buildErr != nil {
-			return buildErr
-		}
-		notificationID, newErr := uuid.NewV7()
-		if newErr != nil {
-			return fmt.Errorf("delegation fanout notification id: %w", newErr)
-		}
-		ownerID, parseErr := uuid.Parse(claimedRows[0].ID)
-		if parseErr != nil {
-			return fmt.Errorf("delegation fanout owner id: %w", parseErr)
-		}
-		if _, queryErr = q.InsertPendingNotification(ctx, sqlc.InsertPendingNotificationParams{
-			ID: pgtype.UUID{Bytes: notificationID, Valid: true}, NotifyRoute: string(cron.RouteStdout),
-			Body: body, NotifyAfter: pgtype.Timestamptz{Time: time.Now().UTC(), Valid: true},
-			Status: "pending", IdentityID: identityID,
-			SteerQueueID: pgtype.UUID{Bytes: ownerID, Valid: true},
-		}); queryErr != nil {
-			return queryErr
-		}
-		notification = swarm.FanoutNotification{ID: notificationID.String(), IdentityID: identityID, ConversationID: claimedRows[0].ConversationID, Body: body}
-		claimed = true
-		return nil
-	})
-	if err != nil {
-		return swarm.FanoutNotification{}, false, err
-	}
-	return notification, claimed, nil
-}
-
-func (n delegationPendingNotifier) MarkFanoutNotificationDelivered(ctx context.Context, notificationID string) error {
-	return n.store.MarkNotificationDelivered(ctx, notificationID)
-}
-
-func (n delegationPendingNotifier) MarkFanoutNotificationFailed(ctx context.Context, notificationID, lastErr string) error {
-	return n.store.MarkNotificationFailed(ctx, notificationID, lastErr)
-}
-
-var _ swarm.PendingNotificationStore = delegationPendingNotifier{}
-
-// delegationReportArchiver adapts *assets.Service onto swarm.ReportArchiver
-// (51-11, UI-SPEC §2) via the SAME IngestAgentFile seam send_file's own
-// sendFileAssetAdapter uses -- no new artifact store, no new frame type
-// (D-02's closed shape). ThreadID is the origin conversation id, so the
-// shipped GET /api/assets?thread_id= the Artifacts panel already polls needs
-// nothing new to find it.
-type delegationReportArchiver struct{ svc *assets.Service }
-
-var _ swarm.ReportArchiver = delegationReportArchiver{}
-
-func (a delegationReportArchiver) ArchiveReport(ctx context.Context, identityID, conversationID, deliveryKey, filename, markdown string) (string, error) {
-	sourceRef := ""
-	if deliveryKey != "" {
-		sourceRef = "swarm-report:" + deliveryKey
-	}
-	asset, err := a.svc.IngestAgentFile(ctx, assets.AgentIngestRequest{
-		IdentityID: identityID,
-		ThreadID:   conversationID,
-		SourceRef:  sourceRef,
-		Folder:     objectstore.FolderReports,
-		FileName:   filename,
-		MIMEType:   "text/markdown",
-		SizeBytes:  int64(len(markdown)),
-		Reader:     strings.NewReader(markdown),
-	})
-	if err != nil {
-		return "", err
-	}
-	return asset.ID, nil
-}
-
-// delegationJobCounterAdapter adapts *documents.PostgresIngestionJobStore onto
-// swarm.FanoutJobCounter (51-11 Task 3) via CountUnfinishedDelegationJobs -- the same
-// lightweight per-function store construction newRuntimeDelegationWorker already does
-// (NewPostgresIngestionJobStore wraps a pool; it opens no new connection).
-type delegationJobCounterAdapter struct {
-	store *documents.PostgresIngestionJobStore
-}
-
-func (a delegationJobCounterAdapter) CountUnfinishedDelegationJobs(ctx context.Context, identityID, fanoutKey string) (int, error) {
-	return a.store.CountUnfinishedDelegationJobs(ctx, identityID, fanoutKey)
-}
-
-var _ swarm.FanoutJobCounter = delegationJobCounterAdapter{}
-
-// delegationNudgeProcessor adapts DelegationDelivery.NudgeUndrained onto
-// runtimeIngestionProcessor so it rides the SAME runtimeProcessingWorkers
-// container (Start/Stop, same context) the claim loop already uses — no
-// second scheduler, per this plan's own prohibition.
-type delegationNudgeProcessor struct {
-	delivery *swarm.DelegationDelivery
-}
+// runtimeDelegationBatchSize bounds one pass over one identity's parked or ended jobs.
+const runtimeDelegationBatchSize = 20
 
 type delegationAnsweredRejector struct {
 	store *documents.PostgresIngestionJobStore
@@ -260,73 +42,47 @@ func (a delegationAnsweredRejector) RejectAnsweredDelegation(ctx context.Context
 
 var _ swarm.AnsweredDelegationRejector = delegationAnsweredRejector{}
 
-func (p *delegationNudgeProcessor) ProcessOnce(ctx context.Context) (int, error) {
-	return p.delivery.NudgeUndrained(ctx, time.Now(), runtimeDelegationNudgeBatchSize)
-}
-
 type delegationWakeProcessor struct {
 	delivery   *swarm.DelegationDelivery
 	identityID string
 }
 
 func (p delegationWakeProcessor) ProcessOnce(ctx context.Context) (int, error) {
-	return p.delivery.WakeCompletedFanouts(identityctx.WithIdentityID(ctx, p.identityID), runtimeDelegationNudgeBatchSize)
+	return p.delivery.WakeEndedJobs(identityctx.WithIdentityID(ctx, p.identityID), p.identityID, runtimeDelegationBatchSize)
 }
 
-// newDelegationDelivery builds the plan 51-10/51-11 delivery concern from the
-// live runtime: the SC#1 conversation record, the unchanged present-operator
-// steer push (D-04), the absent-operator channel nudge (D-02), (51-11) the
-// report archive, and (51-11 Task 3) the fan-out eligibility counter. A nil
-// chat.steer (no Postgres configured), a nil reg, a nil chat.assets, or a nil
-// chat.pool degrades those legs to a no-op/no-artifact-pointer/always-eligible
-// rather than dereferencing — Deliver/DeliverReport's own nil-receiver guard
-// on Recorder is the hard stop (a wiring bug, not a domain rejection).
-func newDelegationDelivery(chat *chatEnv, store *cron.Store, reg *channels.Registry) *swarm.DelegationDelivery {
-	var steerPub swarm.SteerPublisher
-	var nudge swarm.SteerNudgeStore
-	if chat.steer != nil {
-		steerPub = chat.steer
-		nudge = steerNudgeAdapter{store: chat.steer}
+// newDelegationDelivery is what brings the workers' reports to the person. Without a queue nothing is
+// sent out (buildRegistry), and the delivery stays empty.
+func newDelegationDelivery(chat *chatEnv, reg *channels.Registry, cockpit func(ctx context.Context, identityID, conversationID, fanoutKey string) (bool, error)) *swarm.DelegationDelivery {
+	chats := conversationRecorder{store: chat.conv, runner: chat.run, telegram: telegram.New(chat.pool)}
+	delivery := &swarm.DelegationDelivery{Recorder: chats}
+	inbox := jobInboxOrNil(chat.pool, chat.steer, chat.conv, chat.locale())
+	if inbox == nil || cockpit == nil {
+		return delivery
 	}
-	var channel swarm.ChannelDeliverer
+	answers := jobAnswers{inbox: inbox, chats: chats, cockpit: cockpit}
 	if reg != nil {
-		channel = reg
+		answers.channel = reg
+		delivery.Asked = askInChannel(reg)
 	}
-	var archiver swarm.ReportArchiver
-	if chat.assets != nil {
-		archiver = delegationReportArchiver{svc: chat.assets}
-	}
-	var counter swarm.FanoutJobCounter
-	if chat.pool != nil {
-		counter = delegationJobCounterAdapter{store: documents.NewPostgresIngestionJobStore(chat.pool)}
-	}
-	return swarm.NewDelegationDelivery(
-		delegationConversationRecorder{store: chat.conv},
-		steerPub,
-		channel,
-		nudge,
-		delegationPendingNotifier{pool: chat.pool, store: store},
-		archiver,
-		counter,
-		time.Duration(chat.cfg.SwarmDelegationNudgeSec)*time.Second,
-	)
+	delivery.Results, delivery.Resume = chat.steer, answers.start
+	return delivery
 }
 
-// newRuntimeDelegationWorker builds the resident delegation claim loop plus
-// the absent-operator nudge sweep on the SAME runtimeProcessingWorkers
-// container (same context, same shutdown — no second scheduler), reusing
+// newRuntimeDelegationWorker builds the resident delegation claim loop on the
+// SAME runtimeProcessingWorkers container (same context, same shutdown — no
+// second scheduler), reusing
 // runtimeTenantIngestionProcessor's identity-enumeration wrapper VERBATIM
 // (asset_processing_worker.go) so the SAME per-identity shape drains the
 // delegation queue instead of a single hardcoded identity — this daemon may be
-// multi-tenant (Authula). The claim loop, the resume observer and the fan-out
-// wake read only the identities their heat warms between sweeps; the returned
+// multi-tenant (Authula). The claim loop, the resume observer and the wake of
+// ended jobs read only the identities their heat warms between sweeps; the returned
 // wakes are those heats, for the process's listener (serve.go). worker is the
 // static per-daemon RunConfig template (client/LLM/registry/gateway/Cfg)
 // runChild needs; ConvID and Depth are overridden per claimed job from its
 // payload (DelegationClaimLoop.runWithHeartbeat).
 //
-// delivery carries the conversation record, present-operator steer push, and
-// absent-operator channel nudge (plan 51-10, newDelegationDelivery). A nil
+// delivery brings the reports to the person (newDelegationDelivery). A nil
 // pool (no Postgres configured) yields a no-op set of workers, matching
 // newRuntimeAssetProcessingWorker's own degrade.
 func newRuntimeDelegationWorker(chat *chatEnv, delivery *swarm.DelegationDelivery, controls *agui.RunRegistry) *runtimeProcessingWorkers {
@@ -400,6 +156,9 @@ func newRuntimeDelegationWorker(chat *chatEnv, delivery *swarm.DelegationDeliver
 		worker: func(identityID, workerID string) runtimeIngestionProcessor {
 			observer := swarm.NewDelegationResumeObserver(store)
 			observer.Rejector = delegationAnsweredRejector{store: store}
+			if delivery != nil {
+				observer.Results = delivery.Results
+			}
 			return delegationResumeObserverAdapter{
 				observer:   observer,
 				identityID: identityID,
@@ -415,7 +174,7 @@ func newRuntimeDelegationWorker(chat *chatEnv, delivery *swarm.DelegationDeliver
 	// 0, which runtimeIngestionWorker.Start treats as "never start" -- the shipped
 	// "TTL <= 0 disables expiry" precedent, reached through the existing guard.
 	pauseTTL := time.Duration(chat.cfg.AskUser.PauseTTLSec) * time.Second
-	pauseExpirer := runner.NewPoolWorkerPauseExpirer(chat.pool, chat.conv, chat.pause, workerPauseQueueAdapter{store: store})
+	pauseExpirer := runner.NewPoolWorkerPauseExpirer(chat.pool, chat.pause, workerPauseQueueAdapter{store: store})
 	pauseSweep := &runtimeTenantIngestionProcessor{
 		identities:     identity.New(chat.pool),
 		width:          1,
@@ -442,7 +201,6 @@ func newRuntimeDelegationWorker(chat *chatEnv, delivery *swarm.DelegationDeliver
 			newRuntimeIngestionWorker("delegation claim loop", claimLoop, pollInterval),
 			newRuntimeIngestionWorker("delegation resume observer", resumeObserver, pollInterval),
 			newRuntimeIngestionWorker("delegation coordinator", coordinator, pollInterval),
-			newRuntimeIngestionWorker("delegation nudge", &delegationNudgeProcessor{delivery: delivery}, pollInterval),
 			newRuntimeIngestionWorker("worker pause sweep", pauseSweep, approvalExpiryInterval(pauseTTL)),
 		},
 		wakes: map[string][]*identityHeat{
@@ -453,7 +211,7 @@ func newRuntimeDelegationWorker(chat *chatEnv, delivery *swarm.DelegationDeliver
 
 // runtimeWorkerPauseSweepBatchSize bounds one ExpireWorkerPauses pass per identity
 // (51-06b Task 3) -- the same width the resume observer uses.
-const runtimeWorkerPauseSweepBatchSize = runtimeDelegationNudgeBatchSize
+const runtimeWorkerPauseSweepBatchSize = runtimeDelegationBatchSize
 
 // workerPauseSweepAdapter binds *runner.Runner.ExpireWorkerPauses' explicit-identity,
 // explicit-deps signature onto the ctx-only runtimeIngestionProcessor shape
@@ -473,7 +231,7 @@ func (a workerPauseSweepAdapter) ProcessOnce(ctx context.Context) (int, error) {
 // workerPauseListerAdapter adapts *documents.PostgresIngestionJobStore.
 // ListExpiredAwaitingInput onto runner.WorkerPauseLister: the two packages declare
 // their row types independently (internal/runner must not import internal/documents
-// for one sweep), so this is the ONE translation, a sibling of steerNudgeAdapter.
+// for one sweep), so this is the ONE translation.
 // OwningWorkerID is the job id by construction (51-06b Task 1 parks with
 // OwningWorkerID = job.ID), so the mapping restates that rather than re-reading it.
 type workerPauseListerAdapter struct {
@@ -509,15 +267,24 @@ var _ runner.WorkerPauseLister = workerPauseListerAdapter{}
 // workerPauseQueueAdapter adapts the Tx-bound
 // *documents.PostgresIngestionJobStore.ResolveIngestionJobAwaitingInputTx onto
 // runner.WorkerPauseQueueResolver, so PoolWorkerPauseExpirer resolves the parked row
-// on ITS transaction (the pause claim, the trace and the row die together, D-08).
+// on ITS transaction (the pause claim and the row die together, D-08), and queues the
+// expired question as a part of its job that did not work: the job's answer says it.
 type workerPauseQueueAdapter struct {
 	store *documents.PostgresIngestionJobStore
 }
 
-func (a workerPauseQueueAdapter) ResolveAwaitingInputTx(ctx context.Context, q *sqlc.Queries, identityID, jobID, errorMessage string) (int64, error) {
-	return a.store.ResolveIngestionJobAwaitingInputTx(ctx, q, documents.ResolveAwaitingInputRequest{
+func (a workerPauseQueueAdapter) ResolveAwaitingInputTx(ctx context.Context, q *sqlc.Queries, identityID, jobID, errorMessage string) (bool, error) {
+	payload, resolved, err := a.store.ResolveIngestionJobAwaitingInputTx(ctx, q, documents.ResolveAwaitingInputRequest{
 		IdentityID: identityID, JobID: jobID, ErrorMessage: errorMessage,
 	})
+	if err != nil || !resolved {
+		return false, err
+	}
+	result, err := swarm.ExpiredQuestion(identityID, jobID, payload, errorMessage)
+	if err != nil {
+		return false, err
+	}
+	return true, steer.PushJobResultTx(ctx, q, result)
 }
 
 var _ runner.WorkerPauseQueueResolver = workerPauseQueueAdapter{}
@@ -531,5 +298,5 @@ type delegationResumeObserverAdapter struct {
 }
 
 func (a delegationResumeObserverAdapter) ProcessOnce(ctx context.Context) (int, error) {
-	return a.observer.ProcessOnce(ctx, a.identityID, runtimeDelegationNudgeBatchSize)
+	return a.observer.ProcessOnce(ctx, a.identityID, runtimeDelegationBatchSize)
 }

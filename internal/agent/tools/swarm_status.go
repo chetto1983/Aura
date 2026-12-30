@@ -97,7 +97,7 @@ type SwarmStatus struct {
 // SwarmCompletionGuidance describes the host's registered automatic-delivery contract.
 const SwarmCompletionGuidance = "Automatic completion delivery is enabled. The host will resume this conversation when the fan-out finishes. " +
 	"Continue independent work if any remains; otherwise acknowledge the dispatch and END THIS TURN NOW. " +
-	"Do not call swarm_status to wait for results or repeatedly poll unchanged work. Use it only for an explicit progress request or to read a completed report marked summary_truncated."
+	"Do not call swarm_status to wait for results or repeatedly poll unchanged work. Use it only for an explicit progress request."
 
 // swarmStatusArgs is the tool's argument shape: both fields optional.
 type swarmStatusArgs struct {

@@ -136,17 +136,21 @@ func FollowRecord(content string) string {
 // ShowRecord rewrites a turn for a person: each record's frame gives way to its text, unescaped.
 // A mail's text goes through quoteMail, which the cockpit uses to fence it; a worker's or a
 // scheduled run's report reads as it did before it was framed. What a sweep told as data goes, for its
-// words stand beside it. The line that names a scheduled
-// record's task goes first, while a report that opens with a line like it is still in its frame.
+// words stand beside it. The line that names a scheduled record's task or a background job goes first,
+// while a report that opens with a line like it is still in its frame, and so do the ids of a job's files.
 // undelivered names the channel its push failed on, "" when none did, for the caller to say.
 // The text is someone else's again and never goes back to a model.
 func ShowRecord(content string, quoteMail func(text string) string) (text, undelivered string) {
-	words, undelivered := cron.RecordForPerson(content)
+	job := jobAuthorLine.FindString(content)
+	words, undelivered := cron.RecordForPerson(strings.TrimPrefix(content, job))
 	return recordFrame.ReplaceAllStringFunc(followData.ReplaceAllString(words, ""), func(frame string) string {
 		match := recordFrame.FindStringSubmatch(frame)
 		text := unescapePromptText(match[2])
 		if match[1] == WatchRecordSource {
 			return quoteMail(text)
+		}
+		if job != "" {
+			return withoutJobIDs(text)
 		}
 		return text
 	}), undelivered

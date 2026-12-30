@@ -29,7 +29,7 @@ const (
 	// the same fallback instead of copying a second OpenRouter address.
 	DefaultBaseURL           = "https://openrouter.ai/api/v1"
 	defaultTemperature       = 0.7
-	defaultMaxTokens         = 4096
+	defaultMaxTokens         = 32_768
 	defaultConnectTimeoutSec = 10
 	defaultAdaptiveReasoning = true
 	defaultShowReasoning     = true
@@ -135,6 +135,7 @@ type Config struct {
 	MaxOutputTokens int // output-token reservation cap; L2 budget input
 	// Configured flags distinguish an operator override from the built-in cloud
 	// defaults. Live provider metadata may replace only an unconfigured value.
+	MaxTokensConfigured       bool
 	ContextWindowConfigured   bool
 	MaxOutputTokensConfigured bool
 	// SupportedReasoningEfforts / ReasoningMandatory carry the serving model's declared
@@ -213,7 +214,7 @@ func (c Config) Validate() error {
 		return fmt.Errorf("llm: invalid max_tokens %d: must be positive", c.MaxTokens)
 	case c.MaxOutputTokens <= 0:
 		return fmt.Errorf("llm: invalid max_output_tokens %d: must be positive", c.MaxOutputTokens)
-	case c.MaxOutputTokens < c.MaxTokens:
+	case c.MaxOutputTokens < c.AnswerTokens():
 		return fmt.Errorf(
 			"llm: invalid max_output_tokens %d: must be >= max_tokens %d",
 			c.MaxOutputTokens,
@@ -426,6 +427,7 @@ func overlayFile(cfg *Config, fc *fileConfig) {
 	}
 	if fc.MaxTokens != nil {
 		cfg.MaxTokens = *fc.MaxTokens
+		cfg.MaxTokensConfigured = true
 	}
 	if fc.AdaptiveReasoning != nil {
 		cfg.AdaptiveReasoning = *fc.AdaptiveReasoning
@@ -468,6 +470,7 @@ func applyEnvOverrides(cfg *Config) error {
 		return err
 	} else if ok {
 		cfg.MaxTokens = v
+		cfg.MaxTokensConfigured = true
 	}
 	if err := overlaySamplingEnv(cfg); err != nil {
 		return err

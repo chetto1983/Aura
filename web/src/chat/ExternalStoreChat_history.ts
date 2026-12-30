@@ -19,7 +19,7 @@ import {
   putOnScreen,
   type MainChat,
 } from './threadHistory';
-import { showHistory } from './workers/useWorkerReportRefresh';
+import { showHistory } from './showHistory';
 
 // ExternalStoreChat_history — the thread's history load, split out of ExternalStoreChat.tsx
 // on touch (600-LOC cap, the _streams/_branches precedent) when the load came to import the

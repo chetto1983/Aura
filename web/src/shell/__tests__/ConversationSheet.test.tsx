@@ -1,28 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import '../../i18n/i18n';
-import type { DisplayChildReport } from '../../chat/displays/types';
 import { VoiceModeContext, type VoiceModeState } from '../../chat/voice/voiceModeContext';
-import { WorkerWatchContext } from '../../chat/workers/workerWatchControls';
 import { ConversationSheet } from '../ConversationSheet';
 
 const calls: string[] = [];
 const onClose = () => calls.push('close');
 const onShareOpen = () => calls.push('share');
 const onShowList = () => calls.push('artifacts');
-const watchWorker = vi.fn((id: string) => calls.push(`watch ${id}`));
 const toggleVoiceMode = vi.fn(() => calls.push('voice'));
 
 beforeEach(() => {
   calls.length = 0;
 });
 
-function mount({
-  voice = true,
-  on = false,
-  share = true,
-  workers = [] as readonly DisplayChildReport[],
-} = {}) {
+function mount({ voice = true, on = false, share = true } = {}) {
   const state = {
     caps: { tts: voice, stt: voice },
     voiceMode: on,
@@ -30,28 +22,15 @@ function mount({
   } as unknown as VoiceModeState;
   render(
     <VoiceModeContext.Provider value={state}>
-      <WorkerWatchContext.Provider
-        value={{
-          workers,
-          statuses: new Map(),
-          registerWorkers: () => () => undefined,
-          watchWorker,
-          viewReport: () => undefined,
-        }}
-      >
-        <ConversationSheet
-          open
-          onClose={onClose}
-          onShareOpen={share ? onShareOpen : undefined}
-          onShowList={onShowList}
-        />
-      </WorkerWatchContext.Provider>
+      <ConversationSheet
+        open
+        onClose={onClose}
+        onShareOpen={share ? onShareOpen : undefined}
+        onShowList={onShowList}
+      />
     </VoiceModeContext.Provider>,
   );
 }
-
-const worker = (child_id: string, status: DisplayChildReport['status']) =>
-  ({ child_id, status }) as DisplayChildReport;
 
 describe('ConversationSheet', () => {
   it.each([
@@ -71,10 +50,9 @@ describe('ConversationSheet', () => {
     );
   });
 
-  it('offers no voice without both legs, and no agents while none works', () => {
-    mount({ voice: false, workers: [worker('a', 'ok')] });
+  it('offers no voice without both legs', () => {
+    mount({ voice: false });
     expect(screen.queryByRole('button', { name: /Voice mode/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: /agent/i })).toBeNull();
   });
 
   it('offers no share where the chat cannot be shared, and the other rows stay', () => {
@@ -82,11 +60,5 @@ describe('ConversationSheet', () => {
     // The handle and the closing cross have no words.
     const rows = screen.getAllByRole('button').map((row) => row.textContent);
     expect(rows.filter((words) => words !== '')).toEqual(['Voice mode off', 'Artifacts']);
-  });
-
-  it('opens the last agent at work', () => {
-    mount({ workers: [worker('a', 'running'), worker('b', 'ok')] });
-    fireEvent.click(screen.getByRole('button', { name: /Open agent activity.*1 active/ }));
-    expect(calls).toEqual(['close', 'watch a']);
   });
 });

@@ -270,6 +270,24 @@ func (r *Registry) DeliverButtons(ctx context.Context, identityID string, telegr
 	return d.DeliverButtons(ctx, identityID, telegramUserID, text, buttons)
 }
 
+// AnswerJob gives the answer to an ended job through the started channel its chat belongs to.
+func (r *Registry) AnswerJob(ctx context.Context, identityID, conversationID, fanoutKey string) (mine, started bool, err error) {
+	c, ok := firstStarted[JobChannel](r)
+	if !ok {
+		return false, false, nil
+	}
+	return c.AnswerJob(ctx, identityID, conversationID, fanoutKey)
+}
+
+// ShowPause shows a question through the started channel its chat belongs to.
+func (r *Registry) ShowPause(ctx context.Context, identityID, conversationID, pauseToken string) (bool, error) {
+	c, ok := firstStarted[JobChannel](r)
+	if !ok {
+		return false, nil
+	}
+	return c.ShowPause(ctx, identityID, conversationID, pauseToken)
+}
+
 // firstStarted is the first started channel, by name, that has the capability C.
 func firstStarted[C any](r *Registry) (C, bool) {
 	names, snap := r.startedSnapshot()

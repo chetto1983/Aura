@@ -1,7 +1,6 @@
-import { FileText, Share2, Users, Volume2, VolumeX } from 'lucide-react';
+import { FileText, Share2, Volume2, VolumeX } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useVoiceMode } from '../chat/voice/voiceModeContext';
-import { activeWorkers, useWatchWorker } from '../chat/workers/workerWatchControls';
 import { Drawer } from './Drawer';
 import { SHEET_ROW } from './sheetRow';
 import { Button } from '@/components/ui/button';
@@ -14,7 +13,7 @@ interface ConversationSheetProps {
   readonly onShowList: () => void;
 }
 
-/** What the chat's own controls row holds from 48rem up: voice, share, artifacts and agents. */
+/** What the chat's own controls row holds from 48rem up: voice, share and artifacts. */
 export function ConversationSheet({
   open,
   onClose,
@@ -23,9 +22,6 @@ export function ConversationSheet({
 }: ConversationSheetProps) {
   const { t } = useTranslation();
   const { caps, voiceMode, toggleVoiceMode } = useVoiceMode();
-  const { workers, statuses, watchWorker } = useWatchWorker();
-  const active = activeWorkers(workers, statuses);
-  const last = active.at(-1);
   // The sheet closes first, so what a row opens takes its place instead of covering it.
   const choose = (action: () => void) => () => {
     onClose();
@@ -57,22 +53,6 @@ export function ConversationSheet({
           <FileText aria-hidden="true" />
           {t('artifacts.title')}
         </Button>
-        {last === undefined ? null : (
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={choose(() => {
-              watchWorker(last.child_id);
-            })}
-            className={SHEET_ROW}
-          >
-            <Users aria-hidden="true" />
-            {t('swarm.openAgents')}
-            <span className="ml-auto text-[0.8rem] text-accent-text">
-              {t('swarm.activeCount', { count: active.length })}
-            </span>
-          </Button>
-        )}
       </div>
     </Drawer>
   );

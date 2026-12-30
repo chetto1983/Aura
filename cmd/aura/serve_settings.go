@@ -122,7 +122,7 @@ func (r *primaryLLMRouteReloader) EffectiveValue(key string) (string, bool) {
 	case "AURA_LLM_MODEL":
 		return cfg.Model, true
 	case "AURA_LLM_MAX_TOKENS":
-		return strconv.Itoa(cfg.MaxTokens), true
+		return strconv.Itoa(cfg.AnswerTokens()), true
 	case "AURA_MODEL_CONTEXT_WINDOW":
 		return strconv.Itoa(cfg.ContextWindow), true
 	case "AURA_MODEL_MAX_OUTPUT_TOKENS":
@@ -167,6 +167,7 @@ func (r *primaryLLMRouteReloader) resolve(overrides map[string]string, resetKeys
 		cfg.BaseURL = r.fallback.BaseURL
 		cfg.Model = r.fallback.Model
 		cfg.MaxTokens = r.fallback.MaxTokens
+		cfg.MaxTokensConfigured = r.fallback.MaxTokensConfigured
 		// The two model limits are the exception: they are profile fields (amendment
 		// #187), so they inherit the SNAPSHOT's value and pin state. Once a route
 		// transition has let the provider's metadata fill them, a later write of any
@@ -247,6 +248,7 @@ func (r *primaryLLMRouteReloader) resolve(overrides map[string]string, resetKeys
 			return llm.Config{}, err
 		}
 		cfg.MaxTokens = parsed
+		cfg.MaxTokensConfigured = true
 	}
 	if value, ok := overrides["AURA_MODEL_CONTEXT_WINDOW"]; ok {
 		parsed, err := positiveLLMSetting("AURA_MODEL_CONTEXT_WINDOW", value)

@@ -28,6 +28,10 @@ class FakeEventSource {
   }
 }
 
+/** The chat also follows its workers' stream, which is not the live view. */
+const browserStreams = () =>
+  FakeEventSource.opened.filter((source) => !source.url.includes('/swarm/'));
+
 function openCall(id: string, args: object) {
   return {
     id: `a-${id}`,
@@ -89,7 +93,7 @@ describe('browser card in the thread', () => {
     const card = screen.getByRole('region', { name: 'Browser session' });
     expect(within(card).getByText('www.youtube.com')).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Live browser' })).toBeNull();
-    expect(FakeEventSource.opened).toEqual([]);
+    expect(browserStreams()).toEqual([]);
   });
 
   it('opens the panel from the card', async () => {
@@ -231,6 +235,6 @@ describe('browser card in the thread', () => {
     renderChat(<ExternalStoreChat threadId="conv-1" />);
     await screen.findByText('You are welcome.');
     expect(screen.queryByRole('region', { name: 'Browser session' })).toBeNull();
-    expect(FakeEventSource.opened).toEqual([]);
+    expect(browserStreams()).toEqual([]);
   });
 });

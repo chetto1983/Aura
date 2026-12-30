@@ -8,133 +8,12 @@ import (
 	"time"
 
 	"github.com/chetto1983/aura/internal/documents"
-	"github.com/chetto1983/aura/internal/steer"
 )
-
-func TestDeliverSuccessStagesAndProjectsBeforeTransitioning(t *testing.T) {
-	store := &fakeDelegationStore{}
-	pub := &fakeSteerPublisher{}
-	recorder := &fakeConversationRecorder{}
-	l := &DelegationClaimLoop{Store: store, Delivery: &DelegationDelivery{Recorder: recorder, Steer: pub, Archiver: successfulReportArchiver()}, IdentityID: "identity-1"}
-	job := documents.IngestionJob{ID: "j1", IdentityID: "identity-1"}
-	payload := DelegationPayload{Goal: "g", ConversationID: "conv-7", ChildID: "w1", FanoutKey: "f-test"}
-
-	if err := l.deliverSuccess(context.Background(), job, payload, ChildReport{ChildID: "w1", Status: StatusOK, Summary: "done"}); err != nil {
-		t.Fatalf("deliverSuccess = %v", err)
-	}
-	if len(recorder.appended) != 1 || recorder.appended[0].conversationID != "conv-7" {
-		t.Fatalf("appended = %+v, want one SC#1 turn to conv-7", recorder.appended)
-	}
-	if len(pub.pushes) != 1 || !strings.HasPrefix(pub.pushes[0], "conv-7|"+steer.SourceWorker+"|") {
-		t.Fatalf("pushes = %+v, want one SourceWorker projection to conv-7", pub.pushes)
-	}
-	if tr := store.transitionsSnapshot(); len(tr) != 1 || tr[0].Status != "succeeded" {
-		t.Fatalf("transitions = %+v, want one succeeded", tr)
-	}
-	if stages := store.stagesSnapshot(); len(stages) < 2 {
-		t.Fatalf("stages = %d, want terminal report plus successful archive checkpoint", len(stages))
-	}
-}
-
-func TestTerminalStageFailureDoesNotStartArchive(t *testing.T) {
-	store := &fakeDelegationStore{stageErr: errors.New("stage unavailable")}
-	archiveCalls := 0
-	archiver := archiverFunc(func(context.Context, string, string, string, string, string) (string, error) {
-		archiveCalls++
-		return "asset-1", nil
-	})
-	l := &DelegationClaimLoop{Store: store, Delivery: &DelegationDelivery{
-		Recorder: &fakeConversationRecorder{}, Archiver: archiver,
-	}}
-	job := documents.IngestionJob{ID: "j1", IdentityID: "identity-1"}
-	payload := DelegationPayload{Goal: "g", ConversationID: "conv-7", ChildID: "w1", FanoutKey: "f-test"}
-
-	if err := l.deliverSuccess(context.Background(), job, payload, ChildReport{ChildID: "w1", Status: StatusOK}); err == nil {
-		t.Fatal("deliverSuccess = nil, want terminal staging failure")
-	}
-	if archiveCalls != 0 {
-		t.Fatalf("archive calls = %d, want zero before durable terminal staging", archiveCalls)
-	}
-}
-
-func TestArchiveFailureSchedulesDeliveryOnlyRetryBeforeProjection(t *testing.T) {
-	store := &fakeDelegationStore{}
-	recorder := &fakeConversationRecorder{}
-	pub := &fakeSteerPublisher{}
-	archiver := archiverFunc(func(context.Context, string, string, string, string, string) (string, error) {
-		return "", errors.New("garage unavailable")
-	})
-	l := &DelegationClaimLoop{Store: store, Delivery: &DelegationDelivery{
-		Recorder: recorder, Steer: pub, Archiver: archiver,
-	}}
-	job := documents.IngestionJob{ID: "j1", IdentityID: "identity-1"}
-	payload := DelegationPayload{ConversationID: "conv-7", ChildID: "w1", FanoutKey: "f-test"}
-
-	if err := l.deliverSuccess(context.Background(), job, payload, ChildReport{ChildID: "w1", Status: StatusOK}); err != nil {
-		t.Fatalf("deliverSuccess = %v, want archive error converted to delivery retry", err)
-	}
-	if retries := store.retriesSnapshot(); len(retries) != 1 || !strings.Contains(retries[0].ErrorMessage, "archive delegation report") {
-		t.Fatalf("retries = %+v, want one archive delivery retry", retries)
-	}
-	if len(recorder.appended) != 0 || len(pub.pushes) != 0 || len(store.transitionsSnapshot()) != 0 {
-		t.Fatal("archive failure must not project or terminally transition the job")
-	}
-}
-
-func TestArchiveCheckpointFailureReusesOneLogicalArtifact(t *testing.T) {
-	store := &fakeDelegationStore{stageErr: errors.New("checkpoint unavailable"), stageErrAt: 2}
-	recorder := &fakeConversationRecorder{}
-	pub := &fakeSteerPublisher{}
-	archiveCalls := 0
-	artifacts := map[string]string{}
-	archiver := archiverFunc(func(_ context.Context, _, _, deliveryKey, filename, _ string) (string, error) {
-		archiveCalls++
-		if existing, ok := artifacts[deliveryKey]; ok {
-			return existing, nil
-		}
-		artifacts[deliveryKey] = filename
-		return filename, nil
-	})
-	l := &DelegationClaimLoop{Store: store, Delivery: &DelegationDelivery{
-		Recorder: recorder, Steer: pub, Archiver: archiver,
-	}}
-	job := documents.IngestionJob{ID: "j1", IdentityID: "identity-1", CreatedAt: time.Now()}
-	payload := DelegationPayload{Goal: "g", ConversationID: "conv-7", ChildID: "w1", FanoutKey: "f-test"}
-
-	if err := l.deliverSuccess(context.Background(), job, payload, ChildReport{ChildID: "w1", Status: StatusOK}); err != nil {
-		t.Fatalf("deliverSuccess = %v, want checkpoint failure converted to delivery retry", err)
-	}
-	if len(store.retriesSnapshot()) != 1 || len(artifacts) != 1 || archiveCalls != 1 {
-		t.Fatalf("first attempt = retries:%d artifacts:%d archive calls:%d", len(store.retriesSnapshot()), len(artifacts), archiveCalls)
-	}
-	stages := store.stagesSnapshot()
-	if len(stages) < 2 {
-		t.Fatalf("stages = %d, want initial stage plus failed archive checkpoint", len(stages))
-	}
-	stagedPending, err := pendingDeliveryFromJob(documents.IngestionJob{ID: job.ID, Payload: stages[0].Payload})
-	if err != nil || stagedPending == nil || stagedPending.ArtifactName != "" {
-		t.Fatalf("initial pending delivery = %+v, %v, want no persisted artifact checkpoint", stagedPending, err)
-	}
-
-	store.stageErr = nil
-	retryJob := job
-	retryJob.Payload = stages[0].Payload // the failed checkpoint did not persist ArtifactName
-	retryJob.LeaseGeneration++
-	if err := l.processJob(context.Background(), retryJob); err != nil {
-		t.Fatalf("delivery-only retry: %v", err)
-	}
-	if len(artifacts) != 1 || archiveCalls != 2 {
-		t.Fatalf("retry archive = logical artifacts:%d calls:%d, want one idempotent artifact across two calls", len(artifacts), archiveCalls)
-	}
-	if len(recorder.appended) != 1 || !strings.Contains(recorder.appended[0].text, "w1.md") || len(pub.pushes) != 1 {
-		t.Fatalf("final projections = turns:%+v pushes:%d, want one referenced artifact", recorder.appended, len(pub.pushes))
-	}
-}
 
 func TestDeliverSuccessRetriesOnlyDeliveryWhenThePushFails(t *testing.T) {
 	store := &fakeDelegationStore{}
-	pub := &fakeSteerPublisher{err: errors.New("inbox gone")}
-	l := &DelegationClaimLoop{Store: store, Delivery: &DelegationDelivery{Recorder: &fakeConversationRecorder{}, Steer: pub, Archiver: successfulReportArchiver()}, IdentityID: "identity-1"}
+	results := &fakeJobResults{err: errors.New("queue gone")}
+	l := &DelegationClaimLoop{Store: store, Delivery: delivering(results), IdentityID: "identity-1"}
 
 	err := l.deliverSuccess(context.Background(), documents.IngestionJob{ID: "j1"},
 		DelegationPayload{ConversationID: "conv-7", ChildID: "w1", FanoutKey: "f-test"}, ChildReport{ChildID: "w1", Status: StatusOK})
@@ -151,9 +30,8 @@ func TestDeliverSuccessRetriesOnlyDeliveryWhenThePushFails(t *testing.T) {
 
 func TestDeliverSuccessRetriesOnlyDeliveryWhenTransitionFails(t *testing.T) {
 	store := &fakeDelegationStore{transitErr: errors.New("row vanished")}
-	recorder := &fakeConversationRecorder{}
-	pub := &fakeSteerPublisher{}
-	l := &DelegationClaimLoop{Store: store, Delivery: &DelegationDelivery{Recorder: recorder, Steer: pub, Archiver: successfulReportArchiver()}, IdentityID: "identity-1"}
+	results := &fakeJobResults{}
+	l := &DelegationClaimLoop{Store: store, Delivery: delivering(results), IdentityID: "identity-1"}
 	job := documents.IngestionJob{ID: "j1", IdentityID: "identity-1", JobType: JobTypeSwarmDelegation, CreatedAt: time.Now()}
 	payload := DelegationPayload{Goal: "g", ConversationID: "conv-7", ChildID: "w1", FanoutKey: "f-test"}
 
@@ -171,8 +49,8 @@ func TestDeliverSuccessRetriesOnlyDeliveryWhenTransitionFails(t *testing.T) {
 	if err := l.processJob(context.Background(), retryJob); err != nil {
 		t.Fatalf("transition recovery = %v", err)
 	}
-	if len(recorder.appended) != 1 || len(pub.pushes) != 1 {
-		t.Fatalf("replayed projections = turns:%d pushes:%d, want no duplicates", len(recorder.appended), len(pub.pushes))
+	if len(results.results) != 1 {
+		t.Fatalf("queued %d results after the replay, want no duplicate", len(results.results))
 	}
 }
 
@@ -182,11 +60,10 @@ func TestPendingDeliveryRetrySkipsWorkerAndDeduplicatesProjections(t *testing.T)
 		goal       = "summarise the inbox"
 	)
 	router := newRouter().route(goal, outcome{kind: "fail"})
-	recorder := &fakeConversationRecorder{}
-	pub := &fakeSteerPublisher{err: errors.New("inbox gone")}
+	results := &fakeJobResults{err: errors.New("queue gone")}
 	store := &fakeDelegationStore{}
 	l := &DelegationClaimLoop{
-		Store: store, Delivery: &DelegationDelivery{Recorder: recorder, Steer: pub, Archiver: successfulReportArchiver()},
+		Store: store, Delivery: delivering(results),
 		IdentityID: identityID, Worker: testRunConfig(t, router, 25),
 	}
 	job := documents.IngestionJob{
@@ -198,15 +75,12 @@ func TestPendingDeliveryRetrySkipsWorkerAndDeduplicatesProjections(t *testing.T)
 	if err := l.deliverSuccess(context.Background(), job, payload, ChildReport{ChildID: "w1", Status: StatusOK, Summary: "done"}); err != nil {
 		t.Fatalf("first deliverSuccess = %v", err)
 	}
-	if len(recorder.appended) != 1 || len(pub.pushes) != 0 {
-		t.Fatalf("first projections = turns:%d pushes:%d, want the conversation-only partial result", len(recorder.appended), len(pub.pushes))
-	}
 	stages := store.stagesSnapshot()
 	if len(stages) == 0 {
 		t.Fatal("terminal report was not staged")
 	}
 
-	pub.err = nil
+	results.err = nil
 	retryJob := job
 	retryJob.Payload = stages[len(stages)-1].Payload
 	retryJob.LeaseGeneration++
@@ -219,8 +93,8 @@ func TestPendingDeliveryRetrySkipsWorkerAndDeduplicatesProjections(t *testing.T)
 	if modelCalls != 0 {
 		t.Fatalf("model calls = %d, want 0 after terminal staging", modelCalls)
 	}
-	if len(recorder.appended) != 1 || len(pub.pushes) != 1 {
-		t.Fatalf("final projections = turns:%d pushes:%d, want exactly one of each", len(recorder.appended), len(pub.pushes))
+	if len(results.results) != 1 {
+		t.Fatalf("queued %d results, want exactly one", len(results.results))
 	}
 	if tr := store.transitionsSnapshot(); len(tr) != 1 || tr[0].Status != "succeeded" {
 		t.Fatalf("transitions = %+v, want one succeeded after delivery recovery", tr)
@@ -229,9 +103,9 @@ func TestPendingDeliveryRetrySkipsWorkerAndDeduplicatesProjections(t *testing.T)
 
 func TestDeadLetterDeliveryFailureRemainsRetryable(t *testing.T) {
 	store := &fakeDelegationStore{}
-	pub := &fakeSteerPublisher{err: errors.New("inbox gone")}
+	results := &fakeJobResults{err: errors.New("queue gone")}
 	l := &DelegationClaimLoop{
-		Store: store, Delivery: &DelegationDelivery{Recorder: &fakeConversationRecorder{}, Steer: pub, Archiver: successfulReportArchiver()},
+		Store: store, Delivery: delivering(results),
 		IdentityID: "identity-1",
 	}
 	job := documents.IngestionJob{
@@ -242,7 +116,7 @@ func TestDeadLetterDeliveryFailureRemainsRetryable(t *testing.T) {
 		},
 	}
 
-	if err := l.recordFailure(context.Background(), job, errors.New("worker exhausted")); err != nil {
+	if err := l.recordFailure(context.Background(), job, ChildReport{Summary: "half of it"}, errors.New("worker exhausted")); err != nil {
 		t.Fatalf("recordFailure = %v", err)
 	}
 	if len(store.transitionsSnapshot()) != 0 {
@@ -256,7 +130,7 @@ func TestDeadLetterDeliveryFailureRemainsRetryable(t *testing.T) {
 		t.Fatal("dead-letter report was not staged before delivery")
 	}
 	pending, err := pendingDeliveryFromJob(documents.IngestionJob{ID: job.ID, Payload: stages[len(stages)-1].Payload})
-	if err != nil || pending == nil || pending.TargetStatus != "dead_letter" {
+	if err != nil || pending == nil || pending.TargetStatus != "dead_letter" || pending.Report.Summary != "half of it" {
 		t.Fatalf("pending dead-letter = %+v, %v", pending, err)
 	}
 }
@@ -278,12 +152,7 @@ func TestPendingDeliveryRejectsAnotherJobsKey(t *testing.T) {
 // with swarm_status dutifully telling the model that finished workers were still queued.
 func TestPermanentDeliveryFailureIsAbandonedRatherThanRetriedForever(t *testing.T) {
 	store := &fakeDelegationStore{}
-	archiver := archiverFunc(func(context.Context, string, string, string, string, string) (string, error) {
-		return "", errors.New("resolve object store for identity: no rows in result set")
-	})
-	l := &DelegationClaimLoop{Store: store, Delivery: &DelegationDelivery{
-		Recorder: &fakeConversationRecorder{}, Steer: &fakeSteerPublisher{}, Archiver: archiver,
-	}}
+	l := &DelegationClaimLoop{Store: store, Delivery: delivering(&fakeJobResults{err: errors.New("no rows in result set")})}
 	payload := DelegationPayload{Goal: "g", ConversationID: "conv-7", ChildID: "w1", FanoutKey: "f-test"}
 	job := documents.IngestionJob{
 		ID: "j1", IdentityID: "identity-1", CreatedAt: time.Now(),
@@ -315,12 +184,7 @@ func TestPermanentDeliveryFailureIsAbandonedRatherThanRetriedForever(t *testing.
 // tolerance a transient outage was given.
 func TestDeliveryRetriesUpToTheAllowance(t *testing.T) {
 	store := &fakeDelegationStore{}
-	archiver := archiverFunc(func(context.Context, string, string, string, string, string) (string, error) {
-		return "", errors.New("garage unavailable")
-	})
-	l := &DelegationClaimLoop{Store: store, Delivery: &DelegationDelivery{
-		Recorder: &fakeConversationRecorder{}, Steer: &fakeSteerPublisher{}, Archiver: archiver,
-	}}
+	l := &DelegationClaimLoop{Store: store, Delivery: delivering(&fakeJobResults{err: errors.New("no connection")})}
 	payload := DelegationPayload{Goal: "g", ConversationID: "conv-7", ChildID: "w1", FanoutKey: "f-test"}
 	job := documents.IngestionJob{
 		ID: "j1", IdentityID: "identity-1", CreatedAt: time.Now(),

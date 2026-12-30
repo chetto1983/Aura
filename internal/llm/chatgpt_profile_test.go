@@ -32,7 +32,7 @@ func TestChatGPTProfileDoesNotInheritCloudPricesOrWindow(t *testing.T) {
 func TestChatGPTProfilePreservesExplicitBudgetAndFailsAtomically(t *testing.T) {
 	cfg := llm.Config{
 		Provider: llm.ChatGPTProvider, Model: "account-model", ContextWindow: 128000,
-		ContextWindowConfigured: true, MaxTokens: 4096, MaxOutputTokens: 16000,
+		ContextWindowConfigured: true, MaxTokens: 4096, MaxTokensConfigured: true, MaxOutputTokens: 16000,
 		MaxOutputTokensConfigured: true, TotalTimeoutSec: 120,
 	}
 	if err := cfg.ResolveChatGPTProfile(); err != nil {

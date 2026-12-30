@@ -66,6 +66,10 @@ type Querier interface {
 	AuthorizeRetentionOperation(ctx context.Context, arg AuthorizeRetentionOperationParams) (int64, error)
 	AutoResolvePendingForConversation(ctx context.Context, arg AutoResolvePendingForConversationParams) error
 	BindMediaJobAssetDelivery(ctx context.Context, arg BindMediaJobAssetDeliveryParams) (int64, error)
+	// A file a background worker delivered into its own session becomes the conversation's, on the call
+	// that hands it to the person. Only a file of the conversation or of one of its workers
+	// (<conversation>-swarm-<worker>) is taken: an id cannot pull a file out of another chat.
+	BringAgentAssetIntoThread(ctx context.Context, arg BringAgentAssetIntoThreadParams) (AuraAssets, error)
 	// Deactivation cancels an identity's message tasks rather than pausing them: a paused message
 	// could resume, and a message is only ever cancelled (decisions 14 and 37).
 	CancelIdentityMessageTasks(ctx context.Context, identityID string) ([]pgtype.UUID, error)
@@ -145,19 +149,6 @@ type Querier interface {
 	CountRetentionBacklog(ctx context.Context) (int64, error)
 	CountTelegramAccounts(ctx context.Context) (int64, error)
 	CountTurns(ctx context.Context, conversationID pgtype.UUID) (int64, error)
-	// 51-11 Task 3: the fan-out nudge sweep's eligibility check (delegation_fanout.go's
-	// nudgeFanout) -- how many job_type=swarm_delegation rows of one identity still carry this
-	// fan-out key in their payload and have not reached a terminal outcome. The three
-	// non-terminal statuses are named as a literal list (queued, running, awaiting_input), not
-	// as a negation over the terminal ones (succeeded, failed, dead_letter, canceled), so a
-	// FUTURE status added to the CHECK vocabulary defaults to "terminal, does not block a
-	// fan-out" only if someone deliberately adds it here -- a negation would have silently
-	// treated it as non-terminal and blocked every fan-out sharing that status forever.
-	// awaiting_input blocks on purpose: a parked worker is going to produce a report, and the
-	// operator is already being asked about it through the shipped HITL relay (51-06b) -- the
-	// fan-out is not done until that answer resolves the pause one way or another. A fan-out
-	// key nobody wrote (or one whose every job already finished) returns 0.
-	CountUnfinishedDelegationJobsForFanout(ctx context.Context, arg CountUnfinishedDelegationJobsForFanoutParams) (int64, error)
 	CreateAsset(ctx context.Context, arg CreateAssetParams) (AuraAssets, error)
 	CreateConversation(ctx context.Context, arg CreateConversationParams) (AuraConversations, error)
 	CreateIdentity(ctx context.Context, arg CreateIdentityParams) (AuraIdentities, error)
@@ -237,6 +228,11 @@ type Querier interface {
 	DeleteSupersededVerificationEvents(ctx context.Context, arg DeleteSupersededVerificationEventsParams) error
 	DeleteTelegramAccountForIdentity(ctx context.Context, arg DeleteTelegramAccountForIdentityParams) (int64, error)
 	DismissCloudflareRemoteAccessAbandoned(ctx context.Context) (AuraCloudflareRemoteAccess, error)
+	// Runs once the job's answer is stored. The rows it takes are its idempotency key: the phone is
+	// told in the same transaction, and only by the caller that took some.
+	DrainJobResults(ctx context.Context, arg DrainJobResultsParams) (int64, error)
+	// A job's result is not a steer: a running answer leaves it alone, and the job's own answer
+	// takes it (ListJobResults).
 	// The drain IS the claim (the same conditional-update-as-idempotency-key idiom as
 	// MarkPausedStateResumed, not a second concurrency story): FOR UPDATE serializes two
 	// concurrent Drain calls for the SAME conversation_id rather than racing them, so the
@@ -324,6 +320,9 @@ type Querier interface {
 	// A summary on one branch speaks for all of them.
 	GetConversationLastInputTokens(ctx context.Context, arg GetConversationLastInputTokensParams) (int32, error)
 	GetConversationVersionForIdentity(ctx context.Context, arg GetConversationVersionForIdentityParams) (int64, error)
+	// The whole background job one worker is part of (one fan-out key): its chat, and whether any of its
+	// workers did what it was sent out for.
+	GetDelegationJobOutcome(ctx context.Context, arg GetDelegationJobOutcomeParams) (GetDelegationJobOutcomeRow, error)
 	GetGatewayToolPolicy(ctx context.Context, arg GetGatewayToolPolicyParams) (string, error)
 	GetIdentityByID(ctx context.Context, id pgtype.UUID) (AuraIdentities, error)
 	GetIdentityByName(ctx context.Context, name string) (AuraIdentities, error)
@@ -406,10 +405,10 @@ type Querier interface {
 	HeartbeatIngestionJob(ctx context.Context, arg HeartbeatIngestionJobParams) (AuraIngestionJobs, error)
 	// HoldPushNotice looks again within 5 minutes, so a window that changed meanwhile counts.
 	HoldPushNotice(ctx context.Context, arg HoldPushNoticeParams) error
-	// Holds the conversation's queued rows behind an open parked turn: a NULL expires_at never
-	// expires (the sweep skips it, Drain and the nudge queries read it as live), so a steer
-	// waits for the turn to close instead of lapsing while the operator decides. A worker's row
-	// is never held: its own runner reads its expiry (worker.go).
+	// Holds the conversation's queued steers behind an open parked turn: a NULL expires_at never
+	// expires (the sweep skips it, Drain reads it as live), so a steer waits for the turn to close
+	// instead of lapsing while the operator decides. A worker's row is never held: its own runner
+	// reads its expiry (worker.go).
 	HoldSteerRows(ctx context.Context, conversationID string) (int64, error)
 	IncrementPasswordResetChallengeAttempts(ctx context.Context, id pgtype.UUID) error
 	IncrementPasswordResetTokenAttempts(ctx context.Context, tokenHash string) error
@@ -455,9 +454,9 @@ type Querier interface {
 	InsertPasswordResetChallenge(ctx context.Context, arg InsertPasswordResetChallengeParams) (AuraPasswordResetChallenges, error)
 	InsertPasswordResetToken(ctx context.Context, arg InsertPasswordResetTokenParams) (AuraPasswordResetTokens, error)
 	InsertPausedState(ctx context.Context, arg InsertPausedStateParams) error
-	// Exactly one of run_id / steer_queue_id owns the row (migration 0109). Route and
-	// identity are mandatory snapshots; cron.Store mirrors all three invariants before the
-	// round trip. buttons is NULL for a notice that offers none (migration 0179).
+	// The run owns the row: steer_queue_id is of rows older than the answers of background jobs. Route
+	// and identity are mandatory snapshots; cron.Store mirrors these invariants before the round trip.
+	// buttons is NULL for a notice that offers none (migration 0179).
 	InsertPendingNotification(ctx context.Context, arg InsertPendingNotificationParams) (AuraPendingNotifications, error)
 	InsertPushKeysIfAbsent(ctx context.Context, arg InsertPushKeysIfAbsentParams) error
 	// A run copies its task's owner, kind, payload and conversation, so it outlives the task (0184).
@@ -508,6 +507,10 @@ type Querier interface {
 	// also matches a row granted view+edit.
 	ListAccessibleResources(ctx context.Context, arg ListAccessibleResourcesParams) ([]pgtype.UUID, error)
 	ListActiveTasks(ctx context.Context) ([]AuraSchedulerTasks, error)
+	// The background jobs the Activity panel shows: every worker of each job (one fan-out key) that
+	// has a worker still unfinished or ended since a time, whenever it began. A job of a deleted chat
+	// is not listed. Named fields only: a payload can hold a parked worker's whole history.
+	ListActivityDelegationJobs(ctx context.Context, arg ListActivityDelegationJobsParams) ([]ListActivityDelegationJobsRow, error)
 	// Cross-thread pending list (APRV-01 / D-04): the same SELECT as
 	// ListPendingPausedStates with NO conversation_id filter, so the approval center
 	// can aggregate every still-pending pause across ALL conversations. KEEPS the
@@ -598,6 +601,9 @@ type Querier interface {
 	// identity_id, so the Go sweep opens ONE identity-scoped transaction per row rather than
 	// one unscoped pass per known identity.
 	ListDueSteerRows(ctx context.Context, arg ListDueSteerRowsParams) ([]AuraSteerQueue, error)
+	// The person's jobs whose answer is owed: a result waits, and no worker of the job is still at
+	// work or waits for an answer. Run in the identity's transaction, for the jobs' row security.
+	ListEndedJobs(ctx context.Context, arg ListEndedJobsParams) ([]ListEndedJobsRow, error)
 	// 51-06b (Task 3, D-08 extended to the queue row): the per-worker pause TTL sweep's
 	// read -- which parked jobs carry a pause the operator never answered, older than the
 	// cutoff. Same join as ListAnsweredAwaitingInputJobs (the pause TOKEN this park cycle
@@ -626,6 +632,7 @@ type Querier interface {
 	// English content of the same rows through ListTurnsBySeq, which never selects the code. Sparse:
 	// a thread with no interrupted round costs no row.
 	ListInterruptedTurns(ctx context.Context, arg ListInterruptedTurnsParams) ([]ListInterruptedTurnsRow, error)
+	ListJobResults(ctx context.Context, arg ListJobResultsParams) ([]string, error)
 	ListLLMProviderRoutes(ctx context.Context) ([]AuraLlmProviderRoutes, error)
 	// A one-shot whose time passed while it waited for approval (spec 2026-11-05 Part 3, items 5-6).
 	// No age floor: a task stuck before this existed is taken on the first pass.
@@ -654,8 +661,6 @@ type Querier interface {
 	ListMcpAudit(ctx context.Context, arg ListMcpAuditParams) ([]AuraMcpAudit, error)
 	ListOpenToolApprovals(ctx context.Context, arg ListOpenToolApprovalsParams) ([]AuraToolApprovals, error)
 	ListPIMProviderApps(ctx context.Context) ([]ListPIMProviderAppsRow, error)
-	// A phone notification does not consume the coordinator's saved input.
-	ListPendingDelegationResults(ctx context.Context, arg ListPendingDelegationResultsParams) ([]AuraSteerQueue, error)
 	ListPendingMessageDrafts(ctx context.Context, arg ListPendingMessageDraftsParams) ([]AuraMessageDrafts, error)
 	ListPendingMessageDraftsForIdentity(ctx context.Context, identityID pgtype.UUID) ([]AuraMessageDrafts, error)
 	ListPendingPausedStates(ctx context.Context, conversationID pgtype.UUID) ([]AuraPausedStates, error)
@@ -736,13 +741,6 @@ type Querier interface {
 	// parent_seq places each turn in the conversation tree: the history snapshot draws every
 	// branch from it (spec 2026-10-27, D5). The llm.Message rebuild never reads it.
 	ListTurnsBySeq(ctx context.Context, conversationID pgtype.UUID) ([]ListTurnsBySeqRow, error)
-	// Plan 51-10's absent-operator leg: delegation_result rows the operator never drained
-	// (drained_at IS NULL), not expired, not already nudged, past the nudge grace window.
-	// A drained row is EXCLUDED by construction (the operator already received it inside a
-	// turn -- D-04 -- so nudging it would tell them twice). Unscoped by identity like
-	// ListDueSteerRows (aura.steer_queue carries no RLS, migration 0103): a system-wide
-	// sweep, not a per-identity request -- each returned row carries its own identity_id.
-	ListUnnudgedDelegationResults(ctx context.Context, arg ListUnnudgedDelegationResultsParams) ([]AuraSteerQueue, error)
 	// The Activity panel's "next" list: what one identity has scheduled and will still fire (or is
 	// waiting on its approval), soonest first. @kinds is cron.IdentityTaskKinds. An active task with no
 	// next fire will not fire: a fired one-shot waiting for its deletion, or one that never got a fire.
@@ -775,16 +773,6 @@ type Querier interface {
 	LookupRecoveryByEmail(ctx context.Context, email string) (LookupRecoveryByEmailRow, error)
 	MarkAbandonedMessageDraftDispatchesUncertain(ctx context.Context, arg MarkAbandonedMessageDraftDispatchesUncertainParams) ([]pgtype.UUID, error)
 	MarkAssetDeleted(ctx context.Context, arg MarkAssetDeletedParams) (AuraAssets, error)
-	// The conditional UPDATE is the claim-before-push idempotency key for one complete
-	// (identity, fanout_key) set. RETURNING tells the caller which rows THIS pass won: two
-	// concurrent sweep passes over the SAME complete fan-out race for the SAME set of
-	// unclaimed rows, and the loser's UPDATE matches zero of them (every row already has
-	// nudged_at set by the winner), so it returns an empty result and sends nothing.
-	// Returning the complete delivery inputs is load-bearing: a sibling result can be
-	// inserted after the sweep's candidate SELECT but before this UPDATE. The claim sees
-	// and marks that late row, so the renderer must use this atomic result set rather than
-	// its stale pre-claim snapshot or the late report is permanently omitted.
-	MarkFanoutNudged(ctx context.Context, arg MarkFanoutNudgedParams) ([]MarkFanoutNudgedRow, error)
 	MarkIdentityMCPOAuthRefused(ctx context.Context, arg MarkIdentityMCPOAuthRefusedParams) error
 	MarkInterruptedMessageDraftUncertain(ctx context.Context, arg MarkInterruptedMessageDraftUncertainParams) (AuraMessageDrafts, error)
 	// The accounts could not be listed: every open follow-up's account fails, an outage already on keeps
@@ -874,7 +862,11 @@ type Querier interface {
 	PruneEndedRuns(ctx context.Context, arg PruneEndedRunsParams) (int64, error)
 	// The follow-ups closed long ago.
 	PruneMailFollows(ctx context.Context, arg PruneMailFollowsParams) error
-	// The D-06/D-07/D-08 durable steer/delegation-result queue. Push and Drain satisfy a
+	// A worker's report waits here until its job's answer is stored: no cap and no expiry, because
+	// this row is the only thing that brings the result to the person. The owner is the job's own,
+	// so a report outlives a chat deleted meanwhile.
+	PushJobResult(ctx context.Context, arg PushJobResultParams) error
+	// The D-06/D-07/D-08 durable queue of steers and of ended jobs' results. Push and Drain satisfy a
 	// LOCKED interface contract (Push(conv, source, text string) error /
 	// Drain(conv string) []Message) that carries neither an identity nor a context.Context,
 	// so identity is derived from conv via aura.conversation_owner() (migration 0103) rather
@@ -888,8 +880,12 @@ type Querier interface {
 	// preserving the pre-Postgres Inbox's exact per-conversation Max semantic, D-11's
 	// catalogue-vs-behavior drift guard). The two are disambiguated in Go by a second,
 	// cheap owner-only probe (conversationOwner) only when execrows is 0 -- never a second
-	// round trip on the (overwhelmingly common) success path.
+	// round trip on the (overwhelmingly common) success path. A job's result takes no place in
+	// the cap: the person may write while results wait.
 	PushSteerRow(ctx context.Context, arg PushSteerRowParams) (int64, error)
+	// QueueJobNotice runs in the transaction that settles a job's answer. Its ref is the job's first
+	// worker, because a ref is a uuid and the job's own key is not. A job queued twice is told once.
+	QueueJobNotice(ctx context.Context, arg QueueJobNoticeParams) error
 	// QueuePushNotice runs in the transaction that wrote the pause. A person with no device gets no row.
 	QueuePushNotice(ctx context.Context, pauseToken pgtype.UUID) error
 	// QueueRunNotice runs once the run's result is in its conversation. The run names its person, since
@@ -911,6 +907,10 @@ type Querier interface {
 	// one memory decided, one already labelled, or one with no decision is never overwritten;
 	// a repeat is a zero-row update, as SetConversationTitleIfNull's is.
 	RecordConversationTurnTeacherLabel(ctx context.Context, arg RecordConversationTurnTeacherLabelParams) (int64, error)
+	// Whether Aura answered the record that carries a delivery key: a last word of hers (no calls, not
+	// broken off) stands after it with no message of the person and no other record in between. A record
+	// from outside is no answer; the message that stands in for one carries the key with ':said'.
+	RecordIsAnswered(ctx context.Context, arg RecordIsAnsweredParams) (bool, error)
 	RecordRetentionArtifactResult(ctx context.Context, arg RecordRetentionArtifactResultParams) (int64, error)
 	// One finished run's effect on its task, in one statement: a success resets the failure count;
 	// a failure increments it and, when the caller's pause_after is positive and the new count
@@ -927,8 +927,7 @@ type Querier interface {
 	// Deletes the closed row of the thread an open follow-up is about to move to: nobody watches it, and
 	// the unique key would leave the conversation to it.
 	ReleaseMailFollowThread(ctx context.Context, arg ReleaseMailFollowThreadParams) error
-	// Gives the conversation's held rows their kind's TTL back, counted from now. A kind with no
-	// expiry was NULL from its push and is passed NULL here, so it stays NULL.
+	// Gives the conversation's held steers their time to live back, counted from now.
 	ReleaseSteerRows(ctx context.Context, arg ReleaseSteerRowsParams) (int64, error)
 	// Moves the identity's row in one bucket from from_key to to_key, taking new_name when the
 	// move carries one. The file manager copies the object first and deletes the source after,
@@ -956,8 +955,9 @@ type Querier interface {
 	// human declining to answer is a different outcome from the worker's own retry budget
 	// running out. The conditional UPDATE (status must still be 'awaiting_input') is the
 	// idempotency key -- a second sweep pass, or a sweep racing an operator's late answer
-	// that already un-parked the row, resolves zero rows.
-	ResolveIngestionJobAwaitingInput(ctx context.Context, arg ResolveIngestionJobAwaitingInputParams) (int64, error)
+	// that already un-parked the row, resolves zero rows. The payload names the job whose answer
+	// tells the person that the question expired.
+	ResolveIngestionJobAwaitingInput(ctx context.Context, arg ResolveIngestionJobAwaitingInputParams) ([][]byte, error)
 	// Moves one held notice to the instant the person's new window gives it.
 	RestampHeldQuietNotice(ctx context.Context, arg RestampHeldQuietNoticeParams) error
 	// Reactivate a paused task at the next fire the caller computed from now, clearing the

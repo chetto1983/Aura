@@ -457,8 +457,9 @@ func TestMigrationHeadMatchesEmbeddedCatalog(t *testing.T) {
 	// 0205 removes the important-mail alerts: their kind, tasks, runs, waiting notices and tables.
 	// 0206 keeps the last turn of each chat its person had on screen.
 	// 0207 lets a round that ended without an answer say the model account has no credit.
-	if head != 207 {
-		t.Fatalf("MigrationHead=%d, want embedded head 207", head)
+	// 0208 lets the push queue hold an ended background job.
+	if head != 208 {
+		t.Fatalf("MigrationHead=%d, want embedded head 208", head)
 	}
 }
 

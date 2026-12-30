@@ -21,7 +21,7 @@ import { sendOrGiveBack } from './sendOrGiveBack';
 import type { ElicitationSignal } from './sseAdapter_elicitation';
 import { steerRun, SteerRefusal } from './steerRun';
 import { giveBackUnsent } from './unsentText';
-import { showHistory } from './workers/useWorkerReportRefresh';
+import { showHistory } from './showHistory';
 
 // ExternalStoreChat_send — one message of the person, from the composer to its answer. Split out of
 // ExternalStoreChat.tsx on touch (600-LOC cap).

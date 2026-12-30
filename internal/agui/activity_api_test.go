@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -115,6 +116,35 @@ func TestActivityAPIShape(t *testing.T) {
 	}
 	if body.Days[1].Rows == nil || len(body.Days[1].Rows) != 0 || body.Days[1].Approvals == nil || len(body.Days[1].Approvals) != 0 {
 		t.Errorf("an empty day must serialize rows and approvals as [], got %#v, %#v", body.Days[1].Rows, body.Days[1].Approvals)
+	}
+}
+
+// A job's row carries what the panel shows and what its sheet calls, under the names the cockpit
+// reads.
+func TestActivityAPIJobRow(t *testing.T) {
+	s := NewServer(nil, nil, ServerConfig{})
+	s.SetActivityReader(&fakeActivityReader{snap: activity.Snapshot{
+		TimeZone: "Europe/Rome",
+		Days: []activity.Day{{Date: "2026-12-30", Rows: []activity.Row{{
+			At: time.Date(2026, 12, 30, 9, 30, 0, 0, time.UTC), Kind: "job", ID: "f-1", Title: "Tre mini PC 🧪",
+			Status: "running", ConversationID: "c1", Children: []string{"w1", "w2"},
+		}}}},
+	}})
+	rec := getActivity(t, s, "/api/activity", "alice")
+	var body struct {
+		Days []struct {
+			Rows []map[string]any `json:"rows"`
+		} `json:"days"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("body is not JSON: %v", err)
+	}
+	want := map[string]any{
+		"at": "2026-12-30T09:30:00Z", "kind": "job", "id": "f-1", "title": "Tre mini PC 🧪",
+		"status": "running", "conversationId": "c1", "children": []any{"w1", "w2"},
+	}
+	if got := body.Days[0].Rows[0]; !reflect.DeepEqual(got, want) {
+		t.Errorf("row = %#v, want %#v", got, want)
 	}
 }
 

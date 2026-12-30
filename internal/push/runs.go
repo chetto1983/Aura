@@ -11,10 +11,14 @@ import (
 	"github.com/chetto1983/aura/internal/utf8cut"
 )
 
-// kindRun is the notice of a scheduled run; every other one is of a pause.
-const kindRun = "run"
+// kindRun is the notice of a scheduled run and kindJob of a background job; every other one is of a
+// pause.
+const (
+	kindRun = "run"
+	kindJob = "job"
+)
 
-// RunKind is what a scheduled run has to say, a finished task unless it is one of the others.
+// RunKind is what a run or a job has to say, a finished task unless it is one of the others.
 type RunKind int
 
 // The kinds a locked screen tells apart.
@@ -23,21 +27,24 @@ const (
 	RunReminder
 	RunFailed
 	RunFollowedMail
+	JobFinished
+	JobFailed
 )
 
-// RunNotice is a scheduled run as a notice tells it. ConversationID is where its result was written,
-// empty when there is nothing to tell any more. Text is a reminder's own words, or the line the chat
-// shows of a followed mail; no other kind shows any.
+// RunNotice is a scheduled run, or a background job, as a notice tells it. ConversationID is where its
+// result was written, empty when there is nothing to tell any more. Text is a reminder's own words, or
+// the line the chat shows of a followed mail; no other kind shows any.
 type RunNotice struct {
 	ConversationID string
 	Kind           RunKind
 	Text           string
 }
 
-// RunReader reads one of the person's scheduled runs. An error means it could not be read, and
-// nothing is told.
+// RunReader reads one of the person's scheduled runs, or one of their background jobs by its first
+// worker. An error means it could not be read, and nothing is told.
 type RunReader interface {
 	Run(ctx context.Context, identityID, runID string) (RunNotice, error)
+	Job(ctx context.Context, identityID, jobID string) (RunNotice, error)
 }
 
 // textRunes is how much of a notice's words a locked screen shows.
@@ -60,24 +67,28 @@ func (s *Store) QueueRun(ctx context.Context, identityID, runID string) error {
 	return nil
 }
 
-// tellRun tells a run. A reminder is told always, like an alarm clock: whoever is at the cockpit may
-// have another page of it open. Any other run is not told while its person uses the cockpit, where its
-// result waits. A finished one and a followed mail wait for the end of the quiet hours; a reminder and
-// a failure do not.
+// tellRun tells a run or a job. A reminder is told always, like an alarm clock: whoever is at the
+// cockpit may have another page of it open. Any other run, or a job, is not told while its person uses
+// the cockpit, where its result waits. A finished one and a followed mail wait for the end of the quiet
+// hours; a reminder and a failure do not.
 func (w sweeper) tellRun(ctx context.Context, notice sqlc.ClaimPushNoticeRow) (quietUntil time.Time, err error) {
 	owed, err := w.owed(ctx, notice)
 	if err != nil || len(owed) == 0 {
 		return time.Time{}, err
 	}
 	person := notice.IdentityID.String()
-	run, err := w.runs.Run(ctx, person, notice.Ref.String())
+	read := w.runs.Run
+	if notice.Kind == kindJob {
+		read = w.runs.Job
+	}
+	run, err := read(ctx, person, notice.Ref.String())
 	if err != nil || run.ConversationID == "" {
 		return time.Time{}, err
 	}
 	if run.Kind != RunReminder && w.InUse(person) {
 		return time.Time{}, nil
 	}
-	if run.Kind != RunReminder && run.Kind != RunFailed {
+	if run.Kind != RunReminder && run.Kind != RunFailed && run.Kind != JobFailed {
 		if until, quiet := w.quietEnd(ctx, person); quiet {
 			return until, nil
 		}
@@ -102,6 +113,10 @@ func (r RunNotice) message(runID string, ttl time.Duration) Message {
 		m.Title, m.Body = "Mail seguita", utf8cut.EllipsizeRunes(utf8cut.OneLine(r.Text), textRunes)
 	case RunFailed:
 		m.Title = "Attività non riuscita"
+	case JobFinished:
+		m.Title, m.Tag = "Lavoro finito", "job-"+r.ConversationID
+	case JobFailed:
+		m.Title, m.Tag = "Lavoro non riuscito", "job-"+r.ConversationID
 	}
 	return m
 }

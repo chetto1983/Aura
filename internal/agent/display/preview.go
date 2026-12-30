@@ -29,7 +29,6 @@ type PreviewInput struct {
 // The tools this protocol wires are recognized:
 //   - web_search → []web.Result (the adapter marshals {"results":[…]}, web_search.go)
 //   - web_fetch  → web.Page     (the adapter marshals the Page directly)
-//   - swarm_spawn → []ChildReport (the adapter marshals the ordered reports, swarm/report.go)
 //   - shell_exec / shell_poll → Terminal for verified completed output
 //   - legacy shell_exec / sandbox_exec → CodeInput
 //
@@ -93,27 +92,6 @@ func decodeToolPreview(in PreviewInput) (any, bool) {
 			return nil, false
 		}
 		return page, true
-	case "swarm_spawn":
-		// The swarm result preview is the compact JSON of the ordered []ChildReport
-		// (swarm/report.go marshalReports → tools.NewResult). display.ChildReport's tags
-		// match swarm.ChildReport byte-for-byte (payload.go), so it decodes straight in.
-		// A non-array preview (the over-cap / context-unavailable inline error strings)
-		// fails to unmarshal → raw card, exactly as live.
-		var reports []ChildReport
-		if err := json.Unmarshal([]byte(in.ResultPreview), &reports); err == nil {
-			return reports, true
-		}
-		// Background dispatch and the synchronous result deliberately share this
-		// normalizer so their cockpit rows cannot drift. Decode only the member this
-		// package consumes: queued is a producer-owned numeric count, not a second
-		// contract for the display layer to redeclare.
-		var queued struct {
-			Workers *[]ChildReport `json:"workers"`
-		}
-		if err := json.Unmarshal([]byte(in.ResultPreview), &queued); err != nil || queued.Workers == nil {
-			return nil, false
-		}
-		return *queued.Workers, true
 	case "shell_exec":
 		if in.Arguments != "" {
 			return decodeTerminalPreview(in)

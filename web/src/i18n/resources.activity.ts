@@ -22,6 +22,20 @@ export const activityEn = {
     close: 'Close the activity panel',
     loading: 'Loading activity…',
     error: 'Could not load the activity.',
+    job: {
+      state: {
+        running: 'Running',
+        waiting: 'Waiting for your answer',
+        done: 'Done',
+        failed: 'Failed',
+        stopped: 'Stopped',
+      },
+      notStarted: 'Not started yet',
+      part: 'Part {{n}}',
+      stop: 'Stop',
+      count_one: '{{count}} job running',
+      count_other: '{{count}} jobs running',
+    },
     task: {
       card: 'Scheduled task',
       view: 'View scheduled task',
@@ -157,6 +171,20 @@ export const activityIt = {
     close: 'Chiudi il pannello attività',
     loading: 'Caricamento attività…',
     error: 'Impossibile caricare le attività.',
+    job: {
+      state: {
+        running: 'In corso',
+        waiting: 'Aspetta una tua risposta',
+        done: 'Fatto',
+        failed: 'Non riuscito',
+        stopped: 'Fermato',
+      },
+      notStarted: 'Non è ancora partito',
+      part: 'Parte {{n}}',
+      stop: 'Ferma',
+      count_one: '{{count}} lavoro in corso',
+      count_other: '{{count}} lavori in corso',
+    },
     task: {
       card: 'Attività programmata',
       view: 'Visualizza attività programmata',

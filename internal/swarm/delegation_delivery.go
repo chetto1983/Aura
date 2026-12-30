@@ -1,318 +1,99 @@
-// delegation_delivery.go is the single delivery concern a claimed delegation's
-// terminal success runs through (plan 51-10, SWARM-03/09): the SC#1 write --
-// appending the consolidated report to its origin conversation as an
-// out-of-band assistant turn, so the result is observable in
-// aura.conversation_turns whether or not an operator turn is running -- the
-// unchanged present-operator steer push (D-04), and the absent-operator
-// channel nudge for a report the operator never drained (D-02).
-//
-// Split out of delegation_queue.go (already full: enqueue + claim + retry)
-// rather than grown inline -- CLAUDE.md's NO GOD CLASS rule and this
-// package's own brief.go/report.go/swarm_depth.go split precedent. Both
-// ConversationRecorder and ChannelDeliverer are declared HERE, in the
-// consuming package, and adapted onto the conversations store /
-// the channels registry at cmd/aura -- this package gains NO import edge into
-// either of those two packages (D-02's closed shape: no new messaging tool,
-// no messaging schema, no new dependency).
 package swarm
 
 import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
-	"strings"
-	"time"
 
-	"github.com/chetto1983/aura/internal/agent"
 	"github.com/chetto1983/aura/internal/steer"
 )
 
-// ConversationRecorder appends a finished delegation's consolidated report to
-// the conversation it was spawned from, out of band -- the SC#1 write itself.
-// Mirrors internal/cron/dispatch.go's OWN ConversationRecorder seam one layer
-// further out (a worker instead of a scheduled task): same method, same
-// consumer-declared-interface idiom, same reason (D-00, LibreChat: the
-// conversation IS the channel). *conversations.Store satisfies it via
-// cmd/aura/serve_delegation.go's adapter (Seq 0, matching serve_dispatch.go's
-// own out-of-band append).
+// ConversationRecorder appends a turn to a job's conversation, once per delivery key.
 type ConversationRecorder interface {
-	AppendAssistantTurnIdempotent(ctx context.Context, conversationID, deliveryKey, text string) error
+	AppendAssistantTurn(ctx context.Context, conversationID, deliveryKey, text string) error
 }
 
-type idempotentSteerPublisher interface {
-	PushDelegationResultIdempotent(conv, source, text, fanoutKey, deliveryKey string) error
+// JobResults is the queue a worker's report waits in for its job's answer. *steer.PostgresStore
+// satisfies it.
+type JobResults interface {
+	PushJobResult(ctx context.Context, result steer.JobResult) error
+	EndedJobs(ctx context.Context, identityID string, limit int) ([]steer.EndedJob, error)
 }
 
-// ChannelDeliverer pushes text only to a channel that owns the exact
-// (identity, conversation) pair. The tri-state contract remains:
-// (true,nil)=delivered; (false,nil)=no channel owns that conversation;
-// (false,err)=owns-but-failed. Declared here so swarm gains no import edge
-// into channels; *channels.Registry satisfies it by construction.
-type ChannelDeliverer interface {
-	DeliverToConversation(ctx context.Context, identityID, conversationID, text string) (delivered bool, err error)
-}
-
-// UndrainedResult is one aura.steer_queue delegation_result row past the
-// nudge grace window that the operator never drained (drained_at IS NULL).
-type UndrainedResult struct {
-	ID             string
-	IdentityID     string
-	ConversationID string
-	Body           string
-	// FanoutKey groups the N terminal rows produced by one swarm_spawn call. It is
-	// mandatory for delegation_result rows after migration 0109.
-	FanoutKey string
-}
-
-// SteerNudgeStore is the absent-operator leg's read/write seam over
-// aura.steer_queue's nudge columns (drained_at/nudged_at, plan 51-02).
-// Declared here and adapted at cmd/aura -- internal/steer independently
-// declares its own row type for the identical query (internal/steer must
-// never import internal/swarm, which already imports internal/steer for
-// steer.SourceWorker below, so a shared type would cycle); the cmd/aura
-// adapter is the one translation layer that shape difference costs.
-type SteerNudgeStore interface {
-	ListUnnudgedDelegationResults(ctx context.Context, cutoff time.Time, limit int) ([]UndrainedResult, error)
-}
-
-// FanoutBodyBuilder renders the exact rows claimed inside the outbox transaction.
-type FanoutBodyBuilder func([]UndrainedResult) (string, error)
-
-// FanoutNotification is the durable row created with a fan-out claim.
-type FanoutNotification struct {
-	ID             string
-	IdentityID     string
-	ConversationID string
-	Body           string
-}
-
-// PendingNotificationStore atomically claims a fan-out and creates its existing
-// pending_notifications outbox row before any external channel call.
-type PendingNotificationStore interface {
-	ClaimFanoutNotification(ctx context.Context, candidates []UndrainedResult, build FanoutBodyBuilder) (FanoutNotification, bool, error)
-	MarkFanoutNotificationDelivered(ctx context.Context, notificationID string) error
-	MarkFanoutNotificationFailed(ctx context.Context, notificationID, lastErr string) error
-}
-
-// DelegationDelivery is the single delivery concern a claimed delegation's
-// terminal success (Deliver) and the periodic absent-operator sweep
-// (NudgeUndrained) both run through. Every collaborator is optional in the Go
-// nil-safe sense EXCEPT Recorder, which is load-bearing for SC#1: without it
-// Deliver refuses rather than silently skipping the write a result reaching
-// nobody would otherwise vanish behind (see Deliver's own doc).
+// DelegationDelivery brings what workers did to the person: a finished or failed worker's report is
+// queued, and the job's answer is woken when every worker of it is done.
 type DelegationDelivery struct {
+	Results JobResults
+	// Recorder keeps a stopped worker's record, which wakes no answer.
 	Recorder ConversationRecorder
-	Steer    SteerPublisher
-	Channel  ChannelDeliverer
-	Nudge    SteerNudgeStore
-	Pending  PendingNotificationStore
-	// Archiver persists a terminal report's full markdown as an owned asset
-	// (51-11, UI-SPEC §2). nil-safe: DeliverReport degrades to a card with no
-	// artifact pointer rather than failing (delegation_artifact.go).
-	Archiver ReportArchiver
-	// Counter is the fan-out eligibility check (51-11 Task 3, delegation_fanout.go's
-	// nudgeFanout). nil-safe: a nil Counter degrades every fan-out to "eligible" --
-	// today's behaviour before this task, never a delivery block forever.
-	Counter        FanoutJobCounter
-	PendingResults PendingDelegationResults
-	Resume         func(context.Context, string, string) (bool, error)
-	// NudgeAfter is AURA_SWARM_DELEGATION_NUDGE_SEC. <=0 disables the channel
-	// leg entirely (the shipped AURA_ASKUSER_PAUSE_TTL_SEC <=0-disables
-	// precedent): NudgeUndrained becomes a no-op, leaving record + steer only.
-	NudgeAfter time.Duration
+	// Resume starts the answer to an ended job in its conversation. False means the conversation is
+	// busy or waits for the person: the job is tried again.
+	Resume func(ctx context.Context, identityID, conversationID, fanoutKey string) (bool, error)
+	// Asked shows a parked worker's question where its conversation is, for a channel that shows one
+	// only when told (Telegram): the cockpit lists it by itself. Nil shows nothing.
+	Asked func(ctx context.Context, identityID, conversationID, pauseToken string)
 }
 
-// NewDelegationDelivery builds a DelegationDelivery from its collaborators.
-func NewDelegationDelivery(
-	recorder ConversationRecorder,
-	steerPub SteerPublisher,
-	channel ChannelDeliverer,
-	nudge SteerNudgeStore,
-	pending PendingNotificationStore,
-	archiver ReportArchiver,
-	counter FanoutJobCounter,
-	nudgeAfter time.Duration,
-) *DelegationDelivery {
-	return &DelegationDelivery{
-		Recorder:   recorder,
-		Steer:      steerPub,
-		Channel:    channel,
-		Nudge:      nudge,
-		Pending:    pending,
-		Archiver:   archiver,
-		Counter:    counter,
-		NudgeAfter: nudgeAfter,
+// Queue leaves a worker's report for its job's answer.
+func (d *DelegationDelivery) Queue(ctx context.Context, identityID, deliveryKey string, payload DelegationPayload, report ChildReport) error {
+	if d == nil || d.Results == nil {
+		return errors.New("swarm: delegation delivery has no result queue configured")
 	}
+	result, err := WorkerResult(identityID, deliveryKey, payload, report)
+	if err != nil {
+		return err
+	}
+	return d.Results.PushJobResult(ctx, result)
 }
 
-// Deliver runs the SC#1 write, THEN the present-operator steer push -- the
-// order is load-bearing (a push is not a record; the record is the durable
-// copy and the push is the courtesy, never the reverse). deliveryKey names the
-// record among the conversation's turns (conversations.LeafAfterRecords). recorded reports
-// whether the conversation record succeeded, so the caller
-// (delegation_queue.go's deliverSuccess) can gate the job's succeeded
-// transition on it: a report that reached neither the conversation nor (once
-// nudged) a channel has not been delivered and must be retried by the
-// shipped backoff, never marked succeeded by omission.
-//
-// An empty report records nothing and pushes nothing (recorded=true: there is
-// nothing to retry, so this is not a delivery failure).
-//
-// A push (steer.Push) failure is a hard infrastructure error, returned
-// unchanged -- the SAME contract deliverSuccess carried before this plan
-// (51-01). A RECORD failure is NOT a hard Go error: it is a WARN (the work
-// already happened; only the durable copy failed to write) reflected solely
-// through recorded=false, mirroring internal/cron/dispatch.go's own
-// recordToOrigin ("a failed write is a WARN and never a run failure").
-//
-// The RECORDED copy is attributed (T-51-38, threat model "mitigate"): it is
-// labelled with the goal, never written as Aura's own unqualified words, and the
-// worker's text sits in the same untrusted envelope its PUSHED copy is read in
-// live (agent.MarkSteer frames steer.SourceWorker at drain time), so a LATER turn
-// re-reading aura.conversation_turns meets the escaping and the envelope too. The
-// pushed copy stays the bare text: it is framed when it is drained.
-func (d *DelegationDelivery) Deliver(ctx context.Context, payload DelegationPayload, deliveryKey, text string) (recorded bool, err error) {
+// WorkerResult is a worker's report as its job's answer finds it.
+func WorkerResult(identityID, deliveryKey string, payload DelegationPayload, report ChildReport) (steer.JobResult, error) {
+	report.Title, report.Goal, report.GoalIndex = payload.Title, payload.Goal, payload.GoalIndex
+	body, err := marshalReports([]ChildReport{report})
+	if err != nil {
+		return steer.JobResult{}, fmt.Errorf("delegation report marshal: %w", err)
+	}
+	return steer.JobResult{
+		IdentityID: identityID, ConversationID: payload.ConversationID,
+		FanoutKey: payload.FanoutKey, DeliveryKey: deliveryKey, Body: body,
+	}, nil
+}
+
+// ExpiredQuestion is the report of a worker whose question nobody answered in time: a part of its job
+// that did not work.
+func ExpiredQuestion(identityID, jobID string, payload map[string]any, cause string) (steer.JobResult, error) {
+	p, err := delegationPayloadFromMap(payload)
+	if err != nil {
+		return steer.JobResult{}, err
+	}
+	return WorkerResult(identityID, terminalDeliveryKey(jobID), p, ChildReport{Status: StatusFailed, Error: cause, Files: p.deliveredBefore()})
+}
+
+// RecordStopped writes that a worker was stopped where the model reads it.
+func (d *DelegationDelivery) RecordStopped(ctx context.Context, deliveryKey string, payload DelegationPayload) error {
 	if d == nil || d.Recorder == nil {
-		return false, fmt.Errorf("swarm: delegation delivery has no conversation recorder configured")
+		return errors.New("swarm: delegation delivery has no conversation recorder configured")
 	}
-	if strings.TrimSpace(text) == "" {
-		return true, nil
-	}
-	if rerr := d.Recorder.AppendAssistantTurnIdempotent(ctx, payload.ConversationID, deliveryKey, attributedWorkerReport(payload.Goal, text)); rerr != nil {
-		slog.Warn("swarm.delegation.record_failed",
-			"conversation", payload.ConversationID, "err", rerr)
-		recorded = false
-	} else {
-		recorded = true
-	}
-	if d.Steer != nil {
-		if perr := d.Steer.Push(payload.ConversationID, steer.SourceWorker, text); perr != nil {
-			return recorded, fmt.Errorf("delegation report push: %w", perr)
-		}
-	}
-	return recorded, nil
+	return d.Recorder.AppendAssistantTurn(ctx, payload.ConversationID, deliveryKey,
+		fmt.Sprintf("[Background job %q, stopped by the person: %q. Do not send it out again unless they ask.]", payload.Title, payload.Goal))
 }
 
-// attributedWorkerReport is the SC#1 conversation record (T-51-38): a label naming the
-// delegated worker's goal, then the worker's text in the untrusted envelope. Until
-// 2026-11-28 the text followed the label raw, so a page the worker relayed reached every
-// later turn unescaped, a forged <user_steer> marker included. The nonce is minted once
-// and stored, so every reload replays the same bytes.
-func attributedWorkerReport(goal, text string) string {
-	return fmt.Sprintf("[Delegated worker report -- goal: %q]\n%s", goal, agent.FrameUntrustedPromptContent(steer.SourceWorker, text))
-}
-
-// DeliverPreparedReport is Deliver's counterpart for a TERMINAL worker outcome
-// (51-11, SWARM-12 legs 1+2), retried from the staged delivery without rerunning the
-// worker. The full report markdown is archived BEFORE this call
-// (DelegationClaimLoop.deliverPending, archivePreparedReport), because the card's own
-// artifact-pointer line names artifactName. It records the bounded card (never the raw
-// report JSON Amendment #172 measured landing in aura.conversation_turns), THEN pushes a
-// bounded ChildReport JSON projection on the steer rail: the SAME record-before-push
-// ordering Deliver states. Bounding the courtesy copy prevents a completed worker from
-// being retried solely because JSON encoding exceeds steer's message cap (Amendment
-// #178); the full uncapped report stays in the archive.
-//
-// recorded/err carry the SAME contract as Deliver: recorded=false (never a Go error) on a
-// conversation-append failure, so the caller still gates the row's terminal transition on
-// it, never marking a lost report delivered by omission. A push failure remains a hard
-// infrastructure error. The push is PushDelegationResultIdempotent carrying payload.FanoutKey;
-// Deliver (a worker's question) keeps calling plain Steer.Push because it is not a terminal
-// delegation_result and does not enter the absent-operator fan-out sweep.
-func (d *DelegationDelivery) DeliverPreparedReport(ctx context.Context, payload DelegationPayload, report ChildReport, elapsed time.Duration, artifactName, deliveryKey string) (recorded bool, err error) {
-	if strings.TrimSpace(deliveryKey) == "" {
-		return false, fmt.Errorf("swarm: prepared delegation report has no delivery key")
-	}
-	if d == nil || d.Recorder == nil {
-		return false, fmt.Errorf("swarm: delegation delivery has no conversation recorder configured")
-	}
-	if strings.TrimSpace(payload.FanoutKey) == "" {
-		return false, fmt.Errorf("swarm: delegation report has no fan-out key")
-	}
-
-	card := DelegationRecordCard(report, elapsed, artifactName)
-	if rerr := d.Recorder.AppendAssistantTurnIdempotent(ctx, payload.ConversationID, deliveryKey, card); rerr != nil {
-		slog.Warn("swarm.delegation.record_failed",
-			"conversation", payload.ConversationID, "err", rerr)
-	} else {
-		recorded = true
-	}
-
-	if d.Steer != nil {
-		publisher, ok := d.Steer.(idempotentSteerPublisher)
-		if !ok {
-			return recorded, fmt.Errorf("swarm: steer publisher does not support idempotent delivery")
-		}
-		text, merr := marshalReports([]ChildReport{boundedDeliveryReport(report)})
-		if merr != nil {
-			return recorded, fmt.Errorf("delegation report marshal: %w", merr)
-		}
-		if perr := publisher.PushDelegationResultIdempotent(payload.ConversationID, steer.SourceWorker, text, payload.FanoutKey, deliveryKey); perr != nil {
-			return recorded, fmt.Errorf("delegation report push: %w", perr)
-		}
-	}
-	return recorded, nil
-}
-
-// NudgeUndrained is the absent-operator leg's periodic sweep (SWARM-03/09).
-// The unit of delivery is the FAN-OUT, not the row (51-11 Task 3, CONTEXT
-// D-15, the operator's own words: "uno per fan-out") -- for every
-// aura.steer_queue delegation_result row the operator has not drained
-// (drained_at IS NULL) that is older than NudgeAfter, the sweep groups the
-// candidates by fan-out key (groupByFanout, delegation_fanout.go), claims the
-// group, and creates one durable outbox row before calling the owning channel.
-// A drained row (the
-// operator was present, the steer rail already delivered it mid-turn) is
-// never nudged -- the point is telling an ABSENT operator once, never
-// repeating what a present one already received.
-//
-// NudgeAfter<=0 disables this leg entirely: record + steer keep working via
-// Deliver, only the channel push is off.
-//
-// The claim and pending_notifications insert share one database transaction.
-// If rendering or insertion fails, nudged_at rolls back too; concurrent sweep
-// passes create at most one outbox row for the group. The external channel call
-// is at-least-once: a crash or lost acknowledgement after a successful call can
-// leave the outbox eligible for another attempt, but cannot lose the message.
-// Success marks the outbox delivered; owns-but-failed marks the same row failed
-// for the shipped retry sweep. The steer rows remain claimed in either case, so
-// later NudgeUndrained passes never create a second outbox row.
-//
-// What this does NOT prove (state plainly, per Amendment #154): the fan-out's
-// choice between two candidate channels and its owns-but-failed leg have
-// never been exercised live -- Telegram is the only shipped Deliverer -- and
-// the outbox's retry/backoff/dead-letter behaviour is read from the schema,
-// not measured. Extended by 51-11 Task 3's own named cost: a fan-out holding
-// one worker parked in awaiting_input keeps the phone silent about its
-// finished siblings until that question is answered or the row's TTL expires
-// it (CountUnfinishedDelegationJobs counts awaiting_input as unfinished on
-// purpose), while the cockpit card for each sibling lands immediately either
-// way -- DeliverReport's conversation-append leg never waits on the sweep.
-func (d *DelegationDelivery) NudgeUndrained(ctx context.Context, now time.Time, limit int) (int, error) {
-	if d == nil || d.Nudge == nil || d.Pending == nil || d.Channel == nil || d.NudgeAfter <= 0 {
+// WakeEndedJobs starts the answer of each of the person's ended jobs. It returns how many are
+// ended, answered or still waiting for their conversation: a conversation lets go of its thread,
+// its review or a live-run slot without telling anyone, so the caller keeps looking while any waits.
+func (d *DelegationDelivery) WakeEndedJobs(ctx context.Context, identityID string, limit int) (int, error) {
+	if d == nil || d.Resume == nil || d.Results == nil {
 		return 0, nil
 	}
-	cutoff := now.Add(-d.NudgeAfter)
-	rows, err := d.Nudge.ListUnnudgedDelegationResults(ctx, cutoff, limit)
+	jobs, err := d.Results.EndedJobs(ctx, identityID, limit)
 	if err != nil {
-		return 0, fmt.Errorf("swarm: list unnudged delegation results: %w", err)
+		return 0, err
 	}
-	groups, err := groupByFanout(rows)
-	if err != nil {
-		return 0, fmt.Errorf("swarm: group delegation results: %w", err)
-	}
-	nudged := 0
-	var errs []error
-	for _, group := range groups {
-		ok, err := d.nudgeFanout(ctx, group)
-		if err != nil {
-			errs = append(errs, fmt.Errorf("nudge fanout %s/%s: %w", group.identityID, group.fanoutKey, err))
-			continue
-		}
-		if ok {
-			nudged++
+	var failures []error
+	for _, job := range jobs {
+		if _, err := d.Resume(ctx, identityID, job.ConversationID, job.FanoutKey); err != nil {
+			failures = append(failures, fmt.Errorf("wake an ended job: %w", err))
 		}
 	}
-	return nudged, errors.Join(errs...)
+	return len(jobs), errors.Join(failures...)
 }

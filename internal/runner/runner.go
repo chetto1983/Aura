@@ -146,6 +146,8 @@ type Runner struct {
 	// the steers queued behind an open parked turn (Deps.SteerHold), nil when steering is off.
 	paths     PathReader
 	steerHold SteerHolder
+	// jobs holds what ended background jobs left (Deps.Jobs); nil answers none.
+	jobs JobInbox
 
 	// threadLocks + sessions are the two per-conversation in-memory maps, BOTH keyed by
 	// the composite (identity, session) sessionKey (D-23, runner_session.go): threadLocks
@@ -380,6 +382,12 @@ func (r *Runner) turnLocked(ctx context.Context, convID string, input turnInput)
 			if err := flushOnce(); err != nil {
 				slog.Error("runner: flush pause assistant turn failed; resume history may be malformed",
 					"conv", redact.Line(convID), "err", redact.Line(err.Error()))
+			}
+			if input.end != nil {
+				*input.end = turnEnd{answered: tr.answered, paused: tr.paused}
+				if r.ShuttingDown() || !errors.Is(ctx.Err(), context.Canceled) {
+					return
+				}
 			}
 			if err := r.recordInterruptedRound(ctx, tr, roundErr); err != nil {
 				slog.Error("runner: could not record an interrupted round; the question stays unanswered with nothing to say so",

@@ -31,6 +31,17 @@ const (
 	promptHeadroomPercent = 20
 )
 
+// AnswerTokens is what one answer may spend, its thinking included: the operator's number,
+// or the default held to what the model accepts. At the former default of 4,096 a thinking
+// model spent it all before the first word (three answers of six on 2026-08-22, two calls of
+// one answer on 2026-12-30), and the loop then finished that answer without thinking.
+func (c Config) AnswerTokens() int {
+	if c.MaxTokensConfigured || c.MaxOutputTokens <= 0 {
+		return c.MaxTokens
+	}
+	return min(c.MaxTokens, c.MaxOutputTokens)
+}
+
 // DerivedMaxOutputTokens is the answer cap to use for a model whose provider publishes
 // none: the default, capped at a share of THAT model's window.
 //

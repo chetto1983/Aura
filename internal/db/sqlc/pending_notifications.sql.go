@@ -14,9 +14,9 @@ import (
 const insertPendingNotification = `-- name: InsertPendingNotification :one
 INSERT INTO aura.pending_notifications (
     id, run_id, notify_route, body, notify_after, attempts, last_error, status,
-    identity_id, steer_queue_id, telegram_user_id, buttons
+    identity_id, telegram_user_id, buttons
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 RETURNING id, run_id, notify_route, body, notify_after, attempts, last_error,
     status, created_at, updated_at, identity_id, steer_queue_id, telegram_user_id, buttons
 `
@@ -31,14 +31,13 @@ type InsertPendingNotificationParams struct {
 	LastError      pgtype.Text        `json:"last_error"`
 	Status         string             `json:"status"`
 	IdentityID     string             `json:"identity_id"`
-	SteerQueueID   pgtype.UUID        `json:"steer_queue_id"`
 	TelegramUserID pgtype.Int8        `json:"telegram_user_id"`
 	Buttons        []byte             `json:"buttons"`
 }
 
-// Exactly one of run_id / steer_queue_id owns the row (migration 0109). Route and
-// identity are mandatory snapshots; cron.Store mirrors all three invariants before the
-// round trip. buttons is NULL for a notice that offers none (migration 0179).
+// The run owns the row: steer_queue_id is of rows older than the answers of background jobs. Route
+// and identity are mandatory snapshots; cron.Store mirrors these invariants before the round trip.
+// buttons is NULL for a notice that offers none (migration 0179).
 func (q *Queries) InsertPendingNotification(ctx context.Context, arg InsertPendingNotificationParams) (AuraPendingNotifications, error) {
 	row := q.db.QueryRow(ctx, insertPendingNotification,
 		arg.ID,
@@ -50,7 +49,6 @@ func (q *Queries) InsertPendingNotification(ctx context.Context, arg InsertPendi
 		arg.LastError,
 		arg.Status,
 		arg.IdentityID,
-		arg.SteerQueueID,
 		arg.TelegramUserID,
 		arg.Buttons,
 	)

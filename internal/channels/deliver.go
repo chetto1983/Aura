@@ -53,3 +53,13 @@ type Button struct {
 type ButtonDeliverer interface {
 	DeliverButtons(ctx context.Context, identityID string, telegramUserID int64, text string, buttons []Button) (delivered bool, err error)
 }
+
+// JobChannel is what a channel does for the background jobs asked for in its own chats: mine is false
+// for a conversation that is not one of them, or when the channel cannot send now.
+type JobChannel interface {
+	// AnswerJob starts the answer to an ended job in its chat. started is false while the chat is busy
+	// or waits for the person: the caller tries again.
+	AnswerJob(ctx context.Context, identityID, conversationID, fanoutKey string) (mine, started bool, err error)
+	// ShowPause shows a question that is asked outside any answer of the chat.
+	ShowPause(ctx context.Context, identityID, conversationID, pauseToken string) (mine bool, err error)
+}

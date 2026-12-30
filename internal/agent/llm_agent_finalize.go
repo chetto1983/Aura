@@ -12,6 +12,7 @@ package agent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"maps"
@@ -93,6 +94,15 @@ func (a *LlmAgent) maybeRecoverEmptyResponse() bool {
 const recoveryNudgeOverrun = "Your last response spent the whole output budget on reasoning and produced no answer. " +
 	"Answer the user's question now, directly and concisely, without extended reasoning."
 
+// recoverTimedOutThinking takes a call that reached its time limit while it was still thinking for one that
+// spent its budget: with 32,768 tokens to spend, a slow model meets the clock first. It asks again without
+// thinking, once a run. A run that is over itself, or an answer already begun, is not its case.
+func (a *LlmAgent) recoverTimedOutThinking(ic InvocationContext, requestID string, out roundOutput, usage llm.Usage) bool {
+	return errors.Is(out.streamErr, context.DeadlineExceeded) && ic.Ctx.Err() == nil &&
+		strings.TrimSpace(out.text) == "" && len(out.calls) == 0 &&
+		a.maybeRecoverReasoningOverrun(requestID, usage)
+}
+
 // maybeRecoverReasoningOverrun mirrors maybeRecoverEmptyResponse for
 // finish_reason="length" with empty content. Besides the nudge it pins this run's
 // reasoning override to "none" so the retry cannot burn the budget the same way:
@@ -116,6 +126,11 @@ func (a *LlmAgent) maybeRecoverReasoningOverrun(requestID string, usage llm.Usag
 // gathered data. Load-bearing literal — a test asserts the terminal content starts
 // with it.
 const stubLeadIn = "Non sono riuscito a completare la sintesi finale, ma ecco i dati che ho raccolto:"
+
+// GaveNoAnswer reports that ev ends a turn whose model never answered: it carries the stub.
+func GaveNoAnswer(ev *Event) bool {
+	return ev.LLMResponse != nil && strings.HasPrefix(ev.LLMResponse.Content, stubLeadIn)
+}
 
 // stub byte caps (D-09, Claude's discretion): each tool-result preview is truncated
 // to stubBulletCap bytes and the whole digest is capped at stubDigestCap bytes so a

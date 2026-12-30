@@ -332,3 +332,25 @@ describe("a turn's work", () => {
     expect(line()).toBeTruthy();
   });
 });
+
+describe("a step's subject", () => {
+  const UUID = '3f2b8c1a-9d4e-4f6a-8b2c-1a2b3c4d5e6f';
+  const ids = /3f2b8c1a|call_cafe|feedbeef/;
+
+  it.each([
+    ['document_open', { document_id: UUID }, 'Document read'],
+    ['read_tool_output', { tool_call_id: 'call_cafe' }, 'Result read'],
+    ['tool_poll', { task_id: UUID }, 'Job check'],
+    ['swarm_status', { child_id: 'w1-feedbeef' }, 'Agents status'],
+  ])('%s: the running line and the head of its row hold no id', (name, args, label) => {
+    const run = liveRun();
+    setup(
+      run(...call('z', 'web_search', 100, 900), ...start('a', name, 1000, JSON.stringify(args))),
+    );
+    expect(line().textContent).toContain(label);
+    expect(line().textContent).not.toMatch(ids);
+    fireEvent.click(lineButton());
+    expect(rows()[1]?.querySelector('button')?.textContent).toContain(label);
+    expect(rows()[1]?.querySelector('button')?.textContent).not.toMatch(ids);
+  });
+});

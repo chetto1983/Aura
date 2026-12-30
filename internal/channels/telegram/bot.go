@@ -166,6 +166,10 @@ type Deps struct {
 	// continuation turn after a pause resolves is built locally in hitlFor.
 	Resume resumeRunner
 
+	// Jobs is the Runner's answer to an ended background job (job_answer.go). Nil: the channel answers
+	// none.
+	Jobs jobRunner
+
 	// MailFollows applies the answers pressed on a mail follow-up's notice (follow_feedback.go). Nil: a
 	// press answers that it is gone.
 	MailFollows mailFollowAnswers
@@ -218,6 +222,11 @@ type Telegram struct {
 	retry   *pollRetry // the bot's getUpdates retry, halted first at Stop
 	wg      sync.WaitGroup
 	started bool
+	// stopping is closed once Stop joins the running turns: Aura starts none by herself any more, and
+	// sends nothing again (job_answer.go). jobsAfter is when a chat that could not be reached is tried
+	// again. Both guarded by mu.
+	stopping  chan struct{}
+	jobsAfter map[int64]time.Time
 
 	// Per-channel dispatch instances, built ONCE at Start from Deps (never per
 	// message): cmds owns the /command intercept + the per-chat /cancel registry; tts
@@ -270,7 +279,7 @@ type hitlReplyKey struct {
 // NewChannel, not New, because Store.New already owns the package's New for the DB
 // seam — the channel is the higher-level type that holds a *Store.)
 func NewChannel(d Deps) *Telegram {
-	return &Telegram{deps: d}
+	return &Telegram{deps: d, stopping: make(chan struct{}), jobsAfter: map[int64]time.Time{}}
 }
 
 // Name returns the channel name keying AURA_CHANNEL_TELEGRAM_ENABLED.
@@ -334,7 +343,7 @@ func (t *Telegram) Start(ctx context.Context) error {
 	t.registerBotCommands(bot)
 
 	t.bot, t.retry = bot, retry
-	t.started = true
+	t.started, t.stopping = true, make(chan struct{})
 	t.wg.Go(func() {
 		// Start blocks consuming updates until Stop gracefully shuts the poller
 		// down (telebot Bot.Stop closes the poller's stop channel).
@@ -376,6 +385,9 @@ func (t *Telegram) Stop(_ context.Context) error {
 	t.mu.Lock()
 	bot, retry := t.bot, t.retry
 	started := t.started
+	if !isClosed(t.stopping) {
+		close(t.stopping)
+	}
 	t.mu.Unlock()
 
 	if !started || bot == nil {

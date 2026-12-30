@@ -6,6 +6,7 @@ import type { Approval } from '../approvals/useApprovals';
 import { taskName } from '../governance/taskName';
 import type { ActivityRow } from './activityApi';
 import type { MailFollow } from './followsApi';
+import { jobState } from './jobWords';
 
 export type RowTone = 'ok' | 'failed' | 'attention' | 'neutral';
 
@@ -131,6 +132,7 @@ export function approvalLine(row: ActivityRow, t: TFunction, held: boolean): str
 
 export function rowTone(row: ActivityRow): RowTone {
   if (row.kind === 'approval') return approvalWords(row).tone;
+  if (row.kind === 'job') return jobState(row).tone;
   if (row.status === 'completed') return 'ok';
   if (row.status === 'failed' || row.status === 'unknown_recovery') return 'failed';
   return 'neutral';
@@ -160,18 +162,22 @@ export function waitingTitle(approval: Approval, t: TFunction): string {
   return present(approval.title) ? approvalTitle(approval, t) : approvalQuestion(approval, t);
 }
 
-/** A run is named for its task, an approval in its tool's own words (approvalTitle). */
+/** A run is named for its task, an approval in its tool's own words (approvalTitle), a job by its
+ *  title. */
 export function rowTitle(row: ActivityRow, t: TFunction): string {
   if (row.kind === 'approval') return approvalTitle(row, t);
+  if (row.kind === 'job') return row.title ?? '';
   return taskName({ Kind: row.taskKind ?? '', Payload: row.taskPayload }, t);
 }
 
 /**
  * What happened: an approval's outcome then its scope or status, and that its text was corrected;
+ * a job's state;
  * the summary of a finished run; the error and the retries of a failed one.
  */
 export function rowLine(row: ActivityRow, t: TFunction): string {
   if (row.kind === 'approval') return approvalLine(row, t, false);
+  if (row.kind === 'job') return t(jobState(row).key);
   if (row.status === 'running') return t('activity.running');
   if (row.status === 'unknown_recovery') return t('activity.interrupted');
   if (row.status !== 'failed') return row.summary ?? '';

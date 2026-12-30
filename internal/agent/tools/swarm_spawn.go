@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
+	"strings"
 )
 
 // swarmRunner is the engine seam swarm_spawn delegates to. It is defined HERE (in
@@ -18,7 +20,7 @@ import (
 // interface, extended in place, never a second one (51-PATTERNS.md's explicit
 // instruction).
 type swarmRunner interface {
-	Run(ctx context.Context, goals []string, context string) (ToolResult, error)
+	Run(ctx context.Context, title string, goals []string, context string) (ToolResult, error)
 }
 
 // SwarmCaps is the SWARM-02 live-cap struct swarm_spawn's Spec() renders into
@@ -61,7 +63,8 @@ const swarmSpawnDescription = "Run several independent subtasks in parallel as h
 	"Each goal must be a complete, standalone brief: state its objective, the output format you expect, and its boundaries, " +
 	"because the worker cannot see the conversation, the user, the other workers, or anything outside the goal text you give it. " +
 	"Each worker returns a single final report; you read those reports and synthesize the answer. " +
-	"Example: {\"goals\":[\"Summarize the Q1 revenue figures from the attached notes\",\"List the top 3 competitor product launches this quarter\"]}."
+	"title names the whole job for the user, in their language, in at most 60 characters. " +
+	"Example: {\"title\":\"Q1 revenue and competitor launches\",\"goals\":[\"Summarize the Q1 revenue figures from the attached notes\",\"List the top 3 competitor product launches this quarter\"]}."
 
 // SwarmSpawn is the always-loaded fan-out tool (D-01). It validates the goals cap
 // (D-13) and delegates to the injected swarmRunner; it constructs no worker and
@@ -75,11 +78,12 @@ type SwarmSpawn struct {
 	WakeParent bool
 }
 
-// swarmSpawnArgs is the D-03/SWARM-01 schema: goals plus a Context string
+// swarmSpawnArgs is the D-03/SWARM-01 schema: the job's title, goals plus a Context string
 // carrying the file paths, error messages and constraints kept separate from
 // the objective. Context is optional — an absent/empty value means "no
 // context", not a Go zero-value error.
 type swarmSpawnArgs struct {
+	Title   string   `json:"title"`
 	Goals   []string `json:"goals"`
 	Context string   `json:"context,omitempty"`
 }
@@ -98,13 +102,13 @@ func (e *SwarmSpawn) Spec() Spec {
 		Summary: "Run 2 or more independent subtasks in parallel as worker agents and collect their reports. " +
 			"Whenever the user asks for multiple unrelated things in one request, call this instead of doing them one by one. " +
 			"Also for ONE research that would take many searches or long reads, so this conversation keeps only the report. " +
-			`Call shape: {"goals":["<complete brief for subtask 1>","<complete brief for subtask 2>"]}.`,
+			`Call shape: {"title":"<the job, in the user's words>","goals":["<complete brief for subtask 1>","<complete brief for subtask 2>"]}.`,
 		Description: description,
 		Parameters:  params,
 		// Always loaded, as the reference coding agent keeps its delegation tool: fanning work
 		// out, or sending a long research away, is decided while reading the request. Deferred,
 		// the model saw only the word "delegation" and never loaded it (lab VM, 2026-12-18: 29
-		// searches in its own context). Its spec measures 403 tokens (TestMeasureToolWeight).
+		// searches in its own context). Its spec measures 471 tokens (TestMeasureToolWeight).
 		Deferred: false,
 		// Its workers report through their own wake (prd.md §15), not through tool_poll.
 		Foreground: true,
@@ -118,8 +122,8 @@ func (e *SwarmSpawn) Spec() Spec {
 	}
 }
 
-// Execute unmarshals {goals}, rejects an over-cap call with a model-readable inline
-// error (D-13, no runner call), and otherwise delegates to the injected runner. A
+// Execute unmarshals the arguments, rejects an over-cap call or a blank goal with a model-readable
+// inline error (D-13, no runner call), and otherwise delegates to the injected runner. A
 // missing runner is a real Go error (composition-root wiring bug); domain
 // rejections ride in the NewResult string so the model self-corrects.
 func (e *SwarmSpawn) Execute(ctx context.Context, raw json.RawMessage) (ToolResult, error) {
@@ -132,10 +136,14 @@ func (e *SwarmSpawn) Execute(ctx context.Context, raw json.RawMessage) (ToolResu
 			"error: too many goals — %d exceeds the AURA_SWARM_MAX_GOALS cap of %d; split into fewer parallel subtasks or answer directly",
 			len(a.Goals), e.Caps.MaxGoals))
 	}
+	// A job's row is named by its title or its first goal.
+	if slices.ContainsFunc(a.Goals, func(goal string) bool { return strings.TrimSpace(goal) == "" }) {
+		return NewResult(ctx, "error: a goal is blank — every goal must be a complete brief; write it or leave it out")
+	}
 	if e.Runner == nil {
 		return ToolResult{}, fmt.Errorf("swarm_spawn: runner is not configured")
 	}
-	return e.Runner.Run(ctx, a.Goals, a.Context)
+	return e.Runner.Run(ctx, a.Title, a.Goals, a.Context)
 }
 
 // swarmSpawnSchema is the typed JSON-schema shape renderSwarmSpawnParams
@@ -182,6 +190,11 @@ func renderSwarmSpawnParams(caps SwarmCaps) json.RawMessage {
 				"at depth %d.",
 			caps.MaxGoals, caps.MaxConcurrent, caps.ChildIdleSec, caps.MaxDepth),
 		Properties: map[string]swarmSpawnPropSpec{
+			"title": {
+				Type: "string",
+				Description: "What the job is, in the user's language, at most 60 characters: " +
+					"the user reads it while the workers run.",
+			},
 			"goals": {
 				Type:     "array",
 				Items:    &swarmSpawnItemsSpec{Type: "string"},
@@ -198,7 +211,7 @@ func renderSwarmSpawnParams(caps SwarmCaps) json.RawMessage {
 					"kept separate from the goal.",
 			},
 		},
-		Required: []string{"goals"},
+		Required: []string{"title", "goals"},
 	}
 	b, err := json.Marshal(schema)
 	if err != nil {

@@ -346,7 +346,7 @@ func TestDelegationPauseResumeFullLifecycle(t *testing.T) {
 		// The durable terminal path treats a missing archiver as a retryable delivery
 		// failure (archivePreparedReport, 6bb4b1110), so the resumed job would bounce
 		// back to queued instead of succeeding without one.
-		Delivery:    &DelegationDelivery{Recorder: &fakeConversationRecorder{}, Archiver: successfulReportArchiver()},
+		Delivery:    delivering(&fakeJobResults{}),
 		PauseParker: parker,
 	}
 

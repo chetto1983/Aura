@@ -367,6 +367,31 @@ func (q *Queries) MarkPushNoticeTold(ctx context.Context, arg MarkPushNoticeTold
 	return err
 }
 
+const queueJobNotice = `-- name: QueueJobNotice :exec
+INSERT INTO aura.push_notices (identity_id, kind, ref, due_at, expires_at)
+SELECT j.identity_id, 'job', j.id, now() + interval '20 seconds', now() + interval '24 hours'
+FROM aura.ingestion_jobs j
+WHERE j.identity_id = $1
+  AND j.job_type = 'swarm_delegation'
+  AND j.payload->>'fanout_key' = $2::text
+  AND EXISTS (SELECT 1 FROM aura.push_devices d WHERE d.identity_id = j.identity_id AND d.removed_at IS NULL)
+ORDER BY j.created_at, j.id
+LIMIT 1
+ON CONFLICT (kind, ref) DO NOTHING
+`
+
+type QueueJobNoticeParams struct {
+	IdentityID pgtype.UUID `json:"identity_id"`
+	FanoutKey  string      `json:"fanout_key"`
+}
+
+// QueueJobNotice runs in the transaction that settles a job's answer. Its ref is the job's first
+// worker, because a ref is a uuid and the job's own key is not. A job queued twice is told once.
+func (q *Queries) QueueJobNotice(ctx context.Context, arg QueueJobNoticeParams) error {
+	_, err := q.db.Exec(ctx, queueJobNotice, arg.IdentityID, arg.FanoutKey)
+	return err
+}
+
 const queuePushNotice = `-- name: QueuePushNotice :exec
 INSERT INTO aura.push_notices (identity_id, kind, ref, due_at, expires_at)
 SELECT p.identity_id, 'waiting', p.token, now() + interval '20 seconds', now() + interval '24 hours'

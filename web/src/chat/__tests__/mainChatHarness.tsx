@@ -8,7 +8,6 @@ import type { Approval } from '../../approvals/useApprovals';
 import { ExternalStoreChat } from '../ExternalStoreChat';
 import { ComposerDraftKeyContext } from '../unsentText';
 import { THREAD_ATTRIBUTE } from '../useHeldCard';
-import { WorkerWatchContext } from '../workers/workerWatchControls';
 import type { CoordinatorRunStatus } from '../workers/workerStream';
 import { jsonResponse, sseResponse, withTurnSeqs } from './chatTestHarness';
 
@@ -243,6 +242,16 @@ export function held(give = () => Promise.resolve(new Response('', { status: 500
   };
 }
 
+/** The run the workers' stream reports: what this file's chat is told. */
+const watched = vi.hoisted(() => ({ coordinator: undefined as CoordinatorRunStatus | undefined }));
+vi.mock('../workers/useWorkerStatuses', () => ({
+  useWorkerStatuses: (conversationId: string) => ({
+    conversationId,
+    statuses: new Map(),
+    ...(watched.coordinator === undefined ? {} : { coordinator: watched.coordinator }),
+  }),
+}));
+
 type Props = Partial<ComponentProps<typeof ExternalStoreChat>>;
 const DEFAULTS: Props = { mainChat: true };
 
@@ -256,22 +265,13 @@ export function open(
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
   });
-  const watch = {
-    workers: [],
-    statuses: new Map(),
-    ...(coordinator === undefined ? {} : { coordinator }),
-    registerWorkers: () => () => undefined,
-    watchWorker: () => undefined,
-    viewReport: () => undefined,
-  };
+  watched.coordinator = coordinator;
   const chat = (now: Props, key: string | null) => (
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <WorkerWatchContext value={watch}>
-          <ComposerDraftKeyContext value={key}>
-            <ExternalStoreChat threadId={MAIN} {...now} />
-          </ComposerDraftKeyContext>
-        </WorkerWatchContext>
+        <ComposerDraftKeyContext value={key}>
+          <ExternalStoreChat threadId={MAIN} {...now} />
+        </ComposerDraftKeyContext>
       </MemoryRouter>
     </QueryClientProvider>
   );

@@ -187,7 +187,7 @@ export const TOKEN_SETTINGS: readonly SettingDef[] = [
     key: 'AURA_LLM_MAX_TOKENS',
     kind: 'int',
     labelKey: 'settings.fields.maxTokens',
-    placeholder: '4096',
+    placeholder: '32768',
     helpKey: 'settings.help.maxTokens',
   },
   {

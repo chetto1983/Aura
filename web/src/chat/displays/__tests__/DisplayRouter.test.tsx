@@ -194,7 +194,7 @@ describe('DisplayRouter (DISP-02 / D-FALLBACK)', () => {
     expect(screen.getByText('raw long patch').tagName.toLowerCase()).toBe('pre');
   });
 
-  it.each(['system_event', 'swarm_report', 'local_artifact', 'document', 'web_result', 'code'])(
+  it.each(['system_event', 'local_artifact', 'document', 'web_result', 'code'])(
     'keeps a %s payload with no data slot in the raw panel',
     (type) => {
       const malformed = { type, tool_call_id: 'missing-slot' } as DisplayPayload;
@@ -247,14 +247,6 @@ describe('DisplayRouter (DISP-02 / D-FALLBACK)', () => {
         system: { class: 'web_error', reason: 'timeout', severity: 'warning' },
       },
       'System',
-    ],
-    [
-      {
-        type: 'swarm_report',
-        tool_call_id: 't',
-        swarm: [{ goal_index: 0, child_id: 'c', status: 'ok' }],
-      },
-      'Agents',
     ],
     [
       {

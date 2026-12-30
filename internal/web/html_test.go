@@ -116,29 +116,43 @@ func TestExtractMarkdown_StripsCitationNoise(t *testing.T) {
 	}
 }
 
-// TestCleanMarkdown_HeadinglessReflist covers the real-world Wikipedia case the
-// live SC#2 fetch exposed: readability drops the "References" heading but keeps the
-// headingless reflist, which html-to-markdown renders as a zero-padded ordered list
-// (`01. `, `02. `) preceded by a `<!--THE END-->` converter artifact. cleanMarkdown
-// truncates at the first zero-padded marker (body prose lists use `1. `, not `01. `).
-func TestCleanMarkdown_HeadinglessReflist(t *testing.T) {
-	md := "Real article prose about knowledge graphs that is the actual content.\n\n" +
-		"1. A genuine numbered step in the body that must be KEPT.\n\n" +
-		"<!--THE END-->\n\n" +
-		"01.  [\"First citation\"](https://ref.example/1). REFLIST_MARKER.\n" +
-		"02.  [\"Second citation\"](https://ref.example/2). REFLIST_MARKER.\n"
-	got := cleanMarkdown(md)
-	if !strings.Contains(got, "actual content") {
-		t.Errorf("body prose dropped: %q", got)
+// A wiki's list of citations goes even when its heading was dropped, and a list of ten steps or more is not one:
+// until 2026-12-30 everything after the first long list of any page was cut.
+func TestExtractMarkdown_ALongListIsNotAReflist(t *testing.T) {
+	pageURL, _ := url.Parse("https://ricette.example/pane")
+	prose := "<p>" + strings.Repeat("Il pane si fa con farina, acqua, sale e pazienza, e il resto lo fa il tempo. ", 6) + "</p>"
+	page := `<!DOCTYPE html><html><head><title>Pane</title></head><body><article><h1>Pane</h1>` + prose +
+		`<ol>` + strings.Repeat(`<li>Impasta, copri e lascia riposare la pasta per un'ora buona. PASSOUNO</li>`, 12) + `</ol>
+<h2>Notes</h2><p>NOTAUNO</p><h2>References</h2><p>NOTADUE</p><h2>Cottura</h2>` + prose + `<p>DOPOTUTTO</p>
+<ol>` + strings.Repeat(`<li id="cite_note-1">CITAZIONEUNO una citazione, in una rivista.</li>`, 12) + `</ol></article></body></html>`
+	_, md, _, err := ExtractMarkdown([]byte(page), pageURL)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if !strings.Contains(got, "genuine numbered step") {
-		t.Errorf("body single-digit list item wrongly dropped: %q", got)
+	if got := strings.Count(md, "PASSOUNO"); got != 12 {
+		t.Errorf("%d steps of 12:\n%s", got, md)
 	}
-	if strings.Contains(got, "REFLIST_MARKER") {
-		t.Errorf("zero-padded reflist tail not truncated: %q", got)
+	if !strings.Contains(md, "## Cottura") || !strings.Contains(md, "DOPOTUTTO") {
+		t.Errorf("the page was cut:\n%s", md)
 	}
-	if strings.Contains(got, "THE END") {
-		t.Errorf("converter comment artifact not stripped: %q", got)
+	if strings.Contains(md, "CITAZIONEUNO") || strings.Contains(md, "NOTAUNO") || strings.Contains(md, "NOTADUE") {
+		t.Errorf("the citations stayed:\n%s", md)
+	}
+}
+
+// Every "Notes" goes with what is under it. The page is read once: one search for each took minutes on the last case.
+func TestWithoutReferences(t *testing.T) {
+	for name, tc := range map[string]struct{ md, want string }{
+		"its smaller headings go too": {"a\n## Notes\nx\n### 1\ny\n## Next\nb", "a\n## Next\nb"},
+		"one after the other":         {"a\n### Notes\nx\n## References\ny\n### z\n# Next\nb", "a\n# Next\nb"},
+		"the last section":            {"a\n## notes \nx", "a\n"},
+		"only the word alone":         {"a\n## Notes on wood\nx", "a\n## Notes on wood\nx"},
+		"no heading":                  {"a", "a"},
+		"very many":                   {strings.Repeat("## Notes\nx\n## Next\n", 50_000), strings.Repeat("## Next\n", 50_000)},
+	} {
+		if got := withoutReferences(tc.md); got != tc.want {
+			t.Errorf("%s: %.80q, want %.80q", name, got, tc.want)
+		}
 	}
 }
 

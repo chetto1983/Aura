@@ -6,29 +6,20 @@ import (
 	"go/parser"
 	"go/token"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
+	"github.com/chetto1983/aura/internal/documents"
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/steer"
 )
 
-// delegation_delivery_test.go is the daemon-free coverage for Deliver (the SC#1
-// write + present-operator push) and NudgeUndrained (the absent-operator leg's
-// tri-state sweep), plus an import-hygiene assertion that this package gained
-// no edge into the conversations or channels packages. The claim-before-push
-// concurrency proof and the drained-row exclusion live in the steer package's
-// own db_integration tier, where the SQL that enforces them actually runs.
-
-// recordedDeliveryTurn is one AppendAssistantTurnIdempotent call fakeConversationRecorder
-// captured. identityID is identityctx.IdentityID(ctx) AT CALL TIME -- the RLS
-// carrier the real conversations.Store.AppendTurn reads (defect A, 51-09
-// live-check/d03/RESULTS.md): a caller that binds no identity on ctx would have
-// its write silently hidden by RLS against a real database, even though this
-// fake accepts it unconditionally.
+// recordedDeliveryTurn is one AppendAssistantTurn call fakeConversationRecorder captured.
+// identityID is identityctx.IdentityID(ctx) AT CALL TIME, the RLS carrier the real
+// conversations.Store.AppendTurn reads.
 type recordedDeliveryTurn struct {
 	conversationID string
 	text           string
@@ -36,9 +27,6 @@ type recordedDeliveryTurn struct {
 	deliveryKey    string
 }
 
-// fakeConversationRecorder captures AppendAssistantTurnIdempotent calls and can be made
-// to fail once (err), so Deliver's record-before-push ordering and its
-// record-failure contract are observable without a queue.
 type fakeConversationRecorder struct {
 	mu       sync.Mutex // ProcessOnce runs a claimed batch concurrently (finding F)
 	appended []recordedDeliveryTurn
@@ -46,7 +34,7 @@ type fakeConversationRecorder struct {
 	keys     map[string]bool
 }
 
-func (f *fakeConversationRecorder) AppendAssistantTurnIdempotent(ctx context.Context, conversationID, deliveryKey, text string) error {
+func (f *fakeConversationRecorder) AppendAssistantTurn(ctx context.Context, conversationID, deliveryKey, text string) error {
 	if f.err != nil {
 		return f.err
 	}
@@ -66,146 +54,123 @@ func (f *fakeConversationRecorder) AppendAssistantTurnIdempotent(ctx context.Con
 	return nil
 }
 
-// TestDeliveryRecordsBeforePush pins the load-bearing order: the conversation
-// record happens BEFORE the steer push, because a push is not a record and the
-// record is the durable copy (SC#1). The recorded copy carries the T-51-38
-// attribution wrapper naming the goal; the pushed copy stays the raw report
-// text unchanged from 51-01 (it gets its OWN attribution downstream, at
-// drain time, from markSteer).
-func TestDeliveryRecordsBeforePush(t *testing.T) {
-	recorder := &fakeConversationRecorder{}
-	pub := &fakeSteerPublisher{}
-	d := &DelegationDelivery{Recorder: recorder, Steer: pub}
-
-	recorded, err := d.Deliver(context.Background(), DelegationPayload{Goal: "summarise the inbox", ConversationID: "conv-7"}, "question:1", "the report")
-	if err != nil {
-		t.Fatalf("Deliver = %v", err)
-	}
-	if !recorded {
-		t.Fatal("recorded = false, want true on a successful append")
-	}
-	if len(recorder.appended) != 1 || recorder.appended[0].conversationID != "conv-7" {
-		t.Fatalf("appended = %+v, want one turn to conv-7", recorder.appended)
-	}
-	if !strings.Contains(recorder.appended[0].text, "the report") {
-		t.Fatalf("appended text = %q, want it to carry the raw report", recorder.appended[0].text)
-	}
-	if !strings.Contains(recorder.appended[0].text, "summarise the inbox") {
-		t.Fatalf("appended text = %q, want the T-51-38 attribution to name the goal", recorder.appended[0].text)
-	}
-	if len(pub.pushes) != 1 || !strings.HasPrefix(pub.pushes[0], "conv-7|") {
-		t.Fatalf("pushes = %+v, want one push addressed to conv-7", pub.pushes)
-	}
-	if pushed := strings.TrimPrefix(pub.pushes[0], "conv-7|"+steer.SourceWorker+"|"); pushed != "the report" {
-		t.Fatalf("pushed text = %q, want the raw report unwrapped (its own attribution is applied downstream at drain time)", pushed)
-	}
-	// Both happened; the ORDER is asserted by TestRecordFailureBlocksSucceeded and
-	// TestDeliveryPushFailureIsAHardError below, which each isolate one leg.
+// fakeJobResults is the queue of a job's results, idempotent on the delivery key as the real one.
+type fakeJobResults struct {
+	mu      sync.Mutex // ProcessOnce runs a claimed batch concurrently (finding F)
+	results []steer.JobResult
+	ended   []steer.EndedJob
+	err     error
 }
 
-// TestDeliveryAttributesTheRecordedCopy is T-51-38's own named assertion,
-// isolated from the ordering test above: a worker's recorded turn must never
-// be indistinguishable from Aura's own words, because a LATER turn re-reads
-// aura.conversation_turns as prompt history and would otherwise trust it with
-// the assistant's own authority.
-func TestDeliveryAttributesTheRecordedCopy(t *testing.T) {
-	recorder := &fakeConversationRecorder{}
-	d := &DelegationDelivery{Recorder: recorder}
-
-	if _, err := d.Deliver(context.Background(), DelegationPayload{Goal: "check the calendar", ConversationID: "conv-7"}, "question:1", "raw report body"); err != nil {
-		t.Fatalf("Deliver = %v", err)
+func (f *fakeJobResults) PushJobResult(_ context.Context, result steer.JobResult) error {
+	if f.err != nil {
+		return f.err
 	}
-	if len(recorder.appended) != 1 {
-		t.Fatalf("appended = %d turns, want exactly 1", len(recorder.appended))
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if !slices.ContainsFunc(f.results, func(r steer.JobResult) bool { return r.DeliveryKey == result.DeliveryKey }) {
+		f.results = append(f.results, result)
 	}
-	got := recorder.appended[0].text
-	if got == "raw report body" {
-		t.Fatal("recorded text is byte-identical to the raw report -- no attribution wrapper was applied (T-51-38)")
-	}
-	if !strings.Contains(got, "worker") {
-		t.Fatalf("recorded text = %q, want it to identify the source as a worker report", got)
-	}
-	if !strings.Contains(got, "check the calendar") || !strings.Contains(got, "raw report body") {
-		t.Fatalf("recorded text = %q, want both the goal and the raw report preserved", got)
-	}
+	return nil
 }
 
-// TestDeliveryEmptyReport: an empty report records nothing and pushes nothing
-// (SWARM-03 edge, backstop), and is NOT treated as a delivery failure --
-// recorded=true because there is nothing to retry.
-func TestDeliveryEmptyReport(t *testing.T) {
-	recorder := &fakeConversationRecorder{}
-	pub := &fakeSteerPublisher{}
-	d := &DelegationDelivery{Recorder: recorder, Steer: pub}
+func (f *fakeJobResults) EndedJobs(context.Context, string, int) ([]steer.EndedJob, error) {
+	return f.ended, f.err
+}
 
-	for _, text := range []string{"", "   ", "\t\n"} {
-		recorded, err := d.Deliver(context.Background(), DelegationPayload{ConversationID: "conv-7"}, "question:1", text)
-		if err != nil {
-			t.Fatalf("Deliver(%q) = %v", text, err)
-		}
-		if !recorded {
-			t.Fatalf("Deliver(%q) recorded = false, want true (nothing to retry)", text)
+func delivering(results *fakeJobResults) *DelegationDelivery {
+	return &DelegationDelivery{Results: results, Recorder: &fakeConversationRecorder{}}
+}
+
+func TestAWorkersReportIsQueuedForItsJobAndWrittenNowhere(t *testing.T) {
+	store, results, recorder := &fakeDelegationStore{}, &fakeJobResults{}, &fakeConversationRecorder{}
+	l := &DelegationClaimLoop{Store: store, Delivery: &DelegationDelivery{Results: results, Recorder: recorder}}
+	job := documents.IngestionJob{ID: "j1", IdentityID: "owner"}
+	payload := DelegationPayload{Title: "Prezzi", Goal: "compare", ConversationID: "conv-7", ChildID: "w2", GoalIndex: 1, FanoutKey: "f-a"}
+	sheet := ReportFile{AssetID: "a-1", FileName: "confronto.xlsx"}
+	if err := l.deliverSuccess(t.Context(), job, payload, ChildReport{ChildID: "w2", Status: StatusOK, Summary: "done", Files: []ReportFile{sheet}}); err != nil {
+		t.Fatal(err)
+	}
+	if len(results.results) != 1 || len(recorder.appended) != 0 {
+		t.Fatalf("queued %d results and wrote %d turns, want one and none", len(results.results), len(recorder.appended))
+	}
+	got := results.results[0]
+	if got.IdentityID != "owner" || got.ConversationID != "conv-7" || got.FanoutKey != "f-a" || got.DeliveryKey != "j1:terminal" {
+		t.Fatalf("queued %+v, want it under its owner, chat, job and worker", got)
+	}
+	for _, want := range []string{`"title":"Prezzi"`, `"goal":"compare"`, `"goal_index":1`, `"summary":"done"`, `"asset_id":"a-1"`} {
+		if !strings.Contains(got.Body, want) {
+			t.Errorf("queued body %s lacks %s", got.Body, want)
 		}
 	}
-	if len(recorder.appended) != 0 {
-		t.Fatalf("appended = %+v, want none for an empty report", recorder.appended)
-	}
-	if len(pub.pushes) != 0 {
-		t.Fatalf("pushes = %+v, want none for an empty report", pub.pushes)
+	if tr := store.transitionsSnapshot(); len(tr) != 1 || tr[0].Status != "succeeded" {
+		t.Fatalf("transitions = %+v, want one succeeded", tr)
 	}
 }
 
-// TestDeliveryNoRecorderIsAWiringError: a nil Recorder is a Go configuration
-// error, never a silent skip -- SC#1 cannot be satisfied without it, so
-// Deliver refuses rather than quietly dropping the write.
-func TestDeliveryNoRecorderIsAWiringError(t *testing.T) {
-	d := &DelegationDelivery{}
-	_, err := d.Deliver(context.Background(), DelegationPayload{ConversationID: "conv-7"}, "question:1", "report")
-	if err == nil {
-		t.Fatal("Deliver with no Recorder configured = nil error, want a wiring error")
+// A stopped job is not told: its record is there for the model, and no answer is woken.
+func TestAStoppedWorkerLeavesARecordAndNoResult(t *testing.T) {
+	store, results, recorder := &fakeDelegationStore{}, &fakeJobResults{}, &fakeConversationRecorder{}
+	l := &DelegationClaimLoop{Store: store, Delivery: &DelegationDelivery{Results: results, Recorder: recorder}}
+	ctx := identityctx.WithIdentityID(t.Context(), "owner")
+	job := documents.IngestionJob{ID: "j1", IdentityID: "owner"}
+	if err := l.deliverCanceled(ctx, job, DelegationPayload{Title: "Prezzi", Goal: "compare\nthree", ConversationID: "conv-7", ChildID: "w1", FanoutKey: "f-a"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(results.results) != 0 || len(recorder.appended) != 1 {
+		t.Fatalf("queued %d results and wrote %d turns, want none and one", len(results.results), len(recorder.appended))
+	}
+	turn := recorder.appended[0]
+	if turn.deliveryKey != "j1:terminal" || turn.identityID != "owner" || strings.Contains(turn.text, "w1") ||
+		!strings.Contains(turn.text, `"Prezzi"`) || !strings.Contains(turn.text, `"compare\nthree"`) {
+		t.Fatalf("recorded %+v, want the job and the part by their names", turn)
+	}
+	if tr := store.transitionsSnapshot(); len(tr) != 1 || tr[0].Status != "canceled" {
+		t.Fatalf("transitions = %+v, want one canceled", tr)
 	}
 }
 
-// TestDeliveryPushFailureIsAHardError preserves 51-01's original contract for
-// the push leg unchanged: a steer.Push infrastructure failure is a hard Go
-// error (unlike a record failure, which is a WARN reflected only through
-// recorded=false).
-func TestDeliveryPushFailureIsAHardError(t *testing.T) {
-	recorder := &fakeConversationRecorder{}
-	pub := &fakeSteerPublisher{err: errors.New("inbox gone")}
-	d := &DelegationDelivery{Recorder: recorder, Steer: pub}
-
-	recorded, err := d.Deliver(context.Background(), DelegationPayload{ConversationID: "conv-7"}, "question:1", "report")
-	if err == nil || !strings.Contains(err.Error(), "push") {
-		t.Fatalf("Deliver = (%v, %v), want the push failure surfaced", recorded, err)
-	}
-	// The record itself still succeeded before the push failed -- recorded
-	// reflects that, even though Deliver's overall return is an error.
-	if !recorded {
-		t.Fatal("recorded = false, want true: the conversation record succeeded before the push failed")
-	}
-	if len(recorder.appended) != 1 {
-		t.Fatalf("appended = %d turns, want 1 (the record happens before the push)", len(recorder.appended))
+func TestDeliveryWithoutItsStoresIsAWiringError(t *testing.T) {
+	var none *DelegationDelivery
+	for _, d := range []*DelegationDelivery{none, {}} {
+		if err := d.Queue(t.Context(), "owner", "k", DelegationPayload{}, ChildReport{}); err == nil {
+			t.Error("Queue without a queue = nil")
+		}
+		if err := d.RecordStopped(t.Context(), "k", DelegationPayload{}); err == nil {
+			t.Error("RecordStopped without a recorder = nil")
+		}
 	}
 }
 
-// TestSwarmPackageImportsNeitherConversationsNorChannels is the acceptance
-// criteria's own hygiene check, run as a Go test so it fails the SAME way any
-// other regression does: this package declares ConversationRecorder and
-// ChannelDeliverer as consumer-side interfaces precisely so it never needs a
-// real import edge into either sibling package (D-02).
-//
-// Parses each file's own import declarations with go/parser rather than a
-// blind text search: a text search over the SOURCE of a test asserting this
-// property would match its own forbidden-path literals. The two package
-// name fragments are built by concatenation for the same reason -- so this
-// file's own source never contains either forbidden import path as one
-// contiguous substring, which is what a plain `grep` over the package would
-// also require to pass.
+func TestWakeEndedJobsWakesEachJobByItself(t *testing.T) {
+	results := &fakeJobResults{ended: []steer.EndedJob{{ConversationID: "c1", FanoutKey: "f-a"}, {ConversationID: "c1", FanoutKey: "f-b"}, {ConversationID: "c2", FanoutKey: "f-c"}}}
+	var woken []string
+	d := &DelegationDelivery{Results: results, Resume: func(_ context.Context, owner, conv, job string) (bool, error) {
+		woken = append(woken, owner+" "+conv+" "+job)
+		if job == "f-b" {
+			return false, errors.New("store unavailable")
+		}
+		return job == "f-a", nil
+	}}
+	n, err := d.WakeEndedJobs(t.Context(), "owner", 20)
+	if n != 3 || err == nil || !slices.Equal(woken, []string{"owner c1 f-a", "owner c1 f-b", "owner c2 f-c"}) {
+		t.Fatalf("woke %v (%d, %v), want every job tried, the failure told and the busy one still counted", woken, n, err)
+	}
+	results.err = errors.New("no database")
+	if _, err := d.WakeEndedJobs(t.Context(), "owner", 20); !errors.Is(err, results.err) {
+		t.Fatalf("lost read error: %v", err)
+	}
+	if n, err := (*DelegationDelivery)(nil).WakeEndedJobs(t.Context(), "owner", 20); n != 0 || err != nil {
+		t.Fatalf("nil delivery = %d, %v", n, err)
+	}
+}
+
+// TestSwarmPackageImportsNeitherConversationsNorChannels: this package declares its delivery seams as
+// consumer-side interfaces so it never needs an import edge into either sibling (D-02). Each file's
+// own imports are parsed, and the two fragments are concatenated so this file does not match itself.
 func TestSwarmPackageImportsNeitherConversationsNorChannels(t *testing.T) {
 	base := "github.com/chetto1983/aura/internal/"
 	forbidden := []string{base + "conv" + "ersations", base + "chan" + "nels"}
-
 	files, err := filepath.Glob("*.go")
 	if err != nil {
 		t.Fatalf("glob: %v", err)
@@ -221,267 +186,9 @@ func TestSwarmPackageImportsNeitherConversationsNorChannels(t *testing.T) {
 			if err != nil {
 				t.Fatalf("%s: malformed import path %s: %v", f, imp.Path.Value, err)
 			}
-			for _, want := range forbidden {
-				if path == want {
-					t.Fatalf("%s imports %q -- this package must declare a consumer-side interface instead (D-02)", f, path)
-				}
+			if slices.Contains(forbidden, path) {
+				t.Fatalf("%s imports %q -- this package must declare a consumer-side interface instead (D-02)", f, path)
 			}
 		}
 	}
 }
-
-// --- NudgeUndrained (Task 2, the absent-operator leg) ---
-
-// fakeChannelDeliverer scripts the shipped tri-state return. Locked (51-11
-// Task 3): a fan-out concurrency test races two goroutines that may both
-// reach this call before either commits its MarkFanoutNudged claim result.
-type fakeChannelDeliverer struct {
-	mu        sync.Mutex
-	delivered bool
-	err       error
-	calls     []struct{ identityID, conversationID, text string }
-}
-
-func (f *fakeChannelDeliverer) DeliverToConversation(_ context.Context, identityID, conversationID, text string) (bool, error) {
-	f.mu.Lock()
-	f.calls = append(f.calls, struct{ identityID, conversationID, text string }{identityID, conversationID, text})
-	f.mu.Unlock()
-	if f.err != nil {
-		return false, f.err
-	}
-	return f.delivered, nil
-}
-
-// fakeSteerNudgeStore is an in-memory aura.steer_queue nudge-column stand-in.
-// Its grouped claim mirrors the real conditional fan-out UPDATE.
-type fakeSteerNudgeStore struct {
-	mu      sync.Mutex // a concurrency test races two NudgeUndrained passes over this store
-	rows    []UndrainedResult
-	listErr error
-	claimed map[string]bool
-	markErr error
-	// rowsOnMark simulates a result committed after the candidate SELECT but
-	// before the atomic fan-out UPDATE.
-	rowsOnMark []UndrainedResult
-}
-
-func (f *fakeSteerNudgeStore) ListUnnudgedDelegationResults(_ context.Context, _ time.Time, _ int) ([]UndrainedResult, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if f.listErr != nil {
-		return nil, f.listErr
-	}
-	return append([]UndrainedResult(nil), f.rows...), nil
-}
-
-// fakePendingNotificationStore makes the claim and outbox insert one locked step.
-type fakePendingNotificationStore struct {
-	mu        sync.Mutex
-	nudge     *fakeSteerNudgeStore
-	calls     []struct{ id, body string }
-	delivered int
-	failed    int
-	claimErr  error
-	markErr   error
-	claimed   bool
-}
-
-func newFakePendingNotificationStore(nudge *fakeSteerNudgeStore) *fakePendingNotificationStore {
-	return &fakePendingNotificationStore{nudge: nudge}
-}
-
-func (f *fakePendingNotificationStore) ClaimFanoutNotification(_ context.Context, candidates []UndrainedResult, build FanoutBodyBuilder) (FanoutNotification, bool, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if f.claimErr != nil {
-		return FanoutNotification{}, false, f.claimErr
-	}
-	if f.claimed {
-		return FanoutNotification{}, false, nil
-	}
-	rows := candidates
-	if f.nudge != nil {
-		f.nudge.mu.Lock()
-		defer f.nudge.mu.Unlock()
-		if f.nudge.markErr != nil {
-			return FanoutNotification{}, false, f.nudge.markErr
-		}
-		if f.nudge.claimed == nil {
-			f.nudge.claimed = map[string]bool{}
-		}
-		if len(f.nudge.rowsOnMark) > 0 {
-			f.nudge.rows = append(f.nudge.rows, f.nudge.rowsOnMark...)
-			f.nudge.rowsOnMark = nil
-		}
-		rows = nil
-		for _, row := range f.nudge.rows {
-			if row.IdentityID != candidates[0].IdentityID || row.FanoutKey != candidates[0].FanoutKey || f.nudge.claimed[row.ID] {
-				continue
-			}
-			f.nudge.claimed[row.ID] = true
-			rows = append(rows, row)
-		}
-	}
-	if len(rows) == 0 {
-		return FanoutNotification{}, false, nil
-	}
-	body, err := build(rows)
-	if err != nil {
-		return FanoutNotification{}, false, err
-	}
-	id := "pending-1"
-	f.calls = append(f.calls, struct{ id, body string }{id, body})
-	f.claimed = true
-	return FanoutNotification{ID: id, IdentityID: rows[0].IdentityID, ConversationID: rows[0].ConversationID, Body: body}, true, nil
-}
-
-func (f *fakePendingNotificationStore) MarkFanoutNotificationDelivered(_ context.Context, _ string) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.delivered++
-	return f.markErr
-}
-
-func (f *fakePendingNotificationStore) MarkFanoutNotificationFailed(_ context.Context, _, _ string) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.failed++
-	return f.markErr
-}
-
-// TestNudgeUndrainedTriState covers all three DeliverToConversation outcomes
-// (SWARM-03 edge, unclassified/duplication): delivered and nobody-owns both
-// claim the row and stop; owns-but-failed claims the row too (so a later pass
-// never re-attempts the push) but ALSO queues a pending_notifications retry.
-func TestNudgeUndrainedTriState(t *testing.T) {
-	for _, tc := range []struct {
-		name          string
-		delivered     bool
-		channelErr    error
-		wantFailed    int
-		wantNudgedCnt int
-	}{
-		{name: "delivered", delivered: true, wantNudgedCnt: 1},
-		{name: "nobody owns the identity", delivered: false, wantNudgedCnt: 1},
-		{name: "owns but failed", channelErr: errors.New("telegram down"), wantFailed: 1, wantNudgedCnt: 1},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			channel := &fakeChannelDeliverer{delivered: tc.delivered, err: tc.channelErr}
-			nudge := &fakeSteerNudgeStore{rows: []UndrainedResult{{ID: "row-1", IdentityID: "id-1", ConversationID: "conv-1", FanoutKey: "f-one", Body: "the report"}}}
-			pending := newFakePendingNotificationStore(nudge)
-			d := &DelegationDelivery{Channel: channel, Nudge: nudge, Pending: pending, NudgeAfter: time.Minute}
-
-			n, err := d.NudgeUndrained(context.Background(), time.Now(), 10)
-			if err != nil {
-				t.Fatalf("NudgeUndrained = %v", err)
-			}
-			if n != tc.wantNudgedCnt {
-				t.Fatalf("nudged = %d, want %d", n, tc.wantNudgedCnt)
-			}
-			if len(channel.calls) != 1 || channel.calls[0].identityID != "id-1" {
-				t.Fatalf("channel calls = %+v, want exactly one call for id-1", channel.calls)
-			}
-			if channel.calls[0].conversationID != "conv-1" {
-				t.Fatalf("channel conversation = %q, want conv-1", channel.calls[0].conversationID)
-			}
-			if len(pending.calls) != 1 {
-				t.Fatalf("pending notification inserts = %d, want 1 before every send", len(pending.calls))
-			}
-			if pending.failed != tc.wantFailed {
-				t.Fatalf("failed notification marks = %d, want %d", pending.failed, tc.wantFailed)
-			}
-			if tc.wantFailed == 0 && pending.delivered != 1 {
-				t.Fatalf("delivered notification marks = %d, want 1", pending.delivered)
-			}
-			if !nudge.claimed["row-1"] {
-				t.Fatal("row-1 must be claimed (nudged_at set) in every tri-state branch")
-			}
-		})
-	}
-}
-
-// TestNudgeUndrainedDisabledWhenNudgeAfterNonPositive: <=0 disables the
-// channel leg entirely (the shipped AURA_ASKUSER_PAUSE_TTL_SEC precedent) --
-// the Nudge/Channel collaborators are never even consulted.
-func TestNudgeUndrainedDisabledWhenNudgeAfterNonPositive(t *testing.T) {
-	for _, nudgeAfter := range []time.Duration{0, -time.Second} {
-		channel := &fakeChannelDeliverer{delivered: true}
-		nudge := &fakeSteerNudgeStore{rows: []UndrainedResult{{ID: "row-1", IdentityID: "id-1", ConversationID: "conv-1", FanoutKey: "f-one", Body: "x"}}}
-		d := &DelegationDelivery{Channel: channel, Nudge: nudge, NudgeAfter: nudgeAfter}
-
-		n, err := d.NudgeUndrained(context.Background(), time.Now(), 10)
-		if err != nil {
-			t.Fatalf("NudgeUndrained(NudgeAfter=%v) = %v", nudgeAfter, err)
-		}
-		if n != 0 {
-			t.Fatalf("NudgeUndrained(NudgeAfter=%v) nudged = %d, want 0", nudgeAfter, n)
-		}
-		if len(channel.calls) != 0 {
-			t.Fatalf("NudgeUndrained(NudgeAfter=%v) must never call the channel when disabled", nudgeAfter)
-		}
-	}
-}
-
-// TestNudgeUndrainedNoopWithoutCollaborators: a nil Nudge or Channel degrades
-// to a no-op rather than a nil-pointer panic (the same nil-safe posture
-// SteerPublisher's own nil checks establish elsewhere in this package).
-func TestNudgeUndrainedNoopWithoutCollaborators(t *testing.T) {
-	d := &DelegationDelivery{NudgeAfter: time.Minute}
-	n, err := d.NudgeUndrained(context.Background(), time.Now(), 10)
-	if err != nil || n != 0 {
-		t.Fatalf("NudgeUndrained with no collaborators = (%d, %v), want (0, nil)", n, err)
-	}
-}
-
-// TestFanoutOfOneRendersBoundedMessageNeverRawBody (51-11): the fan-out-of-one
-// path decodes row.Body and renders it through TelegramDelegationMessage --
-// the SAME bounded rendering the grouped fan-out (Task 3) uses -- instead of
-// forwarding the raw steer_queue body, which is the raw []ChildReport JSON
-// Amendment #172 measured landing on the phone.
-func TestFanoutOfOneRendersBoundedMessageNeverRawBody(t *testing.T) {
-	reports := []ChildReport{{GoalIndex: 0, Status: StatusOK, Goal: "goal", Summary: "summary"}}
-	body, err := marshalReports(reports)
-	if err != nil {
-		t.Fatalf("marshalReports = %v", err)
-	}
-	channel := &fakeChannelDeliverer{delivered: true}
-	nudge := &fakeSteerNudgeStore{rows: []UndrainedResult{{ID: "row-1", IdentityID: "id-1", ConversationID: "conv-1", FanoutKey: "f-one", Body: body}}}
-	d := &DelegationDelivery{Channel: channel, Nudge: nudge, Pending: newFakePendingNotificationStore(nudge), NudgeAfter: time.Minute}
-
-	if _, err := d.NudgeUndrained(context.Background(), time.Now(), 10); err != nil {
-		t.Fatalf("NudgeUndrained = %v", err)
-	}
-	if len(channel.calls) != 1 {
-		t.Fatalf("channel calls = %d, want 1", len(channel.calls))
-	}
-	got := channel.calls[0].text
-	if got == body {
-		t.Fatal("the raw steer_queue body must never reach DeliverToConversation verbatim")
-	}
-	if want := TelegramDelegationMessage(reports); got != want {
-		t.Fatalf("delivered text = %q, want the rendered TelegramDelegationMessage %q", got, want)
-	}
-}
-
-// TestFanoutOfOneUndecodableBodySendsTheNoReportShape: a row whose body does not
-// decode as []ChildReport still sends ONE bounded message ending in the
-// closing line -- never the raw undecodable body.
-func TestFanoutOfOneUndecodableBodySendsTheNoReportShape(t *testing.T) {
-	channel := &fakeChannelDeliverer{delivered: true}
-	nudge := &fakeSteerNudgeStore{rows: []UndrainedResult{{ID: "row-1", IdentityID: "id-1", ConversationID: "conv-1", FanoutKey: "f-one", Body: "not json"}}}
-	d := &DelegationDelivery{Channel: channel, Nudge: nudge, Pending: newFakePendingNotificationStore(nudge), NudgeAfter: time.Minute}
-
-	if _, err := d.NudgeUndrained(context.Background(), time.Now(), 10); err != nil {
-		t.Fatalf("NudgeUndrained = %v", err)
-	}
-	if len(channel.calls) != 1 {
-		t.Fatalf("channel calls = %d, want 1", len(channel.calls))
-	}
-	if want := TelegramDelegationMessage(nil); channel.calls[0].text != want {
-		t.Fatalf("undecodable body delivered = %q, want the no-report shape %q", channel.calls[0].text, want)
-	}
-}
-
-// --- DeliverPreparedReport's own tests live in delegation_delivery_report_test.go
-// (CLAUDE.md's 600-LOC ceiling, mirroring this package's own
-// report.go/brief.go/delegation_enqueue.go split precedent). ---

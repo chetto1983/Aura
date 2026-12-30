@@ -9,29 +9,14 @@ import (
 
 	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/db/sqlc"
-	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/redact"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// QueueKind discriminates aura.steer_queue rows (D-07): one table, rows typed by kind,
-// each deriving its TTL from its own configured knob. Push creates KindSteer rows;
-// PushDelegationResultIdempotent creates KindDelegationResult rows and requires a fan-out key.
-type QueueKind string
-
-// The two kinds aura.steer_queue accepts. These literals are duplicated in migration
-// 0103's CHECK (kind IN ('steer', 'delegation_result')) constraint, so a value drifting
-// here fails at INSERT time in Postgres rather than at compile time in Go.
-const (
-	KindSteer            QueueKind = "steer"
-	KindDelegationResult QueueKind = "delegation_result"
-)
-
-// PostgresStore is the Postgres-backed steer/delegation-result queue (D-06): the sole
-// implementation of the shipped Push/Drain contract since the in-memory Inbox this
-// package carried before Phase 51 was deleted, not kept behind a flag. It satisfies
+// PostgresStore is the Postgres-backed queue (D-06) of steers and of ended jobs' results
+// (jobs.go): the sole implementation of the shipped Push/Drain contract. It satisfies
 // agent.SteerInbox's Drain(conv string) []Message unchanged, and the Push(conv, source,
 // text string) error signature the AG-UI steer route and the Telegram dispatch call
 // verbatim.
@@ -41,8 +26,8 @@ type PostgresStore struct {
 	now  func() time.Time
 }
 
-// NewPostgresStore builds a Postgres-backed steer/delegation-result store from the
-// resolved caps and TTLs. A non-positive Max/MaxBytes falls back to the package
+// NewPostgresStore builds a Postgres-backed store from the
+// resolved caps and TTL. A non-positive Max/MaxBytes falls back to the package
 // default, mirroring the deleted in-memory Inbox's own New (a cap exists to bound
 // storage, not to be silently disabled by an unset/zero env value); a non-positive TTL
 // is left as-is (Push's own <=0-disables-expiry contract, the AURA_ASKUSER_PAUSE_TTL_SEC
@@ -58,10 +43,9 @@ func NewPostgresStore(pool *pgxpool.Pool, cfg Config) *PostgresStore {
 }
 
 // Push enqueues text for conv, tagged with source (the channel that produced it — the
-// cockpit HTTP route, the Telegram dispatch path, or steer.SourceWorker for a
-// delegation's consolidated report). Validates in order — empty/whitespace, oversize,
-// per-conversation capacity — returning a distinct sentinel for each so a caller never
-// has to string-match. A refused Push never touches the queue.
+// cockpit HTTP route, the Telegram dispatch path, or one of Aura's own). Validates in order —
+// empty/whitespace, oversize, per-conversation capacity — returning a distinct sentinel for
+// each so a caller never has to string-match. A refused Push never touches the queue.
 //
 // Push's signature carries neither a context.Context nor an identity: it is called
 // verbatim as (conv, source, text string) error by internal/agui/server_run_steer.go and
@@ -70,37 +54,12 @@ func NewPostgresStore(pool *pgxpool.Pool, cfg Config) *PostgresStore {
 // (migration 0103) inside the SAME guarded INSERT that enforces the capacity cap — see
 // that migration's header for why a context.Background()-scoped plain transaction,
 // rather than db.WithIdentityTx, is correct here.
-//
-// Push writes a KindSteer row with a NULL fanout_key. Worker questions use this path too:
-// they belong to the live steer rail, never the absent-operator result nudge sweep.
 func (s *PostgresStore) Push(conv, source, text string) error {
-	return s.push(conv, source, text, KindSteer, "", "")
+	return s.push(context.Background(), conv, source, text, "", workerScope{})
 }
 
-// PushDelegationResultIdempotent is Push's fan-out-aware counterpart for a terminal
-// worker report (51-11 Task 3, CONTEXT D-15): the SAME guarded INSERT, capacity cap, TTL
-// derivation and sentinel errors through the shared push helper, plus the fanout_key every
-// row of one swarm_spawn call shares (so the absent-operator nudge sweep can claim and
-// deliver the whole fan-out in one message) and a delivery key. Repeating the same
-// conversation/key pair preserves the first body and fan-out.
-func (s *PostgresStore) PushDelegationResultIdempotent(conv, source, text, fanoutKey, deliveryKey string) error {
-	if strings.TrimSpace(fanoutKey) == "" {
-		return fmt.Errorf("steer: push delegation result: fan-out key is required")
-	}
-	if strings.TrimSpace(deliveryKey) == "" {
-		return fmt.Errorf("steer: push delegation result: delivery key is required")
-	}
-	return s.push(conv, source, text, KindDelegationResult, fanoutKey, deliveryKey)
-}
-
-// push is Push and PushDelegationResultIdempotent's shared body: identical validation ladder,
-// guarded INSERT and disambiguation probe. Its callers select the explicit row kind;
-// only PushDelegationResultIdempotent can provide a fan-out key.
-func (s *PostgresStore) push(conv, source, text string, kind QueueKind, fanoutKey, deliveryKey string) error {
-	return s.pushScoped(context.Background(), conv, source, text, kind, fanoutKey, deliveryKey, workerScope{})
-}
-
-func (s *PostgresStore) pushScoped(ctx context.Context, conv, source, text string, kind QueueKind, fanoutKey, deliveryKey string, scope workerScope) error {
+// push is Push and PushWorker's shared body. A repeated deliveryKey keeps the first row.
+func (s *PostgresStore) push(ctx context.Context, conv, source, text, deliveryKey string, scope workerScope) error {
 	// The nil-receiver guard MUST run before any field access on s: a
 	// *PostgresStore boxed into an interface (telegram.Deps.Steer,
 	// agui's steerPusher) can be a non-nil interface wrapping a nil pointer
@@ -121,19 +80,6 @@ func (s *PostgresStore) pushScoped(ctx context.Context, conv, source, text strin
 	if s.pool == nil {
 		return fmt.Errorf("steer: push: store is not configured")
 	}
-	ttl := s.cfg.SteerTTL
-	if kind == KindDelegationResult {
-		ttl = s.cfg.DelegationResultTTL
-	}
-	expiresAt := expiryAfter(s.now(), ttl)
-	var fanoutKeyArg pgtype.Text
-	if fanoutKey != "" {
-		fanoutKeyArg = pgtype.Text{String: fanoutKey, Valid: true}
-	}
-	var deliveryKeyArg pgtype.Text
-	if deliveryKey != "" {
-		deliveryKeyArg = pgtype.Text{String: deliveryKey, Valid: true}
-	}
 
 	var affected int64
 	err := db.WithTx(ctx, s.pool, func(q *sqlc.Queries) error {
@@ -143,13 +89,11 @@ func (s *PostgresStore) pushScoped(ctx context.Context, conv, source, text strin
 		var qErr error
 		affected, qErr = q.PushSteerRow(ctx, sqlc.PushSteerRowParams{
 			ConversationID:     conv,
-			Kind:               string(kind),
 			Source:             source,
 			Body:               text,
-			ExpiresAt:          expiresAt,
+			ExpiresAt:          expiryAfter(s.now(), s.cfg.SteerTTL),
 			MaxQueue:           int32(s.cfg.Max), //nolint:gosec // Config.Max is an operator-configured cap, always small.
-			FanoutKey:          fanoutKeyArg,
-			DeliveryKey:        deliveryKeyArg,
+			DeliveryKey:        pgtype.Text{String: deliveryKey, Valid: deliveryKey != ""},
 			TargetWorkerID:     scope.worker,
 			TargetRunID:        scope.run,
 			ExpectedIdentityID: scope.owner,
@@ -194,7 +138,7 @@ func (s *PostgresStore) diagnosePushRefusal(ctx context.Context, conv string) er
 	return ErrQueueFull
 }
 
-// Drain returns every undrained, unexpired row queued for conv, in FIFO (created_at,
+// Drain returns every undrained, unexpired steer queued for conv, in FIFO (created_at,
 // id) order, marking them drained in the same statement — a second Drain on the same
 // conv returns empty. A row past its own expires_at is excluded even before the sweep
 // catches up (lazy expiry on read).
@@ -244,7 +188,7 @@ func (s *PostgresStore) drain(ctx context.Context, conv string, scope workerScop
 
 // Hold keeps conv's queued rows from expiring while a parked turn of conv is open (D24): the
 // steer waits for the turn to close rather than lapsing, or being skipped by Drain, while the
-// operator decides. A worker's row keeps its expiry.
+// operator decides. A job's result has no expiry to hold.
 func (s *PostgresStore) Hold(ctx context.Context, conv string) error {
 	if s == nil || s.pool == nil {
 		return fmt.Errorf("steer: hold: store is not configured")
@@ -258,18 +202,17 @@ func (s *PostgresStore) Hold(ctx context.Context, conv string) error {
 	return nil
 }
 
-// Release gives conv's held rows their own kind's TTL back, counted from now: a held steer's
-// clock starts when the parked turn closes. A kind whose TTL is off was never given an expiry.
+// Release gives conv's held steers their TTL back, counted from now: a held steer's clock starts
+// when the parked turn closes. With the TTL off they were never given an expiry.
 func (s *PostgresStore) Release(ctx context.Context, conv string) error {
 	if s == nil || s.pool == nil {
 		return fmt.Errorf("steer: release: store is not configured")
 	}
-	now := s.now()
-	params := sqlc.ReleaseSteerRowsParams{
-		ConversationID:            conv,
-		SteerExpiresAt:            expiryAfter(now, s.cfg.SteerTTL),
-		DelegationResultExpiresAt: expiryAfter(now, s.cfg.DelegationResultTTL),
+	expires := expiryAfter(s.now(), s.cfg.SteerTTL)
+	if !expires.Valid {
+		return nil
 	}
+	params := sqlc.ReleaseSteerRowsParams{ConversationID: conv, ExpiresAt: expires}
 	if err := db.WithTx(ctx, s.pool, func(q *sqlc.Queries) error {
 		_, err := q.ReleaseSteerRows(ctx, params)
 		return err
@@ -279,90 +222,10 @@ func (s *PostgresStore) Release(ctx context.Context, conv string) error {
 	return nil
 }
 
-// expiryAfter is the expires_at a row of a kind with ttl gets at now; NULL when ttl is off.
+// expiryAfter is the expires_at a steer with ttl gets at now; NULL when ttl is off.
 func expiryAfter(now time.Time, ttl time.Duration) pgtype.Timestamptz {
 	if ttl <= 0 {
 		return pgtype.Timestamptz{}
 	}
 	return pgtype.Timestamptz{Time: now.Add(ttl), Valid: true}
-}
-
-// UnnudgedDelegationResult is one aura.steer_queue delegation_result row past
-// the nudge grace window that the operator never drained (plan 51-10's
-// absent-operator leg). Declared here rather than reusing swarm.UndrainedResult:
-// internal/steer must not import internal/swarm, which already imports
-// internal/steer for steer.SourceWorker -- the reverse edge would cycle. The
-// cmd/aura composition root is the one place that translates between the two
-// packages' independently-declared, structurally-identical row types.
-type UnnudgedDelegationResult struct {
-	ID             string
-	IdentityID     string
-	ConversationID string
-	Body           string
-	// FanoutKey groups the N rows one swarm_spawn call produced. It is mandatory for
-	// every row projected here.
-	FanoutKey string
-}
-
-// ListUnnudgedDelegationResults returns delegation_result rows older than
-// cutoff that the operator never drained (drained_at IS NULL), not expired,
-// not already nudged. Unscoped by identity, exactly like Sweeper.ExpireDue's
-// own ListDueSteerRows call (aura.steer_queue carries no RLS, migration
-// 0103): a system-wide sweep, each row carrying its own identity_id.
-func (s *PostgresStore) ListUnnudgedDelegationResults(ctx context.Context, cutoff time.Time, limit int) ([]UnnudgedDelegationResult, error) {
-	if s == nil || s.pool == nil {
-		return nil, fmt.Errorf("steer: list unnudged delegation results: store is not configured")
-	}
-	var rows []sqlc.AuraSteerQueue
-	err := db.WithTx(ctx, s.pool, func(q *sqlc.Queries) error {
-		var qErr error
-		rows, qErr = q.ListUnnudgedDelegationResults(ctx, sqlc.ListUnnudgedDelegationResultsParams{
-			Cutoff:   pgtype.Timestamptz{Time: cutoff, Valid: true},
-			RowLimit: int32(limit), //nolint:gosec // an operator-configured sweep batch size, always small.
-		})
-		return qErr
-	})
-	if err != nil {
-		return nil, fmt.Errorf("steer: list unnudged delegation results: %w", err)
-	}
-	return delegationResultRows(rows), nil
-}
-
-// ListPendingDelegationResults preserves ingestion-job RLS while finding ready fan-outs.
-func (s *PostgresStore) ListPendingDelegationResults(ctx context.Context, limit int) ([]UnnudgedDelegationResult, error) {
-	if s == nil || s.pool == nil {
-		return nil, fmt.Errorf("steer: list pending delegation results: store is not configured")
-	}
-	owner := identityctx.IdentityID(ctx)
-	ownerID, err := uuid.Parse(owner)
-	if err != nil {
-		return nil, fmt.Errorf("steer: pending results require an identity: %w", err)
-	}
-	var rows []sqlc.AuraSteerQueue
-	err = db.WithIdentityTx(ctx, s.pool, owner, func(q *sqlc.Queries) error {
-		var err error
-		rows, err = q.ListPendingDelegationResults(ctx, sqlc.ListPendingDelegationResultsParams{
-			IdentityID: pgtype.UUID{Bytes: ownerID, Valid: true},
-			RowLimit:   int32(limit), //nolint:gosec // bounded sweep batch.
-		})
-		return err
-	})
-	if err != nil {
-		return nil, fmt.Errorf("steer: list pending delegation results: %w", err)
-	}
-	return delegationResultRows(rows), nil
-}
-
-func delegationResultRows(rows []sqlc.AuraSteerQueue) []UnnudgedDelegationResult {
-	out := make([]UnnudgedDelegationResult, 0, len(rows))
-	for _, r := range rows {
-		out = append(out, UnnudgedDelegationResult{
-			ID:             r.ID.String(),
-			IdentityID:     r.IdentityID.String(),
-			ConversationID: r.ConversationID,
-			Body:           r.Body,
-			FanoutKey:      r.FanoutKey.String,
-		})
-	}
-	return out
 }
