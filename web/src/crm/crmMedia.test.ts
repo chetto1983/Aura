@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { absoluteMediaLinks, withFileLinked } from './crmMedia';
+import { absoluteMediaLinks, withFileLinked, freshestMediaLink } from './crmMedia';
 import { mailEditorDrops } from '@/components/mailHtml';
 
 const UUID = '9f1c2d3e-4a5b-4c6d-8e7f-0a1b2c3d4e5f';
@@ -40,5 +40,23 @@ describe('withFileLinked', () => {
     expect(withFileLinked('', { name: 'a.pdf', url: '/api/crm/media/x' }, 'https://aura.lab')).toBe(
       '<p><a href="https://aura.lab/api/crm/media/x">a.pdf</a></p>',
     );
+  });
+});
+
+describe('freshestMediaLink', () => {
+  const link = new URL('/api/crm/media/f-1?expires=100&signature=aa', 'https://aura.test');
+
+  it("takes its own file's longest-living address, never another file's", () => {
+    const read = [
+      { body: '<a href="/api/crm/media/f-1?expires=300&amp;signature=cc">x</a>' },
+      { url: '/api/crm/media/f-1?expires=200&signature=bb' },
+      { url: '/api/crm/media/f-12?expires=900&signature=dd' },
+    ];
+    expect(freshestMediaLink(link, read)).toBe('/api/crm/media/f-1?expires=300&signature=cc');
+  });
+
+  it('keeps its own address when nothing read is newer', () => {
+    const read = [undefined, { url: '/api/crm/media/f-1?expires=50&signature=bb' }];
+    expect(freshestMediaLink(link, read)).toBe(link.pathname + link.search);
   });
 });

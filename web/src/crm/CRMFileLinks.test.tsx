@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CRMFileLinks } from './CRMFileLinks';
@@ -44,12 +44,14 @@ function show(href: string, client = new QueryClient()) {
 }
 
 let saved: Saved[] = [];
+let createURL = vi.fn<() => string>();
 
 beforeEach(async () => {
   await act(() => i18n.changeLanguage('it'));
   saved = [];
   let made = 0;
-  URL.createObjectURL = vi.fn(() => `blob:file-${String(++made)}`);
+  createURL = vi.fn(() => `blob:file-${String(++made)}`);
+  URL.createObjectURL = createURL;
   URL.revokeObjectURL = vi.fn();
   vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
     this: HTMLAnchorElement,
@@ -90,6 +92,20 @@ describe('CRMFileLinks', () => {
       expect(saved).toHaveLength(1);
     });
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('saves nothing for a note closed while its file was on the way', async () => {
+    let answer: (res: Response) => void = () => undefined;
+    serve(() => new Promise<Response>((resolve) => (answer = resolve)));
+    fireEvent.click(show(OLD));
+    await screen.findByRole('status');
+    cleanup();
+    await act(async () => {
+      answer(file('application/pdf'));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(saved).toEqual([]);
+    expect(createURL).not.toHaveBeenCalled();
   });
 
   it.each([
