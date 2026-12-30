@@ -17,7 +17,7 @@ R are the decisions on the reads (2026-12-27), W those on the writes (2026-12-28
 - **R17.** A read that runs out of time (10 s) says to narrow the filter or the search.
 - **R19, R20, R21.** The settings routes answer the recorded flags; a timeout there is a 422.
 - **R22.** Replaced by W9 and W26.
-- **W81.** A record answers every active field of its kind, empty ones as `null`, also a field made after the record. Relaticle leaves that one out.
+- **W81.** A record answers every active field of its kind, empty ones as `null` or `[]`, also a field made after the record. Relaticle leaves that one out.
 - **R24.** The pool has at least 10 connections, whatever the processors.
 - **R25.** A search of 1.2 to 2.3 s at 20,000 notes and 50,000 people is accepted.
 
@@ -97,6 +97,7 @@ R are the decisions on the reads (2026-12-27), W those on the writes (2026-12-28
 - **W78.** A name ends as an accepted type in both tools; the type is the content's.
 - **W79.** `GET /media/{uuid}` without a good signature is 403 whether the file exists or not. An empty PUT is 422.
 - **W80.** Relaticle's limit of 60 uploads an hour is not there.
+- **W82.** A text saved more than 24 hours after its upload keeps a link to a file that is gone, as Relaticle; the tap says the file is not there any more.
 
 ## The card of a delete
 
