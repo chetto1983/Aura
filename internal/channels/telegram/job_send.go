@@ -1,7 +1,6 @@
 package telegram
 
 import (
-	"context"
 	"errors"
 	"log/slog"
 	"time"
@@ -25,7 +24,7 @@ const jobSendLongest = 5 * time.Minute
 // unsentTexter is a content consumer that can send again what Telegram did not take of its text.
 type unsentTexter interface {
 	unsentErr() error
-	sendUnsent(ctx context.Context) error
+	sendUnsent() error
 }
 
 func isClosed(ch <-chan struct{}) bool {
@@ -64,8 +63,8 @@ func (t *Telegram) reaches(sender botSender, chatID int64) bool {
 	return false
 }
 
-// sendAgain sends what Telegram did not take of a job's answer. /cancel and the channel's stop end it.
-func (t *Telegram) sendAgain(ctx context.Context, chatID int64, shown eventConsumer) {
+// sendAgain sends what Telegram did not take of a job's answer. The channel's stop ends it.
+func (t *Telegram) sendAgain(chatID int64, shown eventConsumer) {
 	text, ok := shown.(unsentTexter)
 	if !ok {
 		return
@@ -76,10 +75,10 @@ func (t *Telegram) sendAgain(ctx context.Context, chatID int64, shown eventConsu
 	err := text.unsentErr()
 	for _, wait := range jobSendWaits {
 		wait = max(wait, floodWait(err))
-		if err == nil || refusedForGood(err) || wait > jobSendLongest || !waits(ctx, stopping, wait) {
+		if err == nil || refusedForGood(err) || wait > jobSendLongest || !waits(stopping, wait) {
 			break
 		}
-		err = text.sendUnsent(ctx)
+		err = text.sendUnsent()
 	}
 	if err != nil {
 		slog.Error("telegram: a job's answer was not sent, it is in its conversation", "chat_id", chatID, "err", err)
@@ -87,12 +86,10 @@ func (t *Telegram) sendAgain(ctx context.Context, chatID int64, shown eventConsu
 }
 
 // waits reports whether the wait came to its end.
-func waits(ctx context.Context, stopping <-chan struct{}, wait time.Duration) bool {
+func waits(stopping <-chan struct{}, wait time.Duration) bool {
 	timer := time.NewTimer(wait)
 	defer timer.Stop()
 	select {
-	case <-ctx.Done():
-		return false
 	case <-stopping:
 		return false
 	case <-timer.C:
@@ -106,7 +103,8 @@ func floodWait(err error) time.Duration {
 	return time.Duration(flood.RetryAfter) * time.Second
 }
 
+// refusedForGood is a refusal no new try changes: of this chat, or of the bot's token.
 func refusedForGood(err error) bool {
 	_, ok := errors.AsType[undeliverable](classified(err))
-	return ok
+	return ok || errors.Is(err, tele.ErrUnauthorized)
 }

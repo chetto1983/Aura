@@ -68,21 +68,27 @@ func (t *Telegram) startJobAnswer(ctx context.Context, cancel context.CancelFunc
 		return false
 	}
 	t.wg.Go(func() {
-		defer cancel()
-		defer t.cmds.unregisterTurn(chatID)
-		defer unlock()
-		if t.reaches(sender, chatID) {
-			shown := t.showTurn(ctx, sender, chatID, func(yield func(*agent.Event, error) bool) {
-				defer unlock()
-				turn(yield)
-			}, false)
-			unlock()
-			t.sendAgain(ctx, chatID, shown)
-		}
-		unlock()
-		t.deliverPendingTurn(ctx, sender, chatID)
+		// The text is sent again with nothing held: the turn is over, and the chat is the person's.
+		t.sendAgain(chatID, t.runJobAnswer(ctx, cancel, sender, chatID, turn, unlock))
 	})
 	return true
+}
+
+// runJobAnswer runs the turn to its end, as startTurn does a message's, and returns the consumer that
+// showed its text, nil for a chat that cannot be reached.
+func (t *Telegram) runJobAnswer(ctx context.Context, cancel context.CancelFunc, sender botSender, chatID int64, turn iter.Seq2[*agent.Event, error], unlock func()) (shown eventConsumer) {
+	defer cancel()
+	defer t.cmds.unregisterTurn(chatID)
+	defer unlock()
+	if t.reaches(sender, chatID) {
+		shown = t.showTurn(ctx, sender, chatID, func(yield func(*agent.Event, error) bool) {
+			defer unlock()
+			turn(yield)
+		}, false)
+	}
+	unlock()
+	t.deliverPendingTurn(ctx, sender, chatID)
+	return shown
 }
 
 // ShowPause shows a background worker's question in its chat. A question answered meanwhile is not

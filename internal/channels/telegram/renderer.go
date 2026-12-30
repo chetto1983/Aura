@@ -282,14 +282,14 @@ func (r *renderer) unsentErr() error {
 }
 
 // sendUnsent sends what Telegram did not take, up to the first refusal, and returns that.
-func (r *renderer) sendUnsent(ctx context.Context) error {
+func (r *renderer) sendUnsent() error {
 	if r.unsent.err != nil {
 		r.unsentBefore, r.unsent = append(r.unsentBefore, r.unsent), unsentText{}
 	}
 	for len(r.unsentBefore) > 0 {
 		left := &r.unsentBefore[0]
 		for r.msg, r.plain = left.msg, false; len(left.chunks) > 0; left.msg, left.chunks = nil, left.chunks[1:] {
-			r.rateLimit(ctx)
+			r.rateLimit(context.Background())
 			left.err = r.sendTextChunk(left.chunks[0], left.msg == nil)
 			r.lastSend = r.now()
 			if left.err != nil {

@@ -2,6 +2,7 @@ package telegram
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"iter"
@@ -17,6 +18,8 @@ import (
 	tele "gopkg.in/telebot.v4"
 
 	"github.com/chetto1983/aura/internal/agent"
+	"github.com/chetto1983/aura/internal/steer"
+	"github.com/chetto1983/aura/internal/steer/steertest"
 )
 
 // jobPhone is the chat of a job's answer as its person sees it: refuse decides what does not get there.
@@ -214,10 +217,11 @@ func TestAJobsTextIsGivenUpInTheEnd(t *testing.T) {
 		err, typing error
 		after       time.Duration
 	}{
-		"unreachable again":      {errUnreachable, nil, 65 * time.Second},
-		"asked to wait longer":   {askedToWait(t, 30), nil, 105 * time.Second},
-		"asked to wait an hour":  {askedToWait(t, 3600), nil, 0},
-		"a bot that was blocked": {tele.ErrBlockedByUser, tele.ErrBlockedByUser, 0},
+		"unreachable again":       {errUnreachable, nil, 65 * time.Second},
+		"asked to wait longer":    {askedToWait(t, 30), nil, 105 * time.Second},
+		"asked to wait an hour":   {askedToWait(t, 3600), nil, 0},
+		"a bot that was blocked":  {tele.ErrBlockedByUser, tele.ErrBlockedByUser, 0},
+		"a token no longer valid": {tele.ErrUnauthorized, tele.ErrUnauthorized, 0},
 	} {
 		t.Run(name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
@@ -245,35 +249,69 @@ func TestAJobsTextIsGivenUpInTheEnd(t *testing.T) {
 	}
 }
 
-// The person's /cancel and the channel's stop end the wait at once.
-func TestNothingIsSentAgainAfterAStop(t *testing.T) {
-	for name, stop := range map[string]func(*Telegram) bool{
-		"/cancel":     func(tg *Telegram) bool { return tg.cmds.fireCancel(jobChat) },
-		"the channel": func(tg *Telegram) bool { return tg.Stop(t.Context()) == nil },
-	} {
-		t.Run(name, func(t *testing.T) {
-			synctest.Test(t, func(t *testing.T) {
-				phone := &jobPhone{refuse: func(call, _ string) error {
-					if call == "typing" {
-						return nil
-					}
-					return errUnreachable
-				}}
-				tg, jobs, _ := answersAJob(t, phone, saysThat("Ecco i prezzi"))
-				if _, started, err := tg.AnswerJob(t.Context(), jobOwner, convID(jobChat), jobKey); !started || err != nil {
-					t.Fatalf("answer = %v, %v", started, err)
-				}
-				time.Sleep(time.Second)
-				start := time.Now()
-				if !stop(tg) {
-					t.Fatal("nothing was there to stop")
-				}
-				tg.wg.Wait()
-				if waited := time.Since(start); waited > 0 {
-					t.Errorf("the wait went on for %v", waited)
-				}
-				jobs.free(t)
-			})
-		})
+// withRefusedText starts a job's answer whose text the chat never takes, and returns while it waits.
+func withRefusedText(t *testing.T, turn turnDriver, inbox SteerPusher) (*Telegram, *jobPhone) {
+	t.Helper()
+	phone := &jobPhone{refuse: func(call, _ string) error {
+		if call == "typing" {
+			return nil
+		}
+		return errUnreachable
+	}}
+	tg, jobs, _ := answersAJob(t, phone, saysThat("Ecco i prezzi"))
+	seeded := newFakeMemoryStore()
+	seeded.markCompleted(profileAccount().IdentityID)
+	tg.deps.Turn, tg.deps.Steer, tg.deps.Profile = turn, inbox, seeded
+	tg.deps.profileAccounts = profileAccountFake{acct: profileAccount()}
+	tg.buildDispatch()
+	if _, started, err := tg.AnswerJob(t.Context(), jobOwner, convID(jobChat), jobKey); !started || err != nil {
+		t.Fatalf("answer = %v, %v", started, err)
 	}
+	time.Sleep(time.Second)
+	jobs.free(t)
+	return tg, phone
+}
+
+// The channel's stop ends the wait at once.
+func TestNothingIsSentAgainAfterTheChannelStops(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		tg, _ := withRefusedText(t, nil, nil)
+		start := time.Now()
+		if err := tg.Stop(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		tg.wg.Wait()
+		if waited := time.Since(start); waited > 0 {
+			t.Errorf("the wait went on for %v", waited)
+		}
+	})
+}
+
+// The job's turn is over while its text waits to be sent again: what the person writes meanwhile has an
+// answer of its own, and that turn is still the chat's when the last try ends.
+func TestAMessageDuringTheNewTriesIsATurnOfItsOwn(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		release := make(chan struct{})
+		var written []string
+		inbox := steertest.New(steer.Config{})
+		tg, _ := withRefusedText(t, func(_ context.Context, _ string, msg *TurnMessage) iter.Seq2[*agent.Event, error] {
+			written = append(written, msg.Visible)
+			return func(func(*agent.Event, error) bool) { <-release }
+		}, inbox)
+		message := chatMsg(jobChat)
+		message.Text = "E i tempi di consegna?"
+		if err := tg.onText(t.Context())(msgContext(&dispatchBot{}, message)); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(2 * time.Minute)
+		synctest.Wait()
+		if steered := inbox.Drain(convID(jobChat)); len(written) != 1 || written[0] != message.Text || len(steered) != 0 {
+			t.Errorf("turns of %q and steers %v, want one turn", written, steered)
+		}
+		if tg.cmds.registerTurn(jobChat, func() {}) {
+			t.Error("the end of the new tries let go of the newer turn's chat")
+		}
+		close(release)
+		tg.wg.Wait()
+	})
 }
