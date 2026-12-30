@@ -75,3 +75,34 @@ Build of `d3d955681`, in the operator's Chrome and on their phone.
 - **Found, for the third plan:** the page knows how the whole reading went, not how each file went. With a locked PDF among them, all three rows said "Non riesco a leggerlo" for about 20
   seconds; once the others were read, the locked one went back to "Lo sto leggendo", with no end.
 - **Not seen live:** "Hai controllato tutto" after the last paper, and "Va bene, avanti" pressed twice at once. Tests only.
+
+## Task 5 and the files that cannot be read: first run (2026-12-30 20:29 to 20:40)
+
+Build `aura:lab-a3edb82b2` (`42d9ebe67`), in the operator's Chrome. Five invented papers loaded together.
+
+- **The good ones** were read in about 38 s. A Word file with a password says "Ha una password, non riesco a leggerlo"; an empty one says "È vuoto".
+- **The title** "Fattura vetri è 100% #1 a+b 🪟.pdf": the ending is not doubled, the address of the page follows, one row before and after, text, note and history kept, the history says
+  "Rinominato da te", and the file downloaded is the right one of two whose names differ only by a "+" and a space.
+- **Found:** a locked and a cut PDF still failed, because the lab's deploy script kept an old copy of the reader. The script is fixed.
+
+## Task 6 and the files that cannot be read: second run (2026-12-30 21:54 to 22:06)
+
+Build `aura:lab-2efeafabc` and `aura-ingest:lab-2efeafabc`: this branch at `425b0fe40`, with the CRM's cutover, the followed mail's new message and the main chat's own branch.
+
+| Paper loaded | What the page said, under 40 s |
+|---|---|
+| A PDF cut at a third | "È rovinato, non riesco ad aprirlo" |
+| A PDF with a password | "Ha una password, non riesco a leggerlo" |
+| A scan of 25 pages | "È una scansione di oltre 20 pagine, non riesco a leggerla" |
+| A scan of three pages, the second one blank | Read whole: company, kind and date filled |
+
+- **Asked in ordinary words** ("Quanto costa il cancello nel preventivo di Zanfardin?"), Aura finds the locked file by its name and says it has a password. **Found:** she then tried
+  for 80 s with other tools, and did not say what the person can do.
+- **The title changed twice in three seconds:** for about 15 s the first new name stands as a duplicate, then it goes. One row, fields kept.
+- **A file sent in a chat** is answered from (a price, right), is in Documenti with its fields within 40 s, and once renamed there the chat shows the new name.
+- **Found:** a company filled as "Ditta: Serramenti Aldighieri S.r.l.", with the label of the line; Enter does not save the title.
+- **Beside Muse, the same evening** (Libreria, Documenti): the same frame, a list on the left and cards with a picture, name, kind and date, one main button. Muse also draws the text of
+  text files, where Aura shows an icon.
+- **Cards decided by the agent in this run:** one approved, the send of an `[aura-misura]` mail to the operator's own address; one declined, a scheduled task that Aura proposed in place of following
+  that mail.
+- **Not proven:** "Elimina" and its undo on the VM, a real phone on this build, a library of thousands.
