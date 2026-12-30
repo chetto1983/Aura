@@ -2,18 +2,27 @@ import { useActionBarCopy } from '@assistant-ui/core/react';
 import { useAuiState } from '@assistant-ui/react';
 import { Check, Copy } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { thisDay, toldText } from '../activity/followWords';
+import { followsNoteOf, followsOf } from './followedMail';
 import { ACTION_ICON, actionProps } from './messageActionProps';
 import { withQuotedWords } from './quoted';
 
 const copyText = (text: string) => navigator.clipboard.writeText(text);
-const copyAnswer = (text: string) => copyText(withQuotedWords(text));
 
 /** Copy, which says it has copied in the place where it stands. */
 export function CopyAction() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const answer = useAuiState((s) => s.message.role === 'assistant');
+  const follows = useAuiState((s) => followsOf(s.message));
+  const note = useAuiState((s) => followsNoteOf(s.message));
+  const wordsOf = (text: string) => {
+    if (!answer) return text;
+    if (follows === undefined) return withQuotedWords(text);
+    const said = follows.map((mail) => toldText(mail, thisDay(), t, i18n.language));
+    return [...said, ...(note === undefined ? [] : [note])].join('\n\n');
+  };
   const { copy, disabled, isCopied } = useActionBarCopy({
-    copyToClipboard: answer ? copyAnswer : copyText,
+    copyToClipboard: (text) => copyText(wordsOf(text)),
   });
   const Icon = isCopied ? Check : Copy;
   return (

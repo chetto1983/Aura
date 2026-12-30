@@ -92,7 +92,7 @@ func answer(ctx context.Context, rows rowStore, identityID string, id int64, a A
 	switch {
 	case a == ActionDrop:
 		to = StateDropped
-	// A passed deadline left as it is would announce "nessuna risposta" about someone who wrote.
+	// A passed deadline left as it is would announce that nobody answered about someone who wrote.
 	case a == ActionLater || !f.Deadline.After(now):
 		deadline = AddWorkdays(now, DefaultWorkdays, loc)
 	}

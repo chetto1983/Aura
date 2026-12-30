@@ -4,8 +4,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import i18n from '../i18n/i18n';
 import { FOLLOW, renderPanel, serve, snapshot, urlOf } from '../test/activityServer';
-import { reminderSentence, type MailFollow } from './followsApi';
+import type { MailFollow } from './followsApi';
 import { WaitingSection } from './WaitingSection';
+
+const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
 
 const OPEN: MailFollow = { ...FOLLOW, deadline: '2025-12-26T09:00:00Z' };
 const ANSWERED: MailFollow = {
@@ -13,14 +15,14 @@ const ANSWERED: MailFollow = {
   id: 43,
   state: 'answered',
   subject: 'Preventivo',
-  changed_at: '2026-12-21T10:00:00Z',
+  changed_at: hoursAgo(71),
 };
 const UNDELIVERED: MailFollow = {
   ...FOLLOW,
   id: 44,
   state: 'undelivered',
   subject: 'Ordine',
-  changed_at: '2026-12-22T09:00:00Z',
+  changed_at: hoursAgo(2),
   conversation_id: null,
 };
 
@@ -57,10 +59,6 @@ afterEach(async () => {
 });
 
 describe('WaitingSection', () => {
-  it("pins the sentence Telegram's button sends too", () => {
-    expect(reminderSentence(42)).toBe('Prepara il sollecito per la conversazione seguita n. 42.');
-  });
-
   it('lists the open ones by deadline, then the settled ones, newest first', async () => {
     serve(snapshot(), {
       follows: [
@@ -69,6 +67,9 @@ describe('WaitingSection', () => {
         OPEN,
         UNDELIVERED,
         { ...FOLLOW, id: 46, state: 'expired', subject: 'Scaduta' },
+        // Kept for the messages about them: the panel shows the last three days, and no stopped one.
+        { ...ANSWERED, id: 47, subject: 'Vecchia', changed_at: hoursAgo(73) },
+        { ...UNDELIVERED, id: 48, state: 'dropped', subject: 'Smessa' },
       ],
     });
     renderSection();
@@ -120,7 +121,7 @@ describe('WaitingSection', () => {
     await waitFor(() => {
       expect(screen.queryByRole('link', { name: 'Offerta' })).toBeNull();
     });
-    expect(screen.getByRole('alert')).toHaveTextContent('Non più disponibile');
+    expect(screen.getByRole('alert')).toHaveTextContent('Nel frattempo è cambiato qualcosa');
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
     await act(() => client.invalidateQueries({ queryKey: ['mail-follows'] }));
     await waitFor(() => {

@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-const wholeOutage = "Non riesco a leggere la posta: le mail seguite restano in attesa."
+const wholeOutage = "Non riesco a leggere la tua posta. Continuo a provare, ma per ora non so se qualcuno ti ha risposto."
 
 // outageStep is one tick at tickNow+at: spoil sets what is down for it, and want is what it tells.
 type outageStep struct {
@@ -131,7 +131,7 @@ func TestTickGivesAnAccountMissingAfterAWholeOutageItsHour(t *testing.T) {
 			back := down[len(down)-1].at + 5*time.Minute
 			play(t, store, mail, append(down,
 				outageStep{back, gmailGone, ""}, outageStep{back + 59*time.Minute, gmailGone, ""},
-				outageStep{back + 60*time.Minute, gmailGone, "«uno»" + removed}, outageStep{back + 65*time.Minute, gmailGone, ""},
+				outageStep{back + 60*time.Minute, gmailGone, removed}, outageStep{back + 65*time.Minute, gmailGone, ""},
 			))
 			if store.rows[0].State != StateDropped || store.rows[1].State != StateOpen {
 				t.Fatalf("rows %+v", store.rows)

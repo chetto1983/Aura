@@ -14,6 +14,7 @@ import (
 	"github.com/chetto1983/aura/internal/conversations"
 	"github.com/chetto1983/aura/internal/cron"
 	"github.com/chetto1983/aura/internal/identityctx"
+	"github.com/chetto1983/aura/internal/mailfollow"
 	"github.com/chetto1983/aura/internal/messagedrafts"
 	"github.com/chetto1983/aura/internal/push"
 	"github.com/chetto1983/aura/internal/toolapprovals"
@@ -175,6 +176,7 @@ func (s scheduledRuns) Run(ctx context.Context, identityID, runID string) (push.
 	if notice.Text == "" {
 		return push.RunNotice{}, nil
 	}
+	notice.Text = mailfollow.Headline(notice.Text)
 	return notice, nil
 }
 

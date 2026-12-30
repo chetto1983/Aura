@@ -23,10 +23,17 @@ interface Answer {
   readonly action: FollowAnswer;
 }
 
-const LIST = { queryKey: [MAIL_FOLLOWS_KEY], queryFn: fetchMailFollows, retry: false };
+// 'always': with no network a read or a choice fails at once, and is said to have. Paused, it would go
+// by itself when the network is back, maybe hours after the press.
+const LIST = {
+  queryKey: [MAIL_FOLLOWS_KEY],
+  queryFn: fetchMailFollows,
+  retry: false,
+  networkMode: 'always',
+} as const;
 
 export function useMailFollows(): UseQueryResult<readonly MailFollow[]> {
-  return useQuery({ ...LIST, refetchInterval: REFRESH_MS });
+  return useQuery({ ...LIST, refetchInterval: REFRESH_MS, refetchOnReconnect: true });
 }
 
 /** Reads the list again now, for a row about to act on it, without watching it a second time. */
@@ -35,8 +42,9 @@ export function useRereadFollows(): () => Promise<readonly MailFollow[]> {
   return () => queryClient.query({ ...LIST, staleTime: 0 });
 }
 
-/** Why the last answer was not applied: another surface moved the row first, or the save failed. */
-export type AnswerFailure = 'gone' | 'failed';
+/** Why the last choice was not applied: another surface moved the row first, the save failed, or the
+ * row could not be read again before acting on it. */
+export type AnswerFailure = 'gone' | 'failed' | 'unread';
 
 /**
  * Answers a follow-up. `pending` holds the rows with an answer on its way, until the list has been
@@ -50,6 +58,7 @@ export function useAnswerFollow(readAt: number, nothingElse: boolean) {
   const mutation = useMutation({
     mutationKey: ANSWER_KEY,
     mutationFn: ({ id, action }: Answer) => postFollowAnswer(id, action),
+    networkMode: 'always',
     onError: (error) => {
       setNotice({ kind: error instanceof HttpError && error.status === 409 ? 'gone' : 'failed' });
     },
@@ -69,6 +78,9 @@ export function useAnswerFollow(readAt: number, nothingElse: boolean) {
   const gone = () => {
     setNotice({ kind: 'gone', readAt: lastReadAt() });
   };
+  const unread = (failed: boolean) => {
+    setNotice(failed ? { kind: 'unread', readAt: lastReadAt() } : null);
+  };
   if (nothingElse && notice?.readAt !== undefined && readAt > notice.readAt) setNotice(null);
-  return { answer, gone, pending, failure: notice?.kind ?? null };
+  return { answer, gone, unread, pending, failure: notice?.kind ?? null };
 }

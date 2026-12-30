@@ -1,6 +1,6 @@
 # The important-mail alerts removed: run on the lab VM, 2026-12-27
 
-- **Plan:** [remove-mail-alerts](../plans/2026-12-27-remove-mail-alerts.md), Task 1.
+- **Plan:** remove-mail-alerts, Tasks 1 and 2 (closed on 2026-12-30, the file is in git).
 - **Build:** `aura:lab-2a6a6aa1e`, this work at `2cdd317af` on master `3c6240aa3` with its cockpit built, over the
   operator's own data. `aura-migrate` exited 0 and Aura came up healthy. Times are Europe/Rome.
 - **How:** the operator's signed-in Chrome, the lab database read before and after, Telegram Web.
@@ -44,6 +44,21 @@ day it was up, Aura told it on Telegram: "«[aura-misura] prova risposta»: ness
 | "Non serve più" | the mail is no longer followed |
 
 The two copies of the test mail are in the Trash, the test chat is deleted, and so is the database copy taken before the migration.
+
+## A followed mail where reminders are, on 2026-12-30
+
+The operator's account, builds `aura:lab-af1b8f651` (`d3d955681`) and `aura:lab-938d94c31` (`886a71e56`). One mail, "[aura-misura] preventivo <b>tetto</b> 🏠 per la casa di via dei
+Carpini, …", sent by Aura from the operator's Gmail to their own Hotmail (one card, approved by the agent) and followed with a deadline a few minutes away.
+
+| Choice in Impostazioni, Notifiche | What happened |
+|---|---|
+| from "Telegram" to "Aura" | the running sweep changed place at once; at 17:50:09 the line was in the main chat, with its buttons under Approvazioni; at 17:50:33 the phone's push service had taken the notice; nothing on Telegram |
+| to "Nessuna notifica", the same mail followed again until 18:03 | at 18:06:39 the line was in the main chat; no push, nothing on Telegram |
+| "Non serve più" in the panel | no longer followed |
+| back to "Telegram" | as the operator had it |
+
+**Found and fixed:** the line was drawn as a block of code that scrolls sideways, was copied with its fence, and could not be read aloud (400).
+Now it is a plain bubble on the computer and on the phone, "Copia" gives its words only, and the voice reads it. The notice was on the phone's lock screen, "Mail seguita" with the subject and the address, and a tap opened the main chat.
 
 ## What this does not prove
 

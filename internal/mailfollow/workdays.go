@@ -1,7 +1,7 @@
 package mailfollow
 
 import (
-	"fmt"
+	"strconv"
 	"time"
 )
 
@@ -40,15 +40,20 @@ func NoticeAt(deadline time.Time, loc *time.Location) time.Time {
 }
 
 var (
-	weekdays = [...]string{"dom", "lun", "mar", "mer", "gio", "ven", "sab"}
-	months   = [...]string{"gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"}
+	weekdays = [...]string{"domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato"}
+	months   = [...]string{
+		"gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno",
+		"luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre",
+	}
 )
 
-// ShortDay is t's weekday and day of the month as the person reads them, "ven 26".
-func ShortDay(t time.Time) string {
-	return fmt.Sprintf("%s %d", weekdays[t.Weekday()], t.Day())
-}
+// LongDay is t's day as the person reads it, "lunedì 4 gennaio".
+func LongDay(t time.Time) string { return weekdays[t.Weekday()] + " " + dayMonth(t) }
 
-func shortDate(t time.Time) string {
-	return ShortDay(t) + " " + months[t.Month()-1]
+func dayMonth(t time.Time) string {
+	day := strconv.Itoa(t.Day())
+	if t.Day() == 1 {
+		day = "1°"
+	}
+	return day + " " + months[t.Month()-1]
 }

@@ -1,4 +1,5 @@
 import type { ThreadMessageLike } from '@assistant-ui/react';
+import { toldMails } from '../activity/followWords';
 import { isSentEdits } from '../approvals/sentEdits';
 import { isDisplayPayload } from './displays/types';
 import { isMcpViewDescriptor } from './mcpapps/hostProtocol';
@@ -339,12 +340,24 @@ function drawnFromSnapshot(
     ...toolCallsFromSnapshot(raw.toolCalls),
   ];
   if (text.length > 0 || content.length === 0) content.push({ type: 'text', text });
+  const follows = toldMails(raw.follows);
+  const { followsNote } = raw;
   return {
     id,
     role: 'assistant',
     content,
     status: { type: 'complete', reason: 'stop' },
-    ...(raw.record === true ? { metadata: { custom: { record: true } } } : {}),
+    ...(raw.record === true
+      ? {
+          metadata: {
+            custom: {
+              record: true,
+              ...(follows === undefined ? {} : { follows }),
+              ...(typeof followsNote === 'string' ? { followsNote } : {}),
+            },
+          },
+        }
+      : {}),
   };
 }
 

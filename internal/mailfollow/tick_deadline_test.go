@@ -33,27 +33,28 @@ func sentByMe(mail *fakeGofer, thread string, at time.Time) {
 	mail.put("a1", "sent", mailRow("s-"+thread, thread, "Me", "me@example.com", at))
 }
 
-const typed = "Rispondi «prepara il sollecito», «non serve più» o «rimandami tra 3 giorni»."
-
 func TestTickTellsAPassedDeadline(t *testing.T) {
 	w, store, _ := world(watched(7, "a1", "t-1", "[aura-misura] attesa 2"))
 	loc := inRome(t, w)
+	store.rows[0].AnchorAt = time.Date(2025, 12, 22, 23, 30, 0, 0, time.UTC)
 	store.rows[0].Deadline = time.Date(2025, 12, 26, 17, 0, 0, 0, loc)
 	w.Now = func() time.Time { return time.Date(2025, 12, 29, 12, 0, 0, 0, loc) }
 	out := tick(t, w)
-	if out.Notice != "«[aura-misura] attesa 2»: nessuna risposta da Ada Rossi entro ven 26 dic." || out.Typed != typed {
-		t.Fatalf("notice %q, typed %q", out.Notice, out.Typed)
+	// Sent at half past midnight where the person is.
+	told := "Ada Rossi non ha ancora risposto alla tua mail «[aura-misura] attesa 2» del 23 dicembre.\nVuoi che prepari un sollecito?"
+	if out.Notice != told || out.Record != told {
+		t.Fatalf("notice %q, record %q", out.Notice, out.Record)
 	}
 	want := []Button{
 		{Text: "Prepara il sollecito", Data: AnswerData(7, ActionPrepare)},
+		{Text: "Ricordamelo tra 3 giorni", Data: AnswerData(7, ActionLater)},
 		{Text: "Non serve più", Data: AnswerData(7, ActionDrop)},
-		{Text: "Rimandami tra 3 giorni", Data: AnswerData(7, ActionLater)},
 	}
 	if !slices.Equal(out.Buttons, want) || store.rows[0].State != StateExpired ||
 		out.Summary != "open=1 answered=0 removed=0 expired=1 unread=none" {
 		t.Fatalf("buttons %+v, row %+v, summary %q", out.Buttons, store.rows[0], out.Summary)
 	}
-	if again := tick(t, w); again.Notice != "" || again.Buttons != nil || again.Typed != "" {
+	if again := tick(t, w); again.Notice != "" || again.Buttons != nil || again.Told != nil {
 		t.Fatalf("told twice: %+v", again)
 	}
 }
@@ -91,7 +92,7 @@ func TestTickWaitsForWorkingHours(t *testing.T) {
 		if told := out.Notice != ""; told != c.told || (store.rows[0].State == StateExpired) != c.told {
 			t.Errorf("%s: notice %q, state %s", name, out.Notice, store.rows[0].State)
 		}
-		if c.told && !strings.HasPrefix(out.Notice, "«(senza oggetto)»: nessuna risposta da Ada Rossi entro ") {
+		if c.told && !strings.HasPrefix(out.Notice, "Ada Rossi non ha ancora risposto alla tua mail senza oggetto del ") {
 			t.Errorf("%s: notice %q", name, out.Notice)
 		}
 	}
@@ -137,7 +138,7 @@ func TestReplyNoticeOffersContinue(t *testing.T) {
 	replyFrom(mail, "a1", "t-1", "Ada", tickNow.Add(-time.Minute))
 	out := tick(t, w)
 	want := []Button{{Text: "Continua a seguirla", Data: AnswerData(4, ActionContinue)}}
-	if out.Notice != "«s»: ha scritto Ada." || !slices.Equal(out.Buttons, want) || out.Typed != "" {
+	if out.Notice != "Ada ha risposto alla tua mail «s»." || !slices.Equal(out.Buttons, want) {
 		t.Fatalf("%+v", out)
 	}
 }
@@ -146,14 +147,14 @@ func TestTickNumbersTheButtonsOfSeveralFollowUps(t *testing.T) {
 	w, _, mail := world(watched(3, "a1", "t-1", "uno"), due(9, "a1", "t-2", "due"))
 	replyFrom(mail, "a1", "t-1", "Ada", tickNow.Add(-time.Minute))
 	out := tick(t, w)
-	if !strings.HasPrefix(out.Notice, "1. «uno»: ha scritto Ada.\n2. «due»: nessuna risposta da ") {
+	if !strings.HasPrefix(out.Notice, "1. Ada ha risposto alla tua mail «uno».\n\n2. Ada Rossi non ha ancora risposto alla tua mail «due» ") {
 		t.Fatalf("notice %q", out.Notice)
 	}
 	want := []Button{
 		{Text: "1 · Continua a seguirla", Data: AnswerData(3, ActionContinue)},
 		{Text: "2 · Prepara il sollecito", Data: AnswerData(9, ActionPrepare)},
+		{Text: "2 · Ricordamelo tra 3 giorni", Data: AnswerData(9, ActionLater)},
 		{Text: "2 · Non serve più", Data: AnswerData(9, ActionDrop)},
-		{Text: "2 · Rimandami tra 3 giorni", Data: AnswerData(9, ActionLater)},
 	}
 	if !slices.Equal(out.Buttons, want) {
 		t.Fatalf("buttons %+v", out.Buttons)
@@ -166,7 +167,7 @@ func TestTickTellsAReplyAfterTheDeadline(t *testing.T) {
 	// The person's own reminder in the same read: the reply wins.
 	sentByMe(mail, "t-1", tickNow.Add(-30*time.Second))
 	out := tick(t, w)
-	if out.Notice != "«s»: ha scritto Ada." || store.rows[0].State != StateAnswered ||
+	if out.Notice != "Ada ha risposto alla tua mail «s»." || store.rows[0].State != StateAnswered ||
 		out.Summary != "open=0 answered=1 removed=0 unread=none" {
 		t.Fatalf("%+v, row %+v", out, store.rows[0])
 	}
@@ -229,7 +230,7 @@ func TestTickTellsAnUndeliveredMail(t *testing.T) {
 			out := tick(t, w)
 			want := []Button{{Text: "Continua a seguirla", Data: AnswerData(5, ActionContinue)}}
 			summary := "open=" + open[row.State] + " answered=0 removed=0 undelivered=1 unread=none"
-			if out.Notice != "«s»: non risulta consegnata." || !slices.Equal(out.Buttons, want) || out.Summary != summary ||
+			if out.Notice != "La tua mail «s» a Ada Rossi non risulta consegnata." || !slices.Equal(out.Buttons, want) || out.Summary != summary ||
 				store.rows[0].State != StateUndelivered || !store.rows[0].LineAt.Equal(at) {
 				t.Errorf("%s from %s: %+v, row %+v", sender, row.State, out, store.rows[0])
 			}
@@ -246,7 +247,7 @@ func TestTickTakesThePersonsMessageOverAReport(t *testing.T) {
 			mailRow("2", "t-1", "Mail Delivery Subsystem", "ada@mailer-daemon.example", times[0]),
 			mailRow("3", "t-1", "Ada", "mailer-daemon@example.net", times[1]),
 		)
-		if got := tick(t, w).Notice; got != "«s»: ha scritto Mail Delivery Subsystem." {
+		if got := tick(t, w).Notice; got != "Mail Delivery Subsystem ha risposto alla tua mail «s»." {
 			t.Errorf("%s: notice %q", name, got)
 		}
 		// Continued, the report already read is not news.
@@ -293,7 +294,7 @@ func TestTickTellsAReplyThatFollowsAReport(t *testing.T) {
 	tick(t, w)
 	replyFrom(mail, "a1", "t-1", "Ada", tickNow.Add(-time.Minute))
 	out := tick(t, w)
-	if out.Notice != "«s»: ha scritto Ada." || store.rows[0].State != StateAnswered {
+	if out.Notice != "Ada ha risposto alla tua mail «s»." || store.rows[0].State != StateAnswered {
 		t.Fatalf("%+v, row %+v", out, store.rows[0])
 	}
 }
@@ -397,18 +398,18 @@ func TestTickTellsAReplyOverALateReminder(t *testing.T) {
 	w, store, mail := world(due(1, "a1", "t-1", "s"))
 	replyFrom(mail, "a1", "t-1", "Ada", tickNow.Add(-2*time.Minute))
 	sentByMe(mail, "t-1", tickNow.Add(-time.Minute))
-	if got := tick(t, w).Notice; got != "«s»: ha scritto Ada." || store.rows[0].State != StateAnswered {
+	if got := tick(t, w).Notice; got != "Ada ha risposto alla tua mail «s»." || store.rows[0].State != StateAnswered {
 		t.Fatalf("notice %q, row %+v", got, store.rows[0])
 	}
 }
 
 // A conversation followed before the hidden characters were dropped at the read still holds them.
 func TestTickTellsAnOldRowWithoutItsHiddenCharacters(t *testing.T) {
-	for subject, want := range map[string]string{"\u202eRicambi": "«Ricambi»", "\u202e": "«(senza oggetto)»"} {
+	for subject, want := range map[string]string{"\u202eRicambi": "«Ricambi»", "\u202e": "senza oggetto"} {
 		row := watched(1, "a1", "t-1", subject)
 		row.Counterpart, row.Deadline = "\u2066Ada Rossi", tickNow.Add(-time.Minute)
 		w, _, _ := world(row)
-		if got := tick(t, w).Notice; !strings.HasPrefix(got, want+": nessuna risposta da Ada Rossi entro ") {
+		if got := tick(t, w).Notice; !strings.HasPrefix(got, "Ada Rossi non ha ancora risposto alla tua mail "+want+" del ") {
 			t.Errorf("notice %q", got)
 		}
 	}

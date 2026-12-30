@@ -22,15 +22,15 @@ import (
 
 // scriptedFollows is a sweep that tells what it is given, after during has run.
 type scriptedFollows struct {
-	notice, typed string
-	during        func()
+	notice string
+	during func()
 }
 
 func (s *scriptedFollows) Tick(context.Context, string) (mailfollow.Outcome, error) {
 	if s.during != nil {
 		s.during()
 	}
-	return mailfollow.Outcome{Notice: s.notice, Typed: s.typed, Summary: "open=1"}, nil
+	return mailfollow.Outcome{Notice: s.notice, Record: s.notice, Summary: "open=1"}, nil
 }
 
 // The choice of the settings page moves a followed mail from Telegram to the main chat and the phone,
@@ -118,7 +118,7 @@ func TestAFollowedMailFollowsTheChoiceToThePhone(t *testing.T) {
 		t.Errorf("what Telegram told reads %+v", got)
 	}
 	follows.during = nil
-	const line = "1. «<b>Ricambi</b> & co 🎂»: ha scritto Mario.\n2. «(senza oggetto)»: non risulta consegnata."
+	const line = "Mario ha risposto alla tua mail «<b>Ricambi</b> & co 🎂».\n\nLa tua mail senza oggetto a Ada non risulta consegnata."
 	second := sweep("the next sweep", reports("after the choice", "stdout"), line, 1, 1, 1)
 	want := push.RunNotice{ConversationID: main, Kind: push.RunFollowedMail, Text: line}
 	if got := reads(owner, second); got != want {
@@ -147,13 +147,12 @@ func TestAFollowedMailFollowsTheChoiceToThePhone(t *testing.T) {
 	sweep("a choice nobody moved the sweep for", reports("before it", "telegram"), "«quattro»: ha scritto Ada.", 3, 0, 1)
 	sweep("the one after it", reports("after it", "stdout"), "«cinque»: ha scritto Ada.", 3, 1, 2)
 
-	// No notification: the line is in the main chat, with the words to answer it, and neither the phone
-	// nor Telegram is told, linked or not.
-	const asks = "«sei»: nessuna risposta da Ada entro mar 22 dic."
-	follows.typed = "Rispondi «non serve più»."
+	// No notification: the line is in the main chat, and neither the phone nor Telegram is told, linked
+	// or not.
+	const asks = "Ada non ha ancora risposto alla tua mail «sei» del 21 dicembre.\nVuoi che prepari un sollecito?"
 	choose("none")
 	silent := sweep("no notification", reports("after the choice of none", "none"), asks, 3, 2, 2)
-	if turns := turnsOf(t, homes, owner, main); agent.PlainRecord(turns[len(turns)-1]) != asks+"\n\n"+follows.typed {
+	if turns := turnsOf(t, homes, owner, main); agent.PlainRecord(turns[len(turns)-1]) != asks {
 		t.Errorf("the main chat says %q", turns)
 	}
 	if run, err := tasks.GetIdentityRun(ctx, owner, silent); err != nil || run.OriginConversationID != main {
@@ -165,7 +164,6 @@ func TestAFollowedMailFollowsTheChoiceToThePhone(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	follows.typed = ""
 	sweep("no notification and no Telegram", reports("still", "none"), "«sette»: ha scritto Ada.", 3, 3, 2)
 	choose("stdout")
 	sweep("back in Aura", reports("after it", "stdout"), "«otto»: ha scritto Ada.", 3, 4, 3)

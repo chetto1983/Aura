@@ -21,7 +21,7 @@ const (
 	// outageEvery how often at most.
 	outageAfter = time.Hour
 	outageEvery = 24 * time.Hour
-	// noticeItems is how many follow-ups one tick tells, a line each: the rest wait for the next.
+	// noticeItems is how many follow-ups one tick tells: the rest wait for the next.
 	noticeItems = 10
 )
 
@@ -53,7 +53,7 @@ type Watch struct {
 
 // Tick tells who wrote in the followed conversations since their lines and which deadlines passed
 // in silence, and forgets the follow-ups closed long ago. Every state change is a swap made before
-// its line is written, so two ticks, or a tick and a stop, never tell one twice. A sweep with
+// it is told, so two ticks, or a tick and a stop, never tell one twice. A sweep with
 // something to tell ends well whatever failed after: the text of a failed run is not pushed, and
 // the row has already moved.
 func (w *Watch) Tick(ctx context.Context, identityID string) (Outcome, error) {
@@ -86,7 +86,7 @@ func (w *Watch) Tick(ctx context.Context, identityID string) (Outcome, error) {
 	if stale && err == nil {
 		err = w.Store.Prune(ctx, identityID, now.Add(-ClosedKept))
 	}
-	out := t.outcome()
+	out := t.outcome(now)
 	if err != nil && out.Notice != "" {
 		slog.Warn("mail follow-ups: the sweep told what it could", "error", err)
 		out.Summary += " failed=store"
@@ -144,8 +144,12 @@ func (w *Watch) sweepAccount(ctx context.Context, identityID string, now time.Ti
 	var settled error
 	messages, err := w.read(reading, a, now, rows, own)
 	if err == nil {
-		late, settled = w.settle(ctx, identityID, now, rows, messages, t)
-		late, err = w.anchored(reading, late)
+		late, settled = w.settle(ctx, identityID, now, rows, messages, t, func(f Follow, about *Told) {
+			// What someone wrote is told whether this can be read or not.
+			anchor, _ := anchorMessage(reading, w.Mail, f.Account, f.AnchorID)
+			about.about(anchor, own)
+		})
+		late, err = w.anchored(reading, late, own)
 	}
 	switch {
 	// The run ending is not the account's failure.
@@ -183,7 +187,7 @@ func (w *Watch) unlisted(ctx context.Context, identityID string, now time.Time, 
 	if !tell {
 		return errors.Join(cause, err)
 	}
-	t.outages = append(t.outages, "Non riesco a leggere la posta: le mail seguite restano in attesa.")
+	t.outages = append(t.outages, Told{Case: CaseUnreadAll})
 	return nil
 }
 
@@ -244,7 +248,7 @@ func (w *Watch) missing(ctx context.Context, identityID string, now time.Time, r
 		moved, err := w.Store.Transition(ctx, identityID, f.ID, StateOpen, StateDropped, time.Time{}, time.Time{})
 		failed = append(failed, err)
 		if moved {
-			t.lose(f, "account gone", "non la seguo più, il suo account di posta è stato rimosso.")
+			t.lose(f, "account gone", CaseAccountGone)
 		}
 	}
 	return errors.Join(failed...)
@@ -281,9 +285,12 @@ func (w *Watch) unreadable(ctx context.Context, identityID string, now time.Time
 	}
 	claimed, err := w.Store.ClaimOutageNotice(ctx, identityID, a.ID, now, due)
 	if claimed {
-		sentence := "Non riesco a leggere la posta di " + kind + ": le mail seguite lì restano in attesa."
-		if !slices.Contains(t.outages, sentence) {
-			t.outages = append(t.outages, sentence)
+		outage := Told{Case: CaseUnread}
+		if a.Provider == "gmail" || a.Provider == "outlook" {
+			outage.Provider = kind
+		}
+		if !slices.Contains(t.outages, outage) {
+			t.outages = append(t.outages, outage)
 		}
 	}
 	return err

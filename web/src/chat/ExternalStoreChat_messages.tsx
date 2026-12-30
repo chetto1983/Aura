@@ -28,6 +28,7 @@ import { BudgetLimitNotice } from './BudgetLimitNotice';
 import { DisplayRouter } from './displays/DisplayRouter';
 import { isDisplayPayload, type DisplayPayload } from './displays/types';
 import { hasAnswerText } from './ExternalStoreChat_folds';
+import { FollowChatContext } from './followedMail';
 import { messageInterruptedReason } from './interruptedRound';
 import { InterruptedRoundNotice } from './InterruptedRoundNotice';
 import { GenerationToolDisplay } from './generation/GenerationToolDisplay';
@@ -175,10 +176,13 @@ export function AssistantMessage({
   conversationId,
   oneLine,
   atEnd = true,
+  locked = false,
 }: Pick<UserMessageProps, 'oneLine'> & {
   readonly conversationId: string;
   /** The last message on screen is the last of the chat. */
   readonly atEnd?: boolean;
+  /** Nothing new can be asked for now: Aura is at work, a card waits, or Stop is at work. */
+  readonly locked?: boolean;
 }) {
   const { t } = useTranslation();
   const message = useAuiState((s) => s.message) as ThreadMessageLike;
@@ -189,6 +193,10 @@ export function AssistantMessage({
   const browser = useMemo(
     () => (turnMessages === null ? null : turnBrowser(turnMessages)),
     [turnMessages],
+  );
+  const followChat = useMemo(
+    () => (atEnd ? { threadId: conversationId, locked } : null),
+    [atEnd, conversationId, locked],
   );
   const { identityName, isAdmin } = useCapabilities();
   // A message whose work an earlier one draws, as history splits a turn, takes no room.
@@ -219,7 +227,9 @@ export function AssistantMessage({
       }
     >
       <div data-message-content className="w-full min-w-0 space-y-1 overflow-x-auto">
-        <WorkParts components={ANSWER_PARTS} />
+        <FollowChatContext value={followChat}>
+          <WorkParts components={ANSWER_PARTS} />
+        </FollowChatContext>
       </div>
       {scheduled.map((task) => (
         <ScheduledTaskCard key={task.taskId} task={task} />

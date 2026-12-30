@@ -128,7 +128,8 @@ Cloudflare Access session has ended.
 "adesso con 2 riepiloghi al giorno e l'agente che si adatta come muse.ai non serve più". So there is no choice for mail, no
 "Utile" and "Non utile" in the panel, no count of several mails, and no line about three days with no device. A followed
 mail goes where reminders and results go, and its notice shows who wrote and the subject, as the mail client's own does
-("basta fare così"). Plan: [remove-mail-alerts](../plans/2026-12-27-remove-mail-alerts.md).
+("basta fare così"). Built and tried on 2026-12-30: [verification](../verification/2026-12-27-remove-mail-alerts.md). With
+"Nessuna notifica" the line is written in the main chat and nothing else is sent.
 
 One choice per row in the same settings page, shown only to who has Telegram linked:
 

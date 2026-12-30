@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/chetto1983/aura/internal/agent"
 	"github.com/chetto1983/aura/internal/arcadedb"
 )
 
@@ -92,5 +93,17 @@ func TestProjectStudioGraphReportsAnEdgePastTheCap(t *testing.T) {
 	got := projectStudioGraph(raw, GraphIntent{}, GraphSchema{}, 75, 1)
 	if ids := edgeIDs(got.Edges); ids != "#5:0" || !got.Truncated {
 		t.Fatalf("edges = %s, truncated = %t; want #5:0 and the cap reported", ids, got.Truncated)
+	}
+}
+
+// The inspector prints a turn's properties, as they are, to a person.
+func TestProjectStudioGraphShowsARecordInItsWords(t *testing.T) {
+	record := "[Scheduled task mail_follow 01a221d9-2502-7170-afd4-b4ae70dbd81c]\n\n" + agent.FrameFollowRecord("Ada ha risposto.", `[{"id":7}]`)
+	raw := arcadedb.StudioGraph{Vertices: []arcadedb.StudioVertex{
+		{RID: "#1:0", Type: "ConversationTurn", Properties: map[string]any{"content": record, "turn_seq": 3}},
+	}}
+	got := projectStudioGraph(raw, GraphIntent{}, GraphSchema{}, 75, 200).Nodes[0].Props
+	if got["content"] != "Ada ha risposto." || got["turn_seq"] != 3 || raw.Vertices[0].Properties["content"] != record {
+		t.Fatalf("props %v", got)
 	}
 }

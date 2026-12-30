@@ -33,24 +33,12 @@ func (h MailFollowHandler) Run(ctx context.Context, job Job) (string, error) {
 		return "", quietSweepError{errMailFollowUnconfigured}
 	}
 	out, err := h.Watch.Tick(ctx, identityctx.IdentityID(ctx))
-	return endSweep(job, offerChoices(job, out), out.Summary, err)
-}
-
-// offerChoices sets the notice's buttons, or, where the notice shows none, writes the choices under
-// it for the person to type.
-func offerChoices(job Job, out mailfollow.Outcome) string {
-	if job.Offer == nil {
-		if out.Typed == "" {
-			return out.Notice
-		}
-		return out.Notice + "\n\n" + out.Typed
-	}
-	if len(out.Buttons) > 0 {
+	if job.Offer != nil && len(out.Buttons) > 0 {
 		buttons := make([]Button, len(out.Buttons))
 		for i, b := range out.Buttons {
 			buttons[i] = Button(b)
 		}
 		job.Offer(buttons)
 	}
-	return out.Notice
+	return endSweep(job, out, err)
 }

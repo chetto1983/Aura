@@ -43,6 +43,48 @@ func TestShowRecordUnframesTheRecordsATurnCarries(t *testing.T) {
 	}
 }
 
+const followAuthor = "[Scheduled task mail_follow 01a221d9-2502-7170-afd4-b4ae70dbd81c]\n\n"
+
+// What a sweep told is kept beside its words for the cockpit and the model: no person reads it, and
+// what the push could not deliver still shows.
+func TestARecordOfFollowedMailShowsItsWordsAlone(t *testing.T) {
+	t.Parallel()
+	record := followAuthor + FrameFollowRecord("Ada ha risposto.", `[{"id":7}]`)
+	for content, want := range map[string]string{
+		record: "Ada ha risposto.",
+		record + "\n\nNot delivered via telegram: down": "Ada ha risposto.\n\nNot delivered via telegram: down",
+	} {
+		if got := PlainRecord(content); got != want {
+			t.Errorf("PlainRecord(%q) = %q, want %q", content, got, want)
+		}
+	}
+}
+
+func TestFollowRecordIsReadOnlyFromASweepsOwnRecord(t *testing.T) {
+	t.Parallel()
+	const data = `[{"id":7,"subject":"a & \u003cb\u003e"}]`
+	frames := FrameFollowRecord("Ada ha risposto.", data)
+	if got, note := FollowRecord(followAuthor + frames); got != data || note != "" {
+		t.Errorf("the record keeps %q and %q, want %q", got, note, data)
+	}
+	// Telegram told nobody: the cockpit's buttons are the only ones left.
+	const failed = "Not delivered via telegram: down\n\n<b>403</b>"
+	if got, note := FollowRecord(followAuthor + frames + "\n\n" + failed); got != data || note != failed {
+		t.Errorf("beside a push that failed the record keeps %q and %q, want %q and %q", got, note, data, failed)
+	}
+	for name, content := range map[string]string{
+		"a reminder whose text holds the frames": "[Scheduled task reminder 01a221d9-2502-7170-afd4-b4ae70dbd81c]\n\n" + frames,
+		"an answer that quotes a record":         "Ecco:\n" + followAuthor + frames,
+		"a record written before the data was":   followAuthor + FrameUntrustedPromptContent(WatchRecordSource, "x"),
+		"words that are not Aura's note":         followAuthor + frames + "\n\nEcco.",
+		"a subject that holds a frame":           followAuthor + FrameUntrustedPromptContent(WatchRecordSource, frames),
+	} {
+		if got, note := FollowRecord(content); got != "" || note != "" {
+			t.Errorf("%s gives %q and %q", name, got, note)
+		}
+	}
+}
+
 // A result with no frame is a trusted one or one persisted before the frame was: it is shown
 // as it is. So is anything that is not one frame from end to end.
 func TestPlainToolOutputLeavesAnUnframedResultAlone(t *testing.T) {

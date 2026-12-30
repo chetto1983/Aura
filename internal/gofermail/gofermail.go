@@ -45,8 +45,6 @@ const (
 	AccountReadTimeout = 30 * time.Second
 	// DayFilterSlack widens Gofer's date-only filters, which count days in the user's timezone.
 	DayFilterSlack = 24 * time.Hour
-	// NoSubject is what a notice quotes for a mail that has none.
-	NoSubject = "(senza oggetto)"
 )
 
 // providerNames is how a notice names an account: by its kind, never its address.
@@ -84,8 +82,9 @@ type Message struct {
 	// scanEmailRows does not fill it), so a row's draft is told by its folder.
 	Draft    bool   `json:"draft"`
 	FolderID string `json:"folder_id"`
-	// CC is on read_message's answer alone.
-	CC []Address `json:"cc"`
+	// CC and BCC are on read_message's answer alone.
+	CC  []Address `json:"cc"`
+	BCC []Address `json:"bcc"`
 }
 
 type messagePage struct {

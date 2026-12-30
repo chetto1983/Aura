@@ -176,6 +176,40 @@ is recorded there (call 2 below).
 A button pressed on a follow-up that has since changed state answers with a short toast and does
 nothing, as the alerts' "Avviso non più disponibile".
 
+### Words and buttons (operator, 2026-12-30)
+
+The operator approved a drawing after the first live line ("«Preventivo tetto»: nessuna risposta da …") read as
+a machine's. It replaces the sentences above, "Rimandami", and the choices to type back of call 6.
+
+| Case | Words | Buttons |
+|---|---|---|
+| Deadline passed | Elena Conti non ha ancora risposto alla tua mail **Preventivo tetto** di lunedì. Vuoi che prepari un sollecito? | Prepara il sollecito · Ricordamelo tra 3 giorni · Non serve più |
+| Answered | Elena Conti ha risposto alla tua mail **Preventivo tetto**. | Apri la mail · Continua a seguirla |
+| Undelivered | La tua mail **Preventivo tetto** a Elena Conti non risulta consegnata. | Apri la mail · Continua a seguirla |
+| Deadline passed, not known to be the person's mail | Elena Conti non ti ha ancora scritto dopo la mail **File** di lunedì. Vuoi che prepari un messaggio? | Prepara il messaggio · Ricordamelo tra 3 giorni · Non serve più |
+| The same, answered | Elena Conti ti ha scritto: **File**. | Apri la mail · Continua a seguirla |
+| Undelivered, not to one person alone | La tua mail **Preventivo tetto** non risulta consegnata a tutti. | Apri la mail · Continua a seguirla |
+
+- **"La tua mail" is only a mail the person sent.** The sweep reads the followed mail when it tells of it, and compares
+  its sender with the person's addresses. A received mail, an alias no identity lists and a failed read all get the
+  words that are true whoever sent it. A delivery report does not say here which address failed, so a person is named
+  only when the mail went to nobody else (To, Cc and Bcc).
+
+- **Data beside the words.** The sweep's record keeps the words and, in a second frame (`mail_follow`), which
+  follow-ups they tell and how. Only the model and the cockpit read that frame. A subject cannot forge it: the
+  frame is read only at its place in the sweep's own record, and names and subjects are folded before they enter.
+- **Buttons follow the follow-up, not the message.** The chat offers them on the newest message about a follow-up,
+  from its state in `/api/mail-follows`. A choice already made, here or elsewhere, leaves a grey line saying what
+  holds; a state that cannot be read leaves neither. An expired follow-up is deleted after 30 days too: its message
+  then keeps the question without the buttons, and typing the answer still works.
+- **With no network a choice fails at once and says so.** It never goes by itself later. A request for a reminder whose
+  chat is no longer on screen stays in that chat's message box.
+- **One text per place.** Telegram and the phone get the same sentences with the subject in «» and the day as a
+  date, because they are not redrawn later. The lock screen leaves the question out: it has no buttons.
+- **"Prepara il sollecito" sends the request at once in the chat.** The panel's button leaves the same words in the
+  message box, and the person sends them. They hold the subject, in quotes it cannot close, and neither a number nor a
+  name: the model reads them as the person's own. It finds the number in the record, or in the list of follow-ups.
+
 ### In the Aura panel (operator, 2026-12-22)
 
 Added after the approval, when the operator asked how the cockpit shows the follow-ups ("come

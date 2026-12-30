@@ -16,10 +16,10 @@ type overdue struct {
 	thread  string
 }
 
-// anchored finds where the anchor of each row is now. Gofer makes a thread id itself and moves
-// conversations to another, so silence under the old one proves nothing. It returns the rows it could
-// tell, for one message that cannot be read says nothing of the others.
-func (w *Watch) anchored(ctx context.Context, rows []overdue) ([]overdue, error) {
+// anchored finds where the anchor of each row is now, and whose it is. Gofer makes a thread id itself
+// and moves conversations to another, so silence under the old one proves nothing. It returns the rows
+// it could tell, for one message that cannot be read says nothing of the others.
+func (w *Watch) anchored(ctx context.Context, rows []overdue, own map[string]bool) ([]overdue, error) {
 	var found []overdue
 	var failed []error
 	for _, row := range rows {
@@ -32,6 +32,7 @@ func (w *Watch) anchored(ctx context.Context, rows []overdue) ([]overdue, error)
 			continue
 		}
 		row.thread = m.ThreadID
+		row.verdict.told.about(m, own)
 		found = append(found, row)
 	}
 	return found, errors.Join(failed...)
@@ -47,13 +48,13 @@ func (w *Watch) expire(ctx context.Context, identityID string, rows []overdue, t
 			moved, err := w.Store.Close(ctx, identityID, f.ID, StateExpired, f.Deadline)
 			failed = append(failed, err)
 			if moved {
-				t.count(f.ID, f.verdict)
+				t.count(f.verdict)
 			}
 		case "":
 			moved, err := w.Store.Close(ctx, identityID, f.ID, StateDropped, f.Deadline)
 			failed = append(failed, err)
 			if moved {
-				t.lose(f.Follow, "conversation gone", "non trovo più questa conversazione nella posta, quindi smetto di seguirla.")
+				t.lose(f.Follow, "conversation gone", CaseMailGone)
 			}
 		default:
 			failed = append(failed, w.moveThread(ctx, identityID, f))
@@ -76,11 +77,11 @@ func (w *Watch) moveThread(ctx context.Context, identityID string, f overdue) er
 	return err
 }
 
-// lose counts and tells a row dropped for reason: sentence is what follows its subject.
-func (t *told) lose(f Follow, reason, sentence string) {
+// lose counts and tells a row dropped for reason.
+func (t *told) lose(f Follow, reason string, c Case) {
 	logDropped(f, reason)
 	t.removed++
-	t.items = append(t.items, item{line: about(f, sentence)})
+	t.items = append(t.items, tell(f, c))
 }
 
 // logDropped says why a follow-up was dropped, in words that carry nothing of the mail's.

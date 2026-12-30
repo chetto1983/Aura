@@ -1,9 +1,12 @@
 package agui
 
 import (
+	"encoding/json"
 	"strings"
 
 	"github.com/chetto1983/aura/internal/agent"
+	"github.com/chetto1983/aura/internal/llm"
+	"github.com/chetto1983/aura/internal/mailfollow"
 	"github.com/chetto1983/aura/internal/multimodal"
 )
 
@@ -17,6 +20,27 @@ import (
 
 func displayRecord(content string) string {
 	return agent.ShowRecord(content, plainTextBlock)
+}
+
+// toldFollows is what the sweep that wrote m told, with Aura's note when its push failed; the zero
+// value for any other turn.
+func toldFollows(m llm.Message) followsTold {
+	var told followsTold
+	if m.Role != llm.RoleAssistant {
+		return told
+	}
+	data, note := agent.FollowRecord(m.Content)
+	if json.Unmarshal([]byte(data), &told.Follows) != nil {
+		return followsTold{}
+	}
+	told.FollowsNote = note
+	return told
+}
+
+// followsTold is what a sweep of followed mail told, which the cockpit draws in place of Content.
+type followsTold struct {
+	Follows     []mailfollow.Told `json:"follows,omitempty"`
+	FollowsNote string            `json:"followsNote,omitempty"`
 }
 
 // plainTextBlock fences text with a fence longer than any it holds, so no line can close it.

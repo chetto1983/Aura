@@ -1,9 +1,12 @@
 import type { ComponentProps } from 'react';
 import { act, fireEvent, render, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router';
 import { vi } from 'vitest';
+import type { MailFollow } from '../../activity/followsApi';
 import type { Approval } from '../../approvals/useApprovals';
 import { ExternalStoreChat } from '../ExternalStoreChat';
+import { ComposerDraftKeyContext } from '../unsentText';
 import { THREAD_ATTRIBUTE } from '../useHeldCard';
 import { WorkerWatchContext } from '../workers/workerWatchControls';
 import type { CoordinatorRunStatus } from '../workers/workerStream';
@@ -18,6 +21,10 @@ export interface Turn {
   readonly attachmentIds?: readonly string[];
   /** When it was stored; 9:00 when the test does not care. */
   readonly createdAt?: string;
+  /** Aura wrote it by herself, and what it told of the person's followed mail. */
+  readonly record?: boolean;
+  readonly follows?: unknown;
+  readonly followsNote?: string;
 }
 
 export const MAIN = 'main-1';
@@ -45,6 +52,15 @@ export const server = {
   /** Has a summary of the first two turns, until a /clear stands after it. */
   compacted: false,
   approvals: [] as Approval[],
+  /** The person's followed mail, or the status their read answers with. */
+  follows: [] as MailFollow[] | number,
+  /** Answer the next reads of them in place of the server, in order. */
+  followReads: [] as (() => Promise<Response>)[],
+  /** Nothing gets to the server. */
+  down: false,
+  /** Answers a choice on one; 200 leaves the mail in `chosen`'s state. */
+  answerStatus: 200,
+  chosen: 'open' as MailFollow['state'],
   runs: [] as (() => Promise<Response>)[],
   sent: [] as { readonly url: string; readonly body: Record<string, unknown> }[],
 };
@@ -63,6 +79,11 @@ export function reset() {
     rot: [],
     compacted: false,
     approvals: [],
+    follows: [],
+    followReads: [],
+    down: false,
+    answerStatus: 200,
+    chosen: 'open',
     runs: [],
     sent: [],
   });
@@ -95,6 +116,9 @@ export function part(query: URLSearchParams) {
         parentId: t.seq > first ? `msg-${String(t.seq - 1)}` : null,
         role: t.role,
         content: t.content,
+        ...(t.record === undefined ? {} : { record: t.record }),
+        ...(t.follows === undefined ? {} : { follows: t.follows }),
+        ...(t.followsNote === undefined ? {} : { followsNote: t.followsNote }),
         ...(t.attachmentIds === undefined ? {} : { attachmentIds: t.attachmentIds }),
         createdAt: t.createdAt ?? '2026-12-27T09:00:00Z',
       })),
@@ -105,6 +129,7 @@ export function part(query: URLSearchParams) {
 }
 
 function respond(url: string, init?: RequestInit): Promise<Response> {
+  if (server.down) return Promise.reject(new TypeError('Failed to fetch'));
   const { pathname, searchParams, search } = new URL(url, 'http://x');
   if (pathname === `/threads/${MAIN}/messages` || pathname === '/threads/other/messages') {
     server.asked.push(search);
@@ -119,6 +144,8 @@ function respond(url: string, init?: RequestInit): Promise<Response> {
   // No run outlives its server.
   if (pathname.startsWith('/agent/runs/') && init?.method !== 'POST')
     return Promise.resolve(new Response('', { status: 404 }));
+  if (pathname.startsWith('/api/mail-follows'))
+    return server.followReads.shift()?.() ?? Promise.resolve(followed(pathname, init));
   if (pathname === '/api/approvals') return Promise.resolve(jsonResponse(server.approvals));
   if (init?.method === 'POST') {
     const body = typeof init.body === 'string' ? (JSON.parse(init.body) as object) : {};
@@ -166,6 +193,23 @@ function respond(url: string, init?: RequestInit): Promise<Response> {
   return Promise.resolve(jsonResponse([]));
 }
 
+function followed(pathname: string, init?: RequestInit): Response {
+  const { follows } = server;
+  if (init?.method !== 'POST')
+    return typeof follows === 'number'
+      ? new Response('no', { status: follows })
+      : jsonResponse(follows);
+  const body = typeof init.body === 'string' ? (JSON.parse(init.body) as object) : {};
+  server.sent.push({ url: pathname, body: { ...body } });
+  if (server.answerStatus !== 200) return new Response('{}', { status: server.answerStatus });
+  if (typeof follows !== 'number') {
+    server.follows = follows.map((row) =>
+      pathname.includes(`/${String(row.id)}/`) ? { ...row, state: server.chosen } : row,
+    );
+  }
+  return jsonResponse({});
+}
+
 export function answering(text: string, head: number, leaf: number) {
   return () =>
     Promise.resolve(
@@ -201,8 +245,13 @@ export function held(give = () => Promise.resolve(new Response('', { status: 500
 type Props = Partial<ComponentProps<typeof ExternalStoreChat>>;
 const DEFAULTS: Props = { mainChat: true };
 
-/** `coordinator`: the run the workers' stream reports as the chat opens. */
-export function open(props: Props = DEFAULTS, coordinator?: CoordinatorRunStatus) {
+/** `coordinator`: the run the workers' stream reports as the chat opens. `draftKey`: whose text the
+ * composer keeps, as the shell says it. */
+export function open(
+  props: Props = DEFAULTS,
+  coordinator?: CoordinatorRunStatus,
+  draftKey: string | null = null,
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
   });
@@ -214,14 +263,18 @@ export function open(props: Props = DEFAULTS, coordinator?: CoordinatorRunStatus
     watchWorker: () => undefined,
     viewReport: () => undefined,
   };
-  const chat = (now: Props) => (
+  const chat = (now: Props, key: string | null) => (
     <QueryClientProvider client={client}>
-      <WorkerWatchContext value={watch}>
-        <ExternalStoreChat threadId={MAIN} {...now} />
-      </WorkerWatchContext>
+      <MemoryRouter>
+        <WorkerWatchContext value={watch}>
+          <ComposerDraftKeyContext value={key}>
+            <ExternalStoreChat threadId={MAIN} {...now} />
+          </ComposerDraftKeyContext>
+        </WorkerWatchContext>
+      </MemoryRouter>
     </QueryClientProvider>
   );
-  const view = render(chat(props));
+  const view = render(chat(props, draftKey));
   return {
     client,
     page: view.container,
@@ -230,8 +283,8 @@ export function open(props: Props = DEFAULTS, coordinator?: CoordinatorRunStatus
       fireEvent.change(field, { target: { value: text } });
       fireEvent.keyDown(field, { key: 'Enter', code: 'Enter' });
     },
-    show: (now: Props) => {
-      view.rerender(chat(now));
+    show: (now: Props, key = draftKey) => {
+      view.rerender(chat(now, key));
     },
   };
 }

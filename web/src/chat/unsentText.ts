@@ -48,6 +48,11 @@ export function registerComposer(composer: OpenComposer): () => void {
   };
 }
 
+/** Whether the composer on screen is another chat's. */
+export function isAway(key: string): boolean {
+  return open !== undefined && open.key !== key;
+}
+
 /** Puts back a text that was taken for a send and not sent, ahead of what was typed since. The
  * composer that sent it may be gone by now, or show another conversation. */
 export function giveBackUnsent(key: string, text: string): void {

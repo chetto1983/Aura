@@ -226,7 +226,7 @@ func (d *Dispatch) Dispatch(ctx context.Context, task Task, c *Claim) (err error
 	task, workplace := d.homeTask(ctx, task, c.RunID)
 	var told toldText
 	job := Job{TaskID: task.ID, Payload: task.Payload, StepBudget: task.StepBudget, RunID: c.RunID, MissedSince: c.MissedSince, OriginConversationID: workplace, Tell: told.tell}
-	// Buttons go out with a notice: where none goes, the handler writes the choices in its words.
+	// Buttons go out with a notice; where none goes, the cockpit draws them beside the record.
 	if task.NotifyRoute != string(RouteStdout) && task.NotifyRoute != string(RouteNone) {
 		job.Offer = told.offer
 	}

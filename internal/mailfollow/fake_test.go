@@ -20,7 +20,8 @@ import (
 // settings, which empties the unified folders for it. fail is an error by "tool" or "tool/target",
 // where target is the account or the folders searched; hang is an account whose search ends only
 // with its context, endless one whose search never runs out of pages. An anchor "account/thread" is a
-// message of that thread; threads puts one in another thread, or, with "", takes the message away.
+// message of that thread, sent by the account to Ada alone unless anchors says otherwise; threads puts
+// one in another thread, or, with "", takes the message away.
 type fakeGofer struct {
 	mu            sync.Mutex
 	accounts      []map[string]any
@@ -30,6 +31,7 @@ type fakeGofer struct {
 	fail          map[string]error
 	hang, endless string
 	threads       map[string]string
+	anchors       map[string]map[string]any
 	calls         []string
 }
 
@@ -42,7 +44,7 @@ func newGofer() *fakeGofer {
 		accounts:   []map[string]any{goferAccount("a1", "me@example.com", "gmail"), goferAccount("a2", "me@example.org", "imap")},
 		identities: []string{"me@example.com", "me@example.org"},
 		mail:       map[string][]map[string]any{}, off: map[string]bool{}, noFolder: map[string]bool{},
-		fail: map[string]error{}, threads: map[string]string{},
+		fail: map[string]error{}, threads: map[string]string{}, anchors: map[string]map[string]any{},
 	}
 }
 
@@ -141,7 +143,13 @@ func (f *fakeGofer) Call(ctx context.Context, tool string, args map[string]any) 
 			// What the mount hands over when the fork's tool answers an error.
 			return "", mcp.DecodeToolCallError("mail", tool, "no message with that ID")
 		}
-		out = map[string]any{"id": target, "account_id": of, "thread_id": thread}
+		message := map[string]any{
+			"id": target, "account_id": of, "thread_id": thread,
+			"from": address("", map[string]string{"a1": "me@example.com", "a2": "me@example.org"}[of]),
+			"to":   []any{address("Ada Rossi", "ada@example.net")},
+		}
+		maps.Copy(message, f.anchors[target])
+		out = message
 	case "search_messages":
 		if f.hang == account {
 			<-ctx.Done()

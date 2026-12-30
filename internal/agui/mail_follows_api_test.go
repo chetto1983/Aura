@@ -60,7 +60,7 @@ func followRow(id int64, state mailfollow.State, changed time.Time) mailfollow.F
 	}
 	return mailfollow.Follow{
 		ID: id, State: state, Counterpart: "Marco", Subject: "Offerta", ChangedAt: changed.In(rome),
-		Deadline: time.Date(2026, 12, 28, 9, 30, 0, 123456000, rome),
+		AnchorAt: time.Date(2026, 12, 21, 0, 30, 0, 0, rome), Deadline: time.Date(2026, 12, 25, 20, 30, 0, 123456000, rome),
 	}
 }
 
@@ -103,8 +103,10 @@ func TestListFollowsIsTheCallersOnly(t *testing.T) {
 	got := listedFollows(t, callFollows(s, http.MethodGet, "/api/mail-follows", "alice", ""))
 	want := map[string]any{
 		"id": float64(7), "state": "open", "counterpart": "Marco", "subject": "Offerta",
-		"deadline": "2026-12-28T08:30:00Z", "changed_at": row.ChangedAt.UTC().Format(time.RFC3339),
+		"deadline": "2026-12-25T19:30:00Z", "changed_at": row.ChangedAt.UTC().Format(time.RFC3339),
 		"conversation_id": followConv,
+		// The days are those of the person's zone, and the reminder comes in working hours.
+		"sent_on": "2026-12-21", "remind_on": "2026-12-28",
 	}
 	if len(got) != 1 || len(got[0]) != len(want) {
 		t.Fatalf("rows %v", got)
@@ -123,14 +125,14 @@ func TestListFollowsIsTheCallersOnly(t *testing.T) {
 	}
 }
 
-func TestListFollowsKeepsWhatStillMatters(t *testing.T) {
-	old, recent := time.Now().Add(-10*24*time.Hour), time.Now().Add(-48*time.Hour)
-	stale := time.Now().Add(-73 * time.Hour)
+// Every one Aura still keeps, the stopped ones too: a message in the chat shows what became of the
+// mail it is about, however long ago. The panel shows fewer (web/src/activity/WaitingSection.tsx).
+func TestListFollowsHoldsEveryStateAMessageCanAskAbout(t *testing.T) {
+	old := time.Now().Add(-10 * 24 * time.Hour)
 	rows := []mailfollow.Follow{
 		followRow(1, mailfollow.StateOpen, old), followRow(2, mailfollow.StateExpired, old),
-		followRow(3, mailfollow.StateAnswered, recent), followRow(4, mailfollow.StateUndelivered, recent),
-		followRow(5, mailfollow.StateAnswered, stale), followRow(6, mailfollow.StateUndelivered, stale),
-		followRow(7, mailfollow.StateDropped, recent),
+		followRow(3, mailfollow.StateAnswered, old), followRow(4, mailfollow.StateUndelivered, old),
+		followRow(5, mailfollow.StateDropped, old),
 	}
 	s := followServer(&fakeMailFollows{rows: map[string][]mailfollow.Follow{"alice": rows}}, &fakeConvStore{})
 	var ids []float64
@@ -140,8 +142,19 @@ func TestListFollowsKeepsWhatStillMatters(t *testing.T) {
 			t.Errorf("a row without an origin: conversation_id %v, present %v", value, ok)
 		}
 	}
-	if !slices.Equal(ids, []float64{1, 2, 3, 4}) {
+	if !slices.Equal(ids, []float64{1, 2, 3, 4, 5}) {
 		t.Fatalf("listed %v", ids)
+	}
+}
+
+// The panel and the message name a mail with the same words, cut alike.
+func TestAFollowIsNamedAsItsMessageNamesIt(t *testing.T) {
+	row := followRow(7, mailfollow.StateExpired, time.Now())
+	row.Counterpart, row.Subject = strings.Repeat("è", 200), strings.Repeat("x", 200)
+	s := followServer(&fakeMailFollows{rows: map[string][]mailfollow.Follow{"alice": {row}}}, &fakeConvStore{})
+	got := listedFollows(t, callFollows(s, http.MethodGet, "/api/mail-follows", "alice", ""))[0]
+	if got["counterpart"] != mailfollow.Name(row.Counterpart) || got["subject"] != mailfollow.Title(row.Subject) {
+		t.Fatalf("row %v", got)
 	}
 }
 

@@ -91,7 +91,7 @@ func TestSweepDropsAMergedConversationFromPostgres(t *testing.T) {
 	merged.AnchorID, merged.Deadline = "a1/t-1", now.Add(-time.Hour)
 	gone := upsert(t, s, owner, merged)
 	kept := conversation("t-2")
-	kept.Deadline = now.Add(72 * time.Hour)
+	kept.AnchorID, kept.Deadline = "a1/t-2", now.Add(72*time.Hour)
 	upsert(t, s, owner, kept)
 	mail := newGofer()
 	mail.threads["a1/t-1"] = "t-2"
@@ -112,7 +112,7 @@ func TestSweepDropsAMergedConversationFromPostgres(t *testing.T) {
 	}
 	replyFrom(mail, "a1", "t-2", "Ada", now.Add(-time.Minute))
 	out, err := w.Tick(context.Background(), owner)
-	if err != nil || out.Notice != "«Ricambi è»: ha scritto Ada." {
+	if err != nil || out.Notice != "Ada ha risposto alla tua mail «Ricambi è»." {
 		t.Fatalf("%+v, %v", out, err)
 	}
 }
