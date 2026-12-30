@@ -143,6 +143,7 @@ async function fill(page: Page, lines: Locator) {
   for (let n = 1; n <= 30; n += 1) await push(page, STEPS, step(n));
   await expect(lines).toHaveCount(30);
   await expect(lines.last()).toBeInViewport();
+  await expect.poll(async () => (await position(page)).left).toBeLessThan(1);
 }
 
 test('a job’s sheet follows its steps, and leaves a reader who scrolled up', async ({ page }) => {
@@ -166,6 +167,12 @@ test('a job’s sheet follows its steps, and leaves a reader who scrolled up', a
     return hit?.closest('header') === null ? 'steps' : 'header';
   });
   expect(top).toBe('header');
+
+  // A line that grows with nothing new read keeps the end in view.
+  await lines.last().evaluate((line) => {
+    line.style.paddingBottom = '3rem';
+  });
+  await expect.poll(async () => (await position(page)).left).toBeLessThan(1);
 
   await push(page, STEPS, step(31));
   await expect(lines).toHaveCount(31);

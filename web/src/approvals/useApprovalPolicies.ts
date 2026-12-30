@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { LocalText } from '../governance/mcpApi';
 import { APPROVAL_GRANTS_KEY } from './useApprovalGrants';
 
 // useApprovalPolicies is the data layer over the per-identity ask/deny tool policies
@@ -31,6 +32,8 @@ export interface PolicyTool {
   readonly summary: string;
   /** The title an MCP server declares for its tool, in the server's language. */
   readonly title?: string;
+  /** What the connectors' page calls the tool's MCP server. */
+  readonly server?: LocalText;
   readonly actions?: readonly string[];
 }
 

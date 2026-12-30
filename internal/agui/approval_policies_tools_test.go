@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"github.com/chetto1983/aura/internal/agent/tools"
+	"github.com/chetto1983/aura/internal/mcp"
+	mcpmanager "github.com/chetto1983/aura/internal/mcp/manager"
 )
 
 // specTool is a registered tool reduced to its spec, which is all the policy form reads.
@@ -76,6 +78,56 @@ func TestListPolicyToolsTitle(t *testing.T) {
 	}
 	if _, present := got[1]["title"]; present {
 		t.Errorf("a tool without a title carries the key: %v", got[1])
+	}
+}
+
+// A step of a background job is named after its server, in the words of the connectors' page.
+func TestListPolicyToolsServerName(t *testing.T) {
+	s := NewServer(nil, nil, ServerConfig{})
+	s.SetPolicyTools(registeredTools{
+		specTool{Name: "docs__read", MCPServer: "docs"},
+		specTool{Name: "gone__read", MCPServer: "gone"},
+		specTool{Name: "sheets__run", MCPServer: "sheets"},
+		specTool{Name: "web_search"},
+	})
+	read := func() map[string]any {
+		t.Helper()
+		rec := policyRequest(t, s, http.MethodGet, "/api/approvals/policies/tools", "", policyOwner)
+		var got []struct {
+			Name   string `json:"name"`
+			Server any    `json:"server"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+			t.Fatalf("body %s: %v", rec.Body, err)
+		}
+		names := map[string]any{}
+		for _, item := range got {
+			names[item.Name] = item.Server
+		}
+		return names
+	}
+	if got := read(); got["docs__read"] != nil {
+		t.Fatalf("without the connectors' board a server has a name: %v", got)
+	}
+
+	entry, _ := mcpmanager.LookupCatalogSource("recipe:gridcraft")
+	if entry.Title.IT == "" {
+		t.Fatal("the bundled recipe has no words")
+	}
+	s.SetGovernanceProviders(GovernanceProviders{MCP: &scriptedMCPBoard{
+		doc: mcp.ManagedConfig{MCPServers: map[string]mcp.ManagedServer{
+			"docs": {}, "sheets": {Source: "recipe:gridcraft"},
+		}},
+		titles: map[string]string{"docs": "Docs of Mine"},
+	}})
+	want := map[string]any{
+		"docs__read":  map[string]any{"it": "Docs of Mine", "en": "Docs of Mine"},
+		"gone__read":  nil,
+		"sheets__run": map[string]any{"it": entry.Title.IT, "en": entry.Title.EN},
+		"web_search":  nil,
+	}
+	if got := read(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("server names = %v\nwant %v", got, want)
 	}
 }
 

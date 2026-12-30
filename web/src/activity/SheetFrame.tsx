@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { usePhoneShell } from '../shell/breakpoints';
@@ -8,7 +8,25 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 
 // The frame of the panel's sheets: in the middle of the page, and from the bottom on a phone.
 
-const NAME_CLASS = 'font-display text-[1.25rem] font-semibold text-text [overflow-wrap:anywhere]';
+const NAME_CLASS =
+  'line-clamp-2 font-display text-[1.25rem] font-semibold text-text [overflow-wrap:anywhere]';
+
+/** Whether the name at the top, two lines at most, lost its end. */
+function useCut(name: string) {
+  const [heading, setHeading] = useState<HTMLHeadingElement | null>(null);
+  const [cut, setCut] = useState(false);
+  useEffect(() => {
+    if (heading === null) return undefined;
+    const sizes = new ResizeObserver(() => {
+      setCut(heading.scrollHeight > heading.clientHeight + 1);
+    });
+    sizes.observe(heading);
+    return () => {
+      sizes.disconnect();
+    };
+  }, [heading, name]);
+  return { setHeading, cut };
+}
 
 export function SheetFrame({
   name,
@@ -27,6 +45,7 @@ export function SheetFrame({
 }) {
   const { t } = useTranslation();
   const phone = usePhoneShell();
+  const { setHeading, cut } = useCut(name);
   // The name, the state and the way out stay while what is under them scrolls. `top` is where the
   // sheet's own padding would hold them short of its edge; the margins give it back.
   const body = (heading: ReactNode, top: string) => (
@@ -52,6 +71,11 @@ export function SheetFrame({
         </div>
         {state}
       </header>
+      {cut ? (
+        <p aria-hidden="true" className="text-[0.9375rem] text-text [overflow-wrap:anywhere]">
+          {name}
+        </p>
+      ) : null}
       {children}
     </div>
   );
@@ -60,7 +84,12 @@ export function SheetFrame({
     return (
       <Drawer open side="bottom" hideHeader title={name} onClose={onClose}>
         <div className="px-4 pb-4">
-          {body(<h2 className={`line-clamp-2 ${NAME_CLASS}`}>{name}</h2>, 'top-0')}
+          {body(
+            <h2 ref={setHeading} className={NAME_CLASS}>
+              {name}
+            </h2>,
+            'top-0',
+          )}
         </div>
       </Drawer>
     );
@@ -78,7 +107,12 @@ export function SheetFrame({
         aria-describedby={undefined}
         className="max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-md overflow-y-auto"
       >
-        {body(<DialogTitle className={NAME_CLASS}>{name}</DialogTitle>, '-top-4 -mt-4 pt-4')}
+        {body(
+          <DialogTitle ref={setHeading} className={NAME_CLASS}>
+            {name}
+          </DialogTitle>,
+          '-top-4 -mt-4 pt-4',
+        )}
       </DialogContent>
     </Dialog>
   );

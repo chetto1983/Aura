@@ -207,3 +207,22 @@ it('reads a page’s site on a browser with no URL.parse', () => {
   expect(summarizeArgs('web_fetch', '{"url":"non un indirizzo"}')).toBe('');
   vi.restoreAllMocks();
 });
+
+describe('summarizeArgs — a job’s sheet names files', () => {
+  it.each<[string, Record<string, unknown>, string]>([
+    ['send_file', { path: '/workspace/artifacts/confronto.xlsx' }, 'confronto.xlsx'],
+    ['send_file', { path: 'artifacts/confronto.xlsx' }, 'confronto.xlsx'],
+    ['read_file', { path: '/workspace/docs/' }, 'docs'],
+    ['read_file', { path: '/workspace' }, ''],
+    ['fs_read', { path: '/workspace/a/b c.md' }, 'b c.md'],
+    ['shell_exec', { command: '/workspace/run.sh --out /tmp/a' }, '/workspace/run.sh --out /tmp/a'],
+    ['web_search', { query: 'pro/contro' }, 'pro/contro'],
+  ])('%s %o → "%s"', (tool, args, expected) => {
+    expect(summarizeArgs(tool, JSON.stringify(args), true)).toBe(expected);
+  });
+
+  it('cuts a long path to its name, not to its beginning', () => {
+    const path = `/workspace/${'cartella/'.repeat(20)}confronto.xlsx`;
+    expect(summarizeArgs('read_file', JSON.stringify({ path }), true)).toBe('confronto.xlsx');
+  });
+});

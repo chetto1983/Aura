@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"github.com/chetto1983/aura/internal/agent/tools"
+	"github.com/chetto1983/aura/internal/mcp"
+	mcpmanager "github.com/chetto1983/aura/internal/mcp/manager"
 )
 
 // policyToolLister is the agent's tool registry, built-ins and mounted MCP tools alike, as
@@ -23,10 +25,12 @@ func (s *Server) SetPolicyTools(registry policyToolLister) { s.policyTools = reg
 // tool, because the gateway keys a policy on the action of those tools alone
 // (gateway.subjectFor): `skill` has actions too, and a policy on one of them would never match.
 type policyToolItem struct {
-	Name    string   `json:"name"`
-	Summary string   `json:"summary"`
-	Title   string   `json:"title,omitempty"`
-	Actions []string `json:"actions,omitempty"`
+	Name    string `json:"name"`
+	Summary string `json:"summary"`
+	Title   string `json:"title,omitempty"`
+	// Server is what the connectors' page calls the tool's MCP server.
+	Server  *mcpmanager.LocalText `json:"server,omitempty"`
+	Actions []string              `json:"actions,omitempty"`
 }
 
 func (s *Server) handleListPolicyTools(w http.ResponseWriter, _ *http.Request) {
@@ -35,10 +39,17 @@ func (s *Server) handleListPolicyTools(w http.ResponseWriter, _ *http.Request) {
 		return
 	}
 	registered := s.policyTools.All()
+	var servers map[string]mcp.ManagedServer
+	if s.governance.MCP != nil {
+		servers = s.governance.MCP.Servers().MCPServers
+	}
 	items := make([]policyToolItem, 0, len(registered))
 	for _, tool := range registered {
 		spec := tool.Spec()
 		item := policyToolItem{Name: spec.Name, Summary: spec.Summary, Title: SanitizeString(spec.Title)}
+		if server, ok := servers[spec.MCPServer]; ok {
+			item.Server = s.serverTitle(spec.MCPServer, server)
+		}
 		if spec.Multiplexed {
 			item.Actions = actionEnum(spec.Parameters)
 		}
@@ -46,6 +57,16 @@ func (s *Server) handleListPolicyTools(w http.ResponseWriter, _ *http.Request) {
 	}
 	slices.SortFunc(items, func(a, b policyToolItem) int { return strings.Compare(a.Name, b.Name) })
 	writeJSON(w, items)
+}
+
+// serverTitle is nil for a server with no name in words.
+func (s *Server) serverTitle(name string, server mcp.ManagedServer) *mcpmanager.LocalText {
+	title := s.wordsOf(name, server).Title
+	title.IT, title.EN = SanitizeString(title.IT), SanitizeString(title.EN)
+	if title.IT == "" && title.EN == "" {
+		return nil
+	}
+	return &title
 }
 
 // actionEnum reads the values a tool's schema allows for its `action` argument.

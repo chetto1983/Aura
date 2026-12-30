@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../i18n/i18n';
 import { FakeEventSource } from '../test/fakeEventSource';
 import { JOB, renderJobs, serveJobs } from '../test/jobServer';
+import type { PolicyTool } from '../approvals/useApprovalPolicies';
 import type { ActivityRow } from './activityApi';
 
 vi.mock('../admin/useAdmin', () => ({
@@ -254,13 +255,55 @@ describe('a background job in the activity panel', () => {
     call('w1-feedbeef', 'c4', 'web_search', { query: 'prezzi' });
     think('w1-feedbeef', 'r3');
     await waitFor(() => {
-      expect(lines()).toEqual(['office__run', 'Ricerca sul web: prezzi', 'Ragionamento']);
+      expect(lines()).toEqual(['office', 'Ricerca sul web: prezzi', 'Ragionamento']);
     });
     server.setRows([{ ...JOB, status: 'done' }]);
     await act(() => client.invalidateQueries({ queryKey: ['activity'] }));
     await waitFor(() => {
-      expect(lines()).toEqual(['office__run', 'Ricerca sul web: prezzi']);
+      expect(lines()).toEqual(['office', 'Ricerca sul web: prezzi']);
     });
+  });
+
+  it('says a server’s calls in a row as one line, under the name the person knows', async () => {
+    const server = { it: 'Fogli di calcolo', en: 'Spreadsheets' };
+    const tools: PolicyTool[] = [
+      { name: 'grid__open', summary: '', title: 'Open workbook', server },
+      { name: 'grid__run', summary: '', title: 'Write range', server },
+    ];
+    serveJobs([JOB], tools);
+    renderJobs();
+    const sheet = await openSheet();
+    workerStatus('w1-feedbeef', 'running');
+    call('w1-feedbeef', 'c1', 'grid__open', { path: '/workspace/artifacts/conti.xlsx' });
+    think('w1-feedbeef', 'r1');
+    for (const cell of ['A1', 'A2', 'A3']) {
+      call('w1-feedbeef', cell, 'grid__run', { range: `Confronto!${cell}` });
+    }
+    call('w1-feedbeef', 'c2', 'web_search', { query: 'prezzi' });
+    call('w1-feedbeef', 'c3', 'grid__run', { range: 'Confronto!B1' });
+    // A server the list does not hold is told by its part of the tool's name.
+    call('w1-feedbeef', 'c4', 'notes__read', { path: '/workspace/a.md' });
+    await waitFor(() => {
+      expect(
+        within(sheet)
+          .getAllByRole('listitem')
+          .map((item) => item.textContent),
+      ).toEqual(['Fogli di calcolo', 'Ricerca sul web: prezzi', 'Fogli di calcolo', 'notes']);
+    });
+  });
+
+  it('names a file in a step, never its path', async () => {
+    serveJobs([JOB]);
+    renderJobs();
+    const sheet = await openSheet();
+    workerStatus('w1-feedbeef', 'running');
+    call('w1-feedbeef', 'c1', 'send_file', { path: '/workspace/artifacts/confronto.xlsx' });
+    call('w1-feedbeef', 'c2', 'fs_read', { path: '/workspace/documents/offerta.pdf' });
+    await waitFor(() => {
+      expect(sheet).toHaveTextContent('Consegna di un file: confronto.xlsx');
+      expect(sheet).toHaveTextContent('offerta.pdf');
+    });
+    expect(sheet).not.toHaveTextContent('/');
   });
 
   it('offers no stop for a job that only waits for an answer', async () => {
@@ -293,7 +336,28 @@ function measured(sheet: HTMLElement, top: number) {
   });
 }
 
+/** Reports the size of what is observed when its words change, as a browser does. */
+class Sizes {
+  private readonly watch: MutationObserver;
+  constructor(report: () => void) {
+    this.watch = new MutationObserver(report);
+  }
+  observe(element: Element) {
+    this.watch.observe(element, { childList: true, subtree: true, characterData: true });
+  }
+  unobserve() {
+    this.watch.disconnect();
+  }
+  disconnect() {
+    this.watch.disconnect();
+  }
+}
+
 describe('the steps of an open job', () => {
+  beforeEach(() => {
+    vi.stubGlobal('ResizeObserver', Sizes);
+  });
+
   async function running(children = ['w1-feedbeef']) {
     serveJobs([{ ...JOB, children }]);
     renderJobs();

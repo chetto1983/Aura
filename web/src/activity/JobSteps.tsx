@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ThreadMessageLike } from '@assistant-ui/react';
 import { useTranslation } from 'react-i18next';
 import { stepWords } from '../chat/stepWords';
-import { useToolLabel } from '../chat/toolLabel';
+import { useServerLabel, useToolLabel } from '../chat/toolLabel';
 import { openWorkerStream, type WorkerStatus } from '../chat/workers/workerStream';
 
 // The steps of a job's workers, in the words the chat's own steps use. A reader at the end of
@@ -58,21 +58,25 @@ function useFollowedEnd() {
     };
     // A scroll does not bubble: it is heard on its way down.
     document.addEventListener('scroll', onScroll, true);
+    // By their size, not by what is read: a line also grows after its read, when a tool's title
+    // or a font arrives late.
+    const sizes = new ResizeObserver(() => {
+      const scroller = scrollerOf(root.current);
+      if (scroller === null) return;
+      // Asked here too: the reader may have scrolled and its event not arrived yet.
+      note(reader.current, scroller);
+      if (!reader.current.pinned) return;
+      // To the end, not to the step: what stands under the steps, Stop among it, keeps its place.
+      scroller.scrollTop = scroller.scrollHeight;
+      reader.current.top = scroller.scrollTop;
+    });
+    if (root.current !== null) sizes.observe(root.current);
     return () => {
       document.removeEventListener('scroll', onScroll, true);
+      sizes.disconnect();
     };
   }, []);
-  const follow = useCallback(() => {
-    const scroller = scrollerOf(root.current);
-    if (scroller === null) return;
-    // Asked here too: the reader may have scrolled and its event not arrived yet.
-    note(reader.current, scroller);
-    if (!reader.current.pinned) return;
-    // To the end, not to the step: what stands under the steps, Stop among it, keeps its place.
-    scroller.scrollTop = scroller.scrollHeight;
-    reader.current.top = scroller.scrollTop;
-  }, []);
-  return { root, follow };
+  return root;
 }
 
 function partsOf(messages: readonly ThreadMessageLike[]): readonly StepPart[] {
@@ -129,7 +133,6 @@ function WorkerSteps({
   status,
   heading,
   unfinished,
-  onDrawn,
 }: {
   readonly conversationId: string;
   readonly childId: string;
@@ -137,22 +140,22 @@ function WorkerSteps({
   /** Set when the job has more than one worker. */
   readonly heading: string | undefined;
   readonly unfinished: boolean;
-  readonly onDrawn: () => void;
 }) {
   const { t } = useTranslation();
   const toolLabel = useToolLabel();
+  const serverLabel = useServerLabel();
   const { parts, failed } = useWorkerRead(conversationId, childId, status);
-  // On every read, not on a new step only: a step's words arrive after it, and may wrap. In the
-  // commit itself, before the next frame.
-  useLayoutEffect(() => {
-    onDrawn();
-  }, [failed, onDrawn, parts]);
-  // The thinking is shown only while it is the last thing done, and lines that repeat are one.
+  // The thinking is shown only while it is the last thing done, and lines that repeat are one: a
+  // server's calls are told by its name alone.
   const lines = parts
     .filter((part, i) => part.type === 'tool-call' || (unfinished && i === parts.length - 1))
-    .map((part) =>
-      stepWords(part.type === 'tool-call' ? part : undefined, t('chat.reasoning.label'), toolLabel),
-    )
+    .map((part) => {
+      const call = part.type === 'tool-call' ? part : undefined;
+      return (
+        serverLabel(call?.toolName ?? '') ??
+        stepWords(call, t('chat.reasoning.label'), toolLabel, true)
+      );
+    })
     .filter((line, i, all) => line !== all[i - 1]);
   return (
     <section className="min-w-0">
@@ -190,7 +193,7 @@ export function JobSteps({
   readonly unfinished: boolean;
 }) {
   const { t } = useTranslation();
-  const { root, follow } = useFollowedEnd();
+  const root = useFollowedEnd();
   return (
     <div ref={root} className="flex min-w-0 flex-col gap-3">
       {childIds.map((childId, i) => (
@@ -201,7 +204,6 @@ export function JobSteps({
           status={statuses.get(childId)}
           heading={childIds.length > 1 ? t('activity.job.part', { n: i + 1 }) : undefined}
           unfinished={unfinished}
-          onDrawn={follow}
         />
       ))}
     </div>

@@ -93,39 +93,57 @@ function firstLine(value: string): string {
   return nl >= 0 ? value.slice(0, nl) : value;
 }
 
+/** The file at the end of a path of the workspace. */
+function fileName(path: string): string {
+  return (
+    path
+      .replace(/^\/workspace(?=\/|$)/, '')
+      .replace(/\/+$/, '')
+      .split('/')
+      .at(-1) ?? ''
+  );
+}
+
 /**
  * One-line humanized args summary per tool family (§3.2). Returns '' while the
- * streamed JSON is not yet parseable — the summary appears when it is.
+ * streamed JSON is not yet parseable — the summary appears when it is. With `fileNames` a file is
+ * its name alone.
  */
-export function summarizeArgs(toolName: string, argsText: string): string {
+export function summarizeArgs(toolName: string, argsText: string, fileNames = false): string {
   if (argsText.length === 0) return '';
   const args = parseArgs(argsText);
   if (args === null) return '';
 
   let out: string | undefined;
+  let max = SUMMARY_MAX;
+  let isPath = false;
   if (Object.hasOwn(SUBJECTS, toolName)) {
     out = SUBJECTS[toolName]?.(args);
   } else if (toolName.endsWith('_search')) {
     out = str(args.query);
   } else if (toolName.startsWith('fs_')) {
     out = str(args.path);
+    isPath = true;
   } else if (toolName === 'shell_exec' || toolName === 'sandbox_exec') {
     const command = str(args.command);
-    out = command === undefined ? undefined : cap(firstLine(command), COMMAND_MAX);
+    return command === undefined ? '' : cap(firstLine(command), COMMAND_MAX);
   } else if (toolName.startsWith('memory_')) {
     const verb = toolName.slice('memory_'.length);
     const subject = str(args.query) ?? str(args.key) ?? '';
     out = subject.length > 0 ? `${verb} "${subject}"` : verb;
   } else if (toolName === 'send_file') {
     out = str(args.filename) ?? str(args.path);
+    isPath = true;
   } else if (toolName.includes('__')) {
     // MCP tools (server__tool) keep the longer cap.
     out = firstString(args);
   } else {
-    const first = firstString(args);
-    out = first === undefined ? undefined : cap(first, COMMAND_MAX);
+    out = firstString(args);
+    max = COMMAND_MAX;
   }
-  return out === undefined ? '' : cap(out, SUMMARY_MAX);
+  if (out === undefined) return '';
+  if (fileNames && (isPath || /^\/workspace(\/|$)/.test(out))) out = fileName(out);
+  return cap(out, max);
 }
 
 /**

@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router';
 import { vi } from 'vitest';
 import { ActivityPanel } from '../activity/ActivityPanel';
 import type { ActivityRow } from '../activity/activityApi';
+import type { PolicyTool } from '../approvals/useApprovalPolicies';
 import { JobSheetProvider } from '../activity/JobSheetProvider';
 import { FakeEventSource } from './fakeEventSource';
 import { snapshot, urlOf } from './activityServer';
@@ -21,7 +22,7 @@ export const JOB: ActivityRow = {
   children: ['w1-feedbeef'],
 };
 
-export function serveJobs(rows: ActivityRow[]) {
+export function serveJobs(rows: ActivityRow[], tools: readonly PolicyTool[] = []) {
   let current = rows;
   const posts: { url: string; body: unknown }[] = [];
   const queued = new Map<string, { job_id: string; attempt_count: number }>();
@@ -35,6 +36,8 @@ export function serveJobs(rows: ActivityRow[]) {
     } else if (init?.method === 'POST') {
       posts.push({ url, body: JSON.parse(typeof init.body === 'string' ? init.body : 'null') });
       body = { status: 'cancelling' };
+    } else if (url === '/api/approvals/policies/tools') {
+      body = tools;
     } else if (url.startsWith('/api/activity')) {
       const base = snapshot({ upcoming: [] });
       body = { ...base, days: [{ ...base.days[0], rows: current }, base.days[1]] };
