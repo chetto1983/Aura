@@ -1,6 +1,4 @@
 import { describe, expect, it, vi } from 'vitest';
-import { HttpError } from '@/api/json';
-import i18n from '@/i18n/i18n';
 import {
   errorMessage,
   bulkApply,
@@ -11,6 +9,8 @@ import {
   withField,
   type DocumentsFilter,
 } from './documentsApi';
+import { HttpError } from '@/api/json';
+import i18n from '@/i18n/i18n';
 
 describe('errorMessage', () => {
   it('says a failed write in the page’s own words, never in the server’s', async () => {
