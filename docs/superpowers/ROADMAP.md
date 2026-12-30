@@ -137,7 +137,7 @@ Agreed by the four sessions on 2026-12-27, at the operator's request. It changes
 | Session | Now | Then | After the week of use |
 |---|---|---|---|
 | Main chat | background-work, Tasks 1 and 2 | The fixes of the week of use | What the week missed of background-work and the call (Next 7 with 5); settings-redesign-2b, the rail on a desktop (Next 1), Memoria and the icons (Next 4, 6) |
-| Idee di design | The Gofer fork (0.30.0-aura.7) and its upstream PRs; the fixes of the week of use; what phone notifications 1 and 2 owe | embedding-burst | The Feed page (Next 7, 8); the scheduled task's card (Next 3) |
+| Idee di design | The Gofer fork and its upstream PRs; a copy of the mail data before an update that changes its store (Gofer 0.30.0-aura.7 has no way back, and nothing makes one); the fixes of the week of use; what phone notifications 1 and 2 owe | embedding-burst | The Feed page (Next 7, 8); the scheduled task's card (Next 3) |
 | CRM | The CRM in the week of real use | | The CMMS, its first plan |
 | Plans and roadmap | The weekly scan, the pins and Dependabot; the rows that wait only for a measurement | vision-large-photo-resize; unified-tool-approval case 3, after asking the operator | The rest of the 100 people (Next 11) |
 
