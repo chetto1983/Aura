@@ -10,16 +10,27 @@ import (
 )
 
 type fakeShareConvSource struct {
+	kind        string
 	messages    []llm.Message
 	interrupted map[int]string
 }
 
-func (fakeShareConvSource) GetForIdentity(context.Context, string, string) (conversations.Conversation, error) {
-	return conversations.Conversation{}, nil
+func (f fakeShareConvSource) GetForIdentity(context.Context, string, string) (conversations.Conversation, error) {
+	return conversations.Conversation{Kind: f.kind}, nil
 }
 
 func (f fakeShareConvSource) LoadBranchHistory(context.Context, string, int) ([]llm.Message, map[int]string, error) {
 	return f.messages, f.interrupted, nil
+}
+
+// The share refuses the main chat by what this adapter says of it.
+func TestShareConvAdapterTellsTheMainChat(t *testing.T) {
+	for kind, want := range map[string]bool{conversations.KindMain: true, conversations.KindChat: false} {
+		meta, err := shareConvAdapter{store: fakeShareConvSource{kind: kind}}.GetForIdentity(context.Background(), "conv-1", "ada")
+		if err != nil || meta.Main != want {
+			t.Errorf("a %s chat = %+v, %v; want main %v", kind, meta, err, want)
+		}
+	}
 }
 
 // The adapter hands the share the reason codes of the branch's interrupted rounds (migration

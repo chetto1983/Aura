@@ -1,6 +1,7 @@
 package mcptools
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -47,11 +48,21 @@ func (u CRMUpserter) Upsert(ctx context.Context, entity, value string, args map[
 	// A matched record keeps the emails and phones the file lacks, as in Relaticle's own import:
 	// merge is aura.patch's, upstream's upsert replaces the list.
 	body["merge"] = true
-	payload, err := json.Marshal(body)
+	payload, err := crmPayload(body)
 	if err != nil {
 		return mcp.CRMAnswer{}, fmt.Errorf("%w: %w", mcp.ErrCRMBadArgument, err)
 	}
 	return u.rest.call(ctx, http.MethodPost, e.Upsert, payload,
 		http.StatusOK, http.StatusCreated, http.StatusConflict, http.StatusUnprocessableEntity,
 		http.StatusTooManyRequests, http.StatusServiceUnavailable)
+}
+
+// crmPayload is body as JSON with `<`, `>` and `&` left as they are: json.Marshal writes each in six
+// bytes, and the service's limit on a body is the one Aura's own route already held the row to.
+func crmPayload(body map[string]any) ([]byte, error) {
+	var payload bytes.Buffer
+	encoder := json.NewEncoder(&payload)
+	encoder.SetEscapeHTML(false)
+	err := encoder.Encode(body)
+	return bytes.TrimSuffix(payload.Bytes(), []byte("\n")), err
 }

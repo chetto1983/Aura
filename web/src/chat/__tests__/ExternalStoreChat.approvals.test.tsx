@@ -137,7 +137,7 @@ describe('ExternalStoreChat approval gate', () => {
         runRequests.push(init ?? {});
         return Promise.resolve(new Response(null, { status: 204 }));
       }
-      if (input === '/threads/c-1/messages' && runRequests.length > 0) {
+      if (input === '/threads/c-1/messages?from=1' && runRequests.length > 0) {
         return Promise.resolve(
           unreadable ? new Response(null, { status: 500 }) : historyResponse([asked, replied]),
         );

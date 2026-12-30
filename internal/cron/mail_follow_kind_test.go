@@ -27,8 +27,4 @@ func TestMailFollowKindIsAnIdentityKind(t *testing.T) {
 			t.Errorf("mail_follow is %s", name)
 		}
 	}
-	task := Task{Kind: KindMailFollow, NotifyRoute: string(RouteTelegram)}
-	if !answersInItsOwnConversation(KindMailFollow) || !keepsItsThread(task) {
-		t.Error("the sweep needs a conversation, and keeps its Telegram thread")
-	}
 }

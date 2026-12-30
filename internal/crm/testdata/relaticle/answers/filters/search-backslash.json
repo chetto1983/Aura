@@ -9,7 +9,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"results\":[{\"type\":\"company\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawbj7z9gez62qk9r9cv1gkf\",\"title\":\"100%_ok\\\\\",\"snippet\":\"100%_ok\\\\\",\"subtitle\":\"\"},{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawbj9hw3rgrvvshtqqc2v0a\",\"title\":\"Carlo D'Amico\",\"snippet\":\"Carlo D'Amico\",\"subtitle\":\"Acme Nord\"},{\"type\":\"task\",\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawbjhfbcte2thahtzk0p0ja\",\"title\":\"Sconto 100%_ok\\\\ 😀\",\"snippet\":\"Sconto 100%_ok\\\\ 😀\",\"subtitle\":\"\"},{\"type\":\"note\",\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawbjht4yzd9hd0nfbpvzq9e\",\"title\":\"Riunione con Àgorà\",\"snippet\":\"Riunione con Àgorà\",\"subtitle\":\"\"}],\"count\":4,\"truncated\":{\"company\":false,\"person\":false,\"opportunity\":false,\"task\":false,\"note\":false}}",
+    "text": "{\"results\":[{\"type\":\"company\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maxk2yfv8e1kzh87y3jv9rn0\",\"title\":\"100%_ok\\\\\",\"snippet\":\"100%_ok\\\\\",\"subtitle\":\"\"},{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01maxk3243bxs1xw8xxdvmgaeb\",\"title\":\"Carlo D'Amico\",\"snippet\":\"Carlo D'Amico\",\"subtitle\":\"Acme Nord\"},{\"type\":\"task\",\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01maxk3mmptr2jqwrp43k1vpdw\",\"title\":\"Sconto 100%_ok\\\\ 😀\",\"snippet\":\"Sconto 100%_ok\\\\ 😀\",\"subtitle\":\"\"},{\"type\":\"note\",\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3n8rn2zcbda3412d157z\",\"title\":\"Riunione con Àgorà\",\"snippet\":\"Riunione con Àgorà\",\"subtitle\":\"\"}],\"count\":4,\"truncated\":{\"company\":false,\"person\":false,\"opportunity\":false,\"task\":false,\"note\":false}}",
     "type": "text"
    }
   ],
@@ -21,28 +21,28 @@
      "subtitle": "",
      "title": "100%_ok\\",
      "type": "company",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01mawbj7z9gez62qk9r9cv1gkf"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01maxk2yfv8e1kzh87y3jv9rn0"
     },
     {
      "snippet": "Carlo D'Amico",
      "subtitle": "Acme Nord",
      "title": "Carlo D'Amico",
      "type": "person",
-     "url": "http://127.0.0.1:8089/app/aura/people/01mawbj9hw3rgrvvshtqqc2v0a"
+     "url": "http://127.0.0.1:8089/app/aura/people/01maxk3243bxs1xw8xxdvmgaeb"
     },
     {
      "snippet": "Sconto 100%_ok\\ 😀",
      "subtitle": "",
      "title": "Sconto 100%_ok\\ 😀",
      "type": "task",
-     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawbjhfbcte2thahtzk0p0ja"
+     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01maxk3mmptr2jqwrp43k1vpdw"
     },
     {
      "snippet": "Riunione con Àgorà",
      "subtitle": "",
      "title": "Riunione con Àgorà",
      "type": "note",
-     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawbjht4yzd9hd0nfbpvzq9e"
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3n8rn2zcbda3412d157z"
     }
    ],
    "truncated": {

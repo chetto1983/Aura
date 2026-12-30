@@ -1,0 +1,60 @@
+{
+ "name": "create-company-owner",
+ "prepare": [],
+ "steps": [
+  {"person": "bruno@aura-misura.test", "role": "member", "headers": {"X-Aura-Actor-Role":"parent","X-Aura-Actor-Run-Id":"turn-0a11ce00-0000-4000-8000-000000000001"}, "call": "create-company-tool",
+   "arguments": {"account_owner_id":"01maxk2qrmmaz19f9xcpsr6v1x","name":"Legato"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"data":{"attributes":{"account_owner_id":"01maxk2qrmmaz19f9xcpsr6v1x","created_at":"<now 0000-00-00T00:00:00.000000Z>","creation_source":"mcp","custom_fields":{},"name":"Legato","updated_at":"<now 0000-00-00T00:00:00.000000Z>"},"id":"<id 1>","type":"companies","url":"http://127.0.0.1:8089/app/aura/companies/<id 1>"}},"type":"text"}],"structuredContent":{"data":{"attributes":{"account_owner_id":"01maxk2qrmmaz19f9xcpsr6v1x","created_at":"<now 0000-00-00T00:00:00.000000Z>","creation_source":"mcp","custom_fields":{},"name":"Legato","updated_at":"<now 0000-00-00T00:00:00.000000Z>"},"id":"<id 1>","type":"companies","url":"http://127.0.0.1:8089/app/aura/companies/<id 1>"}}},
+   "rows": [
+    {"table":"companies","change":"created","id":"<id 1>","after":{"account_owner_id":"01maxk2qrmmaz19f9xcpsr6v1x","created_at":"<now 0000-00-00T00:00:00>","creation_source":"mcp","creator_id":"01maxk2phb5kpd638aqn36wmwz","email_count":0,"inbound_email_count":0,"meeting_count":0,"name":"Legato","outbound_email_count":0,"updated_at":"<now 0000-00-00T00:00:00>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}},
+    {"table":"activity_log","change":"created","id":"<activity_log 1>","after":{"attribute_changes":{"attributes":{"name":"Legato"}},"batch_uuid":"<uuid 1>","causer_id":"01maxk2phb5kpd638aqn36wmwz","causer_type":"user","created_at":"<now 0000-00-00T00:00:00>","description":"created","event":"created","log_name":"crm","properties":{"aura":{"actor":"parent","run":"turn-0a11ce00-0000-4000-8000-000000000001"},"source":"mcp"},"subject_id":"<id 1>","subject_type":"company","updated_at":"<now 0000-00-00T00:00:00>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ]},
+  {"person": "bruno@aura-misura.test", "role": "member", "headers": {"X-Aura-Actor-Role":"parent","X-Aura-Actor-Run-Id":"turn-0a11ce00-0000-4000-8000-000000000001"}, "call": "create-company-tool",
+   "arguments": {"account_owner_id":null,"name":"Legato"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"data":{"attributes":{"account_owner_id":null,"created_at":"<now 0000-00-00T00:00:00.000000Z>","creation_source":"mcp","custom_fields":{},"name":"Legato","updated_at":"<now 0000-00-00T00:00:00.000000Z>"},"id":"<id 2>","type":"companies","url":"http://127.0.0.1:8089/app/aura/companies/<id 2>"}},"type":"text"}],"structuredContent":{"data":{"attributes":{"account_owner_id":null,"created_at":"<now 0000-00-00T00:00:00.000000Z>","creation_source":"mcp","custom_fields":{},"name":"Legato","updated_at":"<now 0000-00-00T00:00:00.000000Z>"},"id":"<id 2>","type":"companies","url":"http://127.0.0.1:8089/app/aura/companies/<id 2>"}}},
+   "rows": [
+    {"table":"companies","change":"created","id":"<id 2>","after":{"created_at":"<now 0000-00-00T00:00:00>","creation_source":"mcp","creator_id":"01maxk2phb5kpd638aqn36wmwz","email_count":0,"inbound_email_count":0,"meeting_count":0,"name":"Legato","outbound_email_count":0,"updated_at":"<now 0000-00-00T00:00:00>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}},
+    {"table":"activity_log","change":"created","id":"<activity_log 2>","after":{"attribute_changes":{"attributes":{"name":"Legato"}},"batch_uuid":"<uuid 2>","causer_id":"01maxk2phb5kpd638aqn36wmwz","causer_type":"user","created_at":"<now 0000-00-00T00:00:00>","description":"created","event":"created","log_name":"crm","properties":{"aura":{"actor":"parent","run":"turn-0a11ce00-0000-4000-8000-000000000001"},"source":"mcp"},"subject_id":"<id 2>","subject_type":"company","updated_at":"<now 0000-00-00T00:00:00>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ]},
+  {"person": "bruno@aura-misura.test", "role": "member", "headers": {"X-Aura-Actor-Role":"parent","X-Aura-Actor-Run-Id":"turn-0a11ce00-0000-4000-8000-000000000001"}, "call": "create-company-tool",
+   "arguments": {"account_owner_id":"01maxk2c9j13vsarrz30nvhp03","name":"Legato"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"data":{"attributes":{"account_owner_id":"01maxk2c9j13vsarrz30nvhp03","created_at":"<now 0000-00-00T00:00:00.000000Z>","creation_source":"mcp","custom_fields":{},"name":"Legato","updated_at":"<now 0000-00-00T00:00:00.000000Z>"},"id":"<id 3>","type":"companies","url":"http://127.0.0.1:8089/app/aura/companies/<id 3>"}},"type":"text"}],"structuredContent":{"data":{"attributes":{"account_owner_id":"01maxk2c9j13vsarrz30nvhp03","created_at":"<now 0000-00-00T00:00:00.000000Z>","creation_source":"mcp","custom_fields":{},"name":"Legato","updated_at":"<now 0000-00-00T00:00:00.000000Z>"},"id":"<id 3>","type":"companies","url":"http://127.0.0.1:8089/app/aura/companies/<id 3>"}}},
+   "rows": [
+    {"table":"companies","change":"created","id":"<id 3>","after":{"account_owner_id":"01maxk2c9j13vsarrz30nvhp03","created_at":"<now 0000-00-00T00:00:00>","creation_source":"mcp","creator_id":"01maxk2phb5kpd638aqn36wmwz","email_count":0,"inbound_email_count":0,"meeting_count":0,"name":"Legato","outbound_email_count":0,"updated_at":"<now 0000-00-00T00:00:00>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}},
+    {"table":"activity_log","change":"created","id":"<activity_log 3>","after":{"attribute_changes":{"attributes":{"name":"Legato"}},"batch_uuid":"<uuid 3>","causer_id":"01maxk2phb5kpd638aqn36wmwz","causer_type":"user","created_at":"<now 0000-00-00T00:00:00>","description":"created","event":"created","log_name":"crm","properties":{"aura":{"actor":"parent","run":"turn-0a11ce00-0000-4000-8000-000000000001"},"source":"mcp"},"subject_id":"<id 3>","subject_type":"company","updated_at":"<now 0000-00-00T00:00:00>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ]},
+  {"person": "bruno@aura-misura.test", "role": "member", "headers": {"X-Aura-Actor-Role":"parent","X-Aura-Actor-Run-Id":"turn-0a11ce00-0000-4000-8000-000000000001"}, "call": "create-company-tool",
+   "arguments": {"account_owner_id":"","name":"Legato"},
+   "is_error": true,
+   "answer": {"content":[{"text":"An internal server error occurred.","type":"text"}]},
+   "rows": []},
+  {"person": "bruno@aura-misura.test", "role": "member", "headers": {"X-Aura-Actor-Role":"parent","X-Aura-Actor-Run-Id":"turn-0a11ce00-0000-4000-8000-000000000001"}, "call": "create-company-tool",
+   "arguments": {"account_owner_id":"01zzzzzzzzzzzzzzzzzzzzzzzz","name":"Legato"},
+   "is_error": true,
+   "answer": {"content":[{"text":"Il valore selezionato per id responsabile non è valido.","type":"text"}]},
+   "rows": []},
+  {"person": "bruno@aura-misura.test", "role": "member", "headers": {"X-Aura-Actor-Role":"parent","X-Aura-Actor-Run-Id":"turn-0a11ce00-0000-4000-8000-000000000001"}, "call": "create-company-tool",
+   "arguments": {"account_owner_id":"01maxk30hhv4vpxszz3ncx9j6r","name":"Legato"},
+   "is_error": true,
+   "answer": {"content":[{"text":"Il valore selezionato per id responsabile non è valido.","type":"text"}]},
+   "rows": []},
+  {"person": "bruno@aura-misura.test", "role": "member", "headers": {"X-Aura-Actor-Role":"parent","X-Aura-Actor-Run-Id":"turn-0a11ce00-0000-4000-8000-000000000001"}, "call": "create-company-tool",
+   "arguments": {"account_owner_id":"01MAXK2QRMMAZ19F9XCPSR6V1X","name":"Legato"},
+   "is_error": true,
+   "answer": {"content":[{"text":"Il valore selezionato per id responsabile non è valido.","type":"text"}]},
+   "rows": []},
+  {"person": "bruno@aura-misura.test", "role": "member", "headers": {"X-Aura-Actor-Role":"parent","X-Aura-Actor-Run-Id":"turn-0a11ce00-0000-4000-8000-000000000001"}, "call": "create-company-tool",
+   "arguments": {"account_owner_id":12,"name":"Legato"},
+   "is_error": true,
+   "answer": {"content":[{"text":"Il campo id responsabile deve essere una stringa. Il valore selezionato per id responsabile non è valido.","type":"text"}]},
+   "rows": []},
+  {"person": "bruno@aura-misura.test", "role": "member", "headers": {"X-Aura-Actor-Role":"parent","X-Aura-Actor-Run-Id":"turn-0a11ce00-0000-4000-8000-000000000001"}, "call": "create-company-tool",
+   "arguments": {"account_owner_id":["01maxk2qrmmaz19f9xcpsr6v1x"],"name":"Legato"},
+   "is_error": true,
+   "answer": {"content":[{"text":"Il campo id responsabile deve essere una stringa. Il valore selezionato per id responsabile non è valido.","type":"text"}]},
+   "rows": []}
+ ]
+}

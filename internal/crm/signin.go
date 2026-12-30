@@ -11,13 +11,14 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/oklog/ulid/v2"
 
+	"github.com/chetto1983/aura/internal/crm/crmdb"
 	"github.com/chetto1983/aura/internal/crm/crmdb/sqlc"
 )
 
-// workspaceSlug names the one workspace every person of Aura joins.
-const workspaceSlug = "aura"
+// nameLength is how many characters users.name holds. A longer name is cut, so that whoever has one
+// still gets in.
+const nameLength = 255
 
 var (
 	// ErrEmailTaken means a new person's email belongs to an account that is not linked to them.
@@ -60,6 +61,9 @@ type Caller struct {
 // of them only reads. An email another account holds is left as it was.
 func (s *Store) SignIn(ctx context.Context, claims Claims, role Role) (Caller, error) {
 	claims.Email = strings.ToLower(strings.TrimSpace(claims.Email))
+	if runes := []rune(claims.Name); len(runes) > nameLength {
+		claims.Name = string(runes[:nameLength])
+	}
 	person, err := findPerson(ctx, s.queries, claims)
 	if err != nil {
 		return Caller{}, err
@@ -81,7 +85,7 @@ func (s *Store) SignIn(ctx context.Context, claims Claims, role Role) (Caller, e
 }
 
 func findPerson(ctx context.Context, queries *sqlc.Queries, claims Claims) (sqlc.FindPersonRow, error) {
-	person, err := queries.FindPerson(ctx, sqlc.FindPersonParams{Issuer: claims.Issuer, Subject: claims.Subject, Slug: workspaceSlug})
+	person, err := queries.FindPerson(ctx, sqlc.FindPersonParams{Issuer: claims.Issuer, Subject: claims.Subject, Slug: crmdb.WorkspaceSlug})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return person, ErrNoWorkspace
 	}
@@ -102,7 +106,7 @@ func emailJustTaken(err error) bool {
 // person, and writes only what differs.
 func (s *Store) writePerson(ctx context.Context, claims Claims, role Role) (sqlc.FindPersonRow, error) {
 	var person sqlc.FindPersonRow
-	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) (err error) {
+	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) (err error) {
 		queries := s.queries.WithTx(tx)
 		if err := queries.LockIdentity(ctx, sqlc.LockIdentityParams{Issuer: claims.Issuer, Subject: claims.Subject}); err != nil {
 			return fmt.Errorf("lock the person: %w", err)
@@ -143,7 +147,7 @@ func (s *Store) writeProfile(ctx context.Context, queries *sqlc.Queries, claims 
 	}
 	email := claims.Email
 	if held {
-		slog.Warn("crm: the person's new email belongs to another account, the old one stays", "subject", claims.Subject)
+		s.warnEmailHeld(claims)
 		email = person.Email.String
 	}
 	if person.Name.String == claims.Name && person.Email.String == email {
@@ -153,8 +157,17 @@ func (s *Store) writeProfile(ctx context.Context, queries *sqlc.Queries, claims 
 	return queries.UpdateProfile(ctx, sqlc.UpdateProfileParams{ID: person.UserID.String, Name: claims.Name, Email: email, Now: s.now()})
 }
 
+// warnEmailHeld says once for each email that a person has it and cannot be given it: every one of
+// their calls finds it held again.
+func (s *Store) warnEmailHeld(claims Claims) {
+	person := [2]string{claims.Issuer, claims.Subject}
+	if last, said := s.held.Swap(person, claims.Email); !said || last != claims.Email {
+		slog.Warn("crm: the person's new email belongs to another account, the old one stays", "subject", claims.Subject)
+	}
+}
+
 func (s *Store) insertPerson(ctx context.Context, queries *sqlc.Queries, claims Claims, person *sqlc.FindPersonRow) error {
-	person.UserID = pgtype.Text{String: strings.ToLower(ulid.Make().String()), Valid: true}
+	person.UserID = pgtype.Text{String: crmdb.NewID(), Valid: true}
 	person.Name.String, person.Email.String = claims.Name, claims.Email
 	if err := queries.InsertUser(ctx, sqlc.InsertUserParams{
 		ID: person.UserID.String, Name: claims.Name, Email: claims.Email,

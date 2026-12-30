@@ -10,7 +10,6 @@ export const MAIN_CHAT = {
 
 /** What a test that mocks the conversations hooks puts in place of the list's reads. */
 export const mainChatHooks = {
-  useMainChat: () => MAIN_CHAT,
   useMainChatQuery: () => ({ chat: MAIN_CHAT, failed: false, retry: () => undefined }),
   useConversation: () => ({ data: undefined, error: null }),
 };

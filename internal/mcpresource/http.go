@@ -24,7 +24,7 @@ const (
 // before the server, the first outermost: it reads the token's claims from the request
 // (auth.TokenInfoFromContext), and what it puts in the request's context reaches the tools.
 func Mux(cfg Config, verify auth.TokenVerifier, maxBody int64, server *mcp.Server, between ...func(http.Handler) http.Handler) *http.ServeMux {
-	next := statelessHandler(server)
+	next := statelessHandler(server, maxBody, cfg.JSONResponse)
 	for _, wrap := range slices.Backward(between) {
 		next = wrap(next)
 	}
@@ -88,9 +88,11 @@ func bearerToken(r *http.Request) (string, bool) {
 // therefore need no session: identity and actor come from each request's token and headers, no
 // tool sends a server-to-client request, and the tool set never changes at runtime. Legacy
 // clients still work.
-func statelessHandler(server *mcp.Server) http.Handler {
+//
+// The SDK bounds a body too, at 4 MiB unless it is told otherwise: maxBody is the one limit.
+func statelessHandler(server *mcp.Server, maxBody int64, jsonResponse bool) http.Handler {
 	return mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server },
-		&mcp.StreamableHTTPOptions{Stateless: true})
+		&mcp.StreamableHTTPOptions{Stateless: true, MaxRequestBodyBytes: maxBody, JSONResponse: jsonResponse})
 }
 
 func requestResourceURL(r *http.Request, path string) string {

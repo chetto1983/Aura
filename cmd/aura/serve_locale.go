@@ -5,7 +5,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/chetto1983/aura/internal/agent/tools"
+	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/locale"
 	"github.com/chetto1983/aura/internal/onboarding"
 )
@@ -41,10 +44,13 @@ func (l profileLocale) Location(ctx context.Context, identityID string) *time.Lo
 // locale is where quiet hours, the followed mails and the memory tidy read a person's zone and language.
 // Without a pool nobody has a profile, and without a config the deployment's zone is UTC; neither
 // is an error.
-func (c *chatEnv) locale() locale.Locale {
+func (c *chatEnv) locale() locale.Locale { return newLocale(c.pool, c.cfg) }
+
+// newLocale is locale for what is built before the chat environment is, such as the MCP mounts.
+func newLocale(pool *pgxpool.Pool, cfg *config.Config) locale.Locale {
 	deployment := time.UTC
-	if c.cfg != nil {
-		deployment = tools.LocationOrUTC(c.cfg.Timezone)
+	if cfg != nil {
+		deployment = tools.LocationOrUTC(cfg.Timezone)
 	}
-	return profileLocale{profiles: onboarding.NewProfileStore(c.pool), deployment: deployment}
+	return profileLocale{profiles: onboarding.NewProfileStore(pool), deployment: deployment}
 }

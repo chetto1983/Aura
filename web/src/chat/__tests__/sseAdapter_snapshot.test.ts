@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ThreadMessageLike } from '@assistant-ui/react';
-import { fetchThreadTree, snapshotToThreadMessages } from '../sseAdapter_snapshot';
+import { fetchThreadPart, snapshotToThreadMessages } from '../sseAdapter_snapshot';
 
 // sseAdapter_snapshot tests — persisted-history rehydration (GET /threads/{id}/messages).
 // Pure projection of a MESSAGES_SNAPSHOT body onto the assistant-ui chat model: role
 // handling (system dropped, tool results merged), tool-call shaping, metadata seq, and
-// the defensive content coercion. fetchThreadTree wraps it with the HTTP read.
+// the defensive content coercion. fetchThreadPart wraps it with the HTTP read.
 
 function snap(messages: unknown[]): unknown {
   return { type: 'MESSAGES_SNAPSHOT', messages };
@@ -305,7 +305,7 @@ describe('snapshotToThreadMessages — content coercion', () => {
   });
 });
 
-describe('fetchThreadTree', () => {
+describe('fetchThreadPart', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
@@ -319,7 +319,7 @@ describe('fetchThreadTree', () => {
         ),
       ),
     );
-    const tree = await fetchThreadTree('c-1');
+    const tree = await fetchThreadPart('c-1', 'from=1');
     expect(tree.items[0]?.message.role).toBe('user');
   });
 
@@ -328,6 +328,6 @@ describe('fetchThreadTree', () => {
       'fetch',
       vi.fn(() => Promise.resolve(new Response('nope', { status: 500 }))),
     );
-    await expect(fetchThreadTree('c-1')).rejects.toThrow();
+    await expect(fetchThreadPart('c-1', 'from=1')).rejects.toThrow();
   });
 });

@@ -6,6 +6,7 @@ import type { Element } from 'hast';
 import type { PluggableList } from 'unified';
 import { baseMarkdownComponents, buildRehypePlugins, remarkPlugins } from './markdownConfig';
 import { CodeHighlighter } from './codeHighlighter';
+import { holds } from './rehypeBubbles';
 
 // MarkdownText: the streaming chat host (the assistant-ui MarkdownTextPrimitive
 // bound to the current message part). It renders through the shared markdownConfig
@@ -31,16 +32,8 @@ export interface MarkdownTextProps extends Omit<
 
 const PROSE_BLOCK_CLASS = 'w-full max-w-[48rem] [overflow-wrap:anywhere]';
 
-function containsTable(node: Element | undefined): boolean {
-  return (
-    node?.children.some(
-      (child) => child.type === 'element' && (child.tagName === 'table' || containsTable(child)),
-    ) ?? false
-  );
-}
-
 function structuralProseProps(node: Element | undefined, className = '') {
-  return containsTable(node)
+  return holds(node, ['table'])
     ? { className }
     : { 'data-message-prose': true, className: `${PROSE_BLOCK_CLASS} ${className}` };
 }

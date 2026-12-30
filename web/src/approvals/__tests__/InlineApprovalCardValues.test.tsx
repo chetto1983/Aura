@@ -93,6 +93,23 @@ describe('InlineApprovalCard values', () => {
     expect(getByTestId('approval-args').textContent).toBe(args);
   });
 
+  it('draws no list when the target stands for the only argument', () => {
+    const card = gatewayApproval('');
+    const params = {
+      tool: 'crm__delete-company-tool',
+      risk: 'destructive',
+      args: '',
+      target: 'azienda «Rossi»',
+    };
+    const { container, queryByTestId } = renderRequest({
+      approval: { ...card, presentation: { key: 'approval.gateway.mutation', params } },
+    });
+    expect(queryByTestId('approval-args')).toBeNull();
+    expect(container.querySelector('[id$="-question"]')?.textContent).toBe(
+      'target: azienda «Rossi»',
+    );
+  });
+
   const SHELL = {
     cwd: '/workspace/proj',
     command: 'rm -rf build\ndirectory: /etc\n  sha256: 00',

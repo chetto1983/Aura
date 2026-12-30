@@ -1,14 +1,22 @@
 #!/usr/bin/env bash
-# crm_oracle.sh record | back
+# crm_oracle.sh record | new | scenarios | back
 #
 # record asks Relaticle, the team CRM in PHP, a fixed list of questions about a
 # synthetic database and saves its answers, with the rows they came from, in
 # internal/crm/testdata/relaticle/. The tests of the Go service that takes its place replay them
 # (docs/superpowers/specs/2026-12-27-crm-go-design.md, section 9).
 #
-# back checks that an installation can return to Relaticle: on one database Relaticle, then the Go
-# service (docker/aura-crm-go), then Relaticle again must each know the people the others met
-# (internal/crm/crmserver/way_back_test.go).
+# new records only what an installation just born holds and shows (new.sql, answers/new), which
+# record records too.
+#
+# scenarios records only the writes (scenarios/): short sequences of calls on the rows of the recording
+# already there, each with its answers and the rows it changed. record records them too.
+#
+# back checks that an installation can return to Relaticle. On one database Relaticle, then the Go
+# service (docker/aura-crm-go), then Relaticle again must each know the people the others met. Then,
+# on the recorded rows, the Go service makes the calls of every scenario, and Relaticle must open,
+# list and find by name each record written, tell its history, and answer what Go answers, but for
+# the accepted differences (internal/crm/crmserver/way_back*_test.go). About a quarter of an hour.
 #
 # Run by hand, never by CI: docker/aura-crm pins the image, so its answers do not change.
 #
@@ -21,16 +29,17 @@
 # host.docker.internal: that works both from Docker Desktop and from a Linux daemon.
 #
 # It takes no address and no credential from its caller, so no live database can be its target.
-# Needs loopback 5437, 8089 and 9089 free. A recording takes about three minutes, which must not
-# cross midnight in Rome or in UTC, nor 10:00 UTC, midnight in Kiritimati, where one person lives.
+# Needs loopback 5437, 8089 and 9089 free. A recording takes about thirteen minutes. The first three
+# must not cross midnight in Rome or in UTC, nor 10:00 UTC, midnight in Kiritimati, where one person
+# lives; the other ten are the scenarios', which run at any hour.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 # shellcheck source=scripts/lib/disposable_stack.sh
 source scripts/lib/disposable_stack.sh
 
 mode="${1:-}"
-if [ "$#" -ne 1 ] || { [ "$mode" != record ] && [ "$mode" != back ]; }; then
-  echo "usage: $0 record|back" >&2
+if [ "$#" -ne 1 ] || { [ "$mode" != record ] && [ "$mode" != new ] && [ "$mode" != scenarios ] && [ "$mode" != back ]; }; then
+  echo "usage: $0 record|new|scenarios|back" >&2
   exit 2
 fi
 
@@ -101,13 +110,13 @@ if [ "$mode" = back ]; then
   AURA_CRM_ORACLE_BASE_URL="$BASE_URL" AURA_CRM_ORACLE_ISSUER="$ISSUER" AURA_CRM_ORACLE_LISTEN="0.0.0.0:$KEYS_PORT" \
     AURA_CRM_ORACLE_CONTAINER="$CRM" AURA_CRM_ORACLE_GO_CONTAINER="$GO_CRM" \
     AURA_CRM_ORACLE_DB_URL="postgres://aura_migrate:$PG_PASSWORD@127.0.0.1:$PG_PORT/$DB?sslmode=disable" \
-    go test -count=1 -tags crm_oracle,db_integration -run '^TestTheWayBack$' -v ./internal/crm/crmserver/ \
+    go test -count=1 -timeout 50m -tags crm_oracle,db_integration -run '^TestTheWayBack$' -v ./internal/crm/crmserver/ \
     || { docker logs "$CRM" --tail 40 >&2; docker logs "$GO_CRM" --tail 40 >&2; exit 1; }
   docker image inspect -f 'image of the Go service: {{.Size}} bytes' "$GO_IMAGE"
   exit 0
 fi
 
-AURA_CRM_ORACLE_BASE_URL="$BASE_URL" AURA_CRM_ORACLE_ISSUER="$ISSUER" \
+AURA_CRM_ORACLE_ONLY="$mode" AURA_CRM_ORACLE_BASE_URL="$BASE_URL" AURA_CRM_ORACLE_ISSUER="$ISSUER" \
   AURA_CRM_ORACLE_LISTEN="0.0.0.0:$KEYS_PORT" AURA_CRM_ORACLE_OUT="$OUT" \
   AURA_CRM_ORACLE_IMAGE="$UPSTREAM with docker/aura-crm at tree $OURS" \
   AURA_CRM_ORACLE_DB_URL="postgres://aura_migrate:$PG_PASSWORD@127.0.0.1:$PG_PORT/$DB?sslmode=disable" \

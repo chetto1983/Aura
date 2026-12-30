@@ -1,0 +1,24 @@
+{
+ "name": "delete-opportunity-twice",
+ "prepare": [],
+ "steps": [
+  {"person": "carla@aura-misura.test", "role": "member", "headers": {"X-Aura-Actor-Role":"worker","X-Aura-Actor-Run-Id":"turn-0a11ce00-0000-4000-8000-000000000002"}, "call": "delete-opportunity-tool",
+   "arguments": {"id":"01maxk3811tvxbb09jgxrrx0dx"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"deleted":true,"id":"01maxk3811tvxbb09jgxrrx0dx","message":"Opportunity 'Trattativa 01' has been deleted.","name":"Trattativa 01","type":"opportunity"},"type":"text"}],"structuredContent":{"deleted":true,"id":"01maxk3811tvxbb09jgxrrx0dx","message":"Opportunity 'Trattativa 01' has been deleted.","name":"Trattativa 01","type":"opportunity"}},
+   "rows": [
+    {"table":"opportunities","change":"changed","id":"01maxk3811tvxbb09jgxrrx0dx","before":{"deleted_at":null,"updated_at":"2026-11-29T20:45:05"},"after":{"deleted_at":"<now 0000-00-00T00:00:00>","updated_at":"<now 0000-00-00T00:00:00>"}},
+    {"table":"activity_log","change":"created","id":"<activity_log 1>","after":{"attribute_changes":{"old":{"name":"Trattativa 01"}},"batch_uuid":"<uuid 1>","causer_id":"01maxk2q0e7vh937aqxqrvn630","causer_type":"user","created_at":"<now 0000-00-00T00:00:00>","description":"deleted","event":"deleted","log_name":"crm","properties":{"aura":{"actor":"worker","run":"turn-0a11ce00-0000-4000-8000-000000000002"},"source":"mcp"},"subject_id":"01maxk3811tvxbb09jgxrrx0dx","subject_type":"opportunity","updated_at":"<now 0000-00-00T00:00:00>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ]},
+  {"person": "carla@aura-misura.test", "role": "member", "headers": {"X-Aura-Actor-Role":"worker","X-Aura-Actor-Run-Id":"turn-0a11ce00-0000-4000-8000-000000000002"}, "call": "delete-opportunity-tool",
+   "arguments": {"id":"01maxk3811tvxbb09jgxrrx0dx"},
+   "is_error": true,
+   "answer": {"content":[{"text":"Opportunity with ID [01maxk3811tvxbb09jgxrrx0dx] not found.","type":"text"}]},
+   "rows": []},
+  {"person": "carla@aura-misura.test", "role": "member", "headers": {"X-Aura-Actor-Role":"worker","X-Aura-Actor-Run-Id":"turn-0a11ce00-0000-4000-8000-000000000002"}, "call": "get-opportunity-tool",
+   "arguments": {"id":"01maxk3811tvxbb09jgxrrx0dx"},
+   "is_error": true,
+   "answer": {"content":[{"text":"Opportunity with ID [01maxk3811tvxbb09jgxrrx0dx] not found.","type":"text"}]},
+   "rows": []}
+ ]
+}

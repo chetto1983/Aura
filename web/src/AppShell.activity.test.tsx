@@ -43,7 +43,6 @@ vi.mock('./governance/GovernanceWorkspace', () => ({
     return <div data-testid="governance">{state?.page}</div>;
   },
 }));
-vi.mock('./chat/RuntimeFooter', () => ({ RuntimeFooter: () => null }));
 vi.mock('./shell/BottomDock', () => ({
   BottomDock: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));

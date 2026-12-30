@@ -72,6 +72,10 @@ export interface UseSteerSendResult {
   readonly notice: SteerNoticeView | undefined;
   readonly refusal: SteerRefusalView | undefined;
   readonly dismissNotice: () => void;
+  /** The person sends a message: what was said of an earlier one goes. */
+  readonly sent: () => void;
+  /** The message `trySend` did not take is about to be sent: the notice is about it, and stays. */
+  readonly sendingOn: () => void;
 }
 
 function refusalKey(err: unknown): string {
@@ -89,6 +93,12 @@ export function useSteerSend({
   const { t } = useTranslation();
   const [notice, setNotice] = useState<SteerNoticeView | undefined>(undefined);
   const [refusal, setRefusal] = useState<SteerRefusalView | undefined>(undefined);
+  const [noticeThread, setNoticeThread] = useState(threadId);
+  if (noticeThread !== threadId) {
+    setNoticeThread(threadId);
+    setNotice(undefined);
+  }
+  const sendingOnRef = useRef(false);
   const seenIdsRef = useRef<Set<string>>(new Set());
   const pendingTextRef = useRef<string | undefined>(undefined);
   // Runs the server said had ended. The ids this tab holds can outlive the run by a stream's
@@ -138,6 +148,7 @@ export function useSteerSend({
         return true;
       }
       setRefusal(undefined);
+      setNotice(undefined);
       const optimistic = userMessage(text);
       setMessages((prev) => [...prev, optimistic]);
       pendingTextRef.current = text;
@@ -160,9 +171,19 @@ export function useSteerSend({
     [activeRunIdRef, isRunningRef, resolveRunId, setMessages, t],
   );
 
+  // At the end of an answer. The notice of a message sent on by itself stays until the next send:
+  // the answer it started can end before the words are read.
   const dismissNotice = useCallback(() => {
-    setNotice(undefined);
+    setNotice((now) => (now?.kind === 'redirected' ? undefined : now));
   }, []);
 
-  return { trySend, onFrame, notice, refusal, dismissNotice };
+  const sent = useCallback(() => {
+    if (!sendingOnRef.current) setNotice(undefined);
+    sendingOnRef.current = false;
+  }, []);
+  const sendingOn = useCallback(() => {
+    sendingOnRef.current = true;
+  }, []);
+
+  return { trySend, onFrame, notice, refusal, dismissNotice, sent, sendingOn };
 }

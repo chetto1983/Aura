@@ -133,7 +133,7 @@ test.describe('on a phone', () => {
     await expect(composer(page)).toHaveValue('');
   });
 
-  test('keeps nothing of the header, the controls row or the cost line', async ({ page }) => {
+  test('keeps nothing of the header or the controls row', async ({ page }) => {
     await openThread(page);
     await expect(page.locator('.shell-header')).toHaveCount(0);
     await expect(page.locator('[data-chat-workspace-controls]')).toHaveCount(0);
@@ -198,7 +198,14 @@ test.describe('on a phone', () => {
   test('opens the conversation’s sheet from the title, and Share in its place', async ({
     page,
   }) => {
-    await openThread(page);
+    // A chat is offered for sharing once the list says which one is the main one, as the server's does.
+    const chats = [
+      { ID: 'main-1', Kind: 'main', Title: 'Aura', TitleSet: true },
+      { ID: CONV_ID, Kind: 'chat', Title: 'Calm Prism review', TitleSet: true },
+    ];
+    await openThread(page, [], async () => {
+      await page.route('**/api/conversations*', (route) => route.fulfill(json(chats)));
+    });
     await title(page).click();
     const actions = sheet(page, 'Conversation actions');
     await expect(actions).toBeVisible();
@@ -355,7 +362,6 @@ test.describe('on a wide phone on its side', () => {
     const coarse = await page.evaluate(() => matchMedia('(pointer: coarse)').matches);
     const header = page.locator('.shell-header');
     await expect(header).toBeVisible();
-    await expect(page.getByRole('contentinfo')).toBeVisible({ visible: !coarse });
     await composer(page).click();
     await expect(header).toBeVisible({ visible: !coarse });
     await composer(page).blur();
@@ -390,7 +396,6 @@ test.describe('on a desktop', () => {
     await expect(page.locator('.shell-header')).toHaveCount(1);
     await expect(bar(page)).toHaveCount(1);
     await expect(page.locator('[data-chat-workspace-controls]')).toBeVisible();
-    await expect(page.getByRole('contentinfo')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Menu', exact: true })).toHaveCount(0);
     await expect(title(page)).toHaveCount(0);
     await expect(page.getByTestId('pending-count')).toHaveCount(0);

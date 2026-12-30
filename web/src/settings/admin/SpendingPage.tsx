@@ -5,6 +5,7 @@ import { SPENDING_SCOPE, settingsIn, type SettingDef } from '../modelSettingsDef
 import { useModelSettings } from '../modelSettingsState';
 import { SettingsFields } from '../SettingField';
 import { SettingsCard, TechnicalDetailsCard } from '../SettingsRows';
+import { SpendByChat } from '../SpendByChat';
 import { SpendFigures, SpendOverview } from '../SpendOverview';
 import { SecretRow } from './SecretRow';
 import { SettingsForm } from './SettingsForm';
@@ -44,6 +45,7 @@ export function SpendingPage() {
   return (
     <>
       <SpendOverview />
+      <SpendByChat />
       {/* The spend is read with the stored key and caps. */}
       <SettingsForm
         settings={settings}

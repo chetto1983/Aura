@@ -9,7 +9,7 @@ import (
 
 // The list names a linked Telegram account's own thread, and only that: not a chat of the same
 // person, not the thread of an account that was unlinked, and two accounts are two rows with
-// their names.
+// their names. A channel's row is never unread: what is said there is read there.
 func TestMarkChannels(t *testing.T) {
 	const owner = "11111111-1111-1111-1111-111111111111"
 	dana := TelegramAccount{TelegramUserID: 1, FirstName: "Dana", ThreadID: "thread-dana"}
@@ -42,7 +42,7 @@ func TestMarkChannels(t *testing.T) {
 			}
 			dtos := []conversationDTO{}
 			for _, id := range []string{"main", "thread-dana", "thread-lee", "plain"} {
-				dtos = append(dtos, conversationDTO{ID: id})
+				dtos = append(dtos, conversationDTO{ID: id, Unread: true})
 			}
 			s.markChannels(context.Background(), owner, dtos)
 			got := []string{}
@@ -52,6 +52,9 @@ func TestMarkChannels(t *testing.T) {
 					mark += ":" + dto.ChannelAccount
 				}
 				got = append(got, mark)
+				if dto.Unread != (dto.Channel == "") {
+					t.Errorf("the row %s is unread: %t", dto.ID, dto.Unread)
+				}
 			}
 			if !slices.Equal(got, c.want) {
 				t.Errorf("channels = %q, want %q", got, c.want)

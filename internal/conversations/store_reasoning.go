@@ -6,6 +6,7 @@ import (
 
 	"github.com/chetto1983/aura/internal/db/sqlc"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // TurnReasoning is the DISPLAY-ONLY projection of one answer-shaped assistant
@@ -19,14 +20,21 @@ type TurnReasoning struct {
 	Reasoning    string
 	DurationMS   int64
 	WorkerReport bool
+	// Record says Aura wrote the turn by herself (a run's result, a notice, a worker's report):
+	// only those carry a delivery key, and no run can write one of them again.
+	Record bool
 }
 
-// ListTurnReasoning returns one row per answer-shaped assistant turn (role
+// ListTurnReasoning returns one row per answer-shaped assistant turn of the span (role
 // assistant, no tool_calls payload) in seq order — the SAME conversation-wide,
 // branch-unfiltered scope LoadDisplayTurns reads — so a snapshot consumer can put each
 // row on the message of the same seq.
-func (s *Store) ListTurnReasoning(ctx context.Context, conversationID string) ([]TurnReasoning, error) {
-	rows, err := listConversationRows(ctx, s, "turn reasoning", conversationID, (*sqlc.Queries).ListAssistantTurnReasoning)
+func (s *Store) ListTurnReasoning(ctx context.Context, conversationID string, span SeqSpan) ([]TurnReasoning, error) {
+	from, before := span.bounds()
+	rows, err := listConversationRows(ctx, s, "turn reasoning", conversationID,
+		func(q *sqlc.Queries, ctx context.Context, id pgtype.UUID) ([]sqlc.ListAssistantTurnReasoningRow, error) {
+			return q.ListAssistantTurnReasoning(ctx, sqlc.ListAssistantTurnReasoningParams{ConversationID: id, FromSeq: from, BeforeSeq: before})
+		})
 	if err != nil {
 		return nil, err
 	}
@@ -37,6 +45,7 @@ func (s *Store) ListTurnReasoning(ctx context.Context, conversationID string) ([
 			Reasoning:    r.Reasoning.String,
 			DurationMS:   r.ReasoningDurationMs.Int64,
 			WorkerReport: isWorkerReportDeliveryKey(r.DeliveryKey.String),
+			Record:       r.DeliveryKey.String != "",
 		})
 	}
 	return out, nil

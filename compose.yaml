@@ -1432,7 +1432,7 @@ services:
   # when TTS comes back (internal/localsidecars). A `docker compose up -d` starts it; aura
   # stops it again within 60 s, or, while it is starting, once it is healthy.
   aura-tts:
-    image: ${AURA_TTS_IMAGE:-ghcr.io/remsky/kokoro-fastapi-cpu:v0.10.0}
+    image: ${AURA_TTS_IMAGE:-ghcr.io/remsky/kokoro-fastapi-cpu:v0.11.0}
     container_name: aura-tts
     restart: unless-stopped
     ports:
@@ -1518,7 +1518,7 @@ services:
   # runs, and the `mail` recipe is default-on in the appliance (internal/mcp/manager/runtimeset.go);
   # an explicit disable on the MCP board still wins. Pinned to a fork tag and its digest.
   aura-gofer:
-    image: ${AURA_GOFER_DEV_IMAGE:-ghcr.io/chetto1983/gofer:0.29.0-aura.1@sha256:e5ca43484ca7c7a0fc7c583cc850f7e9fbab43198a16be039a21af7be7fe4b98}
+    image: ${AURA_GOFER_DEV_IMAGE:-ghcr.io/chetto1983/gofer:0.30.0-aura.3@sha256:2379c11e367e2a02d75aa26e25d2b538e6295aa2f52149bc564e4c339fe3263f}
     pull_policy: ${AURA_GOFER_PULL_POLICY:-missing}
     container_name: aura-gofer
     restart: unless-stopped
@@ -1915,7 +1915,7 @@ services:
       start_period: 10s
 
   grafana:
-    image: grafana/grafana:13.4.0@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2
+    image: grafana/grafana:13.4.1@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7
     profiles: [observability]
     restart: unless-stopped
     # Reaps the wget a timed-out health check leaves behind; Grafana as PID 1 does not.

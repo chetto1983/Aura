@@ -7,6 +7,7 @@ package conversations
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/chetto1983/aura/internal/llm"
 )
@@ -21,6 +22,8 @@ type DisplayTurn struct {
 	// turn's place (toolGroupResults), 0 when it sits at its own. SourceSeq reads both.
 	MovedFrom int
 	Message   llm.Message
+	// CreatedAt is when the message was written, zero for a result the repair synthesizes.
+	CreatedAt time.Time
 }
 
 // SourceSeq is the persisted turn behind the message, the one a display-only read (a mark, the
@@ -50,7 +53,7 @@ func rebuildDisplayTurns(conversationID string, turns []Turn) ([]DisplayTurn, er
 		if err != nil {
 			return nil, fmt.Errorf("rebuild %s seq %d: %w", conversationID, t.Seq, err)
 		}
-		out = append(out, DisplayTurn{Seq: t.Seq, ParentSeq: t.ParentSeq, Message: msg})
+		out = append(out, DisplayTurn{Seq: t.Seq, ParentSeq: t.ParentSeq, Message: msg, CreatedAt: t.CreatedAt})
 	}
 	return repairDisplayTurns(out), nil
 }
@@ -74,7 +77,7 @@ var displayPairs = toolPairs[DisplayTurn]{
 	// chain instead of hanging the result before its own parent. It remembers its own turn, so a
 	// mark read by seq still lands on it and not on whatever now sits at its old place.
 	inSlot: func(slot, item DisplayTurn) DisplayTurn {
-		moved := DisplayTurn{Seq: slot.Seq, ParentSeq: slot.ParentSeq, Message: item.Message}
+		moved := DisplayTurn{Seq: slot.Seq, ParentSeq: slot.ParentSeq, Message: item.Message, CreatedAt: item.CreatedAt}
 		if source := item.SourceSeq(); source != slot.Seq {
 			moved.MovedFrom = source
 		}

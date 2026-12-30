@@ -14,10 +14,9 @@ import {
   QUESTION_TOKEN,
   sheet,
   title,
-  TURNED,
 } from './support/phoneFrame';
 
-// Aura's panel on a phone: what waits first, then her day, then what the conversation is spending.
+// Aura's panel on a phone: what waits first, then her day.
 
 const HTML_ASSET = {
   id: 'html-1',
@@ -40,8 +39,6 @@ const follow = (over: { id: number; subject: string; counterpart: string }) => (
   conversation_id: null,
   ...over,
 });
-
-const TWO_ROWS = 52;
 
 test.describe('Aura’s panel on a phone', () => {
   test.use({ viewport: PHONE, hasTouch: true, isMobile: true });
@@ -70,7 +67,7 @@ test.describe('Aura’s panel on a phone', () => {
     expect((await boxOf(panel)).y, 'of the page above the panel').toBeGreaterThanOrEqual(
       PHONE.height * 0.15 - 1,
     );
-    // Only the chat knows what the open conversation is spending.
+    // The panel says nothing of what a chat spends: Settings does.
     await expect(panel.getByRole('contentinfo', { name: 'Runtime telemetry' })).toHaveCount(0);
     // The whole row is the link: a tap on its second line follows it too.
     const row = panel.getByRole('listitem').first();
@@ -91,7 +88,7 @@ test.describe('Aura’s panel on a phone', () => {
     ['at 360', PHONE],
     ['at 320', NARROW],
   ] as const) {
-    test(`puts what waits first and the cost line last (${posture})`, async ({
+    test(`puts what waits first, with nothing under the rows (${posture})`, async ({
       page,
     }, testInfo) => {
       const subject =
@@ -141,12 +138,8 @@ test.describe('Aura’s panel on a phone', () => {
       await expect(panel.getByText('Aura', { exact: true })).toHaveCount(1);
       await expect(panel.getByRole('status').filter({ hasText: 'Waiting' })).toBeVisible();
 
-      // The cost line is there before anything is scrolled, and stays at the sheet's end.
-      const line = panel.getByRole('contentinfo', { name: 'Runtime telemetry' });
-      await expect(line).toBeInViewport({ ratio: 1 });
       const scroller = panel.getByTestId('sheet-content');
       expect(await scroller.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
-      expect((await boxOf(line)).height, 'two short rows').toBeLessThanOrEqual(TWO_ROWS);
       await testInfo.attach('panel-unscrolled.png', {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -154,15 +147,10 @@ test.describe('Aura’s panel on a phone', () => {
       await scroller.evaluate((el) => {
         el.scrollTop = el.scrollHeight;
       });
-      await expect(line).toBeInViewport({ ratio: 1 });
       // The head stays while the sheet scrolls.
       await expect(
         panel.getByRole('button', { name: 'Close the activity panel' }),
       ).toBeInViewport();
-      const box = await boxOf(line);
-      expect(box.x).toBeGreaterThanOrEqual(0);
-      expect(box.x + box.width).toBeLessThanOrEqual(size.width);
-      expect(box.y + box.height).toBeLessThanOrEqual(size.height + 0.5);
       const spill = await panel.evaluate((root) =>
         [...root.querySelectorAll('*')].reduce(
           (most, node) => Math.max(most, node.getBoundingClientRect().right),
@@ -176,35 +164,6 @@ test.describe('Aura’s panel on a phone', () => {
       });
     });
   }
-
-  test('keeps its cost line with the keyboard’s height and on its side', async ({
-    page,
-  }, testInfo) => {
-    await openThread(page);
-    const sizes: Record<string, unknown> = {};
-    for (const size of [PHONE, KEYBOARD_OPEN, TURNED]) {
-      await page.setViewportSize(size);
-      await page.getByRole('button', { name: 'Activity', exact: true }).click();
-      const panel = sheet(page, 'Activity');
-      const top = (await boxOf(panel)).y;
-      const head = await boxOf(panel.locator('header'));
-      const line = panel.getByRole('contentinfo', { name: 'Runtime telemetry' });
-      await expect(line).toBeInViewport({ ratio: 1 });
-      const foot = await boxOf(line);
-      sizes[`${String(size.width)}x${String(size.height)}`] = {
-        panelTop: top,
-        head: head.height,
-        list: foot.y - (head.y + head.height),
-        line: foot.height,
-      };
-      await page.keyboard.press('Escape');
-    }
-    await testInfo.attach('panel-sizes.json', {
-      body: JSON.stringify(sizes),
-      contentType: 'application/json',
-    });
-    console.log(testInfo.project.name, 'panel', JSON.stringify(sizes));
-  });
 
   test('gives a row of one line a thumb’s height', async ({ page }) => {
     await openThread(page, [], async () => {
@@ -354,74 +313,10 @@ test.describe('Aura’s panel on a phone', () => {
     await page.setViewportSize({ width: 900, height: 700 });
     await expect(panel.getByTestId('sheet-handle')).toHaveCount(0);
     await expect(panel.getByRole('tab')).toHaveCount(2);
-    await expect(page.getByRole('contentinfo', { name: 'Runtime telemetry' })).toBeVisible();
     await page.setViewportSize(PHONE);
     await expect(panel.getByTestId('sheet-handle')).toBeVisible();
     await expect(panel.getByRole('tab')).toHaveCount(0);
-    await expect(page.getByRole('contentinfo', { name: 'Runtime telemetry' })).toHaveCount(1);
   });
-
-  for (const [posture, size] of [
-    ['at 360', PHONE],
-    ['at 320', NARROW],
-  ] as const) {
-    for (const language of ['it', 'en'] as const) {
-      test(`keeps two rows with a compaction and an unpriced turn (${posture}, ${language})`, async ({
-        page,
-      }) => {
-        await page.setViewportSize(size);
-        await openThread(page, [], async () => {
-          await page.route(`**/api/conversations/${CONV_ID}`, (route) =>
-            route.fulfill(
-              json({
-                ID: CONV_ID,
-                Title: 'Calm Prism review',
-                TitleSet: true,
-                Status: 'active',
-                TotalInputTokens: 123_400_000,
-                TotalOutputTokens: 1_100_000,
-                TotalCachedTokens: 9_000_000,
-                TotalCostUSD: 0.0184,
-                UnpricedTurns: 1,
-                LastInputTokens: 888_800,
-              }),
-            ),
-          );
-          await page.route('**/api/conversations/*/rot-events', (route) =>
-            route.fulfill(
-              json([
-                {
-                  TS: '2026-12-23T08:00:00Z',
-                  Action: 'hard_drop_pairs',
-                  PairsDropped: 128,
-                  TokensBefore: 100,
-                  TokensAfter: 60,
-                },
-              ]),
-            ),
-          );
-          await page.addInitScript((chosen) => {
-            localStorage.setItem('aura.language', chosen);
-          }, language);
-        });
-        await page.getByRole('button', { name: /^(Activity|Attività)$/ }).click();
-        const line = page
-          .getByRole('dialog')
-          .getByRole('contentinfo', { name: /Runtime telemetry|Telemetria runtime/ });
-        await expect(line).toContainText('↺128');
-        await expect(line).toContainText('≥ $0.0184');
-        await expect(line).toBeInViewport({ ratio: 1 });
-        expect((await boxOf(line)).height).toBeLessThanOrEqual(TWO_ROWS);
-        const spill = await line.evaluate((root) =>
-          [...root.querySelectorAll('*:not(.sr-only)')].reduce(
-            (most, node) => Math.max(most, node.getBoundingClientRect().right),
-            0,
-          ),
-        );
-        expect(spill, 'something of the line is cut').toBeLessThanOrEqual(size.width - 4);
-      });
-    }
-  }
 
   test('leaves a row’s opened text and its waiting buttons their own taps', async ({ page }) => {
     await openThread(page, [], async () => {

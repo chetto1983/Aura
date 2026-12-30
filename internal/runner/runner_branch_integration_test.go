@@ -88,7 +88,7 @@ func TestBranchRun_ALateSteerContinuesTheAnswerItCorrects(t *testing.T) {
 	if err != nil || !onPath || len(after) != 4 {
 		t.Errorf("after A1 the branch written last holds %d turns (on path %t), %v; want U2, A2, U3, A3", len(after), onPath, err)
 	}
-	attached, err := store.ListTurnAttachments(ownerCtx(), convID)
+	attached, err := store.ListTurnAttachments(ownerCtx(), convID, conversations.SeqSpan{})
 	if err != nil || len(attached) != 1 || attached[0].Seq != 3 || !slices.Equal(attached[0].IDs, []string{photo}) {
 		t.Errorf("turns with files = %+v, %v; want U2 (turn 3) alone", attached, err)
 	}

@@ -1,18 +1,18 @@
 {
- "person": "carla@aura-misura.test",
+ "person": "bruno@aura-misura.test",
  "role": "member",
  "call": "list-activity-tool",
  "arguments": {
   "days": 30,
   "page": 1,
-  "record_id": "01mawbjn4qjh6x5nt7vwa3pq02",
+  "record_id": "01maxk3x9frpmc23e9jgvzbbft",
   "record_type": "people"
  },
  "is_error": false,
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"at\":\"2026-12-07T05:42:22+00:00\",\"by\":\"Carla Prova\",\"source\":\"api\",\"event\":\"custom_field_changes\",\"record\":{\"type\":\"people\",\"id\":\"01mawbjn4qjh6x5nt7vwa3pq02\",\"name\":\"Importata Esempio\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawbjn4qjh6x5nt7vwa3pq02\"},\"changes\":[{\"field\":\"Qualifica\",\"old\":\"Tecnico\",\"new\":\"Direttore\"}],\"aura\":null}],\"days\":30,\"page\":1,\"total\":1,\"has_more\":false,\"next_page\":null}",
+    "text": "{\"items\":[{\"at\":\"2026-12-07T18:13:23+01:00\",\"by\":\"Carla Prova\",\"source\":\"api\",\"event\":\"custom_field_changes\",\"record\":{\"type\":\"people\",\"id\":\"01maxk3x9frpmc23e9jgvzbbft\",\"name\":\"Importata Esempio\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01maxk3x9frpmc23e9jgvzbbft\"},\"changes\":[{\"field\":\"Qualifica\",\"old\":\"Tecnico\",\"new\":\"Direttore\"}],\"aura\":null}],\"days\":30,\"page\":1,\"total\":1,\"has_more\":false,\"next_page\":null}",
     "type": "text"
    }
   ],
@@ -21,7 +21,7 @@
    "has_more": false,
    "items": [
     {
-     "at": "2026-12-07T05:42:22+00:00",
+     "at": "2026-12-07T18:13:23+01:00",
      "aura": null,
      "by": "Carla Prova",
      "changes": [
@@ -33,10 +33,10 @@
      ],
      "event": "custom_field_changes",
      "record": {
-      "id": "01mawbjn4qjh6x5nt7vwa3pq02",
+      "id": "01maxk3x9frpmc23e9jgvzbbft",
       "name": "Importata Esempio",
       "type": "people",
-      "url": "http://127.0.0.1:8089/app/aura/people/01mawbjn4qjh6x5nt7vwa3pq02"
+      "url": "http://127.0.0.1:8089/app/aura/people/01maxk3x9frpmc23e9jgvzbbft"
      },
      "source": "api"
     }

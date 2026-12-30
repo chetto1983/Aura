@@ -15,7 +15,9 @@ import (
 )
 
 const (
-	maxBodyBytes = 1 << 20
+	// maxBodyBytes lets in the longest formatted text a record keeps, 200 KB, with the rest of the record: JSON
+	// writes six bytes for one at most, as Go does for a `&`. Aura's route has the same (internal/agui/crm_api.go).
+	maxBodyBytes = 6*200_000 + 64<<10
 	emailClaim   = "email"
 	nameClaim    = "name"
 	// roleHeader is what Aura says of the person on this call. A token lives 12 hours, and a role
@@ -27,11 +29,25 @@ const (
 // New asks for them.
 var RequiredClaims = []string{emailClaim, nameClaim}
 
-// New answers for store at /mcp to whoever verify accepts, once signed in to the CRM.
+// New answers for store at /mcp and under /api/v1/ to whoever verify accepts, once signed in to the CRM.
 func New(store *crm.Store, cfg mcpresource.Config, verify auth.TokenVerifier) http.Handler {
+	server := NewMCP(store)
+	// A list answers whole texts, and Go writes six bytes for each of their marks.
+	cfg.JSONResponse = true
+	mux := mcpresource.Mux(cfg, verify, maxBodyBytes, server, signedIn(store))
+	mux.Handle("/api/v1/", mcpresource.Handler(cfg, verify, maxBodyBytes, signedIn(store)(restRoutes(store))))
+	return mux
+}
+
+// NewMCP is the server of the CRM's tools. A call reaches it with the person New has signed in.
+func NewMCP(store *crm.Store) *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{Name: "aura-crm", Title: "CRM", Version: "1.0.0"}, nil)
 	addOverviewTools(server, store)
-	return mcpresource.Mux(cfg, verify, maxBodyBytes, server, signedIn(store))
+	addRecordTools(server, store)
+	addSearchTool(server, store)
+	addCreateTools(server, store)
+	addChangeTools(server, store)
+	return server
 }
 
 type callerKey struct{}
@@ -50,6 +66,10 @@ func signedIn(store *crm.Store) func(http.Handler) http.Handler {
 				return
 			}
 			if err != nil {
+				// A caller who hung up is not a failure of the CRM, and nobody reads the answer.
+				if r.Context().Err() != nil {
+					return
+				}
 				slog.Error("crm: nobody can be signed in", "subject", claims.Subject, "error", err)
 				w.Header().Set("Retry-After", "5")
 				http.Error(w, "Il CRM non è disponibile, riprova tra poco.", http.StatusServiceUnavailable)
@@ -70,22 +90,4 @@ func claimsOf(token *auth.TokenInfo) crm.Claims {
 		Issuer: text(mcpresource.IssuerClaim), Subject: text(mcpresource.SubjectClaim),
 		Name: text(nameClaim), Email: text(emailClaim),
 	}
-}
-
-// errInternal is all a caller learns of a failure that is not theirs. The log has the rest.
-var errInternal = errors.New("Il CRM non è riuscito a rispondere, riprova tra poco.") //nolint:staticcheck,revive // read by people, in the cockpit
-
-// addReadTool serves a tool that changes nothing, whose answer is JSON.
-func addReadTool[In, Out any](server *mcp.Server, tool *mcp.Tool, answer func(context.Context, crm.Caller, In) (Out, error)) {
-	closed := false
-	tool.Annotations = &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true, DestructiveHint: &closed, OpenWorldHint: &closed}
-	mcp.AddTool(server, tool, func(ctx context.Context, _ *mcp.CallToolRequest, input In) (*mcp.CallToolResult, Out, error) {
-		caller, _ := ctx.Value(callerKey{}).(crm.Caller)
-		out, err := answer(ctx, caller, input)
-		if err != nil {
-			slog.Error("crm: a tool failed", "tool", tool.Name, "error", err)
-			return nil, out, errInternal
-		}
-		return nil, out, nil
-	})
 }

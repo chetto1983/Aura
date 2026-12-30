@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/ag-ui-protocol/ag-ui/sdks/community/go/pkg/core/events"
 	"github.com/ag-ui-protocol/ag-ui/sdks/community/go/pkg/core/types"
@@ -28,6 +29,11 @@ import (
 type displaySnapshotEvent struct {
 	Type     events.EventType         `json:"type"`
 	Messages []displaySnapshotMessage `json:"messages"`
+	// FirstSeq, Earlier and Later are the place of a part in its chat (server_history_part.go), absent from the
+	// answer without parameters.
+	FirstSeq *int  `json:"firstSeq,omitempty"`
+	Earlier  *bool `json:"earlier,omitempty"`
+	Later    bool  `json:"later,omitempty"`
 }
 
 // displaySnapshotMessage mirrors events.Message's wire shape (id/role/content/
@@ -55,19 +61,25 @@ type displaySnapshotMessage struct {
 	// Interrupted is the reason code of an assistant turn written for a round that ended with no
 	// answer (migration 0164). Content still carries the English the model reads, the fallback
 	// for a cockpit that does not know the code.
-	Interrupted         conversations.InterruptedReason `json:"interrupted,omitempty"`
-	WorkerReport        bool                            `json:"workerReport,omitempty"`
-	ToolCalls           []displaySnapshotToolCall       `json:"toolCalls,omitempty"`
-	Reasoning           string                          `json:"reasoning,omitempty"`
-	ReasoningDurationMs int64                           `json:"reasoningDurationMs,omitempty"`
+	Interrupted  conversations.InterruptedReason `json:"interrupted,omitempty"`
+	WorkerReport bool                            `json:"workerReport,omitempty"`
+	// Record marks a message Aura wrote by herself: the cockpit offers no Regenerate under it.
+	Record              bool                      `json:"record,omitempty"`
+	ToolCalls           []displaySnapshotToolCall `json:"toolCalls,omitempty"`
+	Reasoning           string                    `json:"reasoning,omitempty"`
+	ReasoningDurationMs int64                     `json:"reasoningDurationMs,omitempty"`
 	// AttachmentIDs are the assets this user turn was sent with (migration 0116). Absent
 	// on every other role, and on user turns that predate the column — which is what
 	// lets the cockpit keep its old positional fold as the fallback for those alone.
 	AttachmentIDs []string `json:"attachmentIds,omitempty"`
+	// CreatedAt is when the message was written (RFC 3339), absent from the answer without parameters.
+	CreatedAt string `json:"createdAt,omitempty"`
 	// seq is the persisted turn behind the message (DisplayTurn.SourceSeq), 0 for a result the
 	// repair synthesized. The display-only reads address it to merge their rows. The wire id is
 	// the message's place, which differs from seq for a message the repair moved.
 	seq int
+	// at is what CreatedAt says, zero for a result the repair synthesized.
+	at time.Time
 	// callSeq is, for a tool message, the seq of the assistant turn whose call it answers, 0 when
 	// none is drawn. Call ids repeat across rounds, so a parked call is matched by both (D20).
 	callSeq int
@@ -146,6 +158,7 @@ func projectDisplaySnapshotWithFacts(turns []conversations.DisplayTurn, conversa
 			ID:                  snapshotID(turn),
 			ParentID:            snapshotParentID(turn),
 			seq:                 turn.SourceSeq(),
+			at:                  turn.CreatedAt,
 			callSeq:             callSeq,
 			Role:                types.Role(m.Role),
 			Content:             content,
@@ -456,63 +469,6 @@ func replayMCPViews(hist []llm.Message, conversationID string, facts []toolinvoc
 	return out
 }
 
-// attachTurnReasoning merges the persisted display-only reasoning rows (amendment
-// #91 / fix-plan 1.12) onto the snapshot's assistant answer messages: each row lands on
-// the message of the same seq. Rows with empty Reasoning (NULL column: pre-migration,
-// redacted, disabled) attach nothing — the drawer stays absent, the correct degrade. A
-// row whose turn the snapshot does not draw is ignored.
-func attachTurnReasoning(snap *displaySnapshotEvent, rows []conversations.TurnReasoning) {
-	bySeq := make(map[int]conversations.TurnReasoning, len(rows))
-	for _, row := range rows {
-		bySeq[row.Seq] = row
-	}
-	for i := range snap.Messages {
-		m := &snap.Messages[i]
-		row, ok := bySeq[m.seq]
-		if !ok {
-			continue
-		}
-		m.WorkerReport = row.WorkerReport
-		if row.Reasoning == "" {
-			continue
-		}
-		m.Reasoning = row.Reasoning
-		m.ReasoningDurationMs = row.DurationMS
-	}
-}
-
-// markAwaitingInput shows a tool call whose turn is paused on the person's answer as still
-// waiting rather than failed. While the pause is pending the call has no result, so
-// LoadDisplayTurns pairs it with the crash-recovery placeholder and the projection flags
-// that as an error. For a pending call the placeholder is dropped and the call carries
-// AwaitingInput instead, which the cockpit renders as still running. Only the placeholder
-// goes: a real result the ledger marks failed stays.
-//
-// A pending pause with no record names its call by the bare id. A parked call waits for its card
-// or its continuation the same way, and open names it with its turn (D20, T7-M1): only that
-// turn's call waits, and the same id in an older round keeps its own placeholder.
-func markAwaitingInput(snap *displaySnapshotEvent, pending map[string]struct{}, open map[toolapprovals.CallKey]struct{}) {
-	if len(pending) == 0 && len(open) == 0 {
-		return
-	}
-	awaiting := func(seq int, id string) bool {
-		_, paused := pending[id]
-		_, parked := open[toolapprovals.CallKey{AssistantSeq: seq, ToolCallID: id}]
-		return paused || parked
-	}
-	for i := range snap.Messages {
-		m := &snap.Messages[i]
-		for j := range m.ToolCalls {
-			if awaiting(m.seq, m.ToolCalls[j].ID) {
-				m.ToolCalls[j].AwaitingInput = true
-			}
-		}
-	}
-	hideMessages(snap, func(m *displaySnapshotMessage) bool {
-		return m.recoveryPlaceholder && awaiting(m.callSeq, m.ToolCallID)
-	})
-}
-
 // projectDisplayToolCalls maps the persisted tool calls onto the display-aware shape,
 // attaching the re-derived display (when the matching result turn was recognized).
 // Returns nil for an empty input so the omitempty toolCalls key is absent on non-tool
@@ -535,53 +491,4 @@ func projectDisplayToolCalls(calls []llm.ToolCall, displays map[string]*display.
 		})
 	}
 	return out
-}
-
-// markHeldToolTurns flags the messages of the tool turns that answer a call held behind a
-// parked one. A seq the snapshot does not draw is ignored.
-func markHeldToolTurns(snap *displaySnapshotEvent, seqs []int) {
-	held := make(map[int]bool, len(seqs))
-	for _, seq := range seqs {
-		held[seq] = true
-	}
-	for i := range snap.Messages {
-		if m := &snap.Messages[i]; m.seq > 0 && m.Role == types.RoleTool && held[m.seq] {
-			m.Held = true
-		}
-	}
-}
-
-// markInterruptedTurns puts each interrupted round's reason code on its assistant message. A seq
-// the snapshot does not draw as an assistant message is ignored.
-func markInterruptedTurns(snap *displaySnapshotEvent, turns []conversations.InterruptedTurn) {
-	reasons := make(map[int]conversations.InterruptedReason, len(turns))
-	for _, turn := range turns {
-		reasons[turn.Seq] = turn.Reason
-	}
-	for i := range snap.Messages {
-		if m := &snap.Messages[i]; m.seq > 0 && m.Role == types.RoleAssistant {
-			if reason, ok := reasons[m.seq]; ok {
-				m.Interrupted = reason
-			}
-		}
-	}
-}
-
-// attachTurnAttachments merges each user turn's attachment ids onto the message of the same
-// seq.
-//
-// This is the whole point of the column: before it, the cockpit could only zip a thread's
-// assets onto user turns by position, putting an image sent with the third message against
-// the first. Fail-soft in both directions — a row whose turn the snapshot does not draw is
-// ignored, a message no row names keeps nothing.
-func attachTurnAttachments(snap *displaySnapshotEvent, rows []conversations.TurnAttachments) {
-	bySeq := make(map[int][]string, len(rows))
-	for _, row := range rows {
-		bySeq[row.Seq] = row.IDs
-	}
-	for i := range snap.Messages {
-		if ids, ok := bySeq[snap.Messages[i].seq]; ok {
-			snap.Messages[i].AttachmentIDs = ids
-		}
-	}
 }

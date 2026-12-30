@@ -14,10 +14,19 @@ export interface Proposal {
   readonly button: string;
 }
 
+export interface Offered {
+  readonly items: readonly Proposal[];
+  /** When the look that left them ended, in milliseconds; 0 before the first. */
+  readonly lookedAt: number;
+}
+
 /** The server counts every call as an opening of the page. */
-export async function fetchProposals(): Promise<readonly Proposal[]> {
-  const wire = await getJSON<{ items?: readonly Proposal[] }>(PROPOSALS_PATH);
-  return wire.items ?? [];
+export async function fetchProposals(): Promise<Offered> {
+  const wire = await getJSON<{ items?: readonly Proposal[]; lookedAt?: string }>(PROPOSALS_PATH);
+  return {
+    items: wire.items ?? [],
+    lookedAt: wire.lookedAt === undefined ? 0 : Date.parse(wire.lookedAt),
+  };
 }
 
 /** Takes one off the page, started or set aside. 404: it was already gone. The same key again

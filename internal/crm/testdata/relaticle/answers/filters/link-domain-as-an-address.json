@@ -1,0 +1,27 @@
+{
+ "person": "dario@aura-misura.test",
+ "role": "admin",
+ "call": "list-companies-tool",
+ "arguments": {
+  "filter": {
+   "custom_fields": {
+    "sito": {
+     "domain": {
+      "$in": [
+       "https://damico.example/"
+      ]
+     }
+    }
+   }
+  }
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "filter.custom_fields.sito.domain.$in: sito.domain $in deve essere un elenco di domini come acme.com.",
+    "type": "text"
+   }
+  ]
+ }
+}

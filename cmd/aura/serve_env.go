@@ -27,7 +27,9 @@ type serveEnv struct {
 	*chatEnv
 	store     *cron.Store
 	scheduler *cron.Scheduler
-	httpSrv   *http.Server // the AG-UI gateway (Slice 8b), mounted alongside the tick loop
+	// dispatch holds the results that wait for an answer to end: shutdownBackgroundWork has them written.
+	dispatch *cron.Dispatch
+	httpSrv  *http.Server // the AG-UI gateway (Slice 8b), mounted alongside the tick loop
 	// beginWebShutdown is the AG-UI server's BeginShutdown: observer streams end and web turns
 	// are cancelled. drainShutdown calls it before it joins the channel turns, which may run
 	// past the grace; httpSrv's Shutdown calls it again, a no-op by then.

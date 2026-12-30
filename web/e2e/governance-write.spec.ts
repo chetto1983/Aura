@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import { expect, test, type Page } from '@playwright/test';
 import { gotoAuthenticated } from './auth';
-import { expectAxeClean, expectNoSidewaysScroll } from './support/settingsChecks';
+import { expectAxeClean, expectNoSidewaysScroll, settleAnimations } from './support/settingsChecks';
 import { openTools } from './support/tools';
 
 // governance-write.spec.ts — the Phase-29 cockpit WRITE flow E2E (MCPW-01/02/03 + SKW-01/02/03).
@@ -119,7 +119,7 @@ async function installGovernanceWriteRoutes(page: Page, state: ServerState) {
   await page.route('**/api/approvals', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
   );
-  await page.route('**/threads/*/messages', (route) =>
+  await page.route('**/threads/*/messages*', (route) =>
     route.fulfill(json({ type: 'MESSAGES_SNAPSHOT', messages: [] })),
   );
 
@@ -272,6 +272,7 @@ const technicalDetails = (page: Page) => page.locator('summary', { hasText: 'Tec
 const connectorRow = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
 async function runAxe(page: Page): Promise<AxeResult> {
+  await settleAnimations(page);
   await page.addScriptTag({ path: AXE_PATH });
   return page.evaluate(async () =>
     window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } }),

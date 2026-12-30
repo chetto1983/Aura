@@ -69,10 +69,15 @@ func (r *Runner) lockForThread(ctx context.Context, convID string) *sync.Mutex {
 // TryLockThread attempts to acquire the per-conversation run lock without blocking. HTTP
 // transports use it to return 409 instead of queueing an SSE run behind an already-active
 // request. Keyed by (identity, session) — the ctx principal + thread id (D-23) — so a
-// per-identity thread lock is never shared across identities.
+// per-identity thread lock is never shared across identities. A conversation being deleted is
+// refused too: what is written there goes with it.
 func (r *Runner) TryLockThread(ctx context.Context, convID string) (func(), bool) {
 	mu := r.lockForThread(ctx, convID)
 	if !mu.TryLock() {
+		return nil, false
+	}
+	if _, going := r.deleting.Load(newSessionKey(ctx, convID)); going {
+		mu.Unlock()
 		return nil, false
 	}
 	return mu.Unlock, true
@@ -109,14 +114,6 @@ func (r *Runner) trackSession(ctx context.Context, convID string, cancel context
 	key := newSessionKey(ctx, convID)
 	r.sessions.Store(key, cancel)
 	return func() { r.sessions.Delete(key) }
-}
-
-// TurnLive reports whether a turn of identityID is running in convID right now. A scheduled
-// agent_job's report is steered only then: a steer row left for a later turn would reach it a
-// second time beside the record already in its history, or start an unrequested follow-on turn.
-func (r *Runner) TurnLive(identityID, convID string) bool {
-	_, ok := r.sessions.Load(keyForIdentity(identityID, convID))
-	return ok
 }
 
 // cancelSession fires the in-flight turn's ctx-cancel for (identityID, convID), aborting an

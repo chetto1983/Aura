@@ -2,6 +2,7 @@ import type { ThreadMessageLike } from '@assistant-ui/react';
 import { describe, expect, it } from 'vitest';
 import {
   backendSeqAt,
+  clearAnchorId,
   compactionAnchorId,
   leafSeqOf,
   messageIdAtSeq,
@@ -89,6 +90,14 @@ describe('turnSeqsFromDelta', () => {
 });
 
 describe('compactionAnchorId', () => {
+  it('marks nothing under a stretch of the past that ends before the summary', () => {
+    const stretch: ThreadMessageLike[] = [
+      { id: 'msg-1', role: 'user', content: 'a', metadata: { custom: { backendSeq: 1 } } },
+    ];
+    expect(compactionAnchorId(stretch, 9, false)).toBeUndefined();
+    expect(compactionAnchorId(stretch, 9, true)).toBe('msg-1');
+  });
+
   const thread = [persisted(1), persisted(2), persisted(3), persisted(4)];
 
   it('anchors on the last message that existed when the compaction was made', () => {
@@ -115,6 +124,34 @@ describe('compactionAnchorId', () => {
 
   it('draws no marker for an empty thread', () => {
     expect(compactionAnchorId([], 4)).toBeUndefined();
+  });
+});
+
+describe('clearAnchorId', () => {
+  const thread = [persisted(1), persisted(2), persisted(3), persisted(4)];
+
+  it('is the last message said before the clear', () => {
+    expect(clearAnchorId(thread, 2, true)).toBe('msg-2');
+    expect(clearAnchorId(thread, 0, true)).toBeUndefined();
+    expect(clearAnchorId([persisted(8)], 4, true)).toBeUndefined();
+  });
+
+  // An answer that went on after a card knows only the turn it ends on.
+  it('counts an answer that knows only its last turn', () => {
+    const resumed: ThreadMessageLike = {
+      id: 'resumed',
+      role: 'assistant',
+      content: [],
+      metadata: { custom: { leafSeq: 6 } },
+    };
+    expect(clearAnchorId([...thread, resumed], 6, true)).toBe('resumed');
+    expect(clearAnchorId([...thread, resumed], 5, true)).toBe('msg-4');
+  });
+
+  it('is not the end of a stretch of the past the clear came after', () => {
+    expect(clearAnchorId(thread, 9, false)).toBeUndefined();
+    expect(clearAnchorId(thread, 9, true)).toBe('msg-4');
+    expect(clearAnchorId(thread, 4, false)).toBe('msg-4');
   });
 });
 

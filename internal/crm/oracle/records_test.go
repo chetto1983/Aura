@@ -61,12 +61,12 @@ func (d *dataset) makeCompanies() {
 	}})
 	d.create("company", "percento", m{"name": `100%_ok\`, "custom_fields": m{"dipendenti": 0, "fatturato": 0, "settore": `sconto 50%_netto\`, "zona": "Nord"}})
 	d.create("company", "emoji", m{"name": "🚀 Razzo & Co 😀", "custom_fields": m{"dipendenti": -5, "settore": "Spazio 🛰️", "etichette": l{"🚀", "vip"}}})
-	d.create("company", "lunga", m{"name": longName, "custom_fields": m{"dipendenti": 1200}})
-	d.create("company", "rossi", m{"name": "Rossi Srl", "account_owner_id": d.user(bruno), "custom_fields": m{"domains": l{"rossi.example"}, "dipendenti": 15, "settore": "", "cliente_dal": d.day(-10), "ultima_visita": d.moment(-9, "10:00")}})
-	d.create("company", "rossi-minuscola", m{"name": "rossi srl", "custom_fields": m{"dipendenti": 16, "fatturato": 99.5}})
+	d.create("company", "lunga", m{"name": longName, "custom_fields": m{"dipendenti": 1200, "sito": l{"https://lunga.example/a"}, "domains": l{"https://www.via.example/a/b"}}})
+	d.create("company", "rossi", m{"name": "Rossi Srl", "account_owner_id": d.user(bruno), "custom_fields": m{"domains": l{"rossi.example"}, "dipendenti": 15, "settore": "", "pagamento": "Carta", "cliente_dal": d.day(-10), "ultima_visita": d.moment(-9, "10:00")}})
+	d.create("company", "rossi-minuscola", m{"name": "rossi srl", "custom_fields": m{"dipendenti": 16, "fatturato": 99.5, "sito": l{"https://minuscola.example/a//"}, "etichette": l{"blu chiaro"}}})
 	d.create("company", "vuota", m{"name": "Vuota Spa"})
 	d.create("company", "nascosta", m{"name": "Solo Codice Vecchio Srl", "custom_fields": m{"vecchio_codice": "C-0009"}})
-	d.create("company", "nord", m{"name": "Acme Nord", "account_owner_id": d.user(carla), "custom_fields": m{"icp": true, "domains": l{"acme-nord.example"}, "dipendenti": 250}})
+	d.create("company", "nord", m{"name": "Acme Nord", "account_owner_id": d.user(carla), "custom_fields": m{"icp": true, "domains": l{"acme-nord.example"}, "dipendenti": 250, "sito": l{"https://nord.example/"}, "etichette": l{" blu chiaro "}}})
 	d.create("company", "html", m{"name": "<b>Grassetto</b> Srl", "custom_fields": m{"dipendenti": 3, "indirizzo": "<i>Via</i> Corsivo", "sito": l{"https://esempio.example/a_b%20c"}}})
 	d.create("company", "cancellata", m{"name": "Cancellata Srl", "custom_fields": m{"domains": l{"cancellata.example"}, "dipendenti": 1}})
 	d.keep("company", "zeta", at(d.rest(bruno, http.MethodPost, "companies/upsert", m{
@@ -98,6 +98,8 @@ func (d *dataset) makePeople() {
 		// 6 has no custom value at all.
 		6: nil,
 	}
+	// The zero that some countries write in brackets, and that Italy dials.
+	bracketed := map[int]string{9: "+44 (0)20 7946 0958", 10: "+49 (0)30 123456", 11: "+33 (0)1 23 45 67 89", 12: "+41 (0)44 668 18 00", 13: "+39 (0)2 87654321"}
 	for i, name := range peopleNames {
 		args := m{"name": name}
 		switch {
@@ -109,6 +111,9 @@ func (d *dataset) makePeople() {
 		custom, special := extra[i]
 		if !special {
 			custom = m{"emails": l{fmt.Sprintf("persona%02d@esempio.example", i)}, "phone_number": l{fmt.Sprintf("+44 20 7946 01%02d", i)}, "job_title": []string{"Tecnico", "Acquisti", "Titolare"}[i%3]}
+		}
+		if number, ok := bracketed[i]; ok {
+			custom["phone_number"] = l{number}
 		}
 		if custom != nil {
 			args["custom_fields"] = custom
@@ -232,8 +237,8 @@ func (d *dataset) makeNotes() {
 		{"senza-testo", "Nota senza testo", "", m{"company_ids": d.idsOf("company", "agora")}},
 		{"sola", "Nota sola", "Non è legata a niente", nil},
 		{"apostrofo", "Cita un cliente", "Parlato con D'Amico di quadri", nil},
-		{"persona-cancellata", "Di una persona cancellata", "Testo", m{"people_ids": d.idsOf("people", "25")}},
-		{"azienda-cancellata", "Di un'azienda cancellata", "Testo", m{"company_ids": d.idsOf("company", "cancellata", "nord")}},
+		{"persona-cancellata", "Di una persona cancellata", "<p>Prezzo&nbsp;netto e sconto</p><p>alfa</p>", m{"people_ids": d.idsOf("people", "25")}},
+		{"azienda-cancellata", "Di un'azienda cancellata", "<p>Riga uno<br>riga due</p>", m{"company_ids": d.idsOf("company", "cancellata", "nord")}},
 		{"lunga", longName, strings.Repeat("Parola àè 😀 ", 40), m{"opportunity_ids": d.idsOf("opportunity", "2")}},
 		{"tabella", "Tabella ed elenco", "| a | b |\n|---|---|\n| 1 | 2 |\n\n1. primo\n2. secondo\n\n> citazione\n\n[sito](https://esempio.example)", nil},
 		{"cancellata", "Nota cancellata", "Testo da buttare", m{"company_ids": d.idsOf("company", "agora")}},

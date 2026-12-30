@@ -40,7 +40,7 @@ func (c *Client) recallPeriod(ctx context.Context, request RecallRequest) (Recal
 	if err := cursor.validate(); err != nil {
 		return RecallResult{}, err
 	}
-	return c.recallPeriodPage(ctx, cursor, request.ExcludeConversationIDs)
+	return c.recallPeriodPage(ctx, cursor, request.Exclude)
 }
 
 func validatePeriodSelectors(request RecallRequest) error {
@@ -94,7 +94,7 @@ func (c *Client) recallPeriodScroll(ctx context.Context, request RecallRequest, 
 		(request.Limit > 0 && boundedLimit(request.Limit, 20, recallPeriodMaxPage) != cursor.PageSize) {
 		return RecallResult{}, fmt.Errorf("arcadedb: period cursor interval or page size mismatch")
 	}
-	return c.recallPeriodPage(ctx, cursor, request.ExcludeConversationIDs)
+	return c.recallPeriodPage(ctx, cursor, request.Exclude)
 }
 
 func periodBoundaryMillis(instant time.Time) int64 {
@@ -105,7 +105,7 @@ func periodBoundaryMillis(instant time.Time) int64 {
 	return millis
 }
 
-func (c *Client) recallPeriodPage(ctx context.Context, cursor RecallCursor, excluded []string) (RecallResult, error) {
+func (c *Client) recallPeriodPage(ctx context.Context, cursor RecallCursor, excluded []RecallExclusion) (RecallResult, error) {
 	from, to, err := cursor.periodBounds()
 	if err != nil {
 		return RecallResult{}, err
@@ -121,9 +121,14 @@ func (c *Client) recallPeriodPage(ctx context.Context, cursor RecallCursor, excl
 		params["after_conversation"] = cursor.ConversationID
 		params["after_seq"] = cursor.AnchorSeq
 	}
-	rows, err := c.Query(ctx, applyRecallExclusions(statement+recallPeriodOrder, params, excluded), params)
+	statement += recallPeriodOrder
+	rows, err := c.Query(ctx, applyRecallExclusions(statement, params, excluded), params)
 	if err != nil {
 		return RecallResult{}, fmt.Errorf("arcadedb: recall period: %w", err)
+	}
+	if len(rows) == 0 {
+		params["page_size"] = 1
+		return c.emptyRecall(ctx, statement, params, excluded, "no_conversations_in_period")
 	}
 	evidence := make([]RecallEvidence, 0)
 	positions := make(map[string]int)
@@ -133,7 +138,7 @@ func (c *Client) recallPeriodPage(ctx context.Context, cursor RecallCursor, excl
 			break
 		}
 		turn, ok := conversationTurnHitFromRow(row, cursor.IdentityID)
-		if !ok || recallConversationExcluded(excluded, turn.ConversationID) ||
+		if !ok || recallTurnExcluded(excluded, turn.ConversationID, turn.Seq) ||
 			!validRecallCursorID(turn.ConversationID) || turn.Seq <= 0 || strings.TrimSpace(turn.SourceRef) == "" {
 			return RecallResult{}, fmt.Errorf("arcadedb: period returned an invalid or out-of-scope projected turn")
 		}

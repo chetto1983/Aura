@@ -1,7 +1,7 @@
 import type { ThreadMessageLike } from '@assistant-ui/react';
 import { isSentEdits, type SentEdit } from '../approvals/sentEdits';
 import type { AguiFrame, ChatPart, ReasoningPart, TextPart, ToolPart } from './sseAdapter_frames';
-import type { BudgetLimit, TurnUsage } from './sseAdapter_usage';
+import type { BudgetLimit } from './sseAdapter_delta';
 
 // sseAdapter_parts — the assistant-turn accumulator + its part builders, split
 // out of sseAdapter.ts (600-LOC cap, the sseAdapter_frames/_usage sibling
@@ -28,7 +28,6 @@ export interface AssistantTurnState {
   readonly toolOrder: string[];
   readonly tools: Map<string, ToolPart>;
   readonly toolIndexById: Map<string, number>;
-  usage?: TurnUsage;
   /** Set when the terminal STATE_DELTA says the loop budget cut this turn. */
   limit?: BudgetLimit;
   /** The turn the run started from and the turn it ended on (spec 2026-10-27, D7). */

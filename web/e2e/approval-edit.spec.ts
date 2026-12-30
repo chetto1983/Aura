@@ -62,7 +62,7 @@ class MailServer {
       this.sent = post.edits;
       return route.fulfill({ json: { outcome: 'continue', remaining: 0 } });
     });
-    await page.route('**/threads/*/messages', (route) => route.fulfill({ json: this.thread() }));
+    await page.route('**/threads/*/messages*', (route) => route.fulfill({ json: this.thread() }));
     await page.route('**/agent/run', (route) =>
       route.fulfill({ headers: { 'Content-Type': 'text/event-stream' }, body: this.run() }),
     );

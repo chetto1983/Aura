@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { render } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
@@ -183,16 +182,12 @@ export function serve(
 export function renderPanel(
   onOpenBoard = vi.fn(),
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
-  phone?: { readonly footer: ReactNode },
+  phone?: boolean,
 ) {
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <ActivityPanel
-          onClose={vi.fn()}
-          onOpenBoard={onOpenBoard}
-          {...(phone === undefined ? {} : { phone })}
-        />
+        <ActivityPanel onClose={vi.fn()} onOpenBoard={onOpenBoard} phone={phone} />
       </MemoryRouter>
     </QueryClientProvider>,
   );

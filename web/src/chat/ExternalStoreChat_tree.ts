@@ -37,13 +37,13 @@ export function importThreadTree(thread: TreeImporter, tree: ThreadTree): void {
 
 /** The tree with its messages passed through a per-message fold, such as the assets each
  * user turn declares. */
-export function mapTreeMessages(
-  tree: ThreadTree,
+export function mapTreeMessages<Tree extends ThreadTree>(
+  tree: Tree,
   fold: (messages: readonly ThreadMessageLike[]) => ThreadMessageLike[],
-): ThreadTree {
+): Tree {
   const messages = fold(tree.items.map((item) => item.message));
   return {
-    headId: tree.headId,
+    ...tree,
     items: tree.items.map((item, index) => ({ ...item, message: messages[index] ?? item.message })),
   };
 }

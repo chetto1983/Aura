@@ -219,8 +219,9 @@ func newServeHandler(aguiHandler http.Handler, auth agui.AuthDeps, authulaProvid
 	mux.Handle(governanceSkillCreateRoute, agui.RequireCapability(aguiHandler, auth, governanceWriteCapability))
 	mux.Handle(governanceSkillUpdateRoute, agui.RequireCapability(aguiHandler, auth, governanceWriteCapability))
 	mux.Handle(governanceSkillDeleteRoute, agui.RequireCapability(aguiHandler, auth, governanceWriteCapability))
-	// Install and catalog run `npx skills` in the daemon's process tree, where a member's request
-	// could read the daemon's environment through /proc (prd.md §3, 2026-10-10): an admin's.
+	// Install activates third-party instructions and catalog reaches the external
+	// ecosystem (prd.md §3, 2026-10-10): an admin's, even though the fetch itself now
+	// runs in the installing identity's sandbox box (issue #419).
 	mux.Handle(governanceSkillInstallRoute, agui.RequireCapability(aguiHandler, auth, identity.CapIdentityCreate))
 	mux.Handle(governanceSkillCatalogRoute, agui.RequireCapability(aguiHandler, auth, identity.CapIdentityCreate))
 	mux.Handle(governanceSkillValidateRoute, agui.RequireCapability(aguiHandler, auth, governanceWriteCapability))

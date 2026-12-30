@@ -108,6 +108,9 @@ func TestBriefPerKey(t *testing.T) {
 		"gateway values": {Presentation{Key: GatewayKey, Params: map[string]string{
 			"tool": "mail__send_message", "risk": "destructive", "args": "to: a@example.net\nbody: riga 1\n  riga 2",
 		}}, "(args: to: a@example.net; body: riga 1 riga 2)"},
+		"gateway, the target alone": {Presentation{Key: GatewayKey, Params: map[string]string{
+			"tool": "crm__delete-company-tool", "risk": "destructive", "args": "", "target": "azienda «Rossi»",
+		}}, "on azienda «Rossi»"},
 		"shell": {Presentation{Key: ShellKey, Params: map[string]string{
 			"cwd": "/workspace/proj", "command": "rm -rf build\necho done", "digest": "abc",
 		}}, "`rm -rf build` in /workspace/proj"},
@@ -150,7 +153,7 @@ func cardParams(key, subject, value string) map[string]string {
 	return params
 }
 
-func TestCardArgsIsTheGatewayCardsArgumentsOnly(t *testing.T) {
+func TestCardDetailsIsWhatTheGatewayCardShowed(t *testing.T) {
 	t.Parallel()
 	stored := func(p Presentation) json.RawMessage {
 		raw, err := ToolApprovalContext("tool", p)
@@ -183,6 +186,15 @@ func TestCardArgsIsTheGatewayCardsArgumentsOnly(t *testing.T) {
 		"a gateway card cut to fit": {stored(fitted), FittedArgs{
 			Text: "to: me@example.com\nbody: ciao…", OmittedChars: 120, OmittedArgs: 1,
 		}},
+		"a card that names its target": {stored(Presentation{Key: GatewayKey, Params: map[string]string{
+			"tool": "board", "risk": "destructive", "args": "action: delete", "target": "Fattura · Done",
+		}}), FittedArgs{Text: "Fattura · Done\naction: delete"}},
+		"a target and no arguments": {stored(Presentation{Key: GatewayKey, Params: map[string]string{
+			"tool": "crm__delete-company-tool", "risk": "destructive", "args": "", "target": "azienda «Rossi»",
+		}}), FittedArgs{Text: "azienda «Rossi»"}},
+		"a target of a call with no arguments": {stored(Presentation{Key: GatewayKey, Params: map[string]string{
+			"tool": "t", "risk": "r", "args": "(none)", "target": "tutto",
+		}}), FittedArgs{Text: "tutto"}},
 		"a card whose counts are not counts":  {stored(malformed), FittedArgs{Text: "name: x"}},
 		"another card":                        {stored(shell), FittedArgs{}},
 		"a card in a context of another type": {forged, FittedArgs{}},
@@ -191,8 +203,8 @@ func TestCardArgsIsTheGatewayCardsArgumentsOnly(t *testing.T) {
 		"a card that is not valid":            {json.RawMessage(`{"type":"tool_approval","approval_presentation":{"key":"approval.gateway.mutation","params":{"args":"x"}}}`), FittedArgs{}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			if got := CardArgs(tc.raw); got != tc.want {
-				t.Fatalf("CardArgs = %+v, want %+v", got, tc.want)
+			if got := CardDetails(tc.raw); got != tc.want {
+				t.Fatalf("CardDetails = %+v, want %+v", got, tc.want)
 			}
 		})
 	}

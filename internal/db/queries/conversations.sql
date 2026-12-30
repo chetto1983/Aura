@@ -4,19 +4,20 @@ VALUES ($1, $2, $3, 'active', $4)
 RETURNING id, title, identity_id, created_at, last_active_at, status, model,
           total_input_tokens, total_output_tokens, total_cached_tokens,
           total_cost_usd, metadata, snapshot_version, delete_reservation,
-          delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind;
+          delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind, seen_seq;
 
 -- name: GetConversation :one
 SELECT id, title, identity_id, created_at, last_active_at, status, model,
        total_input_tokens, total_output_tokens, total_cached_tokens,
        total_cost_usd, metadata, snapshot_version, delete_reservation,
-       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind
+       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind,
+       seen_seq
 FROM aura.conversations
 WHERE id = $1;
 
 -- name: GetConversationLastInputTokens :one
--- The context-window FILL of the most recent request-bearing turn, for the runtime
--- footer's gauge on a reloaded conversation (no live turn to read).
+-- The context-window FILL of the most recent request-bearing turn, for the cockpit's word
+-- that a chat is nearly full and the chats' figures in Settings (no live turn to read).
 --
 -- context_tokens is the occupancy: the prompt of the round's FINAL call. input_tokens is
 -- the BILL: the sum of every call in the round, because the provider charges each one and
@@ -25,12 +26,18 @@ WHERE id = $1;
 -- 353,321 against a 256,000 window (migration 0115).
 --
 -- Rows written before 0115 have context_tokens = 0, so they fall back to input_tokens:
--- the upper bound the gauge has always shown, rather than a sudden zero. COALESCE => 0
--- when the conversation has no request-bearing turn yet.
+-- the upper bound the fill has always been, rather than a sudden zero. COALESCE => 0
+-- when the conversation has no request-bearing turn yet, or none since the last /clear or summary:
+-- the next request is not the one those turns measured.
+-- A summary on one branch speaks for all of them.
 SELECT COALESCE((
     SELECT CASE WHEN context_tokens > 0 THEN context_tokens ELSE input_tokens END
-    FROM aura.conversation_turns
-    WHERE conversation_id = $1 AND (context_tokens > 0 OR input_tokens > 0)
+    FROM aura.conversation_turns turns
+    WHERE turns.conversation_id = sqlc.arg(conversation_id) AND (context_tokens > 0 OR input_tokens > 0)
+      AND seq > sqlc.arg(cleared_seq)::int
+      AND created_at > COALESCE((
+          SELECT MAX(c.updated_at) FROM aura.conversation_compactions c
+          WHERE c.conversation_id = turns.conversation_id), '-infinity')
     ORDER BY seq DESC
     LIMIT 1
 ), 0)::int AS last_input_tokens;
@@ -39,7 +46,8 @@ SELECT COALESCE((
 SELECT id, title, identity_id, created_at, last_active_at, status, model,
        total_input_tokens, total_output_tokens, total_cached_tokens,
        total_cost_usd, metadata, snapshot_version, delete_reservation,
-       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind
+       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind,
+       seen_seq
 FROM aura.conversations
 WHERE status <> 'deleted'
   AND (sqlc.arg(include_archived)::boolean OR status = 'active')
@@ -90,26 +98,56 @@ WHERE id = $1
 SELECT id, title, identity_id, created_at, last_active_at, status, model,
        total_input_tokens, total_output_tokens, total_cached_tokens,
        total_cost_usd, metadata, snapshot_version, delete_reservation,
-       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind
+       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind,
+       seen_seq
 FROM aura.conversations
 WHERE id = $1
   AND identity_id = $2;
 
 -- name: ListConversationsForIdentity :many
 -- Owner-scoped conversation list (Phase 36 MUSR-01): ListConversations restricted to one
--- identity. identity_id is NOT NULL (0005) so every conversation is attributable.
-SELECT id, title, identity_id, created_at, last_active_at, status, model,
-       total_input_tokens, total_output_tokens, total_cached_tokens,
-       total_cost_usd, metadata, snapshot_version, delete_reservation,
-       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind
+-- identity. identity_id is NOT NULL (0005) so every conversation is attributable. A chat is unread
+-- when Aura's words stand after the last turn its person had on screen, or a card that waits for them:
+-- a turn that only holds calls is her work still going on. Long words are in the sidecar file.
+SELECT sqlc.embed(c),
+       EXISTS (SELECT 1 FROM aura.conversation_turns t
+               WHERE t.conversation_id = c.id AND t.seq > c.seen_seq AND t.role = 'assistant'
+                 AND (t.content <> '' OR t.content_sidecar_path IS NOT NULL OR EXISTS (
+                       SELECT 1 FROM aura.paused_states p
+                       WHERE p.conversation_id = c.id AND p.resumed_at IS NULL))) AS unread
 FROM aura.conversations c
-WHERE identity_id = sqlc.arg(identity_id)
-  AND status <> 'deleted'
-  AND (sqlc.arg(include_archived)::boolean OR status = 'active')
+WHERE c.identity_id = sqlc.arg(identity_id)
+  AND c.status <> 'deleted'
+  AND (sqlc.arg(include_archived)::boolean OR c.status = 'active')
   -- An empty chat is not listed unless it is the main one.
   AND (kind = 'main' OR EXISTS (
         SELECT 1 FROM aura.conversation_turns t WHERE t.conversation_id = c.id))
 ORDER BY kind = 'main' DESC, last_active_at DESC;
+
+-- name: SeeConversationForIdentity :execrows
+-- seen_seq alone: last_active_at would move the chat in the list and the version of its snapshot.
+UPDATE aura.conversations c
+SET seen_seq = GREATEST(c.seen_seq, LEAST(sqlc.arg(seq)::int, (
+        SELECT COALESCE(MAX(t.seq), 0) FROM aura.conversation_turns t WHERE t.conversation_id = c.id)))
+WHERE c.id = sqlc.arg(id)
+  AND c.identity_id = sqlc.arg(identity_id);
+
+-- name: ClearConversation :one
+-- /clear: the model reads nothing up to the turn written last, on any branch. It is kept beside the chat and
+-- not in conversation_compactions, whose row the next summary of the branch overwrites and a new branch does
+-- not have. No row when the chat has no turn.
+UPDATE aura.conversations c
+SET metadata = jsonb_set(COALESCE(c.metadata, '{}'::jsonb), '{cleared}',
+                         jsonb_build_object('seq', last.seq, 'at', now()), true)
+FROM (SELECT MAX(t.seq) AS seq FROM aura.conversation_turns t WHERE t.conversation_id = sqlc.arg(id)) last
+WHERE c.id = sqlc.arg(id)
+  AND last.seq IS NOT NULL
+RETURNING last.seq::int AS cleared_seq;
+
+-- name: ClearedSeq :one
+-- The turn the last /clear stands after, 0 for none.
+SELECT COALESCE((SELECT (c.metadata->'cleared'->>'seq')::int
+                 FROM aura.conversations c WHERE c.id = $1), 0)::int AS cleared_seq;
 
 -- name: ListConversationIDsForIdentityPurge :many
 SELECT id
@@ -250,7 +288,8 @@ ON CONFLICT (identity_id) WHERE kind = 'main' DO NOTHING;
 SELECT id, title, identity_id, created_at, last_active_at, status, model,
        total_input_tokens, total_output_tokens, total_cached_tokens,
        total_cost_usd, metadata, snapshot_version, delete_reservation,
-       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind
+       delete_phase, delete_reserved_at, delete_worker, delete_lease_expires_at, unpriced_turns, kind,
+       seen_seq
 FROM aura.conversations
 WHERE identity_id = $1
   AND kind = 'main';

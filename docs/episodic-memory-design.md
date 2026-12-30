@@ -10,7 +10,8 @@ about X in that chat three weeks ago" verbatim, with context. This adds the miss
 layer.
 
 **Non-goal:** the CURRENT conversation. It stays a linear replayed history (+ L2.4
-compaction). Retrieval is ADDITIVE, never a replacement for the live history — the rule
+compaction). (2026-12-30: except its turns that have left the prompt, which the recall
+finds from inside it; those before a `/clear` stay out.) Retrieval is ADDITIVE, never a replacement for the live history — the rule
 Google ADK never breaks (`preload_memory` / `load_memory` inject; the session event log
 is untouched). Breaking it would also kill the cacheable prefix Aura's whole context
 design is built on.
@@ -127,6 +128,7 @@ SELECT expand(`vector.fuse`(
 
 - **Exclude the current conversation** (`conversation_id <> :current`): it is already in
   the linear history; retrieving it back would duplicate context and waste budget.
+  (2026-12-30: only the turns still in the prompt, and those before a `/clear`, are excluded.)
 - **Abstention + lexical fallback:** mirror `SearchFactsHybrid` — no embedder or no
   qualifying leg ⇒ abstain with a `Reason`, never a fabricated hit.
 - **Return** `{conversation_id, occurred_at, role, text}` + a conversation title lookup so
@@ -172,7 +174,8 @@ letting it push the digest out.
   *task-similarity* recall — a different use case with a different retrieval contract.
   Aura already persists `reasoning` (amendment #91, display-only), so the raw material
   exists, but it lands as its own phase, not bolted onto this one.
-- **The current conversation.** Linear history + compaction, unchanged.
+- **The current conversation.** Linear history + compaction, unchanged. (2026-12-30: the
+  turns a compaction or a drop takes out of the prompt are read back with `memory_recall`.)
 - **A `Conversation` vertex / graph traversal over chats.** Only if a consumer appears.
 
 ## 9. Test plan

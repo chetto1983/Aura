@@ -1,18 +1,18 @@
 {
- "person": "dario@aura-misura.test",
- "role": "admin",
+ "person": "carla@aura-misura.test",
+ "role": "member",
  "call": "list-activity-tool",
  "arguments": {
   "days": 30,
   "page": 1,
-  "record_id": "01mawbj93cexqz0tbmq1czdbb9",
+  "record_id": "01maxk313gf1bhchpeg8se8921",
   "record_type": "company"
  },
  "is_error": true,
  "answer": {
   "content": [
    {
-    "text": "Record [01mawbj93cexqz0tbmq1czdbb9] was not found or is not visible.",
+    "text": "Record [01maxk313gf1bhchpeg8se8921] was not found or is not visible.",
     "type": "text"
    }
   ]

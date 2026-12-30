@@ -16,7 +16,8 @@ interface DesktopChatLayoutProps {
   readonly conversationId: string;
   readonly navigation: ReactNode;
   readonly workspace: ReactNode;
-  readonly onShareOpen: () => void;
+  /** Undefined where the chat is not shared whole: the main one, which never ends. */
+  readonly onShareOpen: (() => void) | undefined;
   readonly onClosePanel: () => void;
   readonly onOpenBoard: () => void;
   readonly onShowList: () => void;

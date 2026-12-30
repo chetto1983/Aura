@@ -78,10 +78,9 @@ const SourceMedia = "media"
 // delivered in the untrusted tool-output envelope, stored as KindSteer.
 const SourceTool = "tool"
 
-// SourceScheduler is the reserved source for a finished scheduled agent_job's report, pushed
-// by cron's recordToOrigin to the conversation the task was scheduled from. Measured on the lab
-// VM on 2026-11-28: without it, a run_now job's report was recorded while the turn that fired
-// it slept and polled, and that turn never saw it. Stored as KindSteer.
+// SourceScheduler is the reserved source of a finished scheduled agent_job's report. It names the
+// envelope of the report's record; nothing pushes it any more, and a row an older version queued is
+// still read.
 const SourceScheduler = "scheduler"
 
 // IsRuntimeSource reports whether source is one Aura generates itself rather than a channel an

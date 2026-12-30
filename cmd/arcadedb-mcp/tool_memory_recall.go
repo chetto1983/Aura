@@ -152,12 +152,13 @@ func addMemoryRecallTool(server *mcp.Server, tenants *tenants) {
 		InputSchema: inputSchema,
 		Description: "The deep read for Aura memory. To look back at what you discussed, use recent for " +
 			"orientation; semantic wording search can miss past conversations. For yesterday, a day or range, " +
-			"use period with from/to RFC3339 local-midnight boundaries (from inclusive, to exclusive). " +
-			"It reads chronological projected turns across chats. Follow next_cursor with scroll and cursor " +
+			"use period with from/to RFC3339 local-midnight boundaries. " +
+			"It reads chronological turns across chats. Follow next_cursor with scroll and cursor " +
 			"alone until absent before claiming the whole period. Group related chats in your answer, " +
 			"preserving distinct attempts and sources. Semantic uses query for a topic or entity for an exact " +
 			"name, and returns reached entities with facts. Open reads one conversation at anchor_seq; scroll " +
-			"continues. Reasoning alone reads traces and tool calls. Weak evidence abstains.",
+			"continues. Of the chat you are in it finds what left your context, unless cleared. " +
+			"Reasoning alone reads traces and tool calls. Weak evidence abstains.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 	}, memoryRecallHandler(tenants))
 }
@@ -182,7 +183,7 @@ func memoryRecallHandler(tenants *tenants) mcp.ToolHandlerFor[MemoryRecallInput,
 		if (in.Mode == "period" || in.Mode == "scroll") && in.TraceID != "" {
 			return nil, MemoryRecallOutput{}, fmt.Errorf("memory_recall: trace_id requires reasoning mode")
 		}
-		excludedConversations, err := memoryRecallActiveConversationIDs(ctx, req, identity, client)
+		excluded, err := memoryRecallExclusions(ctx, req, identity, client)
 		if err != nil {
 			return nil, MemoryRecallOutput{}, err
 		}
@@ -204,7 +205,7 @@ func memoryRecallHandler(tenants *tenants) mcp.ToolHandlerFor[MemoryRecallInput,
 			From: from, To: to,
 			ConversationID: in.ConversationID, AnchorSeq: in.AnchorSeq,
 			Cursor: in.Cursor, Direction: arcadedb.RecallDirection(in.Direction), Limit: in.Limit,
-			ExcludeConversationIDs: excludedConversations,
+			Exclude: excluded,
 		})
 		if err != nil {
 			return nil, MemoryRecallOutput{}, fmt.Errorf("memory_recall: %w", err)
@@ -306,12 +307,12 @@ func memoryReasoningTrace(trace arcadedb.ReasoningTrace) MemoryReasoningTrace {
 	return output
 }
 
-// memoryRecallActiveConversationIDs decodes and revalidates host-only recall exclusions
-// after OAuth identity resolution. The turn id must equal the separately carried host
-// actor run id.
+// memoryRecallExclusions decodes and revalidates host-only recall exclusions after OAuth
+// identity resolution, and reads which turns of the active conversation its prompt has lost:
+// those stay readable. The turn id must equal the separately carried host actor run id.
 //
 // A conversation the graph does not hold yet is NOT a violation. These ids become one
-// thing only — ExcludeConversationIDs, so the turn being taken is not recalled into itself
+// thing only — RecallRequest.Exclude, so what the model has in front of it is not recalled
 // — and excluding a conversation with no projected turns excludes nothing. Requiring every
 // id to resolve made the FIRST recall of every new conversation fail: the projection is
 // asynchronous, so seconds after a conversation begins its vertex does not exist, and the
@@ -323,12 +324,12 @@ func memoryReasoningTrace(trace arcadedb.ReasoningTrace) MemoryReasoningTrace {
 // per identity, so that cannot happen by construction — which is exactly why it is worth
 // reporting if it ever does, rather than being filtered out of the query before anyone can
 // see it.
-func memoryRecallActiveConversationIDs(
+func memoryRecallExclusions(
 	ctx context.Context,
 	req *mcp.CallToolRequest,
 	identity string,
 	client *arcadedb.Client,
-) ([]string, error) {
+) ([]arcadedb.RecallExclusion, error) {
 	if req == nil || req.Extra == nil {
 		return nil, nil
 	}
@@ -377,7 +378,17 @@ func memoryRecallActiveConversationIDs(
 		owned = append(owned, conversationID)
 	}
 	sort.Strings(owned)
-	return slices.Compact(owned), nil
+	owned = slices.Compact(owned)
+	// The stretch names no conversation: it is the active one's, and with several, nobody's.
+	var readable activesources.Readable
+	if values := req.Extra.Header.Values(activesources.ReadableHeader); len(sources) == 1 && len(values) == 1 {
+		readable = activesources.DecodeReadable(values[0])
+	}
+	exclusions := make([]arcadedb.RecallExclusion, len(owned))
+	for index, conversationID := range owned {
+		exclusions[index] = arcadedb.RecallExclusion{ConversationID: conversationID, Readable: readable}
+	}
+	return exclusions, nil
 }
 
 func memoryRecallOutput(result arcadedb.RecallResult) MemoryRecallOutput {

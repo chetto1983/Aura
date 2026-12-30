@@ -67,7 +67,7 @@ describe('assistant action bar gating (rehydrated snapshot)', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((url: unknown) => {
-        if (url === '/threads/conv-1/messages') {
+        if (url === '/threads/conv-1/messages?from=1') {
           return Promise.resolve(
             new Response(
               JSON.stringify({

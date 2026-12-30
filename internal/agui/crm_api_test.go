@@ -265,7 +265,6 @@ func TestCRMWritesRefuseBadBodies(t *testing.T) {
 		{http.MethodPost, "/api/crm/people", "application/json", `null`},
 		{http.MethodPost, "/api/crm/people", "application/json", `["name"]`},
 		{http.MethodPost, "/api/crm/people", "application/json", `{"name":"a"}{"name":"b"}`},
-		{http.MethodPost, "/api/crm/people", "application/json", `{"name":"` + strings.Repeat("x", crmBodyMaxBytes) + `"}`},
 		{http.MethodPatch, "/api/crm/people/01pe", "application/json", `{"id":"01other","name":"x"}`},
 		{http.MethodPatch, "/api/crm/people/" + url.PathEscape("../x"), "application/json", `{"name":"x"}`},
 	} {
@@ -273,6 +272,44 @@ func TestCRMWritesRefuseBadBodies(t *testing.T) {
 		rec := crmSend(t, crmServer(records), c.method, c.target, c.contentType, c.body)
 		if rec.Code != http.StatusBadRequest || len(records.calls) != 0 {
 			t.Errorf("%s %s %.40q: %d with %d calls, want 400 and none", c.method, c.target, c.body, rec.Code, len(records.calls))
+		}
+	}
+}
+
+// The longest note reaches the CRM, whatever JSON writes in more than a byte; what is longer is told so, and is
+// not called a request nobody understood.
+func TestCRMWritesTakeTheLongestNote(t *testing.T) {
+	note := func(text string) string {
+		return `{"title":"Lunga","custom_fields":{"body":` + string(mustJSON(t, text)) + `}}`
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		crmServer(&stubCRM{payload: mcp.ToolPayload{Text: `{"data":{"id":"01no"}}`}}).ServeHTTP(w, withPrincipal(r, "id-1"))
+	}))
+	defer server.Close()
+	for _, c := range []struct {
+		method, target, body, code string
+		want                       int
+	}{
+		{http.MethodPost, "/api/crm/notes", note(strings.Repeat("&\"", 100_000)), "", http.StatusOK},
+		{http.MethodPatch, "/api/crm/notes/01no", note(strings.Repeat("è", 100_000)), "", http.StatusOK},
+		{http.MethodPost, "/api/crm/notes", note(strings.Repeat("x", crmRecordMaxBytes)), "crm_too_long", http.StatusRequestEntityTooLarge},
+		{http.MethodPatch, "/api/crm/notes/01no", note(strings.Repeat("x", 12<<20)), "crm_too_long", http.StatusRequestEntityTooLarge},
+		{http.MethodPost, "/api/crm/notes", strings.Repeat("x", crmRecordMaxBytes+1), "invalid_json", http.StatusBadRequest},
+	} {
+		req, err := http.NewRequestWithContext(t.Context(), c.method, server.URL+c.target, strings.NewReader(c.body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", "application/json")
+		response, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatalf("%s %d bytes: %v", c.method, len(c.body), err)
+		}
+		var said map[string]any
+		err = json.NewDecoder(response.Body).Decode(&said)
+		_ = response.Body.Close()
+		if code, _ := said["error"].(string); err != nil || response.StatusCode != c.want || code != c.code {
+			t.Errorf("%s %d bytes: %d %v, want %d %q", c.method, len(c.body), response.StatusCode, said, c.want, c.code)
 		}
 	}
 }

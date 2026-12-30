@@ -12,8 +12,14 @@ import {
 import type { ThreadMessageLike } from '@assistant-ui/react';
 import { assistantErrorMessage, isAbortSignalAborted } from './ExternalStoreChat_folds';
 import { importThreadTree, type TreeImporter } from './ExternalStoreChat_tree';
-import { fetchThreadHistory, fetchThreadHistoryTree } from './threadHistory';
-import { withHistory } from './workers/useWorkerReportRefresh';
+import {
+  fetchThreadHistory,
+  fetchThreadHistoryTree,
+  openHistory,
+  putOnScreen,
+  type MainChat,
+} from './threadHistory';
+import { showHistory } from './workers/useWorkerReportRefresh';
 
 // ExternalStoreChat_history — the thread's history load, split out of ExternalStoreChat.tsx
 // on touch (600-LOC cap, the _streams/_branches precedent) when the load came to import the
@@ -32,9 +38,10 @@ export interface HistoryReadiness {
 
 export interface ThreadHistoryArgs {
   readonly threadId: string;
+  readonly mainChat: MainChat;
   /** The runtime's thread, set once the runtime exists (it is created after this hook). */
   readonly runtimeRef: RefObject<{ readonly thread: TreeImporter } | null>;
-  readonly usageThreadRef: RefObject<string | null>;
+  readonly runThreadRef: RefObject<string | null>;
   /** The chat a send of the empty page has just made. */
   readonly madeThreadRef: RefObject<string | null>;
   readonly isRunningRef: RefObject<boolean>;
@@ -45,7 +52,6 @@ export interface ThreadHistoryArgs {
   readonly historyAbortRef: RefObject<AbortController | null>;
   readonly setIsRunning: (running: boolean) => void;
   readonly setMessages: Dispatch<SetStateAction<ThreadMessageLike[]>>;
-  readonly usageLifecycle: { readonly clear: () => void };
   readonly loadErrorText: string;
 }
 
@@ -61,8 +67,9 @@ export interface ThreadHistory {
 
 export function useThreadHistory({
   threadId,
+  mainChat,
   runtimeRef,
-  usageThreadRef,
+  runThreadRef,
   madeThreadRef,
   isRunningRef,
   abortRef,
@@ -71,7 +78,6 @@ export function useThreadHistory({
   historyAbortRef,
   setIsRunning,
   setMessages,
-  usageLifecycle,
   loadErrorText,
 }: ThreadHistoryArgs): ThreadHistory {
   const [historyReadiness, setHistoryReadiness] = useState<HistoryReadiness>({
@@ -88,6 +94,10 @@ export function useThreadHistory({
     onScreen.current = threadId;
   }, [threadId]);
 
+  // In a layout effect: every effect that reads the history runs after it.
+  useLayoutEffect(() => {
+    openHistory(threadId, mainChat);
+  }, [threadId, mainChat]);
   /** The load in flight. */
   const loading = useRef<Promise<void> | null>(null);
   // An event, so that another language does not load the thread again.
@@ -96,11 +106,10 @@ export function useThreadHistory({
   });
 
   useEffect(() => {
-    const isFirstThreadAdoption = usageThreadRef.current === threadId;
+    const isFirstThreadAdoption = runThreadRef.current === threadId;
     if (isFirstThreadAdoption) {
-      usageThreadRef.current = null;
+      runThreadRef.current = null;
     } else {
-      usageLifecycle.clear();
       if (isRunningRef.current) {
         const previousViewer = abortRef.current;
         abortRef.current = null;
@@ -167,6 +176,7 @@ export function useThreadHistory({
           dropped();
           return;
         }
+        putOnScreen(tree);
         const runtime = runtimeRef.current;
         if (runtime !== null) importThreadTree(runtime.thread, tree);
         setHistoryReadiness({ threadId, status: 'ready' });
@@ -192,9 +202,8 @@ export function useThreadHistory({
     };
   }, [
     threadId,
-    usageLifecycle,
     runtimeRef,
-    usageThreadRef,
+    runThreadRef,
     madeThreadRef,
     isRunningRef,
     abortRef,
@@ -222,7 +231,7 @@ export function useThreadHistory({
       void fetchThreadHistory(answeredThread)
         .then((history) => {
           if (request !== historyRequestRef.current) return;
-          setMessages((previous) => withHistory(previous, history));
+          showHistory(setMessages, history);
         })
         .catch(() => undefined);
     },

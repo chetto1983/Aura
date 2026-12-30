@@ -20,6 +20,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"reflect"
 	"testing"
 	"time"
 
@@ -145,6 +146,18 @@ func TestLedgerRoundTrip(t *testing.T) {
 	}
 	if len(rows) != 2 {
 		t.Fatalf("ListByConversation returned %d rows, want 2 (start+end correlated)", len(rows))
+	}
+	if byCall, err := store.ListByCalls(ctx, convID, []string{"another", toolCallID}); err != nil || !reflect.DeepEqual(byCall, rows) {
+		t.Errorf("ListByCalls = %+v, %v; want both facts of the call", byCall, err)
+	}
+	if others, err := store.ListByCalls(ctx, convID, []string{"another"}); err != nil || len(others) != 0 {
+		t.Errorf("ListByCalls of another call = %+v, %v; want none", others, err)
+	}
+	if none, err := store.ListByCalls(ctx, convID, nil); err != nil || len(none) != 0 {
+		t.Errorf("ListByCalls of no call = %+v, %v; want none", none, err)
+	}
+	if _, err := store.ListByCalls(ctx, "not-a-uuid", nil); err == nil {
+		t.Error("ListByCalls accepted a malformed conversation id")
 	}
 
 	got0, got1 := rows[0], rows[1]

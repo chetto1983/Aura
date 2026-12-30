@@ -27,8 +27,10 @@ import (
 // service is the CRM at an address, with an authorization server of the test's own that signs for
 // the people the test meets.
 type service struct {
-	url    string
-	issuer *issuertest.Issuer
+	url string
+	// handler is what url serves.
+	handler http.Handler
+	issuer  *issuertest.Issuer
 	// keys is where the service fetches the issuer's key.
 	keys   *httptest.Server
 	about  map[string]any
@@ -59,7 +61,8 @@ func serve(t *testing.T, store *crm.Store, recording crmtest.Recording) *service
 	s.keys = httptest.NewServer(s.issuer)
 	t.Cleanup(s.keys.Close)
 	cfg.Issuers = []mcpresource.Issuer{{Name: recording.Issuer, JWKSURL: s.keys.URL}}
-	server := httptest.NewServer(crmserver.New(store, cfg, mcpresource.NewVerifier(cfg, nil).Verify))
+	s.handler = crmserver.New(store, cfg, mcpresource.NewVerifier(cfg, nil).Verify)
+	server := httptest.NewServer(s.handler)
 	t.Cleanup(server.Close)
 	s.url = server.URL
 	for _, person := range recording.People {
@@ -70,6 +73,11 @@ func serve(t *testing.T, store *crm.Store, recording crmtest.Recording) *service
 
 // send makes one request as a person the test has met.
 func (s *service) send(method, route string, body []byte, person, role string) (int, []byte, error) {
+	return s.sendWith(nil, method, route, body, person, role)
+}
+
+// sendWith is send with other headers beside the role.
+func (s *service) sendWith(headers map[string]string, method, route string, body []byte, person, role string) (int, []byte, error) {
 	token, known := s.tokens[person]
 	if !known {
 		return 0, nil, fmt.Errorf("the test has not met %s", person)
@@ -82,6 +90,9 @@ func (s *service) send(method, route string, body []byte, person, role string) (
 		"Authorization": "Bearer " + token, "X-Aura-Identity-Role": role,
 		"Accept": "application/json, text/event-stream", "Content-Type": "application/json",
 	} {
+		request.Header.Set(name, value)
+	}
+	for name, value := range headers {
 		request.Header.Set(name, value)
 	}
 	response, err := http.DefaultClient.Do(request)
@@ -128,6 +139,7 @@ func openService(t *testing.T) (*service, crmtest.Recording, func(sql string)) {
 }
 
 func TestEachCallIsSignedIn(t *testing.T) {
+	t.Parallel()
 	s, recording, _ := openService(t)
 	known := recording.People[0].Email
 	for role, want := range map[string]string{"admin": "Amministratore", "": "Membro", "owner": "Membro"} {
@@ -155,6 +167,7 @@ func TestEachCallIsSignedIn(t *testing.T) {
 
 // What is wrong with the service is never blamed on the token, nor told to the caller.
 func TestFailuresOfTheServiceAre503(t *testing.T) {
+	t.Parallel()
 	s, recording, change := openService(t)
 	known := recording.People[0].Email
 	change("ALTER TABLE workspace_user RENAME COLUMN role TO gone")
@@ -185,6 +198,7 @@ func openAway(t *testing.T) (*service, crmtest.Recording, func(string)) {
 }
 
 func TestAToolThatFailsSaysNothingOfTheDatabase(t *testing.T) {
+	t.Parallel()
 	recording := crmtest.ReadRecording(t)
 	pool := crmtest.Open(t, crmtest.RecordedDatabase(t))
 	s := serve(t, crm.New(pool, crm.Options{}), recording)
@@ -198,7 +212,9 @@ func TestAToolThatFailsSaysNothingOfTheDatabase(t *testing.T) {
 	}
 }
 
-func TestToolsDeclareThatTheyOnlyRead(t *testing.T) {
+// What a tool declares is all that decides whether Aura asks a person before it runs.
+func TestToolsDeclareWhatTheyDo(t *testing.T) {
+	t.Parallel()
 	s, recording, _ := openService(t)
 	client := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil)
 	session, err := client.Connect(t.Context(), &mcp.StreamableClientTransport{
@@ -213,11 +229,29 @@ func TestToolsDeclareThatTheyOnlyRead(t *testing.T) {
 	if err != nil || len(listed.Tools) == 0 {
 		t.Fatalf("tools: %v, %v", listed, err)
 	}
+	// Reads, creates, changes (updates, attaches, detaches) and deletes declare themselves each their way.
+	kinds := map[string]int{}
 	for _, tool := range listed.Tools {
+		verb, _, _ := strings.Cut(tool.Name, "-")
+		var reads, idempotent, destructive bool
+		switch verb {
+		case "create":
+		case "update", "attach", "detach":
+			verb, idempotent = "change", true
+		case "delete":
+			destructive = true
+		default:
+			verb, reads, idempotent = "read", true, true
+		}
+		kinds[verb]++
 		hints := tool.Annotations
-		if !hints.ReadOnlyHint || !hints.IdempotentHint || hints.DestructiveHint == nil || *hints.DestructiveHint || hints.OpenWorldHint == nil || *hints.OpenWorldHint {
+		if hints.ReadOnlyHint != reads || hints.IdempotentHint != idempotent || hints.DestructiveHint == nil || *hints.DestructiveHint != destructive ||
+			hints.OpenWorldHint == nil || *hints.OpenWorldHint {
 			t.Errorf("%s declares %+v", tool.Name, hints)
 		}
+	}
+	if kinds["create"] != 5 || kinds["change"] != 9 || kinds["delete"] != 5 {
+		t.Errorf("the tools by what they do: %v", kinds)
 	}
 }
 

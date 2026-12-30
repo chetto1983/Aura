@@ -114,8 +114,8 @@ type channelThreads interface {
 	EnsureThread(ctx context.Context, conversationID string) error
 }
 
-// EnsureThread creates the Telegram thread's conversation under its deterministic id. The first
-// message would have, and until it does homeTask would read a missing row as a deleted origin.
+// EnsureThread creates the Telegram thread's conversation under its deterministic id, as the first
+// message would have.
 func (c *chatEnv) EnsureThread(ctx context.Context, conversationID string) error {
 	return c.run.EnsureConversation(ctx, conversationID)
 }
@@ -128,7 +128,7 @@ type mailDelivery struct {
 }
 
 // movedFrom reports whether d is not where task reports. A cockpit delivery names no conversation:
-// a task that already reports in the cockpit keeps the one it opened.
+// the task is told in the main chat.
 func (d mailDelivery) movedFrom(task cron.Task) bool {
 	if task.NotifyRoute != d.Route {
 		return true
@@ -137,8 +137,8 @@ func (d mailDelivery) movedFrom(task cron.Task) bool {
 		(task.OriginConversationID != d.OriginConversationID || !slices.Equal(task.TelegramRecipients, d.TelegramRecipients))
 }
 
-// mailRoute finds where a person's mail task reports: their linked Telegram thread, else a
-// conversation the task opens on its first run, with the cockpit as the delivery.
+// mailRoute finds where a person's mail task reports: their linked Telegram thread, else the main
+// chat.
 type mailRoute struct {
 	accounts telegramAccounts
 	threads  channelThreads

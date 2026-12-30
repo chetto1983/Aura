@@ -162,7 +162,7 @@ func TestMemoryRecallPeriodRefusesIncompleteEvidence(t *testing.T) {
 			raw, _ := json.Marshal(body)
 			client, _ := recordingClient(t, string(raw))
 			request := r
-			request.ExcludeConversationIDs = []string{"conversation-active"}
+			request.Exclude = []RecallExclusion{{ConversationID: "conversation-active"}}
 			if _, err := client.RecallMemory(context.Background(), request); err == nil {
 				t.Fatal("incomplete or out-of-scope period claimed success")
 			}

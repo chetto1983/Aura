@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef, type ReactNode } from 'react';
+import { Suspense, lazy, useEffect, useRef } from 'react';
 import type { TFunction } from 'i18next';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -67,11 +67,6 @@ interface PanelCallbacks {
   readonly onShowList: () => void;
 }
 
-/** What the phone's panel adds: the cost line, at the end of the activity. */
-interface PhonePanel {
-  readonly footer: ReactNode;
-}
-
 // Only this component mounts the live view, and only while the browser is the tenant: replacing
 // or closing the tenant unmounts it, which closes its stream and gives back take-control.
 function TenantContent({
@@ -81,18 +76,14 @@ function TenantContent({
   onOpenBoard,
   phone,
 }: SidePanelProps &
-  Pick<PanelCallbacks, 'onClose' | 'onOpenBoard'> & { readonly phone?: PhonePanel }) {
+  Pick<PanelCallbacks, 'onClose' | 'onOpenBoard'> & { readonly phone?: boolean | undefined }) {
   const { t } = useTranslation();
   return (
     <Suspense fallback={null}>
       {tenant.kind === 'list' ? (
         <ArtifactsPanel threadId={conversationId} onClose={onClose} />
       ) : tenant.kind === 'activity' ? (
-        <ActivityPanel
-          onClose={onClose}
-          onOpenBoard={onOpenBoard}
-          {...(phone === undefined ? {} : { phone })}
-        />
+        <ActivityPanel onClose={onClose} onOpenBoard={onOpenBoard} phone={phone} />
       ) : tenant.kind === 'worker' ? (
         <WorkerPane conversationId={conversationId} childId={tenant.childId} onClose={onClose} />
       ) : tenant.kind === 'artifact' ? (
@@ -225,7 +216,7 @@ export function SidePanelDrawer({
 }: {
   readonly open: boolean;
   /** Below the phone breakpoint the activity and the list are sheets, the rest full pages. */
-  readonly phone?: PhonePanel | undefined;
+  readonly phone?: boolean | undefined;
   readonly tenant: SidePanelTenant | null;
   readonly conversationId: string;
   readonly onClose: (intent: CloseIntent) => void;
@@ -240,13 +231,13 @@ export function SidePanelDrawer({
   };
   if (tenant === null) return null;
   const page = tenant.kind === 'browser' || tenant.kind === 'artifact';
-  const sheet = phone !== undefined && (tenant.kind === 'activity' || tenant.kind === 'list');
+  const sheet = phone === true && (tenant.kind === 'activity' || tenant.kind === 'list');
   const ownHeader = page || sheet || tenant.kind === 'activity';
   return (
     <Drawer
       open={open}
       side={sheet ? 'bottom' : 'right'}
-      wide={page || (phone !== undefined && tenant.kind === 'worker')}
+      wide={page || (phone === true && tenant.kind === 'worker')}
       tall={sheet && tenant.kind === 'activity'}
       hideHeader={ownHeader}
       contentKey={tenant.kind}
@@ -268,7 +259,7 @@ export function SidePanelDrawer({
             close('explicit');
           }}
           onOpenBoard={onOpenBoard}
-          {...(phone === undefined ? {} : { phone })}
+          phone={phone}
         />
       </FollowedLinkContext.Provider>
     </Drawer>

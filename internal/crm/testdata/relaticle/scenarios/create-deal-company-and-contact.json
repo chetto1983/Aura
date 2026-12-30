@@ -1,0 +1,52 @@
+{
+ "name": "create-deal-company-and-contact",
+ "prepare": [],
+ "steps": [
+  {"person": "bruno@aura-misura.test", "role": "member", "headers": {"X-Aura-Actor-Role":"parent","X-Aura-Actor-Run-Id":"turn-0a11ce00-0000-4000-8000-000000000001"}, "call": "create-opportunity-tool",
+   "arguments": {"contact_id":"01maxk31xt0xzkb1brz1wngvj5","name":"Legato"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"data":{"attributes":{"company_id":null,"contact_id":"01maxk31xt0xzkb1brz1wngvj5","created_at":"<now 0000-00-00T00:00:00.000000Z>","creation_source":"mcp","custom_fields":{},"name":"Legato","updated_at":"<now 0000-00-00T00:00:00.000000Z>"},"id":"<id 1>","type":"opportunities","url":"http://127.0.0.1:8089/app/aura/opportunities/<id 1>"}},"type":"text"}],"structuredContent":{"data":{"attributes":{"company_id":null,"contact_id":"01maxk31xt0xzkb1brz1wngvj5","created_at":"<now 0000-00-00T00:00:00.000000Z>","creation_source":"mcp","custom_fields":{},"name":"Legato","updated_at":"<now 0000-00-00T00:00:00.000000Z>"},"id":"<id 1>","type":"opportunities","url":"http://127.0.0.1:8089/app/aura/opportunities/<id 1>"}}},
+   "rows": [
+    {"table":"opportunities","change":"created","id":"<id 1>","after":{"contact_id":"01maxk31xt0xzkb1brz1wngvj5","created_at":"<now 0000-00-00T00:00:00>","creation_source":"mcp","creator_id":"01maxk2phb5kpd638aqn36wmwz","email_count":0,"inbound_email_count":0,"meeting_count":0,"name":"Legato","outbound_email_count":0,"updated_at":"<now 0000-00-00T00:00:00>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}},
+    {"table":"activity_log","change":"created","id":"<activity_log 1>","after":{"attribute_changes":{"attributes":{"name":"Legato"}},"batch_uuid":"<uuid 1>","causer_id":"01maxk2phb5kpd638aqn36wmwz","causer_type":"user","created_at":"<now 0000-00-00T00:00:00>","description":"created","event":"created","log_name":"crm","properties":{"aura":{"actor":"parent","run":"turn-0a11ce00-0000-4000-8000-000000000001"},"source":"mcp"},"subject_id":"<id 1>","subject_type":"opportunity","updated_at":"<now 0000-00-00T00:00:00>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ]},
+  {"person": "bruno@aura-misura.test", "role": "member", "headers": {"X-Aura-Actor-Role":"parent","X-Aura-Actor-Run-Id":"turn-0a11ce00-0000-4000-8000-000000000001"}, "call": "create-opportunity-tool",
+   "arguments": {"company_id":"01maxk313gf1bhchpeg8se8921","name":"Legato"},
+   "is_error": true,
+   "answer": {"content":[{"text":"Referenced company_id is not in your workspace.","type":"text"}]},
+   "rows": []},
+  {"person": "bruno@aura-misura.test", "role": "member", "headers": {"X-Aura-Actor-Role":"parent","X-Aura-Actor-Run-Id":"turn-0a11ce00-0000-4000-8000-000000000001"}, "call": "create-opportunity-tool",
+   "arguments": {"company_id":"01zzzzzzzzzzzzzzzzzzzzzzzz","name":"Legato"},
+   "is_error": true,
+   "answer": {"content":[{"text":"Il valore selezionato per id azienda non è valido.","type":"text"}]},
+   "rows": []},
+  {"person": "bruno@aura-misura.test", "role": "member", "headers": {"X-Aura-Actor-Role":"parent","X-Aura-Actor-Run-Id":"turn-0a11ce00-0000-4000-8000-000000000001"}, "call": "create-opportunity-tool",
+   "arguments": {"company_id":"01maxk31xt0xzkb1brz1wngvj5","name":"Legato"},
+   "is_error": true,
+   "answer": {"content":[{"text":"Il valore selezionato per id azienda non è valido.","type":"text"}]},
+   "rows": []},
+  {"person": "bruno@aura-misura.test", "role": "member", "headers": {"X-Aura-Actor-Role":"parent","X-Aura-Actor-Run-Id":"turn-0a11ce00-0000-4000-8000-000000000001"}, "call": "create-opportunity-tool",
+   "arguments": {"contact_id":"01maxk36tf73efx4phxtj0h1m6","name":"Legato"},
+   "is_error": true,
+   "answer": {"content":[{"text":"Referenced contact_id is not in your workspace.","type":"text"}]},
+   "rows": []},
+  {"person": "bruno@aura-misura.test", "role": "member", "headers": {"X-Aura-Actor-Role":"parent","X-Aura-Actor-Run-Id":"turn-0a11ce00-0000-4000-8000-000000000001"}, "call": "create-opportunity-tool",
+   "arguments": {"contact_id":"01zzzzzzzzzzzzzzzzzzzzzzzz","name":"Legato"},
+   "is_error": true,
+   "answer": {"content":[{"text":"Il valore selezionato per id contatto non è valido.","type":"text"}]},
+   "rows": []},
+  {"person": "bruno@aura-misura.test", "role": "member", "headers": {"X-Aura-Actor-Role":"parent","X-Aura-Actor-Run-Id":"turn-0a11ce00-0000-4000-8000-000000000001"}, "call": "create-opportunity-tool",
+   "arguments": {"contact_id":"01maxk30hhv4vpxszz3ncx9j6r","name":"Legato"},
+   "is_error": true,
+   "answer": {"content":[{"text":"Il valore selezionato per id contatto non è valido.","type":"text"}]},
+   "rows": []},
+  {"person": "bruno@aura-misura.test", "role": "member", "headers": {"X-Aura-Actor-Role":"parent","X-Aura-Actor-Run-Id":"turn-0a11ce00-0000-4000-8000-000000000001"}, "call": "create-opportunity-tool",
+   "arguments": {"company_id":"01maxk30hhv4vpxszz3ncx9j6r","contact_id":"01maxk31xt0xzkb1brz1wngvj5","name":"Contatto di un'altra azienda"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"data":{"attributes":{"company_id":"01maxk30hhv4vpxszz3ncx9j6r","contact_id":"01maxk31xt0xzkb1brz1wngvj5","created_at":"<now 0000-00-00T00:00:00.000000Z>","creation_source":"mcp","custom_fields":{},"name":"Contatto di un'altra azienda","updated_at":"<now 0000-00-00T00:00:00.000000Z>"},"id":"<id 2>","type":"opportunities","url":"http://127.0.0.1:8089/app/aura/opportunities/<id 2>"}},"type":"text"}],"structuredContent":{"data":{"attributes":{"company_id":"01maxk30hhv4vpxszz3ncx9j6r","contact_id":"01maxk31xt0xzkb1brz1wngvj5","created_at":"<now 0000-00-00T00:00:00.000000Z>","creation_source":"mcp","custom_fields":{},"name":"Contatto di un'altra azienda","updated_at":"<now 0000-00-00T00:00:00.000000Z>"},"id":"<id 2>","type":"opportunities","url":"http://127.0.0.1:8089/app/aura/opportunities/<id 2>"}}},
+   "rows": [
+    {"table":"opportunities","change":"created","id":"<id 2>","after":{"company_id":"01maxk30hhv4vpxszz3ncx9j6r","contact_id":"01maxk31xt0xzkb1brz1wngvj5","created_at":"<now 0000-00-00T00:00:00>","creation_source":"mcp","creator_id":"01maxk2phb5kpd638aqn36wmwz","email_count":0,"inbound_email_count":0,"meeting_count":0,"name":"Contatto di un'altra azienda","outbound_email_count":0,"updated_at":"<now 0000-00-00T00:00:00>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}},
+    {"table":"activity_log","change":"created","id":"<activity_log 2>","after":{"attribute_changes":{"attributes":{"name":"Contatto di un'altra azienda"}},"batch_uuid":"<uuid 2>","causer_id":"01maxk2phb5kpd638aqn36wmwz","causer_type":"user","created_at":"<now 0000-00-00T00:00:00>","description":"created","event":"created","log_name":"crm","properties":{"aura":{"actor":"parent","run":"turn-0a11ce00-0000-4000-8000-000000000001"},"source":"mcp"},"subject_id":"<id 2>","subject_type":"opportunity","updated_at":"<now 0000-00-00T00:00:00>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ]}
+ ]
+}

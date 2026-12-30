@@ -6,25 +6,34 @@ import {
   AuiIf,
   ThreadPrimitive,
   useExternalStoreRuntime,
-  type AppendMessage,
   type ThreadMessageLike,
 } from '@assistant-ui/react';
 import { ACTIVITY_KEY } from '../activity/activityApi';
+import { ChatWait } from '../shell/MainChatWait';
 import { useConversationTitle } from '../conversations/useConversationTitle';
 import {
   CONVERSATION_KEY,
   CONVERSATION_ROT_EVENTS_KEY,
+  CONVERSATIONS_KEY,
+  seeConversation,
   useConversation,
 } from '../conversations/useConversations';
 import { ThreadApprovalCards } from '../approvals/ThreadApprovalCards';
 import { ToolCallReceiptsProvider } from '../questions/ToolCallReceipts';
 import { useThreadElicitations } from '../questions/useThreadElicitations';
+import { ChatNearlyFull } from './ChatNearlyFull';
 import { Composer } from './Composer';
-import { EmptyChat } from './proposals/Proposals';
+import { MomentLine } from './MomentLine';
+import { MoreMessages } from './MoreMessages';
+import { Offers } from './proposals/Offers';
 import { createAuraAttachmentAdapter } from './attachments/auraAttachmentAdapter';
-import { useComposerSkills } from './composer/useComposerSkills';
-import { resolveGarageMentions } from './composer/garageMentions';
+import { ClearLine } from './clear/ClearLine';
+import { ClearStatus } from './clear/ClearStatus';
+import { useThreadClear } from './clear/useThreadClear';
+import { useWhenOver } from './useWhenOver';
+import { CLEAR_COMMAND } from './composer/commands';
 import { resolveSlashSubmission } from './composer/skillTrigger';
+import { useComposerSkills } from './composer/useComposerSkills';
 import { CompactionMarker } from './compaction/CompactionMarker';
 import { CompactionStatus } from './compaction/CompactionStatus';
 import { useThreadCompaction } from './compaction/useThreadCompaction';
@@ -34,35 +43,24 @@ import { CollectedJobsContext } from './generation/collectedJobsContext';
 import { collectedJobIds } from './generation/generationState';
 import { AssistantMessage, UserMessage } from './ExternalStoreChat_messages';
 import { usePublishChatActivity } from './presence/chatActivity';
-import {
-  appendMessageText,
-  assistantErrorMessage,
-  endsInError,
-  endsParked,
-  isAbortError,
-  placeAssistant,
-  userMessage,
-} from './ExternalStoreChat_folds';
+import { endsInError, endsParked } from './ExternalStoreChat_folds';
 import { useThreadAnswers } from './ExternalStoreChat_answers';
 import { useAssetActions } from './ExternalStoreChat_assets';
 import { useStreamFolds } from './ExternalStoreChat_streams';
 import { useBranchEdits } from './ExternalStoreChat_branches';
 import { useThreadHistory } from './ExternalStoreChat_history';
+import { useHistoryParts } from './useHistoryParts';
 import { useThreadWorkOpen, WorkOpenContext } from './workOpen';
-import { hostMessages, placeTurn } from './ExternalStoreChat_tree';
-import { leafSeqOf } from './messageSeq';
+import { hostMessages } from './ExternalStoreChat_tree';
 import { useLiveRunAttach } from './ExternalStoreChat_liveRun';
+import { useSend } from './ExternalStoreChat_send';
 import { useSteerSend } from './ExternalStoreChat_steer';
 import { useStop } from './ExternalStoreChat_stop';
 import { ThreadViewport } from './ExternalStoreChat_viewport';
 import { SteerNotice } from './SteerNotice';
 import { StopNotice } from './StopNotice';
 import { NotifyOffer } from './NotifyOffer';
-import { createFirstSend } from './firstSend';
-import { sendOrGiveBack } from './sendOrGiveBack';
-import { giveBackUnsent } from './unsentText';
-import { useRunUsageLifecycle } from './runUsage';
-import { useRunUsageBaseline } from './useRunUsageBaseline';
+import { clearAnchorId, compactionAnchorId } from './messageSeq';
 import type { ExternalStoreChatProps } from './ExternalStoreChat_props';
 export type { ExternalStoreChatProps } from './ExternalStoreChat_props';
 import { AutoSpeak } from './voice/AutoSpeak';
@@ -75,10 +73,8 @@ const ignoreDraftPrompt = () => undefined;
 
 export function ExternalStoreChat({
   threadId,
+  mainChat = false,
   onEnsureThread,
-  onUsage,
-  onUsageBaseline,
-  allocateUsageRunId,
   onArtifact,
   draftPrompt,
   onDraftPromptConsumed,
@@ -86,6 +82,8 @@ export function ExternalStoreChat({
   openAt,
 }: ExternalStoreChatProps) {
   const { t } = useTranslation();
+  /** The main chat has no branches: no edit, no other answer, no arrows. */
+  const oneLine = mainChat !== false;
   const queryClient = useQueryClient();
   const [messages, setMessages] = useState<ThreadMessageLike[]>([]);
   // onNew reads the branch on screen to continue it; the runtime is created after the effects
@@ -107,18 +105,29 @@ export function ExternalStoreChat({
   /** The live runId of the stream this tab drives/watches — the §4.4 cancel key. */
   const activeRunIdRef = useRef<string | null>(null);
   const goesOnRef = useRef<AbortController | null>(null);
-  const usageThreadRef = useRef<string | null>(null);
+  const runThreadRef = useRef<string | null>(null);
   const madeThreadRef = useRef<string | null>(null);
-  const usageLifecycle = useRunUsageLifecycle(onUsage, allocateUsageRunId);
-  const prepareUsageBaseline = useRunUsageBaseline(onUsageBaseline);
   const composerInputRef = useRef<HTMLTextAreaElement | null>(null);
   const [composerInput, setComposerInput] = useState<HTMLTextAreaElement | null>(null);
   const attachments = useMemo(() => createAuraAttachmentAdapter({ threadId }), [threadId]);
-  // Which detached video jobs this thread has collected: a job's "arriving" frame is dropped
-  // once its clip has been fetched, so the clip below it is the only copy on screen.
-  const collectedJobs = useMemo(() => collectedJobIds(messages), [messages]);
   const skills = useComposerSkills();
   const compaction = useThreadCompaction(threadId, messages);
+  const clear = useThreadClear(threadId, isRunning);
+  const { run: runClear, dismiss: dismissClear, cardAnswered } = clear;
+  const { runCommand: runCompaction, dismissFailure: dismissCompaction } = compaction;
+  /** Why the last command did not happen is old news once the person does something else. */
+  const forgetRefusals = useCallback(() => {
+    dismissClear();
+    dismissCompaction();
+  }, [dismissClear, dismissCompaction]);
+  const runCommand = useCallback(
+    (name: string) => {
+      forgetRefusals();
+      if (name === CLEAR_COMMAND) runClear();
+      else runCompaction(name);
+    },
+    [forgetRefusals, runClear, runCompaction],
+  );
   const reasoningCaps = useReasoningCapabilities();
   const conversation = useConversation(threadId).data;
   useConversationTitle(
@@ -148,8 +157,9 @@ export function ExternalStoreChat({
   const invalidateRuntimeReads = useCallback(
     (id = threadId) => {
       // A run's end is when a call the person approved has finished or failed: the Activity panel
-      // reads that now, not at its next poll.
+      // reads that now, not at its next poll. So does the list, where the chat goes to the top.
       void queryClient.invalidateQueries({ queryKey: [ACTIVITY_KEY] });
+      void queryClient.invalidateQueries({ queryKey: [CONVERSATIONS_KEY] });
       if (id.length === 0) return;
       void queryClient.invalidateQueries({ queryKey: [CONVERSATION_KEY, id] });
       void queryClient.invalidateQueries({ queryKey: [CONVERSATION_ROT_EVENTS_KEY, id] });
@@ -176,8 +186,9 @@ export function ExternalStoreChat({
 
   const history = useThreadHistory({
     threadId,
+    mainChat,
     runtimeRef,
-    usageThreadRef,
+    runThreadRef,
     madeThreadRef,
     isRunningRef,
     abortRef,
@@ -186,12 +197,8 @@ export function ExternalStoreChat({
     historyAbortRef,
     setIsRunning,
     setMessages,
-    usageLifecycle,
     loadErrorText: t('chat.error.loadHistory'),
   });
-
-  // Attachment-chip actions live in ./ExternalStoreChat_assets (600-LOC split).
-  const { handleAssetRetry, handleAssetPromote } = useAssetActions(setMessages);
 
   const { foldReRun, foldAppendedStream, foldResumeRun } = useStreamFolds({
     threadId,
@@ -202,12 +209,10 @@ export function ExternalStoreChat({
     isRunningRef,
     activeRunIdRef,
     goesOnRef,
-    usageThreadRef,
+    runThreadRef,
     setIsRunning,
     setRunThreadId,
     setMessages,
-    usageLifecycle,
-    prepareUsageBaseline,
     invalidateRuntimeReads,
     onArtifact,
     onElicitation: elicitations.onSignal,
@@ -220,136 +225,45 @@ export function ExternalStoreChat({
     abortRef,
     activeRunIdRef,
     goesOnRef,
-    usageThreadRef,
+    runThreadRef,
     setMessages,
     foldResumeRun,
     afterAnswer: history.afterAnswer,
     invalidateRuntimeReads,
   });
   const stopping = stop.state.request === 'asking';
-  const forgetStop = stop.dismiss;
 
-  const onNew = useCallback(
-    async (message: AppendMessage) => {
-      historyRequestRef.current += 1;
-      historyAbortRef.current?.abort();
-      historyAbortRef.current = null;
-      // The '/'-command is part of the message the operator typed, so the skill is read
-      // back out of it here rather than held in a separate pinned-chip state.
-      const { skill, command, text } = resolveSlashSubmission(appendMessageText(message), skills);
-      const documentScope = resolveGarageMentions(text);
-      // A command is not a message: a '/compact' typed out past a dismissed menu must run, not
-      // reach the agent as a question.
-      if (command !== null) {
-        compaction.runCommand(command);
-        return;
-      }
-      // D-10: with a live run this submit redirects it instead of starting one. Only without
-      // attachments: the steer route is text-only (internal/steer.Push), so a file goes on.
-      if ((message.attachments?.length ?? 0) === 0 && (await steer.trySend(text))) return;
-      // The runtime only hands over attachments it has sent, so none is still uploading; the ASSET
-      // id the run needs comes from the adapter's map, not from the attachment's client id.
-      const readyAttachments = (message.attachments ?? []).flatMap((a) => {
-        const asset = attachments.assetFor(a.id);
-        return asset === undefined ? [] : [asset];
-      });
-      const readyAttachmentIds = readyAttachments.map((asset) => asset.id);
-      // The run continues the branch on screen, whichever it is (spec 2026-10-27, D2).
-      const parentSeq = leafSeqOf(messagesRef.current.find((m) => m.id === message.parentId));
-      const user = userMessage(text, readyAttachments);
-      forgetStop();
-      let assistantIndex = -1;
-      setMessages((prev) => {
-        assistantIndex = prev.length + 1;
-        return [...prev, user];
-      });
-      const first = createFirstSend(threadId.length === 0, queryClient);
-      isRunningRef.current = true;
-      runGenerationRef.current += 1;
-      setIsRunning(true);
-
-      const controller = new AbortController();
-      abortRef.current = controller;
-      let runThreadId = threadId;
-      usageThreadRef.current = runThreadId;
-      setRunThreadId(runThreadId);
-      const usageRunId = usageLifecycle.start();
-      try {
-        if (runThreadId.length === 0 && onEnsureThread !== undefined) {
-          runThreadId = await onEnsureThread(text, effortRef.current);
-          if (!controller.signal.aborted) madeThreadRef.current = runThreadId;
-          usageThreadRef.current = runThreadId;
-          setRunThreadId(runThreadId);
-        }
-        if (runThreadId.length === 0) {
-          const failure = assistantErrorMessage(t('chat.error.createConversation'));
-          setMessages((prev) => placeAssistant(prev, assistantIndex, failure));
-          return;
-        }
-        const { signal } = controller;
-        if (signal.aborted || !(await prepareUsageBaseline(runThreadId, usageRunId, signal))) {
-          giveBackUnsent(runThreadId, text);
-          return;
-        }
-        await sendOrGiveBack({
-          threadId: runThreadId,
-          userText: text,
-          attachmentIds: readyAttachmentIds,
-          ...(skill !== null ? { skill } : {}),
-          ...(documentScope.length > 0 ? { documentScope } : {}),
-          effort: effortRef.current,
-          ...(parentSeq !== undefined ? { parentSeq } : {}),
-          signal: controller.signal,
-          connectionLostNote: t('chat.error.connectionLost'),
-          onRunId: (runId) => {
-            activeRunIdRef.current = runId;
-          },
-          onSnapshotReplace: setMessages,
-          ...(onArtifact !== undefined ? { onArtifact } : {}),
-          onSteer: steer.onFrame,
-          onElicitation: (signal) => {
-            if (!controller.signal.aborted && elicitationRef.current.threadId === runThreadId)
-              elicitationRef.current.onSignal(signal);
-          },
-          onUpdate: (assistant, usage) => {
-            first.answered(assistant.content);
-            usageLifecycle.update(usageRunId, usage);
-            setMessages((prev) => placeTurn(prev, assistantIndex, assistant, true));
-          },
-        });
-      } catch (err) {
-        if (!isAbortError(err)) {
-          const failure = assistantErrorMessage(t('chat.error.stream'));
-          setMessages((prev) => placeAssistant(prev, assistantIndex, failure));
-        }
-      } finally {
-        usageLifecycle.settle(usageRunId);
-        first.list();
-        if (abortRef.current === controller) {
-          isRunningRef.current = false;
-          setIsRunning(false);
-          abortRef.current = null;
-          activeRunIdRef.current = null;
-        }
-        invalidateRuntimeReads(runThreadId);
-      }
-    },
-    [
-      threadId,
-      queryClient,
-      onEnsureThread,
-      usageLifecycle,
-      onArtifact,
-      invalidateRuntimeReads,
-      t,
-      attachments,
-      skills,
-      prepareUsageBaseline,
-      compaction,
-      steer,
-      forgetStop,
-    ],
-  );
+  const onNew = useSend({
+    threadId,
+    oneLine,
+    historyRequestRef,
+    historyAbortRef,
+    runGenerationRef,
+    madeThreadRef,
+    messagesRef,
+    effortRef,
+    elicitationRef,
+    abortRef,
+    isRunningRef,
+    activeRunIdRef,
+    runThreadRef,
+    setIsRunning,
+    setRunThreadId,
+    setMessages,
+    invalidateRuntimeReads,
+    queryClient,
+    onEnsureThread,
+    onArtifact,
+    attachments,
+    skills,
+    runCommand,
+    forgetRefusals,
+    steer,
+    forgetStop: stop.dismiss,
+    streamErrorText: t('chat.error.stream'),
+    connectionLostText: t('chat.error.connectionLost'),
+    createErrorText: t('chat.error.createConversation'),
+  });
 
   useLiveRunAttach({
     threadId,
@@ -388,14 +302,51 @@ export function ExternalStoreChat({
     composerInput,
     stop,
   });
+  useWhenOver(isRunning || liveRunId !== undefined, steer.dismissNotice);
+  useWhenOver(approvalPending || questionPending, cardAnswered);
+  const hit = openAt?.threadId === threadId ? openAt : undefined;
+  const parts = useHistoryParts({
+    threadId,
+    ready: historySettled,
+    hit,
+    isRunning,
+    isRunningRef,
+    end: messages,
+    historyRequestRef,
+    historySeqRef,
+    setMessages,
+  });
+  // A run and its cards belong to the end of the chat, which is not on screen beside the past.
+  const atEnd = parts.past === undefined;
+  const onScreen = parts.past ?? messages;
+  const clearAnchor = useMemo(
+    () => clearAnchorId(onScreen, clear.clearedSeq, atEnd),
+    [onScreen, clear.clearedSeq, atEnd],
+  );
+  // The summary's line goes by what is on screen, as the clear's does.
+  const summaryAnchor = useMemo(
+    () => compactionAnchorId(onScreen, compaction.state.made_at_seq, atEnd),
+    [onScreen, compaction.state.made_at_seq, atEnd],
+  );
+  // Which detached video jobs this thread has collected: a job's "arriving" frame is dropped
+  // once its clip has been fetched, so the clip below it is the only copy on screen.
+  const collectedJobs = useMemo(() => collectedJobIds(onScreen), [onScreen]);
+  // Attachment-chip actions live in ./ExternalStoreChat_assets (600-LOC split).
+  const { handleAssetRetry, handleAssetPromote } = useAssetActions(parts.setAll);
+  const onShown = useCallback(
+    (seq: number) => seeConversation(queryClient, threadId, seq),
+    [queryClient, threadId],
+  );
   useWrittenElsewhere({
     threadId,
     loaded: historySettled,
-    busy: isRunning || stop.state.going > 0,
+    busy: isRunning || stop.state.going > 0 || !atEnd || parts.reaching,
     messages,
     historySeqRef,
     historyRequestRef,
     setMessages,
+    onShown,
+    onLook: clear.onLook,
   });
   const pressStop = () => {
     stop.press(approvalGroup);
@@ -424,8 +375,8 @@ export function ExternalStoreChat({
   // degrade); useVoiceRuntime revokes the speech adapter URLs via dispose() on unmount.
   const voiceAdapters = useVoiceRuntime();
   const runtime = useExternalStoreRuntime<ThreadMessageLike>({
-    messages,
-    isRunning,
+    messages: onScreen,
+    isRunning: isRunning && atEnd,
     convertMessage: (m) => m,
     // A branch switch and an import hand back the host messages of the branch on screen. A
     // switch is the operator's, like a send: a history read already in flight, such as the
@@ -437,9 +388,11 @@ export function ExternalStoreChat({
     onImport: (imported) => {
       setMessages(hostMessages(imported));
     },
-    onNew,
-    onEdit,
-    onReload,
+    onNew: (message) => {
+      parts.toEnd();
+      return onNew(message);
+    },
+    ...(oneLine ? {} : { onEdit, onReload }),
     onCancel: () => {
       pressStop();
       return Promise.resolve();
@@ -453,7 +406,7 @@ export function ExternalStoreChat({
   return (
     <AssistantRuntimeProvider runtime={runtime}>
       <WorkOpenContext value={workOpen}>
-        <AutoSpeak />
+        {atEnd ? <AutoSpeak /> : null}
         {/* The hands-free overlay lives INSIDE the runtime provider because it sends its
           transcripts through this thread's composer — a spoken turn is a text turn. */}
         <VoiceOverlay />
@@ -466,51 +419,59 @@ export function ExternalStoreChat({
                 lifting the composer off the bottom (lab VM, 2026-11-27). */}
               <ThreadViewport
                 className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 sm:px-4 md:px-[max(1rem,calc(50%-21.25rem))] [&>*+*]:mt-4"
-                openAt={openAt?.threadId === threadId ? openAt : undefined}
-                messages={messages}
-                historyReady={historyReady}
+                openAt={parts.openAt}
+                messages={onScreen}
+                historyReady={historyReady && !parts.reaching}
                 leadCard={leadCard}
+                cameToRun={parts.cameToRun}
+                onToEnd={parts.toEnd}
+                onBackToLatest={atEnd ? undefined : parts.backToLatest}
+                input={composerInput}
               >
-                <AuiIf condition={(s) => s.thread.isEmpty}>
-                  <EmptyChat
-                    threadId={threadId}
-                    // The runtime's isEmpty lags the history by a commit, and a mount counts.
-                    historyReady={historyReady && messages.length === 0}
-                    onStart={(words) => {
-                      runtime.thread.append(words);
-                    }}
-                    onRequestDraftPrompt={onRequestDraftPrompt}
-                    onNoneLeft={() => composerInputRef.current?.focus()}
-                  />
-                </AuiIf>
+                {oneLine && !historySettled ? (
+                  <AuiIf condition={(s) => s.thread.isEmpty}>
+                    <ChatWait />
+                  </AuiIf>
+                ) : null}
+
+                <MoreMessages side="earlier" {...parts.earlier} />
 
                 <ThreadPrimitive.Messages>
                   {({ message }) => (
                     <>
+                      <MomentLine first={!parts.earlier.there} />
                       {message.role === 'user' ? (
                         <UserMessage
+                          oneLine={oneLine}
                           onAssetRetry={handleAssetRetry}
                           onAssetPromote={handleAssetPromote}
                         />
                       ) : (
-                        <AssistantMessage conversationId={threadId} />
+                        <AssistantMessage
+                          conversationId={threadId}
+                          oneLine={oneLine}
+                          atEnd={atEnd}
+                        />
                       )}
                       {/* The marker belongs BETWEEN two turns, so it is drawn after the last
                       message the summary speaks for rather than as a message of its own —
                       a synthetic entry in the list would be one the runtime could branch
                       from, edit, or hand to a re-run. */}
-                      {message.id === compaction.anchorId ? (
+                      {message.id === summaryAnchor ? (
                         <CompactionMarker
                           state={compaction.state}
                           reveal={compaction.reveal}
                           onRevealed={compaction.revealed}
                         />
                       ) : null}
+                      {message.id === clearAnchor ? <ClearLine reveal={clear.done} /> : null}
                     </>
                   )}
                 </ThreadPrimitive.Messages>
 
-                {historySettled ? (
+                <MoreMessages side="later" {...parts.later} />
+
+                {historySettled && atEnd ? (
                   <ThreadApprovalCards
                     approvals={threadApprovals.approvals}
                     approvalGroup={approvalGroup}
@@ -522,25 +483,28 @@ export function ExternalStoreChat({
                     {...answers}
                   />
                 ) : null}
+
+                {mainChat === true ? (
+                  <Offers
+                    threadId={threadId}
+                    shown={historySettled && atEnd}
+                    messages={messages}
+                    locked={approvalPending || stopping || holdsAnswer}
+                    onRequestDraftPrompt={onRequestDraftPrompt}
+                    onFocusBox={() => composerInputRef.current?.focus()}
+                  />
+                ) : null}
               </ThreadViewport>
 
               <div className="md:px-[max(0px,calc(50%-22.25rem))]">
+                <ChatNearlyFull threadId={threadId} />
                 <CompactionStatus
                   running={compaction.running}
                   failure={compaction.failure}
                   onDismiss={compaction.dismissFailure}
                 />
+                <ClearStatus done={clear.done} failure={clear.failure} onDismiss={clear.dismiss} />
 
-                {/* D-10: a live detached run no longer blocks Send — this hint just orients the
-                operator toward the redirect control Composer now renders. */}
-                {liveRunId !== undefined && liveRunId.length > 0 ? (
-                  <p
-                    role="status"
-                    className="px-3 py-1 text-[0.75rem] text-text-muted max-md:sr-only sm:px-4"
-                  >
-                    {t('chat.liveRun.hint')}
-                  </p>
-                ) : null}
                 <StopNotice
                   failed={stop.state.request === 'failed'}
                   onAgain={pressStop}
@@ -567,16 +531,29 @@ export function ExternalStoreChat({
                   stop={
                     stopping || holdsAnswer ? { busy: stopping, onPress: pressStop } : undefined
                   }
-                  onSteerSubmit={(steerText) =>
+                  onSteerSubmit={(steerText) => {
+                    parts.toEnd();
+                    forgetRefusals();
+                    steer.sent();
+                    const { command } = resolveSlashSubmission(steerText, skills);
+                    if (command !== null) {
+                      runCommand(command);
+                      return;
+                    }
                     void steer.trySend(steerText).then((steered) => {
-                      if (!steered) runtime.thread.append(steerText);
-                    })
-                  }
+                      if (steered) return;
+                      steer.sendingOn();
+                      runtime.thread.append(steerText);
+                    });
+                  }}
                   returnedDraft={steer.refusal}
                   draftPrompt={draftPrompt}
                   onDraftPromptConsumed={onDraftPromptConsumed}
                   skills={skills}
-                  onCommand={compaction.runCommand}
+                  onCommand={(name) => {
+                    parts.toEnd();
+                    runCommand(name);
+                  }}
                   effort={effort}
                   effortLevels={reasoningCaps.levels}
                   onEffortChange={setEffort}

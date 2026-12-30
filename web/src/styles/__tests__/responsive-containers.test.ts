@@ -11,11 +11,6 @@ describe('responsive shell containers', () => {
     expect(css).not.toContain(".aura-shell[data-surface='documents'] .shell-bottom-dock");
   });
 
-  it('takes the cost line off a touch screen with little height', () => {
-    const short = css.slice(css.indexOf('@media (max-height: 34rem) and (pointer: coarse)'));
-    expect(short.slice(0, short.indexOf('\n}'))).toContain('.shell-runtime-footer');
-  });
-
   it('brings the header back a moment after a field is left, so a tap still lands', () => {
     expect(css).toContain('max-height 0s 0.3s');
     expect(css).toMatch(/input:focus:not\(\s*\[type='checkbox'\]/);

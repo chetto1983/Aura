@@ -27,7 +27,7 @@ type grantStore interface {
 
 // SetGrantStore wires the durable ScopeAlways store. Nil leaves the gateway with the two
 // in-memory scopes only, which is the correct dev/standalone posture: without a store an
-// "always" accept degrades to a session grant rather than silently vanishing.
+// "always" accept degrades to what recordSessionGrant keeps rather than silently vanishing.
 func (g *Gateway) SetGrantStore(s grantStore) {
 	if g != nil {
 		g.grants = s
@@ -81,8 +81,7 @@ func (g *Gateway) RecordGrant(ctx context.Context, r GrantRequest) ApprovalScope
 	subject := grantSubject{Tool: r.Tool, Action: r.Action}
 	switch r.Scope {
 	case ScopeSession:
-		g.approvals.GrantSession(r.ConversationID, subject, ResolvedApproval{Approved: true, OperatorID: r.OperatorID})
-		return ScopeSession
+		return g.recordSessionGrant(ctx, r, subject)
 	case ScopeAlways:
 		return g.recordAlwaysGrant(ctx, r, subject)
 	default:
@@ -90,29 +89,40 @@ func (g *Gateway) RecordGrant(ctx context.Context, r GrantRequest) ApprovalScope
 	}
 }
 
-// recordAlwaysGrant persists the operator's ScopeAlways choice and reports the scope that
-// actually took effect. It degrades to ScopeSession — never silently to nothing — when there
-// is no store, no identity, or the write fails: the operator asked for the widest scope, and
-// answering that with the next-widest one they can actually be given is honest, where
-// reporting "always" over a failed INSERT is not.
-func (g *Gateway) recordAlwaysGrant(ctx context.Context, r GrantRequest, subject grantSubject) ApprovalScope {
-	switch {
-	case g.grants == nil:
-		slog.Warn("gateway: no durable grant store; 'always' recorded for this conversation only",
-			"tool", subject.Tool, "action", subject.Action)
-	case r.IdentityID == "":
-		slog.Warn("gateway: accept carries no identity; 'always' recorded for this conversation only",
-			"tool", subject.Tool, "action", subject.Action)
-	default:
-		if err := g.writeAlways(ctx, r.IdentityID, subject, r.Title, r.OperatorID); err != nil {
-			slog.Warn("gateway: durable grant write failed; 'always' recorded for this conversation only",
-				"identity_id", r.IdentityID, "tool", subject.Tool, "action", subject.Action, "err", err)
-			break
-		}
-		return ScopeAlways
+// recordSessionGrant keeps the accept for the rest of the conversation. A chat that never ends keeps
+// none, whatever its card offered (one drawn before an update may still offer it): the accept then
+// covers the one call.
+func (g *Gateway) recordSessionGrant(ctx context.Context, r GrantRequest, subject grantSubject) ApprovalScope {
+	if sessionScopeOff(ctx) {
+		return ScopeOnce
 	}
 	g.approvals.GrantSession(r.ConversationID, subject, ResolvedApproval{Approved: true, OperatorID: r.OperatorID})
 	return ScopeSession
+}
+
+// recordAlwaysGrant persists the operator's ScopeAlways choice and reports the scope that
+// actually took effect. It degrades to what recordSessionGrant keeps when there is no store,
+// no identity, or the write fails: the operator asked for the widest scope, and
+// answering that with the next-widest one they can actually be given is honest, where
+// reporting "always" over a failed INSERT is not.
+func (g *Gateway) recordAlwaysGrant(ctx context.Context, r GrantRequest, subject grantSubject) ApprovalScope {
+	var reason string
+	var err error
+	switch {
+	case g.grants == nil:
+		reason = "no durable grant store"
+	case r.IdentityID == "":
+		reason = "the accept carries no identity"
+	default:
+		if err = g.writeAlways(ctx, r.IdentityID, subject, r.Title, r.OperatorID); err == nil {
+			return ScopeAlways
+		}
+		reason = "the durable write failed"
+	}
+	kept := g.recordSessionGrant(ctx, r, subject)
+	slog.Warn("gateway: an 'always' accept is kept for less", "reason", reason, "kept", kept,
+		"identity_id", r.IdentityID, "tool", subject.Tool, "action", subject.Action, "err", err)
+	return kept
 }
 
 // writeAlways writes the durable grant and logs it. The caller has checked that there is a store.

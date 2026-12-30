@@ -1,18 +1,18 @@
 {
- "person": "bruno@aura-misura.test",
- "role": "member",
+ "person": "anna@aura-misura.test",
+ "role": "admin",
  "call": "list-activity-tool",
  "arguments": {
   "days": 30,
   "page": 1,
-  "record_id": "01mawbjf8exfcd18e0q2jsda4c",
+  "record_id": "01maxk3fbj3vdhj8k05qdjeqyy",
   "record_type": "task"
  },
  "is_error": false,
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"at\":\"2026-12-27T18:54:34+01:00\",\"by\":\"Bruno Prova\",\"source\":\"mcp\",\"event\":\"custom_field_changes\",\"record\":{\"type\":\"task\",\"id\":\"01mawbjf8exfcd18e0q2jsda4c\",\"name\":\"Chiamare Àgorà\",\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawbjf8exfcd18e0q2jsda4c\"},\"changes\":[{\"field\":\"Opportunità\",\"old\":\"Trattativa 02\",\"new\":null}],\"aura\":{\"run\":\"turn-0a11ce00-0000-4000-8000-000000000001\",\"actor\":\"parent\"}},{\"at\":\"2026-12-27T18:42:49+01:00\",\"by\":\"Bruno Prova\",\"source\":\"mcp\",\"event\":\"custom_field_changes\",\"record\":{\"type\":\"task\",\"id\":\"01mawbjf8exfcd18e0q2jsda4c\",\"name\":\"Chiamare Àgorà\",\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawbjf8exfcd18e0q2jsda4c\"},\"changes\":[{\"field\":\"Opportunità\",\"old\":null,\"new\":\"Trattativa 02\"},{\"field\":\"Opportunità\",\"old\":null,\"new\":\"Trattativa 00 (rinnovo)\"}],\"aura\":{\"run\":\"turn-0a11ce00-0000-4000-8000-000000000001\",\"actor\":\"parent\"}},{\"at\":\"2026-12-27T18:31:04+01:00\",\"by\":\"Carla Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"task\",\"id\":\"01mawbjf8exfcd18e0q2jsda4c\",\"name\":\"Chiamare Àgorà\",\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawbjf8exfcd18e0q2jsda4c\"},\"changes\":[{\"field\":\"Title\",\"old\":null,\"new\":\"Chiamare Àgorà\"},{\"field\":\"Assegnatari\",\"old\":null,\"new\":\"Anna Prova\"},{\"field\":\"Aziende\",\"old\":null,\"new\":\"Società Àgorà & Figli\"},{\"field\":\"Scadenza\",\"old\":null,\"new\":\"2026-12-17 09:00:00\"},{\"field\":\"Descrizione\",\"old\":null,\"new\":\"Chiedere di D'Amico [ ] prezzo [x] sconto 50%\"},{\"field\":\"Priorità\",\"old\":null,\"new\":\"Alta\"},{\"field\":\"Stato\",\"old\":null,\"new\":\"Da fare\"}],\"aura\":null}],\"days\":30,\"page\":1,\"total\":3,\"has_more\":false,\"next_page\":null}",
+    "text": "{\"items\":[{\"at\":\"2026-12-28T06:25:35+01:00\",\"by\":\"Bruno Prova\",\"source\":\"mcp\",\"event\":\"custom_field_changes\",\"record\":{\"type\":\"task\",\"id\":\"01maxk3fbj3vdhj8k05qdjeqyy\",\"name\":\"Chiamare Àgorà\",\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01maxk3fbj3vdhj8k05qdjeqyy\"},\"changes\":[{\"field\":\"Opportunità\",\"old\":\"Trattativa 02\",\"new\":null}],\"aura\":{\"run\":\"turn-0a11ce00-0000-4000-8000-000000000001\",\"actor\":\"parent\"}},{\"at\":\"2026-12-28T06:13:50+01:00\",\"by\":\"Bruno Prova\",\"source\":\"mcp\",\"event\":\"custom_field_changes\",\"record\":{\"type\":\"task\",\"id\":\"01maxk3fbj3vdhj8k05qdjeqyy\",\"name\":\"Chiamare Àgorà\",\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01maxk3fbj3vdhj8k05qdjeqyy\"},\"changes\":[{\"field\":\"Opportunità\",\"old\":null,\"new\":\"Trattativa 02\"},{\"field\":\"Opportunità\",\"old\":null,\"new\":\"Trattativa 00 (rinnovo)\"}],\"aura\":{\"run\":\"turn-0a11ce00-0000-4000-8000-000000000001\",\"actor\":\"parent\"}},{\"at\":\"2026-12-28T06:02:05+01:00\",\"by\":\"Carla Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"task\",\"id\":\"01maxk3fbj3vdhj8k05qdjeqyy\",\"name\":\"Chiamare Àgorà\",\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01maxk3fbj3vdhj8k05qdjeqyy\"},\"changes\":[{\"field\":\"Title\",\"old\":null,\"new\":\"Chiamare Àgorà\"},{\"field\":\"Assegnatari\",\"old\":null,\"new\":\"Anna Prova\"},{\"field\":\"Aziende\",\"old\":null,\"new\":\"Società Àgorà & Figli\"},{\"field\":\"Scadenza\",\"old\":null,\"new\":\"2026-12-18 09:00:00\"},{\"field\":\"Descrizione\",\"old\":null,\"new\":\"Chiedere di D'Amico [ ] prezzo [x] sconto 50%\"},{\"field\":\"Priorità\",\"old\":null,\"new\":\"Alta\"},{\"field\":\"Stato\",\"old\":null,\"new\":\"Da fare\"}],\"aura\":null}],\"days\":30,\"page\":1,\"total\":3,\"has_more\":false,\"next_page\":null}",
     "type": "text"
    }
   ],
@@ -21,7 +21,7 @@
    "has_more": false,
    "items": [
     {
-     "at": "2026-12-27T18:54:34+01:00",
+     "at": "2026-12-28T06:25:35+01:00",
      "aura": {
       "actor": "parent",
       "run": "turn-0a11ce00-0000-4000-8000-000000000001"
@@ -36,15 +36,15 @@
      ],
      "event": "custom_field_changes",
      "record": {
-      "id": "01mawbjf8exfcd18e0q2jsda4c",
+      "id": "01maxk3fbj3vdhj8k05qdjeqyy",
       "name": "Chiamare Àgorà",
       "type": "task",
-      "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawbjf8exfcd18e0q2jsda4c"
+      "url": "http://127.0.0.1:8089/app/aura/tasks?task=01maxk3fbj3vdhj8k05qdjeqyy"
      },
      "source": "mcp"
     },
     {
-     "at": "2026-12-27T18:42:49+01:00",
+     "at": "2026-12-28T06:13:50+01:00",
      "aura": {
       "actor": "parent",
       "run": "turn-0a11ce00-0000-4000-8000-000000000001"
@@ -64,15 +64,15 @@
      ],
      "event": "custom_field_changes",
      "record": {
-      "id": "01mawbjf8exfcd18e0q2jsda4c",
+      "id": "01maxk3fbj3vdhj8k05qdjeqyy",
       "name": "Chiamare Àgorà",
       "type": "task",
-      "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawbjf8exfcd18e0q2jsda4c"
+      "url": "http://127.0.0.1:8089/app/aura/tasks?task=01maxk3fbj3vdhj8k05qdjeqyy"
      },
      "source": "mcp"
     },
     {
-     "at": "2026-12-27T18:31:04+01:00",
+     "at": "2026-12-28T06:02:05+01:00",
      "aura": null,
      "by": "Carla Prova",
      "changes": [
@@ -93,7 +93,7 @@
       },
       {
        "field": "Scadenza",
-       "new": "2026-12-17 09:00:00",
+       "new": "2026-12-18 09:00:00",
        "old": null
       },
       {
@@ -114,10 +114,10 @@
      ],
      "event": "created",
      "record": {
-      "id": "01mawbjf8exfcd18e0q2jsda4c",
+      "id": "01maxk3fbj3vdhj8k05qdjeqyy",
       "name": "Chiamare Àgorà",
       "type": "task",
-      "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawbjf8exfcd18e0q2jsda4c"
+      "url": "http://127.0.0.1:8089/app/aura/tasks?task=01maxk3fbj3vdhj8k05qdjeqyy"
      },
      "source": "mcp"
     }

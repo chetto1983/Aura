@@ -3,14 +3,17 @@
 package runner
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/chetto1983/aura/internal/agent/agenttest"
 	"github.com/chetto1983/aura/internal/askuser"
 	"github.com/chetto1983/aura/internal/conversations"
+	"github.com/chetto1983/aura/internal/cron"
 	"github.com/chetto1983/aura/internal/llm"
 	"github.com/chetto1983/aura/internal/toolapprovals"
 )
@@ -186,4 +189,44 @@ func TestARecordAfterACrashedCallStillRunsTheOther(t *testing.T) {
 		g != string(toolapprovals.StatusUnknown) || g2 != string(toolapprovals.StatusDone) {
 		t.Fatalf("ran = %d, G = %s, G2 = %s; want G2 alone run and G unknown", c.ran.Load(), g, g2)
 	}
+}
+
+// scheduledWords is a job that says recordText, and the scheduler's seams over this conversation.
+type scheduledWords struct{ c *continuation }
+
+func (scheduledWords) Meta() cron.HandlerMeta { return cron.HandlerMeta{MaxDuration: time.Minute} }
+
+func (scheduledWords) Run(context.Context, cron.Job) (string, error) { return recordText, nil }
+
+func (scheduledWords) CompleteRun(context.Context, cron.CompleteRunParams) error { return nil }
+
+func (w scheduledWords) AppendAssistantTurn(context.Context, string, string, string) error {
+	w.c.recordOutOfBand()
+	return nil
+}
+
+func (w scheduledWords) AppendReportTurn(context.Context, string, string, string, string, string) error {
+	w.c.recordOutOfBand()
+	return nil
+}
+
+// A card can wait for days: a turn that stopped on one holds the conversation no more, so a result is
+// written when its job ends, and the call still runs once it is accepted.
+func TestAResultDoesNotWaitForACard(t *testing.T) {
+	c := newContinuation(t, migratedRunnerPool(t), nil, []llm.ToolCall{callG}, agenttest.TextChunks("stop", "done"))
+	tokens := c.park()
+	words := scheduledWords{c}
+	dispatch := cron.NewDispatch(map[cron.TaskKind]cron.Handler{cron.KindReminder: words},
+		cron.DispatchDeps{Store: words, ConversationRecorder: words, Turns: c.r})
+	if err := dispatch.Dispatch(ownerCtx(), cron.Task{
+		ID: "task-1", Kind: cron.KindReminder, NotifyRoute: string(cron.RouteStdout), IdentityID: localIdentityID, OriginConversationID: c.convID,
+	}, &cron.Claim{RunID: "run-1"}); err != nil {
+		t.Fatal(err)
+	}
+	if n := countRows(t, c.pool, `SELECT count(*) FROM aura.conversation_turns WHERE conversation_id=$1 AND content='`+recordText+`'`, c.convID); n != 1 {
+		t.Fatalf("with the card open the result is there %d times, want once", n)
+	}
+	c.answer(c.r, tokens["G"], askuser.ActionAccept)
+	assertRecordAheadOfTheCalls(t, c.firstRequest(c.r), "G")
+	c.assertRanOnce(tokens)
 }

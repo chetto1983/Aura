@@ -120,20 +120,21 @@ SET next_run_at = now(), updated_at = now()
 WHERE id = $1 AND status = 'active';
 
 -- name: SetTaskOriginRow :execrows
--- Move a task into the conversation it answers in from now on, when the one it was
--- scheduled from was deleted. A cancelled task's outbox already targets its origin.
--- The run that moved it copied the old conversation when it opened, and answers in the new one too.
+-- Move a task to the conversation it answers in from now on (task_home.go). A cancelled task's outbox
+-- already targets its origin. A run that is on its way copied the old conversation, and names the new
+-- one too. The call that made the task belongs to the old one: a provider may give the same id to a
+-- call of the new one, which must make a task of its own.
 WITH answering AS (
     UPDATE aura.agent_job_runs SET origin_conversation_id = $2
     WHERE task_id = $1 AND status = 'running'
 )
 UPDATE aura.scheduler_tasks AS t
-SET origin_conversation_id = $2, updated_at = now()
+SET origin_conversation_id = $2, origin_tool_call_id = NULL, updated_at = now()
 WHERE t.id = $1 AND t.status <> 'cancelled';
 
 -- name: SetTaskDeliveryRow :execrows
 -- Move a live task's delivery: its route, the conversation it answers in and the Telegram users it
--- pushes to. A NULL conversation lets the task open its own at its next run (task_home.go).
+-- pushes to. A NULL conversation is a task told in the main chat (task_home.go).
 UPDATE aura.scheduler_tasks
 SET notify_route = @notify_route,
     origin_conversation_id = sqlc.narg('origin_conversation_id')::uuid,
@@ -146,8 +147,7 @@ WHERE id = @id AND status IN ('active', 'paused');
 -- payload, notify route, and the recomputed first fire. Guarded to active/pending/paused rows
 -- so a cancelled/completed task is not silently revived; a paused task stays paused. A delivery
 -- that names a conversation or recipients moves them with the route, and NULL keeps the task's
--- own: the cockpit edit knows neither, and a task may have opened its conversation by itself
--- (internal/cron/task_home.go). As with approval, a pending one-shot's deadline
+-- own: the cockpit edit knows neither. As with approval, a pending one-shot's deadline
 -- closes edits while it waits for the expiry scan.
 WITH locked AS MATERIALIZED (
     SELECT t.id, t.status, t.schedule_kind, t.next_run_at FROM aura.scheduler_tasks AS t
@@ -271,7 +271,8 @@ FOR UPDATE SKIP LOCKED;
 -- the cancelled row so the outbox cannot use a destination changed since the scan.
 WITH expired AS (
     UPDATE aura.scheduler_tasks AS t SET status = 'cancelled', updated_at = now(),
-        origin_conversation_id = sqlc.narg(home_id)::uuid
+        origin_conversation_id = sqlc.narg(home_id)::uuid,
+        origin_tool_call_id = CASE WHEN t.origin_conversation_id = sqlc.narg(home_id)::uuid THEN t.origin_tool_call_id END
     WHERE t.id = sqlc.arg(task_id) AND t.identity_id = sqlc.arg(identity_id)
       AND t.status = 'pending_approval' AND t.schedule_kind = 'at'
       AND t.next_run_at = sqlc.arg(deadline) AND t.next_run_at <= now()

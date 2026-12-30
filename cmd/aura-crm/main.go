@@ -4,13 +4,10 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"os"
 	"os/signal"
 	"syscall"
-
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/chetto1983/aura/internal/crm"
 	"github.com/chetto1983/aura/internal/crm/crmdb"
@@ -32,17 +29,11 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	if err := crmdb.Migrate(ctx, cfg.databaseURL); err != nil {
-		return err
-	}
-	pool, err := pgxpool.New(ctx, cfg.databaseURL)
+	pool, err := crmdb.Ready(ctx, cfg.databaseURL)
 	if err != nil {
-		return fmt.Errorf("open the CRM database: %w", err)
+		return err
 	}
 	defer pool.Close()
-	if err := crmdb.CheckColumns(ctx, pool); err != nil {
-		return err
-	}
 	store := crm.New(pool, crm.Options{BaseURL: cfg.baseURL, Timezone: cfg.timezone})
 	handler := crmserver.New(store, cfg.resource, mcpresource.NewVerifier(cfg.resource, nil).Verify)
 

@@ -38,8 +38,8 @@ function sinceOf(at: string, language: string, timeZone: string | undefined): st
 }
 
 /**
- * The arguments a decided card showed, then a line for each count its length limit cut, in the
- * card's own words (approvalQuestion.ts); the brief when the card kept no arguments.
+ * What a decided card showed, its target and its arguments, then a line for each count its length
+ * limit cut, in the card's own words (approvalQuestion.ts); the brief when the card kept neither.
  */
 function detailsOf(row: ActivityRow, t: TFunction): string {
   if (row.details === undefined || row.details === '') {
@@ -55,8 +55,7 @@ function detailsOf(row: ActivityRow, t: TFunction): string {
 }
 
 /**
- * A decided card: its words, linked to its chat, and on expand the arguments the card showed, one
- * per line, or the brief when the card kept none.
+ * A decided card: its words, linked to its chat, and on expand what the card showed (detailsOf).
  */
 function ApprovalEntry({
   row,

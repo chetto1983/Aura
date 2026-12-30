@@ -1,0 +1,29 @@
+{
+ "name": "create-name-with-blanks-then-found",
+ "prepare": [],
+ "steps": [
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "create-company-tool",
+   "arguments": {"name":"  Bordo Srl "},
+   "is_error": false,
+   "answer": {"content":[{"text":{"data":{"attributes":{"account_owner_id":null,"created_at":"<now 0000-00-00T00:00:00.000000Z>","creation_source":"mcp","custom_fields":{},"name":"  Bordo Srl ","updated_at":"<now 0000-00-00T00:00:00.000000Z>"},"id":"<id 1>","type":"companies","url":"http://127.0.0.1:8089/app/aura/companies/<id 1>"}},"type":"text"}],"structuredContent":{"data":{"attributes":{"account_owner_id":null,"created_at":"<now 0000-00-00T00:00:00.000000Z>","creation_source":"mcp","custom_fields":{},"name":"  Bordo Srl ","updated_at":"<now 0000-00-00T00:00:00.000000Z>"},"id":"<id 1>","type":"companies","url":"http://127.0.0.1:8089/app/aura/companies/<id 1>"}}},
+   "rows": [
+    {"table":"companies","change":"created","id":"<id 1>","after":{"created_at":"<now 0000-00-00T00:00:00>","creation_source":"mcp","creator_id":"01maxk2ma5k4g5mw1kmyhdht9y","email_count":0,"inbound_email_count":0,"meeting_count":0,"name":"  Bordo Srl ","outbound_email_count":0,"updated_at":"<now 0000-00-00T00:00:00>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}},
+    {"table":"activity_log","change":"created","id":"<activity_log 1>","after":{"attribute_changes":{"attributes":{"name":"  Bordo Srl "}},"batch_uuid":"<uuid 1>","causer_id":"01maxk2ma5k4g5mw1kmyhdht9y","causer_type":"user","created_at":"<now 0000-00-00T00:00:00>","description":"created","event":"created","log_name":"crm","properties":{"source":"mcp"},"subject_id":"<id 1>","subject_type":"company","updated_at":"<now 0000-00-00T00:00:00>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ]},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "list-companies-tool",
+   "arguments": {"filter":{"name":{"$eq":"Bordo Srl"}}},
+   "is_error": false,
+   "answer": {"content":[{"text":{"has_more":false,"items":[],"next_page":null,"page":1,"per_page":15,"total":0},"type":"text"}],"structuredContent":{"has_more":false,"items":[],"next_page":null,"page":1,"per_page":15,"total":0}},
+   "rows": []},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "list-companies-tool",
+   "arguments": {"filter":{"name":{"$eq":"  Bordo Srl "}}},
+   "is_error": false,
+   "answer": {"content":[{"text":{"has_more":false,"items":[],"next_page":null,"page":1,"per_page":15,"total":0},"type":"text"}],"structuredContent":{"has_more":false,"items":[],"next_page":null,"page":1,"per_page":15,"total":0}},
+   "rows": []},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "list-companies-tool",
+   "arguments": {"filter":{"name":{"$contains":"bordo srl"}}},
+   "is_error": false,
+   "answer": {"content":[{"text":{"has_more":false,"items":[{"attributes":{"account_owner_id":null,"created_at":"<step 1 0000-00-00T00:00:00.000000Z>","creation_source":"mcp","custom_fields":{},"name":"  Bordo Srl ","updated_at":"<step 1 0000-00-00T00:00:00.000000Z>"},"id":"<id 1>","type":"companies","url":"http://127.0.0.1:8089/app/aura/companies/<id 1>"}],"next_page":null,"page":1,"per_page":15,"total":1},"type":"text"}],"structuredContent":{"has_more":false,"items":[{"attributes":{"account_owner_id":null,"created_at":"<step 1 0000-00-00T00:00:00.000000Z>","creation_source":"mcp","custom_fields":{},"name":"  Bordo Srl ","updated_at":"<step 1 0000-00-00T00:00:00.000000Z>"},"id":"<id 1>","type":"companies","url":"http://127.0.0.1:8089/app/aura/companies/<id 1>"}],"next_page":null,"page":1,"per_page":15,"total":1}},
+   "rows": []}
+ ]
+}

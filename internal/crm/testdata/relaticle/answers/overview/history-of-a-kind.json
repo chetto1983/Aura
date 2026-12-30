@@ -10,7 +10,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"at\":\"2026-12-28T07:54:34+14:00\",\"by\":\"Anna Prova\",\"source\":\"mcp\",\"event\":\"updated\",\"record\":{\"type\":\"opportunity\",\"id\":\"01mawbjc60n48egts3sk324byz\",\"name\":\"Trattativa 00 (rinnovo)\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjc60n48egts3sk324byz\"},\"changes\":[{\"field\":\"Name\",\"old\":\"Trattativa 00\",\"new\":\"Trattativa 00 (rinnovo)\"},{\"field\":\"Fase\",\"old\":\"Qualificazione\",\"new\":\"Proposta di valore\"},{\"field\":\"Referente\",\"old\":\"Ada Esempio\",\"new\":\"Bruna Prova\"}],\"aura\":null},{\"at\":\"2026-12-28T07:42:49+14:00\",\"by\":\"Bruno Prova\",\"source\":\"mcp\",\"event\":\"custom_field_changes\",\"record\":{\"type\":\"opportunity\",\"id\":\"01mawbjc60n48egts3sk324byz\",\"name\":\"Trattativa 00 (rinnovo)\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjc60n48egts3sk324byz\"},\"changes\":[{\"field\":\"Fase\",\"old\":\"Prospezione\",\"new\":\"Qualificazione\"},{\"field\":\"Importo\",\"old\":\"0.1\",\"new\":\"0.4\"}],\"aura\":{\"run\":\"turn-0a11ce00-0000-4000-8000-000000000001\",\"actor\":\"parent\"}},{\"at\":\"2026-12-28T07:31:04+14:00\",\"by\":\"Carla Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"opportunity\",\"id\":\"01mawbjc60n48egts3sk324byz\",\"name\":\"Trattativa 00 (rinnovo)\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjc60n48egts3sk324byz\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Trattativa 00\"},{\"field\":\"Probabilità\",\"old\":null,\"new\":\"0\"},{\"field\":\"Fase\",\"old\":null,\"new\":\"Prospezione\"},{\"field\":\"Data di chiusura\",\"old\":null,\"new\":\"2026-11-17\"},{\"field\":\"Importo\",\"old\":null,\"new\":\"0.1\"}],\"aura\":null},{\"at\":\"2026-12-25T23:00:00+14:00\",\"by\":\"Dario D'Oltremare\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"opportunity\",\"id\":\"01mawbjdanc9c61pq8vsh1m822\",\"name\":\"Trattativa 11\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjdanc9c61pq8vsh1m822\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Trattativa 11\"},{\"field\":\"Probabilità\",\"old\":null,\"new\":\"33\"},{\"field\":\"Fase\",\"old\":null,\"new\":\"Qualificazione\"},{\"field\":\"Data di chiusura\",\"old\":null,\"new\":\"2026-12-20\"},{\"field\":\"Importo\",\"old\":null,\"new\":\"15000\"}],\"aura\":null},{\"at\":\"2026-12-24T06:20:04+14:00\",\"by\":\"Bruno Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"opportunity\",\"id\":\"01mawbjd3sp2nd2s9h6v6kt38r\",\"name\":\"Trattativa 09\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjd3sp2nd2s9h6v6kt38r\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Trattativa 09\"},{\"field\":\"Probabilità\",\"old\":null,\"new\":\"27\"},{\"field\":\"Fase\",\"old\":null,\"new\":\"Chiusa persa\"},{\"field\":\"Data di chiusura\",\"old\":null,\"new\":\"2026-12-14\"},{\"field\":\"Importo\",\"old\":null,\"new\":\"250\"}],\"aura\":null},{\"at\":\"2026-12-20T05:09:04+14:00\",\"by\":\"Anna Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"opportunity\",\"id\":\"01mawbje2rfq9xhkehaje0t41s\",\"name\":\"Trattativa 18\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbje2rfq9xhkehaje0t41s\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Trattativa 18\"},{\"field\":\"Probabilità\",\"old\":null,\"new\":\"54\"},{\"field\":\"Fase\",\"old\":null,\"new\":\"Chiusa vinta\"},{\"field\":\"Data di chiusura\",\"old\":null,\"new\":\"2027-01-10\"},{\"field\":\"Importo\",\"old\":null,\"new\":\"1800.25\"}],\"aura\":null},{\"at\":\"2026-12-19T04:00:00+14:00\",\"by\":\"Dario D'Oltremare\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"opportunity\",\"id\":\"01mawbjexf0wcgpwwaam2t7mq9\",\"name\":\"Trattativa 26\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjexf0wcgpwwaam2t7mq9\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Trattativa 26\"},{\"field\":\"Probabilità\",\"old\":null,\"new\":\"78\"},{\"field\":\"Fase\",\"old\":null,\"new\":\"Da eliminare\"},{\"field\":\"Data di chiusura\",\"old\":null,\"new\":\"2027-02-03\"},{\"field\":\"Importo\",\"old\":null,\"new\":\"2600.25\"}],\"aura\":null},{\"at\":\"2026-12-16T03:58:04+14:00\",\"by\":\"Elena Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"opportunity\",\"id\":\"01mawbjezy0gp1ymqpqjzx4evb\",\"name\":\"Trattativa 27\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjezy0gp1ymqpqjzx4evb\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Trattativa 27\"}],\"aura\":null},{\"at\":\"2026-12-12T02:47:04+14:00\",\"by\":\"Carla Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"opportunity\",\"id\":\"01mawbjcpzxfz8w3jkm3qj5tr6\",\"name\":\"Trattativa 05\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjcpzxfz8w3jkm3qj5tr6\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Trattativa 05\"},{\"field\":\"Probabilità\",\"old\":null,\"new\":\"15\"},{\"field\":\"Fase\",\"old\":null,\"new\":\"Analisi della percezione\"},{\"field\":\"Data di chiusura\",\"old\":null,\"new\":\"2026-12-02\"},{\"field\":\"Importo\",\"old\":null,\"new\":\"1000\"}],\"aura\":null},{\"at\":\"2026-12-10T02:35:04+14:00\",\"by\":\"Carla Prova\",\"source\":\"mcp\",\"event\":\"deleted\",\"record\":{\"type\":\"opportunity\",\"id\":\"01mawbje68p4xd9nr359npan02\",\"name\":\"Trattativa 19\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbje68p4xd9nr359npan02\"},\"changes\":[{\"field\":\"Name\",\"old\":\"Trattativa 19\",\"new\":null}],\"aura\":null},{\"at\":\"2026-12-08T13:30:00+14:00\",\"by\":\"Anna Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"opportunity\",\"id\":\"01mawbjdhjn1m9jsyxby9m7f6d\",\"name\":\"Trattativa 13\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjdhjn1m9jsyxby9m7f6d\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Trattativa 13\"},{\"field\":\"Probabilità\",\"old\":null,\"new\":\"39\"},{\"field\":\"Fase\",\"old\":null,\"new\":\"Proposta di valore\"},{\"field\":\"Data di chiusura\",\"old\":null,\"new\":\"2026-12-26\"},{\"field\":\"Importo\",\"old\":null,\"new\":\"8.05\"}],\"aura\":{\"run\":\"turn-0a11ce00-0000-4000-8000-000000000001\",\"actor\":\"parent\"}},{\"at\":\"2026-12-08T01:36:04+14:00\",\"by\":\"Bruno Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"opportunity\",\"id\":\"01mawbjdnd739hgc3j5mksfpdf\",\"name\":\"Trattativa 14\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjdnd739hgc3j5mksfpdf\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Trattativa 14\"},{\"field\":\"Probabilità\",\"old\":null,\"new\":\"42\"},{\"field\":\"Fase\",\"old\":null,\"new\":\"Identificazione dei decisori\"},{\"field\":\"Data di chiusura\",\"old\":null,\"new\":\"2026-12-29\"},{\"field\":\"Importo\",\"old\":null,\"new\":\"640\"}],\"aura\":null},{\"at\":\"2026-12-04T00:25:04+14:00\",\"by\":\"Anna Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"opportunity\",\"id\":\"01mawbjem6pajtbs33x1fd8whk\",\"name\":\"Trattativa 23\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjem6pajtbs33x1fd8whk\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Trattativa 23\"},{\"field\":\"Probabilità\",\"old\":null,\"new\":\"69\"},{\"field\":\"Fase\",\"old\":null,\"new\":\"Proposta di valore\"},{\"field\":\"Data di chiusura\",\"old\":null,\"new\":\"2027-01-25\"},{\"field\":\"Importo\",\"old\":null,\"new\":\"2300.25\"}],\"aura\":null},{\"at\":\"2026-11-29T23:14:04+14:00\",\"by\":\"Dario D'Oltremare\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"opportunity\",\"id\":\"01mawbjc9fkhby4mss4836h4vw\",\"name\":\"Trattativa 01\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjc9fkhby4mss4836h4vw\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Trattativa 01\"},{\"field\":\"Probabilità\",\"old\":null,\"new\":\"3\"},{\"field\":\"Fase\",\"old\":null,\"new\":\"Qualificazione\"},{\"field\":\"Data di chiusura\",\"old\":null,\"new\":\"2026-11-20\"},{\"field\":\"Importo\",\"old\":null,\"new\":\"0.2\"}],\"aura\":{\"run\":\"turn-0a11ce00-0000-4000-8000-000000000001\",\"actor\":\"parent\"}}],\"days\":30,\"page\":1,\"total\":14,\"has_more\":false,\"next_page\":null}",
+    "text": "{\"items\":[{\"at\":\"2026-12-28T19:25:35+14:00\",\"by\":\"Anna Prova\",\"source\":\"mcp\",\"event\":\"updated\",\"record\":{\"type\":\"opportunity\",\"id\":\"01maxk37tmxda7z3nyxyj2tpts\",\"name\":\"Trattativa 00 (rinnovo)\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01maxk37tmxda7z3nyxyj2tpts\"},\"changes\":[{\"field\":\"Name\",\"old\":\"Trattativa 00\",\"new\":\"Trattativa 00 (rinnovo)\"},{\"field\":\"Fase\",\"old\":\"Qualificazione\",\"new\":\"Proposta di valore\"},{\"field\":\"Referente\",\"old\":\"Ada Esempio\",\"new\":\"Bruna Prova\"}],\"aura\":null},{\"at\":\"2026-12-28T19:13:50+14:00\",\"by\":\"Bruno Prova\",\"source\":\"mcp\",\"event\":\"custom_field_changes\",\"record\":{\"type\":\"opportunity\",\"id\":\"01maxk37tmxda7z3nyxyj2tpts\",\"name\":\"Trattativa 00 (rinnovo)\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01maxk37tmxda7z3nyxyj2tpts\"},\"changes\":[{\"field\":\"Fase\",\"old\":\"Prospezione\",\"new\":\"Qualificazione\"},{\"field\":\"Importo\",\"old\":\"0.1\",\"new\":\"0.4\"}],\"aura\":{\"run\":\"turn-0a11ce00-0000-4000-8000-000000000001\",\"actor\":\"parent\"}},{\"at\":\"2026-12-28T19:02:05+14:00\",\"by\":\"Carla Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"opportunity\",\"id\":\"01maxk37tmxda7z3nyxyj2tpts\",\"name\":\"Trattativa 00 (rinnovo)\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01maxk37tmxda7z3nyxyj2tpts\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Trattativa 00\"},{\"field\":\"Probabilità\",\"old\":null,\"new\":\"0\"},{\"field\":\"Fase\",\"old\":null,\"new\":\"Prospezione\"},{\"field\":\"Data di chiusura\",\"old\":null,\"new\":\"2026-11-18\"},{\"field\":\"Importo\",\"old\":null,\"new\":\"0.1\"}],\"aura\":null},{\"at\":\"2026-12-26T23:00:00+14:00\",\"by\":\"Dario D'Oltremare\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"opportunity\",\"id\":\"01maxk3ak3c29mb0ya7j7t89wp\",\"name\":\"Trattativa 11\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01maxk3ak3c29mb0ya7j7t89wp\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Trattativa 11\"},{\"field\":\"Probabilità\",\"old\":null,\"new\":\"33\"},{\"field\":\"Fase\",\"old\":null,\"new\":\"Qualificazione\"},{\"field\":\"Data di chiusura\",\"old\":null,\"new\":\"2026-12-21\"},{\"field\":\"Importo\",\"old\":null,\"new\":\"15000\"}],\"aura\":null},{\"at\":\"2026-12-24T17:51:05+14:00\",\"by\":\"Bruno Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"opportunity\",\"id\":\"01maxk3a2ez7g66e25cv3p35c9\",\"name\":\"Trattativa 09\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01maxk3a2ez7g66e25cv3p35c9\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Trattativa 09\"},{\"field\":\"Probabilità\",\"old\":null,\"new\":\"27\"},{\"field\":\"Fase\",\"old\":null,\"new\":\"Chiusa persa\"},{\"field\":\"Data di chiusura\",\"old\":null,\"new\":\"2026-12-15\"},{\"field\":\"Importo\",\"old\":null,\"new\":\"250\"}],\"aura\":null},{\"at\":\"2026-12-20T16:40:05+14:00\",\"by\":\"Anna Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"opportunity\",\"id\":\"01maxk3cd67fpkqn04va5yprmq\",\"name\":\"Trattativa 18\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01maxk3cd67fpkqn04va5yprmq\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Trattativa 18\"},{\"field\":\"Probabilità\",\"old\":null,\"new\":\"54\"},{\"field\":\"Fase\",\"old\":null,\"new\":\"Chiusa vinta\"},{\"field\":\"Data di chiusura\",\"old\":null,\"new\":\"2027-01-11\"},{\"field\":\"Importo\",\"old\":null,\"new\":\"1800.25\"}],\"aura\":null},{\"at\":\"2026-12-20T04:00:00+14:00\",\"by\":\"Dario D'Oltremare\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"opportunity\",\"id\":\"01maxk3eby7q9p11xvje4g2atv\",\"name\":\"Trattativa 26\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01maxk3eby7q9p11xvje4g2atv\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Trattativa 26\"},{\"field\":\"Probabilità\",\"old\":null,\"new\":\"78\"},{\"field\":\"Fase\",\"old\":null,\"new\":\"Da eliminare\"},{\"field\":\"Data di chiusura\",\"old\":null,\"new\":\"2027-02-04\"},{\"field\":\"Importo\",\"old\":null,\"new\":\"2600.25\"}],\"aura\":null},{\"at\":\"2026-12-16T15:29:05+14:00\",\"by\":\"Elena Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"opportunity\",\"id\":\"01maxk3ek37fh2ynkn2fh318kt\",\"name\":\"Trattativa 27\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01maxk3ek37fh2ynkn2fh318kt\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Trattativa 27\"}],\"aura\":null},{\"at\":\"2026-12-12T14:18:05+14:00\",\"by\":\"Carla Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"opportunity\",\"id\":\"01maxk3920xdsd5y6vtbazvn65\",\"name\":\"Trattativa 05\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01maxk3920xdsd5y6vtbazvn65\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Trattativa 05\"},{\"field\":\"Probabilità\",\"old\":null,\"new\":\"15\"},{\"field\":\"Fase\",\"old\":null,\"new\":\"Analisi della percezione\"},{\"field\":\"Data di chiusura\",\"old\":null,\"new\":\"2026-12-03\"},{\"field\":\"Importo\",\"old\":null,\"new\":\"1000\"}],\"aura\":null},{\"at\":\"2026-12-10T14:06:05+14:00\",\"by\":\"Carla Prova\",\"source\":\"mcp\",\"event\":\"deleted\",\"record\":{\"type\":\"opportunity\",\"id\":\"01maxk3cmtk63gqe2kwgjsvxrf\",\"name\":\"Trattativa 19\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01maxk3cmtk63gqe2kwgjsvxrf\"},\"changes\":[{\"field\":\"Name\",\"old\":\"Trattativa 19\",\"new\":null}],\"aura\":null},{\"at\":\"2026-12-09T13:30:00+14:00\",\"by\":\"Anna Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"opportunity\",\"id\":\"01maxk3b5d1f9e4d02sgrk62zd\",\"name\":\"Trattativa 13\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01maxk3b5d1f9e4d02sgrk62zd\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Trattativa 13\"},{\"field\":\"Probabilità\",\"old\":null,\"new\":\"39\"},{\"field\":\"Fase\",\"old\":null,\"new\":\"Proposta di valore\"},{\"field\":\"Data di chiusura\",\"old\":null,\"new\":\"2026-12-27\"},{\"field\":\"Importo\",\"old\":null,\"new\":\"8.05\"}],\"aura\":{\"run\":\"turn-0a11ce00-0000-4000-8000-000000000001\",\"actor\":\"parent\"}},{\"at\":\"2026-12-08T13:07:05+14:00\",\"by\":\"Bruno Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"opportunity\",\"id\":\"01maxk3bfbrq6d40n51mc4wp0t\",\"name\":\"Trattativa 14\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01maxk3bfbrq6d40n51mc4wp0t\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Trattativa 14\"},{\"field\":\"Probabilità\",\"old\":null,\"new\":\"42\"},{\"field\":\"Fase\",\"old\":null,\"new\":\"Identificazione dei decisori\"},{\"field\":\"Data di chiusura\",\"old\":null,\"new\":\"2026-12-30\"},{\"field\":\"Importo\",\"old\":null,\"new\":\"640\"}],\"aura\":null},{\"at\":\"2026-12-04T11:56:05+14:00\",\"by\":\"Anna Prova\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"opportunity\",\"id\":\"01maxk3dps1k3pg269h8kskbqc\",\"name\":\"Trattativa 23\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01maxk3dps1k3pg269h8kskbqc\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Trattativa 23\"},{\"field\":\"Probabilità\",\"old\":null,\"new\":\"69\"},{\"field\":\"Fase\",\"old\":null,\"new\":\"Proposta di valore\"},{\"field\":\"Data di chiusura\",\"old\":null,\"new\":\"2027-01-26\"},{\"field\":\"Importo\",\"old\":null,\"new\":\"2300.25\"}],\"aura\":null},{\"at\":\"2026-11-30T10:45:05+14:00\",\"by\":\"Dario D'Oltremare\",\"source\":\"mcp\",\"event\":\"created\",\"record\":{\"type\":\"opportunity\",\"id\":\"01maxk3811tvxbb09jgxrrx0dx\",\"name\":\"Trattativa 01\",\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01maxk3811tvxbb09jgxrrx0dx\"},\"changes\":[{\"field\":\"Name\",\"old\":null,\"new\":\"Trattativa 01\"},{\"field\":\"Probabilità\",\"old\":null,\"new\":\"3\"},{\"field\":\"Fase\",\"old\":null,\"new\":\"Qualificazione\"},{\"field\":\"Data di chiusura\",\"old\":null,\"new\":\"2026-11-21\"},{\"field\":\"Importo\",\"old\":null,\"new\":\"0.2\"}],\"aura\":{\"run\":\"turn-0a11ce00-0000-4000-8000-000000000001\",\"actor\":\"parent\"}}],\"days\":30,\"page\":1,\"total\":14,\"has_more\":false,\"next_page\":null}",
     "type": "text"
    }
   ],
@@ -19,7 +19,7 @@
    "has_more": false,
    "items": [
     {
-     "at": "2026-12-28T07:54:34+14:00",
+     "at": "2026-12-28T19:25:35+14:00",
      "aura": null,
      "by": "Anna Prova",
      "changes": [
@@ -41,15 +41,15 @@
      ],
      "event": "updated",
      "record": {
-      "id": "01mawbjc60n48egts3sk324byz",
+      "id": "01maxk37tmxda7z3nyxyj2tpts",
       "name": "Trattativa 00 (rinnovo)",
       "type": "opportunity",
-      "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjc60n48egts3sk324byz"
+      "url": "http://127.0.0.1:8089/app/aura/opportunities/01maxk37tmxda7z3nyxyj2tpts"
      },
      "source": "mcp"
     },
     {
-     "at": "2026-12-28T07:42:49+14:00",
+     "at": "2026-12-28T19:13:50+14:00",
      "aura": {
       "actor": "parent",
       "run": "turn-0a11ce00-0000-4000-8000-000000000001"
@@ -69,15 +69,15 @@
      ],
      "event": "custom_field_changes",
      "record": {
-      "id": "01mawbjc60n48egts3sk324byz",
+      "id": "01maxk37tmxda7z3nyxyj2tpts",
       "name": "Trattativa 00 (rinnovo)",
       "type": "opportunity",
-      "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjc60n48egts3sk324byz"
+      "url": "http://127.0.0.1:8089/app/aura/opportunities/01maxk37tmxda7z3nyxyj2tpts"
      },
      "source": "mcp"
     },
     {
-     "at": "2026-12-28T07:31:04+14:00",
+     "at": "2026-12-28T19:02:05+14:00",
      "aura": null,
      "by": "Carla Prova",
      "changes": [
@@ -98,7 +98,7 @@
       },
       {
        "field": "Data di chiusura",
-       "new": "2026-11-17",
+       "new": "2026-11-18",
        "old": null
       },
       {
@@ -109,15 +109,15 @@
      ],
      "event": "created",
      "record": {
-      "id": "01mawbjc60n48egts3sk324byz",
+      "id": "01maxk37tmxda7z3nyxyj2tpts",
       "name": "Trattativa 00 (rinnovo)",
       "type": "opportunity",
-      "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjc60n48egts3sk324byz"
+      "url": "http://127.0.0.1:8089/app/aura/opportunities/01maxk37tmxda7z3nyxyj2tpts"
      },
      "source": "mcp"
     },
     {
-     "at": "2026-12-25T23:00:00+14:00",
+     "at": "2026-12-26T23:00:00+14:00",
      "aura": null,
      "by": "Dario D'Oltremare",
      "changes": [
@@ -138,7 +138,7 @@
       },
       {
        "field": "Data di chiusura",
-       "new": "2026-12-20",
+       "new": "2026-12-21",
        "old": null
       },
       {
@@ -149,15 +149,15 @@
      ],
      "event": "created",
      "record": {
-      "id": "01mawbjdanc9c61pq8vsh1m822",
+      "id": "01maxk3ak3c29mb0ya7j7t89wp",
       "name": "Trattativa 11",
       "type": "opportunity",
-      "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjdanc9c61pq8vsh1m822"
+      "url": "http://127.0.0.1:8089/app/aura/opportunities/01maxk3ak3c29mb0ya7j7t89wp"
      },
      "source": "mcp"
     },
     {
-     "at": "2026-12-24T06:20:04+14:00",
+     "at": "2026-12-24T17:51:05+14:00",
      "aura": null,
      "by": "Bruno Prova",
      "changes": [
@@ -178,7 +178,7 @@
       },
       {
        "field": "Data di chiusura",
-       "new": "2026-12-14",
+       "new": "2026-12-15",
        "old": null
       },
       {
@@ -189,15 +189,15 @@
      ],
      "event": "created",
      "record": {
-      "id": "01mawbjd3sp2nd2s9h6v6kt38r",
+      "id": "01maxk3a2ez7g66e25cv3p35c9",
       "name": "Trattativa 09",
       "type": "opportunity",
-      "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjd3sp2nd2s9h6v6kt38r"
+      "url": "http://127.0.0.1:8089/app/aura/opportunities/01maxk3a2ez7g66e25cv3p35c9"
      },
      "source": "mcp"
     },
     {
-     "at": "2026-12-20T05:09:04+14:00",
+     "at": "2026-12-20T16:40:05+14:00",
      "aura": null,
      "by": "Anna Prova",
      "changes": [
@@ -218,7 +218,7 @@
       },
       {
        "field": "Data di chiusura",
-       "new": "2027-01-10",
+       "new": "2027-01-11",
        "old": null
       },
       {
@@ -229,15 +229,15 @@
      ],
      "event": "created",
      "record": {
-      "id": "01mawbje2rfq9xhkehaje0t41s",
+      "id": "01maxk3cd67fpkqn04va5yprmq",
       "name": "Trattativa 18",
       "type": "opportunity",
-      "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbje2rfq9xhkehaje0t41s"
+      "url": "http://127.0.0.1:8089/app/aura/opportunities/01maxk3cd67fpkqn04va5yprmq"
      },
      "source": "mcp"
     },
     {
-     "at": "2026-12-19T04:00:00+14:00",
+     "at": "2026-12-20T04:00:00+14:00",
      "aura": null,
      "by": "Dario D'Oltremare",
      "changes": [
@@ -258,7 +258,7 @@
       },
       {
        "field": "Data di chiusura",
-       "new": "2027-02-03",
+       "new": "2027-02-04",
        "old": null
       },
       {
@@ -269,15 +269,15 @@
      ],
      "event": "created",
      "record": {
-      "id": "01mawbjexf0wcgpwwaam2t7mq9",
+      "id": "01maxk3eby7q9p11xvje4g2atv",
       "name": "Trattativa 26",
       "type": "opportunity",
-      "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjexf0wcgpwwaam2t7mq9"
+      "url": "http://127.0.0.1:8089/app/aura/opportunities/01maxk3eby7q9p11xvje4g2atv"
      },
      "source": "mcp"
     },
     {
-     "at": "2026-12-16T03:58:04+14:00",
+     "at": "2026-12-16T15:29:05+14:00",
      "aura": null,
      "by": "Elena Prova",
      "changes": [
@@ -289,15 +289,15 @@
      ],
      "event": "created",
      "record": {
-      "id": "01mawbjezy0gp1ymqpqjzx4evb",
+      "id": "01maxk3ek37fh2ynkn2fh318kt",
       "name": "Trattativa 27",
       "type": "opportunity",
-      "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjezy0gp1ymqpqjzx4evb"
+      "url": "http://127.0.0.1:8089/app/aura/opportunities/01maxk3ek37fh2ynkn2fh318kt"
      },
      "source": "mcp"
     },
     {
-     "at": "2026-12-12T02:47:04+14:00",
+     "at": "2026-12-12T14:18:05+14:00",
      "aura": null,
      "by": "Carla Prova",
      "changes": [
@@ -318,7 +318,7 @@
       },
       {
        "field": "Data di chiusura",
-       "new": "2026-12-02",
+       "new": "2026-12-03",
        "old": null
       },
       {
@@ -329,15 +329,15 @@
      ],
      "event": "created",
      "record": {
-      "id": "01mawbjcpzxfz8w3jkm3qj5tr6",
+      "id": "01maxk3920xdsd5y6vtbazvn65",
       "name": "Trattativa 05",
       "type": "opportunity",
-      "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjcpzxfz8w3jkm3qj5tr6"
+      "url": "http://127.0.0.1:8089/app/aura/opportunities/01maxk3920xdsd5y6vtbazvn65"
      },
      "source": "mcp"
     },
     {
-     "at": "2026-12-10T02:35:04+14:00",
+     "at": "2026-12-10T14:06:05+14:00",
      "aura": null,
      "by": "Carla Prova",
      "changes": [
@@ -349,15 +349,15 @@
      ],
      "event": "deleted",
      "record": {
-      "id": "01mawbje68p4xd9nr359npan02",
+      "id": "01maxk3cmtk63gqe2kwgjsvxrf",
       "name": "Trattativa 19",
       "type": "opportunity",
-      "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbje68p4xd9nr359npan02"
+      "url": "http://127.0.0.1:8089/app/aura/opportunities/01maxk3cmtk63gqe2kwgjsvxrf"
      },
      "source": "mcp"
     },
     {
-     "at": "2026-12-08T13:30:00+14:00",
+     "at": "2026-12-09T13:30:00+14:00",
      "aura": {
       "actor": "parent",
       "run": "turn-0a11ce00-0000-4000-8000-000000000001"
@@ -381,7 +381,7 @@
       },
       {
        "field": "Data di chiusura",
-       "new": "2026-12-26",
+       "new": "2026-12-27",
        "old": null
       },
       {
@@ -392,15 +392,15 @@
      ],
      "event": "created",
      "record": {
-      "id": "01mawbjdhjn1m9jsyxby9m7f6d",
+      "id": "01maxk3b5d1f9e4d02sgrk62zd",
       "name": "Trattativa 13",
       "type": "opportunity",
-      "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjdhjn1m9jsyxby9m7f6d"
+      "url": "http://127.0.0.1:8089/app/aura/opportunities/01maxk3b5d1f9e4d02sgrk62zd"
      },
      "source": "mcp"
     },
     {
-     "at": "2026-12-08T01:36:04+14:00",
+     "at": "2026-12-08T13:07:05+14:00",
      "aura": null,
      "by": "Bruno Prova",
      "changes": [
@@ -421,7 +421,7 @@
       },
       {
        "field": "Data di chiusura",
-       "new": "2026-12-29",
+       "new": "2026-12-30",
        "old": null
       },
       {
@@ -432,15 +432,15 @@
      ],
      "event": "created",
      "record": {
-      "id": "01mawbjdnd739hgc3j5mksfpdf",
+      "id": "01maxk3bfbrq6d40n51mc4wp0t",
       "name": "Trattativa 14",
       "type": "opportunity",
-      "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjdnd739hgc3j5mksfpdf"
+      "url": "http://127.0.0.1:8089/app/aura/opportunities/01maxk3bfbrq6d40n51mc4wp0t"
      },
      "source": "mcp"
     },
     {
-     "at": "2026-12-04T00:25:04+14:00",
+     "at": "2026-12-04T11:56:05+14:00",
      "aura": null,
      "by": "Anna Prova",
      "changes": [
@@ -461,7 +461,7 @@
       },
       {
        "field": "Data di chiusura",
-       "new": "2027-01-25",
+       "new": "2027-01-26",
        "old": null
       },
       {
@@ -472,15 +472,15 @@
      ],
      "event": "created",
      "record": {
-      "id": "01mawbjem6pajtbs33x1fd8whk",
+      "id": "01maxk3dps1k3pg269h8kskbqc",
       "name": "Trattativa 23",
       "type": "opportunity",
-      "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjem6pajtbs33x1fd8whk"
+      "url": "http://127.0.0.1:8089/app/aura/opportunities/01maxk3dps1k3pg269h8kskbqc"
      },
      "source": "mcp"
     },
     {
-     "at": "2026-11-29T23:14:04+14:00",
+     "at": "2026-11-30T10:45:05+14:00",
      "aura": {
       "actor": "parent",
       "run": "turn-0a11ce00-0000-4000-8000-000000000001"
@@ -504,7 +504,7 @@
       },
       {
        "field": "Data di chiusura",
-       "new": "2026-11-20",
+       "new": "2026-11-21",
        "old": null
       },
       {
@@ -515,10 +515,10 @@
      ],
      "event": "created",
      "record": {
-      "id": "01mawbjc9fkhby4mss4836h4vw",
+      "id": "01maxk3811tvxbb09jgxrrx0dx",
       "name": "Trattativa 01",
       "type": "opportunity",
-      "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjc9fkhby4mss4836h4vw"
+      "url": "http://127.0.0.1:8089/app/aura/opportunities/01maxk3811tvxbb09jgxrrx0dx"
      },
      "source": "mcp"
     }

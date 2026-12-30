@@ -9,7 +9,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"results\":[{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawbj9btsahyq5p85hdkrbzp\",\"title\":\"Ada Esempio\",\"snippet\":\"Ada Esempio\",\"subtitle\":\"Società Àgorà & Figli\"},{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01mawbj9hw3rgrvvshtqqc2v0a\",\"title\":\"Carlo D'Amico\",\"snippet\":\"Carlo D'Amico\",\"subtitle\":\"Acme Nord\"}],\"count\":2,\"truncated\":{\"company\":false,\"person\":false,\"opportunity\":false,\"task\":false,\"note\":false}}",
+    "text": "{\"results\":[{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01maxk31pn9yvz0r6pzqr10dev\",\"title\":\"Ada Esempio\",\"snippet\":\"Ada Esempio\",\"subtitle\":\"Società Àgorà & Figli\"},{\"type\":\"person\",\"url\":\"http://127.0.0.1:8089/app/aura/people/01maxk3243bxs1xw8xxdvmgaeb\",\"title\":\"Carlo D'Amico\",\"snippet\":\"Carlo D'Amico\",\"subtitle\":\"Acme Nord\"}],\"count\":2,\"truncated\":{\"company\":false,\"person\":false,\"opportunity\":false,\"task\":false,\"note\":false}}",
     "type": "text"
    }
   ],
@@ -21,14 +21,14 @@
      "subtitle": "Società Àgorà & Figli",
      "title": "Ada Esempio",
      "type": "person",
-     "url": "http://127.0.0.1:8089/app/aura/people/01mawbj9btsahyq5p85hdkrbzp"
+     "url": "http://127.0.0.1:8089/app/aura/people/01maxk31pn9yvz0r6pzqr10dev"
     },
     {
      "snippet": "Carlo D'Amico",
      "subtitle": "Acme Nord",
      "title": "Carlo D'Amico",
      "type": "person",
-     "url": "http://127.0.0.1:8089/app/aura/people/01mawbj9hw3rgrvvshtqqc2v0a"
+     "url": "http://127.0.0.1:8089/app/aura/people/01maxk3243bxs1xw8xxdvmgaeb"
     }
    ],
    "truncated": {

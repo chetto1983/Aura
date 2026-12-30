@@ -31,19 +31,20 @@ func proposalsTask() Task {
 	return Task{ID: "task-1", Kind: KindProposals, NotifyRoute: string(RouteNone), IdentityID: "id-1", Payload: []byte(`{"text":"Idee per oggi"}`)}
 }
 
-// A look needs a conversation for its tool ledger, and leaves nothing in it: the one it opens goes to
-// the archive and stays there, whether the look ends or fails.
-func TestALookLeavesNothingInTheChatList(t *testing.T) {
+// A look needs a conversation for its tool ledger, and leaves nothing in it or in the main chat,
+// whether it ends or fails.
+func TestALookSaysNothingInAnyChat(t *testing.T) {
 	t.Parallel()
 	for name, failure := range map[string]error{"ends": nil, "fails": errors.New("the answer holds no list")} {
-		run, journal := newShelfRun(), &captureNotifier{}
+		run, journal := &fakeConversationRecorder{}, &captureNotifier{}
 		handler := &fakeHandler{meta: HandlerMeta{Kind: KindProposals}, summary: "proposals=2", err: failure}
 		d := NewDispatch(map[TaskKind]Handler{KindProposals: handler}, DispatchDeps{
-			Store: &fakeCompleter{}, Notifier: journal, ConversationRecorder: run, TaskConversations: run, TaskOrigins: &fakeTaskOrigins{},
+			Store: &fakeCompleter{}, Notifier: journal, ConversationRecorder: run,
+			TaskConversations: &fakeTaskConversations{createID: "conv-own"}, TaskOrigins: &fakeTaskOrigins{},
 		})
 		_ = d.Dispatch(context.Background(), proposalsTask(), &Claim{RunID: "run-1"})
-		if handler.gotJob.OriginConversationID != "conv-own" || !slices.Equal(run.steps, []string{"shelve conv-own of id-1"}) {
-			t.Errorf("%s: run in %q, steps %q", name, handler.gotJob.OriginConversationID, run.steps)
+		if handler.gotJob.OriginConversationID != "conv-own" {
+			t.Errorf("%s: run in %q", name, handler.gotJob.OriginConversationID)
 		}
 		if len(run.appended) != 0 || len(journal.texts) != 0 {
 			t.Errorf("%s: recorded %+v, notified %q", name, run.appended, journal.texts)

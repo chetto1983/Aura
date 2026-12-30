@@ -16,7 +16,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"id\":\"01mawbjf8exfcd18e0q2jsda4c\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Chiamare Àgorà\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-27T17:31:04.000000Z\",\"updated_at\":\"2026-12-27T17:54:34.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01mawbhyb7xw230e5pmrdm539r\",\"label\":\"Da fare\"},\"priority\":{\"id\":\"01mawbhyb7xw230e5pmrdm539y\",\"label\":\"Alta\"},\"description\":\"<p>Chiedere di <strong>D'Amico</strong></p><ul data-type=\\\"taskList\\\"><li data-checked=\\\"false\\\" data-type=\\\"taskItem\\\"><label><input type=\\\"checkbox\\\"><span></span></label><div><p>prezzo</p></div></li><li data-checked=\\\"true\\\" data-type=\\\"taskItem\\\"><label><input type=\\\"checkbox\\\" checked=\\\"checked\\\"><span></span></label><div><p>sconto 50%</p></div></li></ul>\",\"due_date\":\"2026-12-17T09:00:00.000000Z\"},\"assignees_count\":1,\"companies_count\":1,\"people_count\":0,\"opportunities_count\":1},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawbjf8exfcd18e0q2jsda4c\",\"creator\":{\"id\":\"01mawbj468vy8w5nj9qbm0szvg\",\"name\":\"Carla Prova\",\"email\":\"carla@aura-misura.test\"}},{\"id\":\"01mawbjgvf8zsn7ye8enh9xexz\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Fra sette giorni, di mattina\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-25T12:29:57.000000Z\",\"updated_at\":\"2026-12-25T12:29:57.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01mawbhyb7xw230e5pmrdm539r\",\"label\":\"Da fare\"},\"priority\":null,\"description\":null,\"due_date\":\"2027-01-03T06:00:00.000000Z\"},\"assignees_count\":0,\"companies_count\":0,\"people_count\":0,\"opportunities_count\":0},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawbjgvf8zsn7ye8enh9xexz\",\"creator\":{\"id\":\"01mawbj468vy8w5nj9qbm0szvg\",\"name\":\"Carla Prova\",\"email\":\"carla@aura-misura.test\"}},{\"id\":\"01mawbjfp50segq1bcp6adcx2f\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Scaduta da molto\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-23T07:28:50.000000Z\",\"updated_at\":\"2026-12-23T07:28:50.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01mawbhyb7xw230e5pmrdm539r\",\"label\":\"Da fare\"},\"priority\":{\"id\":\"01mawbhyb7xw230e5pmrdm539w\",\"label\":\"Bassa\"},\"description\":null,\"due_date\":\"2026-11-12T12:00:00.000000Z\"},\"assignees_count\":0,\"companies_count\":0,\"people_count\":1,\"opportunities_count\":0},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawbjfp50segq1bcp6adcx2f\",\"creator\":{\"id\":\"01mawbj3y999bj4xxzx4kct1qb\",\"name\":\"Bruno Prova\",\"email\":\"bruno@aura-misura.test\"}}],\"page\":1,\"per_page\":3,\"total\":25,\"has_more\":true,\"next_page\":2}",
+    "text": "{\"items\":[{\"id\":\"01maxk3fbj3vdhj8k05qdjeqyy\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Chiamare Àgorà\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-28T05:02:05.000000Z\",\"updated_at\":\"2026-12-28T05:25:35.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01maxk2cernthvkez48txn935v\",\"label\":\"Da fare\"},\"priority\":{\"id\":\"01maxk2cernthvkez48txn9361\",\"label\":\"Alta\"},\"description\":\"<p>Chiedere di <strong>D'Amico</strong></p><ul data-type=\\\"taskList\\\"><li data-checked=\\\"false\\\" data-type=\\\"taskItem\\\"><label><input type=\\\"checkbox\\\"><span></span></label><div><p>prezzo</p></div></li><li data-checked=\\\"true\\\" data-type=\\\"taskItem\\\"><label><input type=\\\"checkbox\\\" checked=\\\"checked\\\"><span></span></label><div><p>sconto 50%</p></div></li></ul>\",\"due_date\":\"2026-12-18T09:00:00.000000Z\"},\"assignees_count\":1,\"companies_count\":1,\"people_count\":0,\"opportunities_count\":1},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01maxk3fbj3vdhj8k05qdjeqyy\",\"creator\":{\"id\":\"01maxk2q0e7vh937aqxqrvn630\",\"name\":\"Carla Prova\",\"email\":\"carla@aura-misura.test\"}},{\"id\":\"01maxk3kdtyrnzkhd56van73qk\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Fra sette giorni, di mattina\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-26T00:00:58.000000Z\",\"updated_at\":\"2026-12-26T00:00:58.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01maxk2cernthvkez48txn935v\",\"label\":\"Da fare\"},\"priority\":null,\"description\":null,\"due_date\":\"2027-01-04T06:00:00.000000Z\"},\"assignees_count\":0,\"companies_count\":0,\"people_count\":0,\"opportunities_count\":0},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01maxk3kdtyrnzkhd56van73qk\",\"creator\":{\"id\":\"01maxk2q0e7vh937aqxqrvn630\",\"name\":\"Carla Prova\",\"email\":\"carla@aura-misura.test\"}},{\"id\":\"01maxk3gc6xtag53xmgym9eafe\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Scaduta da molto\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-23T18:59:51.000000Z\",\"updated_at\":\"2026-12-23T18:59:51.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01maxk2cernthvkez48txn935v\",\"label\":\"Da fare\"},\"priority\":{\"id\":\"01maxk2cernthvkez48txn935z\",\"label\":\"Bassa\"},\"description\":null,\"due_date\":\"2026-11-13T12:00:00.000000Z\"},\"assignees_count\":0,\"companies_count\":0,\"people_count\":1,\"opportunities_count\":0},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01maxk3gc6xtag53xmgym9eafe\",\"creator\":{\"id\":\"01maxk2phb5kpd638aqn36wmwz\",\"name\":\"Bruno Prova\",\"email\":\"bruno@aura-misura.test\"}}],\"page\":1,\"per_page\":3,\"total\":25,\"has_more\":true,\"next_page\":2}",
     "type": "text"
    }
   ],
@@ -27,94 +27,94 @@
      "attributes": {
       "assignees_count": 1,
       "companies_count": 1,
-      "created_at": "2026-12-27T17:31:04.000000Z",
+      "created_at": "2026-12-28T05:02:05.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "description": "<p>Chiedere di <strong>D'Amico</strong></p><ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\"><span></span></label><div><p>prezzo</p></div></li><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"checked\"><span></span></label><div><p>sconto 50%</p></div></li></ul>",
-       "due_date": "2026-12-17T09:00:00.000000Z",
+       "due_date": "2026-12-18T09:00:00.000000Z",
        "priority": {
-        "id": "01mawbhyb7xw230e5pmrdm539y",
+        "id": "01maxk2cernthvkez48txn9361",
         "label": "Alta"
        },
        "status": {
-        "id": "01mawbhyb7xw230e5pmrdm539r",
+        "id": "01maxk2cernthvkez48txn935v",
         "label": "Da fare"
        }
       },
       "opportunities_count": 1,
       "people_count": 0,
       "title": "Chiamare Àgorà",
-      "updated_at": "2026-12-27T17:54:34.000000Z"
+      "updated_at": "2026-12-28T05:25:35.000000Z"
      },
      "creator": {
       "email": "carla@aura-misura.test",
-      "id": "01mawbj468vy8w5nj9qbm0szvg",
+      "id": "01maxk2q0e7vh937aqxqrvn630",
       "name": "Carla Prova"
      },
-     "id": "01mawbjf8exfcd18e0q2jsda4c",
+     "id": "01maxk3fbj3vdhj8k05qdjeqyy",
      "type": "tasks",
-     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawbjf8exfcd18e0q2jsda4c"
+     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01maxk3fbj3vdhj8k05qdjeqyy"
     },
     {
      "attributes": {
       "assignees_count": 0,
       "companies_count": 0,
-      "created_at": "2026-12-25T12:29:57.000000Z",
+      "created_at": "2026-12-26T00:00:58.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "description": null,
-       "due_date": "2027-01-03T06:00:00.000000Z",
+       "due_date": "2027-01-04T06:00:00.000000Z",
        "priority": null,
        "status": {
-        "id": "01mawbhyb7xw230e5pmrdm539r",
+        "id": "01maxk2cernthvkez48txn935v",
         "label": "Da fare"
        }
       },
       "opportunities_count": 0,
       "people_count": 0,
       "title": "Fra sette giorni, di mattina",
-      "updated_at": "2026-12-25T12:29:57.000000Z"
+      "updated_at": "2026-12-26T00:00:58.000000Z"
      },
      "creator": {
       "email": "carla@aura-misura.test",
-      "id": "01mawbj468vy8w5nj9qbm0szvg",
+      "id": "01maxk2q0e7vh937aqxqrvn630",
       "name": "Carla Prova"
      },
-     "id": "01mawbjgvf8zsn7ye8enh9xexz",
+     "id": "01maxk3kdtyrnzkhd56van73qk",
      "type": "tasks",
-     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawbjgvf8zsn7ye8enh9xexz"
+     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01maxk3kdtyrnzkhd56van73qk"
     },
     {
      "attributes": {
       "assignees_count": 0,
       "companies_count": 0,
-      "created_at": "2026-12-23T07:28:50.000000Z",
+      "created_at": "2026-12-23T18:59:51.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "description": null,
-       "due_date": "2026-11-12T12:00:00.000000Z",
+       "due_date": "2026-11-13T12:00:00.000000Z",
        "priority": {
-        "id": "01mawbhyb7xw230e5pmrdm539w",
+        "id": "01maxk2cernthvkez48txn935z",
         "label": "Bassa"
        },
        "status": {
-        "id": "01mawbhyb7xw230e5pmrdm539r",
+        "id": "01maxk2cernthvkez48txn935v",
         "label": "Da fare"
        }
       },
       "opportunities_count": 0,
       "people_count": 1,
       "title": "Scaduta da molto",
-      "updated_at": "2026-12-23T07:28:50.000000Z"
+      "updated_at": "2026-12-23T18:59:51.000000Z"
      },
      "creator": {
       "email": "bruno@aura-misura.test",
-      "id": "01mawbj3y999bj4xxzx4kct1qb",
+      "id": "01maxk2phb5kpd638aqn36wmwz",
       "name": "Bruno Prova"
      },
-     "id": "01mawbjfp50segq1bcp6adcx2f",
+     "id": "01maxk3gc6xtag53xmgym9eafe",
      "type": "tasks",
-     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawbjfp50segq1bcp6adcx2f"
+     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01maxk3gc6xtag53xmgym9eafe"
     }
    ],
    "next_page": 2,

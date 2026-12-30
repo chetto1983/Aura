@@ -22,21 +22,24 @@ const (
 	recallBrowseIDMaxRunes     = 256
 )
 
-const recentConversationAnchorsStatement = "SELECT identity_id, conversation_id, turn_seq, role, " +
-	"content, content_hash, occurred_at, source_ref FROM " + conversationTurnType +
+// One anchor for each conversation, chosen before the limit: the last turns of all are nearly always
+// the main chat's.
+const recentConversationAnchorsStatement = "SELECT identity_id, conversation_id, max(turn_seq) AS turn_seq, " +
+	"max(occurred_at) AS last_at FROM " + conversationTurnType +
 	" WHERE identity_id = :identity_id AND deleted_at IS NULL" + recallExclusionMarker +
-	" ORDER BY occurred_at DESC, conversation_id ASC, turn_seq DESC LIMIT :recent_limit"
+	" GROUP BY identity_id, conversation_id" +
+	" ORDER BY last_at DESC, conversation_id ASC LIMIT :recent_limit"
 
 const recallConversationAfterStatement = "SELECT identity_id, conversation_id, turn_seq, role, " +
 	"content, content_hash, occurred_at, source_ref FROM " + conversationTurnType +
 	" WHERE identity_id = :identity_id AND conversation_id = :conversation_id" +
-	" AND deleted_at IS NULL AND turn_seq >= :anchor_seq" +
+	" AND deleted_at IS NULL" + recallExclusionMarker + " AND turn_seq >= :anchor_seq" +
 	" ORDER BY turn_seq ASC LIMIT :page_size"
 
 const recallConversationBeforeStatement = "SELECT identity_id, conversation_id, turn_seq, role, " +
 	"content, content_hash, occurred_at, source_ref FROM " + conversationTurnType +
 	" WHERE identity_id = :identity_id AND conversation_id = :conversation_id" +
-	" AND deleted_at IS NULL AND turn_seq <= :anchor_seq" +
+	" AND deleted_at IS NULL" + recallExclusionMarker + " AND turn_seq <= :anchor_seq" +
 	" ORDER BY turn_seq DESC LIMIT :page_size"
 
 func (c *Client) recallRecent(ctx context.Context, request RecallRequest) (RecallResult, error) {
@@ -44,14 +47,16 @@ func (c *Client) recallRecent(ctx context.Context, request RecallRequest) (Recal
 	params := map[string]any{
 		"identity_id": request.IdentityID, "recent_limit": pageSize,
 	}
-	statement := applyRecallExclusions(recentConversationAnchorsStatement, params, request.ExcludeConversationIDs)
+	statement := applyRecallExclusions(recentConversationAnchorsStatement, params, request.Exclude)
 	rows, err := c.Query(ctx, statement, params)
 	if err != nil {
 		return RecallResult{}, fmt.Errorf("arcadedb: recall recent conversations: %w", err)
 	}
+	if len(rows) == 0 {
+		params["recent_limit"] = 1
+		return c.emptyRecall(ctx, recentConversationAnchorsStatement, params, request.Exclude, "no_recent_conversations")
+	}
 	evidence := make([]RecallEvidence, 0, pageSize)
-	seen := make(map[string]struct{}, len(rows))
-	excluded := recallExcludedConversationSet(request.ExcludeConversationIDs)
 	var drops recallDrops
 	defer func() { drops.report("recent") }()
 	for _, row := range rows {
@@ -59,18 +64,11 @@ func (c *Client) recallRecent(ctx context.Context, request RecallRequest) (Recal
 		if !ok || anchor.ConversationID == "" {
 			continue
 		}
-		if _, blocked := excluded[anchor.ConversationID]; blocked {
-			continue
-		}
-		if _, duplicate := seen[anchor.ConversationID]; duplicate {
-			continue
-		}
-		window, err := c.recallConversationWindow(ctx, anchor, recallWindowRadius)
+		window, err := c.recallConversationWindow(ctx, anchor, recallWindowRadius, request.Exclude)
 		if err != nil {
 			drops.record(err)
 			continue
 		}
-		seen[anchor.ConversationID] = struct{}{}
 		windowCopy := window
 		evidence = append(evidence, RecallEvidence{
 			Kind: RecallEvidenceConversation, Rank: len(evidence) + 1,
@@ -106,10 +104,10 @@ func (c *Client) recallOpen(ctx context.Context, request RecallRequest) (RecallR
 	if err := cursor.validate(); err != nil {
 		return RecallResult{}, err
 	}
-	if recallConversationExcluded(request.ExcludeConversationIDs, cursor.ConversationID) {
+	if recallConversationExcluded(request.Exclude, cursor.ConversationID) {
 		return activeConversationExcludedRecallResult(), nil
 	}
-	return c.recallCursorPage(ctx, cursor, recallPageOpened)
+	return c.recallCursorPage(ctx, cursor, recallPageOpened, request.Exclude)
 }
 
 func (c *Client) recallScroll(ctx context.Context, request RecallRequest) (RecallResult, error) {
@@ -157,10 +155,10 @@ func (c *Client) recallScroll(ctx context.Context, request RecallRequest) (Recal
 	if request.Limit > 0 && boundedLimit(request.Limit, recallBrowseDefaultPage, recallBrowseMaxPage) != cursor.PageSize {
 		return RecallResult{}, fmt.Errorf("arcadedb: recall cursor page size mismatch")
 	}
-	if recallConversationExcluded(request.ExcludeConversationIDs, cursor.ConversationID) {
+	if recallConversationExcluded(request.Exclude, cursor.ConversationID) {
 		return activeConversationExcludedRecallResult(), nil
 	}
-	return c.recallCursorPage(ctx, cursor, recallPageFollowed)
+	return c.recallCursorPage(ctx, cursor, recallPageFollowed, request.Exclude)
 }
 
 // An empty page means two different things, and answering both with the same reason sends
@@ -178,15 +176,17 @@ func (c *Client) recallCursorPage(
 	ctx context.Context,
 	cursor RecallCursor,
 	origin recallPageOrigin,
+	excluded []RecallExclusion,
 ) (RecallResult, error) {
 	statement := recallConversationAfterStatement
 	if cursor.Direction == RecallDirectionBefore {
 		statement = recallConversationBeforeStatement
 	}
-	rows, err := c.Query(ctx, statement, map[string]any{
+	params := map[string]any{
 		"identity_id": cursor.IdentityID, "conversation_id": cursor.ConversationID,
 		"anchor_seq": cursor.AnchorSeq, "page_size": cursor.PageSize,
-	})
+	}
+	rows, err := c.Query(ctx, applyRecallExclusions(statement, params, excluded), params)
 	if err != nil {
 		return RecallResult{}, fmt.Errorf("arcadedb: recall conversation page: %w", err)
 	}
@@ -206,8 +206,11 @@ func (c *Client) recallCursorPage(
 	}
 	if len(turns) == 0 {
 		reason := "conversation_anchor_not_found"
-		if origin == recallPageFollowed {
+		switch {
+		case origin == recallPageFollowed:
 			reason = "conversation_exhausted"
+		case recallTurnExcluded(excluded, cursor.ConversationID, cursor.AnchorSeq):
+			return activeConversationExcludedRecallResult(), nil
 		}
 		return RecallResult{
 			Evidence: make([]RecallEvidence, 0), Abstained: true,
@@ -258,6 +261,23 @@ func (c *Client) recallCursorPage(
 			ConversationCandidates: len(turns), ConversationCount: 1,
 		},
 	}, nil
+}
+
+// emptyRecall answers a page with no turn. When the statement finds one without the exclusions, what was
+// asked for is there and was left out, and "no conversations" would be false.
+func (c *Client) emptyRecall(
+	ctx context.Context, statement string, params map[string]any, excluded []RecallExclusion, reason string,
+) (RecallResult, error) {
+	if len(excluded) > 0 {
+		rows, err := c.Query(ctx, applyRecallExclusions(statement, params, nil), params)
+		if err != nil {
+			return RecallResult{}, fmt.Errorf("arcadedb: recall what was left out: %w", err)
+		}
+		if len(rows) > 0 {
+			return activeConversationExcludedRecallResult(), nil
+		}
+	}
+	return recallConversationResult(nil, 0, reason), nil
 }
 
 func recallConversationResult(evidence []RecallEvidence, candidates int, emptyReason string) RecallResult {

@@ -1,14 +1,14 @@
-import { useCallback, type Dispatch, type SetStateAction } from 'react';
-import type { ThreadMessageLike } from '@assistant-ui/react';
+import { useCallback } from 'react';
 import { promoteAsset, retryAsset } from './attachments/api';
 import { replaceAssetInMessages } from './ExternalStoreChat_folds';
+import type { HistoryParts } from './useHistoryParts';
 
 // ExternalStoreChat_assets — the attachment-chip action callbacks split out of
 // ExternalStoreChat.tsx (600-LOC cap, refactor-on-touch): each maps an asset
 // mutation onto the visible message list via the pure fold helpers. Failures
 // are swallowed — the chip keeps its prior state and the user can retry.
 
-export function useAssetActions(setMessages: Dispatch<SetStateAction<ThreadMessageLike[]>>) {
+export function useAssetActions(setMessages: HistoryParts['setAll']) {
   const handleAssetRetry = useCallback(
     (assetID: string) => {
       void retryAsset(assetID)

@@ -84,6 +84,7 @@ func TestFirstSightRace(t *testing.T) {
 }
 
 func TestFirstSightWritesWhatRelaticleWould(t *testing.T) {
+	t.Parallel()
 	address := crmtest.RecordedDatabase(t)
 	pool := crmtest.Open(t, address)
 	at := time.Date(2026, 12, 27, 23, 59, 59, 999_000_000, time.FixedZone("Rome", 3600))
@@ -111,6 +112,7 @@ func TestFirstSightWritesWhatRelaticleWould(t *testing.T) {
 }
 
 func TestRoleFollowsEachCall(t *testing.T) {
+	t.Parallel()
 	store, pool := openStore(t)
 	for _, step := range []struct {
 		header string
@@ -125,6 +127,7 @@ func TestRoleFollowsEachCall(t *testing.T) {
 }
 
 func TestEmailHeldByAnotherAccount(t *testing.T) {
+	t.Parallel()
 	store, pool := openStore(t)
 	known := recordedClaims(t)
 	before := crmtest.Rows(t, pool)
@@ -190,6 +193,7 @@ func TestTwoNewPeopleWithOneEmail(t *testing.T) {
 }
 
 func TestSignInReadsOnly(t *testing.T) {
+	t.Parallel()
 	address := crmtest.RecordedDatabase(t)
 	pool := crmtest.Open(t, address)
 	first := signIn(t, crm.New(pool, crm.Options{}), gina, crm.RoleAdmin)
@@ -208,6 +212,7 @@ func TestSignInReadsOnly(t *testing.T) {
 }
 
 func TestSignInWithoutAWorkspace(t *testing.T) {
+	t.Parallel()
 	address := crmtest.EmptyDatabase(t)
 	if err := crmdb.Migrate(t.Context(), address); err != nil {
 		t.Fatal(err)
@@ -225,6 +230,7 @@ func TestSignInWithoutAWorkspace(t *testing.T) {
 
 // A seat taken away by hand comes back, and nobody else's changes.
 func TestSignInSeatsAgain(t *testing.T) {
+	t.Parallel()
 	store, pool := openStore(t)
 	caller := signIn(t, store, gina, crm.RoleAdmin)
 	if _, err := pool.Exec(t.Context(), "DELETE FROM workspace_user WHERE user_id = $1", caller.UserID); err != nil {
@@ -236,6 +242,7 @@ func TestSignInSeatsAgain(t *testing.T) {
 }
 
 func TestAccount(t *testing.T) {
+	t.Parallel()
 	store, pool := openStore(t)
 	caller := signIn(t, store, gina, crm.RoleMember)
 	account, err := store.Account(t.Context(), caller)

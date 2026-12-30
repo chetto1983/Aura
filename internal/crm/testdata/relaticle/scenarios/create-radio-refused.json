@@ -1,0 +1,11 @@
+{
+ "name": "create-radio-refused",
+ "prepare": [],
+ "steps": [
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "create-company-tool",
+   "arguments": {"custom_fields":{"pagamento":"Assegno"},"name":"Prova"},
+   "is_error": true,
+   "answer": {"content":[{"text":"Pagamento: l'opzione \"Assegno\" non è tra queste: Bonifico, Carta.","type":"text"}]},
+   "rows": []}
+ ]
+}

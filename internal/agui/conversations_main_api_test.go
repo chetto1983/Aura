@@ -77,3 +77,50 @@ func TestConversationsAPI_MainChat(t *testing.T) {
 		t.Errorf("exporting the main chat = %d: %s", code, body)
 	}
 }
+
+// A chat where Aura wrote is unread until the person has had its last turn on screen. The main chat
+// is looked at like any other.
+func TestConversationsAPI_Seen(t *testing.T) {
+	pool := migratedPool(t)
+	store := conversations.New(pool, conversations.Config{RunDir: t.TempDir(), TurnCapBytes: 65536})
+	id := seedConversation(t, store, pool, []conversations.AppendTurnParams{
+		{Seq: 1, Role: llm.RoleUser, Content: "x"}, {Seq: 2, Role: llm.RoleAssistant, Content: "y"},
+	})
+	mux := NewServer(&scriptedRunner{conv: store}, store, ServerConfig{}).Mux()
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+
+	list := func() (main string, unread bool) {
+		t.Helper()
+		code, body := getJSON(t, srv, "/api/conversations")
+		var rows []conversations.Conversation
+		if err := json.Unmarshal([]byte(body), &rows); err != nil || code != http.StatusOK || len(rows) == 0 {
+			t.Fatalf("list = %d, %v: %s", code, err, body)
+		}
+		for _, row := range rows {
+			if row.ID == id {
+				unread = row.Unread
+			}
+		}
+		return rows[0].ID, unread
+	}
+	main, unread := list()
+	if !unread {
+		t.Error("an answer nobody looked at is not unread")
+	}
+	for _, step := range []struct {
+		id     string
+		seq    string
+		unread bool
+	}{{id, "1", true}, {id, "2", false}, {id, "1", false}, {main, "1", false}} {
+		if code, body := doReq(t, srv, http.MethodPost, "/api/conversations/"+step.id+"/seen", `{"seq":`+step.seq+`}`); code != http.StatusNoContent {
+			t.Errorf("seeing %s up to %s = %d %s, want 204", step.id, step.seq, code, body)
+		}
+		if _, unread := list(); unread != step.unread {
+			t.Errorf("after %s the chat is unread: %v", step.seq, unread)
+		}
+	}
+	if code, body := doReq(t, srv, http.MethodPost, "/api/conversations/"+uuid.NewString()+"/seen", `{"seq":1}`); code != http.StatusNotFound {
+		t.Errorf("seeing nobody's chat = %d %s, want 404", code, body)
+	}
+}

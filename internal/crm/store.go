@@ -4,8 +4,11 @@ package crm
 
 import (
 	"cmp"
+	"context"
+	"sync"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -25,9 +28,20 @@ type Options struct {
 
 // Store answers for the CRM's database. It is safe for concurrent use.
 type Store struct {
-	pool    *pgxpool.Pool
+	db      database
 	queries *sqlc.Queries
 	options Options
+	// odd holds the ids of the fields and options that could not be read in full, each logged once.
+	odd *sync.Map
+	// held is the email each person was last warned about, which another account holds.
+	held *sync.Map
+}
+
+// database is the pool, or the one transaction a write is made in.
+type database interface {
+	sqlc.DBTX
+	Begin(ctx context.Context) (pgx.Tx, error)
+	CopyFrom(ctx context.Context, table pgx.Identifier, columns []string, rows pgx.CopyFromSource) (int64, error)
 }
 
 // New returns a Store on a database whose columns crmdb.CheckColumns has accepted.
@@ -36,7 +50,14 @@ func New(pool *pgxpool.Pool, opts Options) *Store {
 		opts.Now = time.Now
 	}
 	opts.Timezone = cmp.Or(opts.Timezone, "UTC")
-	return &Store{pool: pool, queries: sqlc.New(pool), options: opts}
+	return &Store{db: pool, queries: sqlc.New(pool), options: opts, odd: &sync.Map{}, held: &sync.Map{}}
+}
+
+// in is the Store that reads and writes inside tx.
+func (s *Store) in(tx pgx.Tx) *Store {
+	inside := *s
+	inside.db, inside.queries = tx, s.queries.WithTx(tx)
+	return &inside
 }
 
 // now is the moment to write in a row: UTC, and cut to the second because Postgres would round it

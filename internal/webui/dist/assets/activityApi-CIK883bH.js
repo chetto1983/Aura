@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-EGe-iR-J.js";import{_ as t,h as e}from"./web-CwXbevWJ.js";async function r(){let n=await e(i);return{timeZone:n.timeZone??`UTC`,upcoming:n.upcoming??[],days:n.days??[]}}var i,a;function o(){return(o=n((()=>{t(),i=`/api/activity`,a=`activity`})))()}export{r as n,o as r,a as t};

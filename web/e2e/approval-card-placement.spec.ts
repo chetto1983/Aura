@@ -61,7 +61,7 @@ test('a thread opens at the top of its waiting card, history drawn after it', as
       body: JSON.stringify([tallCard()]),
     }),
   );
-  await page.route('**/threads/*/messages', async (route) => {
+  await page.route('**/threads/*/messages*', async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 600));
     await route.fulfill({
       status: 200,

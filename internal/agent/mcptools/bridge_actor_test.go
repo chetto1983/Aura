@@ -144,6 +144,35 @@ func TestRecallContextHeaders(t *testing.T) {
 	}
 }
 
+// The stretch travels beside the sources, never in them: a memory server older than it reads the
+// sources as before.
+func TestRecallContextCarriesWhatLeftThePrompt(t *testing.T) {
+	call := func(ctx context.Context) map[string]string {
+		ctx = tools.WithRequestID(ctx, "turn-a")
+		return memoryHeaderFunc(tools.WithToolCallContext(ctx, "conversation-a", "call-a", t.TempDir(), 2048))
+	}
+	plain := call(context.Background())
+	if _, sent := plain[activesources.ReadableHeader]; sent {
+		t.Fatalf("a run that does not know what left its prompt says %v", plain)
+	}
+	stretch := activesources.Readable{After: 3, Before: 9}
+	got := call(activesources.WithReadable(context.Background(), "conversation-a", stretch))
+	if activesources.DecodeReadable(got[activesources.ReadableHeader]) != stretch {
+		t.Fatalf("headers = %v, want the stretch %+v", got, stretch)
+	}
+	if got[activesources.Header] != plain[activesources.Header] {
+		t.Fatalf("the stretch changed the sources: %q, was %q", got[activesources.Header], plain[activesources.Header])
+	}
+	for name, ctx := range map[string]context.Context{
+		"nothing left it":      activesources.WithReadable(context.Background(), "conversation-a", activesources.Readable{After: 3}),
+		"another conversation": activesources.WithReadable(context.Background(), "conversation-parent", stretch),
+	} {
+		if _, sent := call(ctx)[activesources.ReadableHeader]; sent {
+			t.Errorf("%s: a stretch was sent", name)
+		}
+	}
+}
+
 func TestRecallContextHeadersProductionMount(t *testing.T) {
 	options := mcp.SessionOptions{}
 	configureIdentityScopedHeaders(&options, bridgePolicy{identityScoped: true}, nil)

@@ -100,10 +100,14 @@ export function serve({
     if (input.startsWith('/agent/runs/')) {
       return input.endsWith('/cancel') ? cancel() : openRun(init);
     }
-    if (input === '/threads/c-1/messages' && stopRequests.length > 0) {
+    if (input === '/threads/c-1/messages?from=1' && stopRequests.length > 0) {
       return historyResponse([asked, { id: 'msg-2', role: 'assistant', content: STOPPED }]);
     }
-    if (input === '/threads/c-1/messages' && after !== undefined && posted.includes('/agent/run')) {
+    if (
+      input === '/threads/c-1/messages?from=1' &&
+      after !== undefined &&
+      posted.includes('/agent/run')
+    ) {
       return after();
     }
     if (input === '/api/approvals' && unlisted && posted.includes('replied')) {

@@ -32,6 +32,8 @@ const (
 	KindTerminal Kind = "terminal"
 	// KindDiff identifies a verified unified patch result.
 	KindDiff Kind = "diff"
+	// KindScheduledTask identifies the card of a task a call scheduled.
+	KindScheduledTask Kind = "scheduled_task"
 )
 
 // Payload is the flat tagged union a normalizer emits (R1). It is a struct, not an
@@ -41,21 +43,22 @@ const (
 // part). Sources carries the per-turn registry (D-05) for any payload that consulted
 // web sources; it powers the answer's citations downstream.
 type Payload struct {
-	Type       Kind          `json:"type"`
-	ToolCallID string        `json:"tool_call_id"`
-	Title      string        `json:"title,omitempty"`
-	WebResults []WebItem     `json:"web_results,omitempty"`
-	Document   *Document     `json:"document,omitempty"`
-	Code       *Code         `json:"code,omitempty"`
-	Artifact   *Artifact     `json:"artifact,omitempty"`
-	Table      *Table        `json:"table,omitempty"`
-	Stats      *Stats        `json:"stats,omitempty"`
-	System     *System       `json:"system,omitempty"`
-	Swarm      []ChildReport `json:"swarm,omitempty"`
-	Todo       *Todo         `json:"todo,omitempty"`
-	Terminal   *Terminal     `json:"terminal,omitempty"`
-	Diff       *Diff         `json:"diff,omitempty"`
-	Sources    []Source      `json:"sources,omitempty"`
+	Type          Kind           `json:"type"`
+	ToolCallID    string         `json:"tool_call_id"`
+	Title         string         `json:"title,omitempty"`
+	WebResults    []WebItem      `json:"web_results,omitempty"`
+	Document      *Document      `json:"document,omitempty"`
+	Code          *Code          `json:"code,omitempty"`
+	Artifact      *Artifact      `json:"artifact,omitempty"`
+	Table         *Table         `json:"table,omitempty"`
+	Stats         *Stats         `json:"stats,omitempty"`
+	System        *System        `json:"system,omitempty"`
+	Swarm         []ChildReport  `json:"swarm,omitempty"`
+	Todo          *Todo          `json:"todo,omitempty"`
+	Terminal      *Terminal      `json:"terminal,omitempty"`
+	Diff          *Diff          `json:"diff,omitempty"`
+	ScheduledTask *ScheduledTask `json:"scheduled_task,omitempty"`
+	Sources       []Source       `json:"sources,omitempty"`
 }
 
 // WebItem is one web_result hit (from web.Result + ResultMetadata). Domain is the

@@ -157,9 +157,9 @@ func WithContextBlocks(userText string, blocks ...string) string {
 // attachment + catalog injection lives in ONE place (no per-channel duplication).
 // attachments are the assets attached THIS turn (already resolved and authorized by the
 // caller); a mentioned key is looked up under identityID only; the catalog is the
-// thread's other searchable docs (minus both) read from ListForThread. The blocks ride
+// thread's other searchable docs (minus both) since its last /clear. The blocks ride
 // the user-turn tail — cache-safe, leaving messages[0]/[1] byte-stable. It is
-// best-effort: an empty identity/thread or a ListForThread error yields no catalog
+// best-effort: an empty identity/thread or a store error yields no catalog
 // (never an error), and a plain turn with nothing to add returns userText unchanged.
 // Library-scoped assets are also advertised for the identity so the product library can
 // be searched from chat.
@@ -180,7 +180,7 @@ func (s *Service) BuildTurnContext(ctx context.Context, identityID, threadID str
 		items := make([]Asset, 0, maxCatalogDocs)
 		seen := make(map[string]bool)
 		if threadID != "" {
-			if threadItems, err := s.ListForThread(ctx, identityID, threadID); err == nil {
+			if threadItems, err := s.Store.ListInContext(ctx, identityID, threadID); err == nil {
 				items = appendUniqueAssets(items, threadItems, seen)
 			}
 		}

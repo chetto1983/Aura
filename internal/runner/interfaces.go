@@ -60,6 +60,8 @@ type ConversationStore interface {
 	// branch's durable summary, which the ladder then keeps in force on every later turn.
 	// *conversations.Store satisfies it.
 	Compact(ctx context.Context, conversationID string, leafSeq int, cfg conversations.ContextConfig) (conversations.CompactionResult, error)
+	// Clear makes every later path start after the turn written last (`/clear`), and returns that turn.
+	Clear(ctx context.Context, conversationID string) (int, error)
 	SearchConversationTurns(ctx context.Context, query string, limit int) ([]conversations.SearchResult, error)
 	Delete(ctx context.Context, conversationID string) error
 	// GetForIdentity + DeleteForIdentity are the Phase-36 owner-scoped surface (MUSR-01 /

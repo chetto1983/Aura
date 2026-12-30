@@ -37,6 +37,8 @@ destructive and asks every time.
 
 - A new protocol between Aura and its servers, and any code in Aura that knows the mail server.
 - Hiding the ids. A card shows every argument (operator, 2026-12-16); the ids stay beside the names.
+  **Replaced (operator, 2026-12-27):** what a person reads shows no internal id, so a call's `id` is
+  not shown once its target is named.
 - Changing the sender from the card. As with recipients, a different one is asked for in chat.
 - Translating argument names on the card: they read as today.
 - Calendar events' `calendar_id`. The operator asked about mail; it goes to the roadmap.

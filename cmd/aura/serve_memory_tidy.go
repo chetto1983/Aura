@@ -91,8 +91,8 @@ func (m *memoryTidy) SetEnabled(ctx context.Context, identityID string, on bool)
 	return m.Status(ctx, identityID)
 }
 
-// create schedules the tidy with no origin, so its first report opens a conversation titled with
-// the payload's text, and on stdout, so nothing is pushed to the person.
+// create schedules the tidy with no origin, so its first run opens the archived conversation it works
+// in, titled with the payload's text, and on stdout, so nothing is pushed to the person.
 func (m *memoryTidy) create(ctx context.Context, identityID string) error {
 	schedule, err := cron.ParseSchedule(string(cron.KindCron), memoryTidyCron, 0, time.Time{}, m.locale.Location(ctx, identityID).String())
 	if err != nil {

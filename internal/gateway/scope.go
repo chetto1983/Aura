@@ -24,8 +24,9 @@ const (
 	// the pre-#127 behaviour and the fallback for any answer the label table does not
 	// recognise.
 	ScopeOnce ApprovalScope = "once"
-	// ScopeSession authorizes the subject for the rest of the conversation. It lives in
-	// memory, so it dies with EvictSession and with the process.
+	// ScopeSession authorizes the subject for the rest of the conversation, up to its next
+	// /clear. It lives in memory, so it dies with EvictSession and with the process. A chat that
+	// never ends has none (WithoutSessionScope).
 	ScopeSession ApprovalScope = "session"
 	// ScopeAlways authorizes the subject for the identity until an explicit revoke. It is
 	// the only scope that outlives the process, and the only one that needs a durable row.

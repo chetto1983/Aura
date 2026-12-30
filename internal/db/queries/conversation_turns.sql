@@ -55,6 +55,55 @@ FROM aura.conversation_turns
 WHERE conversation_id = $1
 ORDER BY seq ASC;
 
+-- name: LastTurnNotAResultBefore :one
+-- The last turn before a seq that is not a tool's result, 0 when there is none: a part of the history
+-- never begins between a call and its result (store_display_part.go).
+SELECT COALESCE(MAX(seq), 0)::int AS seq
+FROM aura.conversation_turns
+WHERE conversation_id = $1
+  AND seq < sqlc.arg(before_seq)
+  AND role <> 'tool';
+
+-- name: LastCallsBefore :many
+-- The last turn before a seq that made calls, or no row: a result written later may answer it.
+SELECT seq, tool_calls
+FROM aura.conversation_turns
+WHERE conversation_id = $1
+  AND seq < sqlc.arg(before_seq)
+  AND role = 'assistant'
+  AND COALESCE(tool_calls, 'null') NOT IN ('[]', 'null')
+ORDER BY seq DESC
+LIMIT 1;
+
+-- name: ListAnswersFrom :many
+-- The calls that the turns from a seq on answer, up to the next turn that makes calls of its own: past it
+-- no result is for a call before the seq. As a bound and not a NOT EXISTS, which reads every result to the
+-- end of the chat.
+SELECT t.tool_call_id::text AS tool_call_id
+FROM aura.conversation_turns t
+WHERE t.conversation_id = $1
+  AND t.seq >= sqlc.arg(from_seq)
+  AND t.role = 'tool'
+  AND t.tool_call_id IS NOT NULL
+  AND t.seq < COALESCE((
+      SELECT c.seq FROM aura.conversation_turns c
+      WHERE c.conversation_id = $1
+        AND c.seq >= sqlc.arg(from_seq)
+        AND c.role = 'assistant'
+        AND COALESCE(c.tool_calls, 'null') NOT IN ('[]', 'null')
+      ORDER BY c.seq
+      LIMIT 1), 2147483647);
+
+-- name: ListTurnsBetween :many
+-- One part of ListTurnsBySeq, which its column list mirrors: from_seq is in it, before_seq is not.
+SELECT conversation_id, seq, role, content, content_sidecar_path,
+       tool_call_id, tool_calls, created_at, input_tokens, output_tokens, cached_tokens,
+       parent_seq
+FROM aura.conversation_turns
+WHERE conversation_id = $1
+  AND seq >= sqlc.arg(from_seq) AND seq < sqlc.arg(before_seq)
+ORDER BY seq ASC;
+
 -- name: ListManagedHistoryHead :many
 -- The protected system root is fetched once, independently of body pagination. :many
 -- deliberately represents an empty conversation without pgx.ErrNoRows. The column list
@@ -83,6 +132,7 @@ WHERE conversation_id = $1;
 SELECT seq, reasoning, reasoning_duration_ms, delivery_key
 FROM aura.conversation_turns
 WHERE conversation_id = $1
+  AND seq >= sqlc.arg(from_seq) AND seq < sqlc.arg(before_seq)
   AND role = 'assistant'
   AND (tool_calls IS NULL OR tool_calls = '[]'::jsonb OR tool_calls = 'null'::jsonb)
 ORDER BY seq ASC;
@@ -95,6 +145,7 @@ ORDER BY seq ASC;
 SELECT seq, attachment_ids
 FROM aura.conversation_turns
 WHERE conversation_id = $1
+  AND seq >= sqlc.arg(from_seq) AND seq < sqlc.arg(before_seq)
   AND role = 'user'
   AND attachment_ids IS NOT NULL
   AND cardinality(attachment_ids) > 0
@@ -107,6 +158,7 @@ ORDER BY seq ASC;
 SELECT seq
 FROM aura.conversation_turns
 WHERE conversation_id = $1
+  AND seq >= sqlc.arg(from_seq) AND seq < sqlc.arg(before_seq)
   AND held
 ORDER BY seq ASC;
 
@@ -118,6 +170,7 @@ ORDER BY seq ASC;
 SELECT seq, interrupted_reason::text AS interrupted_reason
 FROM aura.conversation_turns
 WHERE conversation_id = $1
+  AND seq >= sqlc.arg(from_seq) AND seq < sqlc.arg(before_seq)
   AND interrupted_reason IS NOT NULL
 ORDER BY seq ASC;
 
@@ -303,11 +356,14 @@ WHERE conversation_id = $1 AND seq = $2;
 -- name: GetConversationCompaction :one
 -- The durable summary of this branch's earlier turns (migration 0096, HANDOFF 6.1).
 -- Returns pgx.ErrNoRows when the branch has never been compacted, which is the normal
--- state of every conversation short enough to fit its window.
+-- state of every conversation short enough to fit its window, or when a later /clear stands after
+-- all that the summary tells: a compaction that was on its way can still write it.
 SELECT conversation_id, branch_id, covers_through_seq, summary, model, source_turns,
        created_at, updated_at
-FROM aura.conversation_compactions
-WHERE conversation_id = $1 AND branch_id = $2;
+FROM aura.conversation_compactions c
+WHERE c.conversation_id = $1 AND c.branch_id = $2
+  AND c.covers_through_seq > COALESCE((
+      SELECT (v.metadata->'cleared'->>'seq')::int FROM aura.conversations v WHERE v.id = c.conversation_id), 0);
 
 -- name: GetConversationCompactionMadeAt :one
 -- The branch's summary together with made_at_seq, the last turn of the conversation that
@@ -316,7 +372,7 @@ WHERE conversation_id = $1 AND branch_id = $2;
 -- next one's position. updated_at, not created_at: the upsert below keeps the row's first
 -- created_at when the watermark advances. Seqs are allocated in write order
 -- (NextConversationTurnSeq), so the largest seq at or before that instant is the last turn of
--- any branch then. Returns pgx.ErrNoRows when the branch has never been compacted. The
+-- any branch then. Returns pgx.ErrNoRows when GetConversationCompaction does. The
 -- ladder's per-turn read stays GetConversationCompaction, which does not pay for the MAX.
 SELECT c.covers_through_seq, c.summary, c.model, c.source_turns,
        COALESCE((
@@ -325,7 +381,9 @@ SELECT c.covers_through_seq, c.summary, c.model, c.source_turns,
            WHERE t.conversation_id = c.conversation_id AND t.created_at <= c.updated_at
        ), 0)::int AS made_at_seq
 FROM aura.conversation_compactions c
-WHERE c.conversation_id = $1 AND c.branch_id = $2;
+WHERE c.conversation_id = $1 AND c.branch_id = $2
+  AND c.covers_through_seq > COALESCE((
+      SELECT (v.metadata->'cleared'->>'seq')::int FROM aura.conversations v WHERE v.id = c.conversation_id), 0);
 
 -- name: UpsertConversationCompaction :one
 -- Writes the branch's summary, advancing the watermark.

@@ -48,6 +48,7 @@ export interface WorkPart {
 }
 
 export interface WorkMessage {
+  readonly id?: string | undefined;
   readonly role: string;
   readonly parts: readonly WorkPart[];
   readonly status?: { readonly type: string; readonly reason?: string } | undefined;
@@ -114,6 +115,11 @@ function placeOf(part: WorkPart, messageRunning: boolean): 'work' | 'blank' | 'd
 /** A call history says the person is asked about. The stream sends no part for it. */
 function awaits(part: WorkPart): boolean {
   return part.type === 'tool-call' && part.awaitingInput === true && part.result === undefined;
+}
+
+/** A message Aura wrote by herself, as the server marks it. */
+export function isRecord({ metadata }: Pick<WorkMessage, 'metadata'>): boolean {
+  return (metadata?.custom as { record?: unknown } | undefined)?.record === true;
 }
 
 function isPaused(message: WorkMessage): boolean {
@@ -196,15 +202,16 @@ function counter(): (name: string) => string {
 }
 
 /** Names a turn's steps by what its history keeps: a call by its id, and reasoning by the calls
- *  before it, since of a turn's reasoning only the answer's comes back. */
-function stepKeys(turn: number): (part: WorkPart) => string {
+ *  before it, since of a turn's reasoning only the answer's comes back. The turn is named by a
+ *  message's id and not by its place, which moves when turns come above it. */
+function stepKeys(turn: string): (part: WorkPart) => string {
   const nth = counter();
   let calls = 0;
   return (part) => {
     const isCall = part.type === 'tool-call';
     const name = isCall ? (part.toolCallId ?? '') : `${part.type}@${String(calls)}`;
     if (isCall) calls += 1;
-    return `${String(turn)}:${nth(name)}`;
+    return `${turn}:${nth(name)}`;
   };
 }
 
@@ -215,14 +222,17 @@ function layOut(messages: readonly WorkMessage[]): Layout {
   // Not always the last message: one sent while a run streams comes after the reply that still
   // streams, and the runtime then adds an empty running one of its own.
   const streaming = messages.findIndex(({ status }) => status?.type === 'running');
-  const endAt = streaming < 0 ? messages.findLastIndex(({ role }) => role !== 'user') : streaming;
+  // A result Aura wrote by herself ends no turn: under a waiting card the call still waits.
+  const lastReply = messages.findLastIndex((m) => m.role !== 'user' && !isRecord(m));
+  const endAt = streaming < 0 ? lastReply : streaming;
   const end = messages[endAt];
   const running = end?.status?.type === 'running';
   const paused = end !== undefined && !running && isPaused(end);
   const lastTurn = messages.slice(0, endAt + 1).filter(({ role }) => role === 'user').length;
   let open: OpenRun | null = null;
   let turn = 0;
-  let keyOf = stepKeys(turn);
+  // What stands before the first question goes by its own first message.
+  let keyOf = stepKeys(messages[0]?.id ?? '');
 
   const close = () => {
     if (open !== null) open.ended = true;
@@ -234,7 +244,7 @@ function layOut(messages: readonly WorkMessage[]): Layout {
     if (message.role === 'user') {
       if (m < endAt) close();
       turn += 1;
-      keyOf = stepKeys(turn);
+      keyOf = stepKeys(message.id ?? String(turn));
       return drawn;
     }
     const slotKey = counter();

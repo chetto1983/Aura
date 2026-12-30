@@ -35,6 +35,13 @@ func DrillDatabaseInByteOrder(t testing.TB, adminURL, name string) {
 	drillDatabase(t, adminURL, name, " TEMPLATE template0 LC_COLLATE 'C'")
 }
 
+// DrillDatabaseCopy is DrillDatabase with all that another database holds. Nobody may be connected to
+// that one.
+func DrillDatabaseCopy(t testing.TB, adminURL, name, of string) {
+	t.Helper()
+	drillDatabase(t, adminURL, name, " TEMPLATE "+pgx.Identifier{of}.Sanitize())
+}
+
 func drillDatabase(t testing.TB, adminURL, name, options string) {
 	t.Helper()
 	ident := pgx.Identifier{name}.Sanitize()

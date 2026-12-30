@@ -50,7 +50,7 @@ func (s *Store) ExpireLapsedApproval(ctx context.Context, task Task, homeID stri
 			if origin == nil {
 				return errors.New("missing origin conversation recorder")
 			}
-			if err := origin.AppendAssistantTurnTx(ctx, q, row.OriginConversationID.String(), runDeliveryKey(runID.String()), notice); err != nil {
+			if err := origin.AppendAssistantTurnTx(ctx, q, row.OriginConversationID.String(), runDeliveryKey(runID.String()), scheduledRecordText(task, notice)); err != nil {
 				return err
 			}
 		}

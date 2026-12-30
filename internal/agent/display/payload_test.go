@@ -67,6 +67,7 @@ func TestPayloadKindWireLiterals(t *testing.T) {
 		KindTable:         "table",
 		KindSystemEvent:   "system_event",
 		KindSwarmReport:   "swarm_report",
+		KindScheduledTask: "scheduled_task",
 	}
 	for k, lit := range want {
 		if string(k) != lit {

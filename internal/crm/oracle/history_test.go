@@ -134,7 +134,7 @@ func (d *dataset) dateDeal(key string, created, updated, saved time.Time) {
 }
 
 // finishByHand is what no call of Aura's can make: the time zones Relaticle reads and nobody sets,
-// and a stage deleted while a deal is on it. The passwords are Relaticle's random ones.
+// a stage deleted while a deal is on it, and a choice left as an empty text. The passwords are Relaticle's random ones.
 func (d *dataset) finishByHand() {
 	d.t.Helper()
 	exec(d.t, d.db, "UPDATE users SET password = ''")
@@ -145,5 +145,9 @@ func (d *dataset) finishByHand() {
 	}
 	if n := exec(d.t, d.db, "DELETE FROM custom_field_options WHERE id = $1", d.option("opportunity", "stage", lostStage)); n != 1 {
 		d.t.Fatalf("deleted %d options, want the lost stage", n)
+	}
+	if n := exec(d.t, d.db, "UPDATE custom_field_values SET string_value = '' WHERE entity_id = $1 AND custom_field_id = $2",
+		d.id("company", "rossi"), d.field("company", "pagamento")); n != 1 {
+		d.t.Fatalf("emptied %d choices, want one", n)
 	}
 }

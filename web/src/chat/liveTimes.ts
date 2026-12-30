@@ -9,7 +9,8 @@ import { workTimes } from './workSummary';
 type SeenTimes = Pick<WorkPart, 'startedAt' | 'finishedAt' | 'worked'>;
 
 function asWork(messages: readonly ThreadMessageLike[]): readonly WorkMessage[] {
-  return messages.map(({ role, status, metadata, content }) => ({
+  return messages.map(({ id, role, status, metadata, content }) => ({
+    id,
     role,
     status,
     metadata,
@@ -40,8 +41,8 @@ function seenTimes(messages: readonly WorkMessage[]): ReadonlyMap<string, SeenTi
   return seen;
 }
 
-/** The history with the times `previous` saw. Both hold the same turns: a call is found by its
- *  turn and id, since ids repeat across turns. */
+/** The history with the times `previous` saw. The turns both hold go by the same message ids: a call
+ *  is found by its turn and id, since call ids repeat across turns. */
 export function keepLiveTimes(
   previous: readonly ThreadMessageLike[],
   history: ThreadMessageLike[],

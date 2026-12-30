@@ -9,7 +9,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"results\":[{\"type\":\"company\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawbj7kd7r48q3rb9g4md1gh\",\"title\":\"Società Àgorà & Figli\",\"snippet\":\"Società Àgorà & Figli\",\"subtitle\":\"\"}],\"count\":1,\"truncated\":{\"company\":false,\"person\":false,\"opportunity\":false,\"task\":false,\"note\":false}}",
+    "text": "{\"results\":[{\"type\":\"company\",\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maxk2xqyhpxezww6s8k7jq69\",\"title\":\"Società Àgorà & Figli\",\"snippet\":\"Società Àgorà & Figli\",\"subtitle\":\"\"}],\"count\":1,\"truncated\":{\"company\":false,\"person\":false,\"opportunity\":false,\"task\":false,\"note\":false}}",
     "type": "text"
    }
   ],
@@ -21,7 +21,7 @@
      "subtitle": "",
      "title": "Società Àgorà & Figli",
      "type": "company",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01mawbj7kd7r48q3rb9g4md1gh"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01maxk2xqyhpxezww6s8k7jq69"
     }
    ],
    "truncated": {

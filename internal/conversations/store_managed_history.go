@@ -29,6 +29,8 @@ var ErrManagedHistoryPath = errors.New("managed conversation branch path is inva
 type managedHistoryLoad struct {
 	turns []Turn
 	cache compactionCache
+	// clearedSeq is the turn the last /clear stands after, 0 for none.
+	clearedSeq int
 }
 
 type compactionSnapshot struct {
@@ -85,6 +87,7 @@ func (s *Store) loadManagedBranchTurns(
 	work := &managedHistoryWork{}
 	var head, descending []Turn
 	foundBoundary := false
+	line := clearLine{}
 	if err := s.scoped(ctx, func(q *sqlc.Queries) error {
 		rows, qErr := q.ListManagedHistoryHead(ctx, id)
 		if qErr != nil {
@@ -100,8 +103,12 @@ func (s *Store) loadManagedBranchTurns(
 		if leafSeq <= managedHistoryNoBranchLeaf || leafSeq > math.MaxInt32 {
 			return nil
 		}
+		if line.seq, qErr = q.ClearedSeq(ctx, id); qErr != nil {
+			return fmt.Errorf("load managed branch clear %s: %w", conversationID, qErr)
+		}
 		cursor := int32(leafSeq)
 		seen := make(map[int32]struct{})
+		atClear := false
 		for {
 			rows, pageErr := q.ListManagedBranchPathPage(ctx, sqlc.ListManagedBranchPathPageParams{
 				TargetConversationID: id,
@@ -124,6 +131,10 @@ func (s *Store) loadManagedBranchTurns(
 						ErrManagedHistoryPath, row.Seq, row.ParentSeq.Int32)
 				}
 				turn := managedBranchPageTurn(row)
+				if line.stopsAt(turn) {
+					atClear = true
+					break
+				}
 				if err := work.add(turn); err != nil {
 					return err
 				}
@@ -135,7 +146,7 @@ func (s *Store) loadManagedBranchTurns(
 					descending = append(descending, turn)
 				}
 			}
-			if foundBoundary {
+			if foundBoundary || atClear {
 				break
 			}
 			last := rows[len(rows)-1]
@@ -148,8 +159,10 @@ func (s *Store) loadManagedBranchTurns(
 	}); err != nil {
 		return managedHistoryLoad{}, err
 	}
-	return s.finishManagedHistory(ctx, conversationID, head, descending, stored, hasStored,
+	loaded, err := s.finishManagedHistory(ctx, conversationID, head, descending, stored, hasStored,
 		foundBoundary, evictAfter)
+	loaded.clearedSeq = int(line.seq)
+	return loaded, err
 }
 
 func usableCompactionBoundary(stored Compaction, ok bool) bool {

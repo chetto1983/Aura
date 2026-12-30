@@ -33,7 +33,8 @@ type SessionJobTerminator interface {
 // prompt, once the profile, the policies, the grants and the operator's accept have all
 // decided, so a call that never reaches a prompt is never described. The text is raw: the
 // gateway sanitizes it and shows it to the operator only, never to the model. A call the tool
-// has nothing to say about answers "" and nil.
+// has nothing to say about answers "" and nil. Any other answer stands on the card for the call's
+// "id", which is then not shown.
 //
 // An error refuses the call as not executed, before the prompt and before anything is
 // reserved. Its text is control-plane text the model reads, so it must never quote

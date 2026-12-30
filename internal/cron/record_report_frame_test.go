@@ -13,7 +13,7 @@ import (
 func TestOnlyAnAgentJobRecordsItsReportThroughTheReportSeam(t *testing.T) {
 	t.Parallel()
 	for kind, wantReport := range map[TaskKind]bool{KindAgentJob: true, KindReminder: false, KindMailFollow: false} {
-		got := dispatchRecorded(t, kind, nil).appended[0]
+		got := dispatchRecorded(t, kind).appended[0]
 		if isReport := got.report != ""; isReport != wantReport {
 			t.Errorf("%s recorded through the report seam = %v, want %v", kind, isReport, wantReport)
 		}
@@ -24,14 +24,12 @@ func TestOnlyAnAgentJobRecordsItsReportThroughTheReportSeam(t *testing.T) {
 }
 
 // A failed push is Aura's own fact about the run, so its note goes to the seam beside the report,
-// which records it after the envelope, never as part of the report inside it. The steer copy is
-// one text and keeps the note at its end.
+// which records it after the envelope, never as part of the report inside it.
 func TestAnAgentJobsDeliveryNoteStaysOutOfItsReport(t *testing.T) {
 	t.Parallel()
 	recorder := &fakeConversationRecorder{}
-	pub := &fakeReportSteerer{}
 	d := NewDispatch(map[TaskKind]Handler{KindAgentJob: &fakeHandler{summary: "report body"}}, DispatchDeps{
-		Store: &fakeNotificationStore{}, ConversationRecorder: recorder, Steer: pub,
+		Store: &fakeNotificationStore{}, ConversationRecorder: recorder,
 		Notifier: &captureNotifier{err: errors.New("Recipient must be provided")},
 	})
 	task := Task{ID: "task-1", Kind: KindAgentJob, NotifyRoute: "whatsapp", IdentityID: "id-1", OriginConversationID: "conv-1"}
@@ -41,8 +39,5 @@ func TestAnAgentJobsDeliveryNoteStaysOutOfItsReport(t *testing.T) {
 	const note = "\n\nNot delivered via whatsapp: Recipient must be provided"
 	if len(recorder.appended) != 1 || recorder.appended[0].report != "report body" || recorder.appended[0].note != note {
 		t.Fatalf("recorded %+v, want the report and Aura's note apart", recorder.appended)
-	}
-	if len(pub.steered) != 1 || pub.steered[0].text != "[Scheduled task agent_job task-1]\n\nreport body"+note {
-		t.Fatalf("steered %+v", pub.steered)
 	}
 }

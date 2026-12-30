@@ -1,12 +1,12 @@
 {
- "person": "carla@aura-misura.test",
+ "person": "bruno@aura-misura.test",
  "role": "member",
  "call": "list-notes-tool",
  "arguments": {
   "filter": {
    "opportunities": {
     "$not_in": [
-     "01mawbjc60n48egts3sk324byz"
+     "01maxk37tmxda7z3nyxyj2tpts"
     ]
    }
   },
@@ -16,7 +16,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"id\":\"01mawbjkkb21kcqvv89726h3mq\",\"type\":\"notes\",\"attributes\":{\"title\":\"Telefonata 10\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-24T01:28:42.000000Z\",\"updated_at\":\"2026-12-24T01:28:42.000000Z\",\"custom_fields\":{\"body\":\"<p>Richiamare fra 11 giorni</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawbjkkb21kcqvv89726h3mq\"},{\"id\":\"01mawbjjf5jyed5xe6nhcbvfvm\",\"type\":\"notes\",\"attributes\":{\"title\":\"Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Fine del nome 1\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-22T05:27:31.000000Z\",\"updated_at\":\"2026-12-22T05:27:31.000000Z\",\"custom_fields\":{\"body\":\"<p>Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawbjjf5jyed5xe6nhcbvfvm\"},{\"id\":\"01mawbjkats7e96rvdm4h5s7s1\",\"type\":\"notes\",\"attributes\":{\"title\":\"Telefonata 07\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-20T09:26:20.000000Z\",\"updated_at\":\"2026-12-20T09:26:20.000000Z\",\"custom_fields\":{\"body\":\"<p>Richiamare fra 8 giorni</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawbjkats7e96rvdm4h5s7s1\"}],\"page\":1,\"per_page\":3,\"total\":20,\"has_more\":true,\"next_page\":2}",
+    "text": "{\"items\":[{\"id\":\"01maxk3ssmn9r54zvc786r07hx\",\"type\":\"notes\",\"attributes\":{\"title\":\"Telefonata 10\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-24T12:59:43.000000Z\",\"updated_at\":\"2026-12-24T12:59:43.000000Z\",\"custom_fields\":{\"body\":\"<p>Richiamare fra 11 giorni</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3ssmn9r54zvc786r07hx\"},{\"id\":\"01maxk3pyz2jkgm6yn2qkgp1sv\",\"type\":\"notes\",\"attributes\":{\"title\":\"Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Fine del nome 1\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-22T16:58:32.000000Z\",\"updated_at\":\"2026-12-22T16:58:32.000000Z\",\"custom_fields\":{\"body\":\"<p>Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3pyz2jkgm6yn2qkgp1sv\"},{\"id\":\"01maxk3s3xq3zd3ekc2kbzkee8\",\"type\":\"notes\",\"attributes\":{\"title\":\"Telefonata 07\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-20T20:57:21.000000Z\",\"updated_at\":\"2026-12-20T20:57:21.000000Z\",\"custom_fields\":{\"body\":\"<p>Richiamare fra 8 giorni</p>\"}},\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3s3xq3zd3ekc2kbzkee8\"}],\"page\":1,\"per_page\":3,\"total\":20,\"has_more\":true,\"next_page\":2}",
     "type": "text"
    }
   ],
@@ -25,45 +25,45 @@
    "items": [
     {
      "attributes": {
-      "created_at": "2026-12-24T01:28:42.000000Z",
+      "created_at": "2026-12-24T12:59:43.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "body": "<p>Richiamare fra 11 giorni</p>"
       },
       "title": "Telefonata 10",
-      "updated_at": "2026-12-24T01:28:42.000000Z"
+      "updated_at": "2026-12-24T12:59:43.000000Z"
      },
-     "id": "01mawbjkkb21kcqvv89726h3mq",
+     "id": "01maxk3ssmn9r54zvc786r07hx",
      "type": "notes",
-     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawbjkkb21kcqvv89726h3mq"
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3ssmn9r54zvc786r07hx"
     },
     {
      "attributes": {
-      "created_at": "2026-12-22T05:27:31.000000Z",
+      "created_at": "2026-12-22T16:58:32.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "body": "<p>Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀 Parola àè 😀</p>"
       },
       "title": "Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Fine del nome 1",
-      "updated_at": "2026-12-22T05:27:31.000000Z"
+      "updated_at": "2026-12-22T16:58:32.000000Z"
      },
-     "id": "01mawbjjf5jyed5xe6nhcbvfvm",
+     "id": "01maxk3pyz2jkgm6yn2qkgp1sv",
      "type": "notes",
-     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawbjjf5jyed5xe6nhcbvfvm"
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3pyz2jkgm6yn2qkgp1sv"
     },
     {
      "attributes": {
-      "created_at": "2026-12-20T09:26:20.000000Z",
+      "created_at": "2026-12-20T20:57:21.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "body": "<p>Richiamare fra 8 giorni</p>"
       },
       "title": "Telefonata 07",
-      "updated_at": "2026-12-20T09:26:20.000000Z"
+      "updated_at": "2026-12-20T20:57:21.000000Z"
      },
-     "id": "01mawbjkats7e96rvdm4h5s7s1",
+     "id": "01maxk3s3xq3zd3ekc2kbzkee8",
      "type": "notes",
-     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawbjkats7e96rvdm4h5s7s1"
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3s3xq3zd3ekc2kbzkee8"
     }
    ],
    "next_page": 2,

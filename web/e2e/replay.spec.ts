@@ -158,7 +158,7 @@ test.describe('cockpit replay — typed-display rehydration (D-06 E2E)', () => {
     await installConversationRoutes(page);
 
     // The reopen fetch (GET /threads/{id}/messages) returns the display-bearing snapshot.
-    await page.route('**/threads/*/messages', (route) => {
+    await page.route('**/threads/*/messages*', (route) => {
       messagesFetched += 1;
       return route.fulfill({
         status: 200,

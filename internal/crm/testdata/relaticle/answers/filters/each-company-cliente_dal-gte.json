@@ -1,12 +1,12 @@
 {
- "person": "anna@aura-misura.test",
- "role": "admin",
+ "person": "bruno@aura-misura.test",
+ "role": "member",
  "call": "list-companies-tool",
  "arguments": {
   "filter": {
    "custom_fields": {
     "cliente_dal": {
-     "$gte": "2026-11-27"
+     "$gte": "2026-11-28"
     }
    }
   },
@@ -16,7 +16,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"id\":\"01mawbj7tcm79e1chqqm5extyw\",\"type\":\"companies\",\"attributes\":{\"name\":\"D'Amico Impianti\",\"account_owner_id\":\"01mawbj3hbjjdmr3265hra95ga\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-29T09:42:04.000000Z\",\"updated_at\":\"2026-11-29T09:42:04.000000Z\",\"custom_fields\":{\"icp\":false,\"domains\":[{\"id\":\"damico.example\",\"label\":\"damico.example\"}],\"linkedin\":[],\"settore\":\"Cartiere\",\"indirizzo\":null,\"profilo\":null,\"dipendenti\":7,\"fatturato\":0.1,\"cliente_dal\":\"2026-11-27T00:00:00.000000Z\",\"ultima_visita\":\"2026-12-26T23:30:00.000000Z\",\"fornitore\":true,\"contratto_firmato\":false,\"colore\":null,\"email_amministrazione\":[{\"id\":\"amministrazione@damico.example\",\"label\":\"amministrazione@damico.example\"}],\"centralino\":[{\"id\":\"+442079460001\",\"label\":\"+442079460001\"}],\"sito\":[{\"id\":\"https://www.damico.example\",\"label\":\"https://www.damico.example\"}],\"etichette\":[{\"id\":\"cliente\",\"label\":\"cliente\"}],\"zona\":{\"id\":\"01mawbj5x0ra5ck95n382yjhm1\",\"label\":\"Sud\"},\"pagamento\":{\"id\":\"01mawbj5zkm44b2bwdnbzybrnc\",\"label\":\"Carta\"},\"dimensione\":{\"id\":\"01mawbj620xwmrppk4dtpvy1dj\",\"label\":\"Piccola\"},\"interessi\":[{\"id\":\"01mawbj6560b68x9c6byht54z8\",\"label\":\"Cavi\"}],\"certificazioni\":[{\"id\":\"01mawbj683vcccwnkh6f62491e\",\"label\":\"ISO 9001\"}]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawbj7tcm79e1chqqm5extyw\"},{\"id\":\"01mawbj8d2bk6rmj0mhkbat5wc\",\"type\":\"companies\",\"attributes\":{\"name\":\"Rossi Srl\",\"account_owner_id\":\"01mawbj3y999bj4xxzx4kct1qb\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-21T07:28:04.000000Z\",\"updated_at\":\"2026-11-21T07:28:04.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[{\"id\":\"rossi.example\",\"label\":\"rossi.example\"}],\"linkedin\":[],\"settore\":\"\",\"indirizzo\":null,\"profilo\":null,\"dipendenti\":15,\"fatturato\":null,\"cliente_dal\":\"2026-12-17T00:00:00.000000Z\",\"ultima_visita\":\"2026-12-18T10:00:00.000000Z\",\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawbj8d2bk6rmj0mhkbat5wc\"}],\"page\":1,\"per_page\":3,\"total\":2,\"has_more\":false,\"next_page\":null}",
+    "text": "{\"items\":[{\"id\":\"01maxk2y635q52gnn2kvwqc94k\",\"type\":\"companies\",\"attributes\":{\"name\":\"D'Amico Impianti\",\"account_owner_id\":\"01maxk2ma5k4g5mw1kmyhdht9y\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-29T21:13:05.000000Z\",\"updated_at\":\"2026-11-29T21:13:05.000000Z\",\"custom_fields\":{\"icp\":false,\"domains\":[{\"id\":\"damico.example\",\"label\":\"damico.example\"}],\"linkedin\":[],\"settore\":\"Cartiere\",\"indirizzo\":null,\"profilo\":null,\"dipendenti\":7,\"fatturato\":0.1,\"cliente_dal\":\"2026-11-28T00:00:00.000000Z\",\"ultima_visita\":\"2026-12-27T23:30:00.000000Z\",\"fornitore\":true,\"contratto_firmato\":false,\"colore\":null,\"email_amministrazione\":[{\"id\":\"amministrazione@damico.example\",\"label\":\"amministrazione@damico.example\"}],\"centralino\":[{\"id\":\"+442079460001\",\"label\":\"+442079460001\"}],\"sito\":[{\"id\":\"https://www.damico.example\",\"label\":\"https://www.damico.example\"}],\"etichette\":[{\"id\":\"cliente\",\"label\":\"cliente\"}],\"zona\":{\"id\":\"01maxk2t9qkadjbz1dmm023ke8\",\"label\":\"Sud\"},\"pagamento\":{\"id\":\"01maxk2tenx57bhz7vjzr2sr57\",\"label\":\"Carta\"},\"dimensione\":{\"id\":\"01maxk2tkv1s29ayekxaj0d2ag\",\"label\":\"Piccola\"},\"interessi\":[{\"id\":\"01maxk2ttrawvbd0f7ykbgn12a\",\"label\":\"Cavi\"}],\"certificazioni\":[{\"id\":\"01maxk2v00zj1cb89pw5awwfv3\",\"label\":\"ISO 9001\"}]}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maxk2y635q52gnn2kvwqc94k\"},{\"id\":\"01maxk2zg4pakb97fkm7rzd9e9\",\"type\":\"companies\",\"attributes\":{\"name\":\"Rossi Srl\",\"account_owner_id\":\"01maxk2phb5kpd638aqn36wmwz\",\"creation_source\":\"mcp\",\"created_at\":\"2026-11-21T18:59:05.000000Z\",\"updated_at\":\"2026-11-21T18:59:05.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[{\"id\":\"rossi.example\",\"label\":\"rossi.example\"}],\"linkedin\":[],\"settore\":\"\",\"indirizzo\":null,\"profilo\":null,\"dipendenti\":15,\"fatturato\":null,\"cliente_dal\":\"2026-12-18T00:00:00.000000Z\",\"ultima_visita\":\"2026-12-19T10:00:00.000000Z\",\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[],\"pagamento\":{\"id\":\"\",\"label\":\"\"}}},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maxk2zg4pakb97fkm7rzd9e9\"}],\"page\":1,\"per_page\":3,\"total\":2,\"has_more\":false,\"next_page\":null}",
     "type": "text"
    }
   ],
@@ -25,8 +25,8 @@
    "items": [
     {
      "attributes": {
-      "account_owner_id": "01mawbj3hbjjdmr3265hra95ga",
-      "created_at": "2026-11-29T09:42:04.000000Z",
+      "account_owner_id": "01maxk2ma5k4g5mw1kmyhdht9y",
+      "created_at": "2026-11-29T21:13:05.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "centralino": [
@@ -37,15 +37,15 @@
        ],
        "certificazioni": [
         {
-         "id": "01mawbj683vcccwnkh6f62491e",
+         "id": "01maxk2v00zj1cb89pw5awwfv3",
          "label": "ISO 9001"
         }
        ],
-       "cliente_dal": "2026-11-27T00:00:00.000000Z",
+       "cliente_dal": "2026-11-28T00:00:00.000000Z",
        "colore": null,
        "contratto_firmato": false,
        "dimensione": {
-        "id": "01mawbj620xwmrppk4dtpvy1dj",
+        "id": "01maxk2tkv1s29ayekxaj0d2ag",
         "label": "Piccola"
        },
        "dipendenti": 7,
@@ -73,13 +73,13 @@
        "indirizzo": null,
        "interessi": [
         {
-         "id": "01mawbj6560b68x9c6byht54z8",
+         "id": "01maxk2ttrawvbd0f7ykbgn12a",
          "label": "Cavi"
         }
        ],
        "linkedin": [],
        "pagamento": {
-        "id": "01mawbj5zkm44b2bwdnbzybrnc",
+        "id": "01maxk2tenx57bhz7vjzr2sr57",
         "label": "Carta"
        },
        "profilo": null,
@@ -90,28 +90,28 @@
          "label": "https://www.damico.example"
         }
        ],
-       "ultima_visita": "2026-12-26T23:30:00.000000Z",
+       "ultima_visita": "2026-12-27T23:30:00.000000Z",
        "zona": {
-        "id": "01mawbj5x0ra5ck95n382yjhm1",
+        "id": "01maxk2t9qkadjbz1dmm023ke8",
         "label": "Sud"
        }
       },
       "name": "D'Amico Impianti",
-      "updated_at": "2026-11-29T09:42:04.000000Z"
+      "updated_at": "2026-11-29T21:13:05.000000Z"
      },
-     "id": "01mawbj7tcm79e1chqqm5extyw",
+     "id": "01maxk2y635q52gnn2kvwqc94k",
      "type": "companies",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01mawbj7tcm79e1chqqm5extyw"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01maxk2y635q52gnn2kvwqc94k"
     },
     {
      "attributes": {
-      "account_owner_id": "01mawbj3y999bj4xxzx4kct1qb",
-      "created_at": "2026-11-21T07:28:04.000000Z",
+      "account_owner_id": "01maxk2phb5kpd638aqn36wmwz",
+      "created_at": "2026-11-21T18:59:05.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "centralino": [],
        "certificazioni": [],
-       "cliente_dal": "2026-12-17T00:00:00.000000Z",
+       "cliente_dal": "2026-12-18T00:00:00.000000Z",
        "colore": null,
        "contratto_firmato": null,
        "dimensione": null,
@@ -130,19 +130,22 @@
        "indirizzo": null,
        "interessi": [],
        "linkedin": [],
-       "pagamento": null,
+       "pagamento": {
+        "id": "",
+        "label": ""
+       },
        "profilo": null,
        "settore": "",
        "sito": [],
-       "ultima_visita": "2026-12-18T10:00:00.000000Z",
+       "ultima_visita": "2026-12-19T10:00:00.000000Z",
        "zona": null
       },
       "name": "Rossi Srl",
-      "updated_at": "2026-11-21T07:28:04.000000Z"
+      "updated_at": "2026-11-21T18:59:05.000000Z"
      },
-     "id": "01mawbj8d2bk6rmj0mhkbat5wc",
+     "id": "01maxk2zg4pakb97fkm7rzd9e9",
      "type": "companies",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01mawbj8d2bk6rmj0mhkbat5wc"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01maxk2zg4pakb97fkm7rzd9e9"
     }
    ],
    "next_page": null,

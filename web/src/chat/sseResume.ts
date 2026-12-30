@@ -12,7 +12,6 @@ import {
   type AssistantTurnState,
   type SteerNotice,
   type StreamRunOptions,
-  type TurnUsage,
 } from './sseAdapter';
 import { elicitationSignalValue, type ElicitationSignal } from './sseAdapter_elicitation';
 import { errorDetail } from './sseAdapter_frames';
@@ -37,6 +36,10 @@ import { fetchThreadHistory } from './threadHistory';
 const DEFAULT_MAX_RETRIES = 5;
 const DEFAULT_BACKOFF_BASE_MS = 500;
 const BACKOFF_CAP_MS = 10_000;
+/** How often a message goes to a chat that says it is busy with a run no one can find: one that
+ *  has not begun yet, or is just over. */
+const BUSY_TRIES = 3;
+const BUSY_PAUSE_MS = 500;
 
 export interface ResilientRunOptions extends StreamRunOptions {
   /** Bounded reconnect budget (design §4.1); also caps pre-byte POST retries. */
@@ -45,6 +48,9 @@ export interface ResilientRunOptions extends StreamRunOptions {
   readonly backoffBaseMs?: number;
   /** A POST attempt met no server (a pre-byte network failure); another may follow. */
   readonly onUnreached?: () => void;
+  /** The chat has a run already (409). True when that run took the message; the message is sent
+   *  again otherwise. */
+  readonly onBusy?: () => Promise<boolean>;
   /** Fires once when RUN_STARTED reveals the runId — the Stop→cancel key (§4.4). */
   readonly onRunId?: (runId: string) => void;
   /** i18n'd note shown on the incomplete message when resume is impossible (§4.3). */
@@ -58,7 +64,7 @@ export interface AttachRunOptions {
   /** The live run to attach to — the conversation DTO's live_run_id (§4.2). */
   readonly runId: string;
   readonly signal: AbortSignal;
-  readonly onUpdate: (message: ThreadMessageLike, usage: TurnUsage | undefined) => void;
+  readonly onUpdate: (message: ThreadMessageLike) => void;
   readonly onArtifact?: (assetId: string | undefined) => void;
   /** Fires once per `aura.steer` frame — the reattach pump's half of the mid-turn redirect
    *  echo (amendment #132, STEER-03), mirroring StreamRunOptions.onSteer exactly. */
@@ -82,7 +88,7 @@ interface EngineOptions {
   readonly maxRetries?: number | undefined;
   readonly backoffBaseMs?: number | undefined;
   readonly connectionLostNote?: string | undefined;
-  readonly onUpdate: (message: ThreadMessageLike, usage: TurnUsage | undefined) => void;
+  readonly onUpdate: (message: ThreadMessageLike) => void;
   readonly onArtifact?: ((assetId: string | undefined) => void) | undefined;
   readonly onSteer?: ((notice: SteerNotice) => void) | undefined;
   readonly onElicitation?: ((signal: ElicitationSignal) => void) | undefined;
@@ -191,17 +197,16 @@ async function pumpBody(
       eng.terminal = true;
       eng.onTerminal?.();
     }
-    eng.onUpdate(toThreadMessage(eng.state), eng.state.usage);
+    eng.onUpdate(toThreadMessage(eng.state));
   }
   return eng.terminal ? 'terminal' : 'end';
 }
 
 /** Surface a non-OK response exactly like streamSSE does (WR-03 detail body). */
-async function surfaceHTTPError(eng: ResumeEngine, res: Response): Promise<TurnUsage | undefined> {
+async function surfaceHTTPError(eng: ResumeEngine, res: Response): Promise<void> {
   eng.state.error = await errorDetail(res);
   eng.state.status = { type: 'incomplete', reason: 'error' };
-  eng.onUpdate(toThreadMessage(eng.state), eng.state.usage);
-  return eng.state.usage;
+  eng.onUpdate(toThreadMessage(eng.state));
 }
 
 /** Best-effort snapshot refetch → onSnapshotReplace; a failure keeps the partial view. */
@@ -221,12 +226,11 @@ async function replaceFromSnapshot(eng: ResumeEngine): Promise<void> {
  * turn replaces the partial; if it is still live, the conversation refetch
  * re-exposes live_run_id for a later attach.
  */
-async function failWithSnapshot(eng: ResumeEngine): Promise<TurnUsage | undefined> {
+async function failWithSnapshot(eng: ResumeEngine): Promise<void> {
   eng.state.error = eng.connectionLostNote;
   eng.state.status = { type: 'incomplete', reason: 'error' };
-  eng.onUpdate(toThreadMessage(eng.state), eng.state.usage);
+  eng.onUpdate(toThreadMessage(eng.state));
   await replaceFromSnapshot(eng);
-  return eng.state.usage;
 }
 
 function fetchResumeEvents(
@@ -252,7 +256,7 @@ function fetchResumeEvents(
  * and 410 (replay window exceeded) are unrecoverable — the snapshot fallback
  * takes over. Any other failure consumes one backoff attempt.
  */
-async function reconnectLoop(eng: ResumeEngine, runId: string): Promise<TurnUsage | undefined> {
+async function reconnectLoop(eng: ResumeEngine, runId: string): Promise<void> {
   for (let attempt = 0; attempt < eng.maxRetries; attempt += 1) {
     await sleep(backoffDelayMs(attempt, eng.backoffBaseMs), eng.signal);
     let res: Response;
@@ -265,18 +269,18 @@ async function reconnectLoop(eng: ResumeEngine, runId: string): Promise<TurnUsag
     if (res.status === 404 || res.status === 410) return failWithSnapshot(eng);
     if (!res.ok || res.body === null) continue;
     try {
-      if ((await pumpBody(res.body, eng)) === 'terminal') return eng.state.usage;
+      if ((await pumpBody(res.body, eng)) === 'terminal') return;
       // A clean close without a terminal frame is another cut — retry.
     } catch (err) {
       if (eng.signal.aborted) throw err;
-      if (eng.terminal) return eng.state.usage;
+      if (eng.terminal) return;
     }
   }
   return failWithSnapshot(eng);
 }
 
 /** First resume GET + pump + reconnect — shared by attachRun and §5.2 recovery. */
-async function attachEngine(eng: ResumeEngine, runId: string): Promise<TurnUsage | undefined> {
+async function attachEngine(eng: ResumeEngine, runId: string): Promise<void> {
   let res: Response;
   try {
     res = await fetchResumeEvents(runId, eng.lastEventId, eng.signal);
@@ -287,10 +291,10 @@ async function attachEngine(eng: ResumeEngine, runId: string): Promise<TurnUsage
   if (res.status === 404 || res.status === 410) return failWithSnapshot(eng);
   if (!res.ok || res.body === null) return surfaceHTTPError(eng, res);
   try {
-    if ((await pumpBody(res.body, eng)) === 'terminal') return eng.state.usage;
+    if ((await pumpBody(res.body, eng)) === 'terminal') return;
   } catch (err) {
     if (eng.signal.aborted) throw err;
-    if (eng.terminal) return eng.state.usage;
+    if (eng.terminal) return;
   }
   return reconnectLoop(eng, runId);
 }
@@ -301,7 +305,7 @@ async function attachEngine(eng: ResumeEngine, runId: string): Promise<TurnUsage
  * DTO and attach read-only (full replay). No live_run_id (already finished and
  * evicted) ⇒ the snapshot is the truth.
  */
-async function attachAfterInProgress(eng: ResumeEngine): Promise<TurnUsage | undefined> {
+async function attachAfterInProgress(eng: ResumeEngine): Promise<void> {
   let liveRunId: string | undefined;
   try {
     const conversation = await getJSON<{ readonly live_run_id?: string }>(
@@ -370,26 +374,30 @@ async function postRun(
  * GET /agent/runs/{runId}/events with the Last-Event-ID cursor. Abort (user
  * Stop) always rethrows — the caller owns the §4.4 cancel POST.
  */
-export async function streamRunResilient(
-  opts: ResilientRunOptions,
-): Promise<TurnUsage | undefined> {
+export async function streamRunResilient(opts: ResilientRunOptions): Promise<void> {
   const id = (opts.newId ?? (() => crypto.randomUUID()))();
   const state = newAssistantTurn(id);
-  opts.onUpdate(toThreadMessage(state), state.usage);
+  opts.onUpdate(toThreadMessage(state));
   const eng = makeEngine(state, opts);
 
-  const res = await postRun(id, opts, eng);
-  if (res === null) return eng.state.usage; // recovered via §5.2 attach/snapshot
+  let res = await postRun(id, opts, eng);
+  for (let tries = 1; res?.status === 409 && opts.onBusy !== undefined; tries += 1) {
+    if (await opts.onBusy()) return;
+    if (tries === BUSY_TRIES) break;
+    await sleep(BUSY_PAUSE_MS, opts.signal);
+    res = await postRun(id, opts, eng);
+  }
+  if (res === null) return; // recovered via §5.2 attach/snapshot
   if (!res.ok || res.body === null) return surfaceHTTPError(eng, res);
 
   let cutError: unknown;
   let cleanEnd = false;
   try {
-    if ((await pumpBody(res.body, eng)) === 'terminal') return eng.state.usage;
+    if ((await pumpBody(res.body, eng)) === 'terminal') return;
     cleanEnd = true;
   } catch (err) {
     if (eng.signal.aborted) throw err;
-    if (eng.terminal) return eng.state.usage;
+    if (eng.terminal) return;
     cutError = err;
   }
   const runId = eng.runId;
@@ -397,7 +405,7 @@ export async function streamRunResilient(
     // No resume capability observed (flag off / SDK non-integer ids): behave
     // exactly like today's single-shot streamRun — a clean EOF returns, a
     // network cut propagates to the caller's error surface.
-    if (cleanEnd) return eng.state.usage;
+    if (cleanEnd) return;
     throw cutError;
   }
   return reconnectLoop(eng, runId);
@@ -410,10 +418,10 @@ export async function streamRunResilient(
  * in-flight partial turn (text so far, open tool cards, reasoning drawer),
  * then the stream continues live through the same reducer.
  */
-export async function attachRun(opts: AttachRunOptions): Promise<TurnUsage | undefined> {
+export async function attachRun(opts: AttachRunOptions): Promise<void> {
   const id = (opts.newId ?? (() => crypto.randomUUID()))();
   const state = newAssistantTurn(id);
-  opts.onUpdate(toThreadMessage(state), state.usage);
+  opts.onUpdate(toThreadMessage(state));
   const eng = makeEngine(state, opts);
   eng.runId = opts.runId;
   return attachEngine(eng, opts.runId);

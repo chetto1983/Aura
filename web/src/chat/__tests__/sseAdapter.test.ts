@@ -8,8 +8,6 @@ import { describe, expect, it } from 'vitest';
 // realistic per-turn SEQUENCES from those captured shapes.
 import goldenEvents from '../../../../internal/agui/testdata/golden-events.json';
 import {
-  cacheHitRatio,
-  isUsageDelta,
   messageParts,
   newAssistantTurn,
   parseSSEBlock,
@@ -17,7 +15,6 @@ import {
   reduceFrame,
   toThreadMessage,
   toolCallIdFromDelta,
-  usageFromStateDelta,
   type AguiFrame,
   type JSONPatchOp,
 } from '../sseAdapter';
@@ -264,62 +261,6 @@ describe('sseAdapter — golden-frame reducer', () => {
   });
 });
 
-describe('sseAdapter — usageFromStateDelta', () => {
-  it('reads the four usage keys off the JSONPatch ops', () => {
-    const usage = usageFromStateDelta([
-      { op: 'replace', path: '/prompt_tokens', value: 1200 },
-      { op: 'replace', path: '/completion_tokens', value: 340 },
-      { op: 'replace', path: '/cache_hit_tokens', value: 1000 },
-      { op: 'replace', path: '/cost_usd', value: 0.0042 },
-    ]);
-    expect(usage).toEqual({
-      promptTokens: 1200,
-      contextTokens: 1200,
-      completionTokens: 340,
-      cacheHitTokens: 1000,
-      costUsd: 0.0042,
-    });
-  });
-
-  it('uses the captured /cost_usd shape from the golden STATE_DELTA', () => {
-    const goldenDelta = deltaOps(frame('STATE_DELTA'));
-    const usage = usageFromStateDelta(goldenDelta);
-    expect(usage.costUsd).toBe(0.0042);
-    // no token keys present → all zero, never NaN
-    expect(usage.promptTokens).toBe(0);
-  });
-
-  it('missing cost_usd → costUsd undefined (omit-when-absent)', () => {
-    const usage = usageFromStateDelta([{ op: 'replace', path: '/prompt_tokens', value: 10 }]);
-    expect(usage.costUsd).toBeUndefined();
-    expect('costUsd' in usage).toBe(false);
-  });
-
-  it('cacheHitRatio guards /0 (promptTokens=0 → 0, not NaN)', () => {
-    expect(
-      cacheHitRatio({ promptTokens: 0, contextTokens: 0, completionTokens: 0, cacheHitTokens: 5 }),
-    ).toBe(0);
-    expect(
-      Number.isNaN(
-        cacheHitRatio({
-          promptTokens: 0,
-          contextTokens: 0,
-          completionTokens: 0,
-          cacheHitTokens: 5,
-        }),
-      ),
-    ).toBe(false);
-    expect(
-      cacheHitRatio({
-        promptTokens: 100,
-        contextTokens: 100,
-        completionTokens: 0,
-        cacheHitTokens: 80,
-      }),
-    ).toBeCloseTo(0.8);
-  });
-});
-
 describe('sseAdapter — SSE frame parsing', () => {
   it('parseSSEBlock reads a data: line and trusts the JSON type', () => {
     const block = `event: TEXT_MESSAGE_CONTENT\ndata: ${JSON.stringify(golden.TEXT_MESSAGE_CONTENT)}`;
@@ -416,11 +357,6 @@ describe('sseAdapter — SSE frame parsing', () => {
 });
 
 describe('sseAdapter — reducer edge branches', () => {
-  it('isUsageDelta distinguishes usage ops from a bare tool_call_id marker', () => {
-    expect(isUsageDelta([{ op: 'replace', path: '/completion_tokens', value: 1 }])).toBe(true);
-    expect(isUsageDelta([{ op: 'replace', path: '/tool_call_id', value: 'x' }])).toBe(false);
-  });
-
   it('a non-string tool_call_id value is not treated as a marker', () => {
     expect(
       toolCallIdFromDelta([{ op: 'replace', path: '/tool_call_id', value: 42 }]),

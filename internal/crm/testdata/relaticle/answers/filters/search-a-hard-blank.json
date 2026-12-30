@@ -1,0 +1,36 @@
+{
+ "person": "anna@aura-misura.test",
+ "role": "admin",
+ "call": "search",
+ "arguments": {
+  "query": "prezzo netto"
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"results\":[{\"type\":\"note\",\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3pdxvssyqf4c53vxhm7b\",\"title\":\"Di una persona cancellata\",\"snippet\":\"Di una persona cancellata\",\"subtitle\":\"\"}],\"count\":1,\"truncated\":{\"company\":false,\"person\":false,\"opportunity\":false,\"task\":false,\"note\":false}}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "count": 1,
+   "results": [
+    {
+     "snippet": "Di una persona cancellata",
+     "subtitle": "",
+     "title": "Di una persona cancellata",
+     "type": "note",
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3pdxvssyqf4c53vxhm7b"
+    }
+   ],
+   "truncated": {
+    "company": false,
+    "note": false,
+    "opportunity": false,
+    "person": false,
+    "task": false
+   }
+  }
+ }
+}

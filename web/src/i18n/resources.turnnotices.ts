@@ -16,10 +16,28 @@ export const chatTurnNoticesEn = {
   budget: chatBudgetEn,
   interrupted: chatInterruptedEn,
   stop: chatStopEn,
+  earlier: {
+    loading: 'Loading earlier messages…',
+    retry: 'Try loading earlier messages again',
+  },
+  later: {
+    loading: 'Loading later messages…',
+    retry: 'Try loading later messages again',
+  },
+  backToLatest: 'Back to the latest',
 };
 export const chatTurnNoticesIt = {
   steer: chatSteerIt,
   budget: chatBudgetIt,
   interrupted: chatInterruptedIt,
   stop: chatStopIt,
+  earlier: {
+    loading: 'Carico i messaggi precedenti…',
+    retry: 'Riprova a caricare i messaggi precedenti',
+  },
+  later: {
+    loading: 'Carico i messaggi successivi…',
+    retry: 'Riprova a caricare i messaggi successivi',
+  },
+  backToLatest: 'Torna ai più recenti',
 };

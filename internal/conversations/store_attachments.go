@@ -16,6 +16,7 @@ import (
 	"context"
 
 	"github.com/chetto1983/aura/internal/db/sqlc"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // TurnAttachments is one turn's attachment id list. Only turns that carry attachments are
@@ -26,14 +27,18 @@ type TurnAttachments struct {
 	IDs []string
 }
 
-// ListTurnAttachments returns the attachment ids of every turn that has any, in seq order,
+// ListTurnAttachments returns the attachment ids of every turn of the span that has any, in seq order,
 // over the same conversation-wide scope LoadDisplayTurns reads.
 //
 // The caller pairs by Seq, never by the row's position in this slice: rows are sparse (only
 // turns that carry attachments), so matching the k-th row to the k-th user message would
 // reproduce the very bug the column was added to end.
-func (s *Store) ListTurnAttachments(ctx context.Context, conversationID string) ([]TurnAttachments, error) {
-	rows, err := listConversationRows(ctx, s, "turn attachments", conversationID, (*sqlc.Queries).ListUserTurnAttachments)
+func (s *Store) ListTurnAttachments(ctx context.Context, conversationID string, span SeqSpan) ([]TurnAttachments, error) {
+	from, before := span.bounds()
+	rows, err := listConversationRows(ctx, s, "turn attachments", conversationID,
+		func(q *sqlc.Queries, ctx context.Context, id pgtype.UUID) ([]sqlc.ListUserTurnAttachmentsRow, error) {
+			return q.ListUserTurnAttachments(ctx, sqlc.ListUserTurnAttachmentsParams{ConversationID: id, FromSeq: from, BeforeSeq: before})
+		})
 	if err != nil {
 		return nil, err
 	}

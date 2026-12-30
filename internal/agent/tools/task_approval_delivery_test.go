@@ -34,3 +34,17 @@ func TestTheDescriptionSaysNotifyReachesOnlyTheOperator(t *testing.T) {
 		}
 	}
 }
+
+// A task answers in the chat it was asked for in: the model says so when it schedules one.
+func TestTheSpecSaysWhereAResultIsWritten(t *testing.T) {
+	t.Parallel()
+	spec := (&TaskTool{}).Spec()
+	for text, want := range map[string]string{
+		spec.Description:        "What a task says is written in the chat it was asked for in, or in the operator's main chat once they delete or archive that one",
+		string(spec.Parameters): "stdout means the chat the task is asked for in, with no channel beside it",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("%q lacks %q", text, want)
+		}
+	}
+}

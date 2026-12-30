@@ -11,6 +11,7 @@ import (
 	"github.com/chetto1983/aura/internal/askuser"
 	"github.com/chetto1983/aura/internal/gateway"
 	"github.com/chetto1983/aura/internal/identityctx"
+	"github.com/chetto1983/aura/internal/redact"
 	"github.com/chetto1983/aura/internal/toolapprovals"
 )
 
@@ -135,7 +136,7 @@ func (r *Runner) recordToolApprovalGrants(ctx context.Context, claims ...ResumeC
 			continue
 		}
 		rec := c.toolApproval.decided
-		effective := r.gateway.RecordGrant(ctx, gateway.GrantRequest{
+		effective := r.gateway.RecordGrant(r.grantContext(ctx, rec.ConversationID, c.toolApproval.scope), gateway.GrantRequest{
 			ConversationID: rec.ConversationID, IdentityID: identity, OperatorID: identity,
 			Tool: rec.GrantTool, Action: rec.GrantAction, Title: rec.Title, Scope: c.toolApproval.scope,
 		})
@@ -147,6 +148,21 @@ func (r *Runner) recordToolApprovalGrants(ctx context.Context, claims ...ResumeC
 				"tool_call_id", rec.ToolCallID, "effective", effective, "err", err)
 		}
 	}
+}
+
+// grantContext is ctx as RecordGrant reads it: a grant longer than once is recorded knowing whether
+// its chat ever ends, and a chat that cannot be read counts as one that never does.
+func (r *Runner) grantContext(ctx context.Context, convID string, scope gateway.ApprovalScope) context.Context {
+	if scope == gateway.ScopeOnce {
+		return ctx
+	}
+	scoped, err := r.scopeContextToConversation(ctx, convID)
+	if err != nil {
+		slog.Warn("runner: the chat of an approval cannot be read; the answer is not kept for the conversation",
+			"conv", redact.Line(convID), "err", err)
+		return gateway.WithoutSessionScope(ctx)
+	}
+	return scoped
 }
 
 // storedScope is the scope the decide transaction writes: the narrowest for an accept, since the

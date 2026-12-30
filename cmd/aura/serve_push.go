@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"slices"
 	"time"
 
 	"github.com/chetto1983/aura/internal/approvaltext"
@@ -134,9 +133,7 @@ type scheduledRuns struct {
 	conversations interface {
 		ConversationExists(ctx context.Context, conversationID, identityID string) (bool, error)
 	}
-	telegram interface {
-		LinkedAccounts(ctx context.Context, identityID string) ([]telegram.Account, error)
-	}
+	telegram telegramLinks
 }
 
 // Run tells nothing of a run that is gone, whose conversation was deleted, or that answers in a
@@ -171,13 +168,11 @@ func (s scheduledRuns) inCockpit(ctx context.Context, identityID, conversationID
 	if conversationID == "" {
 		return false, nil
 	}
-	accounts, err := s.telegram.LinkedAccounts(ctx, identityID)
+	thread, err := isTelegramThread(ctx, s.telegram, identityID, conversationID)
 	if err != nil {
 		return false, fmt.Errorf("read the run's Telegram chats: %w", err)
 	}
-	if slices.ContainsFunc(accounts, func(a telegram.Account) bool {
-		return telegram.ThreadConversationID(a.TelegramUserID) == conversationID
-	}) {
+	if thread {
 		return false, nil
 	}
 	exists, err := s.conversations.ConversationExists(ctx, conversationID, identityID)

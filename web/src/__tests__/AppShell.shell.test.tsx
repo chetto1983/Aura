@@ -72,7 +72,7 @@ const MARKETING_HERO_BLOCKLIST = [
 ];
 
 // AppShell mounts the header RuntimeStatusChip (polls /readyz), the conversation
-// sidebar/search (GET /api/conversations), and the runtime footer, so the
+// sidebar/search (GET /api/conversations), so the
 // shell needs a QueryClient, a Router (useParams/useNavigate), and a stubbed fetch.
 function renderShell() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -253,13 +253,13 @@ describe('AppShell', () => {
     }
   });
 
-  it('mounts the runtime footer cluster (Tokens · Cache · Cost · Context)', () => {
+  // The figures are read in Settings, chat by chat (spec 2026-12-27, section 1.10).
+  it('shows no tokens, cache, cost or context on the chat', () => {
     renderShell();
-    expect(screen.getByText('Tokens')).toBeTruthy();
-    expect(screen.getByText('Cache')).toBeTruthy();
-    expect(screen.getByText('Cost')).toBeTruthy();
-    // The Context label appears in both the footer caption and the gauge label.
-    expect(screen.getAllByText('Context').length).toBeGreaterThan(0);
+    for (const figure of ['Tokens', 'Cache', 'Cost', 'Context']) {
+      expect(screen.queryByText(figure)).toBeNull();
+    }
+    expect(screen.queryByRole('contentinfo')).toBeNull();
   });
 
   it('uses the header readiness status instead of a permanent runtime rail', async () => {
@@ -355,7 +355,6 @@ describe('AppShell', () => {
       expect(screen.getByRole('region', { name: 'Documents' })).toBeTruthy();
     });
     expect(await screen.findByText('Document overview')).toBeTruthy();
-    expect(screen.queryByTestId('footer-visible-metrics')).toBeNull();
   });
 
   it('keeps the conversation navigation scoped to the chat surface', async () => {
@@ -377,23 +376,6 @@ describe('AppShell', () => {
     expect(screen.queryByRole('separator', { name: 'Resize conversation sidebar' })).toBeNull();
     expect(container.querySelector('.shell-side-nav')).toBeNull();
     expect(container.querySelector('main')?.className).toContain('lg:grid-cols-[minmax(0,1fr)]');
-  });
-
-  // The footer is the chat's token usage: it means nothing on another surface (operator,
-  // 2026-12-11).
-  it('shows the runtime footer only on the chat surface', async () => {
-    renderShell();
-    const primary = within(screen.getByRole('navigation', { name: 'Primary' }));
-
-    expect(screen.getByTestId('footer-visible-metrics')).toBeTruthy();
-    for (const away of ['Mail', 'Graph', 'Settings']) {
-      fireEvent.click(await primary.findByRole('button', { name: away }));
-      await waitFor(() => {
-        expect(screen.queryByTestId('footer-visible-metrics')).toBeNull();
-      });
-      fireEvent.click(primary.getByRole('button', { name: 'Chat' }));
-      expect(await screen.findByTestId('footer-visible-metrics')).toBeTruthy();
-    }
   });
 
   it('keeps the one mail frame across trips to Chat, Graph and Documents and back', async () => {

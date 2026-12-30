@@ -60,11 +60,10 @@ func TestARecordedReportShowsInlineWithoutItsFrame(t *testing.T) {
 	}
 }
 
-// A reminder is recorded bare, and is hard to recognise without its author line.
-func TestARecordedReminderShowsItsTextAfterTheClock(t *testing.T) {
+func TestARecordedReminderShowsItsWordsAlone(t *testing.T) {
 	t.Parallel()
 	record := "[Scheduled task reminder 01a2b809-0ae9-70f3-a2ca-7c2534206164]\n\nCall Anna"
-	if got := snapshotContent(llm.Message{Role: llm.RoleAssistant, Content: record}); got != "⏰ Call Anna" {
+	if got := snapshotContent(llm.Message{Role: llm.RoleAssistant, Content: record}); got != "Call Anna" {
 		t.Errorf("the reminder shows %q", got)
 	}
 	if got := snapshotContent(llm.Message{Role: llm.RoleUser, Content: record}); got != record {

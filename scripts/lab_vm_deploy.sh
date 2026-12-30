@@ -55,8 +55,10 @@ if ! git -C "$repo" diff --quiet "$dist_rev" "$rev" -- web/src; then
 fi
 
 # A WSL-native copy of the commit: the shared checkout may hold other sessions' edits.
-build=$HOME/aura-lab-build
-rm -rf "$build" && mkdir -p "$build/src" "$build/out"
+# One folder per run: two sessions deploying at once must not empty each other's.
+build=$(mktemp -d "$HOME/aura-lab-build.XXXXXX")
+trap 'rm -rf "$build"' EXIT
+mkdir -p "$build/src" "$build/out"
 git -C "$repo" archive "$rev" | tar -x -C "$build/src"
 (
   cd "$build/src"

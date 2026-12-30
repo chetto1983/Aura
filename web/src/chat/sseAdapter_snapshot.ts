@@ -98,6 +98,12 @@ function seqFromSnapshotId(id: string): number | undefined {
   return seq === undefined ? undefined : Number(seq);
 }
 
+/** When a row was stored, in milliseconds. */
+function storedAt(raw: SnapshotMessage): number | undefined {
+  const at = typeof raw.createdAt === 'string' ? Date.parse(raw.createdAt) : Number.NaN;
+  return Number.isNaN(at) ? undefined : at;
+}
+
 function toolCallsFromSnapshot(value: unknown): ToolPart[] {
   if (!Array.isArray(value)) return [];
   const parts: ToolPart[] = [];
@@ -208,6 +214,9 @@ interface DrawnMessage {
   readonly parentId: string | null;
   /** The last turn folded into the message: what a send from it continues. */
   leafSeq: number | undefined;
+  readonly at: number | undefined;
+  /** When its last result came. */
+  until: number | undefined;
 }
 
 /** One drawn message per visible turn, and the drawn message every row shows as. */
@@ -237,8 +246,9 @@ class TreeBuilder {
     message: ThreadMessageLike & { id: string },
     parentId: string | null,
     seq: number | undefined,
+    at: number | undefined,
   ) {
-    const drawn = { message, parentId, leafSeq: seq };
+    const drawn = { message, parentId, leafSeq: seq, at, until: at };
     this.drawn.push(drawn);
     this.byId.set(message.id, drawn);
     return message.id;
@@ -254,13 +264,14 @@ class TreeBuilder {
   }
 
   tree(): ThreadTree {
-    const items = this.drawn.map(({ message, parentId, leafSeq }) => {
+    const items = this.drawn.map(({ message, parentId, leafSeq, at, until }) => {
       const backendSeq = seqFromSnapshotId(message.id ?? '');
-      const seqs = {
+      const facts = {
         ...(backendSeq !== undefined ? { backendSeq } : {}),
         ...(leafSeq !== undefined ? { leafSeq } : {}),
+        ...(at !== undefined ? { at, until } : {}),
       };
-      const custom = { ...seqs, ...(message.metadata?.custom ?? {}) };
+      const custom = { ...facts, ...(message.metadata?.custom ?? {}) };
       return {
         message:
           Object.keys(custom).length > 0
@@ -328,7 +339,13 @@ function drawnFromSnapshot(
     ...toolCallsFromSnapshot(raw.toolCalls),
   ];
   if (text.length > 0 || content.length === 0) content.push({ type: 'text', text });
-  return { id, role: 'assistant', content, status: { type: 'complete', reason: 'stop' } };
+  return {
+    id,
+    role: 'assistant',
+    content,
+    status: { type: 'complete', reason: 'stop' },
+    ...(raw.record === true ? { metadata: { custom: { record: true } } } : {}),
+  };
 }
 
 /**
@@ -336,7 +353,7 @@ function drawnFromSnapshot(
  * turns and worker reports are not drawn, and a tool result folds into the card of the call
  * it answers: each shows as the message it hangs from, and a child of it hangs from that
  * message. Every drawn message carries backendSeq, its own turn, and leafSeq, the last turn
- * folded into it.
+ * folded into it; with the times of the rows it also carries at and until (momentAbove).
  */
 export function snapshotToThreadTree(snapshot: unknown): ThreadTree {
   const builder = new TreeBuilder();
@@ -357,12 +374,17 @@ export function snapshotToThreadTree(snapshot: unknown): ThreadTree {
       const merged = mergeToolResult(card?.message, toolCallId, text, toolOutcomeFromSnapshot(raw));
       if (card !== undefined && merged !== undefined) {
         card.message = merged;
+        card.until = storedAt(raw) ?? card.until;
         builder.show(id, parentId, seq);
         return;
       }
     }
     const drawn = drawnFromSnapshot(raw, id, role, text);
-    builder.show(id, drawn === undefined ? parentId : builder.draw(drawn, parentId, seq), seq);
+    builder.show(
+      id,
+      drawn === undefined ? parentId : builder.draw(drawn, parentId, seq, storedAt(raw)),
+      seq,
+    );
   });
   return builder.tree();
 }
@@ -385,16 +407,35 @@ export function snapshotToThreadMessages(snapshot: unknown): ThreadMessageLike[]
   return treeHeadPath(snapshotToThreadTree(snapshot));
 }
 
-export async function fetchThreadTree(threadId: string, signal?: AbortSignal): Promise<ThreadTree> {
+/** What one read of a thread brought: its tree, and where it stands in the chat. */
+export interface ThreadPart extends ThreadTree {
+  readonly firstSeq: number;
+  readonly earlier: boolean;
+  readonly later: boolean;
+}
+
+/** `part` is the query that names the turns wanted (internal/agui/server_history_part.go). */
+export async function fetchThreadPart(
+  threadId: string,
+  part: string,
+  signal?: AbortSignal,
+): Promise<ThreadPart> {
   const init: RequestInit = {
     method: 'GET',
     headers: { Accept: 'application/json' },
     credentials: 'same-origin',
   };
   if (signal !== undefined) init.signal = signal;
-  const res = await fetch(`/threads/${encodeURIComponent(threadId)}/messages`, init);
+  const res = await fetch(`/threads/${encodeURIComponent(threadId)}/messages?${part}`, init);
   if (!res.ok) {
     throw new Error(await errorDetail(res));
   }
-  return snapshotToThreadTree(await res.json());
+  const snapshot = (await res.json()) as MessagesSnapshotFrame | null;
+  return {
+    ...snapshotToThreadTree(snapshot),
+    // A chat with no turn says 0.
+    firstSeq: Math.max(1, Number(snapshot?.firstSeq ?? 1)),
+    earlier: snapshot?.earlier === true,
+    later: snapshot?.later === true,
+  };
 }

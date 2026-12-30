@@ -1,0 +1,25 @@
+{
+ "person": "dario@aura-misura.test",
+ "role": "admin",
+ "call": "list-companies-tool",
+ "arguments": {
+  "filter": {
+   "custom_fields": {
+    "etichette": {
+     "$has_any": [
+      "  "
+     ]
+    }
+   }
+  }
+ },
+ "is_error": true,
+ "answer": {
+  "content": [
+   {
+    "text": "filter.custom_fields.etichette.$has_any: etichette $has_any deve essere un array di stringhe.",
+    "type": "text"
+   }
+  ]
+ }
+}

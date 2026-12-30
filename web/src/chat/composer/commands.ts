@@ -8,15 +8,17 @@ import type { TriggerItem } from '@assistant-ui/react';
 // primitive (TriggerPopover.Action), and this file is what lets the handler tell them apart
 // without matching on names.
 //
-// There is exactly one command. `/new` and `/clear` used to sit here too and were removed on
-// the operator's call: one duplicated the sidebar's new-chat button, the other emptied the
-// box you are typing in. A menu entry has to earn the row it occupies.
+// `/new` used to sit here too and was removed on the operator's call: it duplicated the sidebar's
+// new-chat button. A menu entry has to earn the row it occupies.
 
 /** The trigger item `type` every command carries; the skill items carry SKILL_ITEM_TYPE. */
 export const COMMAND_ITEM_TYPE = 'command';
 
 /** `/compact` — condense the earlier turns into the conversation's durable summary. */
 export const COMPACT_COMMAND = 'compact';
+
+/** `/clear` — from the next message the model reads nothing of what the chat holds. */
+export const CLEAR_COMMAND = 'clear';
 
 export interface ComposerCommand {
   /** The word typed after '/', and the id the executor dispatches on. */
@@ -29,6 +31,7 @@ export interface ComposerCommand {
 
 export const COMPOSER_COMMANDS: readonly ComposerCommand[] = [
   { name: COMPACT_COMMAND, labelKey: 'cmdCompact', descriptionKey: 'cmdCompactSubtitle' },
+  { name: CLEAR_COMMAND, labelKey: 'cmdClear', descriptionKey: 'cmdClearSubtitle' },
 ];
 
 /** The command named by a bare `/word`, or undefined when no command has that name. */

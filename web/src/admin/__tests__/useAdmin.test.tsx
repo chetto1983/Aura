@@ -88,9 +88,9 @@ describe('useCapabilities', () => {
     expect(result.current.isAdmin).toBe(false);
   });
 
-  // The cockpit footer gauge bug: /api/me now carries the live model context_window
+  // The context gauge bug: /api/me now carries the live model context_window
   // (llm.Config.ContextWindow, e.g. a 128K local model) and useCapabilities must expose it
-  // as contextWindow so AppShell can thread it into RuntimeFooter's windowTokens prop.
+  // as contextWindow so AppShell can thread it into the chat and the settings.
   it('exposes contextWindow from /api/me context_window', async () => {
     vi.stubGlobal(
       'fetch',

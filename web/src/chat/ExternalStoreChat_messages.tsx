@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Square, Volume2 } from 'lucide-react';
+import { Pencil, RotateCcw, Square, Volume2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
   ActionBarPrimitive,
@@ -18,6 +18,8 @@ import { trustedImageDisplays } from './artifacts/trustedImageCandidates';
 import { PageChangesMessage } from './artifacts/pins/PageChangesMessage';
 import { readPageChanges } from './artifacts/pins/readPageChanges';
 import { TrustedImageGallery } from './artifacts/renderers/TrustedImageGallery';
+import { CopyAction } from './MessageAction';
+import { ACTION_ICON, actionProps } from './messageActionProps';
 import { BranchPicker } from './BranchPicker';
 import { BrowserTurnCard } from './browser/BrowserTurnCard';
 import { turnBrowser } from './browser/liveBrowserSession';
@@ -31,10 +33,12 @@ import { InterruptedRoundNotice } from './InterruptedRoundNotice';
 import { GenerationToolDisplay } from './generation/GenerationToolDisplay';
 import { AnswerText } from './AnswerText';
 import { MarkdownText } from './MarkdownText';
-import { INLINE_DISPLAY_TYPES, isSilentMessage, type WorkMessage } from './toolGrouping';
+import { INLINE_DISPLAY_TYPES, isRecord, isSilentMessage, type WorkMessage } from './toolGrouping';
 import { WorkParts } from './WorkParts';
 import { turnWorked } from './workSummary';
 import { backendSeqOf } from './messageSeq';
+import { ScheduledTaskCard } from './displays/ScheduledTaskCard';
+import { useScheduledCards } from './useScheduledCards';
 
 // ExternalStoreChat_messages — the presentational message-render components split
 // out of ExternalStoreChat.tsx (refactor-on-touch, CLAUDE.md 600-LOC cap). These
@@ -43,14 +47,14 @@ import { backendSeqOf } from './messageSeq';
 // seam (ToolFallback → DisplayRouter) lives here.
 
 interface UserMessageProps {
+  /** The chat has no branches: nothing here makes one or moves between them. */
+  readonly oneLine: boolean;
   readonly onAssetRetry: (assetID: string) => void;
   readonly onAssetPromote: (assetID: string) => void;
 }
 
-const MESSAGE_ACTION_CLASS =
-  'inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-[0.75rem] text-text-muted outline-none hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
-const MESSAGE_ACTION_ROW_CLASS =
-  'flex flex-wrap items-center gap-2 opacity-0 transition-opacity focus-within:opacity-100 hover:opacity-100 [@media(pointer:coarse)]:opacity-100';
+// Where the row stands and when it shows is the talk's own style (styles/talk.css).
+const MESSAGE_ACTION_ROW_CLASS = 'flex flex-wrap items-center';
 
 function messageAttachments(message: ThreadMessageLike): readonly Asset[] {
   const metadata = message.metadata?.custom as { attachments?: readonly Asset[] } | undefined;
@@ -65,16 +69,23 @@ function pageChanges(message: ThreadMessageLike) {
   return only?.type === 'text' ? readPageChanges(only.text) : null;
 }
 
-export function UserMessage({ onAssetRetry, onAssetPromote }: UserMessageProps) {
+export function UserMessage({ oneLine, onAssetRetry, onAssetPromote }: UserMessageProps) {
   const { t } = useTranslation();
   const message = useAuiState((s) => s.message) as ThreadMessageLike;
+  const isLast = useAuiState((s) => s.message.isLast);
   const attachments = messageAttachments(message);
   const changes = pageChanges(message);
   return (
-    <MessagePrimitive.Root className="ml-auto flex min-w-0 max-w-[80%] flex-col items-end gap-1">
+    <MessagePrimitive.Root
+      data-message-role="user"
+      data-last={isLast ? '' : undefined}
+      // A touch focuses the message, which shows its actions. It is no tab stop: they are.
+      tabIndex={-1}
+      className="flex w-full min-w-0 flex-col items-end gap-1"
+    >
       {/* Edit mode: a message-scoped composer whose Send fires onEdit (fork + re-run). */}
       <AuiIf condition={({ composer }) => composer.isEditing}>
-        <ComposerPrimitive.Root className="flex w-full flex-col gap-2 rounded-[var(--radius-md)] border border-accent/40 bg-surface-2 px-3 py-2">
+        <ComposerPrimitive.Root className="flex w-full max-w-[80%] flex-col gap-2 rounded-[var(--radius-md)] border border-accent/40 bg-surface-2 px-3 py-2">
           <ComposerPrimitive.Input
             aria-label={t('chat.edit.label')}
             className="w-full resize-none bg-transparent text-sm text-text outline-none"
@@ -95,24 +106,27 @@ export function UserMessage({ onAssetRetry, onAssetPromote }: UserMessageProps) 
 
       {/* Normal view: the rendered user turn + the action bar. */}
       <AuiIf condition={({ composer }) => !composer.isEditing}>
-        <div className="min-w-0 max-w-full rounded-3xl bg-surface-2 px-5 py-3">
-          {changes === null ? (
-            <MessagePrimitive.Parts
-              components={{
-                Text: () => (
-                  <div className="whitespace-pre-wrap [overflow-wrap:anywhere] text-base leading-relaxed text-text">
-                    <MarkdownText />
-                  </div>
-                ),
-              }}
-            />
-          ) : (
-            <PageChangesMessage {...changes} />
-          )}
-        </div>
+        {/* A file sent with no words has no bubble to stand in. */}
+        {changes !== null || hasAnswerText(message) ? (
+          <div className="aura-bubble">
+            {changes === null ? (
+              <MessagePrimitive.Parts
+                components={{
+                  Text: () => (
+                    <div className="whitespace-pre-wrap [overflow-wrap:anywhere] text-base leading-relaxed">
+                      <MarkdownText />
+                    </div>
+                  ),
+                }}
+              />
+            ) : (
+              <PageChangesMessage {...changes} />
+            )}
+          </div>
+        ) : null}
         {/* Edit a user turn → onEdit forks a branch + re-runs. Copy is the minimum verb. */}
         {attachments.length > 0 ? (
-          <div className="flex min-w-0 max-w-full flex-col items-end gap-2">
+          <div className="flex min-w-0 max-w-[80%] flex-col items-end gap-2">
             {attachments.map((asset) => (
               <AttachmentCard
                 key={asset.id}
@@ -128,23 +142,13 @@ export function UserMessage({ onAssetRetry, onAssetPromote }: UserMessageProps) 
               edit composer has already closed and dropped the text by then (spec 2026-10-27,
               D15), so it is not offered. The changes to a page are text for the agent, with a
               selector for each part: not offered either. */}
-          {backendSeqOf(message) !== undefined && changes === null ? (
-            <ActionBarPrimitive.Edit
-              aria-label={t('chat.action.edit')}
-              data-required-touch-target
-              className={MESSAGE_ACTION_CLASS}
-            >
-              {t('chat.action.edit')}
+          {!oneLine && backendSeqOf(message) !== undefined && changes === null ? (
+            <ActionBarPrimitive.Edit {...actionProps(t('chat.action.edit'))}>
+              <Pencil {...ACTION_ICON} />
             </ActionBarPrimitive.Edit>
           ) : null}
-          <ActionBarPrimitive.Copy
-            aria-label={t('chat.action.copy')}
-            data-required-touch-target
-            className={MESSAGE_ACTION_CLASS}
-          >
-            {t('chat.action.copy')}
-          </ActionBarPrimitive.Copy>
-          <BranchPicker />
+          <CopyAction />
+          {oneLine ? null : <BranchPicker />}
         </ActionBarPrimitive.Root>
       </AuiIf>
     </MessagePrimitive.Root>
@@ -167,22 +171,32 @@ function isCreditExhausted(message: ThreadMessageLike): boolean {
   );
 }
 
-export function AssistantMessage({ conversationId }: { readonly conversationId: string }) {
+export function AssistantMessage({
+  conversationId,
+  oneLine,
+  atEnd = true,
+}: Pick<UserMessageProps, 'oneLine'> & {
+  readonly conversationId: string;
+  /** The last message on screen is the last of the chat. */
+  readonly atEnd?: boolean;
+}) {
   const { t } = useTranslation();
   const message = useAuiState((s) => s.message) as ThreadMessageLike;
+  const isLast = useAuiState((s) => s.message.isLast);
   // Only the latest turn shows its browser card, under its last message: the server keeps one
   // viewer per session, and an older turn's would take the page from the current one.
-  const turnMessages = useAuiState((s) => (s.message.isLast ? s.thread.messages : null));
+  const turnMessages = useAuiState((s) => (atEnd && s.message.isLast ? s.thread.messages : null));
   const browser = useMemo(
     () => (turnMessages === null ? null : turnBrowser(turnMessages)),
     [turnMessages],
   );
-  const { identityName } = useCapabilities();
+  const { identityName, isAdmin } = useCapabilities();
   // A message whose work an earlier one draws, as history splits a turn, takes no room.
   const silent = useAuiState((s) =>
     isSilentMessage(s.thread.messages as unknown as readonly WorkMessage[], s.message.index),
   );
   const answered = hasAnswerText(message);
+  const scheduled = useScheduledCards();
   const interrupted = messageInterruptedReason(message);
   const worked = useAuiState(
     (s) =>
@@ -192,17 +206,29 @@ export function AssistantMessage({ conversationId }: { readonly conversationId: 
   return (
     <MessagePrimitive.Root
       data-message-role="assistant"
-      className={silent && browser === null ? 'hidden' : 'w-full min-w-0 space-y-2'}
+      data-last={isLast && atEnd ? '' : undefined}
+      // After a stopped answer the next message keeps the space between two moments.
+      data-stopped={interrupted === undefined ? undefined : ''}
+      // While it is written no room is kept under it, or the thread would grow and shrink.
+      data-running={message.status?.type === 'running' ? '' : undefined}
+      tabIndex={-1}
+      className={
+        silent && browser === null && scheduled.length === 0
+          ? 'hidden'
+          : 'flex w-full min-w-0 flex-col gap-1'
+      }
     >
-      {/* §4 spacing rhythm: machinery parts within one turn stack with 8px. */}
-      <div data-message-content className="w-full min-w-0 space-y-2 overflow-x-auto">
+      <div data-message-content className="w-full min-w-0 space-y-1 overflow-x-auto">
         <WorkParts components={ANSWER_PARTS} />
       </div>
+      {scheduled.map((task) => (
+        <ScheduledTaskCard key={task.taskId} task={task} />
+      ))}
       {browser !== null ? (
         <BrowserTurnCard browser={browser} conversationId={conversationId} />
       ) : null}
       {/* Amendment #188: a turn the loop budget cut says so under its answer. */}
-      <BudgetLimitNotice limit={messageBudgetLimit(message)} />
+      <BudgetLimitNotice limit={messageBudgetLimit(message)} isAdmin={isAdmin} />
       {/* Migration 0164: a round that ended with no answer says why, in the reader's language. */}
       <InterruptedRoundNotice reason={interrupted} worked={worked} />
       <MessagePrimitive.Error>
@@ -224,29 +250,17 @@ export function AssistantMessage({ conversationId }: { readonly conversationId: 
           reasoning-only turns show no Copy/Regenerate/TTS (operator directive —
           the machinery rows are not copyable answers). An interrupted round has no answer
           to copy or read aloud, but keeps Regenerate, as any other turn. */}
-      {answered || interrupted !== undefined ? (
+      {answered || (interrupted !== undefined && !oneLine) ? (
         <ActionBarPrimitive.Root data-message-actions className={MESSAGE_ACTION_ROW_CLASS}>
-          {answered ? (
-            <ActionBarPrimitive.Copy
-              aria-label={t('chat.action.copy')}
-              data-required-touch-target
-              className={MESSAGE_ACTION_CLASS}
-            >
-              {t('chat.action.copy')}
-            </ActionBarPrimitive.Copy>
-          ) : null}
+          {answered ? <CopyAction /> : null}
           {/* A regenerate forks at this turn's seq too, and without one it does nothing (D15). */}
-          {backendSeqOf(message) !== undefined ? (
-            <ActionBarPrimitive.Reload
-              aria-label={t('chat.action.reload')}
-              data-required-touch-target
-              className={MESSAGE_ACTION_CLASS}
-            >
-              {t('chat.action.reload')}
+          {!oneLine && !isRecord(message) && backendSeqOf(message) !== undefined ? (
+            <ActionBarPrimitive.Reload {...actionProps(t('chat.action.reload'))}>
+              <RotateCcw {...ACTION_ICON} />
             </ActionBarPrimitive.Reload>
           ) : null}
           {answered ? <AssistantSpeakerControl /> : null}
-          <BranchPicker />
+          {oneLine ? null : <BranchPicker />}
         </ActionBarPrimitive.Root>
       ) : null}
     </MessagePrimitive.Root>
@@ -291,22 +305,14 @@ export function AssistantSpeakerControl() {
     <>
       {/* eslint-disable-next-line @typescript-eslint/no-deprecated */}
       <AuiIf condition={(s) => s.message.speech == null}>
-        <ActionBarPrimitive.Speak
-          aria-label={t('chat.action.speak')}
-          data-required-touch-target
-          className={MESSAGE_ACTION_CLASS}
-        >
-          <Volume2 aria-hidden="true" focusable="false" className="size-3.5" />
+        <ActionBarPrimitive.Speak {...actionProps(t('chat.action.speak'))}>
+          <Volume2 {...ACTION_ICON} />
         </ActionBarPrimitive.Speak>
       </AuiIf>
       {/* eslint-disable-next-line @typescript-eslint/no-deprecated */}
       <AuiIf condition={(s) => s.message.speech != null}>
-        <ActionBarPrimitive.StopSpeaking
-          aria-label={t('chat.action.stopSpeaking')}
-          data-required-touch-target
-          className={MESSAGE_ACTION_CLASS}
-        >
-          <Square aria-hidden="true" focusable="false" className="size-3.5 fill-current" />
+        <ActionBarPrimitive.StopSpeaking {...actionProps(t('chat.action.stopSpeaking'))}>
+          <Square {...ACTION_ICON} className="size-4 fill-current" />
         </ActionBarPrimitive.StopSpeaking>
       </AuiIf>
       {speechIsTruncated(speech) ? (

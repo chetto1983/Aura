@@ -11,7 +11,7 @@ import { TaskRunHistory } from './TaskRunHistory';
 import { SchedulerEditDialog } from './SchedulerEditDialog';
 import { readSchedule } from './scheduleForm';
 import { payloadText } from './schedulerPayload';
-import { runWords, scheduleWords } from './scheduleWords';
+import { runWords, scheduleWords, statusLabel } from './scheduleWords';
 import { chipClass, ledClass } from './statusStyle';
 import { taskName } from './taskName';
 import {
@@ -31,24 +31,6 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 // pause / resume / edit / delete) underneath. The server leaves the system's own tasks out, the
 // backups included; the one a person decides on, the memory tidy, is a switch under the list, and
 // under the empty state too. Selecting a row opens its run history.
-
-// statusLabel names the row's state; a task the scheduler paused says how many failed runs
-// stopped it, so the operator knows to look at the run history before resuming.
-function statusLabel(task: SchedulerTask, t: TFunction): string {
-  if (task.Status === 'pending_approval') return t('governance.scheduler.awaiting');
-  if (task.Status === 'active') return t('governance.scheduler.active');
-  if (task.Status !== 'paused') return task.Status;
-  if (task.PausedReason === 'failures') {
-    return t('governance.scheduler.pausedAfterFailures', { count: task.ConsecutiveFailures });
-  }
-  if (task.PausedReason === 'identity_deactivated') {
-    return t('governance.scheduler.pausedIdentityDeactivated');
-  }
-  if (task.PausedReason === 'consent') {
-    return t('governance.scheduler.pausedForConsent');
-  }
-  return t('governance.scheduler.paused');
-}
 
 // A task paused for its consent comes back only through a new schedule from chat: the server
 // refuses its resume (409), so the board does not offer one.

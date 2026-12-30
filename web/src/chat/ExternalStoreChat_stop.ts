@@ -45,7 +45,7 @@ export interface StopArgs {
   readonly activeRunIdRef: RefObject<string | null>;
   /** The run that no message started here: the resume of an answer, or a live one attached to. */
   readonly goesOnRef: RefObject<AbortController | null>;
-  readonly usageThreadRef: RefObject<string | null>;
+  readonly runThreadRef: RefObject<string | null>;
   readonly setMessages: (update: SetStateAction<ThreadMessageLike[]>) => void;
   readonly foldResumeRun: (threadId: string) => Promise<void>;
   readonly afterAnswer: (threadId: string, follow: () => Promise<void>) => Promise<void>;
@@ -79,7 +79,7 @@ export function useStop({
   abortRef,
   activeRunIdRef,
   goesOnRef,
-  usageThreadRef,
+  runThreadRef,
   setMessages,
   foldResumeRun,
   afterAnswer,
@@ -121,10 +121,10 @@ export function useStop({
   const wentOn = useCallback(
     (id: string) => {
       const run = abortRef.current;
-      const sent = run !== null && run !== goesOnRef.current && usageThreadRef.current === id;
+      const sent = run !== null && run !== goesOnRef.current && runThreadRef.current === id;
       return sent || !stopped.current.has(id);
     },
-    [abortRef, goesOnRef, usageThreadRef],
+    [abortRef, goesOnRef, runThreadRef],
   );
 
   const request = useCallback(

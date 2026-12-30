@@ -20,13 +20,7 @@ import {
   writeTool,
   type AssistantTurnState,
 } from './sseAdapter_parts';
-import {
-  budgetLimitFromStateDelta,
-  isUsageDelta,
-  toolCallIdFromDelta,
-  usageFromStateDelta,
-  type TurnUsage,
-} from './sseAdapter_usage';
+import { budgetLimitFromStateDelta, toolCallIdFromDelta } from './sseAdapter_delta';
 import { buildAuraRunBody } from './auraRunBody';
 import { turnSeqsFromDelta } from './messageSeq';
 import type { GarageDocumentScope } from './composer/garageMentions';
@@ -46,7 +40,6 @@ import type { GarageDocumentScope } from './composer/garageMentions';
 //                                            part; held alone for a call that never ran
 //   CUSTOM aura.tool_edits                 → what the person changed in the message it sends
 //   STATE_DELTA { tool_call_id }           → a tool-result marker → tool part (Pitfall 2)
-//   STATE_DELTA { usage keys }             → footer usage (NOT a message part)
 //   RUN_FINISHED(success)                  → status: complete
 //   RUN_FINISHED(interrupt)                → status: requires-action (inline approval, 25-02)
 //   RUN_ERROR (sanitized)                  → status: incomplete + error part
@@ -58,8 +51,8 @@ import type { GarageDocumentScope } from './composer/garageMentions';
 // The wire-frame types, the part-union types, the snapshot shapes and the shared
 // errorDetail helper live in ./sseAdapter_frames (the leaf); the assistant-turn
 // accumulator + its part builders live in ./sseAdapter_parts; persisted-history
-// rehydration lives in ./sseAdapter_snapshot; the D-10 usage projection lives in
-// ./sseAdapter_usage. This module keeps the frame → builder dispatch (reduceFrame),
+// rehydration lives in ./sseAdapter_snapshot; what a STATE_DELTA marks is read in
+// ./sseAdapter_delta. This module keeps the frame → builder dispatch (reduceFrame),
 // SSE parsing and the stream runners, then re-exports the siblings so the public
 // import surface (`./sseAdapter`) stays unchanged.
 
@@ -226,11 +219,8 @@ export function reduceFrame(state: AssistantTurnState, frame: AguiFrame): Assist
         ensureTool(state, toolId, state.tools.get(toolId)?.toolName ?? '');
         return state;
       }
-      if (isUsageDelta(frame.delta)) {
-        state.usage = usageFromStateDelta(frame.delta);
-      }
-      // The finalize path folds the trip keys INTO the usage delta (one terminal
-      // Event), so this is a second projection of the same frame, not an else-branch.
+      // The finalize path folds the trip keys into the run's last delta (one terminal Event),
+      // beside its usage, which nothing here reads.
       const limit = budgetLimitFromStateDelta(frame.delta);
       if (limit !== undefined) {
         state.limit = limit;
@@ -439,9 +429,9 @@ export interface StreamRunOptions {
   /** The last turn of the branch on screen, which the run continues (aura.parent_seq). */
   readonly parentSeq?: number;
   /** Called after each frame folds into the turn (drives setMessages). */
-  readonly onUpdate: (message: ThreadMessageLike, usage: TurnUsage | undefined) => void;
+  readonly onUpdate: (message: ThreadMessageLike) => void;
   /**
-   * 37B seam (mirrors onUsage): fires from the streamSSE pump when an
+   * 37B seam: fires from the streamSSE pump when an
    * `aura.artifact` descriptor frame is seen, carrying its `asset_id` (undefined
    * when the delivery degraded). Drives the Artefatti panel's invalidate + auto-open.
    */
@@ -462,8 +452,8 @@ export interface StreamPostOptions {
   /** The JSON request body (undefined → empty body). */
   readonly body?: unknown;
   readonly signal: AbortSignal;
-  readonly onUpdate: (message: ThreadMessageLike, usage: TurnUsage | undefined) => void;
-  /** 37B seam (mirrors onUsage): fires on an `aura.artifact` descriptor frame. */
+  readonly onUpdate: (message: ThreadMessageLike) => void;
+  /** 37B seam: fires on an `aura.artifact` descriptor frame. */
   readonly onArtifact?: (assetId: string | undefined) => void;
   /** Mirrors StreamRunOptions.onSteer — the mid-turn redirect echo. */
   readonly onSteer?: (notice: SteerNotice) => void;
@@ -482,23 +472,23 @@ interface StreamSSEOptions extends Omit<StreamPostOptions, 'url' | 'body' | 'sig
   readonly request: (assistantId: string) => readonly [string, RequestInit];
 }
 
-async function streamSSE(opts: StreamSSEOptions): Promise<TurnUsage | undefined> {
+async function streamSSE(opts: StreamSSEOptions): Promise<void> {
   const id = (opts.newId ?? (() => crypto.randomUUID()))();
   const state = newAssistantTurn(id);
-  opts.onUpdate(toThreadMessage(state), state.usage);
+  opts.onUpdate(toThreadMessage(state));
 
   const [url, init] = opts.request(id);
   const res = await fetch(url, init);
 
   if (res.status === 204 && opts.onNoRun !== undefined) {
     await opts.onNoRun();
-    return undefined;
+    return;
   }
   if (!res.ok || res.body === null) {
     state.error = await errorDetail(res);
     state.status = { type: 'incomplete', reason: 'error' };
-    opts.onUpdate(toThreadMessage(state), state.usage);
-    return state.usage;
+    opts.onUpdate(toThreadMessage(state));
+    return;
   }
 
   for await (const { frame } of readSSEFrames(res.body)) {
@@ -512,18 +502,17 @@ async function streamSSE(opts: StreamSSEOptions): Promise<TurnUsage | undefined>
     if (steer !== null) opts.onSteer?.(steer);
     const elicitation = elicitationSignalValue(frame);
     if (elicitation !== null) opts.onElicitation?.(elicitation);
-    opts.onUpdate(toThreadMessage(state), state.usage);
+    opts.onUpdate(toThreadMessage(state));
   }
-  return state.usage;
 }
 
 /**
  * POST an arbitrary SSE re-run endpoint (the D-09 branch edit / select / regenerate
  * routes) and fold the AG-UI reply onto one assistant message, exactly like streamRun.
  * The branch routes stream the same translated turn shape as /agent/run, so the same
- * reducer drives both — the only difference is the URL + body. Returns the turn usage.
+ * reducer drives both — the only difference is the URL + body.
  */
-export async function streamPost(opts: StreamPostOptions): Promise<TurnUsage | undefined> {
+export async function streamPost(opts: StreamPostOptions): Promise<void> {
   return streamSSE({
     ...opts,
     request: () => [
@@ -545,7 +534,7 @@ export async function streamPost(opts: StreamPostOptions): Promise<TurnUsage | u
  * EventSource — it cannot POST a body); the caller's AbortSignal is the Stop
  * affordance (the server's streamSSE unwinds cleanly on ctx.Done).
  */
-export async function streamRun(opts: StreamRunOptions): Promise<TurnUsage | undefined> {
+export async function streamRun(opts: StreamRunOptions): Promise<void> {
   return streamSSE({
     ...opts,
     request: (id) => [
@@ -565,7 +554,7 @@ export async function streamRun(opts: StreamRunOptions): Promise<TurnUsage | und
 
 // ---------------------------------------------------------------------------
 // Barrel — keep the public `./sseAdapter` import surface unchanged. Everything
-// moved into the leaves (wire/part types, usage projection) and the snapshot
+// moved into the leaves (wire/part types, delta marks) and the snapshot
 // module is re-exported here so consumers and tests import from this path
 // exactly as before.
 // ---------------------------------------------------------------------------
@@ -577,13 +566,9 @@ export {
   toThreadMessage,
   type AssistantTurnState,
 } from './sseAdapter_parts';
-export { fetchThreadTree, snapshotToThreadMessages } from './sseAdapter_snapshot';
+export { fetchThreadPart, snapshotToThreadMessages } from './sseAdapter_snapshot';
 export {
   budgetLimitFromStateDelta,
-  cacheHitRatio,
-  isUsageDelta,
   toolCallIdFromDelta,
-  usageFromStateDelta,
   type BudgetLimit,
-  type TurnUsage,
-} from './sseAdapter_usage';
+} from './sseAdapter_delta';

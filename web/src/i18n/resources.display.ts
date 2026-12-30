@@ -34,7 +34,6 @@ export const displayEn = {
       previous: 'Previous page',
       next: 'Next page',
       perPage: 'Per page',
-      goToPage: 'Go to page {{page}}',
     },
     table: {
       rowCount_one: '{{count}} row',
@@ -261,7 +260,6 @@ export const displayIt = {
       previous: 'Pagina precedente',
       next: 'Pagina successiva',
       perPage: 'Per pagina',
-      goToPage: 'Vai alla pagina {{page}}',
     },
     table: {
       rowCount_one: '{{count}} riga',

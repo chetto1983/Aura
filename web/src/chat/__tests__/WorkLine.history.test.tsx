@@ -418,3 +418,62 @@ it('a streamed token draws again only the run it belongs to', () => {
   view.show(run({ type: 'TEXT_MESSAGE_CONTENT', messageId: 's', delta: 'done.' }));
   expect(drawnRuns.filter((ids) => ids !== 'c')).toEqual([]);
 });
+
+// Call ids repeat across turns, so the turn has to be the same one wherever it stands.
+describe('turns that come above', () => {
+  const above = (messages: readonly ThreadMessageLike[]) =>
+    messages.map((message) => ({ ...message, id: `above-${message.id ?? ''}` }));
+  const opened = () =>
+    screen
+      .getAllByTestId('work-line')
+      .map((line) => within(line).getByRole('button').getAttribute('aria-expanded'));
+  const turn = history(...round(1, [{ id: 'a' }, { id: 'b' }]), answer());
+
+  it('leave the opened line open, and open no other', () => {
+    const view = setup({ messages: turn });
+    fireEvent.click(lineButton());
+    fireEvent.click(rowButton(rows()[1]));
+    view.show({ messages: [...above(turn), ...turn] });
+    expect(opened()).toEqual(['false', 'true']);
+    const openRows = rows().map((row) => rowButton(row).getAttribute('aria-expanded'));
+    expect(openRows).toEqual(['false', 'false', 'false', 'true']);
+  });
+
+  it('open none of theirs when neither begins with a question', () => {
+    const work = turn.slice(1);
+    const view = setup({ messages: work });
+    fireEvent.click(lineButton());
+    view.show({ messages: [...above(work), ...work] });
+    expect(opened()[0]).toBe('false');
+  });
+
+  it('take no time from the turn this page watched', () => {
+    const numbered = (message: ThreadMessageLike, backendSeq: number) => ({
+      ...message,
+      metadata: { custom: { ...message.metadata?.custom, backendSeq } },
+    });
+    const thread = liveRun()(
+      ...call('a', 'web_search', 1000, 2000),
+      ...call('b', 'web_fetch', 2000, 25000),
+      ...say('t', 'Answer.'),
+      FINISHED,
+    );
+    const messages = thread.messages.map((message, i) => numbered(message, 11 + i));
+    setup(
+      refreshed(
+        { messages },
+        history(
+          ...round(1, [{ id: 'a' }, { id: 'b' }]),
+          answer({ id: 'msg-4' }),
+          { id: 'msg-11', role: 'user', content: 'go' },
+          ...round(12, [{ id: 'a' }, { id: 'b', name: 'web_fetch' }]),
+          answer({ id: 'msg-15' }),
+        ),
+      ),
+    );
+    const texts = screen
+      .getAllByTestId('work-line')
+      .map((line) => within(line).getByRole('button').textContent);
+    expect(texts).toEqual(['2 steps', 'Worked for 24 s · 2 steps']);
+  });
+});

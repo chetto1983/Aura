@@ -1,0 +1,36 @@
+{
+ "person": "bruno@aura-misura.test",
+ "role": "member",
+ "call": "search",
+ "arguments": {
+  "query": "riga uno riga due"
+ },
+ "is_error": false,
+ "answer": {
+  "content": [
+   {
+    "text": "{\"results\":[{\"type\":\"note\",\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3pqy0grbbgp40gg4ntx0\",\"title\":\"Di un'azienda cancellata\",\"snippet\":\"Di un'azienda cancellata\",\"subtitle\":\"\"}],\"count\":1,\"truncated\":{\"company\":false,\"person\":false,\"opportunity\":false,\"task\":false,\"note\":false}}",
+    "type": "text"
+   }
+  ],
+  "structuredContent": {
+   "count": 1,
+   "results": [
+    {
+     "snippet": "Di un'azienda cancellata",
+     "subtitle": "",
+     "title": "Di un'azienda cancellata",
+     "type": "note",
+     "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3pqy0grbbgp40gg4ntx0"
+    }
+   ],
+   "truncated": {
+    "company": false,
+    "note": false,
+    "opportunity": false,
+    "person": false,
+    "task": false
+   }
+  }
+ }
+}

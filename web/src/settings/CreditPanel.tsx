@@ -27,10 +27,10 @@ import { Select } from '@/components/ui/select';
 // in-band ledger (D-08) -- never GET /api/v1/key's usage counter, which lags a spend by 30-40s
 // (M-07) and is therefore wrong at exactly the moment a human reads it.
 //
-// The gauge is ContextBudgetGauge's shape reapplied to a USD cap: the same role="progressbar"
+// The gauge is a USD cap: a role="progressbar"
 // + aria-valuenow pair carrying the meaning (colour is decorative, WCAG 1.4.1) and the same
 // three tiers, imported BY NAME from footerMetrics rather than re-declared, so the credit gauge
-// and the context gauge can never drift to different thresholds.
+// and the context figures can never drift to different thresholds.
 
 /** The three reset intervals credit_api.go's validLimitReset accepts. No fourth "never" option:
  * OpenRouter's `limit_reset: null` exists on the wire, but D-10 frames this as the admin

@@ -1,9 +1,9 @@
 {
- "person": "anna@aura-misura.test",
- "role": "admin",
+ "person": "elena@aura-misura.test",
+ "role": "member",
  "call": "list-activity-tool",
  "arguments": {
-  "record_id": "01mawbj7kd7r48q3rb9g4md1gh"
+  "record_id": "01maxk2xqyhpxezww6s8k7jq69"
  },
  "is_error": true,
  "answer": {

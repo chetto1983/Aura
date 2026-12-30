@@ -132,7 +132,6 @@ async function runSentinel(
     await page.keyboard.press('Escape');
     await chooseValue(selector, effort);
     await expect(selector).toHaveText('High');
-    await expect(page.getByTestId('footer-visible-metrics')).toContainText('262k');
   }
   const responsePromise = page.waitForResponse(
     (response) =>

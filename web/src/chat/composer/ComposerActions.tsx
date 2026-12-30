@@ -1,3 +1,4 @@
+import type { MouseEvent } from 'react';
 import { ComposerPrimitive } from '@assistant-ui/react';
 import { ArrowUp, Mic, Square } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -92,6 +93,8 @@ interface RunButtonProps {
   readonly running: boolean;
   readonly stopDisabled: boolean;
   readonly sendDisabled: boolean;
+  /** Runs before the send, which its preventDefault stops. */
+  readonly onSend: (event: MouseEvent) => void;
   readonly className: string;
 }
 
@@ -100,6 +103,7 @@ export function RunButton({
   running,
   stopDisabled,
   sendDisabled,
+  onSend,
   className,
 }: RunButtonProps) {
   const { t } = useTranslation();
@@ -126,7 +130,11 @@ export function RunButton({
     </Button>
   ) : (
     <Button asChild size="icon" className={className}>
-      <ComposerPrimitive.Send aria-label={t('chat.composer.sendAria')} disabled={sendDisabled}>
+      <ComposerPrimitive.Send
+        aria-label={t('chat.composer.sendAria')}
+        disabled={sendDisabled}
+        onClick={onSend}
+      >
         <ArrowUp data-icon aria-hidden="true" className="size-4" />
       </ComposerPrimitive.Send>
     </Button>

@@ -23,7 +23,7 @@ export const IDENTITY_DELETE = 'identity.delete';
 /**
  * GET /api/me — the caller's own principal + capability set (self-scoped).
  * context_window is the active model's total context window (tokens, llm.Config.
- * ContextWindow) the footer gauge reads instead of hardcoding the DeepSeek-V4 1M default
+ * ContextWindow) the context figures are measured against instead of the DeepSeek-V4 1M default
  * (footerMetrics.DEFAULT_CONTEXT_WINDOW); 0/absent means the daemon hasn't wired it.
  */
 export interface MeResponse {

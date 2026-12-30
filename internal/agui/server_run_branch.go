@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"github.com/chetto1983/aura/internal/agent"
+	"github.com/chetto1983/aura/internal/conversations"
 	"github.com/chetto1983/aura/internal/redact"
 	"github.com/chetto1983/aura/internal/runner"
 )
@@ -22,8 +23,12 @@ import (
 // reports false when the seq is not positive (400) or names no turn (404). It also refuses with
 // 409 while a pause is pending, unless the run continues the turn written last: a resume appends
 // after that turn, and a run on another branch in between would graft the resumed result onto it.
-func (s *Server) continueBranch(ctx context.Context, w http.ResponseWriter, threadID string, parentSeq *int) (context.Context, bool) {
-	if parentSeq == nil {
+//
+// The main chat has one line (spec 2026-12-27, section 1.7): it is open on more than one device, and a
+// page that has not seen the other's turns names an older one. There the run names no turn, so its
+// message is written after the last one stored, under the conversation's row lock.
+func (s *Server) continueBranch(ctx context.Context, w http.ResponseWriter, threadID, kind string, parentSeq *int) (context.Context, bool) {
+	if parentSeq == nil || kind == conversations.KindMain {
 		return ctx, true
 	}
 	latest, ok := s.requireTurnSeq(ctx, w, threadID, "aura.parent_seq", *parentSeq)

@@ -50,37 +50,18 @@ func TestStoreFakeListManageableTasksLeavesTheMemoryTidyOut(t *testing.T) {
 	}
 }
 
-// The tidy has no conversation to answer in until its first run, which needs one for its tool
-// ledger. Its report is generated text about what it read, so it is recorded in the same frame as
-// an agent_job's, and it is never pushed into a turn the person is running.
-func TestTheMemoryTidyReportsInAConversationOfItsOwn(t *testing.T) {
+// Its report is generated text about what it read, so it is recorded in the same frame as an
+// agent_job's.
+func TestTheMemoryTidysReportIsFramed(t *testing.T) {
 	t.Parallel()
-	handler := &fakeHandler{summary: "Ho unito due voci."}
-	convs := &fakeTaskConversations{createID: "conv-own"}
-	origins := &fakeTaskOrigins{}
 	recorder := &fakeConversationRecorder{}
-	steer := &fakeReportSteerer{}
-	d := NewDispatch(map[TaskKind]Handler{KindMemoryTidy: handler}, DispatchDeps{
+	d := NewDispatch(map[TaskKind]Handler{KindMemoryTidy: &fakeHandler{summary: "Ho unito due voci."}}, DispatchDeps{
 		Store: &fakeCompleter{}, ConversationRecorder: recorder,
-		TaskConversations: convs, TaskOrigins: origins, Steer: steer,
 	})
-	task := Task{ID: "task-1", Kind: KindMemoryTidy, NotifyRoute: "stdout", IdentityID: "id-1",
-		Payload: []byte(`{"text":"Riordino della memoria"}`)}
-	if err := d.Dispatch(context.Background(), task, &Claim{RunID: "run-1"}); err != nil {
+	if err := d.Dispatch(context.Background(), tidyTask("conv-1"), &Claim{RunID: "run-1"}); err != nil {
 		t.Fatalf("Dispatch: %v", err)
-	}
-
-	want := createdConversation{identityID: "id-1", title: "⏰ Riordino della memoria"}
-	if len(convs.created) != 1 || convs.created[0] != want {
-		t.Fatalf("created %+v, want %+v", convs.created, want)
-	}
-	if handler.gotJob.OriginConversationID != "conv-own" || origins.set["task-1"] != "conv-own" {
-		t.Fatalf("run in %q, kept %q, want conv-own for both", handler.gotJob.OriginConversationID, origins.set["task-1"])
 	}
 	if len(recorder.appended) != 1 || recorder.appended[0].report != "Ho unito due voci." {
 		t.Fatalf("recorded %+v, want the report through AppendReportTurn", recorder.appended)
-	}
-	if len(steer.steered) != 0 {
-		t.Fatalf("steered %+v, want nothing pushed into a running turn", steer.steered)
 	}
 }

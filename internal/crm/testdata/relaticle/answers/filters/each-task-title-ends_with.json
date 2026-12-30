@@ -1,5 +1,5 @@
 {
- "person": "carla@aura-misura.test",
+ "person": "bruno@aura-misura.test",
  "role": "member",
  "call": "list-tasks-tool",
  "arguments": {
@@ -14,7 +14,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"id\":\"01mawbjg3bkbfgd136q7sjsmfq\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Oggi a mezzogiorno\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-18T21:26:36.000000Z\",\"updated_at\":\"2026-12-18T21:26:36.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01mawbhyb7xw230e5pmrdm539r\",\"label\":\"Da fare\"},\"priority\":{\"id\":\"01mawbhyb7xw230e5pmrdm539x\",\"label\":\"Media\"},\"description\":null,\"due_date\":\"2026-12-27T12:00:00.000000Z\"}},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawbjg3bkbfgd136q7sjsmfq\"},{\"id\":\"01mawbjgycmsg1nargh3ckxdhm\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Fra sette giorni, a mezzogiorno\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-10T01:22:08.000000Z\",\"updated_at\":\"2026-12-10T01:22:08.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01mawbhyb7xw230e5pmrdm539r\",\"label\":\"Da fare\"},\"priority\":null,\"description\":null,\"due_date\":\"2027-01-03T12:00:00.000000Z\"}},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01mawbjgycmsg1nargh3ckxdhm\"}],\"page\":1,\"per_page\":3,\"total\":2,\"has_more\":false,\"next_page\":null}",
+    "text": "{\"items\":[{\"id\":\"01maxk3hjvwsc4y6egqw4f8rme\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Oggi a mezzogiorno\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-19T08:57:37.000000Z\",\"updated_at\":\"2026-12-19T08:57:37.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01maxk2cernthvkez48txn935v\",\"label\":\"Da fare\"},\"priority\":{\"id\":\"01maxk2cernthvkez48txn9360\",\"label\":\"Media\"},\"description\":null,\"due_date\":\"2026-12-28T12:00:00.000000Z\"}},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01maxk3hjvwsc4y6egqw4f8rme\"},{\"id\":\"01maxk3kjvwk13ddzkg4mcczvn\",\"type\":\"tasks\",\"attributes\":{\"title\":\"Fra sette giorni, a mezzogiorno\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-10T12:53:09.000000Z\",\"updated_at\":\"2026-12-10T12:53:09.000000Z\",\"custom_fields\":{\"status\":{\"id\":\"01maxk2cernthvkez48txn935v\",\"label\":\"Da fare\"},\"priority\":null,\"description\":null,\"due_date\":\"2027-01-04T12:00:00.000000Z\"}},\"url\":\"http://127.0.0.1:8089/app/aura/tasks?task=01maxk3kjvwk13ddzkg4mcczvn\"}],\"page\":1,\"per_page\":3,\"total\":2,\"has_more\":false,\"next_page\":null}",
     "type": "text"
    }
   ],
@@ -23,46 +23,46 @@
    "items": [
     {
      "attributes": {
-      "created_at": "2026-12-18T21:26:36.000000Z",
+      "created_at": "2026-12-19T08:57:37.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "description": null,
-       "due_date": "2026-12-27T12:00:00.000000Z",
+       "due_date": "2026-12-28T12:00:00.000000Z",
        "priority": {
-        "id": "01mawbhyb7xw230e5pmrdm539x",
+        "id": "01maxk2cernthvkez48txn9360",
         "label": "Media"
        },
        "status": {
-        "id": "01mawbhyb7xw230e5pmrdm539r",
+        "id": "01maxk2cernthvkez48txn935v",
         "label": "Da fare"
        }
       },
       "title": "Oggi a mezzogiorno",
-      "updated_at": "2026-12-18T21:26:36.000000Z"
+      "updated_at": "2026-12-19T08:57:37.000000Z"
      },
-     "id": "01mawbjg3bkbfgd136q7sjsmfq",
+     "id": "01maxk3hjvwsc4y6egqw4f8rme",
      "type": "tasks",
-     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawbjg3bkbfgd136q7sjsmfq"
+     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01maxk3hjvwsc4y6egqw4f8rme"
     },
     {
      "attributes": {
-      "created_at": "2026-12-10T01:22:08.000000Z",
+      "created_at": "2026-12-10T12:53:09.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "description": null,
-       "due_date": "2027-01-03T12:00:00.000000Z",
+       "due_date": "2027-01-04T12:00:00.000000Z",
        "priority": null,
        "status": {
-        "id": "01mawbhyb7xw230e5pmrdm539r",
+        "id": "01maxk2cernthvkez48txn935v",
         "label": "Da fare"
        }
       },
       "title": "Fra sette giorni, a mezzogiorno",
-      "updated_at": "2026-12-10T01:22:08.000000Z"
+      "updated_at": "2026-12-10T12:53:09.000000Z"
      },
-     "id": "01mawbjgycmsg1nargh3ckxdhm",
+     "id": "01maxk3kjvwk13ddzkg4mcczvn",
      "type": "tasks",
-     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01mawbjgycmsg1nargh3ckxdhm"
+     "url": "http://127.0.0.1:8089/app/aura/tasks?task=01maxk3kjvwk13ddzkg4mcczvn"
     }
    ],
    "next_page": null,

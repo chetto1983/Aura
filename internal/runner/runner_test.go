@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/chetto1983/aura/internal/activesources"
 	"github.com/chetto1983/aura/internal/agent"
 	"github.com/chetto1983/aura/internal/agent/agenttest"
 	"github.com/chetto1983/aura/internal/agent/tools"
@@ -50,6 +51,7 @@ func (p preExecPersistProbeTool) Execute(ctx context.Context, _ json.RawMessage)
 
 type identityScopeProbeTool struct {
 	got string
+	ctx context.Context
 }
 
 func (p *identityScopeProbeTool) Spec() tools.Spec {
@@ -62,7 +64,7 @@ func (p *identityScopeProbeTool) Spec() tools.Spec {
 }
 
 func (p *identityScopeProbeTool) Execute(ctx context.Context, _ json.RawMessage) (tools.ToolResult, error) {
-	p.got = identityctx.IdentityID(ctx)
+	p.got, p.ctx = identityctx.IdentityID(ctx), ctx
 	return tools.NewResult(ctx, p.got)
 }
 
@@ -195,6 +197,34 @@ func TestTurnScopesToolsToConversationIdentity(t *testing.T) {
 	}
 	if probe.got != c.IdentityID {
 		t.Fatalf("tool identity scope = %q, want conversation identity %q", probe.got, c.IdentityID)
+	}
+}
+
+// The calls of a run know which turns of the chat its prompt has lost, and a later run its own.
+func TestTurnTellsItsCallsWhatLeftThePrompt(t *testing.T) {
+	probe := &identityScopeProbeTool{}
+	r, conv, _ := newTestRunner(t, agenttest.NewFakeClient(
+		agenttest.ToolCallTurn(agenttest.MakeToolCall("call-1", "identity_scope_probe", `{}`)),
+		agenttest.ToolCallTurn(textResponseCall("call-2", "done")),
+		agenttest.ToolCallTurn(agenttest.MakeToolCall("call-3", "identity_scope_probe", `{}`)),
+		agenttest.ToolCallTurn(textResponseCall("call-4", "done")),
+	))
+	r.registry.Register(probe)
+	convID := newConvID(t)
+	mustCreate(t, r, convID)
+
+	for _, want := range []activesources.Readable{{After: 3, Before: 9}, {}} {
+		conv.unloaded = want
+		probe.ctx = nil
+		if _, err := drain(r.Turn(context.Background(), convID, new("what did we agree?"))); err != nil {
+			t.Fatalf("turn: %v", err)
+		}
+		if probe.ctx == nil {
+			t.Fatal("the tool was not called")
+		}
+		if got := activesources.ReadableFromContext(probe.ctx, convID); got != want {
+			t.Fatalf("the call knows %+v, want %+v", got, want)
+		}
 	}
 }
 

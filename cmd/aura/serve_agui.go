@@ -155,7 +155,7 @@ func wireAGUIServer(ctx context.Context, chat *chatEnv, store *cron.Store, sched
 	if follows := mailFollowAnswers(chat); follows != nil {
 		aguiServer.SetMailFollows(follows)
 	}
-	// What Aura would start from today, on the empty chat.
+	// What Aura would start from today, under the main chat's last message.
 	if page := newProposalsPage(chat); page != nil {
 		aguiServer.SetProposals(page)
 	}
@@ -337,7 +337,7 @@ func wireAGUIServer(ctx context.Context, chat *chatEnv, store *cron.Store, sched
 	mcpWrite := buildMCPWriteProvider(chat.pool, live, execPreparer(chat.cfg))
 	bindMCPServerTool(chat.toolHandles.MCPServer, mcpWrite, live, chat.pool)
 	bindMailFollowTool(chat.toolHandles.MailFollow, chat)
-	skillsWrite := buildSkillsWriteProvider(chat.cfg, chat.pool, skillLoaders)
+	skillsWrite := buildSkillsWriteProvider(chat.cfg, chat.pool, skillLoaders, chat.sandboxRouter)
 	// The plugin board's backend is the chat's too: one implementation behind both surfaces.
 	var invalidateSkills func()
 	if skillLoaders != nil {

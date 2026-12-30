@@ -19,6 +19,7 @@ import (
 
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/channels"
+	"github.com/chetto1983/aura/internal/channels/telegram"
 	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/cron"
 	"github.com/chetto1983/aura/internal/cron/handlers"
@@ -26,11 +27,9 @@ import (
 	"github.com/chetto1983/aura/internal/obs"
 	"github.com/chetto1983/aura/internal/onboarding"
 	"github.com/chetto1983/aura/internal/plugins"
-	"github.com/chetto1983/aura/internal/runner"
 	"github.com/chetto1983/aura/internal/sandbox/usersandbox"
 	"github.com/chetto1983/aura/internal/scoring"
 	"github.com/chetto1983/aura/internal/skills"
-	"github.com/chetto1983/aura/internal/steer"
 )
 
 // nanoCPUsPerCPU converts a whole-CPU count (cfg.Sandbox.CPULimit) to moby's NanoCPUs cgroup
@@ -139,50 +138,17 @@ func buildDispatch(chat *chatEnv, store *cron.Store, reg *channels.Registry, run
 		LapsedPauseCloser: lapsedPauseCloser{runner: chat.run},
 		LapsedMessages:    lapsedMessages{drafts: messagedrafts.NewStore(chat.pool), tasks: store},
 		LapsedOrigin:      chat.conv,
-		// Write the outcome back where it was asked for. The push above finds an operator
-		// who is elsewhere; this answers the one who is still looking at the conversation
-		// they scheduled from. Both are wanted — measured 2026-08-26, a reminder scheduled
-		// in the cockpit was delivered to Telegram while the cockpit conversation ended at
-		// "scheduled ✅" and never learned the outcome.
+		// The push above finds a person who is elsewhere; this writes the outcome in their
+		// chats. Both are wanted — measured 2026-08-26, a reminder scheduled in the cockpit
+		// was delivered to Telegram while the cockpit never learned the outcome.
 		ConversationRecorder: conversationRecorder{store: chat.conv},
+		// After the answer that runs there, if one does.
+		Turns: chat.run,
 		// What was written there is told to the person's devices, when they are not at the cockpit.
 		RunNotices: runNotices,
-		// A task outlives the conversation it was scheduled from: when the operator deletes
-		// that one, the task opens its own and answers there (measured 2026-10-14).
-		TaskConversations: conversationRecorder{store: chat.conv, runner: chat.run},
-		// The record is read on the next turn; the steer copy reaches the turn already
-		// running there (measured 2026-11-28: a run_now job's turn polled and never saw it).
-		Steer: schedulerSteerOrNil(chat.steer, chat.run),
+		// Which chat that is: the one it was asked for in, or the person's main one.
+		TaskConversations: conversationRecorder{store: chat.conv, runner: chat.run, telegram: telegram.New(chat.pool)},
 	})
-}
-
-// schedulerSteer adapts the steer queue onto cron.ReportSteerer, binding the scheduler source
-// so cron imports no steer package, and pushes only while the owner's turn runs in the
-// conversation: a row left for a later turn would reach it a second time beside the record
-// already in its history, or start an unrequested follow-on turn.
-type schedulerSteer struct {
-	pusher interface {
-		Push(conv, source, text string) error
-	}
-	live interface {
-		TurnLive(identityID, convID string) bool
-	}
-}
-
-func (s schedulerSteer) SteerReport(identityID, conversationID, text string) error {
-	if !s.live.TurnLive(identityID, conversationID) {
-		return nil
-	}
-	return s.pusher.Push(conversationID, steer.SourceScheduler, text)
-}
-
-// schedulerSteerOrNil keeps a missing store or runner a nil interface: a nil pointer boxed into
-// cron.ReportSteerer would read as configured and be dereferenced on the first report.
-func schedulerSteerOrNil(store *steer.PostgresStore, run *runner.Runner) cron.ReportSteerer {
-	if store == nil || run == nil {
-		return nil
-	}
-	return schedulerSteer{pusher: store, live: run}
 }
 
 func newCronAgentDeps(chat *chatEnv, store *cron.Store) handlers.AgentDeps {

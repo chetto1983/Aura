@@ -134,7 +134,7 @@ describe('CreditPanel — the billing surface', () => {
     expect(await optionNames('Reset interval')).toEqual(['Daily', 'Weekly', 'Monthly']);
   });
 
-  // The three tiers are ContextBudgetGauge's own, imported by name — 70 and 90, not new numbers.
+  // The three tiers are footerMetrics' own, imported by name — 70 and 90, not new numbers.
   it.each([
     { percent: 69, fill: 'bg-accent' },
     { percent: 70, fill: 'bg-warning' },

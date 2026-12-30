@@ -18,8 +18,9 @@ interface ApprovalValuesProps {
 /**
  * What an approval asks to approve. A tool's call shows every value whole, beside its name or,
  * with line breaks, under it, and the thread scrolls: a box of their own hid lines and the
- * recipient behind a second scrollbar. An agent_job's consent reads as its own card; any other
- * approval, and a card whose params do not parse, is its text.
+ * recipient behind a second scrollbar. A call whose target stands for its only value is its tail.
+ * An agent_job's consent reads as its own card; any other approval, and a card whose params do not
+ * parse, is its text.
  */
 export function ApprovalValues({ approval, field }: ApprovalValuesProps) {
   const { t } = useTranslation();
@@ -47,45 +48,47 @@ export function ApprovalValues({ approval, field }: ApprovalValuesProps) {
     pairs[index]?.field !== undefined || pairs[index]?.value.includes('\n') === true;
   return (
     <div className="flex flex-col gap-1.5 text-[0.8125rem] leading-snug">
-      <dl
-        data-testid="approval-args"
-        className="grid grid-cols-[fit-content(40%)_minmax(0,1fr)] gap-x-3 gap-y-1 rounded-lg bg-bg/50 px-3 py-2 select-text"
-      >
-        {pairs.map(({ name, value, field: written, edited }, index) => (
-          <div
-            // By position: the arguments never reorder, and a call may repeat a name.
-            key={index}
-            className={cn(
-              'col-span-2',
-              !stacked(index) && name !== '' && 'grid grid-cols-subgrid',
-              // A rule on both sides of a value with lines: where it ends must be plain to see.
-              index > 0 &&
-                (stacked(index) || stacked(index - 1)) &&
-                'mt-0.5 border-t border-border pt-1.5',
-            )}
-          >
-            {name === '' ? null : (
-              <dt className="wrap-anywhere text-text-muted">
-                {written === undefined ? (
-                  name
-                ) : (
-                  <Label
-                    htmlFor={written.id}
-                    className="pb-1 text-[0.8125rem] font-normal text-text-muted"
-                  >
-                    {name}
-                  </Label>
-                )}
-                {edited && stacked(index) ? mark : null}
-              </dt>
-            )}
-            <dd className="whitespace-pre-wrap wrap-anywhere">
-              {written?.control ?? value}
-              {edited && !stacked(index) ? mark : null}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      {pairs.length === 0 ? null : (
+        <dl
+          data-testid="approval-args"
+          className="grid grid-cols-[fit-content(40%)_minmax(0,1fr)] gap-x-3 gap-y-1 rounded-lg bg-bg/50 px-3 py-2 select-text"
+        >
+          {pairs.map(({ name, value, field: written, edited }, index) => (
+            <div
+              // By position: the arguments never reorder, and a call may repeat a name.
+              key={index}
+              className={cn(
+                'col-span-2',
+                !stacked(index) && name !== '' && 'grid grid-cols-subgrid',
+                // A rule on both sides of a value with lines: where it ends must be plain to see.
+                index > 0 &&
+                  (stacked(index) || stacked(index - 1)) &&
+                  'mt-0.5 border-t border-border pt-1.5',
+              )}
+            >
+              {name === '' ? null : (
+                <dt className="wrap-anywhere text-text-muted">
+                  {written === undefined ? (
+                    name
+                  ) : (
+                    <Label
+                      htmlFor={written.id}
+                      className="pb-1 text-[0.8125rem] font-normal text-text-muted"
+                    >
+                      {name}
+                    </Label>
+                  )}
+                  {edited && stacked(index) ? mark : null}
+                </dt>
+              )}
+              <dd className="whitespace-pre-wrap wrap-anywhere">
+                {written?.control ?? value}
+                {edited && !stacked(index) ? mark : null}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
       {tail === '' ? null : (
         <p className="px-3 whitespace-pre-wrap wrap-anywhere text-text-muted">{tail}</p>
       )}

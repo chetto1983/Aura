@@ -33,7 +33,7 @@ func TestListTurnAttachmentsCarryTheirTurnsSeq(t *testing.T) {
 		}
 	}
 
-	got, err := s.ListTurnAttachments(ctx, convID)
+	got, err := s.ListTurnAttachments(ctx, convID, SeqSpan{})
 	if err != nil {
 		t.Fatalf("ListTurnAttachments: %v", err)
 	}
@@ -44,7 +44,7 @@ func TestListTurnAttachmentsCarryTheirTurnsSeq(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("ListTurnAttachments = %+v, want %+v", got, want)
 	}
-	if _, err := s.ListTurnAttachments(ctx, "not-a-uuid"); err == nil {
+	if _, err := s.ListTurnAttachments(ctx, "not-a-uuid", SeqSpan{}); err == nil {
 		t.Fatal("ListTurnAttachments accepted a malformed conversation id")
 	}
 }

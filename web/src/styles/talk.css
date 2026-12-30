@@ -1,0 +1,127 @@
+/* The talk (spec 2026-12-27, section 1.9): each speaker in a bubble, the messages of one answer
+   close together, and a message's actions out of the way until it is pointed at. */
+
+.aura-bubble {
+  width: fit-content;
+  max-width: 80%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  border-radius: 1.25rem;
+  padding: 0.625rem 1rem;
+  background: var(--color-surface-3);
+}
+
+.aura-bubble > * + * {
+  margin-top: 0.5rem;
+}
+
+/* The person's own, at the right. */
+[data-message-role='user'] .aura-bubble {
+  background: var(--color-accent);
+}
+
+[data-message-role='user'] .aura-bubble,
+[data-message-role='user'] .aura-bubble * {
+  color: var(--color-accent-text);
+}
+
+[data-message-role='assistant']:not([data-stopped]) + [data-message-role='assistant'] {
+  margin-top: 0.25rem;
+}
+
+[data-message-role] {
+  position: relative;
+  outline: none;
+  anchor-scope: --aura-end;
+}
+
+/* The last bubble of a message is the one that keeps the name. */
+[data-message-role] .aura-bubble {
+  anchor-name: --aura-end;
+}
+
+/* Out of the way and over nothing until it is asked for. */
+[data-message-actions] {
+  position: absolute;
+  z-index: 10;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  width: max-content;
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* A stopped answer has nothing to copy and only the way to ask again: it stands under the box,
+   which is as wide as the column. */
+[data-message-role][data-stopped] > [data-message-actions] {
+  position: static;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* A pointer on a wide screen. */
+@media (pointer: fine) and (min-width: 40rem) {
+  /* Under the message, in room of its own, at the speaker's side: where a table, a card, a picture
+     or a file ends the message nothing may be drawn over it, and a browser that cannot anchor has
+     the same place. */
+  [data-message-role] > [data-message-actions] {
+    position: static;
+    align-self: flex-start;
+  }
+
+  [data-message-role='user'] > [data-message-actions] {
+    align-self: flex-end;
+  }
+
+  /* An answer still being written may end with a table now and with prose next: its row takes no
+     room and covers nothing, and is there only where it can stand beside a bubble. */
+  [data-message-role][data-running] > [data-message-actions] {
+    display: none;
+  }
+
+  /* Beside the last bubble, at its middle, where the message ends with one. The width is the room
+     left beside it, so that a row with the branch arrows too wraps inside the column. */
+  @supports (anchor-scope: --aura-end) {
+    [data-message-role='assistant']
+      > [data-message-content]:has(> :last-child > [data-status] > .aura-bubble:last-child)
+      + [data-message-actions] {
+      position: absolute;
+      position-anchor: --aura-end;
+      /* A long answer's middle is off the screen at its end: the row stays near the end. */
+      inset: max(anchor(center) - 22px, anchor(bottom) - 10rem) auto auto anchor(right);
+      width: auto;
+      display: flex;
+    }
+
+    [data-message-role='user']:has(> .aura-bubble) > [data-message-actions] {
+      position: absolute;
+      position-anchor: --aura-end;
+      inset: calc(anchor(center) - 22px) anchor(left) auto auto;
+      width: auto;
+    }
+  }
+
+  [data-message-role]:hover > [data-message-actions],
+  [data-message-role]:focus-within > [data-message-actions] {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* Room for the actions beside a long bubble. */
+  [data-message-role] .aura-bubble {
+    max-width: min(80%, 100% - 11.5rem);
+  }
+}
+
+/* A finger, or a screen with no room beside: the actions stand under the last message, and under
+   the one that is touched. */
+@media (pointer: coarse), (width < 40rem) {
+  [data-message-role][data-last] > [data-message-actions],
+  [data-message-role]:focus-within > [data-message-actions] {
+    position: static;
+    opacity: 1;
+    pointer-events: auto;
+  }
+}

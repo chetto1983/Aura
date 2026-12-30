@@ -1,0 +1,16 @@
+{
+ "name": "link-note-to-nothing",
+ "prepare": [],
+ "steps": [
+  {"person": "bruno@aura-misura.test", "role": "member", "headers": {"X-Aura-Actor-Role":"parent","X-Aura-Actor-Run-Id":"turn-0a11ce00-0000-4000-8000-000000000001"}, "call": "attach-note-to-entities-tool",
+   "arguments": {"company_ids":[],"id":"01maxk3p05jtz2fsrf9xdfyyjv"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"data":{"attributes":{"companies_count":0,"created_at":"2026-11-19T16:37:14.000000Z","creation_source":"mcp","custom_fields":{"body":"<p>Ancora <strong>niente</strong></p>"},"opportunities_count":0,"people_count":0,"title":"Nota sola, corretta","updated_at":"2026-12-08T23:13:09.000000Z"},"id":"01maxk3p05jtz2fsrf9xdfyyjv","type":"notes"},"relationship_counts":{"companies":0,"opportunities":0,"people":0}},"type":"text"}],"structuredContent":{"data":{"attributes":{"companies_count":0,"created_at":"2026-11-19T16:37:14.000000Z","creation_source":"mcp","custom_fields":{"body":"<p>Ancora <strong>niente</strong></p>"},"opportunities_count":0,"people_count":0,"title":"Nota sola, corretta","updated_at":"2026-12-08T23:13:09.000000Z"},"id":"01maxk3p05jtz2fsrf9xdfyyjv","type":"notes"},"relationship_counts":{"companies":0,"opportunities":0,"people":0}}},
+   "rows": []},
+  {"person": "bruno@aura-misura.test", "role": "member", "headers": {"X-Aura-Actor-Role":"parent","X-Aura-Actor-Run-Id":"turn-0a11ce00-0000-4000-8000-000000000001"}, "call": "detach-note-from-entities-tool",
+   "arguments": {"company_ids":[],"id":"01maxk3p05jtz2fsrf9xdfyyjv"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"data":{"attributes":{"companies_count":0,"created_at":"2026-11-19T16:37:14.000000Z","creation_source":"mcp","custom_fields":{"body":"<p>Ancora <strong>niente</strong></p>"},"opportunities_count":0,"people_count":0,"title":"Nota sola, corretta","updated_at":"2026-12-08T23:13:09.000000Z"},"id":"01maxk3p05jtz2fsrf9xdfyyjv","type":"notes"},"relationship_counts":{"companies":0,"opportunities":0,"people":0}},"type":"text"}],"structuredContent":{"data":{"attributes":{"companies_count":0,"created_at":"2026-11-19T16:37:14.000000Z","creation_source":"mcp","custom_fields":{"body":"<p>Ancora <strong>niente</strong></p>"},"opportunities_count":0,"people_count":0,"title":"Nota sola, corretta","updated_at":"2026-12-08T23:13:09.000000Z"},"id":"01maxk3p05jtz2fsrf9xdfyyjv","type":"notes"},"relationship_counts":{"companies":0,"opportunities":0,"people":0}}},
+   "rows": []}
+ ]
+}

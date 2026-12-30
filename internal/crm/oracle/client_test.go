@@ -123,7 +123,10 @@ func (c *client) exchange(t *testing.T, p person, method, path string, body any,
 	}
 	request.Header.Set("Authorization", "Bearer "+c.tokens[p.Subject])
 	request.Header.Set("X-Aura-Identity-Role", p.Role)
-	request.Header.Set("Accept", "application/json, text/event-stream")
+	request.Header.Set("Accept", "application/json")
+	if path == "/mcp" {
+		request.Header.Set("Accept", "application/json, text/event-stream")
+	}
 	request.Header.Set("Content-Type", "application/json")
 	for name, value := range headers {
 		request.Header.Set(name, value)

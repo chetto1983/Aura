@@ -65,8 +65,8 @@ type Job struct {
 	// slipped fire. The backup handler emits the SC#3 missed-past-the-window alert
 	// from it; a zero value means this is a normal on-time run.
 	MissedSince time.Time
-	// OriginConversationID is the conversation UUID the task was scheduled from (may be
-	// empty for a task with no origin). It is the gateway ledger key for a headless
+	// OriginConversationID is the conversation UUID the run works in (cron's task_home.go; may be
+	// empty). It is the gateway ledger key for a headless
 	// agent_job so a mutating denial is durably recorded on a real conversation UUID
 	// (Open Q1) — the flat "agent_job-<runID>" session never keys the ledger.
 	OriginConversationID string

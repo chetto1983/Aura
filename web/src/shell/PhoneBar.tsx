@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronLeft, Menu } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { AgentPresence } from '../chat/presence/AgentPresence';
+import { Dot } from '@/components/Dot';
 import { Button } from '@/components/ui/button';
 
 interface PhoneBarProps {
@@ -9,6 +10,8 @@ interface PhoneBarProps {
   /** Present on a page opened from another: an arrow takes the menu button's place. */
   readonly onBack?: (() => void) | undefined;
   readonly updateWaiting: boolean;
+  /** A chat the menu lists has a dot. */
+  readonly unread?: boolean;
   readonly pendingCount: number;
   readonly onAura: () => void;
   /** Present where the title opens something: it becomes a button with a small arrow. */
@@ -25,6 +28,7 @@ export function PhoneBar({
   onMenu,
   onBack,
   updateWaiting,
+  unread = false,
   pendingCount,
   onAura,
   onTitle,
@@ -32,6 +36,13 @@ export function PhoneBar({
   panelOpen = false,
 }: PhoneBarProps) {
   const { t } = useTranslation();
+  // One dot whatever waits behind the menu; the name says what.
+  const menuName = [
+    t(updateWaiting ? 'phone.menuUpdate' : 'phone.menu'),
+    unread ? t('conversations.unread') : '',
+  ]
+    .filter(Boolean)
+    .join(', ');
   const auraName = [
     t('activity.toggleAria'),
     pendingCount > 0 ? t('phone.waiting', { count: pendingCount }) : '',
@@ -46,17 +57,13 @@ export function PhoneBar({
           type="button"
           variant="ghost"
           size="icon"
-          aria-label={t(updateWaiting ? 'phone.menuUpdate' : 'phone.menu')}
+          aria-label={menuName}
           onClick={onMenu}
           className={EDGE_BUTTON}
         >
           <Menu aria-hidden="true" className="size-6" />
-          {updateWaiting ? (
-            <span
-              aria-hidden="true"
-              data-testid="update-dot"
-              className="absolute top-2.5 right-2.5 size-2 rounded-full bg-info"
-            />
+          {updateWaiting || unread ? (
+            <Dot testId="menu-dot" className="absolute top-2.5 right-2.5" />
           ) : null}
         </Button>
       ) : (
@@ -85,11 +92,7 @@ export function PhoneBar({
             <span className="relative shrink-0">
               <ChevronDown aria-hidden="true" className="size-4 text-text-muted" />
               {titleBusy ? (
-                <span
-                  aria-hidden="true"
-                  data-testid="title-busy-dot"
-                  className="absolute -top-0.5 -right-1 size-2 rounded-full bg-accent-text"
-                />
+                <Dot testId="title-busy-dot" className="absolute -top-0.5 -right-1" />
               ) : null}
             </span>
             <span className="sr-only">

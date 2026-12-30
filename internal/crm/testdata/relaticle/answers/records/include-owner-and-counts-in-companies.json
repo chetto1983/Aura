@@ -15,7 +15,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"id\":\"01mawbj7kd7r48q3rb9g4md1gh\",\"type\":\"companies\",\"attributes\":{\"name\":\"Società Àgorà & Figli\",\"account_owner_id\":\"01mawbj3y999bj4xxzx4kct1qb\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-27T17:31:04.000000Z\",\"updated_at\":\"2026-12-27T17:54:34.000000Z\",\"custom_fields\":{\"icp\":true,\"domains\":[{\"id\":\"agora.example\",\"label\":\"agora.example\"}],\"linkedin\":[{\"id\":\"https://linkedin.example/company/Agora\",\"label\":\"https://linkedin.example/company/Agora\"}],\"settore\":\"Quadri elettrici\",\"indirizzo\":\"Via Prova 1\\n20100 Milano\",\"profilo\":\"<p>Nuovo <em>testo</em></p>\",\"dipendenti\":43,\"fatturato\":1234567.89,\"cliente_dal\":\"2025-11-23T00:00:00.000000Z\",\"ultima_visita\":\"2026-12-25T08:15:00.000000Z\",\"fornitore\":false,\"contratto_firmato\":true,\"colore\":\"#0A80EA\",\"email_amministrazione\":[{\"id\":\"Conti@Agora.example\",\"label\":\"Conti@Agora.example\"}],\"centralino\":[{\"id\":\"+3902123456\",\"label\":\"+3902123456\"}],\"sito\":[{\"id\":\"agora.example/Prodotti\",\"label\":\"agora.example/Prodotti\"}],\"etichette\":[{\"id\":\"Cliente\",\"label\":\"Cliente\"},{\"id\":\"vip\",\"label\":\"vip\"},{\"id\":\"2026\",\"label\":\"2026\"}],\"zona\":{\"id\":\"01mawbj5wsxgkh7fqpw788jjna\",\"label\":\"Centro\"},\"pagamento\":{\"id\":\"01mawbj5zcqp7kshh29svjaxf2\",\"label\":\"Bonifico\"},\"dimensione\":{\"id\":\"01mawbj6276t54kq9revjxba9h\",\"label\":\"Media\"},\"interessi\":[{\"id\":\"01mawbj65de93q6ezwxdtdfnfr\",\"label\":\"Luci\"}],\"certificazioni\":[{\"id\":\"01mawbj683vcccwnkh6f62491e\",\"label\":\"ISO 9001\"},{\"id\":\"01mawbj68csc1nptpbat5tqfp9\",\"label\":\"ISO 14001\"}]},\"tasks_count\":2,\"notes_count\":6},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawbj7kd7r48q3rb9g4md1gh\",\"creator\":{\"id\":\"01mawbj3hbjjdmr3265hra95ga\",\"name\":\"Anna Prova\",\"email\":\"anna@aura-misura.test\"},\"accountOwner\":{\"id\":\"01mawbj3y999bj4xxzx4kct1qb\",\"name\":\"Bruno Prova\",\"email\":\"bruno@aura-misura.test\"}},{\"id\":\"01mawbj7z9gez62qk9r9cv1gkf\",\"type\":\"companies\",\"attributes\":{\"name\":\"100%_ok\\\\\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-23T16:24:04.000000Z\",\"updated_at\":\"2026-12-23T16:24:04.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":\"sconto 50%_netto\\\\\",\"indirizzo\":null,\"profilo\":null,\"dipendenti\":0,\"fatturato\":0,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":{\"id\":\"01mawbj5wjck1g60zre4w40m94\",\"label\":\"Nord\"},\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]},\"tasks_count\":0,\"notes_count\":0},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawbj7z9gez62qk9r9cv1gkf\",\"creator\":{\"id\":\"01mawbj468vy8w5nj9qbm0szvg\",\"name\":\"Carla Prova\",\"email\":\"carla@aura-misura.test\"},\"accountOwner\":null},{\"id\":\"01mawbj887dwy83w0t5td7hdrs\",\"type\":\"companies\",\"attributes\":{\"name\":\"Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Fine del nome 1\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-19T15:17:04.000000Z\",\"updated_at\":\"2026-12-19T15:17:04.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":1200,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]},\"tasks_count\":0,\"notes_count\":0},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01mawbj887dwy83w0t5td7hdrs\",\"creator\":{\"id\":\"01mawbj4nw9b3e5j35c901p1py\",\"name\":\"Elena Prova\",\"email\":\"elena@aura-misura.test\"},\"accountOwner\":null}],\"page\":1,\"per_page\":3,\"total\":12,\"has_more\":true,\"next_page\":2}",
+    "text": "{\"items\":[{\"id\":\"01maxk2xqyhpxezww6s8k7jq69\",\"type\":\"companies\",\"attributes\":{\"name\":\"Società Àgorà & Figli\",\"account_owner_id\":\"01maxk2phb5kpd638aqn36wmwz\",\"creation_source\":\"mcp\",\"created_at\":\"2026-12-28T05:02:05.000000Z\",\"updated_at\":\"2026-12-28T05:25:35.000000Z\",\"custom_fields\":{\"icp\":true,\"domains\":[{\"id\":\"agora.example\",\"label\":\"agora.example\"}],\"linkedin\":[{\"id\":\"https://linkedin.example/company/Agora\",\"label\":\"https://linkedin.example/company/Agora\"}],\"settore\":\"Quadri elettrici\",\"indirizzo\":\"Via Prova 1\\n20100 Milano\",\"profilo\":\"<p>Nuovo <em>testo</em></p>\",\"dipendenti\":43,\"fatturato\":1234567.89,\"cliente_dal\":\"2025-11-24T00:00:00.000000Z\",\"ultima_visita\":\"2026-12-26T08:15:00.000000Z\",\"fornitore\":false,\"contratto_firmato\":true,\"colore\":\"#0A80EA\",\"email_amministrazione\":[{\"id\":\"Conti@Agora.example\",\"label\":\"Conti@Agora.example\"}],\"centralino\":[{\"id\":\"+3902123456\",\"label\":\"+3902123456\"}],\"sito\":[{\"id\":\"agora.example/Prodotti\",\"label\":\"agora.example/Prodotti\"}],\"etichette\":[{\"id\":\"Cliente\",\"label\":\"Cliente\"},{\"id\":\"vip\",\"label\":\"vip\"},{\"id\":\"2026\",\"label\":\"2026\"}],\"zona\":{\"id\":\"01maxk2t9a3rcckaavqxr8sjty\",\"label\":\"Centro\"},\"pagamento\":{\"id\":\"01maxk2te5ygpgsj526fwwmk9g\",\"label\":\"Bonifico\"},\"dimensione\":{\"id\":\"01maxk2tmfxgy7cxztnnrwj4ed\",\"label\":\"Media\"},\"interessi\":[{\"id\":\"01maxk2tv777b6y4scj88y615v\",\"label\":\"Luci\"}],\"certificazioni\":[{\"id\":\"01maxk2v00zj1cb89pw5awwfv3\",\"label\":\"ISO 9001\"},{\"id\":\"01maxk2v0gy1b8zec6a123e5s1\",\"label\":\"ISO 14001\"}]},\"tasks_count\":2,\"notes_count\":6},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maxk2xqyhpxezww6s8k7jq69\",\"creator\":{\"id\":\"01maxk2ma5k4g5mw1kmyhdht9y\",\"name\":\"Anna Prova\",\"email\":\"anna@aura-misura.test\"},\"accountOwner\":{\"id\":\"01maxk2phb5kpd638aqn36wmwz\",\"name\":\"Bruno Prova\",\"email\":\"bruno@aura-misura.test\"}},{\"id\":\"01maxk2yfv8e1kzh87y3jv9rn0\",\"type\":\"companies\",\"attributes\":{\"name\":\"100%_ok\\\\\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-24T03:55:05.000000Z\",\"updated_at\":\"2026-12-24T03:55:05.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[],\"linkedin\":[],\"settore\":\"sconto 50%_netto\\\\\",\"indirizzo\":null,\"profilo\":null,\"dipendenti\":0,\"fatturato\":0,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[],\"etichette\":[],\"zona\":{\"id\":\"01maxk2t8vrvgjv22ma0z3423y\",\"label\":\"Nord\"},\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]},\"tasks_count\":0,\"notes_count\":0},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maxk2yfv8e1kzh87y3jv9rn0\",\"creator\":{\"id\":\"01maxk2q0e7vh937aqxqrvn630\",\"name\":\"Carla Prova\",\"email\":\"carla@aura-misura.test\"},\"accountOwner\":null},{\"id\":\"01maxk2z6jz2r28wrq19nbh201\",\"type\":\"companies\",\"attributes\":{\"name\":\"Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Fine del nome 1\",\"account_owner_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-20T02:48:05.000000Z\",\"updated_at\":\"2026-12-20T02:48:05.000000Z\",\"custom_fields\":{\"icp\":null,\"domains\":[{\"id\":\"via.example\",\"label\":\"via.example\"}],\"linkedin\":[],\"settore\":null,\"indirizzo\":null,\"profilo\":null,\"dipendenti\":1200,\"fatturato\":null,\"cliente_dal\":null,\"ultima_visita\":null,\"fornitore\":null,\"contratto_firmato\":null,\"colore\":null,\"email_amministrazione\":[],\"centralino\":[],\"sito\":[{\"id\":\"https://lunga.example/a\",\"label\":\"https://lunga.example/a\"}],\"etichette\":[],\"zona\":null,\"pagamento\":null,\"dimensione\":null,\"interessi\":[],\"certificazioni\":[]},\"tasks_count\":0,\"notes_count\":0},\"url\":\"http://127.0.0.1:8089/app/aura/companies/01maxk2z6jz2r28wrq19nbh201\",\"creator\":{\"id\":\"01maxk2qrmmaz19f9xcpsr6v1x\",\"name\":\"Elena Prova\",\"email\":\"elena@aura-misura.test\"},\"accountOwner\":null}],\"page\":1,\"per_page\":3,\"total\":12,\"has_more\":true,\"next_page\":2}",
     "type": "text"
    }
   ],
@@ -25,12 +25,12 @@
     {
      "accountOwner": {
       "email": "bruno@aura-misura.test",
-      "id": "01mawbj3y999bj4xxzx4kct1qb",
+      "id": "01maxk2phb5kpd638aqn36wmwz",
       "name": "Bruno Prova"
      },
      "attributes": {
-      "account_owner_id": "01mawbj3y999bj4xxzx4kct1qb",
-      "created_at": "2026-12-27T17:31:04.000000Z",
+      "account_owner_id": "01maxk2phb5kpd638aqn36wmwz",
+      "created_at": "2026-12-28T05:02:05.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "centralino": [
@@ -41,19 +41,19 @@
        ],
        "certificazioni": [
         {
-         "id": "01mawbj683vcccwnkh6f62491e",
+         "id": "01maxk2v00zj1cb89pw5awwfv3",
          "label": "ISO 9001"
         },
         {
-         "id": "01mawbj68csc1nptpbat5tqfp9",
+         "id": "01maxk2v0gy1b8zec6a123e5s1",
          "label": "ISO 14001"
         }
        ],
-       "cliente_dal": "2025-11-23T00:00:00.000000Z",
+       "cliente_dal": "2025-11-24T00:00:00.000000Z",
        "colore": "#0A80EA",
        "contratto_firmato": true,
        "dimensione": {
-        "id": "01mawbj6276t54kq9revjxba9h",
+        "id": "01maxk2tmfxgy7cxztnnrwj4ed",
         "label": "Media"
        },
        "dipendenti": 43,
@@ -89,7 +89,7 @@
        "indirizzo": "Via Prova 1\n20100 Milano",
        "interessi": [
         {
-         "id": "01mawbj65de93q6ezwxdtdfnfr",
+         "id": "01maxk2tv777b6y4scj88y615v",
          "label": "Luci"
         }
        ],
@@ -100,7 +100,7 @@
         }
        ],
        "pagamento": {
-        "id": "01mawbj5zcqp7kshh29svjaxf2",
+        "id": "01maxk2te5ygpgsj526fwwmk9g",
         "label": "Bonifico"
        },
        "profilo": "<p>Nuovo <em>testo</em></p>",
@@ -111,31 +111,31 @@
          "label": "agora.example/Prodotti"
         }
        ],
-       "ultima_visita": "2026-12-25T08:15:00.000000Z",
+       "ultima_visita": "2026-12-26T08:15:00.000000Z",
        "zona": {
-        "id": "01mawbj5wsxgkh7fqpw788jjna",
+        "id": "01maxk2t9a3rcckaavqxr8sjty",
         "label": "Centro"
        }
       },
       "name": "Società Àgorà & Figli",
       "notes_count": 6,
       "tasks_count": 2,
-      "updated_at": "2026-12-27T17:54:34.000000Z"
+      "updated_at": "2026-12-28T05:25:35.000000Z"
      },
      "creator": {
       "email": "anna@aura-misura.test",
-      "id": "01mawbj3hbjjdmr3265hra95ga",
+      "id": "01maxk2ma5k4g5mw1kmyhdht9y",
       "name": "Anna Prova"
      },
-     "id": "01mawbj7kd7r48q3rb9g4md1gh",
+     "id": "01maxk2xqyhpxezww6s8k7jq69",
      "type": "companies",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01mawbj7kd7r48q3rb9g4md1gh"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01maxk2xqyhpxezww6s8k7jq69"
     },
     {
      "accountOwner": null,
      "attributes": {
       "account_owner_id": null,
-      "created_at": "2026-12-23T16:24:04.000000Z",
+      "created_at": "2026-12-24T03:55:05.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "centralino": [],
@@ -160,29 +160,29 @@
        "sito": [],
        "ultima_visita": null,
        "zona": {
-        "id": "01mawbj5wjck1g60zre4w40m94",
+        "id": "01maxk2t8vrvgjv22ma0z3423y",
         "label": "Nord"
        }
       },
       "name": "100%_ok\\",
       "notes_count": 0,
       "tasks_count": 0,
-      "updated_at": "2026-12-23T16:24:04.000000Z"
+      "updated_at": "2026-12-24T03:55:05.000000Z"
      },
      "creator": {
       "email": "carla@aura-misura.test",
-      "id": "01mawbj468vy8w5nj9qbm0szvg",
+      "id": "01maxk2q0e7vh937aqxqrvn630",
       "name": "Carla Prova"
      },
-     "id": "01mawbj7z9gez62qk9r9cv1gkf",
+     "id": "01maxk2yfv8e1kzh87y3jv9rn0",
      "type": "companies",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01mawbj7z9gez62qk9r9cv1gkf"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01maxk2yfv8e1kzh87y3jv9rn0"
     },
     {
      "accountOwner": null,
      "attributes": {
       "account_owner_id": null,
-      "created_at": "2026-12-19T15:17:04.000000Z",
+      "created_at": "2026-12-20T02:48:05.000000Z",
       "creation_source": "mcp",
       "custom_fields": {
        "centralino": [],
@@ -192,7 +192,12 @@
        "contratto_firmato": null,
        "dimensione": null,
        "dipendenti": 1200,
-       "domains": [],
+       "domains": [
+        {
+         "id": "via.example",
+         "label": "via.example"
+        }
+       ],
        "email_amministrazione": [],
        "etichette": [],
        "fatturato": null,
@@ -204,23 +209,28 @@
        "pagamento": null,
        "profilo": null,
        "settore": null,
-       "sito": [],
+       "sito": [
+        {
+         "id": "https://lunga.example/a",
+         "label": "https://lunga.example/a"
+        }
+       ],
        "ultima_visita": null,
        "zona": null
       },
       "name": "Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Lunghissima àè Fine del nome 1",
       "notes_count": 0,
       "tasks_count": 0,
-      "updated_at": "2026-12-19T15:17:04.000000Z"
+      "updated_at": "2026-12-20T02:48:05.000000Z"
      },
      "creator": {
       "email": "elena@aura-misura.test",
-      "id": "01mawbj4nw9b3e5j35c901p1py",
+      "id": "01maxk2qrmmaz19f9xcpsr6v1x",
       "name": "Elena Prova"
      },
-     "id": "01mawbj887dwy83w0t5td7hdrs",
+     "id": "01maxk2z6jz2r28wrq19nbh201",
      "type": "companies",
-     "url": "http://127.0.0.1:8089/app/aura/companies/01mawbj887dwy83w0t5td7hdrs"
+     "url": "http://127.0.0.1:8089/app/aura/companies/01maxk2z6jz2r28wrq19nbh201"
     }
    ],
    "next_page": 2,

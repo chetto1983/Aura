@@ -622,7 +622,7 @@
       "active": true,
       "code": "emails",
       "currency": null,
-      "id": "01mawbhyb57b86tcs5fwsb5yms",
+      "id": "01maxk2cenjrh4jw366mbr2azb",
       "name": "Email",
       "system": true,
       "type": "email"
@@ -631,7 +631,7 @@
       "active": true,
       "code": "phone_number",
       "currency": null,
-      "id": "01mawbhyb57b86tcs5fwsb5ymt",
+      "id": "01maxk2cep2dtx7s49bc9939ab",
       "name": "Telefono",
       "system": false,
       "type": "phone"
@@ -640,7 +640,7 @@
       "active": true,
       "code": "job_title",
       "currency": null,
-      "id": "01mawbhyb57b86tcs5fwsb5ymv",
+      "id": "01maxk2cep2dtx7s49bc9939ac",
       "name": "Qualifica",
       "system": false,
       "type": "text"
@@ -649,7 +649,7 @@
       "active": true,
       "code": "linkedin",
       "currency": null,
-      "id": "01mawbhyb69hhhw848kbxek59t",
+      "id": "01maxk2cep2dtx7s49bc9939ad",
       "name": "LinkedIn",
       "system": false,
       "type": "link"
@@ -658,7 +658,7 @@
       "active": true,
       "code": "compleanno",
       "currency": null,
-      "id": "01mawbj6cwacq1xtr35x73pwba",
+      "id": "01maxk2v9jwy8sq2eyf0crxytr",
       "name": "Compleanno",
       "system": false,
       "type": "date"
@@ -667,7 +667,7 @@
       "active": false,
       "code": "soprannome",
       "currency": null,
-      "id": "01mawbj6f386wch2k52f3ejjc4",
+      "id": "01maxk2ve60q40n27qbrnahbef",
       "name": "Soprannome",
       "system": false,
       "type": "text"

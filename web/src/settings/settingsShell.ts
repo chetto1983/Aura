@@ -60,7 +60,8 @@ export function useSettingsLink(onOpen: () => void) {
     }
 
     const seen = visiblePages(isAdmin || !answered, authula ?? false);
-    const way = seen.includes(page) ? wayTo(page.id) : [];
+    // By id: a member's Spending is a page of another group than the one in the table.
+    const way = seen.some(({ id }) => id === page.id) ? wayTo(page.id) : [];
     async function follow() {
       // One at a time: a navigation still on its way is dropped by the next.
       await navigate('/', {

@@ -13,6 +13,8 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 // makeTask inserts a task at the given status and registers cleanup, returning its id.
@@ -62,27 +64,45 @@ func TestListManageableTasks_IncludesPendingApproval(t *testing.T) {
 	}
 }
 
-// TestSetTaskOrigin_MovesTheTaskIntoItsNewConversation: the conversation a task answers in
-// is durable, so a task moved out of a deleted conversation (task_home.go) stays moved.
-func TestSetTaskOrigin_MovesTheTaskIntoItsNewConversation(t *testing.T) {
+// The conversation a task answers in is durable, so a task moved to the main chat (task_home.go) stays
+// moved. The call that made it stays behind: a provider gives the same id to calls of two chats, and
+// one of the main chat must make a task of its own there.
+func TestAMovedTaskLeavesItsCallBehind(t *testing.T) {
 	pool := migratedPool(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	s := New(pool)
-
-	id := makeTask(t, s, ctx, KindAgentJob, "active")
-	const own = "01a139ef-0000-7000-8000-000000000001"
-	if err := s.SetTaskOrigin(ctx, id, own); err != nil {
-		t.Fatalf("SetTaskOrigin: %v", err)
+	owner, main := uuid.NewString(), uuid.NewString()
+	create := func(origin string) Task {
+		t.Helper()
+		spec, _ := ParseSchedule("every", "", 60, time.Time{}, "Europe/Rome")
+		task, err := s.CreateTask(ctx, CreateTaskParams{
+			Kind: KindReminder, Spec: spec, Payload: []byte(`{"text":"x"}`), NextRunAt: time.Now().Add(time.Hour), NotifyRoute: string(RouteStdout),
+			IdentityID: owner, OriginConversationID: origin, OriginToolCallID: "functions.task:0",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return task
 	}
-	got, err := s.GetTask(ctx, id)
-	if err != nil {
-		t.Fatalf("GetTask: %v", err)
+	t.Cleanup(func() { _ = s.DeleteIdentityTasks(context.Background(), owner) })
+	ids := map[string]bool{}
+	for range 2 {
+		moved := create(uuid.NewString())
+		if err := s.SetTaskOrigin(ctx, moved.ID, main); err != nil {
+			t.Fatal(err)
+		}
+		got, err := s.GetTask(ctx, moved.ID)
+		if err != nil || got.OriginConversationID != main {
+			t.Fatalf("origin after the move = %q, %v, want %q", got.OriginConversationID, err, main)
+		}
+		ids[moved.ID] = true
 	}
-	if got.OriginConversationID != own {
-		t.Fatalf("origin after the move = %q, want %q", got.OriginConversationID, own)
+	ids[create(main).ID] = true
+	if len(ids) != 3 {
+		t.Errorf("%d tasks, want the two that moved and the main chat's own", len(ids))
 	}
-	if err := s.SetTaskOrigin(ctx, "01a139ef-0000-7000-8000-00000000dead", own); !errors.Is(err, ErrTaskNotFound) {
+	if err := s.SetTaskOrigin(ctx, uuid.NewString(), main); !errors.Is(err, ErrTaskNotFound) {
 		t.Fatalf("moving an absent task err = %v, want ErrTaskNotFound", err)
 	}
 }

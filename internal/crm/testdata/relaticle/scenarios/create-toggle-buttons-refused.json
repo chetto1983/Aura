@@ -1,0 +1,16 @@
+{
+ "name": "create-toggle-buttons-refused",
+ "prepare": [],
+ "steps": [
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "create-company-tool",
+   "arguments": {"custom_fields":{"dimensione":"Enorme"},"name":"Prova"},
+   "is_error": true,
+   "answer": {"content":[{"text":"Dimensione: l'opzione \"Enorme\" non è tra queste: Piccola, Media, Grande.","type":"text"}]},
+   "rows": []},
+  {"person": "bruno@aura-misura.test", "role": "member", "headers": {"X-Aura-Actor-Role":"parent","X-Aura-Actor-Run-Id":"turn-0a11ce00-0000-4000-8000-000000000001"}, "call": "create-company-tool",
+   "arguments": {"custom_fields":{"dimensione":["Piccola","Media"]},"name":"Prova"},
+   "is_error": true,
+   "answer": {"content":[{"text":"Dimensione: passa una sola etichetta o un solo ID di opzione.","type":"text"}]},
+   "rows": []}
+ ]
+}

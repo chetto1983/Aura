@@ -29,14 +29,14 @@ func TestListHeldToolTurnsReturnsOnlyTheHeldOnes(t *testing.T) {
 		}
 	}
 
-	got, err := s.ListHeldToolTurns(ctx, convID)
+	got, err := s.ListHeldToolTurns(ctx, convID, SeqSpan{})
 	if err != nil {
 		t.Fatalf("ListHeldToolTurns: %v", err)
 	}
 	if want := []int{5}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("ListHeldToolTurns = %v, want %v", got, want)
 	}
-	if _, err := s.ListHeldToolTurns(ctx, "not-a-uuid"); err == nil {
+	if _, err := s.ListHeldToolTurns(ctx, "not-a-uuid", SeqSpan{}); err == nil {
 		t.Fatal("ListHeldToolTurns accepted a malformed conversation id")
 	}
 }

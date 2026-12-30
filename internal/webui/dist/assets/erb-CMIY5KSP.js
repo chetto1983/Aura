@@ -1,0 +1,1 @@
+import{t}from"./rolldown-runtime-EGe-iR-J.js";var e=t(((t,e)=>{e.exports=function(t){return{name:`ERB`,subLanguage:`xml`,contains:[t.COMMENT(`<%#`,`%>`),{begin:`<%[%=-]?`,end:`[%-]?%>`,subLanguage:`ruby`,excludeBegin:!0,excludeEnd:!0}]}}}));export default e();

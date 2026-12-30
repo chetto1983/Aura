@@ -1,18 +1,18 @@
 {
- "person": "anna@aura-misura.test",
- "role": "admin",
+ "person": "elena@aura-misura.test",
+ "role": "member",
  "call": "list-activity-tool",
  "arguments": {
   "days": 30,
   "event": "created",
-  "record_id": "01mawbjj3r14h3360w4pe1zvy1",
+  "record_id": "01maxk3p05jtz2fsrf9xdfyyjv",
   "record_type": "note"
  },
  "is_error": false,
  "answer": {
   "content": [
    {
-    "text": "{\"items\":[{\"at\":\"2026-12-08T12:42:08+01:00\",\"by\":\"Elena Prova\",\"source\":\"mcp\",\"event\":\"updated\",\"record\":{\"type\":\"note\",\"id\":\"01mawbjj3r14h3360w4pe1zvy1\",\"name\":\"Nota sola, corretta\",\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawbjj3r14h3360w4pe1zvy1\"},\"changes\":[{\"field\":\"Title\",\"old\":\"Nota sola\",\"new\":\"Nota sola, corretta\"},{\"field\":\"Testo\",\"old\":\"Non è legata a niente\",\"new\":\"Ancora niente\"}],\"aura\":null}],\"days\":30,\"page\":1,\"total\":1,\"has_more\":false,\"next_page\":null}",
+    "text": "{\"items\":[{\"at\":\"2026-12-08T23:13:09+00:00\",\"by\":\"Elena Prova\",\"source\":\"mcp\",\"event\":\"updated\",\"record\":{\"type\":\"note\",\"id\":\"01maxk3p05jtz2fsrf9xdfyyjv\",\"name\":\"Nota sola, corretta\",\"url\":\"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3p05jtz2fsrf9xdfyyjv\"},\"changes\":[{\"field\":\"Title\",\"old\":\"Nota sola\",\"new\":\"Nota sola, corretta\"},{\"field\":\"Testo\",\"old\":\"Non è legata a niente\",\"new\":\"Ancora niente\"}],\"aura\":null}],\"days\":30,\"page\":1,\"total\":1,\"has_more\":false,\"next_page\":null}",
     "type": "text"
    }
   ],
@@ -21,7 +21,7 @@
    "has_more": false,
    "items": [
     {
-     "at": "2026-12-08T12:42:08+01:00",
+     "at": "2026-12-08T23:13:09+00:00",
      "aura": null,
      "by": "Elena Prova",
      "changes": [
@@ -38,10 +38,10 @@
      ],
      "event": "updated",
      "record": {
-      "id": "01mawbjj3r14h3360w4pe1zvy1",
+      "id": "01maxk3p05jtz2fsrf9xdfyyjv",
       "name": "Nota sola, corretta",
       "type": "note",
-      "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01mawbjj3r14h3360w4pe1zvy1"
+      "url": "http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=01maxk3p05jtz2fsrf9xdfyyjv"
      },
      "source": "mcp"
     }

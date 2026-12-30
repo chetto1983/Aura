@@ -143,12 +143,10 @@ describe('the boot skeleton on a phone', () => {
     vi.unstubAllGlobals();
   });
 
-  it('measures like the thin bar: no header and no cost line', () => {
+  it('measures like the thin bar: no header', () => {
     vi.stubGlobal('matchMedia', switchableMatchMedia(true, PHONE_QUERY).matchMedia);
     const { container } = render(<AppShellSkeleton />);
     expect(container.querySelector('header')?.className).toContain('h-[calc(3.375rem');
     expect(container.querySelectorAll('header')).toHaveLength(1);
-    expect(container.querySelector('.shell-runtime-footer')).toBeNull();
-    expect(container.querySelector('.shell-bottom-dock')).not.toBeNull();
   });
 });

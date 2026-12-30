@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/db/sqlc"
@@ -157,6 +158,8 @@ type Conversation struct {
 	// jsonb (Phase 37E / D-06); "" means absent → the frontend hydrates it as auto (the
 	// adaptive policy runs unchanged, D-07). Populated by conversationFromRow.
 	ReasoningEffort string
+	// ClearedSeq is the turn the last /clear stands after: the model reads nothing up to it.
+	ClearedSeq int `json:",omitempty"`
 	// SnapshotVersion is an internal monotonic export-delete concurrency token.
 	// It is omitted from conversation.json; the exporter carries it separately.
 	SnapshotVersion   int64 `json:"-"`
@@ -182,6 +185,8 @@ type Conversation struct {
 	CreatedAt     string // RFC3339; used by DisplayTitle for the untitled fallback
 	// LastActiveAt is when the chat was last written to, RFC3339.
 	LastActiveAt string `json:",omitempty"`
+	// Unread is an answer or a result the person has not had on screen. Only ListForIdentity reads it.
+	Unread bool `json:",omitempty"`
 }
 
 // Turn is the domain projection of one aura.conversation_turns row, ready to be
@@ -198,6 +203,7 @@ type Turn struct {
 	InputTokens        int
 	OutputTokens       int
 	CachedTokens       int
+	CreatedAt          time.Time
 }
 
 // CreateParams carries the inputs for a new conversation.
@@ -420,16 +426,10 @@ func (s *Store) loadTurns(ctx context.Context, conversationID string) ([]Turn, e
 	}
 	out := make([]Turn, 0, len(rows))
 	for _, r := range rows {
-		t := turnFromRow(r)
-		if t.ContentSidecarPath != "" {
-			data, rerr := s.readTurnSidecar(conversationID, t.Seq)
-			if rerr != nil {
-				return nil, fmt.Errorf("load turns %s seq %d: read sidecar: %w",
-					conversationID, t.Seq, rerr)
-			}
-			t.Content = string(data)
-		}
-		out = append(out, t)
+		out = append(out, turnFromRow(r))
+	}
+	if err := s.readSidecars(conversationID, out); err != nil {
+		return nil, fmt.Errorf("load turns %w", err)
 	}
 	return out, nil
 }

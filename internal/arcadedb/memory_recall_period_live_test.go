@@ -44,7 +44,7 @@ func TestMemoryRecallPeriodLiveCompleteAcrossConversations(t *testing.T) {
 		map[string]any{"deleted_at": r.To.UTC().Format(time.RFC3339), "conversation_id": "conversation-deleted"}); err != nil {
 		t.Fatal(err)
 	}
-	r.ExcludeConversationIDs = []string{"conversation-active"}
+	r.Exclude = []RecallExclusion{{ConversationID: "conversation-active"}}
 	var refs []string
 	pages := 0
 	for {
@@ -75,7 +75,7 @@ func TestMemoryRecallPeriodLiveCompleteAcrossConversations(t *testing.T) {
 			break
 		}
 		r = RecallRequest{IdentityID: r.IdentityID, Mode: RecallModeScroll, Cursor: result.NextCursor,
-			ExcludeConversationIDs: r.ExcludeConversationIDs, From: start, To: r.To}
+			Exclude: r.Exclude, From: start, To: r.To}
 	}
 	want := []string{
 		"postgres://aura/conversations/conversation-a/turns/7",

@@ -57,7 +57,7 @@ function server(input: RequestInfo | URL, init?: RequestInit) {
     if (made !== undefined) rows = [...rows, made];
     return stream('made');
   }
-  if (url === '/threads/made/messages') {
+  if (url === '/threads/made/messages?from=1') {
     return json({
       type: 'MESSAGES_SNAPSHOT',
       messages: [
@@ -66,7 +66,7 @@ function server(input: RequestInfo | URL, init?: RequestInit) {
       ],
     });
   }
-  if (url === '/threads/main-1/messages') {
+  if (url === '/threads/main-1/messages?turns=60') {
     return json({
       type: 'MESSAGES_SNAPSHOT',
       messages: [{ id: 'm-0', role: 'user', content: 'main history' }],
@@ -147,6 +147,68 @@ describe('AppShell — the main chat', () => {
     expect(screen.getByRole('button', { name: 'Main chat' }).getAttribute('aria-current')).toBe(
       'true',
     );
+  }, 20_000);
+
+  it('is not shared whole, and the other chats are', async () => {
+    const { router } = cockpit('/');
+    await screen.findByText('main history', {}, WAIT);
+    const share = () => screen.queryByRole('button', { name: 'Share conversation' });
+    expect(share()).toBeNull();
+    expect(screen.getByRole('button', { name: 'Toggle the artifacts panel' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Offer' }));
+    await waitFor(() => {
+      expect(share()).not.toBeNull();
+    });
+    expect(at(router)).toBe('/c/one');
+    fireEvent.click(screen.getByRole('button', { name: 'Main chat' }));
+    await waitFor(() => {
+      expect(share()).toBeNull();
+    });
+  }, 20_000);
+
+  const shareButton = () => screen.queryByRole('button', { name: 'Share conversation' });
+
+  const headerDrawn = () =>
+    screen.findByRole('button', { name: 'Toggle the artifacts panel' }, WAIT);
+
+  it('offers no sharing while the list of chats is being read', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = input instanceof Request ? input.url : String(input);
+        if (url === '/api/conversations' || url.startsWith('/api/conversations?'))
+          return new Promise<Response>(() => undefined);
+        return server(input, init);
+      }),
+    );
+    cockpit('/c/main-1');
+    await headerDrawn();
+    expect(shareButton()).toBeNull();
+  }, 20_000);
+
+  it('offers no sharing when the list of chats cannot be read', async () => {
+    listStatus = 500;
+    cockpit('/c/main-1');
+    await headerDrawn();
+    await waitFor(() => {
+      expect(calls).toContain('GET /api/conversations');
+    });
+    // Time for the failure to reach the page.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+    expect(shareButton()).toBeNull();
+  }, 20_000);
+
+  it('closes the share box of a chat that is left, and opens it for no other', async () => {
+    const { router } = cockpit('/');
+    fireEvent.click(await screen.findByRole('button', { name: 'Offer' }, WAIT));
+    fireEvent.click(await screen.findByRole('button', { name: 'Share conversation' }, WAIT));
+    expect(await screen.findByRole('dialog', {}, WAIT)).toBeTruthy();
+    await act(() => router.navigate(-1));
+    expect(at(router)).toBe('/');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: 'Trip' }, WAIT));
+    await screen.findByRole('button', { name: 'Share conversation' }, WAIT);
+    expect(screen.queryByRole('dialog')).toBeNull();
   }, 20_000);
 
   it('gives an empty page at /new, which becomes a chat with its first message', async () => {

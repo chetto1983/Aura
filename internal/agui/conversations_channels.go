@@ -10,7 +10,8 @@ const channelTelegram = "telegram"
 
 // markChannels names the rows that are the thread of one of the caller's own channel accounts,
 // so the page never guesses it from a title or an id. Nothing is stored: an unlinked account's
-// thread is an ordinary chat again. A list that cannot read the links is still the list.
+// thread is an ordinary chat again. A list that cannot read the links is still the list. A channel's
+// row has no dot: the person reads it on the channel.
 func (s *Server) markChannels(ctx context.Context, owner string, dtos []conversationDTO) {
 	if s.telegramLinks == nil {
 		return
@@ -24,6 +25,7 @@ func (s *Server) markChannels(ctx context.Context, owner string, dtos []conversa
 	for i := range dtos {
 		if name, ok := names[dtos[i].ID]; ok {
 			dtos[i].Channel, dtos[i].ChannelAccount = channelTelegram, name
+			dtos[i].Unread = false
 		}
 	}
 }

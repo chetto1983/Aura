@@ -74,6 +74,7 @@ func shutdownBackgroundWork(env *serveEnv) {
 	if env.chatEnv != nil && env.run != nil {
 		env.run.BeginShutdown()
 	}
+	stopBackground("results that wait for an answer", env.dispatch.WriteWaiting)
 	env.mediaRecovery.Stop()
 	if env.mediaWatcher != nil {
 		stopBackground("video job watcher", env.mediaWatcher.Stop)

@@ -18,7 +18,8 @@ export const approvalEn = {
     question: {
       none: '(none)',
       gateway:
-        'Approve {{tool}} (risk={{risk}})?\nThis mutating action is WITHHELD until you accept.\nargs: {{args}}',
+        'Approve {{tool}} (risk={{risk}})?\nThis mutating action is WITHHELD until you accept.',
+      args: 'args',
       omitted_one: '… {{count}} more character not shown: the card has a length limit.',
       omitted_other: '… {{count}} more characters not shown: the card has a length limit.',
       omittedArgs_one: '… {{count}} more argument not shown: the card has a length limit.',
@@ -143,7 +144,8 @@ export const approvalIt = {
     question: {
       none: '(nessuno)',
       gateway:
-        'Approva {{tool}} (rischio={{risk}})?\nQuesta azione mutante resta BLOCCATA finché non accetti.\nargomenti: {{args}}',
+        'Approva {{tool}} (rischio={{risk}})?\nQuesta azione mutante resta BLOCCATA finché non accetti.',
+      args: 'argomenti',
       omitted_one: '… {{count}} carattere oltre il limite della scheda.',
       omitted_other: '… {{count}} caratteri oltre il limite della scheda.',
       omittedArgs_one: '… {{count}} argomento oltre il limite della scheda.',

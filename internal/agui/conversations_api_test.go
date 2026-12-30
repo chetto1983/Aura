@@ -287,9 +287,7 @@ func TestConversationsAPI_DeleteWithAuditedPause(t *testing.T) {
 }
 
 // TestConversationsAPI_RotEvents asserts GET /api/conversations/{id}/rot-events
-// returns the microcompact ladder rows (pairs_dropped) via the thin
-// ListContextRotEvents wrapper (D-11). A fresh conversation has no events (empty
-// list, 200), and the read uses the existing sqlc query (no new migration).
+// answers the newest summary that could not shorten the chat, and not an ordinary drop.
 func TestConversationsAPI_RotEvents(t *testing.T) {
 	pool := migratedPool(t)
 	store := conversations.New(pool, conversations.Config{RunDir: t.TempDir(), TurnCapBytes: 65536})
@@ -299,7 +297,7 @@ func TestConversationsAPI_RotEvents(t *testing.T) {
 	// Seed one rot-event row directly so the projection has a row to return.
 	if _, err := pool.Exec(ownerCtx(),
 		`INSERT INTO aura.context_rot_events (conversation_id, action, pairs_dropped, tokens_before, tokens_after)
-		 VALUES ($1, 'hard_drop_pairs', 4, 9000, 5000)`, id); err != nil {
+		 VALUES ($1, 'compaction_failed_hard_drop', 4, 9000, 5000), ($1, 'hard_drop_pairs', 2, 7000, 6000)`, id); err != nil {
 		t.Fatalf("seed rot event: %v", err)
 	}
 

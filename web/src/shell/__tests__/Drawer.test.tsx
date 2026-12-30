@@ -182,3 +182,27 @@ describe('a question over the drawer', () => {
     expect(liveWatchers()).toHaveLength(1);
   });
 });
+
+describe('a drawer over a drawer', () => {
+  it('takes Escape alone, and leaves it to the one under it once closed', () => {
+    const under = vi.fn();
+    const over = vi.fn();
+    const two = (upper: boolean) => (
+      <>
+        <Drawer open side="right" title="Under" onClose={under}>
+          <button type="button">row</button>
+        </Drawer>
+        <Drawer open={upper} side="bottom" title="Over" onClose={over}>
+          <button type="button">verb</button>
+        </Drawer>
+      </>
+    );
+    const { rerender } = render(two(true));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(over).toHaveBeenCalledTimes(1);
+    expect(under).not.toHaveBeenCalled();
+    rerender(two(false));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(under).toHaveBeenCalledTimes(1);
+  });
+});

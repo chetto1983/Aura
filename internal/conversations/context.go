@@ -86,6 +86,9 @@ func (s *Store) LoadManagedHistory(ctx context.Context, conversationID string, l
 		return nil, err
 	}
 	cfg.compactionCache = loaded.cache
+	if cfg.Unloaded != nil {
+		cfg.Unloaded.After = loaded.clearedSeq
+	}
 	return s.managedFromTurns(ctx, conversationID, loaded.turns, cfg)
 }
 
@@ -136,9 +139,7 @@ func (s *Store) managedFromTurns(ctx context.Context, conversationID string, tur
 	return applyContextLadder(ctx, conversationID, turns, cfg, enc, s)
 }
 
-// applyContextLadder runs the deterministic ladder in SC-1 order: L1 tool-clearing
-// → L2 budget gate → L2.5 oldest-pair drop. It is a pure function of (turns, cfg,
-// encoder) except for the L2.5 rot-event write through emit. No LLM call is made.
+// applyContextLadder renders what the ladder leaves of turns as the messages the model reads.
 func applyContextLadder(
 	ctx context.Context,
 	conversationID string,
@@ -147,6 +148,28 @@ func applyContextLadder(
 	enc *tiktoken.Tiktoken,
 	emit rotEmitter,
 ) ([]llm.Message, error) {
+	kept, tail, err := climbContextLadder(ctx, conversationID, turns, cfg, enc, emit)
+	if err != nil {
+		return nil, err
+	}
+	if cfg.Unloaded != nil {
+		cfg.Unloaded.Before = firstLoadedSeq(kept)
+	}
+	return injectTransientContext(toMessages(repairManagedTurns(kept, cfg.OpenToolCalls)), tail), nil
+}
+
+// climbContextLadder runs the deterministic ladder in SC-1 order: L1 tool-clearing
+// → L2 budget gate → L2.5 oldest-pair drop. It is a pure function of (turns, cfg,
+// encoder) except for the L2.5 rot-event write through emit. No LLM call is made.
+// It returns the turns to send and the transient context there is room for.
+func climbContextLadder(
+	ctx context.Context,
+	conversationID string,
+	turns []Turn,
+	cfg ContextConfig,
+	enc *tiktoken.Tiktoken,
+	emit rotEmitter,
+) ([]Turn, *TransientContext, error) {
 	l1 := prepareTurns(turns, cfg)
 
 	// L2.3: a compaction this branch already has stays in force, whether or not the budget
@@ -199,10 +222,10 @@ func applyContextLadder(
 					"trigger_tokens", trigger,
 					"tokens_before", totalAfterL1,
 					"tokens_after", totalTokens(enc, compacted)+tailTokens)
-				return injectTransientContext(toMessages(repairManagedTurns(compacted, cfg.OpenToolCalls)), tail), nil
+				return compacted, tail, nil
 			}
 		}
-		return injectTransientContext(toMessages(repairManagedTurns(l1, cfg.OpenToolCalls)), tail), nil
+		return l1, tail, nil
 	}
 
 	// L2.4: LLM compaction. Summarize the historical rounds into one synthetic turn,
@@ -217,7 +240,7 @@ func applyContextLadder(
 			"conversation_id", redact.Line(conversationID),
 			"tokens_before", totalAfterL1,
 			"tokens_after", totalTokens(enc, compacted)+tailTokens)
-		return injectTransientContext(toMessages(repairManagedTurns(compacted, cfg.OpenToolCalls)), tail), nil
+		return compacted, tail, nil
 	}
 
 	// L2.5: drop oldest user/assistant PAIRs (preserve system L0 + keep an even
@@ -229,7 +252,7 @@ func applyContextLadder(
 		tailTokens = 0
 		ordinaryCap = hardCap
 		if tokensAfterL1 <= ordinaryCap {
-			return toMessages(repairManagedTurns(l1, cfg.OpenToolCalls)), nil
+			return l1, nil, nil
 		}
 		reduced, pairsDropped = dropOldestPairs(enc, l1, ordinaryCap)
 		tokensAfter = totalTokens(enc, reduced)
@@ -237,20 +260,20 @@ func applyContextLadder(
 	if pairsDropped == 0 || tokensAfter > ordinaryCap {
 		// L2.5 could not bring it under (only the system turn / a single oversized
 		// turn remains) → the explicit window-exceeded error (suggest `aura chat new`).
-		return nil, fmt.Errorf("%w (%d tokens, cap %d)", ErrContextWindowExceeded, tokensAfter+tailTokens, hardCap)
+		return nil, nil, fmt.Errorf("%w (%d tokens, cap %d)", ErrContextWindowExceeded, tokensAfter+tailTokens, hardCap)
 	}
 	action := rotActionHardDropPairs
 	if compaction == compactionFailed {
 		action = rotActionCompactionFailedHardDrop
 	}
 	if err := emit.insertContextRotEvent(ctx, conversationID, action, pairsDropped, totalAfterL1, tokensAfter+tailTokens); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	// What was dropped is not necessarily gone: the projection copies prose into the
 	// memory graph, so a drop that stays under the watermark leaves a pointer instead of
 	// a silence. See context_offload.go for why the claim is bounded.
 	reduced = withOffloadPointer(conversationID, l1, reduced, cfg.ProjectedThroughSeq)
-	return injectTransientContext(toMessages(repairManagedTurns(reduced, cfg.OpenToolCalls)), tail), nil
+	return reduced, tail, nil
 }
 
 // prepareTurns is everything both the ladder and an operator-requested compaction do to a

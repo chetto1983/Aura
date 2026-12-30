@@ -1,7 +1,7 @@
 # Craft apps upgrade: WordCraft 0.22.0, DeckCraft 0.21.0, and the week's other pins
 
 Date: 2026-12-27, on the development PC, the evening before the weekly scan. It follows
-`2026-12-15-craft-apps-upgrade.md`. The lab VM was in use by other work, so nothing ran there.
+`2026-12-15-craft-apps-upgrade.md`. The lab VM came later the same evening.
 
 **Verdict: WordCraft moves to v0.22.0 and DeckCraft to v0.21.0. Both open, edit and save a real file through
 the bridge, and a tool outside the app reads the edit back.**
@@ -14,7 +14,7 @@ the bridge, and a tool outside the app reads the edit back.**
 | OSV-Scanner | v2.8.0 | **v2.8.1** | the weekly scan's own tool |
 | trunk | v0.22.2 | declined at v0.22.3 | reason in `.github/upstream-watch.tsv` |
 | whatsmeow | a05cc9d4 | declined at 64f7de68 | regenerated protobufs only |
-| sqlc | v1.31.1 | open | it rewrites every generated file, so it waits for the migrations in flight |
+| sqlc | v1.31.1 | v1.32.0 | in its own commit, `c60386edc`: it rewrites every generated file |
 
 ## Hashes
 
@@ -55,9 +55,26 @@ Built for amd64 with all of the pins above, then checked by `scripts/sandbox_ima
 every app's MCP server and the offline pnpm build of a web page included. Trivy 0.77.0 finds nothing HIGH or CRITICAL with a
 fix beyond the acceptances in `.trivyignore.yaml`.
 
+## On the lab VM, from Aura's own pages
+
+The same evening, 22:55 to 23:10, in the operator's Chrome. The box image and the web builds are the published ones of
+`43814a0ef`; Aura itself ran a trial image with the next chat change. Files and chat carry `[aura-misura]`; no card was raised.
+
+| Step | Word (WordCraft 0.22.0) | Presentazioni (DeckCraft 0.21.0) |
+|---|---|---|
+| Aura makes the file with the app and hands it over | title, two paragraphs, a 3x3 table | two slides |
+| Opened from the chat, edited by hand, saved | "Allegato al messaggio" | "Allegato al messaggio" |
+| Aura reads the edited copy back | the added sentence, word for word | the new title, word for word |
+| Opened from Documenti, edited, saved | "Salvato nell'archivio" | "Salvato nell'archivio" |
+| Page left and opened again | the edit is there, an unsaved one is not | the edit is there |
+
+**Found, in WordCraft and not in Aura: the font box cannot be used on the web.** It stays on "Loading fonts…", disabled, in the
+chat and in Documenti, and what is typed into it lands in the document. It is upstream's issue 10441, reported on 0.21.0 and
+open on 2026-12-27, so this upgrade did not bring it. The web build starts a thread to list the fonts, and a browser has none.
+Typing and saving work. The fix comes with an upstream release.
+
 ## What this does not establish
 
-- **The lab VM, the cockpit and the agent.** Neither app was opened from Aura's own pages, and no skill was measured against
-  the new servers.
+- **The skills.** Aura made one simple file with each app; no skill was measured against the new servers.
 - **aarch64.** Not run.
 - **Fidelity.** One simple file per app. Save As, complex documents and other languages were not driven.

@@ -1,0 +1,16 @@
+{
+ "name": "create-outside-the-workspace",
+ "prepare": ["INSERT INTO users (id, name, email) VALUES ('01mawjrzdwa0mnnmdppp4r1zzz', 'Fuori Squadra', 'fuori@aura-misura.test')"],
+ "steps": [
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "create-company-tool",
+   "arguments": {"account_owner_id":"01mawjrzdwa0mnnmdppp4r1zzz","name":"Prova Srl"},
+   "is_error": true,
+   "answer": {"content":[{"text":"Il valore selezionato per id responsabile non è valido.","type":"text"}]},
+   "rows": []},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "create-task-tool",
+   "arguments": {"assignee_ids":["01maxk2ma5k4g5mw1kmyhdht9y","01mawjrzdwa0mnnmdppp4r1zzz"],"title":"Prova"},
+   "is_error": true,
+   "answer": {"content":[{"text":"Il valore selezionato per assignee_ids.1 non è valido.","type":"text"}]},
+   "rows": []}
+ ]
+}

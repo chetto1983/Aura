@@ -128,6 +128,20 @@ func (s *Store) ListForThread(ctx context.Context, identityID, threadID string) 
 	})
 }
 
+// ListInContext is ListForThread without what the chat held before its last /clear.
+func (s *Store) ListInContext(ctx context.Context, identityID, threadID string) ([]Asset, error) {
+	pgIdentityID, err := db.ParseUUID("identity_id", identityID)
+	if err != nil {
+		return nil, err
+	}
+	return s.scopedRows(ctx, identityID, func(q *sqlc.Queries) ([]sqlc.AuraAssets, error) {
+		return q.ListAssetsInContext(ctx, sqlc.ListAssetsInContextParams{
+			IdentityID: pgIdentityID,
+			ThreadID:   threadID,
+		})
+	})
+}
+
 // ListRecent returns one page of the identity's usable assets of the given kinds, newest first,
 // for the Studio pickers. beforeID is the last asset of the previous page, empty for the first;
 // a malformed one names no asset and yields an empty page.

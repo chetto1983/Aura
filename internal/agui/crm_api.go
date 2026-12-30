@@ -50,8 +50,10 @@ func (s *Server) registerCRMRoutes(mux *http.ServeMux) {
 	s.registerCRMSettingsRoutes(mux)
 }
 
-// crmBodyMaxBytes bounds a write: a record's name and its custom fields fit in far less.
-const crmBodyMaxBytes = 64 << 10
+// crmRecordMaxBytes bounds the write of a record: the longest formatted text one keeps, 200 KB, with the rest
+// of it. JSON writes six bytes for one at most, as Go does for a `&`. The CRM's service has the same
+// (internal/crm/crmserver/server.go).
+const crmRecordMaxBytes = 6*200_000 + 64<<10
 
 // crmPerPage is Relaticle's own maximum for a list tool (BaseListTool::MAX_PER_PAGE).
 const crmPerPage = 25
@@ -184,10 +186,16 @@ func crmPathID(w http.ResponseWriter, r *http.Request) (string, bool) {
 
 // decodeCRMBody reads a write's fields as raw JSON, so the values reach Relaticle byte for byte:
 // a number, a date or an option id is never re-encoded on the way. The application/json gate is
-// the CSRF floor; the caller's table decides which fields an entity takes.
+// the CSRF floor; the caller's table decides which fields an entity takes. A body too large has an answer of
+// its own (413 crm_too_long), for a person can make it shorter.
 func decodeCRMBody(w http.ResponseWriter, r *http.Request) (map[string]any, bool) {
 	var body map[string]json.RawMessage
-	if err := strictDecodeJSON(w, r, &body, decodeOpts{maxBytes: crmBodyMaxBytes}); err != nil || body == nil {
+	err := strictDecodeJSON(w, r, &body, decodeOpts{maxBytes: crmRecordMaxBytes})
+	if _, tooLong := errors.AsType[*http.MaxBytesError](err); tooLong {
+		writeJSONStatus(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "crm_too_long"})
+		return nil, false
+	}
+	if err != nil || body == nil {
 		writeJSONStatus(w, http.StatusBadRequest, map[string]string{"error": "invalid_json"})
 		return nil, false
 	}

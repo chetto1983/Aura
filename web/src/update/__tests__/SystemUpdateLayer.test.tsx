@@ -325,6 +325,20 @@ describe('SystemUpdateLayer — the admin decision', () => {
 
     expect(indicator.getAttribute('data-state')).toBe('failed');
     expect(indicator.getAttribute('title')).toBe('Update failed');
+    // A failure keeps its colour; the size is every dot's.
+    expect(indicator.querySelector('span.rounded-full')).toHaveClass('size-[8px]', 'bg-danger');
+  });
+
+  it('marks a waiting update with the cockpit’s one dot', async () => {
+    window.sessionStorage.setItem(DISMISSED_KEY, AVAILABLE_REV);
+    stubDaemon(adminPending());
+    renderCenter();
+
+    const indicator = await screen.findByRole('button', { name: 'Update available' });
+
+    const dot = indicator.querySelector('span.rounded-full');
+    expect(dot).toHaveClass('size-[8px]', 'bg-accent-text');
+    expect(dot).not.toHaveClass('bg-danger');
   });
 
   it('renders no indicator outside the update provider', () => {

@@ -70,8 +70,8 @@ func TestRequestBody_LlamaCppStreamOptions(t *testing.T) {
 // — a finish_reason chunk, THEN a separate final chunk with empty choices and a
 // usage object carrying prompt_tokens_details.cached_tokens — yields a trailing
 // llm.Chunk{Usage} with CachedTokens intact. This is the data the cockpit
-// CONTESTO/CACHE gauges read (RuntimeFooter.tsx); a regression here reproduces
-// the stuck-at-0 bug.
+// context and cache figures come from; a regression here reproduces the
+// stuck-at-0 bug.
 func TestStream_LlamaCppUsageChunk(t *testing.T) {
 	raw := "data: {\"choices\":[{\"delta\":{\"content\":\"hi\"},\"finish_reason\":null}]}\n\n" +
 		"data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n" +

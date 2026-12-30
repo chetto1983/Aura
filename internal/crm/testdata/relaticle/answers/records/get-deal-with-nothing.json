@@ -3,7 +3,7 @@
  "role": "member",
  "call": "get-opportunity-tool",
  "arguments": {
-  "id": "01mawbjezy0gp1ymqpqjzx4evb",
+  "id": "01maxk3ek37fh2ynkn2fh318kt",
   "include": [
    "company",
    "contact"
@@ -13,7 +13,7 @@
  "answer": {
   "content": [
    {
-    "text": "{\"data\":{\"id\":\"01mawbjezy0gp1ymqpqjzx4evb\",\"type\":\"opportunities\",\"attributes\":{\"name\":\"Trattativa 27\",\"company_id\":null,\"contact_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-15T13:58:04.000000Z\",\"updated_at\":\"2026-12-15T13:58:04.000000Z\",\"custom_fields\":{}},\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01mawbjezy0gp1ymqpqjzx4evb\",\"company\":null,\"contact\":null}}",
+    "text": "{\"data\":{\"id\":\"01maxk3ek37fh2ynkn2fh318kt\",\"type\":\"opportunities\",\"attributes\":{\"name\":\"Trattativa 27\",\"company_id\":null,\"contact_id\":null,\"creation_source\":\"mcp\",\"created_at\":\"2026-12-16T01:29:05.000000Z\",\"updated_at\":\"2026-12-16T01:29:05.000000Z\",\"custom_fields\":{}},\"url\":\"http://127.0.0.1:8089/app/aura/opportunities/01maxk3ek37fh2ynkn2fh318kt\",\"company\":null,\"contact\":null}}",
     "type": "text"
    }
   ],
@@ -22,17 +22,17 @@
     "attributes": {
      "company_id": null,
      "contact_id": null,
-     "created_at": "2026-12-15T13:58:04.000000Z",
+     "created_at": "2026-12-16T01:29:05.000000Z",
      "creation_source": "mcp",
      "custom_fields": {},
      "name": "Trattativa 27",
-     "updated_at": "2026-12-15T13:58:04.000000Z"
+     "updated_at": "2026-12-16T01:29:05.000000Z"
     },
     "company": null,
     "contact": null,
-    "id": "01mawbjezy0gp1ymqpqjzx4evb",
+    "id": "01maxk3ek37fh2ynkn2fh318kt",
     "type": "opportunities",
-    "url": "http://127.0.0.1:8089/app/aura/opportunities/01mawbjezy0gp1ymqpqjzx4evb"
+    "url": "http://127.0.0.1:8089/app/aura/opportunities/01maxk3ek37fh2ynkn2fh318kt"
    }
   }
  }

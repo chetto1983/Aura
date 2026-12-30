@@ -157,8 +157,13 @@ platform).
 team of Aura's identities, and not on a measure of their quality.
 
 **Libraries.** Nearly everything needed is already in `go.mod`: go-sdk v1.9.1 for MCP, jwx for the token, pgx
-and sqlc, golang-migrate, the AWS S3 client, `x/net` and `x/text`. `oklog/ulid/v2` is the one new
-module, for ids in Relaticle's form. Phone numbers and HTML need no new library (section 5).
+and sqlc, golang-migrate, the AWS S3 client, `x/net` and `x/text`. New are `oklog/ulid/v2`, for ids in
+Relaticle's form, and `nyaruka/phonenumbers` (MIT), Google's own numbering plans: the recording of the writes
+showed that a number is refused by the lengths and prefixes of its country, which no list of ours can follow.
+Rich text takes `microcosm-cc/bluemonday` (BSD-3), a sanitiser with ten years of attacks behind it, which no
+list of tags of ours has; `goldmark`, already here, reads the Markdown and `x/net/html` closes the tags. An
+earlier version of this page said that phone numbers and HTML need no new library: it was written before the
+measure.
 
 ## LibreChat / Hermes
 
@@ -344,8 +349,8 @@ Relaticle:
 | Kept history older than a year | Relaticle deletes it at its first night. Said in the instructions for going back |
 | **Created the database of a new installation** | **No.** The other 67 tables are not there. A new installation has no way back to Relaticle, and does not need one: it never had it |
 
-The window closes when the operator says so, after the week of real use at the earliest. Then a last
-plan drops the unused tables, the volume `aura-crm-storage` and Relaticle's name from the code.
+The window closes when every installation has run a night on the Go service (decided by the operator, below). Then the
+sixth plan drops the unused tables, the volume `aura-crm-storage` and Relaticle's name from the code.
 
 ### 10. The cutover on installations
 
@@ -406,6 +411,27 @@ Same VM, same 220 records, same path through the cockpit, five calls each:
 once per plan and records the same calls, to see a query that does not scale. That number is recorded and
 is not a CI gate.
 
+## Rules for every part
+
+The decisions the code cites as R and W are in `2026-12-27-crm-go-rulings.md`.
+
+The plans refer here, because a plan is deleted when it closes.
+
+- **Until the cutover no installation runs the Go image.** `compose.yaml`, the updater, the module's row and Aura's CRM code do not change; only the lab VM swaps, and goes back to Relaticle.
+- **Existing rows are never rewritten** except by the write a person or the agent asks for. A write happens whole or not at all, history included.
+- **Written from answers, not from PHP.** Nobody who writes or reviews opens Relaticle's source. Its behaviour is the recording in `internal/crm/testdata/relaticle`; a doubt is a question to record. An accepted difference is an
+  entry, with its reason, in the replay's one list.
+- **Same tool names, arguments and JSON** as Relaticle's, for the tools kept. An argument a tool does not declare is refused, never ignored.
+- **Refusals are Italian,** name the field by its label, say what is accepted, and never carry an internal id.
+- **Limits:** `per_page` at most 25, 20 filter conditions, 3 levels, search `limit` at most 20 of each kind.
+- **Every value is a query parameter; every column and field name comes from a fixed table or from `custom_fields` by id.**
+- **Files under 600 lines, coverage 85% for each package,** in `scripts/coverage_package_policy.json`.
+- **Tests:** Go in WSL; database tests carry `db_integration`, run on a throwaway database, never on `aura_crm`, and learn their environment through `internal/testenv`.
+- **Commits** by pathspec, no AI attribution, no push before a part's end.
+- **The lab VM** is shared: turns are in `D:/tmp/lab-vm.md`, synthetic records are marked `[aura-misura]`.
+- **A part closes** with `bash scripts/coverage_docker.sh`, the dated paragraph in PRD §13 with what it does not prove, the final review by `opus` on the whole diff, the push from WSL with CI green on that SHA, and the
+  roadmap: its row goes, its file with it, and what it owes moves to "Owed by closed plans".
+
 ## Plans
 
 Each has at most six tasks, ends with a run on the lab VM and a stop with the operator, and is pushed
@@ -428,11 +454,12 @@ before the next.
    `bridge_risk_crm.go` deleted, the whole history, the note about Relaticle removed; CI and the PRD. *On
    the VM:* a whole nightly update from Relaticle to Go with data inside, the way back, and forward
    again; then a new installation from nothing.
+6. **Relaticle goes.** The unused tables, after a last copy, the volume, the images, the recorder and the name. *On the VM:* the same
+   night's update, with the digests of every list before and after.
 
 <a id="after-the-cutover"></a>**After the cutover**, each to be written when its turn comes: the team
 directory, so a task can be given to a colleague who has never opened the CRM (the CMMS needs it too);
-restoring a deleted record and erasing one for good; the inbox that fills the CRM; and the cleaning that
-closes the way back.
+restoring a deleted record and erasing one for good; and the inbox that fills the CRM.
 
 ## Decided by the operator (2026-12-27)
 
@@ -443,6 +470,10 @@ closes the way back.
 2. **The history is kept for good.** Deleting one person's data, history included, will be a button.
 3. **A new customer finds** the fields and stages a new installation gets today, in Italian. The eleven
    stages on the operator's own installation stay there.
+4. **Relaticle goes for good** (decided that evening: "relaticle deve sparire"). The way back is a net for the nights of the
+   cutover and no longer waits for the week of use: once every installation has run a night on the Go service, a sixth plan drops
+   the unused tables, the volume, the image and the name. An installation the service would refuse is brought up to the tables
+   of 3.17.0 first; it is not left behind.
 
 ## Calls made here, to correct while reading
 

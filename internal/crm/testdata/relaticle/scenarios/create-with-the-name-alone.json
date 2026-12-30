@@ -1,0 +1,46 @@
+{
+ "name": "create-with-the-name-alone",
+ "prepare": [],
+ "steps": [
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "create-company-tool",
+   "arguments": {"name":"Solo Nome Srl"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"data":{"attributes":{"account_owner_id":null,"created_at":"<now 0000-00-00T00:00:00.000000Z>","creation_source":"mcp","custom_fields":{},"name":"Solo Nome Srl","updated_at":"<now 0000-00-00T00:00:00.000000Z>"},"id":"<id 1>","type":"companies","url":"http://127.0.0.1:8089/app/aura/companies/<id 1>"}},"type":"text"}],"structuredContent":{"data":{"attributes":{"account_owner_id":null,"created_at":"<now 0000-00-00T00:00:00.000000Z>","creation_source":"mcp","custom_fields":{},"name":"Solo Nome Srl","updated_at":"<now 0000-00-00T00:00:00.000000Z>"},"id":"<id 1>","type":"companies","url":"http://127.0.0.1:8089/app/aura/companies/<id 1>"}}},
+   "rows": [
+    {"table":"companies","change":"created","id":"<id 1>","after":{"created_at":"<now 0000-00-00T00:00:00>","creation_source":"mcp","creator_id":"01maxk2ma5k4g5mw1kmyhdht9y","email_count":0,"inbound_email_count":0,"meeting_count":0,"name":"Solo Nome Srl","outbound_email_count":0,"updated_at":"<now 0000-00-00T00:00:00>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}},
+    {"table":"activity_log","change":"created","id":"<activity_log 1>","after":{"attribute_changes":{"attributes":{"name":"Solo Nome Srl"}},"batch_uuid":"<uuid 1>","causer_id":"01maxk2ma5k4g5mw1kmyhdht9y","causer_type":"user","created_at":"<now 0000-00-00T00:00:00>","description":"created","event":"created","log_name":"crm","properties":{"source":"mcp"},"subject_id":"<id 1>","subject_type":"company","updated_at":"<now 0000-00-00T00:00:00>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ]},
+  {"person": "bruno@aura-misura.test", "role": "member", "headers": {"X-Aura-Actor-Role":"parent","X-Aura-Actor-Run-Id":"turn-0a11ce00-0000-4000-8000-000000000001"}, "call": "create-people-tool",
+   "arguments": {"name":"Solo Nome"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"data":{"attributes":{"company_id":null,"created_at":"<now 0000-00-00T00:00:00.000000Z>","creation_source":"mcp","custom_fields":{},"name":"Solo Nome","updated_at":"<now 0000-00-00T00:00:00.000000Z>"},"id":"<id 2>","type":"people","url":"http://127.0.0.1:8089/app/aura/people/<id 2>"}},"type":"text"}],"structuredContent":{"data":{"attributes":{"company_id":null,"created_at":"<now 0000-00-00T00:00:00.000000Z>","creation_source":"mcp","custom_fields":{},"name":"Solo Nome","updated_at":"<now 0000-00-00T00:00:00.000000Z>"},"id":"<id 2>","type":"people","url":"http://127.0.0.1:8089/app/aura/people/<id 2>"}}},
+   "rows": [
+    {"table":"people","change":"created","id":"<id 2>","after":{"created_at":"<now 0000-00-00T00:00:00>","creation_source":"mcp","creator_id":"01maxk2phb5kpd638aqn36wmwz","email_count":0,"inbound_email_count":0,"meeting_count":0,"name":"Solo Nome","outbound_email_count":0,"updated_at":"<now 0000-00-00T00:00:00>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}},
+    {"table":"activity_log","change":"created","id":"<activity_log 2>","after":{"attribute_changes":{"attributes":{"name":"Solo Nome"}},"batch_uuid":"<uuid 2>","causer_id":"01maxk2phb5kpd638aqn36wmwz","causer_type":"user","created_at":"<now 0000-00-00T00:00:00>","description":"created","event":"created","log_name":"crm","properties":{"aura":{"actor":"parent","run":"turn-0a11ce00-0000-4000-8000-000000000001"},"source":"mcp"},"subject_id":"<id 2>","subject_type":"people","updated_at":"<now 0000-00-00T00:00:00>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ]},
+  {"person": "carla@aura-misura.test", "role": "member", "headers": {"X-Aura-Actor-Role":"worker","X-Aura-Actor-Run-Id":"turn-0a11ce00-0000-4000-8000-000000000002"}, "call": "create-opportunity-tool",
+   "arguments": {"name":"Solo nome"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"data":{"attributes":{"company_id":null,"contact_id":null,"created_at":"<now 0000-00-00T00:00:00.000000Z>","creation_source":"mcp","custom_fields":{},"name":"Solo nome","updated_at":"<now 0000-00-00T00:00:00.000000Z>"},"id":"<id 3>","type":"opportunities","url":"http://127.0.0.1:8089/app/aura/opportunities/<id 3>"}},"type":"text"}],"structuredContent":{"data":{"attributes":{"company_id":null,"contact_id":null,"created_at":"<now 0000-00-00T00:00:00.000000Z>","creation_source":"mcp","custom_fields":{},"name":"Solo nome","updated_at":"<now 0000-00-00T00:00:00.000000Z>"},"id":"<id 3>","type":"opportunities","url":"http://127.0.0.1:8089/app/aura/opportunities/<id 3>"}}},
+   "rows": [
+    {"table":"opportunities","change":"created","id":"<id 3>","after":{"created_at":"<now 0000-00-00T00:00:00>","creation_source":"mcp","creator_id":"01maxk2q0e7vh937aqxqrvn630","email_count":0,"inbound_email_count":0,"meeting_count":0,"name":"Solo nome","outbound_email_count":0,"updated_at":"<now 0000-00-00T00:00:00>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}},
+    {"table":"activity_log","change":"created","id":"<activity_log 3>","after":{"attribute_changes":{"attributes":{"name":"Solo nome"}},"batch_uuid":"<uuid 3>","causer_id":"01maxk2q0e7vh937aqxqrvn630","causer_type":"user","created_at":"<now 0000-00-00T00:00:00>","description":"created","event":"created","log_name":"crm","properties":{"aura":{"actor":"worker","run":"turn-0a11ce00-0000-4000-8000-000000000002"},"source":"mcp"},"subject_id":"<id 3>","subject_type":"opportunity","updated_at":"<now 0000-00-00T00:00:00>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ]},
+  {"person": "dario@aura-misura.test", "role": "admin", "headers": {}, "call": "create-task-tool",
+   "arguments": {"title":"Solo titolo"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"data":{"attributes":{"created_at":"<now 0000-00-00T00:00:00.000000Z>","creation_source":"mcp","custom_fields":{},"title":"Solo titolo","updated_at":"<now 0000-00-00T00:00:00.000000Z>"},"id":"<id 4>","type":"tasks","url":"http://127.0.0.1:8089/app/aura/tasks?task=<id 4>"}},"type":"text"}],"structuredContent":{"data":{"attributes":{"created_at":"<now 0000-00-00T00:00:00.000000Z>","creation_source":"mcp","custom_fields":{},"title":"Solo titolo","updated_at":"<now 0000-00-00T00:00:00.000000Z>"},"id":"<id 4>","type":"tasks","url":"http://127.0.0.1:8089/app/aura/tasks?task=<id 4>"}}},
+   "rows": [
+    {"table":"tasks","change":"created","id":"<id 4>","after":{"created_at":"<now 0000-00-00T00:00:00>","creation_source":"mcp","creator_id":"01maxk2qcprbd0ezqqzgw61xh5","title":"Solo titolo","updated_at":"<now 0000-00-00T00:00:00>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}},
+    {"table":"activity_log","change":"created","id":"<activity_log 4>","after":{"attribute_changes":{"attributes":{"title":"Solo titolo"}},"batch_uuid":"<uuid 4>","causer_id":"01maxk2qcprbd0ezqqzgw61xh5","causer_type":"user","created_at":"<now 0000-00-00T00:00:00>","description":"created","event":"created","log_name":"crm","properties":{"source":"mcp"},"subject_id":"<id 4>","subject_type":"task","updated_at":"<now 0000-00-00T00:00:00>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ]},
+  {"person": "elena@aura-misura.test", "role": "member", "headers": {"X-Aura-Actor-Role":"parent","X-Aura-Actor-Run-Id":"turn-0a11ce00-0000-4000-8000-000000000001"}, "call": "create-note-tool",
+   "arguments": {"title":"Solo titolo"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"data":{"attributes":{"created_at":"<now 0000-00-00T00:00:00.000000Z>","creation_source":"mcp","custom_fields":{},"title":"Solo titolo","updated_at":"<now 0000-00-00T00:00:00.000000Z>"},"id":"<id 5>","type":"notes","url":"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=<id 5>"}},"type":"text"}],"structuredContent":{"data":{"attributes":{"created_at":"<now 0000-00-00T00:00:00.000000Z>","creation_source":"mcp","custom_fields":{},"title":"Solo titolo","updated_at":"<now 0000-00-00T00:00:00.000000Z>"},"id":"<id 5>","type":"notes","url":"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=<id 5>"}}},
+   "rows": [
+    {"table":"notes","change":"created","id":"<id 5>","after":{"created_at":"<now 0000-00-00T00:00:00>","creation_source":"mcp","creator_id":"01maxk2qrmmaz19f9xcpsr6v1x","title":"Solo titolo","updated_at":"<now 0000-00-00T00:00:00>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}},
+    {"table":"activity_log","change":"created","id":"<activity_log 5>","after":{"attribute_changes":{"attributes":{"title":"Solo titolo"}},"batch_uuid":"<uuid 5>","causer_id":"01maxk2qrmmaz19f9xcpsr6v1x","causer_type":"user","created_at":"<now 0000-00-00T00:00:00>","description":"created","event":"created","log_name":"crm","properties":{"aura":{"actor":"parent","run":"turn-0a11ce00-0000-4000-8000-000000000001"},"source":"mcp"},"subject_id":"<id 5>","subject_type":"note","updated_at":"<now 0000-00-00T00:00:00>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ]}
+ ]
+}
