@@ -9,7 +9,7 @@
 # service... are compose services the commit adds or changes: each is brought up from the
 # commit's compose.yaml, which every lab deploy uses in place of the installed one.
 # aura    rebuilds cmd/aura, runs the migrations with it (aura-migrate), restarts aura.
-# ingest  rebuilds cmd/aura-ingest-supervisor and copies services/ingest, restarts aura-ingest.
+# ingest  rebuilds the ingest's three Go programs and copies services/ingest, restarts aura-ingest.
 # memory  rebuilds cmd/arcadedb-mcp and restarts the memory's sidecar alone. The swap is kept in
 #         /opt/aura/lab/compose.memory.yaml, which every later lab deploy reads.
 # memory-back  removes that file and brings the published sidecar back up.
@@ -67,7 +67,9 @@ git -C "$repo" archive "$rev" | tar -x -C "$build/src"
     go build -trimpath -ldflags "-s -w -X main.commit=$rev" -o "$build/out/aura" ./cmd/aura
   fi
   if [ "$target" = ingest ] || [ "$target" = all ]; then
-    go build -trimpath -o "$build/out/aura-ingest-supervisor" ./cmd/aura-ingest-supervisor
+    for name in aura-filecard aura-media-index aura-ingest-supervisor; do
+      go build -trimpath -ldflags "-s -w" -o "$build/out/ingest-bin/$name" "./cmd/$name"
+    done
     cp -r services/ingest "$build/out/ingest"
   fi
   if [ "$target" = memory ]; then
@@ -212,7 +214,7 @@ deploy_aura_and_ingest() {
   fi
   if [ "$TARGET" != aura ]; then
     ingest_image=$(child aura-ingest aura-ingest \
-      "COPY --chmod=0755 aura-ingest-supervisor /usr/local/bin/aura-ingest-supervisor
+      "COPY --chmod=0755 ingest-bin/ /usr/local/bin/
 COPY ingest /app/ingest")
   fi
   printf 'services:\n  aura:\n    image: %s\n  aura-migrate:\n    image: %s\n  aura-ingest:\n    image: %s\n' \
