@@ -24,6 +24,8 @@ type searchEngine interface {
 // security boundary — every dial/classify/pin lives in internal/web.
 type WebSearch struct {
 	Engine searchEngine
+	// Pages opens the first results (web_search_passages.go). Nil gives titles and snippets alone.
+	Pages fetchEngine
 }
 
 // webSearchArgs exposes ONLY the D-09 public controls. There is deliberately no
@@ -58,7 +60,10 @@ func (e *WebSearch) Spec() Spec {
 		Name:    "web_search",
 		Summary: "Search the public web.",
 		Description: "Search the public web and get back a ranked list of {title, url, snippet} results, about 10 for a general search. " +
-			"Use it to find pages, recent news, or candidate URLs you can then read with web_fetch. " +
+			"The first five are read for you: their passages field holds the parts of the page that answer the query, with … between them. " +
+			"Answer from the passages, and open a page with web_fetch only when what you need is not in them. " +
+			"To compare things, search once for each thing with everything you want to know of it in the query. " +
+			"What two searches do not find, report as not found: do not go on looking. " +
 			"Research that needs several searches or several pages read with web_fetch belongs in a worker: " +
 			"call swarm_spawn with one goal that states the question and the answer format, with the source URL of each fact, " +
 			"so the pages are read in the worker's context and only its report enters this conversation. " +
@@ -102,7 +107,7 @@ func (e *WebSearch) Execute(ctx context.Context, raw json.RawMessage) (ToolResul
 		return webErrorResult(ctx, err)
 	}
 
-	out, mErr := json.Marshal(map[string]any{"results": results})
+	out, mErr := json.Marshal(map[string]any{"results": readHits(ctx, e.Pages, a.Query, results, defaultPagesWithin)})
 	if mErr != nil {
 		return ToolResult{}, fmt.Errorf("web_search: marshal results: %w", mErr)
 	}
