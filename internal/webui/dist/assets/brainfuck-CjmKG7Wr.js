@@ -1,1 +1,0 @@
-import{n}from"./rolldown-runtime-EGe-iR-J.js";function t(n){n.languages.brainfuck={pointer:{pattern:/<|>/,alias:`keyword`},increment:{pattern:/\+/,alias:`inserted`},decrement:{pattern:/-/,alias:`deleted`},branching:{pattern:/\[|\]/,alias:`important`},operator:/[.,]/,comment:/\S+/}}function e(){return(e=n((()=>{t.displayName=`brainfuck`,t.aliases=[]})))()}e();export{t as default};

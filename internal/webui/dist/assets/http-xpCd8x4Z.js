@@ -1,1 +1,0 @@
-import{n}from"./rolldown-runtime-EGe-iR-J.js";async function t(n){let t=`HTTP ${String(n.status)}`;if(n.body===null)return t;let e=(await n.text().catch(()=>``)).trim();return e.length>0?e:t}async function e(n){if(!n.ok)throw Error(await t(n));return await n.json()}function r(){return(r=n((()=>{})))()}export{r as n,e as r,t};

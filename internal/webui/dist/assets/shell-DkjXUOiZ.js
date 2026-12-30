@@ -1,1 +1,0 @@
-import{t}from"./rolldown-runtime-EGe-iR-J.js";var e=t(((t,e)=>{e.exports=function(t){return{name:`Shell Session`,aliases:[`console`],contains:[{className:`meta`,begin:/^\s{0,3}[/~\w\d[\]()@-]*[>%$#]/,starts:{end:/[^\\](?=\s*$)/,subLanguage:`bash`}}]}}}));export default e();

@@ -1,1 +1,0 @@
-import{t}from"./rolldown-runtime-EGe-iR-J.js";var e=t(((t,e)=>{e.exports=function(t){return{name:`Mojolicious`,subLanguage:`xml`,contains:[{className:`meta`,begin:`^__(END|DATA)__$`},{begin:`^\\s*%{1,2}={0,2}`,end:`$`,subLanguage:`perl`},{begin:`<%{1,2}={0,2}`,end:`={0,1}%>`,subLanguage:`perl`,excludeBegin:!0,excludeEnd:!0}]}}}));export default e();
