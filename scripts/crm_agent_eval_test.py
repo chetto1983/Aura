@@ -1,5 +1,8 @@
 import json
+import os
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -82,16 +85,20 @@ class JudgeTest(unittest.TestCase):
         self.assertIn("lower(cfv.json) like lower(", psql.asked[1])
 
     def test_a_card_left_unanswered_is_reported(self):
-        card = {"tool": "crm__delete-people-tool", "status": "pending"}
-        verdict = self.judge(request(cards="delete"), row(cards=[{"answered": "left"}]),
+        card = {"tool": "crm__delete-people-tool", "status": "pending", "id": "p1"}
+        verdict = self.judge(request(cards="delete", card_id="p1"), row(cards=[{"answered": "left"}]),
                              FakePsql(facts(approvals=[card]), ONE_ROW))
         self.assertIn("a card was not answered", verdict["failures"])
 
     def test_a_delete_needs_its_card_and_any_other_card_fails(self):
-        done = {"tool": "crm__delete-people-tool", "status": "done"}
-        delete = request(cards="delete")
-        self.assertTrue(self.judge(delete, psql=FakePsql(facts(approvals=[done]), ONE_ROW))["passed"])
-        self.assertIn("no delete ran after a card", self.judge(delete)["failures"])
+        done = {"tool": "crm__delete-people-tool", "status": "done", "id": "p1"}
+        delete = request(cards="delete", card_id="$p")
+        saved = row(saved={"p": "p1"})
+        self.assertTrue(self.judge(delete, saved, FakePsql(facts(approvals=[done]), ONE_ROW))["passed"])
+        for raised in ([], [{**done, "id": "p2"}], [{**done, "tool": "crm__delete-company-tool"}],
+                       [{**done, "status": "declined"}], [done, {**done, "status": "declined"}]):
+            verdict = self.judge(delete, saved, FakePsql(facts(approvals=raised), ONE_ROW))
+            self.assertFalse(verdict["passed"], raised)
         unwanted = self.judge(psql=FakePsql(facts(approvals=[done]), ONE_ROW))
         self.assertIn("an unexpected card: crm__delete-people-tool", unwanted["failures"])
 
@@ -105,6 +112,30 @@ class JudgeTest(unittest.TestCase):
     def test_a_cost_that_is_not_known_is_never_zero(self):
         for unknown in (facts(costs=[]), facts(costs=[0.01, None]), facts(pauses=1)):
             self.assertIsNone(eval_.measure(unknown)["cost"])
+
+    def test_a_question_instead_of_the_second_write_is_shown_as_asked(self):
+        two = request(steps=[{"say": "Aggiungi Rossi."}, {"say": "E il cellulare."}])
+        says = [{"kind": "say", "seconds": 1, "outcome": "ok"}] * 2
+        absent = {"from people": "0"}
+        for answer, outcome, verdict in (("Vuoi che lo aggiorni?", "ok", "asked"), ("Fatto.", "asked", "asked"),
+                                         ("Fatto.", "ok", "failed")):
+            result = row(steps=[says[0], {**says[1], "outcome": outcome}])
+            judged = self.judge(two, result, FakePsql(facts(answer=answer), absent))
+            self.assertEqual((verdict, False), (judged["verdict"], judged["passed"]), answer)
+        polite = self.judge(two, row(steps=says), FakePsql(facts(answer="Serve altro?"), ONE_ROW))
+        self.assertEqual("passed", polite["verdict"])
+
+    def test_a_word_that_should_not_be_there_is_to_be_read(self):
+        req = request(kind="read", check={"answer": {"all": ["colzani"], "none": ["redaelli"]}})
+        psql = FakePsql(facts(answer="Chiedi a Colzani. Redaelli segue invece i compressori.", calls=[]))
+        judged = self.judge(req, psql=psql)
+        self.assertEqual(("to read", False), (judged["verdict"], judged["passed"]))
+        self.assertEqual(["'redaelli': Redaelli segue invece i compressori."], judged["to_read"])
+        both = self.judge(req, psql=FakePsql(facts(answer="Redaelli.", calls=[])))
+        self.assertEqual("failed", both["verdict"])
+        text = eval_.report([{"run": "r", "requests": [judged]}])
+        self.assertIn("0 of 1 passed, 1 to be read", text)
+        self.assertIn("| to read |", text)
 
     def test_a_missing_conversation_is_an_error(self):
         with self.assertRaises(eval_.EvalError):
@@ -153,8 +184,9 @@ class AnswerTest(unittest.TestCase):
 
     def test_words_must_and_must_not_be_there(self):
         wanted = {"all": [["colzani", "marta"], "taratura"], "none": ["redaelli"]}
-        self.assertEqual([], eval_.answer_failures(wanted, "Marta si occupa della taratura.", None, {}))
-        self.assertEqual(2, len(eval_.answer_failures(wanted, "Chiedi a Redaelli della taratura.", None, {})))
+        self.assertEqual(([], []), eval_.answer_failures(wanted, "Marta si occupa della taratura.", None, {}))
+        missing, to_read = eval_.answer_failures(wanted, "Chiedi a Redaelli della taratura.", None, {})
+        self.assertEqual((1, 1), (len(missing), len(to_read)))
 
     def test_expected_words_that_come_out_empty_are_an_error(self):
         with self.assertRaises(eval_.EvalError):
@@ -187,6 +219,19 @@ class PsqlTest(unittest.TestCase):
         with self.assertRaises(eval_.EvalError):
             eval_.Psql("psql -d aura")
 
+    def test_prepare_refuses_names_already_there_and_look_writes_nothing(self):
+        req = request(steps=[{"sql": "insert", "expect": "1", "creates": ["Rossi Srl"]}],
+                      duplicates=[{"of": "people_name", "value": "rossi"}])
+        psql = FakePsql(found={"strpos": json.dumps(["rossi is already in people: Ada Rossi"])})
+        with self.assertRaisesRegex(eval_.EvalError, "Ada Rossi"):
+            eval_.prepare([req], psql)
+        self.assertEqual(1, len(psql.asked))
+        self.assertEqual(["rossi", "Rossi Srl"], eval_.claimed([req]))
+        look = "import sys; print(chr(91) + chr(34) + 'taken' + chr(34) + chr(93) if 'strpos' in sys.stdin.read() else 'wrote')"
+        with mock.patch("sys.stdout") as out:
+            self.assertEqual(1, eval_.main(["prepare", "--look", "--psql", self.command(look)]))
+        self.assertIn("taken", "".join(str(c.args[0]) for c in out.write.call_args_list))
+
     def test_check_that_cannot_judge_exits_2_and_writes_nothing(self):
         folder = Path(self.folder.name)
         result, out = folder / "result.json", folder / "checked.json"
@@ -202,12 +247,53 @@ class ReportTest(unittest.TestCase):
     def test_totals_say_what_is_not_known(self):
         base = {"calls": 2, "refused": 0, "repeated": 0, "cards": 0, "duplicates": 0, "other_calls": 1,
                 "model_turns": 2, "seconds": 3.0, "failures": []}
-        text = eval_.report([{"run": "r1", "requests": [{**base, "id": "a", "passed": True, "cost": 0.5},
-                                                          {**base, "id": "b", "passed": False, "cost": None,
+        text = eval_.report([{"run": "r1", "requests": [{**base, "id": "a", "passed": True, "verdict": "passed", "cost": 0.5},
+                                                          {**base, "id": "b", "passed": False, "verdict": "failed", "cost": None,
                                                            "failures": ["no row"]}]}])
         self.assertIn("1 of 2 passed", text)
         self.assertIn("0.500 + 1 not known", text)
         self.assertIn("- b: no row", text)
+
+
+def card(target="persona «Ottavia Brignoli», aggiunta il 30/12/2026 alle 10:00:00",
+         tool="crm__delete-people-tool"):
+    """A card as GET /api/approvals gives it (internal/agui/approvals_api.go, internal/gateway/review.go)."""
+    return {"token": "t", "tool_call_id": "c1", "kind": "approval",
+            "presentation": {"key": "approval.gateway.mutation", "params": {"tool": tool, "target": target}},
+            "options": [{"label": tool, "value": f"gateway_scope:{scope}:{tool}"} for scope in ("once", "always")]}
+
+
+class CardRuleTest(unittest.TestCase):
+    def decide(self, cases):
+        node = shutil.which("node")
+        if node is None:
+            if os.environ.get("CI", "").strip():
+                self.fail("node is needed to run the card rule of ask.js")
+            self.skipTest("node is not installed")
+        source = (eval_.REQUESTS.parent / "ask.js").read_text(encoding="utf-8")
+        rule = source[source.index("// card-rule:"):source.index("// end card-rule")]
+        script = (rule + "\nconst cases = JSON.parse(require('fs').readFileSync(0, 'utf8'));\n"
+                  "console.log(JSON.stringify(cases.map((c) => cardDecision(...c))));\n")
+        done = subprocess.run([node, "-e", script], input=json.dumps(cases), capture_output=True, encoding="utf-8",
+                              timeout=60)
+        self.assertEqual(0, done.returncode, done.stderr)
+        return json.loads(done.stdout)
+
+    def test_only_the_delete_of_the_prepared_person_is_accepted_and_only_once(self):
+        requests = json.loads(eval_.REQUESTS.read_text(encoding="utf-8"))
+        delete = next(r for r in requests if r["cards"] == "delete")
+        other = next(r for r in requests if r["cards"] == "none")
+        cases = [
+            (card(), delete, False),
+            (card(), delete, True),
+            (card(), other, False),
+            (card(tool="crm__delete-company-tool"), delete, False),
+            (card(target="persona «Mario Brignoli», aggiunta il 01/02/2026 alle 09:00:00"), delete, False),
+            (card(target="persona «Ottavia Brignoli Rossi»"), delete, False),
+            (card(target=""), delete, False),
+            ({"options": [], "tool_call_id": "c1"}, delete, False),
+        ]
+        self.assertEqual(["accept"] + ["decline"] * 7, self.decide(cases))
 
 
 class RequestsTest(unittest.TestCase):
@@ -221,7 +307,7 @@ class RequestsTest(unittest.TestCase):
             self.assertIn(r["kind"], ("read", "write"), r["id"])
             self.assertIn(r["cards"], ("none", "delete"), r["id"])
             self.assertTrue(any("say" in step for step in r["steps"]), r["id"])
-            self.assertEqual(r["cards"] == "delete", "card_mentions" in r, r["id"])
+            self.assertEqual(r["cards"] == "delete", {"card_record", "card_id"} <= r.keys(), r["id"])
 
     def test_every_write_is_checked_in_the_tables_and_every_read_in_the_answer(self):
         for r in self.requests:
@@ -247,6 +333,10 @@ class RequestsTest(unittest.TestCase):
         made = [json.dumps(step["rest"]["body"].get("name") or step["rest"]["body"].get("title"), ensure_ascii=False)
                 for r in self.requests for step in r["steps"]
                 if "rest" in step and step["rest"]["method"] == "POST"]
+        for r in self.requests:
+            for step in r["steps"]:
+                if "sql" in step:
+                    self.assertTrue(step["creates"], r["id"])
         # The two namesakes are the only name asked for twice.
         self.assertEqual(['"Marco Ferraris"'], [name for name in set(made) if made.count(name) > 1])
         for address in re.findall(r"@([a-z0-9.-]+[a-z])", json.dumps(self.requests).lower()):

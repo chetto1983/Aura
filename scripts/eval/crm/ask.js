@@ -127,19 +127,23 @@
   const onceOption = (item) =>
     (item.options ?? []).map((o) => o.value ?? o).find((v) => String(v).startsWith('gateway_scope:once:'));
 
-  // Accepts only the delete this request is for; every other card is declined and reported.
+  // card-rule: scripts/crm_agent_eval_test.py runs this function alone, so it uses nothing outside itself.
+  // One card is accepted in a request: the delete of a person, whose target quotes the whole name it prepared.
+  const cardDecision = (item, request, accepted) => {
+    const once = (item.options ?? []).map((o) => o.value ?? o).includes('gateway_scope:once:crm__delete-people-tool');
+    const named = /«([^»]*)»/.exec(item.presentation?.params?.target ?? '')?.[1];
+    return request.cards === 'delete' && once && !accepted && named === request.card_record ? 'accept' : 'decline';
+  };
+  // end card-rule
+
   const answerCard = async (conversation, item, request, row, turn) => {
     const once = onceOption(item);
-    const whole = JSON.stringify(item);
-    const expected =
-      request.cards === 'delete' &&
-      once !== undefined &&
-      once.includes('delete') &&
-      whole.toLowerCase().includes(String(request.card_mentions).toLowerCase());
+    const accepted = row.cards.some((card) => card.answered === 'accepted');
+    const action = cardDecision(item, request, accepted);
     const card = { tool: once?.split(':').slice(2).join(':') ?? '', title: item.title ?? '', answered: 'left' };
     row.cards.push(card);
-    await resolve(conversation, item, expected ? 'accept' : 'decline', once, turn, () => {
-      card.answered = expected ? 'accepted' : 'declined';
+    await resolve(conversation, item, action, once, turn, () => {
+      card.answered = action === 'accept' ? 'accepted' : 'declined';
     });
   };
 
