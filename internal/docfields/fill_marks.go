@@ -3,9 +3,11 @@ package docfields
 import (
 	"context"
 	"fmt"
+	"path"
 	"strings"
 
 	"github.com/chetto1983/aura/internal/arcadedb"
+	"github.com/chetto1983/aura/internal/documents"
 )
 
 // beforeMarks are what an older Aura's documents are marked with, each once per library under its
@@ -111,18 +113,70 @@ func stampsOf(stamps []string, prefix string) []string {
 	return out
 }
 
-// moveRows says on the indexed rows where a carried record's object is: nothing more is found on a
-// key it left, and a key it came back to is as it was.
-func (s *script) moveRows(fromKey, toKey string, copied bool) {
-	goneAt := func(key, at string) {
-		s.add("UPDATE " + arcadedb.IndexedDocumentType + " SET df_gone_at = " + at + " WHERE source_key = " + s.bind(key))
+// moveRow gives the indexed row of a renamed or moved document its new key, id and name, and says
+// whether it did: the ingest reads the new key in its own time, a scan's pages one by one with a model,
+// and until then the document would be in no list. The ingest then writes on this same row, which it
+// finds by its id, and finds nothing to delete under the old one. The passages stay: the ingest deletes
+// only those it wrote, and one too many here would never go. A document that goes to the trash or comes
+// back from it is the ingest's to drop and to add, and so is one it has already read under the new key.
+func (s *script) moveRow(ctx context.Context, c *arcadedb.Client, identityID, fromKey, toKey string) (bool, error) {
+	if strings.HasPrefix(fromKey, TrashPrefix) || strings.HasPrefix(toKey, TrashPrefix) {
+		return false, nil
+	}
+	const columns = "source_key, file_name, df_moved_from, df_moved_name"
+	rows, err := c.Query(ctx, "SELECT "+columns+", moved FROM "+
+		admittedBy(columns+", (df_moved_at = indexed_at) AS moved", notGone, " WHERE source_key IN :keys"),
+		map[string]any{"keys": []string{fromKey, toKey}})
+	if err != nil {
+		return false, fmt.Errorf("read the row of a moved document: %w", err)
+	}
+	if len(rows) != 1 || str(rows[0]["source_key"]) != fromKey {
+		return false, nil
+	}
+	id, err := documents.SearchDocumentID(identityID, "s3", toKey)
+	if err != nil {
+		return false, err
+	}
+	name, movedAt := str(rows[0]["file_name"]), "indexed_at"
+	readKey, readName := fromKey, name
+	if rows[0]["moved"] == true {
+		readKey, readName = str(rows[0]["df_moved_from"]), str(rows[0]["df_moved_name"])
+	}
+	if path.Base(toKey) != path.Base(fromKey) {
+		name = path.Base(toKey)
+	}
+	if readKey == toKey {
+		// Back where it was read, as after a rename that failed: the ingest has nothing new to read there.
+		counts, err := passageCounts(ctx, c, []string{toKey})
+		if err != nil {
+			return false, err
+		}
+		if counts[toKey] > 0 {
+			name, movedAt = readName, "null"
+		}
+	}
+	s.add("DELETE FROM " + arcadedb.IndexedDocumentType + " WHERE source_key = " + s.bind(toKey))
+	s.add("UPDATE " + arcadedb.IndexedDocumentType + " SET source_key = " + s.bind(toKey) + ", search_document_id = " + s.bind(id) +
+		", file_name = " + s.bind(name) + ", df_moved_from = " + s.bind(readKey) + ", df_moved_name = " + s.bind(readName) +
+		", df_moved_at = " + movedAt + " WHERE source_key = " + s.bind(fromKey))
+	return true, nil
+}
+
+// markRows says on the indexed rows where a carried record's object is: nothing more is found on a
+// key it left, and a key it came back to is as it was. A row that leaves a key the ingest never read is
+// deleted: the ingest does not know it.
+func (s *script) markRows(fromKey, toKey string, copied bool) {
+	update := "UPDATE " + arcadedb.IndexedDocumentType + " SET df_gone_at = "
+	left := func(key string) {
+		s.add("DELETE FROM " + arcadedb.IndexedDocumentType + " WHERE source_key = " + s.bind(key) + " AND df_moved_at = indexed_at")
+		s.add(update + "indexed_at WHERE source_key = " + s.bind(key))
 	}
 	if fromKey == "" {
-		goneAt(toKey, "indexed_at")
+		left(toKey)
 		return
 	}
-	goneAt(toKey, "null")
+	s.add(update + "null WHERE source_key = " + s.bind(toKey))
 	if !copied {
-		goneAt(fromKey, "indexed_at")
+		left(fromKey)
 	}
 }

@@ -264,7 +264,8 @@ func libraryPredicates(q ListQuery, params map[string]any, stored bool) []string
 
 // documentRecords is the record id of each named document, in order, created for those that have
 // none: one script for every missing record. A name that is no document of this identity's is
-// ErrNotFound, which is what another identity's document is too.
+// ErrNotFound, which is what another identity's document is too. The lock keeps a rename from taking a
+// document off its key between the two reads: its record would be made on a key with no document.
 func (s *Store) documentRecords(ctx context.Context, identityID string, documentIDs []string) ([]string, error) {
 	ids := slices.Compact(slices.Sorted(slices.Values(documentIDs)))
 	if len(ids) == 0 {
@@ -274,6 +275,7 @@ func (s *Store) documentRecords(ctx context.Context, identityID string, document
 	if err != nil {
 		return nil, err
 	}
+	defer lockIdentity(identityID)()
 	rows, err := c.Query(ctx, "SELECT source_key FROM IndexedDocument WHERE search_document_id IN :ids", map[string]any{"ids": ids})
 	if err != nil && !arcadedb.IsMissingType(err, arcadedb.IndexedDocumentType) {
 		return nil, fmt.Errorf("read documents: %w", err)

@@ -284,15 +284,40 @@ func (s *Store) suggestAll(ctx context.Context, identityID string, docs []Docume
 		if len(vs) == 0 {
 			continue
 		}
-		record, err := s.Record(ctx, identityID, doc.SourceKey)
+		recordID, err := s.recordInPlace(ctx, identityID, doc.SourceKey)
 		if err != nil {
 			return result, err
 		}
-		n, err := s.Suggest(ctx, identityID, record.RecordID, vs)
+		if recordID == "" {
+			continue
+		}
+		n, err := s.Suggest(ctx, identityID, recordID, vs)
 		if err != nil {
 			return result, fmt.Errorf("suggest a document's fields: %w", err)
 		}
 		result.Suggested += n
 	}
 	return result, nil
+}
+
+// recordInPlace is the id of the record of a document the pass has read, made if it has none, or "" when
+// the document has left its key since: a record made there would be the next file's of that name.
+func (s *Store) recordInPlace(ctx context.Context, identityID, sourceKey string) (string, error) {
+	c, err := s.client(ctx, identityID)
+	if err != nil {
+		return "", err
+	}
+	defer lockIdentity(identityID)()
+	rows, err := c.Query(ctx, "SELECT source_key FROM "+admittedBy("source_key", notGone, " WHERE source_key = :k"), map[string]any{"k": sourceKey})
+	if err != nil {
+		return "", fmt.Errorf("read the document a rule matched: %w", err)
+	}
+	if len(rows) == 0 {
+		return "", nil
+	}
+	ids, err := s.recordsFor(ctx, c, identityID, []string{sourceKey})
+	if err != nil {
+		return "", err
+	}
+	return ids[0], nil
 }

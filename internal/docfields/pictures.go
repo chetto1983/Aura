@@ -44,7 +44,7 @@ func (s *Store) PictureDue(ctx context.Context, identityID string) (doc Undrawn,
 		extensions = append(extensions, fileTypeExtensions(kind)...)
 	}
 	rows, err := c.Query(ctx, "SELECT source_key, file_name, raw_sha256 FROM "+admittedBy("source_key, file_name, raw_sha256, indexed_at",
-		"df_passed_at = indexed_at AND raw_sha256 <> '' AND (df_drawn_sha IS NULL OR df_drawn_sha <> raw_sha256) AND "+notGone+
+		"df_passed_at = indexed_at AND raw_sha256 <> '' AND (df_drawn_sha IS NULL OR df_drawn_sha <> raw_sha256) AND "+readable+
 			" AND file_name.toLowerCase() MATCHES :names", "")+" ORDER BY indexed_at DESC, source_key LIMIT 1",
 		map[string]any{"names": `.*\.(` + strings.Join(extensions, "|") + ")"})
 	if err != nil {

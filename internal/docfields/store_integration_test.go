@@ -195,8 +195,8 @@ func TestDocfieldsMoveOntoExistingKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if last := movedHistory[len(movedHistory)-1]; last.Action != ActionMoved {
-		t.Fatalf("moved record's last event = %+v, want moved", last)
+	if last := movedHistory[len(movedHistory)-1]; last.Action != ActionRenamed {
+		t.Fatalf("moved record's last event = %+v, want renamed: its folder is the same", last)
 	}
 }
 
@@ -399,9 +399,9 @@ func TestDocfieldsWritesReachThePassages(t *testing.T) {
 	mergePassage(t, c, "e#0", "chat/e.pdf")
 	assertPassage(t, c, "e#0", "lbl-fattura [lbl-urgente] [lbl-urgente]")
 	assertPassage(t, c, "d#0", "<nil> <nil> <nil>")
-	rows, err := c.Query(ctx, "SELECT df_type FROM IndexedDocument WHERE source_key = 'chat/d.pdf'", nil)
-	if err != nil || len(rows) != 1 || rows[0]["df_type"] != nil {
-		t.Fatalf("the old key's document = %v (err %v), want no type", rows, err)
+	rows, err := c.Query(ctx, "SELECT source_key, df_type FROM IndexedDocument WHERE source_key IN ['chat/d.pdf', 'chat/e.pdf']", nil)
+	if err != nil || len(rows) != 1 || rows[0]["source_key"] != "chat/e.pdf" || rows[0]["df_type"] != "lbl-fattura" {
+		t.Fatalf("the moved document = %v (err %v), want it on the new key alone, with its type", rows, err)
 	}
 }
 

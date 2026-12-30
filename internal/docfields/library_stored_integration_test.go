@@ -268,27 +268,31 @@ func TestStoredFiltersWaitForTheMark(t *testing.T) {
 	}
 }
 
-// A move on a Store that has reached the stored form still empties the old key's rows: the ingest
-// drops them only at its next scan, and a stored inbox or file type would find a key with no object.
-func TestMoveOnACompleteStoreClearsTheOldKey(t *testing.T) {
+// A move on a Store that has reached the stored form takes the stored values along and leaves nothing on
+// the old key: a stored inbox or file type would find a key with no object.
+func TestMoveOnACompleteStoreTakesTheRowAlong(t *testing.T) {
 	s, ctx, id, c, _ := storedLibrary(t)
 	completeStored(t, s, ctx, id, c)
 	from := storedKey("b.pdf")
-	row := func() map[string]any {
+	row := func(key string) map[string]any {
 		t.Helper()
-		rows, err := c.Query(ctx, "SELECT df_type, df_reviewed_at FROM IndexedDocument WHERE source_key = :k", map[string]any{"k": from})
+		rows, err := c.Query(ctx, "SELECT df_type, df_reviewed_at FROM IndexedDocument WHERE source_key = :k", map[string]any{"k": key})
 		if err != nil || len(rows) != 1 {
-			t.Fatalf("the old key's document = %v (err %v), want one row", rows, err)
+			t.Fatalf("the document of %s = %v (err %v), want one row", key, rows, err)
 		}
 		return rows[0]
 	}
-	if row()["df_reviewed_at"] == nil {
-		t.Fatalf("%s carries no review date before the move: the fixture does not prove the clearing", from)
+	before := row(from)
+	if before["df_reviewed_at"] == nil {
+		t.Fatalf("%s carries no review date before the move: the fixture does not prove it is taken along", from)
 	}
 	if err := s.Move(ctx, id, from, storedKey("moved.pdf")); err != nil {
 		t.Fatal(err)
 	}
-	if after := row(); after["df_type"] != nil || after["df_reviewed_at"] != nil {
-		t.Fatalf("the old key's document after the move = %v, want no type and no review date", after)
+	if after := row(storedKey("moved.pdf")); after["df_type"] != before["df_type"] || after["df_reviewed_at"] != before["df_reviewed_at"] {
+		t.Fatalf("the document after the move = %v, want %v", after, before)
+	}
+	if n := countWhere(t, c, "IndexedDocument WHERE source_key = '"+from+"'"); n != 0 {
+		t.Fatalf("%d rows on the old key", n)
 	}
 }

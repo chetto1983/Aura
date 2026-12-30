@@ -26,7 +26,10 @@ import (
 //     document indexed again is not read again;
 //   - df_fill_look: the count of changes it was read at (fill_again.go);
 //   - df_fill_again: it holds what an earlier reading found, for a model to find again;
-//   - df_gone_at: the indexed_at its object was moved or removed at. The ingest drops the row later.
+//   - df_gone_at: the indexed_at its object was moved or removed at. The ingest drops the row later;
+//   - df_moved_at: the indexed_at the row was given a new key at (moveRow), with df_moved_from and
+//     df_moved_name, what it was read under. Its text is still there, so nothing is read until the ingest
+//     has read the new key.
 const (
 	fillFilled = "filled"
 	fillBefore = "before"
@@ -34,6 +37,9 @@ const (
 
 // notGone admits the rows whose object is still where they say (df_gone_at above).
 const notGone = "(df_gone_at IS NULL OR df_gone_at <> indexed_at)"
+
+// readable admits those the ingest has read under the key they have.
+const readable = notGone + " AND (df_moved_at IS NULL OR df_moved_at <> indexed_at)"
 
 // Rows of DocumentFieldsStamp beside the library's own mark: the papers from before are marked, and
 // each type name the person took off their list.
@@ -81,7 +87,7 @@ func fillDueWhere(there Models, l looks) string {
 		open += " OR df_fill_no_chat = true"
 	}
 	return "indexed_at IS NOT NULL AND df_passed_at = indexed_at AND df_reviewed_at IS NULL " +
-		"AND " + notGone + " AND (" + open + ")"
+		"AND " + readable + " AND (" + open + ")"
 }
 
 // FillDue reads the papers to fill: those from before come last until they are read, and so hold none back.

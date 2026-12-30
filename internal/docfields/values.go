@@ -37,6 +37,7 @@ const (
 	ActionRemoved  Action = "removed"
 	ActionReviewed Action = "reviewed"
 	ActionMoved    Action = "moved"
+	ActionRenamed  Action = "renamed"
 )
 
 // Value is one field value on a document, with where it came from. ValueKey is the label id, the

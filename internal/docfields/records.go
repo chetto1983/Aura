@@ -3,6 +3,7 @@ package docfields
 import (
 	"context"
 	"fmt"
+	"path"
 	"slices"
 	"strings"
 	"time"
@@ -212,6 +213,12 @@ func (s *Store) carry(ctx context.Context, identityID, fromKey, toKey string, co
 	if err != nil {
 		return err
 	}
+	indexed, rowMoved := s.state(identityID) >= schemaReady, false
+	if indexed && fromKey != "" && !copied {
+		if rowMoved, err = sc.moveRow(ctx, c, identityID, fromKey, toKey); err != nil {
+			return err
+		}
+	}
 	var events []Event
 	var copies []Fields
 	if fromKey != "" {
@@ -230,16 +237,20 @@ func (s *Store) carry(ctx context.Context, identityID, fromKey, toKey string, co
 				" WHERE record_id = " + sc.bind(source.RecordID))
 			// Before ingest's types exist no row carries fields, and the UPDATE would name a
 			// missing type.
-			if s.state(identityID) >= schemaReady {
+			if indexed {
 				for _, clear := range arcadedb.ClearDocumentFields(sc.bind(fromKey)) {
 					sc.add(clear)
 				}
 			}
-			events = append(events, source.event(ValueRef{Field: "source_key", ValueKey: toKey}, ActionMoved, SetByOperator, nil, nil, now))
+			action := ActionMoved
+			if path.Dir(fromKey) == path.Dir(toKey) {
+				action = ActionRenamed
+			}
+			events = append(events, source.event(ValueRef{Field: "source_key", ValueKey: toKey}, action, SetByOperator, nil, nil, now))
 		}
 	}
-	if s.state(identityID) >= schemaReady {
-		sc.moveRows(fromKey, toKey, copied)
+	if indexed && !rowMoved {
+		sc.markRows(fromKey, toKey, copied)
 	}
 	if len(sc.statements) == 0 {
 		return nil
