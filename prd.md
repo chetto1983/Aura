@@ -7576,8 +7576,18 @@ three mini PCs for a home server and make a sheet. No run gave the sheet, and th
 - **An empty account** is documented by Claude as a 402 and arrived as a 400 with a sentence. A round that ends so
   now says it (`interrupted_reason = 'credit'`, migration 0207).
 
-What this does not prove: the job done end to end with these changes, which no paid run has shown yet; the wake's
-answer calling a tool that changes state on the VM (its test passes); another model's bytes a token.
+- **What a search gives.** Titles, addresses and two lines each made a worker open page after page. `web_search` now opens
+  its first five results together, five seconds at most, and gives the four parts of each that answer the query best,
+  as LibreChat does. Over that worker's fourteen searches 43 of 70 pages opened, in about a second a search, for
+  5.7 KB against 76 KB of whole pages; shops refuse most often.
+
+With all of it the same request ended on the same VM (mistral-5-flash through OpenRouter): one attempt, 2 minutes and
+39 seconds, 87,761 tokens at the most, and the sheet delivered by the chat's own answer 50 seconds later, while "17 per
+23" had been answered in between. The chat cost $0.022, and the worker about $0.06 by its tokens. It still made 14 searches
+and 18 page reads, 8 of them refused.
+
+What this does not prove: the same with another model, since the model changed together with the code; a run long
+enough to be lightened by the new measure; that the figures in the sheet are right, as two of its sources disagreed.
 
 ## 16. Observability and operator experience
 
