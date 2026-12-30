@@ -1,6 +1,6 @@
 # The CRM in Go, part 2: the runs on the lab VM
 
-- **Plan:** `docs/superpowers/plans/2026-12-27-crm-go-2-writes.md`. **Spec:** `docs/superpowers/specs/2026-12-27-crm-go-design.md`.
+- **Plan:** crm-go-2-writes, closed on 2026-12-30 (in git). **Spec:** `docs/superpowers/specs/2026-12-27-crm-go-design.md`.
 - **How:** only `aura-crm` is swapped, with the CRM module off, and Aura is not restarted; Relaticle goes back at the end. The cockpit in the
   operator's Chrome, a real model, records marked `[aura-misura]`.
 
@@ -77,17 +77,38 @@ answers in JSON.
 **It does not prove:** two records of one name added in the same minute, whose cards read alike (these two were 21 seconds apart, and it was the model that told them apart); a
 name read when the card was raised and changed before the answer; an import of thousands of rows.
 
-## Task 4: speed, and the answers in JSON (2026-12-30, 08:33 to 08:42, `127d9fd6a`)
+## Task 4: speed, the answers in JSON, and the card on Relaticle (2026-12-30, 08:33 to 08:58)
 
-Five of each through the cockpit's route, in milliseconds. Relaticle's were taken on 28 December on an idle VM, Go's while another session was
-using Aura on the same VM.
+`127d9fd6a`, then `bce44a86d` with a lab build of Aura of the same commit and migration 0206.
 
-| | Relaticle, middle one (range) | Go, middle one (range) |
-|---|---|---|
-| a new person | 250 (237 to 503) | 134 (81 to 240) |
-| one field changed | 226 (209 to 242) | 118 (90 to 317) |
-| an import's new row | 277 (243 to 346) | 145 (102 to 335) |
-| the same row again | 254 (231 to 286) | 157 (116 to 464) |
+The middle one of ten through the cockpit's route, in milliseconds, with the range. The two servers were measured within six minutes of each other,
+each after its own start; Relaticle on 28 December, five on an idle VM, is beside them.
 
-A page of 25 notes of 48 KB each reaches the cockpit in 1.3 s (1.2 MB). The 25 notes were then deleted one by one. "Nel CRM, scrivi nella
-qualifica di … Responsabile acquisti, poi dimmi quanti contatti iniziano con …" with a real model: changed, and five contacts listed rightly, in 7 s.
+| | Relaticle, 28 December | Relaticle, 30 December | Go, 30 December |
+|---|---|---|---|
+| a new person | 250 | 652 (497 to 1905) | 89 (73 to 147) |
+| one field changed | 226 | 540 (423 to 873) | 77 (65 to 97) |
+| an import's new row | 277 | 680 (547 to 5370) | 85 (66 to 108) |
+| the same row again | 254 | 598 (445 to 862) | 76 (62 to 103) |
+
+A run of Go's earlier that morning, while another session kept the VM's processors busy, gave 118 to 157. The fair reading is "about a third of
+Relaticle's best"; the workstation that holds the VM was doing other work in all of them.
+
+| What was done | What happened |
+|---|---|
+| a page of 25 notes of 48 KB each | reaches the cockpit in 1.3 s (1.2 MB); the notes were then deleted one by one |
+| "scrivi nella qualifica di … Responsabile acquisti, poi dimmi quanti contatti iniziano con …", with a real model | changed, and five contacts listed rightly, in 7 s |
+| a note of 195 KB, 210 KB, 1.5 MB, 6 MB | saved in 0.6 s; refused, "al massimo 200 KB, dividilo in più parti"; refused by Aura as too long; refused before Aura, and the page has the sentence for it |
+| **with Relaticle in place,** as installations will have it first: "Elimina dal CRM l'azienda …" | the new card: "azienda «[aura-misura] Da togliere Srl», aggiunta il 30/12/2026 alle 08:53:55", no id. Approved by Claude, the company is gone |
+
+**Cards approved by Claude:** one, the delete above.
+
+## The way back (2026-12-30, on the workstation, `ab237aa2d`)
+
+`scripts/crm_oracle.sh back`: Go replays 131 recorded scenarios on one database, 416 of its calls write, and Relaticle is started on what they left.
+
+- 338 records, 6 of them deleted. Relaticle opens, lists and finds all the 332 live ones and hides the 6.
+- 1,839 questions put to both, histories included. The first run found 20 answers that differed beyond the list. Five were ours: a value that reads as
+  empty was `""` in the history and is `null` now. The others are decisions (R7, R11, W56, W57), or an order that is not fixed. The last run finds none.
+- The live tests that write through Aura, the token and the MCP client pass on the Go image: two people on the same records, the history, the roles, a refusal
+  in Italian, a task set to Completata. The two on fields wait for part 3.

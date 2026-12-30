@@ -18,7 +18,7 @@ code to write waits only for a run or a measurement.
 
 ### In progress
 
-crm-go-2-writes, under "Modules", and [main-chat](plans/2026-12-27-main-chat.md): one permanent chat per person, six tasks. It is the first of
+crm-go-3-settings-files, under "Modules", and [main-chat](plans/2026-12-27-main-chat.md): one permanent chat per person, six tasks. It is the first of
 the three plans of its [spec](specs/2026-12-27-main-chat-and-call-design.md); background work and the call follow, each once the one before is live.
 
 The operator agreed the order on 2026-12-27: Strumenti and the proposals, both closed that day, then one main chat
@@ -38,8 +38,7 @@ The operator put the modules ahead of the week of real use on 2026-12-27.
 
 | Plan | What is left |
 |---|---|
-| [crm-go-2-writes](plans/2026-12-27-crm-go-2-writes.md) | In progress, four tasks: the Go service writes, with Relaticle still able to read it all. After part 1 |
-| [crm-go-3-settings-files](plans/2026-12-27-crm-go-3-settings-files.md) | Not started, three tasks: fields, stages and files on the Go service. After part 2 |
+| [crm-go-3-settings-files](plans/2026-12-27-crm-go-3-settings-files.md) | In progress, three tasks: fields, stages and files on the Go service |
 | [crm-go-4-agent](plans/2026-12-27-crm-go-4-agent.md) | Not started, three tasks: twenty requests to Aura on both servers, and what goes wrong put right. After part 3 |
 | [crm-go-5-cutover](plans/2026-12-27-crm-go-5-cutover.md) | Not started, three tasks: every installation moves to the Go service in one night, and one commit brings Relaticle back. After part 4 |
 | [crm-go-6-relaticle-goes](plans/2026-12-27-crm-go-6-relaticle-goes.md) | Not started, two tasks: Relaticle's tables, volume, image and name are removed (operator, 2026-12-27). After one night of part 5 on every installation |
@@ -145,7 +144,7 @@ Agreed by the four sessions on 2026-12-27, at the operator's request. It changes
 |---|---|---|---|
 | Main chat | main-chat, Tasks 2-6 | Background work, then the call (Next 7 with 5) | settings-redesign-2b, the rail on a desktop (Next 1), Memoria and the icons (Next 4, 6) |
 | Idee di design | documents-1-filled-in, with what workbook-row-passages owes on the VM; remove-mail-alerts; the Gofer fork and its upstream PRs; what phone notifications 1 and 2 owe | The documents part's other two plans (Next 2); embedding-burst | The Feed page (Next 7, 8); the scheduled task's card (Next 3), after main-chat's Task 5 |
-| CRM | crm-go-2-writes | crm-go, parts 3 to 6 | The CMMS, its first plan |
+| CRM | crm-go-3-settings-files | crm-go, parts 4 to 6 | The CMMS, its first plan |
 | Plans and roadmap | The weekly scan, the pins and Dependabot; the rows that wait only for a measurement | vision-large-photo-resize; unified-tool-approval case 3, after asking the operator | The rest of the 100 people (Next 11) |
 
 These wait for the operator, not for a session:
@@ -158,6 +157,9 @@ Free for whoever ends first: mcp-elicitation-question-card, context-breakdown, O
 
 ## Owed by closed plans
 
+- **CRM in Go, part 2: it writes** (closed 2026-12-30, [run](verification/2026-12-28-crm-go-2-writes.md)). No installation runs it. Left: on each
+  installation, before the cutover, fields marked as required, lists that hold a number and texts over 200 KB (part 5). The page of an import shows its
+  own sentence for two old records of one address, not their names: to be looked at in the week of use.
 - **CRM in Go, part 1: it reads** (closed 2026-12-28, [run](verification/2026-12-27-crm-go-1-reads.md)). No installation runs it. Left, all in the
   parts that follow: the module answers 30 s after its switch, for a first wait of Aura's (part 5); on each installation, before the cutover, encrypted
   fields, the collation's letter case and tables older than 3.17.0 (part 5). Search takes 1.2 to 2.3 s with 50,000 people and 20,000 notes: accepted.
