@@ -181,7 +181,7 @@ export function AssistantMessage({
   readonly conversationId: string;
   /** The last message on screen is the last of the chat. */
   readonly atEnd?: boolean;
-  /** The chat takes no message now: a card waits, or Stop is at work. */
+  /** Nothing new can be asked for now: Aura is at work, a card waits, or Stop is at work. */
   readonly locked?: boolean;
 }) {
   const { t } = useTranslation();

@@ -4,7 +4,17 @@ import type { MailFollow } from '../../activity/followsApi';
 import type { ToldMail } from '../../activity/followWords';
 import i18n from '../../i18n/i18n';
 import { FOLLOW } from '../../test/activityServer';
-import { answering, MAIN, open, reset, server, settle, talk, type Turn } from './mainChatHarness';
+import {
+  answering,
+  held,
+  MAIN,
+  open,
+  reset,
+  server,
+  settle,
+  talk,
+  type Turn,
+} from './mainChatHarness';
 import { row as card } from './approvalChatHarness';
 
 // A message about a followed mail: its sentence, its choices while they are open, and what holds after.
@@ -270,6 +280,21 @@ describe('"Prepara il sollecito" in the chat', () => {
       'Prepara il sollecito a Elena Conti per la mail «Preventivo tetto».',
     );
     expect(buttons()).toHaveLength(3);
+  });
+
+  it('cannot be asked again while Aura prepares it', async () => {
+    const turn = held(answering('Fatto.', 4, 5));
+    server.runs = [turn.answer];
+    await show([told(3, LATE)]);
+    press(/^Prepara/);
+    await settle();
+    expect(messages()).toHaveLength(1);
+    expect(screen.getByRole('button', { name: /^Prepara/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Non serve/ })).toBeEnabled();
+    turn.give();
+    await screen.findByText('Fatto.');
+    await settle();
+    expect(screen.getByRole('button', { name: /^Prepara/ })).toBeEnabled();
   });
 
   it('sends nothing for a mail that moved on since it was drawn', async () => {

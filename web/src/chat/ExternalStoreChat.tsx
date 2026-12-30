@@ -453,7 +453,7 @@ export function ExternalStoreChat({
                           conversationId={threadId}
                           oneLine={oneLine}
                           atEnd={atEnd}
-                          locked={takesNone}
+                          locked={takesNone || isRunning}
                         />
                       )}
                       {/* The marker belongs BETWEEN two turns, so it is drawn after the last

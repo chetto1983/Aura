@@ -26,7 +26,7 @@ export function lastTold(messages: readonly Told[], index: number): number[] {
 /** The chat a message can act in. */
 export interface FollowChat {
   readonly threadId: string;
-  /** The chat takes no message now: a card waits, or Stop is at work. */
+  /** Nothing new can be asked for now: Aura is at work, a card waits, or Stop is at work. */
   readonly locked: boolean;
 }
 
