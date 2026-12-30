@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { DisplayPayload } from '../displays/types';
 import { resultMeta, summarizeArgs } from '../toolSummary';
 
@@ -197,4 +197,13 @@ describe('summarizeArgs — words for a person, not for the machine', () => {
   ])('%s %o → "%s"', (tool, args, expected) => {
     expect(summarizeArgs(tool, JSON.stringify(args))).toBe(expected);
   });
+});
+
+it('reads a page’s site on a browser with no URL.parse', () => {
+  vi.spyOn(URL, 'parse').mockImplementation(() => {
+    throw new TypeError('URL.parse is not a function');
+  });
+  expect(summarizeArgs('web_fetch', '{"url":"https://www.idealo.it/a"}')).toBe('idealo.it');
+  expect(summarizeArgs('web_fetch', '{"url":"non un indirizzo"}')).toBe('');
+  vi.restoreAllMocks();
 });

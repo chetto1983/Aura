@@ -58,9 +58,14 @@ function firstString(args: Record<string, unknown>): string | undefined {
 
 /** A page's site: its address is cut before it says anything. */
 function site(value: unknown): string | undefined {
-  const url = URL.parse(str(value) ?? '');
-  if (url?.protocol !== 'http:' && url?.protocol !== 'https:') return undefined;
-  return url.hostname.replace(/^www\./, '');
+  // Not URL.parse, which older browsers lack.
+  try {
+    const url = new URL(str(value) ?? '');
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return undefined;
+    return url.hostname.replace(/^www\./, '');
+  } catch {
+    return undefined;
+  }
 }
 
 /** The tools whose first argument is not what a person would call their subject. */

@@ -13,36 +13,44 @@ const NAME_CLASS = 'font-display text-[1.25rem] font-semibold text-text [overflo
 export function SheetFrame({
   name,
   caption,
+  state,
   onClose,
   children,
 }: {
   readonly name: string;
   /** What kind of thing the sheet is of, over its name. */
   readonly caption?: string;
+  /** Where that thing stands, under its name. */
+  readonly state?: ReactNode;
   readonly onClose: () => void;
   readonly children: ReactNode;
 }) {
   const { t } = useTranslation();
   const phone = usePhoneShell();
-  const body = (heading: ReactNode) => (
+  // The name, the state and the way out stay while what is under them scrolls. `top` is where the
+  // sheet's own padding would hold them short of its edge; the margins give it back.
+  const body = (heading: ReactNode, top: string) => (
     <div className="flex min-w-0 flex-col gap-4">
-      <header className="flex items-start gap-2">
-        <div className="min-w-0 flex-1">
-          {caption === undefined ? null : (
-            <p className="text-[0.8125rem] text-text-muted">{caption}</p>
-          )}
-          {heading}
+      <header className={`sticky z-10 -mx-1 -mb-2 flex flex-col gap-4 bg-surface px-1 pb-2 ${top}`}>
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            {caption === undefined ? null : (
+              <p className="text-[0.8125rem] text-text-muted">{caption}</p>
+            )}
+            {heading}
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={onClose}
+            aria-label={t('governance.closeAria')}
+            className="size-[44px] shrink-0 text-text-muted hover:text-text"
+          >
+            <X data-icon aria-hidden="true" />
+          </Button>
         </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          onClick={onClose}
-          aria-label={t('governance.closeAria')}
-          className="size-[44px] shrink-0 text-text-muted hover:text-text"
-        >
-          <X data-icon aria-hidden="true" />
-        </Button>
+        {state}
       </header>
       {children}
     </div>
@@ -51,7 +59,9 @@ export function SheetFrame({
   if (phone) {
     return (
       <Drawer open side="bottom" hideHeader title={name} onClose={onClose}>
-        <div className="px-4 pb-4">{body(<h2 className={NAME_CLASS}>{name}</h2>)}</div>
+        <div className="px-4 pb-4">
+          {body(<h2 className={`line-clamp-2 ${NAME_CLASS}`}>{name}</h2>, 'top-0')}
+        </div>
       </Drawer>
     );
   }
@@ -68,7 +78,7 @@ export function SheetFrame({
         aria-describedby={undefined}
         className="max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-md overflow-y-auto"
       >
-        {body(<DialogTitle className={NAME_CLASS}>{name}</DialogTitle>)}
+        {body(<DialogTitle className={NAME_CLASS}>{name}</DialogTitle>, '-top-4 -mt-4 pt-4')}
       </DialogContent>
     </Dialog>
   );

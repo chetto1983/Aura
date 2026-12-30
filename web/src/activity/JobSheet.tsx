@@ -76,11 +76,16 @@ export function JobSheet({
   const timeZone = data?.timeZone ?? 'UTC';
 
   return (
-    <SheetFrame name={row.title ?? ''} onClose={onClose}>
-      <p className="text-[0.875rem] text-text-muted">
-        {t(jobState(row).key)} · {dayOf(row.at, timeZone, i18n.language)},{' '}
-        {timeOf(row.at, timeZone, i18n.language)}
-      </p>
+    <SheetFrame
+      name={row.title ?? ''}
+      state={
+        <p className="text-[0.875rem] text-text-muted">
+          {t(jobState(row).key)} · {dayOf(row.at, timeZone, i18n.language)},{' '}
+          {timeOf(row.at, timeZone, i18n.language)}
+        </p>
+      }
+      onClose={onClose}
+    >
       <JobSteps
         conversationId={conversationId}
         childIds={children}
