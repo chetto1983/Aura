@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/chetto1983/aura/internal/agent"
+	"github.com/chetto1983/aura/internal/idempotency"
 	"github.com/chetto1983/aura/internal/identityctx"
 )
 
@@ -111,6 +112,41 @@ func TestCoordinatorWakeLocksAsItsOwner(t *testing.T) {
 	}
 	if r.lockedAs != localIdentityID {
 		t.Fatalf("locked as %q, want the owner %q", r.lockedAs, localIdentityID)
+	}
+}
+
+type operationWakeRunner struct {
+	coordinatorWakeRunner
+	operations []idempotency.Operation
+}
+
+func (r *operationWakeRunner) PreparePendingSteer(ctx context.Context, conv string) (iter.Seq2[*agent.Event, error], bool, error) {
+	if operation, ok := idempotency.OperationFromContext(ctx); ok {
+		r.operations = append(r.operations, operation)
+	}
+	return r.coordinatorWakeRunner.PreparePendingSteer(ctx, conv)
+}
+
+// TestCoordinatorWakeCarriesAnOperation: the gateway denies every mutating call of a turn with no
+// operation. On the lab VM (2026-12-30) the answer to a worker's report could write no file.
+func TestCoordinatorWakeCarriesAnOperation(t *testing.T) {
+	const conv = "24242424-2424-2424-2424-242424242424"
+	r := &operationWakeRunner{}
+	s, _ := newDetachTestServer(t, r, &fakeConvStore{known: map[string]bool{conv: true}}, ServerConfig{})
+	for range 2 {
+		if _, err := s.ResumePendingSteer(context.Background(), localIdentityID, conv); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(r.operations) != 2 {
+		t.Fatalf("%d of 2 continuations had an operation", len(r.operations))
+	}
+	first, second := r.operations[0].Key, r.operations[1].Key
+	if first.IdentityID != localIdentityID || first.Scope != idempotency.ScopeBackgroundWake {
+		t.Fatalf("operation = %+v, want the owner's background wake", first)
+	}
+	if first.Key == second.Key {
+		t.Fatal("a later continuation would replay this one's results")
 	}
 }
 

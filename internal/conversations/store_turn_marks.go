@@ -25,6 +25,7 @@ const (
 	InterruptedTimeout     InterruptedReason = "timeout"
 	InterruptedUnavailable InterruptedReason = "unavailable"
 	InterruptedPermission  InterruptedReason = "permission"
+	InterruptedCredit      InterruptedReason = "credit"
 	InterruptedInvalid     InterruptedReason = "invalid"
 	InterruptedInternal    InterruptedReason = "internal"
 )

@@ -131,6 +131,8 @@ func TestRecordInterruptedRoundNamesTheReasonWithoutTheUpstreamText(t *testing.T
 		StatusCode: 429, Body: `{"error":{"message":"Rate limit reached for requests"}}`})
 	badKey := fmt.Errorf("stream open: %w", &openai_compat.HTTPError{
 		StatusCode: 401, Body: `{"error":{"message":"Incorrect API key provided"}}`})
+	noCredit := fmt.Errorf("stream open: %w", &openai_compat.HTTPError{
+		StatusCode: 402, Body: `{"error":{"message":"Insufficient credits"}}`})
 	// The lab VM, 2026-12-18: a tool turn Postgres refused read "invalid", and the cockpit
 	// blamed the model provider for an error of Aura's own.
 	refusedTurn := fmt.Errorf("persist tool result turn search_files/toolu_1: %w", &pgconn.PgError{
@@ -147,6 +149,7 @@ func TestRecordInterruptedRoundNamesTheReasonWithoutTheUpstreamText(t *testing.T
 		"deadline":            {cause: context.DeadlineExceeded, reason: "the model did not answer in time", code: conversations.InterruptedTimeout},
 		"unclassified":        {cause: errors.New("boom"), reason: "an internal error stopped it", code: conversations.InterruptedInternal},
 		"refused":             {cause: errors.New("401 unauthorized"), reason: "the model provider refused the request", code: conversations.InterruptedPermission},
+		"no credit":           {cause: noCredit, reason: "the model provider's account has run out of credit", code: conversations.InterruptedCredit},
 		"rejected":            {cause: errors.New("invalid request body"), reason: "the model provider rejected the request", code: conversations.InterruptedInvalid},
 		"database refused":    {cause: refusedTurn, reason: "an internal error stopped it", code: conversations.InterruptedInternal},
 	} {

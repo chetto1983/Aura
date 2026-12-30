@@ -456,8 +456,9 @@ func TestMigrationHeadMatchesEmbeddedCatalog(t *testing.T) {
 	// 0204 lets the local retirement move a main chat onto a person who has one.
 	// 0205 removes the important-mail alerts: their kind, tasks, runs, waiting notices and tables.
 	// 0206 keeps the last turn of each chat its person had on screen.
-	if head != 206 {
-		t.Fatalf("MigrationHead=%d, want embedded head 206", head)
+	// 0207 lets a round that ended without an answer say the model account has no credit.
+	if head != 207 {
+		t.Fatalf("MigrationHead=%d, want embedded head 207", head)
 	}
 }
 

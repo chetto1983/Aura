@@ -19,6 +19,7 @@ import (
 	"github.com/chetto1983/aura/internal/agent"
 	"github.com/chetto1983/aura/internal/llm"
 	"github.com/chetto1983/aura/internal/llm/openai_compat"
+	"github.com/chetto1983/aura/internal/obs"
 )
 
 const houseKey = "sk-ant-api03-house-key-for-tests-0123456789"
@@ -252,6 +253,20 @@ func TestStreamIdleTimeoutIsRetryable(t *testing.T) {
 	err := lastErr(t, drain(t, client, userRequest("hi")))
 	if !errors.Is(err, openai_compat.ErrStreamIdleTimeout) || !agent.IsTransientLLMError(err) {
 		t.Fatalf("idle stall: %v", err)
+	}
+}
+
+// TestAnEmptyAccountIsNotARejectedRequest: the body Claude answered on the lab VM (2026-12-30).
+func TestAnEmptyAccountIsNotARejectedRequest(t *testing.T) {
+	client := fixtureClient(t, testConfig(), func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = io.WriteString(w, `{"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits."}}`)
+	})
+	_, err := client.Stream(context.Background(), userRequest("hi"))
+	if obs.ErrorClass(err) != "credit" || !strings.Contains(err.Error(), "no credit") || agent.IsTransientLLMError(err) {
+		t.Fatalf("class %q of %v", obs.ErrorClass(err), err)
 	}
 }
 

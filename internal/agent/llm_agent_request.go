@@ -2,8 +2,11 @@ package agent
 
 import (
 	"context"
+	"log/slog"
+	"strings"
 
 	"github.com/chetto1983/aura/internal/agent/prompt"
+	"github.com/chetto1983/aura/internal/conversations"
 	"github.com/chetto1983/aura/internal/llm"
 	"github.com/google/uuid"
 )
@@ -24,6 +27,7 @@ func (a *LlmAgent) prepareReasoningRequest(
 	round modelRound,
 	effort llm.ReasoningEffort,
 ) (PreparedReasoningRequest, error) {
+	a.lightenHistory()
 	request := a.buildRequest(budget, effort)
 	request.SessionID = a.sessionID
 	withTurnMedia(ctx, &request)
@@ -34,6 +38,33 @@ func (a *LlmAgent) prepareReasoningRequest(
 	return PreparedReasoningRequest{
 		Request: request, HookResult: hookResult,
 	}, nil
+}
+
+// lightenHistory replaces the oldest tool results of a run that has nearly filled the model's window.
+// The context ladder does it between turns; inside one, forty pages read by a worker filled the window
+// and ended it (lab VM, 2026-12-30). A result that carries the operator's own words stays whole.
+func (a *LlmAgent) lightenHistory() {
+	keepBytes, full := conversations.NearlyFull(a.history, a.lastRequest, a.cfg)
+	if !full {
+		return
+	}
+	history, replaced := conversations.LightenToolResults(a.history, keepBytes, func(content string) bool {
+		return strings.Contains(content, steerMarkerOpen)
+	})
+	if replaced == 0 {
+		return
+	}
+	a.history, a.lastRequest = history, conversations.RequestSize{}
+	slog.Info("agent.history.lightened", "thread_id", a.sessionID, "results", replaced)
+}
+
+// sizeLastRequest keeps the provider's count of the request just answered. Call it before the answer
+// joins the history.
+func (a *LlmAgent) sizeLastRequest(usage llm.Usage) {
+	a.lastRequest = conversations.RequestSize{}
+	if usage.PromptTokens > 0 {
+		a.lastRequest = conversations.RequestSize{Tokens: usage.PromptTokens, Bytes: conversations.HistoryBytes(a.history)}
+	}
 }
 
 // withTurnMedia gives request the media of the turn ctx belongs to: the user's own uploads

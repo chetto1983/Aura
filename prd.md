@@ -7558,6 +7558,37 @@ parent resumed about 2 s after the report. A lost notification waits for the min
 so does a lease that expires, after a restart, since its expiry is time and sends nothing. Not
 proven: a pause answered from the cockpit, a fan-out of several workers, the lab VM.
 
+**A worker that reads the web, measured 2026-12-30** on the lab VM (claude-sonnet-5-6), with one request: compare
+three mini PCs for a home server and make a sheet. No run gave the sheet, and the causes were Aura's own:
+
+- **The window.** The first worker filled it in 80 seconds with some forty reads, failed, and was started again
+  from nothing. Old tool results were replaced by a pointer only between turns. They are now inside a run too,
+  past three quarters of the window by the provider's own count, and a run that still does not fit is reported,
+  not repeated. The local encoder had counted 169,559 tokens where the provider counted 238,380.
+- **What lightening costs.** It rewrites the history, so the provider reads it all again at the price of new text.
+  The first version freed a little each time: two requests were 0.81 of the 2.13 dollars of the second run. It now
+  keeps a quarter of the window, at the bytes a token the provider measured (about 1.5 for web pages, not 3).
+- **The clock of a silent worker** (`AURA_SWARM_CHILD_IDLE_SEC`, 120 s) ended the second worker while three pages
+  opened in the browser one after the other: a batch's results come together. The clock now stops while a tool
+  runs, and the worker's own time limit ends a call in flight.
+- **What a page weighs.** On a shop's page the pictures' addresses were 12,766 of 19,774 characters, and the list of
+  links repeated those in the text. A picture is now its description, and the list is gone.
+- **An empty account** is documented by Claude as a 402 and arrived as a 400 with a sentence. A round that ends so
+  now says it (`interrupted_reason = 'credit'`, migration 0207).
+
+- **What a search gives.** Titles, addresses and two lines each made a worker open page after page. `web_search` now opens
+  its first five results together, five seconds at most, and gives the four parts of each that answer the query best,
+  as LibreChat does. Over that worker's fourteen searches 43 of 70 pages opened, in about a second a search, for
+  5.7 KB against 76 KB of whole pages; shops refuse most often.
+
+With all of it the same request ended on the same VM (mistral-5-flash through OpenRouter): one attempt, 2 minutes and
+39 seconds, 87,761 tokens at the most, and the sheet delivered by the chat's own answer 50 seconds later, while "17 per
+23" had been answered in between. The chat cost $0.022, and the worker about $0.06 by its tokens. It still made 14 searches
+and 18 page reads, 8 of them refused.
+
+What this does not prove: the same with another model, since the model changed together with the code; a run long
+enough to be lightened by the new measure; that the figures in the sheet are right, as two of its sources disagreed.
+
 ## 16. Observability and operator experience
 
 Expose structured logs, traces, metrics, health and readiness. Process health does not

@@ -206,7 +206,7 @@ func buildBaseRegistryWithHandles(
 	webEngine := web.NewClient(cfg)
 	// web_fetch / web_search are DELIBERATELY NOT routed into the box (D-11): they stay host-side,
 	// already SSRF-guarded — passing sandboxRouter here would be a scope error.
-	reg.Register(&tools.WebSearch{Engine: webEngine})
+	reg.Register(&tools.WebSearch{Engine: webEngine, Pages: webEngine})
 	reg.Register(&tools.WebFetch{Engine: webEngine}) // manifest auto-sorts (web_fetch < web_search); never hand-order
 	// document_search is the library index: it returns DOCUMENTS, and the agent
 	// opens the one it wants with document_open. Registered unconditionally so the

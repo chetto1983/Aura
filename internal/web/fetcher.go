@@ -17,14 +17,13 @@ import (
 const maxRedirectHops = 5
 
 // Page is the model-visible web_fetch result (D-17/D-19/D-22). Warning is non-empty
-// only for a soft downgrade (low_content) — it is never an error channel. Links are
-// deduped normalized absolute URL strings (D-19), never {text,url} objects.
+// only for a soft downgrade (low_content) — it is never an error channel. The page's links are in
+// its markdown, absolute: a list of them beside it said the same addresses twice.
 type Page struct {
-	Title     string   `json:"title"`
-	URL       string   `json:"url"`
-	ContentMD string   `json:"content_md"`
-	Links     []string `json:"links"`
-	Warning   string   `json:"warning,omitempty"`
+	Title     string `json:"title"`
+	URL       string `json:"url"`
+	ContentMD string `json:"content_md"`
+	Warning   string `json:"warning,omitempty"`
 }
 
 // allowedSchemes is the fetch scheme allowlist (D-15). Anything else is
@@ -97,8 +96,7 @@ func (c *Client) Fetch(ctx context.Context, convID, rawURL string) (Page, error)
 // renderPage turns a gated body into a Page along the lane its Content-Type chose.
 // HTML goes through readability→markdown; readable non-HTML is fenced verbatim
 // (fetcher_text.go); a PDF is read by pdftotext (fetcher_pdf.go). A text or PDF body
-// yields no Title and no Links: inventing either would mean guessing at structure the
-// lane does not parse.
+// yields no Title: inventing one would mean guessing at structure the lane does not parse.
 func (c *Client) renderPage(ctx context.Context, gated gatedBody, finalURL *url.URL) (Page, error) {
 	switch gated.kind {
 	case kindText:
@@ -107,11 +105,11 @@ func (c *Client) renderPage(ctx context.Context, gated gatedBody, finalURL *url.
 	case kindPDF:
 		return renderPDF(ctx, gated.data, finalURL, c.cfg.WebFetchMaxBodyBytes)
 	}
-	title, md, links, warning, err := ExtractMarkdown(gated.data, finalURL)
+	title, md, warning, err := ExtractMarkdown(gated.data, finalURL)
 	if err != nil {
 		return Page{}, err
 	}
-	return Page{Title: title, URL: finalURL.String(), ContentMD: md, Links: links, Warning: warning}, nil
+	return Page{Title: title, URL: finalURL.String(), ContentMD: md, Warning: warning}, nil
 }
 
 // fetchBody drives the manual redirect loop and gates the response, returning the
