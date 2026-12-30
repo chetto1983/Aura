@@ -29,7 +29,7 @@ R are the decisions on the reads (2026-12-27), W those on the writes (2026-12-28
 - **W35.** For +39, `(0)` before a valid ten-digit mobile is dropped.
 - **W36, W45, W51.** What is not one number is refused: a last `/8`, ` - 12` or `(12)` after a number that is whole without it. One separator throughout is one number; a last group of one digit never is part of it. "int. 12" is an extension.
 - **W37.** Characters nobody sees go first.
-- **W61.** A number written without its country code is read as Italian, in the service, its filters and the page; a foreign one is written with its own. W35, W36, W45 and W51 hold for it. Eleven digits that are also an Italian number, as a VAT number beginning 0123, are that number. Known and accepted: a foreign number of ten digits that is also a valid Italian one (`32 2 555 12 12`) is read as Italian.
+- **W61.** A number written without its country code is read as Italian, in the service, its filters and the page; a foreign one is written with its own. W35, W36, W45 and W51 hold for it. Eleven digits that are also an Italian number, as a VAT number beginning 0123, are that number. Known and accepted: a foreign number of ten digits that is also a valid Italian one (`32 2 555 12 12`) is read as Italian, and a short landline written with 39 and no `+` (`39 02 422989`) as a mobile number.
 - **W18.** A write to an encrypted field is refused; it reads as empty.
 - **W19, W40.** Whole numbers are exact, however they are written, or refused.
 - **W33, W39.** An amount is kept to the cent as it was asked for, or refused.
