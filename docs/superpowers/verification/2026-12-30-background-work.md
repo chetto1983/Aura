@@ -64,10 +64,25 @@ chat and the notice went away.
 
 **Cards.** No approval card was raised.
 
-**Not proved.** The two corrections above, live. A failed job, a job of several workers, a card open when a job ends, Stop
-on a running job, two devices on one answer: tests only. Any Apple device.
+**Not proved.** A card open when a job ends, two devices on one answer: tests only. An answer that runs out of time
+while it still thinks: tests only. Any Apple device.
 
 **Left open.** The first tap on a notice right after a deployment opened the main chat, because the phone's app was updating
 itself, and lost four files to a network error. While she prepares the sheet herself she says "il confronto è pronto…" four
 times; the sentences go away with a reload. She sent out the search and kept the sheet for herself: whether a job should be
 sent out whole is Task 4's.
+
+**After the publication, 23:57-00:08, `aura:lab-e628333f0`** (master 204613492 and documents 2), in the operator's Chrome,
+in one chat with the files panel open all the time.
+- **A job of two workers, and Stop.** A museum's file and ten recipes. The sheet showed "Parte 1" and "Parte 2"; Stop was
+  pressed at 23:58:19, after the first had ended and while the second searched. The sheet said "Fermato", one answer at
+  23:58:27 gave the museum's file and said that the recipes were interrupted. The file came into the open panel with no reload.
+- **The memory frozen** (its container paused 23:59:18-00:00:33). A question sent at 23:59:49 was answered at 00:00:27, before
+  the memory was back, with no error. The next answers were normal. The price was the wait: the turn's recall gave up after
+  about 32 s.
+- **The model out of reach** (a firewall rule on the VM, 00:03:33-00:04:24). The job failed three times and ended at 00:04:09.
+  The answer about it could not be made either, and the chat said by itself, at 00:04:11: "Il lavoro «Otto polente a
+  confronto» non è riuscito. Vuoi che riprovi?" After "Sì, ma bastano tre ricette" a new job ran 00:05:11-00:07:48 and its
+  answer, with its file, came at 00:07:56.
+
+No approval card was raised. **Left open:** with the memory frozen a turn waits half a minute before it goes on without it.
