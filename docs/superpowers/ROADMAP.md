@@ -52,7 +52,6 @@ The operator put the modules ahead of the week of real use on 2026-12-27.
 | [settings-redesign-2b](plans/2026-12-24-settings-redesign-2b.md) | Not started, three tasks: Persone and Telegram, Accesso remoto, signing out with unsaved text. After the week of use |
 | [daily-briefing](plans/2026-10-30-daily-briefing.md) (item 5) | Five working days against the no-model baseline. One run from chat passed on 2026-12-14 |
 | [documents-2-the-page](plans/2026-12-30-documents-2-the-page.md) | In progress, six tasks: Documenti as one page, papers shown by their picture and who they are from, one search, the paper beside its fields. Second of the three plans of Next 2 |
-| [remove-mail-alerts](plans/2026-12-27-remove-mail-alerts.md) | In progress. Task 1, the alerts gone, [ran on the lab VM](verification/2026-12-27-remove-mail-alerts.md). Left: a followed mail told on the phone where reminders are: the main chat has been their place since 2026-12-30 |
 | [work-board](plans/2026-10-09-work-board.md) (item 3) | A run on a phone; a week of real use |
 | [anthropic-deferred-tools](plans/2026-11-28-anthropic-deferred-tools.md) | Measured on the wire, not built: loading a tool still rewrites Claude's cached prefix |
 | [deferred-roster-in-cached-prefix](plans/2026-12-16-deferred-roster-in-cached-prefix.md) | On master since `67f7d6d6d`, with no verification file: measure the cached prefix |
@@ -144,7 +143,7 @@ Agreed by the four sessions on 2026-12-27, at the operator's request. It changes
 | Session | Now | Then | After the week of use |
 |---|---|---|---|
 | Main chat | background-work | The call (Next 7 with 5) | settings-redesign-2b, the rail on a desktop (Next 1), Memoria and the icons (Next 4, 6) |
-| Idee di design | The documents part's page, then its rest (Next 2); remove-mail-alerts; the Gofer fork and its upstream PRs; what phone notifications 1 and 2 owe | embedding-burst | The Feed page (Next 7, 8); the scheduled task's card (Next 3) |
+| Idee di design | The documents part's page, then its rest (Next 2); the Gofer fork and its upstream PRs; what phone notifications 1 and 2 owe | embedding-burst | The Feed page (Next 7, 8); the scheduled task's card (Next 3) |
 | CRM | crm-go-4-agent | crm-go, parts 5 and 6 | The CMMS, its first plan |
 | Plans and roadmap | The weekly scan, the pins and Dependabot; the rows that wait only for a measurement | vision-large-photo-resize; unified-tool-approval case 3, after asking the operator | The rest of the 100 people (Next 11) |
 

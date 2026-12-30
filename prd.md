@@ -7457,9 +7457,23 @@ both tables, and the kind `mail_alert`. On the lab VM 887 runs and 378 ledger ro
 stayed, and an old alert's button answers "Avviso non più disponibile"
 (`docs/superpowers/verification/2026-12-27-remove-mail-alerts.md`).
 - **What stays.** The decision model (`internal/decide`, its setting, picker and optional sidecar): since 2026-12-30 it
-  fills the documents' fields (§11). The followed mails keep their sweep, their buttons and where they report.
+  fills the documents' fields (§11). The followed mails keep their sweep and their buttons.
 - **What is left behind.** The "Posta importante" conversation and the `avviso` tags already in a mailbox.
 - **What this does not show:** a notice held for the quiet hours at the moment of the update, covered by a test only.
+
+**A followed mail is told where reminders are (operator, prd.md §15, 2026-12-30).** The person's one choice,
+"Promemoria, risultati e mail seguite", moves the running sweep at once, with nothing to create again. On the lab VM:
+
+| Choice | Where the line went |
+|---|---|
+| Aura | the main chat, and the phone 24 seconds later, with who wrote and the subject |
+| Nessuna notifica | the main chat only: no push, nothing on Telegram |
+| Any other | Telegram when it is linked, as before; the main chat when it is not |
+
+- A subject is a stranger's text. In the chat it is drawn, copied and read aloud as plain words: the server fences it as
+  `quoted`, and the page makes no link, picture or Markdown of it.
+- **What this does not show:** a notice already queued when the person chooses "Nessuna notifica" still goes out; an
+  answer arriving from another person's address (`docs/superpowers/verification/2026-12-27-remove-mail-alerts.md`).
 
 ### Scheduled delivery: default channel, scheduled messages, approval where it is asked (2026-11-12, amendment #213)
 
