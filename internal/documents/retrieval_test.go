@@ -37,6 +37,8 @@ type fakeRetrievalControl struct {
 	// lexicalQuery is the query the lexical card leg was asked.
 	lexicalQuery string
 	cardFields   *arcadedb.FieldFilter
+	// named are the files that cannot be read and that the query names.
+	named []RetrievalCard
 }
 
 func (f *fakeRetrievalControl) LexicalDocumentCards(_ context.Context, query CardQuery) ([]RetrievalCard, error) {
@@ -49,9 +51,8 @@ func (f *fakeRetrievalControl) LexicalDocumentCards(_ context.Context, query Car
 	return append([]RetrievalCard(nil), f.cards...), nil
 }
 
-// UnreadableByName: the fake library holds no file that cannot be read.
 func (f *fakeRetrievalControl) UnreadableByName(context.Context, CardQuery) ([]RetrievalCard, error) {
-	return nil, nil
+	return f.named, nil
 }
 
 func (f *fakeRetrievalControl) DocumentsDenseOpen(_ context.Context, _ string, space string) (bool, error) {

@@ -6,7 +6,7 @@ import re
 
 def name_words(file_name: str) -> str:
     """The name as written plus its non-alphanumeric runs split, for the full-text index."""
-    return file_name + " " + re.sub(r"[^0-9A-Za-z]+", " ", file_name)
+    return file_name + " " + re.sub(r"[\W_]+", " ", file_name)
 
 
 def card_name(file_name: str, converted_path: str) -> str:

@@ -3,7 +3,7 @@
 Serving only the first is what made a chat attachment describe itself as "tmptq9teunw.pdf".
 """
 
-from ingest.file_names import card_name
+from ingest.file_names import card_name, name_words
 
 
 def test_a_converted_file_keeps_the_real_stem_and_takes_the_parsed_extension():
@@ -36,3 +36,8 @@ def test_only_the_final_extension_is_replaced():
     # "archivio.tar.gz" stems to "archivio.tar": the compound suffix is part of the name a
     # person wrote, and only the extension LibreOffice actually produced is appended.
     assert card_name("archivio.tar.gz", "/tmp/tmpz9.gz") == "archivio.tar.gz"
+
+
+def test_an_accented_word_of_a_name_is_found_as_a_word():
+    # Unsplit, "città.pdf" stays one token for the analyzer, and ASCII splitting broke it into "citt".
+    assert "città" in name_words("città.pdf").split()
