@@ -13,12 +13,12 @@ import (
 	"github.com/chetto1983/aura/internal/objectstore"
 )
 
-// trashMoves serializes one identity's trash, restore and purge within this process. Each reads
-// the record's trash entry and then moves it: two that interleave, a toast's undo and the Trash
-// view's restore, or a restore and the sweep, would carry the record onto a key the other has just
-// taken, and the carry drops what it lands on. Package level, as the sweep and the API each hold
-// their own Browser.
-var trashMoves keylock.Striped
+// relocations serializes one identity's renames, trash, restores and purges within this process. Each
+// looks at a key or at the record's trash entry and then moves the file: two that interleave, two
+// renames to one name, a toast's undo and the Trash view's restore, or a restore and the sweep, would
+// carry a file or a record onto a key the other has just taken, and the carry drops what it lands on.
+// Package level, as the sweep and the API each hold their own Browser.
+var relocations keylock.Striped
 
 // The trash (spec A4, plan 2026-12-04 Task 5). A deleted document moves under trash/ with its
 // record, which keeps its values, notes and history and is marked with the key it came from and
@@ -58,7 +58,7 @@ func (b *Browser) now() time.Time {
 // first, so the move carries it. A move that fails takes the mark back, unless the record already
 // reached the trash: then only the old bytes were left, and the entry stays for the sweep.
 func (b *Browser) TrashKey(ctx context.Context, identityID, key string) (docfields.TrashedDocument, error) {
-	defer trashMoves.Lock(identityID)()
+	defer relocations.Lock(identityID)()
 	if b.Trash == nil {
 		return docfields.TrashedDocument{}, errors.New("assets: no trash is configured")
 	}
@@ -99,7 +99,7 @@ func (b *Browser) TrashKey(ctx context.Context, identityID, key string) (docfiel
 // Restore moves a trashed document back to the key it was deleted from and returns that key. It
 // refuses when another file holds that key now: the person decides which one to keep.
 func (b *Browser) Restore(ctx context.Context, identityID, recordID string) (string, error) {
-	defer trashMoves.Lock(identityID)()
+	defer relocations.Lock(identityID)()
 	t, err := b.trashEntry(ctx, identityID, recordID)
 	if err != nil {
 		return "", err
@@ -155,7 +155,7 @@ func (b *Browser) Purge(ctx context.Context, identityID, recordID string) error 
 // purge removes the bytes before the record, so one that fails half way leaves the record, and the
 // next sweep finds it and tries again; deleting a key already gone succeeds.
 func (b *Browser) purge(ctx context.Context, identityID, recordID string) error {
-	defer trashMoves.Lock(identityID)()
+	defer relocations.Lock(identityID)()
 	t, err := b.trashEntry(ctx, identityID, recordID)
 	if err != nil {
 		return err

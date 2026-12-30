@@ -8,6 +8,7 @@ import (
 	"path"
 	"strings"
 
+	"github.com/chetto1983/aura/internal/docfields"
 	"github.com/chetto1983/aura/internal/objectstore"
 	"github.com/jackc/pgx/v5"
 )
@@ -67,7 +68,10 @@ func (b *Browser) Create(ctx context.Context, identityID, parent, name, kind str
 	return "/" + strings.TrimSuffix(key, folderMarkerSuffix), nil
 }
 
-// Rename gives one file or folder a new name in place, returning its new id.
+// Rename gives one file or folder a new name in place, returning its new id. It refuses a name that
+// another file or folder has, whether or not an asset row holds it: the copy would write over its
+// bytes. The store cannot check and copy in one step, so the identity's renames take turns in this
+// process. One that fails leaves the file under its old name and no copy under the new one.
 func (b *Browser) Rename(ctx context.Context, identityID, id, name string) (string, error) {
 	safe := safeSegment(name)
 	if safe == "" {
@@ -86,7 +90,47 @@ func (b *Browser) Rename(ctx context.Context, identityID, id, name string) (stri
 	} else {
 		target += "/"
 	}
-	return b.transfer(ctx, identityID, source, target+safe, true, safe)
+	target += safe
+	if reserved(target) {
+		return "", ErrReservedPrefix
+	}
+	if source == target {
+		return "/" + source, nil
+	}
+	defer relocations.Lock(identityID)()
+	store, bucket, err := b.resolveStore(ctx, identityID)
+	if err != nil {
+		return "", err
+	}
+	held, err := objectsAt(ctx, store, bucket, target)
+	if err != nil {
+		return "", err
+	}
+	if len(held) > 0 {
+		return "", fmt.Errorf("%w: %s", ErrDestinationHeld, target)
+	}
+	// A page closed half way would leave the paper under both names.
+	ctx = context.WithoutCancel(ctx)
+	_, err = b.transfer(ctx, identityID, source, target, true, safe)
+	switch {
+	case errors.Is(err, errSourceLeft):
+		slog.Warn("aura assets: a rename left the old bytes behind", "key", source, "err", err)
+	case err != nil:
+		dropCopies(ctx, store, bucket, target)
+		return "", err
+	}
+	return "/" + target, nil
+}
+
+// dropCopies removes what a failed rename copied to target, which held nothing before it.
+func dropCopies(ctx context.Context, store objectstore.Store, bucket, target string) {
+	keys, err := objectsAt(ctx, store, bucket, target)
+	for _, key := range keys {
+		err = errors.Join(err, store.Delete(ctx, objectstore.ObjectRef{Bucket: bucket, Key: key}))
+	}
+	if err != nil {
+		slog.Warn("aura assets: a failed rename left its copy", "key", target, "err", err)
+	}
 }
 
 // Move relocates ids into target, returning their new ids in the same order.
@@ -343,12 +387,24 @@ func (b *Browser) claimRow(ctx context.Context, identityID string, ref objectsto
 	return b.Rows.Delete(ctx, holder.ID, identityID)
 }
 
-// descendants returns every key an operation on source touches: the object itself if it is
-// one, plus everything under it if it is a folder. Both are listed, because a key can be
-// both -- a folder marker is an object whose key ends in "/".
+// descendants is objectsAt for the file or folder an operation is on, which must be there.
 func (b *Browser) descendants(
 	ctx context.Context, store objectstore.Store, bucket, source string,
 ) ([]string, error) {
+	found, err := objectsAt(ctx, store, bucket, source)
+	if err != nil {
+		return nil, err
+	}
+	if len(found) == 0 {
+		return nil, fmt.Errorf("%w: %s is gone", docfields.ErrNotFound, source)
+	}
+	return found, nil
+}
+
+// objectsAt returns every key a name stands for: the object itself if it is one, plus
+// everything under it if it is a folder. Both are listed, because a key can be both -- a
+// folder marker is an object whose key ends in "/".
+func objectsAt(ctx context.Context, store objectstore.Store, bucket, source string) ([]string, error) {
 	found := make([]string, 0, 1)
 	seen := make(map[string]struct{}, 1)
 	if _, err := store.Head(ctx, objectstore.ObjectRef{Bucket: bucket, Key: source}); err == nil {
@@ -373,9 +429,6 @@ func (b *Browser) descendants(
 		}
 		seen[object.Ref.Key] = struct{}{}
 		found = append(found, object.Ref.Key)
-	}
-	if len(found) == 0 {
-		return nil, fmt.Errorf("assets: %q not found", source)
 	}
 	return found, nil
 }
