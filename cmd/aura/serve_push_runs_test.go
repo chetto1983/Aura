@@ -68,7 +68,8 @@ func TestScheduledRunsTellsHowARunEnded(t *testing.T) {
 	}
 	followedOnTelegram := followed("completed")
 	followedOnTelegram.OriginConversationID = onTelegram.OriginConversationID
-	const line = "«s»: ha scritto Ada."
+	const line = "Ada ha risposto alla tua mail «s»."
+	const asked = "Ada non ha ancora risposto alla tua mail «s» del 21 dicembre."
 	const reminder, goal = `{"text":"Chiama Mario\nalle 8"}`, `{"goal":"obiettivo segreto"}`
 	for name, c := range map[string]struct {
 		read oneRun
@@ -82,6 +83,7 @@ func TestScheduledRunsTellsHowARunEnded(t *testing.T) {
 		"a memory tidy":                    {oneRun{run: run(cron.KindMemoryTidy, "completed", reminder)}, push.RunNotice{ConversationID: "c", Kind: push.RunFinished}},
 		"a failed task":                    {oneRun{run: run(cron.KindAgentJob, "failed", goal)}, push.RunNotice{ConversationID: "c", Kind: push.RunFailed}},
 		"a followed mail":                  {oneRun{run: followed("completed"), record: line}, push.RunNotice{ConversationID: "c", Kind: push.RunFollowedMail, Text: line}},
+		"a deadline, without its question": {oneRun{run: followed("completed"), record: asked + "\nVuoi che prepari un sollecito?"}, push.RunNotice{ConversationID: "c", Kind: push.RunFollowedMail, Text: asked}},
 		"a followed mail, end not kept":    {oneRun{run: followed("running"), record: line}, push.RunNotice{ConversationID: "c", Kind: push.RunFollowedMail, Text: line}},
 		"a followed mail, its line gone":   {oneRun{run: followed("completed")}, push.RunNotice{}},
 		"a sweep that failed":              {oneRun{run: followed("failed")}, push.RunNotice{}},

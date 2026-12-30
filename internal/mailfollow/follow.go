@@ -22,7 +22,7 @@ const (
 )
 
 // DefaultWorkdays is how far off a deadline is set when the person states none, and how far
-// "Rimandami tra 3 giorni" moves one.
+// "Ricordamelo tra 3 giorni" moves one.
 const DefaultWorkdays = 3
 
 // Watched says whether the sweep still reads the conversation of a row in this state. An

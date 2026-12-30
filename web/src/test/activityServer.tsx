@@ -93,6 +93,8 @@ export const FOLLOW: MailFollow = {
   deadline: '2026-12-25T23:30:00Z',
   changed_at: '2026-12-22T10:00:00Z',
   conversation_id: 'conv-a',
+  sent_on: '2026-12-21',
+  remind_on: '2026-12-28',
 };
 
 export const GRANT: ApprovalGrant = {

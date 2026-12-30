@@ -56,13 +56,13 @@ func ownAddresses(ctx context.Context, c gofermail.Caller, accounts []gofermail.
 	return own, nil
 }
 
-// Message is one message of a followed conversation. From is who wrote, as a notice names them: the
-// display name, else the address. Own is the person's own message, Sent one the Sent folders hold,
-// and Report a delivery report from a mail system.
+// Message is one message of a followed conversation, in the folder it was found in. From is who wrote,
+// as a notice names them: the display name, else the address. Own is the person's own message, Sent one
+// the Sent folders hold, and Report a delivery report from a mail system.
 type Message struct {
-	Account, ID, ThreadID, From string
-	At                          time.Time
-	Own, Sent, Report           bool
+	Account, ID, ThreadID, Folder, From string
+	At                                  time.Time
+	Own, Sent, Report                   bool
 }
 
 // Since is account's messages newer than their conversation's line in lines, which is keyed on the
@@ -92,7 +92,7 @@ func Since(ctx context.Context, c gofermail.Caller, account string, lines map[st
 	for _, f := range gofermail.WithRole(folders, "drafts") {
 		drafts[f.ID] = true
 	}
-	found = slices.DeleteFunc(found, func(a arrival) bool { return drafts[a.folder] })
+	found = slices.DeleteFunc(found, func(a arrival) bool { return drafts[a.Folder] })
 	needsSent := false
 	for i := range found {
 		found[i].Own = own[found[i].sender]
@@ -110,10 +110,10 @@ func Since(ctx context.Context, c gofermail.Caller, account string, lines map[st
 	return out, nil
 }
 
-// arrival is a message with what tells whose it is: its folder and its sender's bare address.
+// arrival is a message with what tells whose it is: its sender's bare address.
 type arrival struct {
 	Message
-	folder, sender string
+	sender string
 }
 
 // arrivedIn is account's rows of the followed conversations newer than their lines.
@@ -127,8 +127,8 @@ func arrivedIn(ctx context.Context, c gofermail.Caller, account, after string, l
 			return
 		}
 		found = append(found, arrival{
-			Account: account, ID: m.ID, ThreadID: m.ThreadID, From: nameOf(m.From), At: at,
-			folder: m.FolderID, sender: bare,
+			Account: account, ID: m.ID, ThreadID: m.ThreadID, Folder: m.FolderID, From: nameOf(m.From), At: at,
+			sender: bare,
 		})
 		found[len(found)-1].Report = isReport(bare)
 	})

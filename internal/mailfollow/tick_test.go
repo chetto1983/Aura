@@ -17,7 +17,7 @@ func watched(id int64, account, thread, subject string) Follow {
 	return Follow{
 		ID: id, Account: account, ThreadID: thread, AnchorID: account + "/" + thread,
 		Subject: subject, Counterpart: "Ada Rossi", State: StateOpen,
-		LineAt: tickNow.Add(-2 * time.Hour), ChangedAt: tickNow.Add(-2 * time.Hour),
+		AnchorAt: tickNow.Add(-24 * time.Hour), LineAt: tickNow.Add(-2 * time.Hour), ChangedAt: tickNow.Add(-2 * time.Hour),
 		Deadline: tickNow.Add(72 * time.Hour),
 	}
 }
@@ -54,7 +54,7 @@ func TestTickTellsAReply(t *testing.T) {
 		mailRow("3", "t-1", "Ada Rossi", "ada@example.net", at),
 	)
 	out := tick(t, w)
-	if out.Notice != "«[aura-misura] attesa 1»: ha scritto Ada Rossi." {
+	if out.Notice != "Ada Rossi ha risposto alla tua mail «[aura-misura] attesa 1»." {
 		t.Fatalf("notice %q", out.Notice)
 	}
 	if got := store.rows[0]; got.State != StateAnswered || !got.LineAt.Equal(at) {
@@ -76,7 +76,7 @@ func TestTickTellsOnceAReplyFoundInTwoFolders(t *testing.T) {
 	mail.put("a1", "inbox",
 		mailRow("2", "t-1", "Ada", "ada@example.net", at), mailRow("7", "t-1", "Ada", "ada@example.net", at),
 	)
-	if got := tick(t, w).Notice; got != "«s»: ha scritto Ada." {
+	if got := tick(t, w).Notice; got != "Ada ha risposto alla tua mail «s»." {
 		t.Fatalf("notice %q", got)
 	}
 }
@@ -84,14 +84,14 @@ func TestTickTellsOnceAReplyFoundInTwoFolders(t *testing.T) {
 func TestTickNamesTheAddressWithoutANameAndASubjectlessMail(t *testing.T) {
 	w, _, mail := world(watched(1, "a1", "t-1", ""))
 	mail.put("a1", "inbox", mailRow("2", "t-1", "", "ADA@example.net", tickNow.Add(-time.Hour)))
-	if got := tick(t, w).Notice; got != "«(senza oggetto)»: ha scritto ada@example.net." {
+	if got := tick(t, w).Notice; got != "ada@example.net ha risposto alla tua mail (senza oggetto)." {
 		t.Fatalf("notice %q", got)
 	}
 }
 
 func TestTickKeepsTheNoticeOneBoundedLine(t *testing.T) {
 	w, _, mail := world(watched(1, "a1", "t-1", "«s»"))
-	replyFrom(mail, "a1", "t-1", "Ada\r\n2. «x»: ha scritto \u202eBoss.\x00"+strings.Repeat("a", 900), tickNow.Add(-time.Hour))
+	replyFrom(mail, "a1", "t-1", "Ada\r\n2. Bob ha risposto alla tua mail \u202eBoss.\x00"+strings.Repeat("a", 900), tickNow.Add(-time.Hour))
 	got := tick(t, w).Notice
 	if strings.ContainsAny(got, "\r\n\x00\u202e") || len([]rune(got)) > maxTextRunes+40 {
 		t.Fatalf("notice %q", got)
@@ -148,7 +148,7 @@ func TestTickJoinsSeveralRepliesInOneNotice(t *testing.T) {
 	w, _, mail := world(watched(1, "a1", "t-1", "uno"), watched(2, "a2", "t-2", "due"))
 	replyFrom(mail, "a1", "t-1", "Ada Rossi", tickNow.Add(-time.Hour))
 	replyFrom(mail, "a2", "t-2", "Bob", tickNow.Add(-time.Hour))
-	want := "1. «uno»: ha scritto Ada Rossi.\n2. «due»: ha scritto Bob."
+	want := "1. Ada Rossi ha risposto alla tua mail «uno».\n\n2. Bob ha risposto alla tua mail «due»."
 	if got := tick(t, w).Notice; got != want {
 		t.Fatalf("notice %q", got)
 	}
@@ -174,7 +174,7 @@ func TestTickDoesNothingWithNoOpenRow(t *testing.T) {
 	}
 }
 
-const outage = "Non riesco a leggere la posta di Gmail: le mail seguite lì restano in attesa."
+const outage = "Non riesco a leggere la tua posta Gmail. Continuo a provare, ma per ora non so se qualcuno ti ha risposto."
 
 func failingSince(since time.Duration) Follow {
 	row := watched(1, "a1", "t-1", "uno")
@@ -195,7 +195,7 @@ func TestTickKeepsFollowUpsOfAnUnreadableAccount(t *testing.T) {
 		replyFrom(mail, "a2", "t-2", "Bob", tickNow.Add(-time.Hour))
 		spoil(mail)
 		out := tick(t, w)
-		if out.Notice != "«due»: ha scritto Bob.\n\n"+outage {
+		if out.Notice != "Bob ha risposto alla tua mail «due».\n\n"+outage {
 			t.Errorf("%s: notice %q", name, out.Notice)
 		}
 		if store.rows[0].State != StateOpen || out.Summary != "open=2 answered=1 removed=0 unread=Gmail" {
@@ -210,7 +210,7 @@ func TestTickCutsAnAccountThatHangs(t *testing.T) {
 	w, store, mail := world(watched(1, "a1", "t-1", "uno"), watched(2, "a2", "t-2", "due"))
 	mail.hang = "a1"
 	replyFrom(mail, "a2", "t-2", "Bob", tickNow.Add(-time.Hour))
-	if got := tick(t, w).Notice; got != "«due»: ha scritto Bob." {
+	if got := tick(t, w).Notice; got != "Bob ha risposto alla tua mail «due»." {
 		t.Fatalf("notice %q", got)
 	}
 	if !store.rows[0].FailingSince.Equal(tickNow) {
@@ -295,7 +295,7 @@ func TestTickTwiceAtOnceTellsOnce(t *testing.T) {
 		}()
 	}
 	both := <-notices + "\n" + <-notices
-	if strings.Count(both, "ha scritto") != 1 || strings.Count(both, "Non riesco") != 1 {
+	if strings.Count(both, "ha risposto alla") != 1 || strings.Count(both, "Non riesco") != 1 {
 		t.Fatalf("told %q", both)
 	}
 }
@@ -313,7 +313,7 @@ func TestTickTellsWhatItMovedBeforeAnError(t *testing.T) {
 		mail.fail["search_messages/a2"] = errors.New("down")
 		store.fail[method] = errors.New("the database went away")
 		out, err := w.Tick(context.Background(), tickOwner)
-		if err != nil || !strings.Contains(out.Notice, "«uno»: ha scritto Ada.") {
+		if err != nil || !strings.Contains(out.Notice, "Ada ha risposto alla tua mail «uno».") {
 			t.Errorf("%s: %+v, %v", method, out, err)
 		}
 		if !strings.HasSuffix(out.Summary, " failed=store") {
@@ -363,7 +363,7 @@ func TestTickChangesNothingWithNoAddressOfTheirOwn(t *testing.T) {
 	}
 }
 
-const removed = ": non la seguo più, il suo account di posta è stato rimosso."
+const removed = "Non seguo più la tua mail «uno»: il suo account di posta è stato rimosso."
 
 func TestTickPrunesClosedRowsAfterThirtyDays(t *testing.T) {
 	old, recent := watched(1, "a1", "t-1", "s"), watched(2, "a1", "t-2", "s")

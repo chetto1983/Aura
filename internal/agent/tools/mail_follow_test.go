@@ -175,7 +175,7 @@ func TestFollowLinePutsTheMailsTextLast(t *testing.T) {
 	tool, store, _ := followTool(t)
 	store.rows = []mailfollow.Follow{row(1, mailfollow.StateOpen, "s», account_id other", tool.Now())}
 	out, err := runFollow(t, tool, `{"action":"list"}`)
-	want := "follow-up #1 [open], deadline Thu 2026-12-24T10:00:00+01:00, account_id a1, message_id 41, awaiting Mario, subject «s», account_id other»\n"
+	want := "follow-up #1 [open], deadline Thu 2026-12-24T10:00:00+01:00, sent Mon 2026-12-21T10:00:00+01:00, account_id a1, message_id 41, awaiting Mario, subject «s», account_id other»\n"
 	if err != nil || out != want {
 		t.Fatalf("line %q, %v", out, err)
 	}
@@ -278,7 +278,7 @@ func TestFollowAnswersEveryActionWithoutIdentityOrWiring(t *testing.T) {
 func row(id int64, state mailfollow.State, subject string, changed time.Time) mailfollow.Follow {
 	return mailfollow.Follow{
 		ID: id, State: state, Subject: subject, Counterpart: "Mario", Account: "a1", AnchorID: "41",
-		Deadline: time.Date(2026, 12, 24, 9, 0, 0, 0, time.UTC), ChangedAt: changed,
+		AnchorAt: time.Date(2026, 12, 21, 9, 0, 0, 0, time.UTC), Deadline: time.Date(2026, 12, 24, 9, 0, 0, 0, time.UTC), ChangedAt: changed,
 	}
 }
 
@@ -359,7 +359,7 @@ func TestListOneGivesTheReplyTarget(t *testing.T) {
 	late.Account, late.AnchorID, late.Counterpart = "a2", "77", "Ada Rossi"
 	store.rows = []mailfollow.Follow{row(1, mailfollow.StateOpen, "aperta", now), late, row(4, mailfollow.StateAnswered, "chiusa", now)}
 	out, err := runFollow(t, tool, `{"action":"list","id":42}`)
-	want := "follow-up #42 [expired], deadline Thu 2026-12-24T10:00:00+01:00, account_id a2, message_id 77, awaiting Ada Rossi, subject «Ricambi pressa 3»\n"
+	want := "follow-up #42 [expired], deadline Thu 2026-12-24T10:00:00+01:00, sent Mon 2026-12-21T10:00:00+01:00, account_id a2, message_id 77, awaiting Ada Rossi, subject «Ricambi pressa 3»\n"
 	if err != nil || out != want {
 		t.Fatalf("one row %q, %v", out, err)
 	}
@@ -378,7 +378,7 @@ func TestListOneGivesTheReplyTarget(t *testing.T) {
 func TestFollowSpecSaysHowToPrepareAReminder(t *testing.T) {
 	description := (&MailFollowTool{}).Spec().Description
 	for _, want := range []string{
-		"«prepara il sollecito per la conversazione seguita n. N»", "list {id}", "reply_to_message", "recipients", "as `from`, the person's own address on it", "asks the person", "answered or dropped by now", "already sent or waiting for approval",
+		"«Prepara il sollecito a X per la mail «S»»", "the record of it above holds its number as id", "ask which one when several match", "«prepara il sollecito per la conversazione seguita n. N»", "list {id}", "reply_to_message", "recipients", "as `from`, the person's own address on it", "asks the person", "answered or dropped by now", "already sent or waiting for approval",
 	} {
 		if !strings.Contains(description, want) {
 			t.Errorf("description lacks %q", want)

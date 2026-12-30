@@ -16,7 +16,7 @@ func TestTickTellsAReplyThatCrossedTheReminder(t *testing.T) {
 		t.Fatalf("%+v, row %+v", out, store.rows[0])
 	}
 	replyFrom(mail, "a1", "t-1", "Ada", tickNow.Add(-50*time.Minute))
-	if got := tick(t, w).Notice; got != "«s»: ha scritto Ada." || store.rows[0].State != StateAnswered {
+	if got := tick(t, w).Notice; got != "Ada ha risposto alla tua mail «s»." || store.rows[0].State != StateAnswered {
 		t.Fatalf("notice %q, row %+v", got, store.rows[0])
 	}
 }
@@ -42,7 +42,7 @@ func TestTickTellsAReplyAndAReminderInAnyOrder(t *testing.T) {
 					}
 					told += tick(t, w).Notice
 				}
-				if told != "«s»: ha scritto Ada." || store.rows[0].State != StateAnswered {
+				if told != "Ada ha risposto alla tua mail «s»." || store.rows[0].State != StateAnswered {
 					t.Errorf("%s, %s, from %s: told %q, row %+v", name, order, row.State, told, store.rows[0])
 				}
 			}
@@ -89,7 +89,7 @@ func TestTickKeepsAnExpiredRowForAReminderSentBeforeItsDeadline(t *testing.T) {
 	}
 }
 
-// "Rimandami" and "Continua" on a row whose reminder is still past the line.
+// "Ricordamelo" and "Continua" on a row whose reminder is still past the line.
 func TestTickKeepsTheDeadlineAButtonSet(t *testing.T) {
 	sent := tickNow.Add(-90 * time.Minute)
 	for a, row := range map[Action]Follow{ActionLater: expired(1, "a1", "t-1", "s"), ActionContinue: undelivered(1)} {
@@ -119,7 +119,7 @@ func TestTickEndsOpenAfterAReportAndANewerResendInOneRead(t *testing.T) {
 		for range 4 {
 			told += tick(t, w).Notice
 		}
-		want := "«s»: non risulta consegnata."
+		want := "La tua mail «s» a Ada Rossi non risulta consegnata."
 		if row.State == StateUndelivered {
 			want = ""
 		}

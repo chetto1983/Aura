@@ -73,9 +73,9 @@ func TestFollowFeedbackToasts(t *testing.T) {
 		mailfollow.AnswerData(8, mailfollow.ActionDrop): "Non più disponibile",
 		"mf|7|z": "Non più disponibile",
 		"ma|7|y": "Non più disponibile",
-		mailfollow.AnswerData(7, mailfollow.ActionDrop):     "Non la seguo più",
-		mailfollow.AnswerData(7, mailfollow.ActionLater):    "Te lo ricordo ven 26",
-		mailfollow.AnswerData(7, mailfollow.ActionContinue): "La seguo ancora",
+		mailfollow.AnswerData(7, mailfollow.ActionDrop):     "Va bene, non la seguo più",
+		mailfollow.AnswerData(7, mailfollow.ActionLater):    "Te lo ricordo venerdì 26 dicembre",
+		mailfollow.AnswerData(7, mailfollow.ActionContinue): "Va bene, la seguo ancora. Te lo ricordo venerdì 26 dicembre",
 	} {
 		if got := pressFollow(t, tg, owner.TelegramUserID, data); got != want {
 			t.Errorf("%q answered %q, want %q", data, got, want)
@@ -115,8 +115,8 @@ func TestFollowButtonsPressTheirOwnEndpoint(t *testing.T) {
 	markup := noticeKeyboard([]channels.Button{
 		{Text: "1 · Continua a seguirla", Data: mailfollow.AnswerData(3, mailfollow.ActionContinue)},
 		{Text: "2 · Prepara il sollecito", Data: mailfollow.AnswerData(9, mailfollow.ActionPrepare)},
+		{Text: "2 · Ricordamelo tra 3 giorni", Data: mailfollow.AnswerData(9, mailfollow.ActionLater)},
 		{Text: "2 · Non serve più", Data: mailfollow.AnswerData(9, mailfollow.ActionDrop)},
-		{Text: "2 · Rimandami tra 3 giorni", Data: mailfollow.AnswerData(9, mailfollow.ActionLater)},
 	})
 	var rows []int
 	var uniques []string
@@ -146,7 +146,7 @@ func TestFollowFeedbackNamesTheDayOfTheNotice(t *testing.T) {
 		d.profileAccounts = profileAccountFake{acct: owner}
 	})
 	got := pressFollow(t, tg, owner.TelegramUserID, mailfollow.AnswerData(7, mailfollow.ActionLater))
-	if got != "Te lo ricordo lun 28" {
+	if got != "Te lo ricordo lunedì 28 dicembre" {
 		t.Fatalf("answered %q", got)
 	}
 }

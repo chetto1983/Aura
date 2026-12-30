@@ -25,14 +25,14 @@ func TestTickTellsTenATickAndTheRestNext(t *testing.T) {
 		replyFrom(mail, "a1", fmt.Sprintf("t-%d", i), "Ada", tickNow.Add(-time.Hour))
 	}
 	out := tick(t, w)
-	lines := strings.Split(out.Notice, "\n")
-	if len(lines) != noticeItems || lines[9] != "10. «s»: ha scritto Ada." || out.Summary != "open=11 answered=10 removed=0 unread=none" {
+	lines := strings.Split(out.Notice, "\n\n")
+	if len(lines) != noticeItems || lines[9] != "10. Ada ha risposto alla tua mail «s»." || out.Summary != "open=11 answered=10 removed=0 unread=none" {
 		t.Fatalf("lines %q, summary %q", lines, out.Summary)
 	}
 	if last := store.rows[10]; last.State != StateOpen || !last.LineAt.Equal(tickNow.Add(-20*day)) {
 		t.Fatalf("the eleventh %+v", last)
 	}
-	if got := tick(t, w).Notice; got != "«s»: ha scritto Ada." || store.rows[10].State != StateAnswered {
+	if got := tick(t, w).Notice; got != "Ada ha risposto alla tua mail «s»." || store.rows[10].State != StateAnswered {
 		t.Fatalf("second tick %q, %+v", got, store.rows[10])
 	}
 }
@@ -51,7 +51,7 @@ func TestTickCountsDroppedRowsInTheTen(t *testing.T) {
 		replyFrom(mail, "a1", fmt.Sprintf("t-%d", i), "Ada", tickNow.Add(-time.Hour))
 	}
 	out := tick(t, w)
-	if strings.Count(out.Notice, "\n") != noticeItems-1 || out.Summary != "open=12 answered=6 removed=4 unread=none" {
+	if strings.Count(out.Notice, "\n\n") != noticeItems-1 || out.Summary != "open=12 answered=6 removed=4 unread=none" {
 		t.Fatalf("notice %q, summary %q", out.Notice, out.Summary)
 	}
 	if got := tick(t, w).Summary; got != "open=2 answered=0 removed=2 unread=none" {
@@ -82,7 +82,7 @@ func TestTickTellsAReplyGoferSyncsDaysLate(t *testing.T) {
 		t.Fatalf("notice %q", got)
 	}
 	replyFrom(mail, "a1", "t-1", "Ada", tickNow.Add(-3*day))
-	if got := tick(t, w).Notice; got != "«s»: ha scritto Ada." {
+	if got := tick(t, w).Notice; got != "Ada ha risposto alla tua mail «s»." {
 		t.Fatalf("notice %q", got)
 	}
 }
@@ -92,7 +92,7 @@ func TestTickTellsAReplyInASwitchedOffAccount(t *testing.T) {
 	w, _, mail := world(watched(1, "a1", "t-1", "s"))
 	mail.off["a1"] = true
 	replyFrom(mail, "a1", "t-1", "Ada", tickNow.Add(-time.Hour))
-	if got := tick(t, w).Notice; got != "«s»: ha scritto Ada." {
+	if got := tick(t, w).Notice; got != "Ada ha risposto alla tua mail «s»." {
 		t.Fatalf("notice %q", got)
 	}
 }
@@ -100,7 +100,7 @@ func TestTickTellsAReplyInASwitchedOffAccount(t *testing.T) {
 func TestTickTellsAReplyFiledInArchive(t *testing.T) {
 	w, _, mail := world(watched(1, "a1", "t-1", "s"))
 	mail.put("a1", "archive", mailRow("2", "t-1", "Ada", "ada@example.net", tickNow.Add(-time.Hour)))
-	if got := tick(t, w).Notice; got != "«s»: ha scritto Ada." {
+	if got := tick(t, w).Notice; got != "Ada ha risposto alla tua mail «s»." {
 		t.Fatalf("notice %q", got)
 	}
 }
@@ -120,7 +120,7 @@ func TestTickTellsAReplyOnAnAccountWithoutSentOrDrafts(t *testing.T) {
 	w, _, mail := world(watched(1, "a1", "t-1", "s"))
 	mail.noFolder["a1/sent"], mail.noFolder["a1/drafts"] = true, true
 	replyFrom(mail, "a1", "t-1", "Ada", tickNow.Add(-time.Hour))
-	if got := tick(t, w).Notice; got != "«s»: ha scritto Ada." {
+	if got := tick(t, w).Notice; got != "Ada ha risposto alla tua mail «s»." {
 		t.Fatalf("notice %q", got)
 	}
 	if mail.count("search_messages") != 0 || mail.count("search_messages a1") != 1 {
@@ -157,7 +157,7 @@ func TestTickDropsFollowUpsOfAnAccountMissingForAnHour(t *testing.T) {
 			}
 		}
 		now = tickNow.Add(61 * time.Minute)
-		if got := tick(t, w).Notice; got != "«uno»"+removed || store.rows[0].State != StateDropped || store.rows[1].State != StateExpired {
+		if got := tick(t, w).Notice; got != removed || store.rows[0].State != StateDropped || store.rows[1].State != StateExpired {
 			t.Fatalf("%s: notice %q, rows %+v", name, got, store.rows)
 		}
 		if got := tick(t, w).Notice; got != "" {
@@ -191,7 +191,7 @@ func TestTickClearsTheClockOfAnAccountThatComesBack(t *testing.T) {
 func TestTickDropsAtOnceAnAccountThatFailedForAnHourAndThenWentMissing(t *testing.T) {
 	w, _, mail := world(failingSince(2 * time.Hour))
 	mail.accounts = mail.accounts[1:]
-	if got := tick(t, w).Notice; got != "«uno»"+removed {
+	if got := tick(t, w).Notice; got != removed {
 		t.Fatalf("notice %q", got)
 	}
 }

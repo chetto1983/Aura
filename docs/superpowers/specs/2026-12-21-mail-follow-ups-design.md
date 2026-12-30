@@ -176,6 +176,28 @@ is recorded there (call 2 below).
 A button pressed on a follow-up that has since changed state answers with a short toast and does
 nothing, as the alerts' "Avviso non più disponibile".
 
+### Words and buttons (operator, 2026-12-30)
+
+The operator approved a drawing after the first live line ("«Preventivo tetto»: nessuna risposta da …") read as
+a machine's. It replaces the sentences above, "Rimandami", and the choices to type back of call 6.
+
+| Case | Words | Buttons |
+|---|---|---|
+| Deadline passed | Elena Conti non ha ancora risposto alla tua mail **Preventivo tetto** di lunedì. Vuoi che prepari un sollecito? | Prepara il sollecito · Ricordamelo tra 3 giorni · Non serve più |
+| Answered | Elena Conti ha risposto alla tua mail **Preventivo tetto**. | Apri la mail · Continua a seguirla |
+| Undelivered | La tua mail **Preventivo tetto** a Elena Conti non risulta consegnata. | Apri la mail · Continua a seguirla |
+
+- **Data beside the words.** The sweep's record keeps the words and, in a second frame (`mail_follow`), which
+  follow-ups they tell and how. Only the model and the cockpit read that frame. A subject cannot forge it: the
+  frame is read only at its place in the sweep's own record, and names and subjects are folded before they enter.
+- **Buttons follow the follow-up, not the message.** The chat offers them on the newest message about a follow-up,
+  from its state in `/api/mail-follows`. A choice already made, here or elsewhere, leaves a grey line saying what
+  holds; a state that cannot be read leaves neither.
+- **One text per place.** Telegram and the phone get the same sentences with the subject in «» and the day as a
+  date, because they are not redrawn later. The lock screen leaves the question out: it has no buttons.
+- **"Prepara il sollecito" sends the request at once**, in the chat and in the panel, in words without a number.
+  The model finds the number in the record, or in the list of follow-ups.
+
 ### In the Aura panel (operator, 2026-12-22)
 
 Added after the approval, when the operator asked how the cockpit shows the follow-ups ("come

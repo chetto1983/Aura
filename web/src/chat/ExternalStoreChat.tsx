@@ -352,6 +352,8 @@ export function ExternalStoreChat({
     stop.press(approvalGroup);
   };
   const holdsAnswer = stop.state.going > 0 || (stop.state.held && turnWaiting);
+  /** The chat takes no message now. */
+  const takesNone = approvalPending || stopping || holdsAnswer;
   usePublishChatActivity({
     threadId,
     running: isRunning,
@@ -451,6 +453,7 @@ export function ExternalStoreChat({
                           conversationId={threadId}
                           oneLine={oneLine}
                           atEnd={atEnd}
+                          locked={takesNone}
                         />
                       )}
                       {/* The marker belongs BETWEEN two turns, so it is drawn after the last
@@ -489,7 +492,7 @@ export function ExternalStoreChat({
                     threadId={threadId}
                     shown={historySettled && atEnd}
                     messages={messages}
-                    locked={approvalPending || stopping || holdsAnswer}
+                    locked={takesNone}
                     onRequestDraftPrompt={onRequestDraftPrompt}
                     onFocusBox={() => composerInputRef.current?.focus()}
                   />

@@ -241,8 +241,8 @@ describe('PendingSection, the expired follow-ups', () => {
     expect(screen.getByText('Viaggio a Roma')).toBeInTheDocument();
     expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
       'Prepara il sollecito',
+      'Ricordamelo tra 3 giorni',
       'Non serve più',
-      'Rimandami tra 3 giorni',
     ]);
     expect(
       screen.getByRole('button', { name: 'Non serve più: Offerta, Marco Rossi' }),
@@ -252,7 +252,7 @@ describe('PendingSection, the expired follow-ups', () => {
 
   it.each([
     [/^Non serve più/, 'drop'],
-    [/^Rimandami tra 3 giorni/, 'later'],
+    [/^Ricordamelo tra 3 giorni/, 'later'],
   ])('posts %s as %s, and the row leaves', async (name, action) => {
     const fetchMock = serve(snapshot(), { follows: [EXPIRED] });
     renderSection();
@@ -371,7 +371,7 @@ describe('PendingSection, the expired follow-ups', () => {
     await waitFor(() => {
       expect(prepare).toHaveBeenCalledWith(
         conversationId,
-        'Prepara il sollecito per la conversazione seguita n. 42.',
+        'Prepara il sollecito a Marco Rossi per la mail «Offerta».',
       );
     });
     expect(prepare).toHaveBeenCalledTimes(1);

@@ -406,7 +406,7 @@ func TestSweepTellsAReplyOnceFromPostgres(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if both := <-notices + <-notices; both != "«Ricambi è»: ha scritto Ada." {
+	if both := <-notices + <-notices; both != "Ada ha risposto alla tua mail «Ricambi è»." {
 		t.Fatalf("told %q", both)
 	}
 }

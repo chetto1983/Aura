@@ -3,36 +3,32 @@ package mailfollow
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 )
 
 // verdict is what one good read means for a row. The zero value is nothing.
 type verdict struct {
 	to State
-	// deadline is the new one of a row the person wrote in again. line is empty for a change nobody
+	// deadline is the new one of a row the person wrote in again. told has no case for a change nobody
 	// is told. seen moves the line of a row that stays as it is.
 	deadline, seen time.Time
-	line           string
-	actions        []Action
+	told           Told
 }
 
 // judge decides a row on what arrived past its line. A person's message wins over a delivery report,
 // and both over the person's own message and over the deadline.
 func judge(f Follow, messages []Message, now time.Time, loc *time.Location) verdict {
 	if reply, ok := newest(messages, f, func(m Message) bool { return !m.Own && !m.Report }); ok {
-		return verdict{
-			to: StateAnswered, actions: []Action{ActionContinue},
-			line: about(f, "ha scritto "+short(reply.From, senderRunes)+"."),
-		}
+		answered := tell(f, CaseAnswered)
+		answered.Who, answered.Open = Name(reply.From), pageOf(reply)
+		return verdict{to: StateAnswered, told: answered}
 	}
 	report, reported := newest(messages, f, func(m Message) bool { return !m.Own && m.Report })
 	if reported && f.State != StateUndelivered {
 		// "Non risulta": the same senders also report a delay the server is still retrying.
-		return verdict{
-			to: StateUndelivered, actions: []Action{ActionContinue},
-			line: about(f, "non risulta consegnata."),
-		}
+		undelivered := tell(f, CaseUndelivered)
+		undelivered.Open = pageOf(report)
+		return verdict{to: StateUndelivered, told: undelivered}
 	}
 	// Written again after the deadline, or after the report about what was sent before. The new
 	// deadline is later than the message, so one message does this once.
@@ -51,11 +47,9 @@ func judge(f Follow, messages []Message, now time.Time, loc *time.Location) verd
 	if f.State != StateOpen || now.Before(f.Deadline) || !NoticeAt(now, loc).Equal(now) {
 		return verdict{}
 	}
-	return verdict{
-		to: StateExpired, actions: []Action{ActionPrepare, ActionDrop, ActionLater},
-		line: about(f, fmt.Sprintf("nessuna risposta da %s entro %s.",
-			short(f.Counterpart, senderRunes), shortDate(f.Deadline.In(loc)))),
-	}
+	expired := tell(f, CaseExpired)
+	expired.Sent = f.AnchorAt.In(loc)
+	return verdict{to: StateExpired, told: expired}
 }
 
 // newest is the latest message of f's conversation past its line that match picks.
@@ -87,12 +81,12 @@ func (w *Watch) settle(ctx context.Context, identityID string, now time.Time, ro
 			if f.LineAt.Before(now.Add(-lineBehind)) {
 				failed = append(failed, w.Store.MoveLine(ctx, identityID, f.ID, now.Add(-lineBehind), now.Add(-Lookback)))
 			}
-		case v.line != "" && t.full():
+		case v.told.Case != "" && t.full():
 		default:
 			moved, err := w.apply(ctx, identityID, f, v, messages)
 			failed = append(failed, err)
 			if moved {
-				t.count(f.ID, v)
+				t.count(v)
 			}
 		}
 	}
@@ -110,7 +104,7 @@ func (w *Watch) apply(ctx context.Context, identityID string, f Follow, v verdic
 	return w.Store.Transition(ctx, identityID, f.ID, f.State, v.to, v.deadline, last.At)
 }
 
-func (t *told) count(id int64, v verdict) {
+func (t *told) count(v verdict) {
 	switch v.to {
 	case StateAnswered:
 		t.answered++
@@ -119,8 +113,8 @@ func (t *told) count(id int64, v verdict) {
 	case StateExpired:
 		t.expired++
 	}
-	if v.line != "" {
-		t.items = append(t.items, item{id: id, line: v.line, actions: v.actions})
+	if v.told.Case != "" {
+		t.items = append(t.items, v.told)
 	}
 }
 

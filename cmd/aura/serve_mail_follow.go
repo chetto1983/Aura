@@ -79,12 +79,20 @@ func (f followAnswers) Answer(ctx context.Context, identityID string, id int64, 
 	return f.store.Answer(ctx, identityID, id, a, time.Now().UTC(), f.zone(ctx, identityID))
 }
 
-// List is the person's follow-ups, for the cockpit's panel.
+// List is the person's follow-ups, their deadlines in the person's zone as Answer gives them.
 func (f followAnswers) List(ctx context.Context, identityID string, closedSince time.Time) ([]mailfollow.Follow, error) {
-	return f.store.List(ctx, identityID, closedSince)
+	rows, err := f.store.List(ctx, identityID, closedSince)
+	if err != nil || len(rows) == 0 {
+		return rows, err
+	}
+	loc := f.zone(ctx, identityID)
+	for i := range rows {
+		rows[i].Deadline = rows[i].Deadline.In(loc)
+	}
+	return rows, nil
 }
 
-// mailFollowAnswers is what Telegram's buttons and the panel answer to, nil without a database.
+// mailFollowAnswers is what Telegram's buttons and the cockpit answer to, nil without a database.
 func mailFollowAnswers(chat *chatEnv) *followAnswers {
 	if chat.pool == nil {
 		return nil

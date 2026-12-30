@@ -1,7 +1,9 @@
 import type { ComponentProps } from 'react';
 import { act, fireEvent, render, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router';
 import { vi } from 'vitest';
+import type { MailFollow } from '../../activity/followsApi';
 import type { Approval } from '../../approvals/useApprovals';
 import { ExternalStoreChat } from '../ExternalStoreChat';
 import { THREAD_ATTRIBUTE } from '../useHeldCard';
@@ -18,6 +20,9 @@ export interface Turn {
   readonly attachmentIds?: readonly string[];
   /** When it was stored; 9:00 when the test does not care. */
   readonly createdAt?: string;
+  /** Aura wrote it by herself, and what it told of the person's followed mail. */
+  readonly record?: boolean;
+  readonly follows?: unknown;
 }
 
 export const MAIN = 'main-1';
@@ -45,6 +50,11 @@ export const server = {
   /** Has a summary of the first two turns, until a /clear stands after it. */
   compacted: false,
   approvals: [] as Approval[],
+  /** The person's followed mail, or the status their read answers with. */
+  follows: [] as MailFollow[] | number,
+  /** Answers a choice on one; 200 leaves the mail in `chosen`'s state. */
+  answerStatus: 200,
+  chosen: 'open' as MailFollow['state'],
   runs: [] as (() => Promise<Response>)[],
   sent: [] as { readonly url: string; readonly body: Record<string, unknown> }[],
 };
@@ -63,6 +73,9 @@ export function reset() {
     rot: [],
     compacted: false,
     approvals: [],
+    follows: [],
+    answerStatus: 200,
+    chosen: 'open',
     runs: [],
     sent: [],
   });
@@ -95,6 +108,8 @@ export function part(query: URLSearchParams) {
         parentId: t.seq > first ? `msg-${String(t.seq - 1)}` : null,
         role: t.role,
         content: t.content,
+        ...(t.record === undefined ? {} : { record: t.record }),
+        ...(t.follows === undefined ? {} : { follows: t.follows }),
         ...(t.attachmentIds === undefined ? {} : { attachmentIds: t.attachmentIds }),
         createdAt: t.createdAt ?? '2026-12-27T09:00:00Z',
       })),
@@ -119,6 +134,7 @@ function respond(url: string, init?: RequestInit): Promise<Response> {
   // No run outlives its server.
   if (pathname.startsWith('/agent/runs/') && init?.method !== 'POST')
     return Promise.resolve(new Response('', { status: 404 }));
+  if (pathname.startsWith('/api/mail-follows')) return Promise.resolve(followed(pathname, init));
   if (pathname === '/api/approvals') return Promise.resolve(jsonResponse(server.approvals));
   if (init?.method === 'POST') {
     const body = typeof init.body === 'string' ? (JSON.parse(init.body) as object) : {};
@@ -164,6 +180,23 @@ function respond(url: string, init?: RequestInit): Promise<Response> {
     );
   }
   return Promise.resolve(jsonResponse([]));
+}
+
+function followed(pathname: string, init?: RequestInit): Response {
+  const { follows } = server;
+  if (init?.method !== 'POST')
+    return typeof follows === 'number'
+      ? new Response('no', { status: follows })
+      : jsonResponse(follows);
+  const body = typeof init.body === 'string' ? (JSON.parse(init.body) as object) : {};
+  server.sent.push({ url: pathname, body: { ...body } });
+  if (server.answerStatus !== 200) return new Response('{}', { status: server.answerStatus });
+  if (typeof follows !== 'number') {
+    server.follows = follows.map((row) =>
+      pathname.includes(`/${String(row.id)}/`) ? { ...row, state: server.chosen } : row,
+    );
+  }
+  return jsonResponse({});
 }
 
 export function answering(text: string, head: number, leaf: number) {
@@ -216,9 +249,11 @@ export function open(props: Props = DEFAULTS, coordinator?: CoordinatorRunStatus
   };
   const chat = (now: Props) => (
     <QueryClientProvider client={client}>
-      <WorkerWatchContext value={watch}>
-        <ExternalStoreChat threadId={MAIN} {...now} />
-      </WorkerWatchContext>
+      <MemoryRouter>
+        <WorkerWatchContext value={watch}>
+          <ExternalStoreChat threadId={MAIN} {...now} />
+        </WorkerWatchContext>
+      </MemoryRouter>
     </QueryClientProvider>
   );
   const view = render(chat(props));

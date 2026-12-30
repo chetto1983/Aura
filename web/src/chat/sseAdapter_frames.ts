@@ -237,6 +237,8 @@ export interface SnapshotMessage {
   readonly attachmentIds?: unknown;
   /** Aura wrote this message by herself (a run's result, a notice): no run can write it again. */
   readonly record?: unknown;
+  /** What that message told of the person's followed mail. */
+  readonly follows?: unknown;
   /** When the turn was stored, RFC 3339. Only on a read that names its part. */
   readonly createdAt?: unknown;
 }

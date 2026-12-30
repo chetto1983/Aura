@@ -75,6 +75,37 @@ func TestTheBlockOfAWatchRecordIsNoCode(t *testing.T) {
 	}
 }
 
+// What a sweep told goes to the cockpit as data, and only from a turn Aura wrote by herself: a model's
+// answer that copies a record gives none.
+func TestAFollowedMailIsDrawnFromItsRecordsData(t *testing.T) {
+	t.Parallel()
+	const data = `[{"id":7,"case":"expired","who":"Elena","subject":"**x** \"y\"","sent":"2026-12-28T10:00:00+01:00"},{"case":"unread","provider":"Gmail"}]`
+	content := "[Scheduled task mail_follow 01a221d9-2502-7170-afd4-b4ae70dbd81c]\n\n" + agent.FrameFollowRecord("Elena non ha risposto.", data)
+	turns := []conversations.DisplayTurn{
+		{Seq: 1, Message: llm.Message{Role: llm.RoleAssistant, Content: content}},
+		{Seq: 2, ParentSeq: 1, Message: llm.Message{Role: llm.RoleAssistant, Content: content}},
+	}
+	snap := projectDisplaySnapshotWithFacts(turns, goodID, nil, nil)
+	attachTurnReasoning(&snap, []conversations.TurnReasoning{{Seq: 1, Record: true}, {Seq: 2}})
+	wire, err := json.Marshal(snap.Messages)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []struct {
+		Content string          `json:"content"`
+		Follows json.RawMessage `json:"follows"`
+	}
+	if err := json.Unmarshal(wire, &got); err != nil || len(got) != 2 {
+		t.Fatalf("messages %s, %v", wire, err)
+	}
+	if string(got[0].Follows) != data || got[1].Follows != nil {
+		t.Errorf("follows %s and %s, want %s and none", got[0].Follows, got[1].Follows, data)
+	}
+	if got[0].Content != "```quoted\nElena non ha risposto.\n```" {
+		t.Errorf("content %q", got[0].Content)
+	}
+}
+
 type watchSearchStore struct {
 	errConvStore
 	content string

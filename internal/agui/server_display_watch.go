@@ -1,9 +1,12 @@
 package agui
 
 import (
+	"encoding/json"
 	"strings"
 
 	"github.com/chetto1983/aura/internal/agent"
+	"github.com/chetto1983/aura/internal/llm"
+	"github.com/chetto1983/aura/internal/mailfollow"
 	"github.com/chetto1983/aura/internal/multimodal"
 )
 
@@ -17,6 +20,15 @@ import (
 
 func displayRecord(content string) string {
 	return agent.ShowRecord(content, plainTextBlock)
+}
+
+// toldFollows is what the sweep that wrote m told, nil for any other turn.
+func toldFollows(m llm.Message) []mailfollow.Told {
+	var told []mailfollow.Told
+	if m.Role != llm.RoleAssistant || json.Unmarshal([]byte(agent.FollowRecord(m.Content)), &told) != nil {
+		return nil
+	}
+	return told
 }
 
 // plainTextBlock fences text with a fence longer than any it holds, so no line can close it.

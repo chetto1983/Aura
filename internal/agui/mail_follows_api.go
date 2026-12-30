@@ -14,8 +14,8 @@ import (
 	"github.com/chetto1983/aura/internal/mailfollow"
 )
 
-// mail_follows_api.go serves the Activity panel's mail follow-ups: what still waits on an answer,
-// and the choices Telegram's buttons offer.
+// mail_follows_api.go serves the mail follow-ups to the Activity panel and to the messages that tell of
+// them in the chat: where each one stands, and the choices Telegram's buttons offer.
 
 type mailFollows interface {
 	List(ctx context.Context, identityID string, closedSince time.Time) ([]mailfollow.Follow, error)
@@ -24,9 +24,6 @@ type mailFollows interface {
 
 // SetMailFollows wires the panel's follow-ups. Until set, their routes answer 503.
 func (s *Server) SetMailFollows(f mailFollows) { s.mailFollows = f }
-
-// mailFollowShown is how long an answered or undelivered follow-up stays in the panel.
-const mailFollowShown = 3 * 24 * time.Hour
 
 var mailFollowActions = map[string]mailfollow.Action{
 	"drop":     mailfollow.ActionDrop,
@@ -42,6 +39,9 @@ type mailFollowWire struct {
 	Deadline    string  `json:"deadline"`
 	ChangedAt   string  `json:"changed_at"`
 	Origin      *string `json:"conversation_id"`
+	// SentOn is the day the mail was sent and RemindOn the one its deadline is told, in the person's zone.
+	SentOn   string `json:"sent_on"`
+	RemindOn string `json:"remind_on"`
 }
 
 func (s *Server) registerMailFollowRoutes(mux *http.ServeMux) {
@@ -55,44 +55,32 @@ func (s *Server) handleListMailFollows(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx, identityID := scopedCtx(r.Context()), scopedIdentityID(r.Context())
-	// The store's window would also drop an expired row, which waits for a choice however old it is.
+	// All of them: a message stays in the chat however long ago it was written.
 	rows, err := s.mailFollows.List(ctx, identityID, time.Time{})
 	if err != nil {
 		mailFollowFailed(w, identityID, err)
 		return
 	}
-	shownSince := time.Now().Add(-mailFollowShown)
 	linked := map[string]bool{}
 	out := make([]mailFollowWire, 0, len(rows))
 	for _, f := range rows {
-		if !mailFollowListed(f, shownSince) {
-			continue
-		}
 		out = append(out, s.mailFollowWire(ctx, identityID, f, linked))
 	}
 	writeJSON(w, out)
 }
 
-func mailFollowListed(f mailfollow.Follow, shownSince time.Time) bool {
-	switch f.State {
-	case mailfollow.StateOpen, mailfollow.StateExpired:
-		return true
-	case mailfollow.StateAnswered, mailfollow.StateUndelivered:
-		return f.ChangedAt.After(shownSince)
-	default:
-		return false
-	}
-}
-
-// mailFollowWire is f as the panel reads it. Its conversation is named only while it is still the
+// mailFollowWire is f as the cockpit reads it, its deadline in the person's zone. The names are cut as
+// the message about it cuts them. Its conversation is named only while it is still the
 // person's, and a lookup that fails costs the row that link alone: linked keeps the answer for each one
 // already looked up.
 func (s *Server) mailFollowWire(ctx context.Context, identityID string, f mailfollow.Follow, linked map[string]bool,
 ) mailFollowWire {
+	zone := f.Deadline.Location()
 	wire := mailFollowWire{
 		ID: f.ID, State: string(f.State),
-		Counterpart: SanitizeString(f.Counterpart), Subject: SanitizeString(f.Subject),
+		Counterpart: SanitizeString(mailfollow.Name(f.Counterpart)), Subject: SanitizeString(mailfollow.Title(f.Subject)),
 		Deadline: f.Deadline.UTC().Format(time.RFC3339), ChangedAt: f.ChangedAt.UTC().Format(time.RFC3339),
+		SentOn: f.AnchorAt.In(zone).Format(time.DateOnly), RemindOn: mailfollow.NoticeAt(f.Deadline, zone).Format(time.DateOnly),
 	}
 	if f.Origin == "" {
 		return wire

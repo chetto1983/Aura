@@ -104,13 +104,44 @@ func PlainToolOutput(content string) string {
 	return unescapePromptText(quoted[1])
 }
 
+// followRecordSource names the frame of what a sweep of followed mail told, as data
+// (mailfollow.Told). It stands after the frame of the words.
+const followRecordSource = "mail_follow"
+
+var (
+	followData   = regexp.MustCompile(`(?s)\n*<tool_output source="` + followRecordSource + frameTail)
+	followRecord = regexp.MustCompile(`(?s)\A\[Scheduled task ` + string(cron.KindMailFollow) + ` [0-9a-f-]+\]\n\n` +
+		`<tool_output source="` + regexp.QuoteMeta(WatchRecordSource) + frameTail +
+		`\n\n<tool_output source="` + followRecordSource + frameTail + `\z`)
+)
+
+// FrameFollowRecord is a sweep's record: its words, then what they say as JSON. Both hold other
+// people's text. The strings of data must be in the form EscapePromptText leaves them in, or its
+// folding could close one.
+func FrameFollowRecord(words, data string) string {
+	return FrameUntrustedPromptContent(WatchRecordSource, words) + "\n\n" + FrameUntrustedPromptContent(followRecordSource, data)
+}
+
+// FollowRecord is the JSON of a sweep's record, "" for any other turn. The author line, which cron
+// writes, tells it from a reminder that spells out the frames. A record that ends with a push that
+// failed gives none: its words say so and the data does not.
+func FollowRecord(content string) string {
+	match := followRecord.FindStringSubmatch(content)
+	if match == nil {
+		return ""
+	}
+	return unescapePromptText(match[2])
+}
+
 // ShowRecord rewrites a turn for a person: each record's frame gives way to its text, unescaped.
 // A mail's text goes through quoteMail, which the cockpit uses to fence it; a worker's or a
-// scheduled run's report reads as it did before it was framed. The line that names a scheduled
+// scheduled run's report reads as it did before it was framed. What a sweep told as data goes, for its
+// words stand beside it. The line that names a scheduled
 // record's task goes first, while a report that opens with a line like it is still in its frame.
 // The text is someone else's again and never goes back to a model.
 func ShowRecord(content string, quoteMail func(text string) string) string {
-	return recordFrame.ReplaceAllStringFunc(cron.RecordForPerson(content), func(frame string) string {
+	words := followData.ReplaceAllString(cron.RecordForPerson(content), "")
+	return recordFrame.ReplaceAllStringFunc(words, func(frame string) string {
 		match := recordFrame.FindStringSubmatch(frame)
 		text := unescapePromptText(match[2])
 		if match[1] == WatchRecordSource {

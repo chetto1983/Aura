@@ -14,8 +14,8 @@ import (
 )
 
 const (
-	unanswered = "«uno»: nessuna risposta da Ada Rossi entro mar 22 dic."
-	lost       = "«uno»: non trovo più questa conversazione nella posta, quindi smetto di seguirla."
+	unanswered = "Ada Rossi non ha ancora risposto alla tua mail «uno» del 21 dicembre.\nVuoi che prepari un sollecito?"
+	lost       = "Non trovo più la tua mail «uno» nella posta: smetto di seguirla."
 )
 
 func anchorReads(mail *fakeGofer) (n int) {
@@ -31,7 +31,7 @@ func TestTickReadsTheAnchorOnlyOfARowAboutToExpire(t *testing.T) {
 	answered := due(2, "a1", "t-2", "due")
 	w, _, mail := world(watched(1, "a1", "t-1", "s"), answered, expired(3, "a1", "t-3", "s"), undelivered(4), due(5, "a2", "t-5", "uno"))
 	replyFrom(mail, "a1", "t-2", "Ada", tickNow.Add(-time.Minute))
-	if got := tick(t, w).Notice; got != "1. «due»: ha scritto Ada.\n2. "+unanswered {
+	if got := tick(t, w).Notice; got != "1. Ada ha risposto alla tua mail «due».\n\n2. "+unanswered {
 		t.Fatalf("notice %q", got)
 	}
 	if anchorReads(mail) != 1 || mail.count("read_message a2/t-5") != 1 {
@@ -52,9 +52,9 @@ func TestTickFollowsAConversationToItsNewThread(t *testing.T) {
 		reply bool
 		want  string
 	}{
-		"a reply waits there": {[]string{"t-2"}, true, "«uno»: ha scritto Ada."},
+		"a reply waits there": {[]string{"t-2"}, true, "Ada ha risposto alla tua mail «uno»."},
 		"nobody wrote":        {[]string{"t-2"}, false, unanswered},
-		"moved twice":         {[]string{"t-2", "t-3"}, true, "«uno»: ha scritto Ada."},
+		"moved twice":         {[]string{"t-2", "t-3"}, true, "Ada ha risposto alla tua mail «uno»."},
 		"moved twice, silent": {[]string{"t-2", "t-3"}, false, unanswered},
 	} {
 		row := due(1, "a1", "t-1", "uno")
@@ -91,7 +91,7 @@ func TestTickDropsInSilenceAConversationMergedIntoAFollowedOne(t *testing.T) {
 			t.Fatalf("%s: %+v, rows %+v", state, out, store.rows)
 		}
 		replyFrom(mail, "a1", "t-2", "Ada", tickNow.Add(-time.Minute))
-		if got := tick(t, w).Notice; got != "«due»: ha scritto Ada." {
+		if got := tick(t, w).Notice; got != "Ada ha risposto alla tua mail «due»." {
 			t.Errorf("%s: notice %q", state, got)
 		}
 	}
@@ -120,7 +120,7 @@ func TestTickTellsOnceThatAConversationIsGone(t *testing.T) {
 	w, store, mail := world(due(1, "a1", "t-1", "uno"))
 	mail.threads["a1/t-1"] = ""
 	out := tick(t, w)
-	if out.Notice != lost || out.Buttons != nil || out.Typed != "" || out.Summary != "open=1 answered=0 removed=1 unread=none" {
+	if out.Notice != lost || out.Buttons != nil || out.Summary != "open=1 answered=0 removed=1 unread=none" {
 		t.Fatalf("%+v", out)
 	}
 	if store.rows[0].State != StateDropped || anchorReads(mail) != 1 {
@@ -158,7 +158,7 @@ func TestTickKeepsTheDeadlineWhenTheAnchorCannotBeRead(t *testing.T) {
 		spoil(mail)
 		out := tick(t, w)
 		first.FailingSince = tickNow
-		if out.Notice != "«due»: nessuna risposta da Ada Rossi entro mar 22 dic." || store.rows[0] != first ||
+		if out.Notice != "Ada Rossi non ha ancora risposto alla tua mail «due» del 21 dicembre.\nVuoi che prepari un sollecito?" || store.rows[0] != first ||
 			store.rows[1].State != StateExpired || !strings.HasSuffix(out.Summary, "unread=Gmail") {
 			t.Errorf("%s: %+v, rows %+v", name, out, store.rows)
 		}
@@ -183,7 +183,7 @@ func TestTickTellsAReplyWhileAnAnchorHangs(t *testing.T) {
 	w, store, mail := world(due(1, "a1", "t-1", "uno"), watched(2, "a1", "t-2", "due"), due(3, "a2", "t-3", "tre"))
 	replyFrom(mail, "a1", "t-2", "Ada", tickNow.Add(-time.Minute))
 	mail.hang = "a1/t-1"
-	want := "1. «due»: ha scritto Ada.\n2. «tre»: nessuna risposta da Ada Rossi entro mar 22 dic."
+	want := "1. Ada ha risposto alla tua mail «due».\n\n2. Ada Rossi non ha ancora risposto alla tua mail «tre» del 21 dicembre.\nVuoi che prepari un sollecito?"
 	if got := tick(t, w).Notice; got != want {
 		t.Fatalf("notice %q", got)
 	}
@@ -203,7 +203,7 @@ func TestTickEndsAtAnAnchorWithoutBlamingTheAccount(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 		defer cancel()
 		out, err := w.Tick(ctx, tickOwner)
-		if reply && (err != nil || out.Notice != "«due»: ha scritto Ada.") || !reply && !errors.Is(err, context.DeadlineExceeded) {
+		if reply && (err != nil || out.Notice != "Ada ha risposto alla tua mail «due».") || !reply && !errors.Is(err, context.DeadlineExceeded) {
 			t.Errorf("%s: %+v, %v", name, out, err)
 		}
 		if store.rows[0].State != StateOpen || failing(store) != 0 {
@@ -277,7 +277,7 @@ func TestTickTellsTheRestWhenAMoveFails(t *testing.T) {
 	mail.threads["a1/t-1"] = "t-9"
 	store.fail["thread"] = errors.New("the database went away")
 	out := tick(t, w)
-	if !strings.HasPrefix(out.Notice, "«due»: nessuna risposta") || !strings.HasSuffix(out.Summary, " failed=store") {
+	if !strings.HasPrefix(out.Notice, "Ada Rossi non ha ancora risposto alla tua mail «due»") || !strings.HasSuffix(out.Summary, " failed=store") {
 		t.Fatalf("%+v", out)
 	}
 }

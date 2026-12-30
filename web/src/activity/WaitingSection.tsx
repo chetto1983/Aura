@@ -9,19 +9,21 @@ import { useAnswerFollow, useMailFollows } from './useFollows';
 // Aura aspetta: the conversations Aura still watches, the soonest deadline first, then those
 // answered or come back undelivered of late. An expired one waits for a choice, in Da decidere.
 
-const TONES: Readonly<Record<MailFollow['state'], RowTone>> = {
-  open: 'neutral',
+const TONES: Readonly<Partial<Record<MailFollow['state'], RowTone>>> = {
   answered: 'ok',
   undelivered: 'failed',
-  expired: 'attention',
 };
 
-function waiting(follows: readonly MailFollow[]): readonly MailFollow[] {
+/** How long an answered or undelivered one stays. */
+const SETTLED_MS = 3 * 86_400_000;
+
+function waiting(follows: readonly MailFollow[], readAt: number): readonly MailFollow[] {
   const open = follows
     .filter((follow) => follow.state === 'open')
     .sort((a, b) => a.deadline.localeCompare(b.deadline));
   const settled = follows
     .filter((follow) => follow.state === 'answered' || follow.state === 'undelivered')
+    .filter((follow) => readAt - Date.parse(follow.changed_at) < SETTLED_MS)
     .sort((a, b) => b.changed_at.localeCompare(a.changed_at));
   return [...open, ...settled];
 }
@@ -35,9 +37,9 @@ function statusOf(follow: MailFollow, t: TFunction, timeZone: string, language: 
 export function WaitingSection({ timeZone }: { readonly timeZone: string }) {
   const { t, i18n } = useTranslation();
   const { data, isError, dataUpdatedAt } = useMailFollows();
-  const rows = waiting(data ?? []);
+  const rows = waiting(data ?? [], dataUpdatedAt);
   const nothing = rows.length === 0 && !isError;
-  const { answer, pending, failure } = useAnswerFollow(dataUpdatedAt, nothing);
+  const { answer, gone, pending, failure } = useAnswerFollow(dataUpdatedAt, nothing);
   if (nothing && failure === null) return null;
   return (
     <Section heading={t('activity.waiting')}>
@@ -51,7 +53,7 @@ export function WaitingSection({ timeZone }: { readonly timeZone: string }) {
         {rows.map((follow) => (
           <Entry
             key={follow.id}
-            led={TONE_LED[TONES[follow.state]]}
+            led={TONE_LED[TONES[follow.state] ?? 'neutral']}
             title={followSubject(follow, t)}
             clampTitle
             clampLine
@@ -63,22 +65,9 @@ export function WaitingSection({ timeZone }: { readonly timeZone: string }) {
             <FollowChoices
               follow={follow}
               all={rows}
-              disabled={pending.includes(follow.id)}
-              choices={[
-                follow.state === 'open'
-                  ? {
-                      label: t('activity.follow.drop'),
-                      press: () => {
-                        answer(follow.id, 'drop');
-                      },
-                    }
-                  : {
-                      label: t('activity.follow.continue'),
-                      press: () => {
-                        answer(follow.id, 'continue');
-                      },
-                    },
-              ]}
+              busy={pending.includes(follow.id)}
+              answer={answer}
+              gone={gone}
             />
           </Entry>
         ))}

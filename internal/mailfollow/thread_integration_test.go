@@ -112,7 +112,7 @@ func TestSweepDropsAMergedConversationFromPostgres(t *testing.T) {
 	}
 	replyFrom(mail, "a1", "t-2", "Ada", now.Add(-time.Minute))
 	out, err := w.Tick(context.Background(), owner)
-	if err != nil || out.Notice != "«Ricambi è»: ha scritto Ada." {
+	if err != nil || out.Notice != "Ada ha risposto alla tua mail «Ricambi è»." {
 		t.Fatalf("%+v, %v", out, err)
 	}
 }

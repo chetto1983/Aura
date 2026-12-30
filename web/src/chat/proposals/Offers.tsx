@@ -2,9 +2,8 @@ import { useId, useState, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ThreadMessageLike } from '@assistant-ui/react';
 import { Calendar, ChevronDown, FileText, Mail, MessageSquare, SquareCheck } from 'lucide-react';
-import { sendToChat } from '../composer/chatSender';
 import { EmptyThreadStarters } from '../EmptyThreadStarters';
-import { giveBackUnsent } from '../unsentText';
+import { say } from '../say';
 import type { Proposal } from './proposalsApi';
 import { useProposals } from './useProposals';
 import { Button } from '@/components/ui/button';
@@ -40,15 +39,6 @@ function lastAsked(messages: readonly ThreadMessageLike[]) {
   const last = messages.findLast((m) => m.role === 'user');
   const at = last?.metadata?.custom?.at;
   return { id: last?.id, at: typeof at === 'number' ? at : 0 };
-}
-
-/** Sends `words` as a message of the person's, by the composer's own rules; what the chat does not
- * take, or does not get to Aura, stays in its box. */
-function say(threadId: string, words: string) {
-  const back = () => {
-    giveBackUnsent(threadId, words);
-  };
-  if (!sendToChat(words, back)) back();
 }
 
 /** Passes the keyboard's focus on from a row about to go. The neighbour gets it on "Non ora", where
