@@ -157,7 +157,7 @@ it('creates a searched label in context and preserves existing unsaved edits', a
   });
   fireEvent.click(screen.getByRole('combobox', { name: 'Correspondent' }));
   expect(screen.getByRole('listbox', { name: 'Correspondent' })).toBeTruthy();
-  fireEvent.change(screen.getByRole('combobox', { name: 'Search or create a label…' }), {
+  fireEvent.change(screen.getByRole('combobox', { name: 'Search or create a correspondent…' }), {
     target: { value: 'New vendor' },
   });
   fireEvent.click(screen.getByRole('option', { name: 'Create “New vendor”' }));

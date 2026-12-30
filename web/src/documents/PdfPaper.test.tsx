@@ -28,6 +28,7 @@ beforeEach(async () => {
   await act(() => i18n.changeLanguage('it'));
 });
 
+const onGone = vi.fn();
 const paper = (url = '/a.pdf', full = false) => (
   <PdfPaper
     key={url}
@@ -36,6 +37,7 @@ const paper = (url = '/a.pdf', full = false) => (
     fileName="fattura.pdf"
     download="/save"
     full={full}
+    onGone={onGone}
   />
 );
 const picture = () => document.querySelector('img');

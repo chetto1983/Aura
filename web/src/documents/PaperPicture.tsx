@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SaveFileLink } from '@/chat/artifacts/SaveFileLink';
 
@@ -32,24 +32,29 @@ export function NoPaper({
   );
 }
 
-/** The kept picture of a file's first page, for a file the phone has no viewer for. */
+/** The kept picture of a file's first page, for a file with no viewer here. */
 export function PaperPicture({
   picture,
   download,
   fileName,
+  otherwise,
 }: {
   readonly picture: string;
   readonly download: string;
   readonly fileName: string;
+  /** What stands there when no picture is kept, in place of the sentence. */
+  readonly otherwise?: ReactNode;
 }) {
   const { t } = useTranslation();
   const [missing, setMissing] = useState(false);
   if (missing)
     return (
-      <NoPaper text={t('documents.detail.paper.none')} download={download} fileName={fileName} />
+      otherwise ?? (
+        <NoPaper text={t('documents.detail.paper.none')} download={download} fileName={fileName} />
+      )
     );
   return (
-    <div className="h-full overflow-auto px-6">
+    <div className="h-full overflow-auto px-6 pointer-coarse:[scrollbar-width:none]">
       <img
         src={picture}
         alt={fileName}

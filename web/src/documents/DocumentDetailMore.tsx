@@ -19,7 +19,8 @@ export type MorePanel = 'content' | 'notes' | 'history' | 'similar';
 interface DocumentDetailMoreProps {
   readonly phone: boolean;
   readonly busy: boolean;
-  readonly file: { readonly href: string; readonly fileName: string };
+  /** Absent once the file is gone. */
+  readonly file: { readonly href: string; readonly fileName: string } | undefined;
   readonly className: string;
   readonly panel: (which: MorePanel) => ReactNode;
   /** Absent for a file no app edits here. */
@@ -36,7 +37,7 @@ export function DocumentDetailMore(props: DocumentDetailMoreProps) {
   const [shown, setShown] = useState<MorePanel | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const share = useShareFiles();
-  const links = [{ ...file, mimeType: '' }];
+  const links = file ? [{ ...file, mimeType: '' }] : [];
   const close = () => {
     setShown(null);
   };
@@ -78,9 +79,10 @@ export function DocumentDetailMore(props: DocumentDetailMoreProps) {
           {onUndo && entry(t('documents.detail.undo'), onUndo)}
           {phone && (
             <>
-              {entry(t('documents.detail.paper.download'), () => {
-                if (!share.save(links)) void downloadLinks(links);
-              })}
+              {file &&
+                entry(t('documents.detail.paper.download'), () => {
+                  if (!share.save(links)) void downloadLinks(links);
+                })}
               {entry(t('documents.trash.moveToTrash'), props.onTrash, true)}
             </>
           )}

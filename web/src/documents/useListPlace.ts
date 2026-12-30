@@ -38,10 +38,12 @@ export function usePlace(id: string, identity: string) {
 export function useListName(identity: string): string {
   const { t } = useTranslation();
   const [params] = useSearchParams();
-  const search = params.toString();
-  const views = useSavedViews(identity).data ?? [];
-  const view = views.find((item) => listKey(item.query) === listKey(search));
-  if (view) return view.name;
   const inbox = params.get('from') === '/documents/inbox' || params.get('inbox') === 'true';
+  const list = listKey(params.toString());
+  const views = useSavedViews(identity).data ?? [];
+  // A view of the whole list differs only in how it shows it: the list keeps its name.
+  const whole = list === listKey(inbox ? 'inbox=true' : '');
+  const view = whole ? undefined : views.find((item) => listKey(item.query) === list);
+  if (view) return view.name;
   return t(`documents.workspace.${inbox ? 'inbox' : 'library'}`);
 }

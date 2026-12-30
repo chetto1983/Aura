@@ -14,6 +14,7 @@ export function PdfPaper({
   download,
   fileName,
   full,
+  onGone,
 }: {
   readonly url: string;
   readonly picture: string;
@@ -21,10 +22,15 @@ export function PdfPaper({
   readonly fileName: string;
   /** On the whole screen, where a phone zooms it. */
   readonly full: boolean;
+  readonly onGone: () => void;
 }) {
   const { t } = useTranslation();
   const box = useRef<HTMLDivElement>(null);
   const pdf = useRef<OpenPdf | null>(null);
+  const tellGone = useRef(onGone);
+  useEffect(() => {
+    tellGone.current = onGone;
+  }, [onGone]);
   const [state, setState] = useState<'opening' | 'drawn' | PdfFailure>('opening');
   const [pictured, setPictured] = useState(true);
   useEffect(() => {
@@ -38,7 +44,10 @@ export function PdfPaper({
           onDrawn: () => {
             setState('drawn');
           },
-          onFailed: setState,
+          onFailed: (why) => {
+            setState(why);
+            if (why === 'gone') tellGone.current();
+          },
         });
       })
       .catch(() => {
@@ -70,12 +79,12 @@ export function PdfPaper({
         aria-label={t('documents.detail.paper.label')}
         // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a box that scrolls takes the arrow keys only with the focus
         tabIndex={0}
-        className="absolute inset-0 touch-pan-x touch-pan-y overflow-auto outline-none [scrollbar-gutter:stable] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        className="absolute inset-0 touch-pan-x touch-pan-y overflow-auto outline-none [scrollbar-gutter:stable] pointer-coarse:[scrollbar-width:none] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
       >
         <div className="pdfViewer px-6 pb-6" />
       </div>
       {state === 'opening' && (
-        <div className="pointer-events-none absolute inset-0 overflow-hidden px-6">
+        <div className="pointer-events-none absolute inset-0 overflow-hidden px-6 [scrollbar-gutter:stable] pointer-coarse:[scrollbar-width:none]">
           {pictured ? (
             <img
               src={picture}

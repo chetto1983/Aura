@@ -78,3 +78,33 @@ it('shows the first page of a Word file on the phone, and says so when there is 
   fireEvent.error(picture);
   expect(screen.getByText('Qui questo file non si può mostrare.')).toBeTruthy();
 });
+
+it.each([
+  ['a computer', false],
+  ['a phone', true],
+])(
+  'shows the picture kept of a file with no viewer, on %s, before saying it cannot',
+  async (_, phone) => {
+    await openFile('offerta.ppsx', 'presentation', phone);
+    const picture = await screen.findByRole('img', { name: 'offerta.ppsx' });
+    expect(picture.getAttribute('src')).toBe('/api/documents/d2/thumbnail?v=abc');
+    expect(screen.queryByText('Qui questo file non si può mostrare.')).toBeNull();
+    fireEvent.error(picture);
+    expect(screen.getByText('Qui questo file non si può mostrare.')).toBeTruthy();
+  },
+);
+
+it('shows a text by its picture on the phone, and to read on the whole screen', async () => {
+  await openFile('offerta.txt', 'text', true);
+  expect(await screen.findByRole('img', { name: 'offerta.txt' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Apri il foglio a tutto schermo' }));
+  expect(await screen.findByText('bytes')).toBeTruthy();
+  expect(screen.queryByRole('img', { name: 'offerta.txt' })).toBeNull();
+});
+
+it('shows a text itself on the phone when no picture is kept', async () => {
+  await openFile('offerta.txt', 'text', true);
+  fireEvent.error(await screen.findByRole('img', { name: 'offerta.txt' }));
+  expect(await screen.findByText('bytes')).toBeTruthy();
+  expect(screen.queryByText('Qui questo file non si può mostrare.')).toBeNull();
+});

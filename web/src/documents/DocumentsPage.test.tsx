@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DocumentRow } from './documentsApi';
-import { gate, renderDocuments, stubServer } from './documentsTestServer';
+import { gate, PAGE, renderDocuments, stubServer } from './documentsTestServer';
 import type { SavedView } from './workspaceApi';
 import i18n from '@/i18n/i18n';
 import { PHONE_QUERY } from '@/shell/breakpoints';
@@ -234,6 +234,44 @@ describe('a library with no document', () => {
     expect(screen.queryByText('0 documenti')).toBeNull();
     expect(within(nav()).getByRole('link', { name: 'Tutti' }).textContent).toBe('Tutti');
   });
+});
+
+describe('nothing left to check', () => {
+  const EMPTY = { ...PAGE, rows: [], total: 0 };
+
+  it.each([
+    ['it', 'Hai controllato tutto.', 'Tutti'],
+    ['en', 'All checked.', 'All'],
+  ])('says so in %s, with the way to every document alone', async (language, says, all) => {
+    await act(() => i18n.changeLanguage(language));
+    const server = stubServer();
+    server.library.page = EMPTY;
+    const { router } = renderDocuments('/documents/inbox');
+    const said = await screen.findByRole('heading', { name: says }, { timeout: 10_000 });
+    expect(screen.queryByRole('button', { name: /Azzera filtri|Clear filters/ })).toBeNull();
+    const box = said.parentElement;
+    if (!box) throw new Error('the sentence stands nowhere');
+    expect(
+      within(box)
+        .getAllByRole('button')
+        .map((item) => item.textContent),
+    ).toEqual([all]);
+    fireEvent.click(within(box).getByRole('button', { name: all }));
+    expect(router.state.location.pathname).toBe('/documents/library');
+  });
+
+  it.each(['?type=t-fattura', '?q=zefiro', '?file_type=audio'])(
+    'does not say so under a filter of the person’s: %s',
+    async (search) => {
+      const server = stubServer();
+      server.library.page = EMPTY;
+      renderDocuments(`/documents/inbox${search}`);
+      expect(
+        await screen.findByRole('button', { name: 'Azzera filtri' }, { timeout: 10_000 }),
+      ).toBeTruthy();
+      expect(screen.queryByText('Hai controllato tutto.')).toBeNull();
+    },
+  );
 });
 
 describe('back from a paper', () => {

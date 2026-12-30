@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ChevronLeft } from 'lucide-react';
 import type { DocumentRow } from './documentsApi';
 import { pictureURL, titleOf } from './documentsModel';
-import { NoPaper, PaperPicture } from './PaperPicture';
+import { PaperPicture } from './PaperPicture';
 import { editorOf, paperKind } from './paperKind';
 import { PdfPaper } from './PdfPaper';
 import { AssetSourceContext } from '@/chat/artifacts/renderers/assetSourceContext';
@@ -23,7 +23,7 @@ const VideoPreview = lazy(() => import('@/chat/artifacts/renderers/VideoPreview'
 const OFFICE = ['docx', 'xlsx', 'pptx'];
 
 /** What a tap opens on the whole screen; a player keeps its own taps. */
-const TAPPABLE = ['pdf', 'image', 'text', 'html', ...OFFICE];
+const TAPPABLE = ['pdf', 'image', 'text', 'html', 'download', ...OFFICE];
 
 /** The paper itself, by the kind of its file, or the app that edits it. */
 function Paper({
@@ -31,13 +31,14 @@ function Paper({
   phone,
   editing,
   full,
+  onGone,
 }: {
   readonly doc: DocumentRow;
   readonly phone: boolean;
   readonly editing: boolean;
   readonly full: boolean;
+  readonly onGone: () => void;
 }) {
-  const { t } = useTranslation();
   // Decided once: a window made narrow must not close an app that holds an unsaved edit.
   const [openedOnPhone] = useState(phone);
   const id = `/${doc.source_key}`;
@@ -53,6 +54,7 @@ function Paper({
         url={directURL(id, false)}
         picture={pictureURL(doc)}
         full={full}
+        onGone={onGone}
         {...file}
       />
     );
@@ -60,7 +62,7 @@ function Paper({
   if (kind === 'image')
     return (
       // A tall photograph starts at its top on a phone, as a page does.
-      <div className="h-full overflow-auto max-md:[&>[data-slot=media-stage]]:h-auto max-md:[&>[data-slot=media-stage]]:min-h-full max-md:[&>[data-slot=media-stage]]:pt-0">
+      <div className="h-full overflow-auto pointer-coarse:[scrollbar-width:none] max-md:[&>[data-slot=media-stage]]:h-auto max-md:[&>[data-slot=media-stage]]:min-h-full max-md:[&>[data-slot=media-stage]]:pt-0">
         <ImagePreview key={doc.raw_sha256} {...asset} />
       </div>
     );
@@ -70,20 +72,20 @@ function Paper({
         <VideoPreview {...asset} className="w-fit max-w-full" />
       </MediaStage>
     );
-  if (openedOnPhone && OFFICE.includes(kind))
-    return <PaperPicture picture={pictureURL(doc)} {...file} />;
-  return (
-    <PreviewByKind
-      kind={kind}
-      asset={asset}
-      downloadFallback={<NoPaper text={t('documents.detail.paper.none')} {...file} />}
-    />
+  const picture = { picture: pictureURL(doc), ...file };
+  if (openedOnPhone && OFFICE.includes(kind)) return <PaperPicture {...picture} />;
+  const itself = (
+    <PreviewByKind kind={kind} asset={asset} downloadFallback={<PaperPicture {...picture} />} />
   );
+  // Its first page at a glance; the whole screen has the text to read.
+  if (phone && kind === 'text' && !full) return <PaperPicture {...picture} otherwise={itself} />;
+  return itself;
 }
 
 /**
  * The paper's side of an open document. On a computer its tools stand over the paper; on a phone a
- * tap opens it on the whole screen, and the phone's Back closes that before the document.
+ * tap opens it on the whole screen, where it stays when the phone is turned, and the phone's Back
+ * closes that before the document.
  */
 export function DocumentPreview({
   doc,
@@ -92,6 +94,7 @@ export function DocumentPreview({
   tools,
   full,
   onFull,
+  onGone,
 }: {
   readonly doc: DocumentRow;
   readonly phone: boolean;
@@ -99,26 +102,27 @@ export function DocumentPreview({
   readonly tools: ReactNode;
   readonly full: boolean;
   readonly onFull: (full: boolean) => void;
+  /** The store has no file for this document. */
+  readonly onGone: () => void;
 }) {
   const { t } = useTranslation();
   const [actions, setActions] = useState<HTMLElement | null>(null);
-  const covering = phone && full;
   const close = () => {
     onFull(false);
   };
-  useCloseRequest(covering, close);
+  useCloseRequest(full, close);
   const opener = useRef<HTMLButtonElement>(null);
   const closer = useRef<HTMLButtonElement>(null);
-  const wasCovering = useRef(false);
+  const wasFull = useRef(false);
   useEffect(() => {
-    if (wasCovering.current === covering) return;
-    wasCovering.current = covering;
-    (covering ? closer : opener).current?.focus();
-  }, [covering]);
+    if (wasFull.current === full) return;
+    wasFull.current = full;
+    (full ? closer : opener).current?.focus();
+  }, [full]);
   const title = titleOf(doc.file_name);
   return (
     <div
-      {...(covering
+      {...(full
         ? {
             role: 'dialog',
             'aria-modal': true,
@@ -131,12 +135,12 @@ export function DocumentPreview({
           }
         : {})}
       className={
-        covering
+        full
           ? 'fixed inset-0 z-50 flex flex-col bg-surface-3 pb-[env(safe-area-inset-bottom)]'
           : 'flex h-full min-h-0 flex-col bg-surface-3'
       }
     >
-      {covering && (
+      {full && (
         <div className="flex shrink-0 items-center gap-1 border-b border-border bg-surface px-1 pt-[env(safe-area-inset-top)]">
           <button
             ref={closer}
@@ -150,17 +154,17 @@ export function DocumentPreview({
           <p className="truncate pr-4 text-[0.95rem] font-semibold">{title}</p>
         </div>
       )}
-      {!phone && (
+      {!phone && !full && (
         <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 px-6 pt-4 pb-3">
           <span ref={setActions} className="flex items-center gap-2 empty:hidden" />
           {tools}
         </div>
       )}
-      <div className={cn('relative min-h-0 flex-1', phone && 'mt-3')}>
+      <div className={cn('relative min-h-0 flex-1', (phone || full) && 'mt-3')}>
         <AssetSourceContext.Provider value={FILE_MANAGER_SOURCE}>
           <PreviewActionsContext.Provider value={actions}>
             <Suspense fallback={<PreviewLoading />}>
-              <Paper doc={doc} phone={phone} editing={editing} full={full} />
+              <Paper doc={doc} phone={phone} editing={editing} full={full} onGone={onGone} />
             </Suspense>
           </PreviewActionsContext.Provider>
         </AssetSourceContext.Provider>

@@ -20,15 +20,9 @@ import { useShortcuts } from '@/lib/shortcuts';
 
 const EMPTY_DIFF: FieldsDiff = { set: [], remove: [] };
 
-/** Two presses closer than this are one press, meant for the paper it was aimed at. */
-const DOUBLE_PRESS_MS = 600;
-
-/** The last press of a button that steps on, and the paper it was on: the next paper's buttons stand
- * at the same place. */
-export interface StepPress {
-  readonly id: string;
-  readonly at: number;
-}
+/** For this long after a paper has come by a press, another press was meant for the one before: the
+ * buttons stand at the same place. */
+const JUST_COME_MS = 600;
 
 export interface DetailNavigation {
   readonly onClose: () => void;
@@ -51,7 +45,8 @@ export function useDocumentDetail({
   identity,
   lists,
   neighbors,
-  pressRef,
+  steppedFromRef,
+  noteDraft,
   onClose,
   onOpen,
   onTrashed,
@@ -60,7 +55,10 @@ export function useDocumentDetail({
   readonly identity: string;
   readonly lists: DocumentListsState;
   readonly neighbors: ReturnType<typeof usePlace>;
-  readonly pressRef: { current: StepPress | null };
+  /** The paper whose "Va bene, avanti" or "Salta" was pressed last. */
+  readonly steppedFromRef: { current: string | null };
+  /** A note typed and not added yet, which leaving would lose. */
+  readonly noteDraft: string;
 }) {
   const { t } = useTranslation();
   const client = useQueryClient();
@@ -80,6 +78,10 @@ export function useDocumentDetail({
   const inFlight = useRef(false);
   // The page stands a moment longer once the next one is asked for: a press there must not count.
   const left = useRef(false);
+  const shownAt = useRef(0);
+  useEffect(() => {
+    shownAt.current = performance.now();
+  }, []);
   const lifetime = useRef<AbortController | null>(null);
   useEffect(() => {
     const controller = new AbortController();
@@ -93,9 +95,11 @@ export function useDocumentDetail({
   // again since, and what Save sends must still leave it empty.
   const change = formDiff(doc, form, diff);
   const dirty = !unread && !isEmptyDiff(change);
-  const blocker = useBlocker(() => !allowNavigation.current && (dirty || fileDirty || busy));
+  // What "Va bene, avanti" does not save itself.
+  const besides = fileDirty || noteDraft.trim() !== '';
+  const blocker = useBlocker(() => !allowNavigation.current && (dirty || besides || busy));
   useBeforeUnload((event) => {
-    if (dirty || fileDirty || busy) event.preventDefault();
+    if (dirty || besides || busy) event.preventDefault();
   });
 
   const refresh = () =>
@@ -126,7 +130,7 @@ export function useDocumentDetail({
   };
   const guarded = (action: () => void) => {
     if (busy) return;
-    if (dirty || fileDirty)
+    if (dirty || besides)
       setPending(() => () => {
         allowNavigation.current = true;
         try {
@@ -181,7 +185,7 @@ export function useDocumentDetail({
       });
     };
     // Ask before any metadata/review request: cancel must leave both drafts untouched.
-    if (next && fileDirty) setPending(() => work);
+    if (next && besides) setPending(() => work);
     else work();
   };
   const toTrash = () => {
@@ -202,10 +206,10 @@ export function useDocumentDetail({
   /** A press of a button that steps on. The second half of a double press lands on the next paper,
    * which nobody has looked at yet: it does nothing there. */
   const press = (action: () => void) => {
-    const last = pressRef.current;
-    const at = Date.now();
-    if (last && last.id !== doc.id && at - last.at < DOUBLE_PRESS_MS) return;
-    pressRef.current = { id: doc.id, at };
+    const { current } = steppedFromRef;
+    const come = current !== null && current !== doc.id;
+    if (come && performance.now() - shownAt.current < JUST_COME_MS) return;
+    steppedFromRef.current = doc.id;
     action();
   };
   const canSave = dirty && !busy && !lists.failed;

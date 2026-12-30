@@ -101,7 +101,7 @@ export function DocumentNotes({
               <time dateTime={note.at}>{when(note.at)}</time>
               <button
                 type="button"
-                className="ml-auto grid size-8 place-items-center rounded-full hover:bg-danger/15 hover:text-danger focus-visible:outline-2 focus-visible:outline-ring"
+                className="ml-auto grid h-[44px] w-[44px] place-items-center md:size-8 rounded-full hover:bg-danger/15 hover:text-danger focus-visible:outline-2 focus-visible:outline-ring"
                 aria-label={t('documents.detail.noteDelete')}
                 onClick={() => {
                   setRemoving(note);

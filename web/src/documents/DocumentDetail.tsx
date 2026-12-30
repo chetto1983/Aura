@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { PageHeading } from '../shell/PageHeading';
 import { DetailActions } from './DetailActions';
 import { DetailFields } from './DetailFields';
 import { detailNames } from './detailNames';
@@ -17,12 +16,7 @@ import { DocumentSimilar } from './DocumentSimilar';
 import { titleOf } from './documentsModel';
 import { fetchDocument, type DocumentDetail as Detail } from './documentsApi';
 import { editorOf } from './paperKind';
-import {
-  isWaiting,
-  useDocumentDetail,
-  type DetailNavigation,
-  type StepPress,
-} from './useDocumentDetail';
+import { isWaiting, useDocumentDetail, type DetailNavigation } from './useDocumentDetail';
 import { useDocumentLists } from './useDocumentLists';
 import { useListName, usePlace } from './useListPlace';
 import { useCapabilities } from '@/admin/useAdmin';
@@ -45,7 +39,8 @@ const TOOL =
 /** On a phone the two sides are one page that scrolls: the paper stays where it is and the fields go
  * over it. The elements are the same on both, so that a window made narrow closes no editor. */
 const PHONE_PAGE = [
-  'max-md:!flex-col max-md:!overflow-y-auto',
+  // Chrome's Tab and TalkBack follow what is seen: the paper, then the fields.
+  'max-md:!flex-col max-md:!overflow-y-auto max-md:[reading-flow:flex-visual]',
   'max-md:[&>[data-panel]]:!max-h-none max-md:[&>[data-panel]]:!flex-none max-md:[&>[data-panel]>div]:!max-h-none max-md:[&>[data-panel]>div]:!overflow-visible',
   'max-md:[&>[data-panel]:first-of-type>div]:!grid max-md:[&>[data-panel]:first-of-type]:relative max-md:[&>[data-panel]:first-of-type]:z-[3] max-md:[&>[data-panel]:first-of-type]:!grow',
   'max-md:[&>[data-panel]:last-of-type]:sticky max-md:[&>[data-panel]:last-of-type]:top-0 max-md:[&>[data-panel]:last-of-type]:-order-1 max-md:[&>[data-panel]:last-of-type]:!h-[43dvh]',
@@ -64,7 +59,7 @@ export function DocumentDetail({
     enabled: !!identityId,
     queryFn: ({ signal }) => fetchDocument(id, signal),
   });
-  const pressRef = useRef<StepPress | null>(null);
+  const steppedFromRef = useRef<string | null>(null);
   const gone = detail.error instanceof HttpError && detail.error.status === 404;
   if (detail.data)
     return (
@@ -73,7 +68,7 @@ export function DocumentDetail({
         doc={detail.data}
         gone={gone}
         identity={identityId}
-        pressRef={pressRef}
+        steppedFromRef={steppedFromRef}
         {...navigation}
       />
     );
@@ -121,26 +116,35 @@ function DetailPage({
   doc,
   gone,
   identity,
-  pressRef,
+  steppedFromRef,
   ...navigation
 }: DetailNavigation & {
   readonly doc: Detail;
   /** Deleted elsewhere since it was read here. */
   readonly gone: boolean;
   readonly identity: string;
-  readonly pressRef: { current: StepPress | null };
+  readonly steppedFromRef: { current: string | null };
 }) {
   const { t, i18n } = useTranslation();
   const client = useQueryClient();
   const phone = usePhoneShell();
   const lists = useDocumentLists();
   const neighbors = usePlace(doc.id, identity);
-  const detail = useDocumentDetail({ doc, identity, lists, neighbors, pressRef, ...navigation });
+  const [note, setNote] = useState('');
+  const detail = useDocumentDetail({
+    doc,
+    identity,
+    lists,
+    neighbors,
+    steppedFromRef,
+    noteDraft: note,
+    ...navigation,
+  });
   const { busy } = detail;
   const [tab, setTab] = useState<string>('details');
   const [editing, setEditing] = useState(false);
   const [full, setFull] = useState(false);
-  const [note, setNote] = useState('');
+  const [fileGone, setFileGone] = useState(false);
   // The next paper opens with its fields, not with a wait.
   const nextId = neighbors.data?.next?.id;
   useEffect(() => {
@@ -177,7 +181,7 @@ function DetailPage({
     <DocumentDetailMore
       phone={phone}
       busy={busy}
-      file={{ href: download, fileName: doc.file_name }}
+      file={gone || fileGone ? undefined : { href: download, fileName: doc.file_name }}
       className={
         phone
           ? 'grid size-12 place-items-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring'
@@ -196,7 +200,7 @@ function DetailPage({
     />
   );
   const heading = (
-    <PageHeading
+    <h1
       title={doc.file_name}
       className={
         phone
@@ -205,7 +209,7 @@ function DetailPage({
       }
     >
       {title}
-    </PageHeading>
+    </h1>
   );
   const fields = (
     <>
@@ -262,7 +266,7 @@ function DetailPage({
                 {fields}
               </div>
             ) : (
-              <div className="flex h-full flex-col">
+              <div inert={full} className="flex h-full flex-col">
                 <div className="shrink-0 px-6 pt-4">
                   <WayBack list={list} onBack={detail.close}>
                     {steps}
@@ -300,15 +304,20 @@ function DetailPage({
               editing={editing}
               full={full}
               onFull={setFull}
+              onGone={() => {
+                setFileGone(true);
+              }}
               tools={
                 <>
-                  <SaveFileLink
-                    href={download}
-                    fileName={doc.file_name}
-                    mimeType=""
-                    label={t('documents.detail.paper.download')}
-                    className={TOOL}
-                  />
+                  {!gone && !fileGone && (
+                    <SaveFileLink
+                      href={download}
+                      fileName={doc.file_name}
+                      mimeType=""
+                      label={t('documents.detail.paper.download')}
+                      className={TOOL}
+                    />
+                  )}
                   <button
                     type="button"
                     aria-label={t('documents.trash.moveToTrash')}

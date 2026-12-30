@@ -16,7 +16,7 @@ import type {
 
 // jsdom has no canvas and no worker: a PDF's paper opens and stays on its kept picture.
 vi.mock('./pdfView', () => ({
-  showPdf: () => ({ fit: () => undefined, close: () => undefined }),
+  showPdf: vi.fn(() => ({ fit: () => undefined, close: () => undefined })),
 }));
 
 // The documents API as the view's tests see it: two invoices, the operator's lists, and a server

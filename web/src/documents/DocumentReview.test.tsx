@@ -230,7 +230,7 @@ describe('a name picked with the keyboard', () => {
   /** pick types text in the field's search, presses Enter, and returns the rows there were. */
   const pick = async (text: string) => {
     fireEvent.click(await screen.findByRole('combobox', { name: 'Corrispondente' }));
-    const search = await screen.findByRole('combobox', { name: 'Cerca o crea un’etichetta…' });
+    const search = await screen.findByRole('combobox', { name: 'Cerca o crea un corrispondente…' });
     if (text !== '') fireEvent.change(search, { target: { value: text } });
     const rows = within(screen.getByRole('listbox', { name: 'Corrispondente' }))
       .getAllByRole('option')

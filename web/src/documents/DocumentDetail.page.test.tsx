@@ -1,10 +1,23 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DocumentDetail, DocumentRow, FieldValue } from './documentsApi';
-import { DETAILS, renderDetail, renderDocuments, stubServer, urlOf } from './documentsTestServer';
+import type { DocumentDetail, FieldValue } from './documentsApi';
+import { renderDetail, renderDocuments } from './documentsTestServer';
+import {
+  button,
+  choose,
+  detail,
+  inbox,
+  library,
+  onPhone,
+  openMore,
+  ready,
+  title,
+  waiting,
+} from './openDocumentTest';
+import { showPdf } from './pdfView';
 import i18n from '@/i18n/i18n';
 import { closeRequest, liveWatchers, stubCloseWatcher } from '@/shell/__tests__/closeWatcherStub';
-import { mediaQueryList } from '@/test/mediaQuery';
+import { switchableMatchMedia } from '@/test/mediaQuery';
 
 beforeEach(async () => {
   await act(() => i18n.changeLanguage('it'));
@@ -13,77 +26,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const detail = (id: string): DocumentDetail => {
-  const found = DETAILS[id];
-  if (!found) throw new Error(`Missing document fixture ${id}`);
-  return found;
-};
-
-/** waiting is a server whose papers to check are d2, d3 and d4: a confirmed one leaves the list. A
- * test may change what it holds of a document, or refuse a request. */
-function waiting() {
-  const server = stubServer();
-  const state = {
-    rows: [detail('d2'), detail('d3'), detail('d4')] as readonly DocumentRow[],
-    held: new Map<string, DocumentDetail>(),
-    refuse: (_method: string, _path: string): number | undefined => undefined,
-  };
-  const publish = () => {
-    server.library.page = {
-      rows: state.rows,
-      total: state.rows.length,
-      facets: { type: {}, counterparty: {}, tags: {}, unassigned: {} },
-    };
-    server.toCheck = { rows: state.rows, total: state.rows.length };
-  };
-  publish();
-  const original = fetch;
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-      const { pathname } = new URL(urlOf(input), location.origin);
-      const method = init?.method ?? 'GET';
-      const status = state.refuse(method, pathname);
-      if (status !== undefined)
-        return Promise.resolve(Response.json({ error: 'refused' }, { status }));
-      const id = pathname.split('/')[3] ?? '';
-      if (method === 'GET' && pathname === `/api/documents/${id}` && state.held.has(id))
-        return Promise.resolve(Response.json(state.held.get(id)));
-      if (method === 'POST' && pathname.endsWith('/review')) {
-        state.rows = state.rows.filter((row) => row.id !== id);
-        publish();
-      }
-      return original(input, init);
-    }),
-  );
-  return Object.assign(state, { writes: server.writes, server, publish });
-}
-
-const query = (more = '') =>
-  `file_type=documents&sort=-indexed_at&offset=0&limit=50&display=cards${more}`;
-const inbox = (id: string) =>
-  `/documents/document/${id}?from=%2Fdocuments%2Finbox&inbox=true&${query()}`;
-const library = (id: string, more = '') =>
-  `/documents/document/${id}?from=%2Fdocuments%2Flibrary&${query(more)}`;
-const onPhone = () => {
-  vi.stubGlobal('matchMedia', (media: string) => mediaQueryList(media, true));
-};
-
-const title = (name: string) => screen.findByRole('heading', { name }, { timeout: 10_000 });
-const button = (name: string | RegExp) => screen.getByRole('button', { name });
-/** ready waits for the place in the list, without which the way on is not known. */
-const ready = (name: string) =>
-  waitFor(() => {
-    expect(button(name)).toHaveProperty('disabled', false);
-  });
-async function openMore() {
-  fireEvent.keyDown(button('Altro'), { key: 'Enter' });
-  return screen.findByRole('menu');
-}
-async function choose(name: string) {
-  const menu = await openMore();
-  fireEvent.click(within(menu).getByRole('menuitem', { name }));
-}
 const entries = (menu: HTMLElement) =>
   within(menu)
     .getAllByRole('menuitem')
@@ -269,6 +211,24 @@ describe('the way back', () => {
     expect(router.state.location.search).toContain('type=t-fattura');
   });
 
+  it('keeps the name of the whole list from a view that only shows it otherwise', async () => {
+    const { server } = waiting();
+    const view = { id: 'v1', pinned: false, dashboard: false, display: 'table' };
+    server.views = [
+      { ...view, name: 'In griglia', query: 'file_type=documents&sort=-indexed_at' },
+      { ...view, id: 'v2', name: 'I miei', query: 'inbox=true&file_type=documents' },
+    ];
+    const { unmount } = renderDocuments(library('d3'));
+    expect(
+      await screen.findByRole('button', { name: 'Tutti · 2 di 3' }, { timeout: 10_000 }),
+    ).toBeTruthy();
+    unmount();
+    renderDocuments(inbox('d3'));
+    expect(
+      await screen.findByRole('button', { name: 'Da controllare · 2 di 3' }, { timeout: 10_000 }),
+    ).toBeTruthy();
+  });
+
   it('has the name alone when the place cannot be read', async () => {
     const server = waiting();
     server.refuse = (_, path) => (path.endsWith('/neighbors') ? 500 : undefined);
@@ -438,7 +398,8 @@ describe('the open document on the phone', () => {
   it('has the place in its bar, the paper, the fields, and the two buttons under them', async () => {
     waiting();
     renderDocuments(inbox('d2'));
-    await title('fattura_2026_044');
+    // The shell's bar is not there: the page's one h1 is the document.
+    expect((await title('fattura_2026_044')).tagName).toBe('H1');
     expect(await screen.findByText('1 di 3')).toBeTruthy();
     expect(button('Da controllare · 1 di 3')).toBeTruthy();
     expect(screen.queryByRole('tab')).toBeNull();
@@ -496,6 +457,25 @@ describe('the open document on the phone', () => {
     expect(document.activeElement).toBe(button('Apri il foglio a tutto schermo'));
   });
 
+  it('keeps the whole screen when the phone is turned', async () => {
+    const media = switchableMatchMedia(true);
+    vi.stubGlobal('matchMedia', media.matchMedia);
+    waiting();
+    renderDocuments(inbox('d2'));
+    await title('fattura_2026_044');
+    const paper = screen.getByRole('region', { name: 'Foglio' });
+    fireEvent.click(button('Apri il foglio a tutto schermo'));
+    act(() => {
+      media.set(false);
+    });
+    const full = screen.getByRole('dialog', { name: 'fattura_2026_044' });
+    expect(within(full).getByRole('region', { name: 'Foglio' })).toBe(paper);
+    expect(within(full).queryByRole('link', { name: 'Scarica' })).toBeNull();
+    fireEvent.click(within(full).getByRole('button', { name: 'Chiudi' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Scarica' })).toBeTruthy();
+  });
+
   it('gives the phone’s Back to the whole screen first', async () => {
     stubCloseWatcher();
     waiting();
@@ -510,6 +490,23 @@ describe('the open document on the phone', () => {
     // The next one is the page's own: it leads back to the list.
     expect(liveWatchers()).toHaveLength(0);
   });
+});
+
+it.each([
+  ['a computer', false],
+  ['a phone', true],
+])('offers no download of a file that is gone, on %s', async (_, phone) => {
+  if (phone) onPhone();
+  vi.mocked(showPdf).mockImplementationOnce(({ onFailed }) => {
+    onFailed('gone');
+    return { fit: () => undefined, close: () => undefined };
+  });
+  waiting();
+  renderDocuments(inbox('d2'));
+  await title('fattura_2026_044');
+  await screen.findByText('Il file di questo documento non c’è più.');
+  expect(screen.queryByRole('link', { name: 'Scarica' })).toBeNull();
+  expect(entries(await openMore())).not.toContain('Scarica');
 });
 
 describe('the history in words', () => {

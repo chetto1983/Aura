@@ -157,6 +157,11 @@ export default function DocumentsWorkspace({
     changeQuery({ ...query, page: { ...request, offset } });
   };
   const table = wide && display === 'table';
+  const allChecked =
+    filter.inbox &&
+    total === 0 &&
+    filter.search.trim() === '' &&
+    !isNarrowed({ ...filter, inbox: false });
   const emptyLibrary = home && !page.isPending && !page.isError && total === 0;
   const nothingYet = emptyLibrary && uploads.items.length === 0;
   const upload = <DocumentUpload onFiles={uploads.add} />;
@@ -291,6 +296,19 @@ export default function DocumentsWorkspace({
                 {upload}
               </div>
             )
+          ) : allChecked ? (
+            <div className="grid flex-1 place-content-center justify-items-center gap-3 p-6 text-center">
+              <h2 className="font-display text-xl">{t('documents.workspace.allChecked')}</h2>
+              <Button
+                variant="outline"
+                className="min-h-[44px]"
+                onClick={() => {
+                  void navigate('/documents/library');
+                }}
+              >
+                {t('documents.workspace.library')}
+              </Button>
+            </div>
           ) : rows.length === 0 ? (
             <div className="grid flex-1 place-content-center gap-3 p-6 text-center">
               <h2 className="line-clamp-4 font-display text-xl wrap-anywhere">
