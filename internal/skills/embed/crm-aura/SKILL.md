@@ -44,7 +44,8 @@ other letters for a new one.
   forget that one, not `supersedes`, which writes the new one there too: `memory_forget` with
   subject, predicate and the old value as `object`.
 - Unsure which: search the name here, and the company if one is said. Either found: as a customer's.
-  Neither: in the memory, unless they say it is a customer's, a supplier's or a partner's person.
+  Neither: in the memory, unless they ask for the CRM or say it is a customer's, a supplier's or a
+  partner's person.
 
 If the CRM does not answer, say so, and do not write the detail in the memory instead.
 
