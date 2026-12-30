@@ -157,6 +157,21 @@ Free for whoever ends first: mcp-elicitation-question-card, context-breakdown, O
 
 ## Owed by closed plans
 
+- **Documents 2, the page** (2026-12-30, [run](verification/2026-12-30-documents-2-the-page.md)). Left, to be done if the week of use shows them:
+  - a drawing cut by a stop is not waited for, and its copy of the document stays in the person's scratch (task 2b M2);
+  - emptying the trash scans the library once for each document (task 2b M4);
+  - the contract of the fields' stand-in does not cover the library's hashes (task 2b M5);
+  - the phone's page of an open paper is laid out from the panel library's own elements, which no test sees (task 4 M11);
+  - a scan renamed and not yet read again is not filled or drawn by itself (task 5 M3); a delete that fails after a rename leaves the old file in File (M8);
+  - retrying a title after "Non so se il titolo è cambiato" can answer that another file has it: the person's own spare copy (task 5 N1);
+  - a commit still running when Postgres drops the connection can leave a chat's attachment pointing nowhere (task 5 N4); the trash after a lost answer keeps the record under no mark (N5);
+  - a phone's notice stays after its approval was answered elsewhere; a page of old papers waits for its pictures;
+  - coming back to the list on a slow line it is drawn at the top and moves later (task 3 N5: to restore at once it would show again a paper just confirmed);
+  - a file uploaded and trashed elsewhere before the page ever saw it keeps its row "Lo sto leggendo" until it is closed (task 3 N3);
+  - a filter's selection can be titled one paper short after an unticked one leaves the filter (task 2 M12);
+  - `search_mode` "name" and "content" are still in the store, with no page sending them: about ten tests search by name on libraries with no text index;
+  - an approval of a built-in tool names the tool in words but shows the call's own names and values ("action: delete"), with no sentence of its own;
+  - a lost office or picture file still offers "Scarica" (task 4 M3); on the phone html, audio and video use their own viewer (M1).
 - **Documents 1, filled in** (closed 2026-12-30, [run](verification/2026-12-28-documents-1-filled-in.md)). Known limits: after a change of the lists or of
   the firm, papers are looked at again about one a second, so a library with 20,000 to be checked takes hours; of the person's tags the thirty most used are asked; a
   paper from before that is moved, renamed or restored counts as new; a deleted paper is counted until the ingest drops it. For the next touch of its files:

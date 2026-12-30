@@ -2430,6 +2430,28 @@ Word converts every page before previewing the first, spreadsheet fit-to-page is
 overview, and native font substitution remains visible. Evidence:
 `docs/superpowers/verification/2026-10-21-craft-document-previews.md`.
 
+**The Documents page is one page (2026-12-30).** Run on the lab VM, task by task
+(`verification/2026-12-30-documents-2-the-page.md`).
+
+- **One search.** A document is found by the words of its name or by its text as a phrase. The two
+  conditions are asked as the value of one `if()`: as an `OR` in the `WHERE` the planner splits them
+  into blocks, each beside the other filters. On 20,000 invented documents, on a container and not on
+  the VM: 33 to 58 ms more than the search in the text alone, and 0.15 s where a very common word took
+  13 s; the neighbour of a document off its page, by document date, went from 4 to 11 s to 0.3 to
+  0.6 s. A name is matched with `indexOf`, because ArcadeDB's `LIKE` cannot look for a backslash.
+  `search_mode` is still read by the API and no page sends it.
+- **Pictures.** Fourteen took 18.8 s at every visit. Kept (below), 22 papers already there took 40.6 s
+  the first time and 0.7 s the second, and a paper that arrives has its picture 0.7 to 0.8 s after its
+  fields.
+- **The title is the file's name.** A new title renames the file, and the document's id changes with
+  its key. The server moves the indexed row in the same script as the record, so the paper stays in the
+  library while the ingest reads the new key. A name another file has is refused. A move whose answer is
+  lost leaves the file under both names rather than lose it.
+
+**What this does not prove:** a library of thousands on the lab VM, and the real ingest writing on a
+renamed paper's row. The page's last changes (the words, the selection's "Elimina", the phone's
+sections button) were seen only in a browser with an invented server.
+
 **A file that cannot be read says why (2026-12-30).** The ingest writes `IndexedDocument.unreadable`
 (`password`, `empty`, `broken`, `no_text`, `too_long` for a scan of more than 20 pages, or nothing) instead of
 failing at every pass, and the page and `document_search` say it. It has no vector, so a search finds it by the
