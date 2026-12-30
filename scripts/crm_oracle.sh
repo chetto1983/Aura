@@ -12,9 +12,11 @@
 # scenarios records only the writes (scenarios/): short sequences of calls on the rows of the recording
 # already there, each with its answers and the rows it changed. record records them too.
 #
-# back checks that an installation can return to Relaticle: on one database Relaticle, then the Go
-# service (docker/aura-crm-go), then Relaticle again must each know the people the others met
-# (internal/crm/crmserver/way_back_test.go).
+# back checks that an installation can return to Relaticle. On one database Relaticle, then the Go
+# service (docker/aura-crm-go), then Relaticle again must each know the people the others met. Then,
+# on the recorded rows, the Go service makes the calls of every scenario, and Relaticle must open,
+# list and find by name each record written, tell its history, and answer what Go answers, but for
+# the accepted differences (internal/crm/crmserver/way_back*_test.go). About a quarter of an hour.
 #
 # Run by hand, never by CI: docker/aura-crm pins the image, so its answers do not change.
 #
@@ -108,7 +110,7 @@ if [ "$mode" = back ]; then
   AURA_CRM_ORACLE_BASE_URL="$BASE_URL" AURA_CRM_ORACLE_ISSUER="$ISSUER" AURA_CRM_ORACLE_LISTEN="0.0.0.0:$KEYS_PORT" \
     AURA_CRM_ORACLE_CONTAINER="$CRM" AURA_CRM_ORACLE_GO_CONTAINER="$GO_CRM" \
     AURA_CRM_ORACLE_DB_URL="postgres://aura_migrate:$PG_PASSWORD@127.0.0.1:$PG_PORT/$DB?sslmode=disable" \
-    go test -count=1 -tags crm_oracle,db_integration -run '^TestTheWayBack$' -v ./internal/crm/crmserver/ \
+    go test -count=1 -timeout 50m -tags crm_oracle,db_integration -run '^TestTheWayBack$' -v ./internal/crm/crmserver/ \
     || { docker logs "$CRM" --tail 40 >&2; docker logs "$GO_CRM" --tail 40 >&2; exit 1; }
   docker image inspect -f 'image of the Go service: {{.Size}} bytes' "$GO_IMAGE"
   exit 0
