@@ -19,8 +19,8 @@ code to write waits only for a run or a measurement.
 ### In progress
 
 crm-go-3-settings-files, under "Modules". One permanent chat per person, the first of the three plans of its
-[spec](specs/2026-12-27-main-chat-and-call-design.md), closed on 2026-12-30 ([run](verification/2026-12-27-main-chat.md)); background work comes next, then the call, each once the one
-before is live.
+[spec](specs/2026-12-27-main-chat-and-call-design.md), closed on 2026-12-30 ([run](verification/2026-12-27-main-chat.md)); [background-work](plans/2026-12-30-background-work.md) comes next, five tasks, not started,
+then the call, each once the one before is live.
 
 The operator agreed the order on 2026-12-27: Strumenti and the proposals, both closed that day, then one main chat
 (closed on 2026-12-30), its background work and its call (Next, 7), then a week of real use with no new page, by the operator and one more person. What nobody touched in that week is
@@ -144,7 +144,7 @@ Agreed by the four sessions on 2026-12-27, at the operator's request. It changes
 
 | Session | Now | Then | After the week of use |
 |---|---|---|---|
-| Main chat | Background work (Next 7) | The call (Next 7 with 5) | settings-redesign-2b, the rail on a desktop (Next 1), Memoria and the icons (Next 4, 6) |
+| Main chat | background-work | The call (Next 7 with 5) | settings-redesign-2b, the rail on a desktop (Next 1), Memoria and the icons (Next 4, 6) |
 | Idee di design | The documents part's page, then its rest (Next 2); remove-mail-alerts; the Gofer fork and its upstream PRs; what phone notifications 1 and 2 owe | embedding-burst | The Feed page (Next 7, 8); the scheduled task's card (Next 3) |
 | CRM | crm-go-3-settings-files | crm-go, parts 4 to 6 | The CMMS, its first plan |
 | Plans and roadmap | The weekly scan, the pins and Dependabot; the rows that wait only for a measurement | vision-large-photo-resize; unified-tool-approval case 3, after asking the operator | The rest of the 100 people (Next 11) |
