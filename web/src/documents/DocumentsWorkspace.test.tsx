@@ -26,6 +26,24 @@ describe('DocumentsWorkspace', () => {
     expect(screen.getByText('24 documenti')).toBeTruthy();
   });
 
+  it('says "Da controllare" of the papers that list holds, and of no other', async () => {
+    await act(() => i18n.changeLanguage('it'));
+    const { library } = stubServer();
+    const [first, second] = PAGE.rows;
+    if (!first || !second) throw new Error('Missing document fixture');
+    const { reviewed_at: _one, ...guessed } = first;
+    const { reviewed_at: _two, ...waiting } = second;
+    // A guess on a paper the fill passed by is not a paper in that list.
+    const unread = { ...guessed, needs_review: true, fill: 'skipped' as const };
+    const filled = { ...waiting, needs_review: false, fill: 'filled' as const };
+    library.page = { ...PAGE, rows: [unread, filled] };
+    renderDocuments('/documents/library?display=table');
+    const row = async (name: string) =>
+      (await screen.findByText(name)).closest<HTMLElement>('.wx-row') ?? document.body;
+    expect(within(await row(filled.file_name)).getByText('Da controllare')).toBeTruthy();
+    expect(within(await row(unread.file_name)).queryByText('Da controllare')).toBeNull();
+  });
+
   it('shows a name on no list yet without its prefix', async () => {
     await act(() => i18n.changeLanguage('it'));
     const { library } = stubServer();

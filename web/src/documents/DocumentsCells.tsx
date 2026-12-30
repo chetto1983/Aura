@@ -117,8 +117,8 @@ export function CustomCell({ row, column }: ICellProps) {
 export function StatusCell({ row }: ICellProps) {
   const { t } = useTranslation();
   const doc = row as unknown as DocumentRow;
-  // What waits to be checked there is the previous version's: a file that cannot be read has no words.
-  if (doc.needs_review && !doc.unreadable)
+  // The same papers as the list of that name; a file that cannot be read has nothing to check.
+  if (doc.fill === 'filled' && doc.reviewed_at === undefined && !doc.unreadable)
     return <span className="font-bold text-warning">{t('documents.status.review')}</span>;
   if (doc.reviewed_at === undefined) return null;
   return (

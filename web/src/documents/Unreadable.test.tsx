@@ -75,7 +75,7 @@ describe('a file that cannot be read', () => {
   });
 
   it('is not marked to be checked in the table, whatever the old version held', () => {
-    const row = { ...locked('password'), needs_review: true };
+    const row = { ...locked('password'), fill: 'filled' as const };
     const cell = (value: DocumentRow) =>
       render(<StatusCell {...({ row: value } as unknown as ICellProps)} />).container.textContent;
     expect(cell(row)).toBe('');
