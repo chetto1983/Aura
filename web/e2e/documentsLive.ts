@@ -1,6 +1,6 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { createInterface } from 'node:readline';
-import type { Locator, Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { gotoAuthenticated } from './auth';
 import { sameOriginFetch } from './live';
 import { auraCommand } from './support/auraCli';
@@ -27,6 +27,25 @@ export function paper(scope: Page | Locator, fileName: string): Locator {
   return scope.getByRole('button', {
     name: new RegExp(stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
   });
+}
+
+/** openedPaper is an open document's title: its file's name without the ending. */
+export function openedPaper(scope: Page | Locator, fileName: string): Locator {
+  return scope.getByRole('heading', { name: fileName.replace(/\.[^.]+$/, ''), exact: true });
+}
+
+/** openPart shows a part of the open document: a tab on a computer, an entry of "…" on a phone. */
+export async function openPart(page: Page, name: string): Promise<Locator> {
+  const tab = page.getByRole('tab', { name, exact: true });
+  const more = page.getByRole('button', { name: /^(More|Altro)$/ });
+  await expect(tab.or(more).first()).toBeVisible();
+  if (await tab.isVisible()) {
+    await tab.click();
+    return page.getByRole('tabpanel', { name });
+  }
+  await more.click();
+  await page.getByRole('menuitem', { name, exact: true }).click();
+  return page.getByRole('dialog', { name });
 }
 
 /** api calls the documents API as the operator and decodes the answer, failing on any error. */

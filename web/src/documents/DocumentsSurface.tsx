@@ -72,6 +72,8 @@ function Surface({
   const destination = tail.split('/')[0] ?? '';
   const listing = destination === '' || destination === 'library' || destination === 'inbox';
   const docId = destination === 'document' ? tail.slice('document/'.length) : '';
+  // An open document has the whole page: its own first line is the way back.
+  const reading = destination === 'document';
   const [drawer, setDrawer] = useState(false);
   const [compact, setCompact] = useState(false);
   const [trashed, setTrashed] = useState<TrashedDocument | null>(null);
@@ -93,7 +95,7 @@ function Surface({
   const title =
     listing && destination !== 'inbox'
       ? t('documents.title')
-      : t(`documents.${destination === 'document' ? 'title' : `workspace.${destination}`}`);
+      : t(`documents.${reading ? 'title' : `workspace.${destination}`}`);
   const nav = (counting: boolean, narrow: boolean) => (
     <DocumentsNavigation
       identity={identity}
@@ -146,7 +148,6 @@ function Surface({
     case 'document':
       content = (
         <DocumentDetail
-          key={docId}
           id={docId}
           onClose={() => {
             void navigate(resultHref(params));
@@ -161,6 +162,8 @@ function Surface({
                 ...query,
                 page: { ...query.page, offset: offset ?? query.page.offset },
               }),
+              // Back from any paper walked to is the list, not the paper before.
+              { replace: true },
             );
           }}
         />
@@ -186,43 +189,47 @@ function Surface({
         uploads.add(Array.from(event.dataTransfer.files));
       }}
     >
-      <aside
-        className={`${compact ? 'w-16' : 'w-60'} hidden shrink-0 flex-col border-r border-border bg-surface lg:flex`}
-      >
-        <div className="flex h-14 items-center justify-between border-b border-border px-3">
-          {!compact && (
-            <span className="font-display text-lg font-semibold">{t('documents.title')}</span>
-          )}
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={t(`documents.workspace.${compact ? 'expand' : 'collapse'}`)}
-            onClick={() => {
-              setCompact(!compact);
-            }}
-          >
-            {compact ? <PanelLeftOpen /> : <PanelLeftClose />}
-          </Button>
-        </div>
-        {nav(wide, compact)}
-      </aside>
+      {!reading && (
+        <aside
+          className={`${compact ? 'w-16' : 'w-60'} hidden shrink-0 flex-col border-r border-border bg-surface lg:flex`}
+        >
+          <div className="flex h-14 items-center justify-between border-b border-border px-3">
+            {!compact && (
+              <span className="font-display text-lg font-semibold">{t('documents.title')}</span>
+            )}
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={t(`documents.workspace.${compact ? 'expand' : 'collapse'}`)}
+              onClick={() => {
+                setCompact(!compact);
+              }}
+            >
+              {compact ? <PanelLeftOpen /> : <PanelLeftClose />}
+            </Button>
+          </div>
+          {nav(wide, compact)}
+        </aside>
+      )}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <DocumentsPhoneBar>
-          {mobileMenu}
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={t('documents.workspace.nav')}
-            onClick={() => {
-              setDrawer(true);
-            }}
-          >
-            <Files aria-hidden="true" />
-          </Button>
-          {phone && title === t('documents.title') ? null : (
-            <span className="font-semibold">{title}</span>
-          )}
-        </DocumentsPhoneBar>
+        {!reading && (
+          <DocumentsPhoneBar>
+            {mobileMenu}
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={t('documents.workspace.nav')}
+              onClick={() => {
+                setDrawer(true);
+              }}
+            >
+              <Files aria-hidden="true" />
+            </Button>
+            {phone && title === t('documents.title') ? null : (
+              <span className="font-semibold">{title}</span>
+            )}
+          </DocumentsPhoneBar>
+        )}
         <Suspense
           fallback={
             <p role="status" className="p-6">

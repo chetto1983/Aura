@@ -11,7 +11,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const DATE = 'Data documento';
+const DATE = 'Data';
 
 /** The invoice as the server holds it: a test changes its values and its answers to the two writes. */
 function invoiceServer() {
@@ -77,7 +77,7 @@ describe('the review of what the person saw', () => {
     const server = invoiceServer();
     await open();
     typeDate('');
-    fireEvent.click(screen.getByRole('button', { name: 'Togli il tag ricambi' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Togli l’etichetta ricambi' }));
     reviewNext();
     await waitFor(() => {
       expect(server.writes).toHaveLength(2);
@@ -128,7 +128,7 @@ describe('the review of what the person saw', () => {
     reviewNext();
     await screen.findByText(/La modifica è salvata, la conferma no/);
     expect(screen.getByLabelText(DATE)).toHaveProperty('value', '2026-04-15');
-    expect(screen.getByRole('button', { name: 'Salva dettagli' })).toHaveProperty('disabled', true);
+    expect(screen.queryByRole('button', { name: 'Salva' })).toBeNull();
     expect(paths(server.writes)).toEqual([
       'PATCH /api/documents/d2',
       'POST /api/documents/d2/review',
@@ -162,16 +162,13 @@ describe('the review of what the person saw', () => {
     };
     const { onClose } = await open();
     typeDate('2026-04-15');
-    fireEvent.click(screen.getByRole('button', { name: 'Salva dettagli' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Salva' }));
     await screen.findByText('La modifica è salvata, ma la pagina non è riuscita a rileggerla.');
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Salva dettagli' })).toHaveProperty(
-        'disabled',
-        true,
-      );
+      expect(screen.queryByRole('button', { name: 'Salva' })).toBeNull();
     });
     expect(screen.getByLabelText(DATE)).toHaveProperty('value', '2026-04-15');
-    fireEvent.click(screen.getByRole('button', { name: 'Documenti' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Tutti/ }));
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(onClose).toHaveBeenCalled();
   });
@@ -183,7 +180,7 @@ describe('the review of what the person saw', () => {
     typeDate('');
     server.values = server.values.filter((v) => v.field !== 'document_date');
     await act(() => client.invalidateQueries({ queryKey: ['document'] }));
-    fireEvent.click(screen.getByRole('button', { name: 'Salva dettagli' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Salva' }));
     await waitFor(() => {
       expect(server.writes).toHaveLength(1);
     });
@@ -219,7 +216,7 @@ describe('the review of what the person saw', () => {
       'non assegnato',
     );
     expect(screen.getByLabelText(DATE)).toHaveProperty('value', '2026-04-15');
-    fireEvent.click(screen.getByRole('button', { name: 'Salva dettagli' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Salva' }));
     await waitFor(() => {
       expect(server.writes[0]?.body).toEqual({
         set: [{ field: 'document_date', value_key: '2026-04-15' }],

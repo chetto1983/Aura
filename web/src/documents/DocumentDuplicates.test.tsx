@@ -25,7 +25,7 @@ it('the detail links the documents that hold the same bytes, and says nothing wh
   expect(within(section).getByRole('link', { name: COPY }).getAttribute('href')).toContain('d9');
   first.unmount();
   renderDetail('d3');
-  await screen.findByRole('heading', { name: 'ddt_2026_118.pdf' });
+  await screen.findByRole('heading', { name: 'ddt_2026_118' });
   expect(screen.queryByRole('region', { name: 'Duplicati' })).toBeNull();
 });
 

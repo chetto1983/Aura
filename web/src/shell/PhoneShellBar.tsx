@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useLocation } from 'react-router';
 import { usePendingDecisions } from '../activity/usePendingDecisions';
 import { AwayChatActivity } from '../chat/presence/AwayChatActivity';
 import { activeWorkers, useWatchWorker } from '../chat/workers/workerWatchControls';
@@ -9,6 +10,7 @@ import { useAreaBar } from './area/areaShell';
 import { MoreSheet } from './MoreSheet';
 import { PhoneBar } from './PhoneBar';
 import type { SurfaceIntent } from './modes';
+import { isOpenDocument } from './useRoutedSurface';
 import type { ShellSheet } from './useShellSheet';
 
 interface PhoneShellBarProps {
@@ -45,6 +47,7 @@ export function PhoneShellBar({
 }: PhoneShellBarProps) {
   const { t } = useTranslation();
   const chat = surface === 'chat';
+  const reading = isOpenDocument(useLocation().pathname) && surface === 'documents';
   // A page with addresses of its own drops the open conversation; its run goes on.
   const [lastId, setLastId] = useState(conversationId);
   if (conversationId !== '' && conversationId !== lastId) setLastId(conversationId);
@@ -66,24 +69,26 @@ export function PhoneShellBar({
 
   return (
     <>
-      <PhoneBar
-        title={title}
-        onMenu={onMenu}
-        onBack={page.onBack}
-        updateWaiting={update?.indicatorVisible === true}
-        unread={unread}
-        pendingCount={count}
-        onAura={onAura}
-        panelOpen={panelOpen}
-        onTitle={
-          chat
-            ? () => {
-                onSheet('conversation');
-              }
-            : undefined
-        }
-        titleBusy={chat && activeWorkers(workers, statuses).length > 0}
-      />
+      {reading ? null : (
+        <PhoneBar
+          title={title}
+          onMenu={onMenu}
+          onBack={page.onBack}
+          updateWaiting={update?.indicatorVisible === true}
+          unread={unread}
+          pendingCount={count}
+          onAura={onAura}
+          panelOpen={panelOpen}
+          onTitle={
+            chat
+              ? () => {
+                  onSheet('conversation');
+                }
+              : undefined
+          }
+          titleBusy={chat && activeWorkers(workers, statuses).length > 0}
+        />
+      )}
       <MoreSheet
         open={sheet === 'more'}
         onClose={() => {

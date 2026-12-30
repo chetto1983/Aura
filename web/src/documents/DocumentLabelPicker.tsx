@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { ChevronDown, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { saveLabel, errorMessage, type Label, type LabelKind } from './documentsApi';
 import { useCapabilities } from '@/admin/useAdmin';
@@ -12,6 +13,7 @@ import {
   CommandItem,
   CommandEmpty,
 } from '@/components/ui/command';
+import { cn } from '@/lib/utils';
 
 interface Props {
   readonly kind: LabelKind;
@@ -20,6 +22,7 @@ interface Props {
   readonly name: string;
   readonly currentName?: string;
   readonly disabled: boolean;
+  readonly className?: string;
   readonly onValueChange: (id: string) => void;
 }
 export function DocumentLabelPicker({
@@ -29,6 +32,7 @@ export function DocumentLabelPicker({
   name,
   currentName,
   disabled,
+  className,
   onValueChange,
 }: Props) {
   const { t } = useTranslation();
@@ -97,12 +101,22 @@ export function DocumentLabelPicker({
           aria-haspopup="dialog"
           aria-label={name}
           aria-expanded={open}
-          variant="outline"
+          variant={kind === 'tag' ? 'ghost' : 'outline'}
+          size={kind === 'tag' ? 'icon' : 'default'}
           disabled={disabled || busy}
-          className="w-full justify-start overflow-hidden text-ellipsis"
+          className={cn('justify-between', className)}
         >
-          {labels.find((label) => label.id === value)?.name ??
-            (value ? currentName : t('documents.detail.none'))}
+          {kind === 'tag' ? (
+            <Plus aria-hidden="true" className="mx-auto text-text-faint" />
+          ) : (
+            <>
+              <span className="min-w-0 truncate">
+                {labels.find((label) => label.id === value)?.name ??
+                  (value ? currentName : t('documents.detail.none'))}
+              </span>
+              <ChevronDown aria-hidden="true" className="text-text-faint" />
+            </>
+          )}
         </Button>
       </PopoverTrigger>
       <PopoverContent id={listId} aria-label={name} className="w-80 p-0" align="start">

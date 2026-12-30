@@ -24,6 +24,7 @@ import { useWideView } from './useWideView';
 import {
   documentHref,
   readDocumentQuery,
+  toCheckHref,
   writeDocumentQuery,
   type DocumentQuery,
 } from './documentRoute';
@@ -108,9 +109,12 @@ export default function DocumentsWorkspace({
   const waiting = useHeld(toCheck.isStale ? undefined : toCheck.data, below);
   const placing = home && !waiting.decided && !toCheck.isError;
   const here = `${filter.inbox ? 'inbox' : 'library'}?${writeDocumentQuery(query)}`;
-  const leave = (id: string) => {
+  const leave = (to: string) => {
     placeRef.current = { href: here, top: scroller.current?.scrollTop ?? 0 };
-    void navigate(documentHref(id, pathname, query));
+    void navigate(to);
+  };
+  const openPaper = (id: string) => {
+    leave(documentHref(id, pathname, query));
   };
   // Back from a paper, the list is where it was left.
   useLayoutEffect(() => {
@@ -121,7 +125,7 @@ export default function DocumentsWorkspace({
   // While selecting, the table's name picks the document instead of leaving for it.
   const open = (id: string) => {
     if (!selecting) {
-      leave(id);
+      openPaper(id);
       return;
     }
     const row = rows.find((item) => item.id === id);
@@ -235,13 +239,20 @@ export default function DocumentsWorkspace({
             names={names}
             onOpen={(id, key) => {
               uploads.dismiss(key);
-              leave(id);
+              openPaper(id);
             }}
           />
         )}
         <div ref={below} className="flex shrink-0 grow flex-col">
           {!selecting && home && (
-            <ToCheckStrip waiting={waiting.value} names={names} phone={!wide} onOpen={leave} />
+            <ToCheckStrip
+              waiting={waiting.value}
+              names={names}
+              phone={!wide}
+              onOpen={(id) => {
+                leave(toCheckHref(id, display));
+              }}
+            />
           )}
           {!selecting && !emptyLibrary && (
             <header className="flex shrink-0 flex-wrap items-baseline gap-2 px-3 py-2">

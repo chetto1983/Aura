@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import type { SavedView } from '../src/documents/workspaceApi';
 import { gotoAuthenticated } from './auth';
-import { api, ensureLabel, paper, type LiveRow } from './documentsLive';
+import { api, ensureLabel, openedPaper, openPart, paper, type LiveRow } from './documentsLive';
 import {
   fixturePDF,
   fixtureWAV,
@@ -107,27 +107,23 @@ test.describe('Paperless document workflow on the real backend', () => {
           .toBe(true);
         await result.click();
         const direct = page.url();
-        await expect(page.getByRole('heading', { name: pdfName, exact: true })).toBeVisible();
+        await expect(openedPaper(page, pdfName)).toBeVisible();
         await page.goBack();
         await expect(search).toHaveValue(token);
         await expect(result).toBeVisible();
         await result.click();
-        if (width === 390) await page.getByRole('tab', { name: 'Preview', exact: true }).click();
         // The paper itself: its text can be selected, and no app starts for it.
         await expect(page.getByRole('region', { name: 'Paper' })).toContainText(token);
         await expect(page.locator(`iframe[title="${pdfName}"]`)).toHaveCount(0);
-        await page.getByRole('tab', { name: 'Content', exact: true }).click();
-        await expect(
-          page.getByRole('tabpanel').filter({ hasText: 'Indexed text may omit' }),
-        ).toContainText(token);
-        await page.getByRole('tab', { name: 'Details', exact: true }).click();
+        await expect(await openPart(page, 'Text')).toContainText(token);
+        if (width === 390) await page.keyboard.press('Escape');
+        else await openPart(page, 'Details');
         await page.getByRole('combobox', { name: 'Type', exact: true }).click();
         await page.getByRole('option', { name: labelName, exact: true }).click();
-        await page.getByLabel('Document date', { exact: true }).fill('2026-10-22');
-        await page.getByRole('button', { name: 'Save details', exact: true }).click();
-        await expect(
-          page.getByRole('button', { name: 'Save details', exact: true }),
-        ).toBeDisabled();
+        await page.getByLabel('Date', { exact: true }).fill('2026-10-22');
+        const save = page.getByRole('button', { name: 'Save', exact: true });
+        await save.click();
+        await expect(save).toHaveCount(0);
         const reviewResponse = page.waitForResponse(
           (response) =>
             response.request().method() === 'POST' &&
@@ -153,10 +149,7 @@ test.describe('Paperless document workflow on the real backend', () => {
         await expect(page.getByRole('combobox', { name: 'Type', exact: true })).toContainText(
           labelName,
         );
-        await page
-          .getByRole('region', { name: pdfName, exact: true })
-          .getByRole('button', { name: 'Documents', exact: true })
-          .click();
+        await page.getByRole('button', { name: /^All( |$)/ }).click();
         await expect(search).toHaveValue(token);
         await expect(result).toBeVisible();
         const libraryShot = testInfo.outputPath(`${String(width)}-library.png`);
@@ -188,12 +181,10 @@ test.describe('Paperless document workflow on the real backend', () => {
 
         await page.goto(`/documents/library?file_type=code&q=${codeName}`);
         await paper(page, codeName).click();
-        if (width === 390) await page.getByRole('tab', { name: 'Preview', exact: true }).click();
         await expect(page.locator('pre')).toContainText('fn main()');
         await expect(page.getByRole('button', { name: /save (file|changes)/i })).toHaveCount(0);
         await page.goto(`/documents/library?file_type=audio&q=${audioName}`);
         await paper(page, audioName).click();
-        if (width === 390) await page.getByRole('tab', { name: 'Preview', exact: true }).click();
         const player = page.locator('audio');
         const play = page.getByRole('button', { name: `Play ${audioName}`, exact: true });
         await expect(play).toBeVisible();

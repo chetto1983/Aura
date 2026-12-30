@@ -6,6 +6,8 @@ export interface DocumentNeighbor {
   readonly offset: number;
 }
 export interface DocumentNeighbors {
+  /** From zero, over the whole list; absent when the list does not hold the document. */
+  readonly position?: number | undefined;
   readonly previous?: DocumentNeighbor | undefined;
   readonly next?: DocumentNeighbor | undefined;
 }
@@ -26,7 +28,11 @@ export async function fetchNeighbors(
   }
   const neighbor = (neighborId: string | undefined, at: number) =>
     neighborId === undefined ? undefined : { id: neighborId, offset: pageOf(at, page) };
-  return { previous: neighbor(previous, position - 1), next: neighbor(next, position + 1) };
+  return {
+    position,
+    previous: neighbor(previous, position - 1),
+    next: neighbor(next, position + 1),
+  };
 }
 
 function pageOf(position: number, { offset, limit }: DocumentsPageRequest): number {

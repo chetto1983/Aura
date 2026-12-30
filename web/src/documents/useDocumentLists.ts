@@ -29,13 +29,16 @@ export interface DocumentLists {
   readonly customFields: readonly CustomField[];
 }
 
-/** useDocumentLists reads the operator's lists and custom fields, which the list and the
- * detail share through the query cache, and the names behind each label id. */
-export function useDocumentLists(): DocumentLists & {
+/** The lists with how reading them went. */
+export interface DocumentListsState extends DocumentLists {
   readonly settled: boolean;
   readonly failed: boolean;
   readonly retry: () => void;
-} {
+}
+
+/** useDocumentLists reads the operator's lists and custom fields, which the list and the
+ * detail share through the query cache, and the names behind each label id. */
+export function useDocumentLists(): DocumentListsState {
   const { identityId } = useCapabilities();
   const types = useLabels('type');
   const counterparties = useLabels('counterparty');

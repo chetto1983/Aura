@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NoPaper } from './PaperPicture';
-import type { PdfFailure } from './pdfView';
+import type { OpenPdf, PdfFailure } from './pdfView';
 import { PreviewLoading } from '@/chat/artifacts/renderers/PreviewStatus';
 
 /**
@@ -13,23 +13,26 @@ export function PdfPaper({
   picture,
   download,
   fileName,
+  full,
 }: {
   readonly url: string;
   readonly picture: string;
   readonly download: string;
   readonly fileName: string;
+  /** On the whole screen, where a phone zooms it. */
+  readonly full: boolean;
 }) {
   const { t } = useTranslation();
   const box = useRef<HTMLDivElement>(null);
+  const pdf = useRef<OpenPdf | null>(null);
   const [state, setState] = useState<'opening' | 'drawn' | PdfFailure>('opening');
   const [pictured, setPictured] = useState(true);
   useEffect(() => {
     let left = false;
-    let close: (() => void) | undefined;
     import('./pdfView')
       .then(({ showPdf }) => {
         if (left || !box.current) return;
-        close = showPdf({
+        pdf.current = showPdf({
           container: box.current,
           url,
           onDrawn: () => {
@@ -43,9 +46,13 @@ export function PdfPaper({
       });
     return () => {
       left = true;
-      close?.();
+      pdf.current?.close();
+      pdf.current = null;
     };
   }, [url]);
+  useEffect(() => {
+    if (!full) pdf.current?.fit();
+  }, [full]);
   if (state !== 'opening' && state !== 'drawn') {
     return (
       <NoPaper
@@ -65,10 +72,10 @@ export function PdfPaper({
         tabIndex={0}
         className="absolute inset-0 touch-pan-x touch-pan-y overflow-auto outline-none [scrollbar-gutter:stable] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
       >
-        <div className="pdfViewer px-6 pt-3 pb-6" />
+        <div className="pdfViewer px-6 pb-6" />
       </div>
       {state === 'opening' && (
-        <div className="pointer-events-none absolute inset-0 overflow-hidden px-6 pt-3">
+        <div className="pointer-events-none absolute inset-0 overflow-hidden px-6">
           {pictured ? (
             <img
               src={picture}

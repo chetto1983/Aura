@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { DETAILS, renderDetail, renderDocuments, stubServer } from './documentsTestServer';
+import { titleOf } from './documentsModel';
 import i18n from '@/i18n/i18n';
 import { switchableMatchMedia } from '@/test/mediaQuery';
 
@@ -44,7 +45,9 @@ function server() {
 }
 /** editPdf puts the PDF's editor in the paper's place, and answers its frame. */
 async function editPdf() {
-  fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+  await screen.findByRole('heading', { name: 'fattura_2026_044' });
+  fireEvent.keyDown(screen.getByRole('button', { name: 'More' }), { key: 'Enter' });
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Edit' }));
   return waitFor(() => {
     const found = document.querySelector('iframe');
     if (!found) throw new Error('Missing native frame');
@@ -54,25 +57,28 @@ async function editPdf() {
 it('opens a direct link with content/history tabs and returns to its exact result context', async () => {
   server();
   const { router } = renderDocuments(path);
-  await screen.findByRole('heading', { name: invoice.file_name });
-  fireEvent.mouseDown(screen.getByRole('tab', { name: 'Content' }), { button: 0, ctrlKey: false });
+  await screen.findByRole('heading', { name: titleOf(invoice.file_name) });
+  fireEvent.mouseDown(screen.getByRole('tab', { name: 'Text' }), { button: 0, ctrlKey: false });
   expect(await screen.findByText('Cedar indexed passage')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Documents' }));
+  fireEvent.click(screen.getByRole('button', { name: /^To check/ }));
   await screen.findByRole('heading', { name: 'To check' });
   expect(router.state.location.search).toContain('file_type=all');
 });
 
-it('navigates previous and next within current Inbox results without a suggestions query', async () => {
+it('goes on and back within current Inbox results without a suggestions query', async () => {
   server();
   renderDocuments(path);
-  const next = await screen.findByRole('button', { name: 'Next document' });
+  const next = await screen.findByRole('button', { name: 'Skip' });
   await waitFor(() => {
     expect(next).toHaveProperty('disabled', false);
   });
   fireEvent.click(next);
-  expect(await screen.findByRole('heading', { name: note.file_name })).toBeTruthy();
-  fireEvent.click(await screen.findByRole('button', { name: 'Previous document' }));
-  expect(await screen.findByRole('heading', { name: invoice.file_name })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: titleOf(note.file_name) })).toBeTruthy();
+  await waitFor(() => {
+    expect(screen.getByRole('button', { name: 'Skip' })).toHaveProperty('disabled', false);
+  });
+  fireEvent.keyDown(document.body, { key: 'ArrowLeft' });
+  expect(await screen.findByRole('heading', { name: titleOf(invoice.file_name) })).toBeTruthy();
   expect(
     vi.mocked(fetch).mock.calls.some(([url]) => urlOf(url).includes('needs_review=true&limit=2')),
   ).toBe(false);
@@ -95,7 +101,7 @@ it('"Looks good, next" opens the next one at the page that holds it', async () =
     expect(review).toHaveProperty('disabled', false);
   });
   fireEvent.click(review);
-  expect(await screen.findByRole('heading', { name: note.file_name })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: titleOf(note.file_name) })).toBeTruthy();
   expect(router.state.location.pathname).toBe('/documents/document/d3');
   const address = new URLSearchParams(router.state.location.search);
   expect([address.get('offset'), address.get('limit'), address.get('inbox')]).toEqual([
@@ -146,7 +152,7 @@ it('shows failed labels and a retry instead of treating unavailable lists as emp
 it('creates a searched label in context and preserves existing unsaved edits', async () => {
   const { writes } = server();
   renderDocuments(path);
-  fireEvent.change(await screen.findByLabelText('Document date'), {
+  fireEvent.change(await screen.findByLabelText('Date'), {
     target: { value: '2026-10-22' },
   });
   fireEvent.click(screen.getByRole('combobox', { name: 'Correspondent' }));
@@ -158,8 +164,8 @@ it('creates a searched label in context and preserves existing unsaved edits', a
   await waitFor(() => {
     expect(writes).toHaveLength(1);
   });
-  expect(screen.getByLabelText('Document date')).toHaveProperty('value', '2026-10-22');
-  fireEvent.click(screen.getByRole('button', { name: 'Save details' }));
+  expect(screen.getByLabelText('Date')).toHaveProperty('value', '2026-10-22');
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() => {
     expect(writes).toHaveLength(2);
   });
@@ -175,7 +181,7 @@ it('creates a searched label in context and preserves existing unsaved edits', a
 it('preserves untouched refreshed fields while saving only the intended edit', async () => {
   const { writes } = server();
   const { client } = renderDetail('d2');
-  fireEvent.change(await screen.findByLabelText('Document date'), {
+  fireEvent.change(await screen.findByLabelText('Date'), {
     target: { value: '2026-10-22' },
   });
   void act(() =>
@@ -196,7 +202,7 @@ it('preserves untouched refreshed fields while saving only the intended edit', a
   await waitFor(() => {
     expect(screen.getByRole('combobox', { name: 'Type' }).textContent).toBe('Contratto');
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Save details' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() => {
     expect(writes).toHaveLength(1);
   });
@@ -226,7 +232,7 @@ it('aborts the metadata chain on identity change before dispatching review', asy
     }),
   );
   const { client } = renderDetail('d2');
-  fireEvent.change(await screen.findByLabelText('Document date'), {
+  fireEvent.change(await screen.findByLabelText('Date'), {
     target: { value: '2026-10-22' },
   });
   const review = screen.getByRole('button', { name: 'Looks good, next' });
@@ -259,7 +265,7 @@ it('still guards route navigation after a confirmed file-discard review fails', 
         : original(input, init),
     ),
   );
-  renderDocuments(path);
+  const { router } = renderDocuments(path);
   const frame = await editPdf();
   void act(() =>
     window.dispatchEvent(
@@ -279,7 +285,9 @@ it('still guards route navigation after a confirmed file-discard review fails', 
     within(await screen.findByRole('dialog')).getByRole('button', { name: 'Close without saving' }),
   );
   await screen.findByText(/The change did not go through/);
-  fireEvent.click(screen.getByRole('link', { name: /^All/ }));
+  await act(async () => {
+    await router.navigate('/documents/library');
+  });
   expect(await screen.findByRole('dialog')).toBeTruthy();
 });
 
@@ -290,7 +298,7 @@ it('blocks browser Back with metadata edits and restores the same result after d
   await act(async () => {
     await router.navigate(path);
   });
-  fireEvent.change(await screen.findByLabelText('Document date'), {
+  fireEvent.change(await screen.findByLabelText('Date'), {
     target: { value: '2026-10-22' },
   });
   await act(async () => {
@@ -298,7 +306,7 @@ it('blocks browser Back with metadata edits and restores the same result after d
   });
   let dialog = await screen.findByRole('dialog');
   fireEvent.click(within(dialog).getByRole('button', { name: 'Stay' }));
-  expect(screen.getByLabelText('Document date')).toHaveProperty('value', '2026-10-22');
+  expect(screen.getByLabelText('Date')).toHaveProperty('value', '2026-10-22');
   await act(async () => {
     await router.navigate(-1);
   });
@@ -315,18 +323,13 @@ it.each([false, true])(
     vi.stubGlobal('matchMedia', media.matchMedia);
     server();
     renderDocuments(path);
-    await screen.findByRole('heading', { name: invoice.file_name });
+    await screen.findByRole('heading', { name: titleOf(invoice.file_name) });
     const frame = await editPdf();
     const nativeWindow = frame.contentWindow;
     // A window made narrow keeps the app that was opened wide, with what was typed in it.
     act(() => {
       media.set(narrowed);
     });
-    for (const trigger of screen.getAllByRole('tab')) {
-      const panel = document.getElementById(trigger.getAttribute('aria-controls') ?? '');
-      expect(panel?.getAttribute('role')).toBe('tabpanel');
-      expect(panel?.getAttribute('aria-labelledby')).toBe(trigger.id);
-    }
     act(() => {
       window.dispatchEvent(
         new MessageEvent('message', {
@@ -336,12 +339,10 @@ it.each([false, true])(
         }),
       );
     });
-    for (const name of [
-      'Details',
-      'Content',
-      'History',
-      ...(narrowed ? ['Preview', 'Details', 'Preview'] : []),
-    ]) {
+    // A phone has no tabs: its fields are the page, and "…" holds the rest.
+    expect(screen.queryAllByRole('tab')).toHaveLength(narrowed ? 0 : 4);
+    expect(document.querySelector('iframe')).toBe(frame);
+    for (const name of narrowed ? [] : ['Details', 'Text', 'Notes', 'History']) {
       const trigger = screen.getByRole('tab', { name });
       fireEvent.mouseDown(trigger, { button: 0, ctrlKey: false });
       const panel = await screen.findByRole('tabpanel', { name });
@@ -351,7 +352,7 @@ it.each([false, true])(
       expect(document.querySelector('iframe')).toBe(frame);
       expect(frame.contentWindow).toBe(nativeWindow);
     }
-    fireEvent.click(screen.getByRole('button', { name: 'Documents' }));
+    fireEvent.click(screen.getByRole('button', { name: /^To check/ }));
     expect(await screen.findByRole('dialog', { name: 'Close without saving?' })).toBeTruthy();
   },
 );

@@ -44,6 +44,13 @@ export interface ShowPdf {
   readonly onFailed: (why: PdfFailure) => void;
 }
 
+/** A PDF on the page. */
+export interface OpenPdf {
+  /** The pages at the width they are given again, whatever they were zoomed to. */
+  readonly fit: () => void;
+  readonly close: () => void;
+}
+
 const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high);
 
 function failureOf(reason: unknown): PdfFailure {
@@ -52,9 +59,8 @@ function failureOf(reason: unknown): PdfFailure {
   return 'missing' in reason && reason.missing === true ? 'gone' : 'broken';
 }
 
-/** showPdf draws a PDF with pdf.js's own viewer, the pages in sight only, and answers how to close
- * it. Neither the paper's scripts nor its forms run: the viewer is given no scripting manager. */
-export function showPdf({ container, url, onDrawn, onFailed }: ShowPdf): () => void {
+/** showPdf draws a PDF with pdf.js's own viewer, the pages in sight only. Neither the paper's scripts nor its forms run: the viewer is given no scripting manager. */
+export function showPdf({ container, url, onDrawn, onFailed }: ShowPdf): OpenPdf {
   const pages = container.firstElementChild as HTMLDivElement;
   const closing = new AbortController();
   const { signal } = closing;
@@ -163,11 +169,17 @@ export function showPdf({ container, url, onDrawn, onFailed }: ShowPdf): () => v
     })
     .catch(fail);
 
-  return () => {
-    closing.abort();
-    size.disconnect();
-    viewer.setDocument(null);
-    linkService.setDocument(null);
-    void task.destroy();
+  return {
+    fit: () => {
+      zoomed = 0;
+      fit();
+    },
+    close: () => {
+      closing.abort();
+      size.disconnect();
+      viewer.setDocument(null);
+      linkService.setDocument(null);
+      void task.destroy();
+    },
   };
 }

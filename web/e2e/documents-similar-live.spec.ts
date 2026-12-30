@@ -3,11 +3,12 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
+import { openedPaper } from './documentsLive';
 import { cleanFiles, indexed, openPaperless, uploadSources } from './paperlessFixtures';
 
 // The similar documents of a document on the live stack (Task 2 of
 // docs/superpowers/plans/2026-12-04-documents-paperless-behaviours.md): four documents of the
-// fixture corpus are uploaded under the run's names, and the "Similar" tab of the FX300 packaging
+// fixture corpus are uploaded under the run's names, and the similar documents of the FX300 packaging
 // machine's manual ranks the sibling FX200 manual first, by the dense leg. Every file the run
 // uploads is deleted at its end.
 //
@@ -48,12 +49,15 @@ test.describe('the similar documents of a document, live', () => {
       const source = await indexed(page, fx300);
       for (const name of named.slice(1)) await indexed(page, name);
       await page.goto(`/documents/document/${encodeURIComponent(source.id)}`);
-      await expect(page.getByRole('heading', { name: fx300, exact: true })).toBeVisible();
-      await page.getByRole('tab', { name: 'Similar', exact: true }).click();
-      const panel = page.getByRole('tabpanel', { name: 'Similar' });
+      await expect(openedPaper(page, fx300)).toBeVisible();
+      await page.getByRole('button', { name: 'More', exact: true }).click();
+      await page.getByRole('menuitem', { name: 'Similar documents', exact: true }).click();
+      const panel = page.getByRole('dialog', { name: 'Similar documents' });
       const links = panel.getByRole('link');
       await expect(links.first()).toHaveText(fx200);
-      await expect(panel.getByText('Ranked by shared words', { exact: false })).toHaveCount(0);
+      await expect(
+        panel.getByText('In order of the words they share', { exact: false }),
+      ).toHaveCount(0);
       const order = await links.allTextContents();
       expect(order).not.toContain(fx300);
       await testInfo.attach('similar-order', { body: order.join('\n'), contentType: 'text/plain' });
@@ -61,7 +65,7 @@ test.describe('the similar documents of a document, live', () => {
       await page.screenshot({ path, animations: 'disabled' });
       await testInfo.attach('similar-1440', { path, contentType: 'image/png' });
       await links.first().click();
-      await expect(page.getByRole('heading', { name: fx200, exact: true })).toBeVisible();
+      await expect(openedPaper(page, fx200)).toBeVisible();
     } finally {
       await cleanFiles(page, await uploadSources(page, named));
     }

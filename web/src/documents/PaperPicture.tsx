@@ -16,7 +16,7 @@ export function NoPaper({
   return (
     <div
       role="alert"
-      className="grid h-full place-content-center justify-items-center gap-3 p-6 text-center text-sm"
+      className="relative z-[2] grid h-full place-content-center justify-items-center gap-3 p-6 text-center text-sm"
     >
       <p>{text}</p>
       {download !== undefined && (
@@ -49,7 +49,7 @@ export function PaperPicture({
       <NoPaper text={t('documents.detail.paper.none')} download={download} fileName={fileName} />
     );
   return (
-    <div className="h-full overflow-auto px-6 pt-3">
+    <div className="h-full overflow-auto px-6">
       <img
         src={picture}
         alt={fileName}

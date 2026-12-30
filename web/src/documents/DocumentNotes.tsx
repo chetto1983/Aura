@@ -10,12 +10,20 @@ import { Textarea } from '@/components/ui/textarea';
 
 /** The "Note" tab (spec A3): the operator's remarks on a document, newest first, written and
  * removed at once, each change in the history. A note is text: React renders it as written. */
-export function DocumentNotes({ id }: { readonly id: string }) {
+export function DocumentNotes({
+  id,
+  draft,
+  onDraft,
+}: {
+  readonly id: string;
+  /** Held by the page: a tab or a sheet closed on it loses nothing. */
+  readonly draft: string;
+  readonly onDraft: (draft: string) => void;
+}) {
   const { t, i18n } = useTranslation();
   const { identityId } = useCapabilities();
   const client = useQueryClient();
   const inputId = useId();
-  const [draft, setDraft] = useState('');
   const [removing, setRemoving] = useState<DocumentNote | null>(null);
   const key = ['document-notes', identityId, id];
   const notes = useQuery({
@@ -31,7 +39,7 @@ export function DocumentNotes({ id }: { readonly id: string }) {
   const add = useMutation({
     mutationFn: (text: string) => addNote(id, text),
     onSuccess: async () => {
-      setDraft('');
+      onDraft('');
       await refresh();
     },
   });
@@ -69,7 +77,7 @@ export function DocumentNotes({ id }: { readonly id: string }) {
           placeholder={t('documents.detail.notePlaceholder')}
           maxLength={10_000}
           onChange={(event) => {
-            setDraft(event.target.value);
+            onDraft(event.target.value);
           }}
         />
         <Button type="submit" className="self-end" disabled={draft.trim() === '' || add.isPending}>

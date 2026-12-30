@@ -15,7 +15,7 @@ afterEach(() => {
 it('the detail moves its document to the trash at once and hands the entry on', async () => {
   const server = stubServer();
   const { onTrashed } = renderDetail('d2');
-  await screen.findByRole('heading', { name: 'fattura_2026_044.pdf' });
+  await screen.findByRole('heading', { name: 'fattura_2026_044' });
   fireEvent.click(screen.getByRole('button', { name: 'Sposta nel cestino' }));
   await waitFor(() => {
     expect(onTrashed).toHaveBeenCalledWith(expect.objectContaining({ record_id: 'r-d2' }));
@@ -28,7 +28,7 @@ it('the detail moves its document to the trash at once and hands the entry on', 
 it('a delete from the page offers the undo, which restores the document', async () => {
   const server = stubServer();
   const { router } = renderDocuments('/documents/document/d2?from=%2Fdocuments%2Flibrary');
-  await screen.findByRole('heading', { name: 'fattura_2026_044.pdf' });
+  await screen.findByRole('heading', { name: 'fattura_2026_044' });
   fireEvent.click(screen.getByRole('button', { name: 'Sposta nel cestino' }));
   const toast = await screen.findByText('“d2.pdf” spostato nel cestino.');
   await waitFor(() => {
@@ -83,7 +83,7 @@ it('the undo offer leaves after its window', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   stubServer();
   renderDocuments('/documents/document/d2?from=%2Fdocuments%2Flibrary');
-  await screen.findByRole('heading', { name: 'fattura_2026_044.pdf' });
+  await screen.findByRole('heading', { name: 'fattura_2026_044' });
   fireEvent.click(screen.getByRole('button', { name: 'Sposta nel cestino' }));
   await screen.findByText('“d2.pdf” spostato nel cestino.');
   await act(async () => {

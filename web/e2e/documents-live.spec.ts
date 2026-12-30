@@ -4,6 +4,7 @@ import {
   documentsNamed,
   ensureLabel,
   openDocuments,
+  openedPaper,
   type LiveRow,
   paper,
 } from './documentsLive';
@@ -204,19 +205,16 @@ test.describe('the Documenti view, live', () => {
           await shot(page, testInfo, `${device.name}-06-applicato`);
 
           await paper(list, reviewedName).click();
-          await expect(page.getByRole('heading', { name: reviewedName })).toBeVisible();
+          await expect(openedPaper(page, reviewedName)).toBeVisible();
           // The rule's type stands in the field already, unconfirmed: the review confirms it.
           await expect(page.getByRole('combobox', { name: 'Tipo' })).toHaveText(typeName);
-          // On a phone the sheet is offered as a download: the craft editors are made for a desktop.
-          // Elsewhere the preview is GridCraft (/apps/gridcraft/): its own loader leaves once the app
+          // On a phone the sheet is a picture or a sentence: the craft editors are made for a
+          // desktop. Elsewhere the paper is GridCraft (/apps/gridcraft/): its own loader leaves once the app
           // runs, and the workbook it is sent then paints on its canvas, which the DOM cannot
           // see, so a short wait follows.
           const craft = page.locator(`iframe[title="${reviewedName}"]`);
           if (device.isMobile) {
-            await page.getByRole('tab', { name: 'Anteprima' }).click();
-            await expect(page.getByRole('link', { name: 'Scarica il file' })).toBeVisible();
             await expect(craft).toHaveCount(0);
-            await page.getByRole('tab', { name: 'Dettagli' }).click();
           } else {
             await expect(craft.contentFrame().locator('#gridcraft_loading')).toBeHidden({
               timeout: 60_000,
@@ -230,8 +228,8 @@ test.describe('the Documenti view, live', () => {
             .locator('section')
             .filter({ has: page.getByRole('button', { name: 'Va bene, avanti' }) });
           await detail.getByRole('button', { name: 'Va bene, avanti' }).click();
-          await expect(page.getByRole('heading', { name: reviewedName })).toBeHidden();
-          const next = new RegExp(bulkNames.join('|'));
+          await expect(openedPaper(page, reviewedName)).toBeHidden();
+          const next = new RegExp(bulkNames.map((name) => name.replace(/\.[^.]+$/, '')).join('|'));
           await expect(detail.getByRole('heading', { name: next })).toBeVisible();
           const [reviewed] = await documentsNamed(page, reviewedName);
           expect(reviewed?.needs_review).toBe(false);
@@ -240,7 +238,7 @@ test.describe('the Documenti view, live', () => {
           );
           await shot(page, testInfo, `${device.name}-09-avanti`);
 
-          await detail.getByRole('button', { name: 'Documenti', exact: true }).click();
+          await page.keyboard.press('Escape');
           // On a phone the Documents navigation is a drawer behind its own button.
           if (device.isMobile)
             await page.getByRole('button', { name: 'Navigazione documenti' }).click();

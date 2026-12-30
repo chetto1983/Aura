@@ -18,14 +18,14 @@ async function openInvoice() {
   // misses the one-second default window (measured 2026-11-29: fails in the suite, passes alone).
   const cold = { timeout: 10_000 };
   fireEvent.click(await screen.findByRole('button', { name: /fattura_2026_044/ }, cold));
-  await screen.findByRole('heading', { name: 'fattura_2026_044.pdf' }, cold);
+  await screen.findByRole('heading', { name: 'fattura_2026_044' }, cold);
 }
 
-const DATE = 'Data documento';
+const DATE = 'Data';
 const changeDate = () => {
   fireEvent.change(screen.getByLabelText(DATE), { target: { value: '2026-04-15' } });
 };
-const save = () => screen.getByRole('button', { name: 'Salva dettagli' });
+const save = () => screen.getByRole('button', { name: 'Salva' });
 
 /** openLetter opens the document that holds guesses, once its lists name them. */
 async function openLetter() {
@@ -53,7 +53,7 @@ describe('document detail', () => {
     expect(screen.getByLabelText(DATE)).toHaveProperty('value', '2026-04-14');
     expect(screen.queryByText(/estrattore|regola|FATTURA|Data emissione|Suggerito/)).toBeNull();
     expect(screen.queryByRole('button', { name: /^Forse:/ })).toBeNull();
-    expect(save()).toHaveProperty('disabled', true);
+    expect(screen.queryByRole('button', { name: 'Salva' })).toBeNull();
   });
 
   it('offers each guess as one button, and not the one the field already holds', async () => {
@@ -61,9 +61,9 @@ describe('document detail', () => {
     await openLetter();
     const names = screen.getAllByRole('button', { name: /^Forse:/ }).map((b) => b.textContent);
     expect(names).toEqual([
+      'Forse: Verdi SpA',
       'Forse: Contratto',
       'Forse: Lettera',
-      'Forse: Verdi SpA',
       'Forse: ricambi',
     ]);
     expect(document.body.textContent).not.toContain('new:');
@@ -75,7 +75,7 @@ describe('document detail', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Forse: Contratto' }));
     fireEvent.click(screen.getByRole('button', { name: 'Forse: ricambi' }));
     expect(screen.getByRole('combobox', { name: 'Tipo' }).textContent).toBe('Contratto');
-    expect(screen.getByRole('button', { name: 'Togli il tag ricambi' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Togli l’etichetta ricambi' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Forse: Contratto' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Forse: ricambi' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Forse: Lettera' })).toBeTruthy();
@@ -119,7 +119,7 @@ describe('document detail', () => {
     const { writes } = stubServer();
     await openInvoice();
     changeDate();
-    fireEvent.click(screen.getByRole('button', { name: 'Togli il tag ricambi' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Togli l’etichetta ricambi' }));
     fireEvent.click(save());
     await waitFor(() => {
       expect(writes).toHaveLength(1);
@@ -172,7 +172,7 @@ describe('document detail', () => {
     await openInvoice();
     changeDate();
     await reviewNext();
-    expect(await screen.findByRole('heading', { name: 'ddt_2026_118.pdf' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'ddt_2026_118' })).toBeTruthy();
     expect(writes.map((w) => `${w.method} ${w.path}`)).toEqual([
       'PATCH /api/documents/d2',
       'POST /api/documents/d2/review',
@@ -220,29 +220,31 @@ describe('document detail', () => {
     stubServer();
     await openInvoice();
     changeDate();
-    fireEvent.click(screen.getByRole('button', { name: 'Documenti' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Tutti/ }));
     let ask = await screen.findByRole('dialog', { name: 'Chiudere senza salvare?' });
     fireEvent.click(within(ask).getByRole('button', { name: 'Resta' }));
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
-    expect(screen.getByRole('heading', { name: 'fattura_2026_044.pdf' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Annulla modifiche' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Documenti' }));
+    expect(screen.getByRole('heading', { name: 'fattura_2026_044' })).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Altro' }), { key: 'Enter' });
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Annulla modifiche' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Tutti/ }));
     fireEvent.click(await screen.findByRole('button', { name: /fattura_2026_044/ }));
-    await screen.findByRole('heading', { name: 'fattura_2026_044.pdf' });
+    await screen.findByRole('heading', { name: 'fattura_2026_044' });
     changeDate();
-    fireEvent.click(screen.getByRole('button', { name: 'Documenti' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Tutti/ }));
     ask = await screen.findByRole('dialog', { name: 'Chiudere senza salvare?' });
     fireEvent.click(within(ask).getByRole('button', { name: 'Esci senza salvare' }));
     expect(await screen.findByRole('button', { name: /fattura_2026_031/ })).toBeTruthy();
   });
 
-  it('opens PDF directly in Craft with a named original download', async () => {
+  it('offers the original file over its paper', async () => {
     stubServer();
     renderDetail('d2');
-    await screen.findByRole('heading', { name: 'Anteprima' });
-    expect(await screen.findByRole('link', { name: 'Scarica originale' })).toBeTruthy();
+    const link = await screen.findByRole('link', { name: 'Scarica' });
+    expect(link.getAttribute('download')).toBe('fattura_2026_044.pdf');
+    expect(link.getAttribute('href')).toContain('download=true');
   });
 
   it('lists the history, and says when the operator has not reviewed it yet', async () => {
@@ -257,9 +259,9 @@ describe('document detail', () => {
       .getAllByRole('listitem')
       .map((item) => item.textContent);
     expect(lines[0]).toContain('Tipo: Fattura');
-    expect(lines[0]).toContain('impostato da regola');
-    expect(lines[1]).toContain('Tag: ricambi');
-    expect(lines[1]).toContain('impostato da te');
+    expect(lines[0]).toContain('messo da una regola');
+    expect(lines[1]).toContain('Etichetta: ricambi');
+    expect(lines[1]).toContain('messa da te');
     expect(screen.getByText('Non ancora rivisto da te')).toBeTruthy();
   });
 
@@ -274,10 +276,10 @@ describe('document detail', () => {
     const lines = within(history)
       .getAllByRole('listitem')
       .map((item) => item.textContent);
-    expect(lines[0]).toContain('Data documento: 02/05/2026 — riconosciuto da Aura');
-    expect(lines[1]).toContain('— riconosciuto da Aura');
-    expect(lines.join()).not.toContain('impostato');
-    expect(lines[2]).toContain('tolto da Aura');
-    expect(lines[3]).toContain('Contratto — riconosciuto da Aura');
+    expect(lines[0]).toContain('Data: 2 mag 2026, riconosciuta da Aura');
+    expect(lines[1]).toContain('Etichetta: ricambi, riconosciuta da Aura');
+    expect(lines.join()).not.toMatch(/mess[oa]/);
+    expect(lines[2]).toContain('tolta da Aura');
+    expect(lines[3]).toContain('Tipo: Contratto, riconosciuto da Aura');
   });
 });

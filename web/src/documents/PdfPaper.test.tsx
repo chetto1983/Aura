@@ -5,13 +5,20 @@ import { PdfPaper } from './PdfPaper';
 import type { ShowPdf } from './pdfView';
 import i18n from '@/i18n/i18n';
 
-const shown = vi.hoisted(() => [] as { url: string; open: boolean; options: unknown }[]);
+const shown = vi.hoisted(
+  () => [] as { url: string; open: boolean; fits: number; options: unknown }[],
+);
 vi.mock('./pdfView', () => ({
   showPdf: (options: ShowPdf) => {
-    const paper = { url: options.url, open: true, options };
+    const paper = { url: options.url, open: true, fits: 0, options };
     shown.push(paper);
-    return () => {
-      paper.open = false;
+    return {
+      fit: () => {
+        paper.fits += 1;
+      },
+      close: () => {
+        paper.open = false;
+      },
     };
   },
 }));
@@ -21,8 +28,15 @@ beforeEach(async () => {
   await act(() => i18n.changeLanguage('it'));
 });
 
-const paper = (url = '/a.pdf') => (
-  <PdfPaper key={url} url={url} picture={`${url}.png`} fileName="fattura.pdf" download="/save" />
+const paper = (url = '/a.pdf', full = false) => (
+  <PdfPaper
+    key={url}
+    url={url}
+    picture={`${url}.png`}
+    fileName="fattura.pdf"
+    download="/save"
+    full={full}
+  />
 );
 const picture = () => document.querySelector('img');
 /** report tells the open paper what became of it, as pdf.js does. */
@@ -70,6 +84,18 @@ it.each([
   expect(screen.getByRole('alert').textContent).toContain(sentence);
   expect(picture()).toBeNull();
   expect(screen.queryAllByRole('link', { name: 'Scarica' })).toHaveLength(links);
+});
+
+it('takes its width again when the whole screen is left', async () => {
+  const { rerender } = render(paper());
+  await report((options) => {
+    options.onDrawn();
+  });
+  const before = shown[0]?.fits ?? 0;
+  rerender(paper('/a.pdf', true));
+  expect(shown[0]?.fits).toBe(before);
+  rerender(paper());
+  expect(shown[0]?.fits).toBe(before + 1);
 });
 
 it('closes a paper when the next one comes and when the page goes', async () => {

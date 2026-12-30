@@ -118,7 +118,7 @@ describe('useLibraryPage', () => {
     const { router } = renderDocuments();
     await screen.findByText('24 documenti');
     await act(() => router.navigate('/documents/document/d2?from=%2Fdocuments%2Flibrary'));
-    await screen.findByRole('heading', { name: 'fattura_2026_044.pdf' });
+    await screen.findByRole('heading', { name: 'fattura_2026_044' });
     counts.close();
     const before = server.lists.length;
     await act(() => router.navigate('/documents/library'));

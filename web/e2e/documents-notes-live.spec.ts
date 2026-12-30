@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { api, type LiveRow } from './documentsLive';
+import { api, openedPaper, openPart, type LiveRow } from './documentsLive';
 import { cleanFiles, fixturePDF, indexed, openPaperless, uploadSources } from './paperlessFixtures';
 
 // Notes on a document on the live stack (Task 3 of
@@ -45,9 +45,13 @@ test.describe('notes on a document, live', () => {
         ]);
         const doc = await indexed(page, name);
         await page.goto(`/documents/document/${encodeURIComponent(doc.id)}`);
-        await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
-        await page.getByRole('tab', { name: 'Notes', exact: true }).click();
-        const panel = page.getByRole('tabpanel', { name: 'Notes' });
+        await expect(openedPaper(page, name)).toBeVisible();
+        // On a phone each part is a sheet over the page, closed before the next one is opened.
+        const show = async (part: string) => {
+          if (width === 390) await page.keyboard.press('Escape');
+          return openPart(page, part);
+        };
+        const panel = await openPart(page, 'Notes');
         await panel.getByLabel('New note').fill(text);
         await panel.getByRole('button', { name: 'Add note' }).click();
         await expect(panel.getByRole('listitem').first()).toContainText(text);
@@ -70,17 +74,16 @@ test.describe('notes on a document, live', () => {
           expect(plain.total, `a ${mode} search matched the note`).toBe(0);
         }
 
-        await page.getByRole('tab', { name: 'History', exact: true }).click();
-        const history = page.getByRole('tabpanel', { name: 'History' }).getByRole('listitem');
-        await expect(history.last()).toContainText(`Note: ${text} — set by you`);
+        const history = (await show('History')).getByRole('listitem');
+        await expect(history.last()).toContainText(`Note: ${text}, set by you`);
 
-        await page.getByRole('tab', { name: 'Notes', exact: true }).click();
+        await show('Notes');
         await panel.getByRole('button', { name: 'Delete the note' }).click();
         const dialog = page.getByRole('dialog', { name: 'Delete this note?' });
         await dialog.getByRole('button', { name: 'Delete the note' }).click();
         await expect(panel.getByText('No notes yet.')).toBeVisible();
-        await page.getByRole('tab', { name: 'History', exact: true }).click();
-        await expect(history.last()).toContainText(`Note: ${text} — removed by you`);
+        await show('History');
+        await expect(history.last()).toContainText(`Note: ${text}, removed by you`);
         const after = await api<ListPage>(
           page,
           'GET',

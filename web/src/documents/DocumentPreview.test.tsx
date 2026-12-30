@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { DETAILS, renderDetail, stubServer, urlOf } from './documentsTestServer';
 import i18n from '@/i18n/i18n';
@@ -35,12 +35,9 @@ async function openFile(fileName: string, fileType: string, phone = false) {
   renderDetail('d2');
   await screen.findByRole('heading', { name: /^offerta/ });
 }
-/** onPhone goes to the paper, which the phone keeps behind a tab. */
-const showPreview = () => {
-  fireEvent.mouseDown(screen.getByRole('tab', { name: 'Anteprima' }), {
-    button: 0,
-    ctrlKey: false,
-  });
+const openMore = () => {
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Altro' }), { key: 'Enter' });
+  return screen.findByRole('menu');
 };
 const app = () => document.querySelector('iframe')?.getAttribute('src');
 
@@ -48,7 +45,7 @@ it('shows a PDF as paper, with the editor one step behind it', async () => {
   await openFile('offerta.pdf', 'pdf');
   await screen.findByRole('region', { name: 'Foglio' });
   expect(app()).toBeUndefined();
-  fireEvent.click(screen.getByRole('button', { name: 'Modifica' }));
+  fireEvent.click(within(await openMore()).getByRole('menuitem', { name: 'Modifica' }));
   await waitFor(() => {
     expect(app()).toBe('/apps/pdfcraft/?host=parent');
   });
@@ -57,9 +54,8 @@ it('shows a PDF as paper, with the editor one step behind it', async () => {
 
 it('shows a PDF as paper on the phone too, and offers no editor there', async () => {
   await openFile('offerta.pdf', 'pdf', true);
-  showPreview();
   await screen.findByRole('region', { name: 'Foglio' });
-  expect(screen.queryByRole('button', { name: 'Modifica' })).toBeNull();
+  expect(within(await openMore()).queryByRole('menuitem', { name: 'Modifica' })).toBeNull();
   expect(app()).toBeUndefined();
 });
 
@@ -76,7 +72,6 @@ it.each([
 
 it('shows the first page of a Word file on the phone, and says so when there is none', async () => {
   await openFile('offerta.docx', 'word', true);
-  showPreview();
   const picture = await screen.findByRole('img', { name: 'offerta.docx' });
   expect(picture.getAttribute('src')).toBe('/api/documents/d2/thumbnail?v=abc');
   expect(app()).toBeUndefined();

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { api, type LiveRow } from './documentsLive';
+import { api, openedPaper, type LiveRow } from './documentsLive';
 import {
   cleanFiles,
   fixturePDF,
@@ -73,12 +73,12 @@ test.describe('the duplicates of a document, live', () => {
 
         // The row's own button: the cross beside it names the file too.
         await queued.getByRole('button', { name: /^(?!Dismiss: )/ }).click();
-        await expect(page.getByRole('heading', { name: copy, exact: true })).toBeVisible();
+        await expect(openedPaper(page, copy)).toBeVisible();
         const section = page.getByRole('region', { name: 'Duplicates' });
         await expect(section.getByRole('link')).toHaveText([original]);
         await shot(page, testInfo, `detail-${String(width)}`);
         await section.getByRole('link', { name: original, exact: true }).click();
-        await expect(page.getByRole('heading', { name: original, exact: true })).toBeVisible();
+        await expect(openedPaper(page, original)).toBeVisible();
         await expect(page.getByRole('region', { name: 'Duplicates' }).getByRole('link')).toHaveText(
           [copy],
         );

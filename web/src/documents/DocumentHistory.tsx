@@ -1,60 +1,58 @@
-import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { sourceOf, type DocumentDetail, type HistoryEvent } from './documentsApi';
 import type { DetailNames } from './detailNames';
+import { formatMomentDay } from '@/lib/day';
 
 interface DocumentHistoryProps {
   readonly doc: DocumentDetail;
   readonly names: DetailNames;
 }
 
+/** The fields whose names are feminine in Italian, which what was done to them agrees with. */
+const FEMININE = ['document_date', 'tag', 'note'];
+
 /**
- * A document's history (mockup 3, "Storico"): every value set, accepted, rejected or removed,
- * by whom and when, oldest first, then whether the operator has reviewed it.
+ * A document's history in words: every value set, accepted, rejected or removed, by whom and on what
+ * day, oldest first, then whether the person has checked it. It shows no key: a move's is a path.
  */
 export function DocumentHistory({ doc, names }: DocumentHistoryProps) {
   const { t, i18n } = useTranslation();
-  const headingId = useId();
-  const when = (at: string) =>
-    new Intl.DateTimeFormat(i18n.language, { dateStyle: 'short', timeStyle: 'short' }).format(
-      new Date(at),
-    );
-  const actor = (event: HistoryEvent) => {
-    const source = event.actor === 'operator' ? 'operator' : sourceOf(event.actor);
-    return source === null ? event.actor : t(`documents.detail.actor.${source}`);
+  const day = (at: string) => formatMomentDay(at, i18n.language);
+  const did = (event: HistoryEvent) => {
+    const who = event.actor === 'operator' ? 'operator' : sourceOf(event.actor);
+    const context = FEMININE.includes(event.field) ? 'feminine' : 'masculine';
+    if (event.action === 'set' && who === 'aura')
+      return t('documents.detail.recognised', { context });
+    if (event.action === 'set' && who === 'copied')
+      return t('documents.detail.copied', { context });
+    const what = t(`documents.detail.action.${event.action}`, { context });
+    return who === null ? what : `${what} ${t(`documents.detail.actor.${who}`)}`;
   };
   const line = (event: HistoryEvent) => {
-    const action = t(`documents.detail.action.${event.action}`);
-    if (event.action === 'reviewed') return `${action} ${actor(event)} · ${when(event.at)}`;
-    const value = `${names.field(event.field)}: ${names.value(event.field, event.value_key)}`;
-    // "recognised by Aura" says it was set: the verb before it would say it twice.
-    const recognised = event.action === 'set' && sourceOf(event.actor) === 'aura';
-    const how = recognised ? t('documents.detail.recognised') : `${action} ${actor(event)}`;
-    return `${value} — ${how} · ${when(event.at)}`;
+    const words = `${did(event)} · ${day(event.at)}`;
+    if (event.action === 'reviewed' || event.action === 'moved') return words;
+    return `${names.field(event.field)}: ${names.value(event.field, event.value_key)}, ${words}`;
   };
 
   return (
-    <section className="flex flex-col gap-2 border-t border-border pt-4">
-      <h2
-        id={headingId}
-        className="text-xs font-semibold tracking-[0.08em] text-text-muted uppercase"
+    <section className="flex flex-col gap-3">
+      <ul
+        aria-label={t('documents.detail.history')}
+        className="flex flex-col gap-2 text-sm text-text"
       >
-        {t('documents.detail.history')}
-      </h2>
-      <ul aria-labelledby={headingId} className="flex flex-col gap-1 text-[13px] text-text">
         {doc.history.map((event) => (
           <li
             key={`${event.at}:${event.action}:${event.field}:${event.value_key}`}
-            className="border-l-2 border-border-strong pl-2"
+            className="border-l-2 border-border-strong pl-3 break-words"
           >
             {line(event)}
           </li>
         ))}
       </ul>
-      <p className="text-[13px] font-semibold text-text-muted">
+      <p className="text-sm font-semibold text-text-muted">
         {doc.reviewed_at === undefined
           ? t('documents.detail.notReviewed')
-          : t('documents.detail.reviewedAt', { when: when(doc.reviewed_at) })}
+          : t('documents.detail.reviewedAt', { when: day(doc.reviewed_at) })}
       </p>
     </section>
   );

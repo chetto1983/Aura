@@ -100,6 +100,21 @@ export function writeDocumentQuery(query: DocumentQuery): string {
   return params.toString();
 }
 
+/** What two addresses of the same list have in common, whatever the page and the view. */
+export function listKey(search: string): string {
+  const { filter, page } = readDocumentQuery(search);
+  return writeDocumentQuery({ filter, page: { ...page, offset: 0 }, display: 'cards' });
+}
+
+/** The papers to check, in the order the strip over the list shows them. */
+export function toCheckHref(id: string, display: DocumentDisplay): string {
+  return documentHref(id, '/documents/inbox', {
+    filter: { ...EMPTY_FILTER, inbox: true },
+    page: { sort: SORTS[0] ?? '', offset: 0, limit: PAGE_SIZE },
+    display,
+  });
+}
+
 function resultPath(path: string | null): string {
   return path === '/documents/inbox' ? path : '/documents/library';
 }

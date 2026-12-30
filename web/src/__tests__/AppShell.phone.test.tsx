@@ -188,6 +188,14 @@ describe('AppShell on a phone', () => {
     expect(router.state.historyAction).toBe('PUSH');
   });
 
+  it('leaves the bar to an open document, and has it again on the list', async () => {
+    const { router } = open('/documents/document/d1');
+    expect(await screen.findByText('documents page')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Menu' })).toBeNull();
+    await act(() => router.navigate('/documents/library'));
+    expect(screen.getByRole('button', { name: 'Menu' })).toBeTruthy();
+  });
+
   it('lists seven pages and More in the drawer', async () => {
     open();
     await titleButton();

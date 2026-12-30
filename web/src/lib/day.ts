@@ -19,3 +19,16 @@ export function formatDay(day: string, language: string): string {
     year: 'numeric',
   }).format(new Date(`${day}T12:00:00`));
 }
+
+/** A value that names a day, as YYYY-MM-DD: any other would make formatting throw. */
+export function isDay(key: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(key) && !Number.isNaN(Date.parse(`${key}T12:00:00`));
+}
+
+/** A day as short as it can be read beside another: its year only when it is not the other's. */
+export function shortDay(day: string, language: string, beside: string): string {
+  if (day.slice(0, 4) !== beside.slice(0, 4)) return formatDay(day, language);
+  return new Intl.DateTimeFormat(language, { day: 'numeric', month: 'short' }).format(
+    new Date(`${day}T12:00:00`),
+  );
+}

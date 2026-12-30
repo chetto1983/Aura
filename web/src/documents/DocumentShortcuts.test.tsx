@@ -74,20 +74,19 @@ it('the detail keys step, and stay out of a field', async () => {
   stubServer();
   const { router } = renderDocuments('/documents/document/d2?from=%2Fdocuments%2Flibrary');
   await screen.findByRole('heading', { name: /fattura_2026_044/ }, cold);
-  const previous = screen.getByRole('button', { name: 'Documento precedente' });
-  expect(previous.getAttribute('aria-keyshortcuts')).toBe('ArrowLeft');
-  expect(
-    screen.getByRole('button', { name: 'Documento successivo' }).getAttribute('aria-keyshortcuts'),
-  ).toBe('ArrowRight');
-  expect(
-    screen.getByRole('button', { name: 'Salva dettagli' }).getAttribute('aria-keyshortcuts'),
-  ).toBe('Control+S Meta+S');
-  expect(screen.getByRole('button', { name: 'Documenti' }).getAttribute('aria-keyshortcuts')).toBe(
+  expect(screen.getByRole('button', { name: /^Tutti/ }).getAttribute('aria-keyshortcuts')).toBe(
     'Escape',
   );
   await waitFor(() => {
-    expect((previous as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByRole('button', { name: 'Salta' })).toHaveProperty('disabled', false);
   });
+  const date = screen.getByLabelText('Data');
+  const held = (date as HTMLInputElement).value;
+  fireEvent.change(date, { target: { value: '2026-04-15' } });
+  expect(screen.getByRole('button', { name: 'Salva' }).getAttribute('aria-keyshortcuts')).toBe(
+    'Control+S Meta+S',
+  );
+  fireEvent.change(date, { target: { value: held } });
   const field = document.createElement('input');
   document.body.append(field);
   press('ArrowLeft', field);

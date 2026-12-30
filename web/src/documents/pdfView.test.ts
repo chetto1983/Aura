@@ -102,13 +102,13 @@ function open(width = 800) {
   container.append(document.createElement('div'));
   document.body.append(container);
   const said: string[] = [];
-  const close = showPdf({
+  const pdf = showPdf({
     container,
     url: '/api/filemanager/direct?id=%2Fa.pdf',
     onDrawn: () => said.push('drawn'),
     onFailed: (why) => said.push(why),
   });
-  return { container, said, close };
+  return { container, said, ...pdf };
 }
 const named = (name: string, more: object = {}) =>
   Object.assign(new Error('from pdf.js'), { name }, more);
@@ -197,12 +197,14 @@ it('zooms with Ctrl and the wheel, between two ends, and leaves the plain wheel 
   expect(pdfjs.scales.at(-1)).toBeCloseTo(0.5);
 });
 
-it('zooms under two fingers', () => {
-  open(400);
+it('zooms under two fingers, and takes its width again when asked', () => {
+  const { fit } = open(400);
   tell('pagesinit');
   const pinch = pdfjs.touch[0]?.onPinching as (at: number[], from: number, to: number) => void;
   pinch([10, 10], 100, 150);
   expect(pdfjs.scales.at(-1)).toBeCloseTo(1.5);
+  fit();
+  expect(pdfjs.scales.at(-1)).toBeCloseTo(1);
 });
 
 it('leaves no worker, no page and no late word behind once closed', async () => {

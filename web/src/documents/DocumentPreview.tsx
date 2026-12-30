@@ -1,95 +1,181 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pencil } from 'lucide-react';
+import { ChevronLeft } from 'lucide-react';
 import type { DocumentRow } from './documentsApi';
-import { pictureURL } from './documentsModel';
-import { PaperPicture } from './PaperPicture';
+import { pictureURL, titleOf } from './documentsModel';
+import { NoPaper, PaperPicture } from './PaperPicture';
+import { editorOf, paperKind } from './paperKind';
 import { PdfPaper } from './PdfPaper';
-import { previewKind } from '@/chat/artifacts/artifactMeta';
 import { AssetSourceContext } from '@/chat/artifacts/renderers/assetSourceContext';
+import { MediaStage } from '@/chat/artifacts/renderers/MediaStage';
 import { PreviewLoading } from '@/chat/artifacts/renderers/PreviewStatus';
-import {
-  previewActionClass,
-  PreviewActionsContext,
-} from '@/chat/artifacts/renderers/previewActionsContext';
+import { PreviewActionsContext } from '@/chat/artifacts/renderers/previewActionsContext';
 import { PreviewByKind } from '@/chat/artifacts/renderers/previewDispatch';
 import { directURL, FILE_MANAGER_SOURCE } from '@/files/filesApi';
-import { usePhoneShell } from '@/shell/breakpoints';
+import { cn } from '@/lib/utils';
+import { useCloseRequest } from '@/shell/useCloseRequest';
 
 const CraftFrame = lazy(() => import('@/chat/artifacts/renderers/CraftFrame'));
+const ImagePreview = lazy(() => import('@/chat/artifacts/renderers/ImagePreview'));
+const VideoPreview = lazy(() => import('@/chat/artifacts/renderers/VideoPreview'));
 
 /** The kinds a Craft app opens, which a phone does not start. */
 const OFFICE = ['docx', 'xlsx', 'pptx'];
 
-export function DocumentPreview({ doc }: { readonly doc: DocumentRow }) {
+/** What a tap opens on the whole screen; a player keeps its own taps. */
+const TAPPABLE = ['pdf', 'image', 'text', 'html', ...OFFICE];
+
+/** The paper itself, by the kind of its file, or the app that edits it. */
+function Paper({
+  doc,
+  phone,
+  editing,
+  full,
+}: {
+  readonly doc: DocumentRow;
+  readonly phone: boolean;
+  readonly editing: boolean;
+  readonly full: boolean;
+}) {
   const { t } = useTranslation();
-  const [actions, setActions] = useState<HTMLElement | null>(null);
-  const [editing, setEditing] = useState(false);
-  const phone = usePhoneShell();
   // Decided once: a window made narrow must not close an app that holds an unsaved edit.
   const [openedOnPhone] = useState(phone);
   const id = `/${doc.source_key}`;
-  const kind = previewKind('', doc.file_name, doc.file_type);
+  const kind = paperKind(doc);
   const asset = { assetId: id, mimeType: '', fileName: doc.file_name };
-  const paper = {
-    picture: pictureURL(doc),
-    download: directURL(id, true),
-    fileName: doc.file_name,
-  };
-  const shown = () => {
-    if (kind === 'pdf' && editing) return <CraftFrame app="pdfcraft" {...asset} />;
-    if (kind === 'pdf')
-      return <PdfPaper key={doc.raw_sha256} url={directURL(id, false)} {...paper} />;
-    if (openedOnPhone && OFFICE.includes(kind)) return <PaperPicture {...paper} />;
+  const file = { download: directURL(id, true), fileName: doc.file_name };
+  const editor = editorOf(doc);
+  if (editing && editor) return <CraftFrame app={editor} {...asset} />;
+  if (kind === 'pdf')
     return (
-      <PreviewByKind
-        kind={kind}
-        asset={asset}
-        downloadFallback={
-          <a
-            href={directURL(id, true)}
-            className="grid h-full place-items-center text-sm text-info underline"
-          >
-            {t('artifacts.preview.downloadFallback')}
-          </a>
-        }
+      <PdfPaper
+        key={doc.raw_sha256}
+        url={directURL(id, false)}
+        picture={pictureURL(doc)}
+        full={full}
+        {...file}
       />
     );
-  };
-  return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="flex min-h-12 flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-2">
-        <h2 className="text-xs font-semibold tracking-wider text-text-muted uppercase">
-          {t('documents.detail.preview')}
-        </h2>
-        <div className="flex items-center gap-3">
-          <span ref={setActions} className="flex items-center gap-3" />
-          {kind === 'pdf' && !editing && !phone && (
-            <button
-              type="button"
-              className={previewActionClass}
-              onClick={() => {
-                setEditing(true);
-              }}
-            >
-              <Pencil aria-hidden="true" className="size-4" />
-              {t('documents.detail.paper.edit')}
-            </button>
-          )}
-          <a
-            className="inline-flex min-h-[44px] items-center text-sm text-info underline"
-            href={directURL(id, true)}
-          >
-            {t('artifacts.preview.downloadOriginal')}
-          </a>
-        </div>
+  // Not through PreviewByKind, which offers their editor beside them: here "…" does.
+  if (kind === 'image')
+    return (
+      // A tall photograph starts at its top on a phone, as a page does.
+      <div className="h-full overflow-auto max-md:[&>[data-slot=media-stage]]:h-auto max-md:[&>[data-slot=media-stage]]:min-h-full max-md:[&>[data-slot=media-stage]]:pt-0">
+        <ImagePreview key={doc.raw_sha256} {...asset} />
       </div>
-      <div className="min-h-0 flex-1">
+    );
+  if (kind === 'video')
+    return (
+      <MediaStage>
+        <VideoPreview {...asset} className="w-fit max-w-full" />
+      </MediaStage>
+    );
+  if (openedOnPhone && OFFICE.includes(kind))
+    return <PaperPicture picture={pictureURL(doc)} {...file} />;
+  return (
+    <PreviewByKind
+      kind={kind}
+      asset={asset}
+      downloadFallback={<NoPaper text={t('documents.detail.paper.none')} {...file} />}
+    />
+  );
+}
+
+/**
+ * The paper's side of an open document. On a computer its tools stand over the paper; on a phone a
+ * tap opens it on the whole screen, and the phone's Back closes that before the document.
+ */
+export function DocumentPreview({
+  doc,
+  phone,
+  editing,
+  tools,
+  full,
+  onFull,
+}: {
+  readonly doc: DocumentRow;
+  readonly phone: boolean;
+  readonly editing: boolean;
+  readonly tools: ReactNode;
+  readonly full: boolean;
+  readonly onFull: (full: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  const [actions, setActions] = useState<HTMLElement | null>(null);
+  const covering = phone && full;
+  const close = () => {
+    onFull(false);
+  };
+  useCloseRequest(covering, close);
+  const opener = useRef<HTMLButtonElement>(null);
+  const closer = useRef<HTMLButtonElement>(null);
+  const wasCovering = useRef(false);
+  useEffect(() => {
+    if (wasCovering.current === covering) return;
+    wasCovering.current = covering;
+    (covering ? closer : opener).current?.focus();
+  }, [covering]);
+  const title = titleOf(doc.file_name);
+  return (
+    <div
+      {...(covering
+        ? {
+            role: 'dialog',
+            'aria-modal': true,
+            'aria-label': title,
+            onKeyDown: (event: { key: string; preventDefault: () => void }) => {
+              if (event.key !== 'Escape') return;
+              event.preventDefault();
+              close();
+            },
+          }
+        : {})}
+      className={
+        covering
+          ? 'fixed inset-0 z-50 flex flex-col bg-surface-3 pb-[env(safe-area-inset-bottom)]'
+          : 'flex h-full min-h-0 flex-col bg-surface-3'
+      }
+    >
+      {covering && (
+        <div className="flex shrink-0 items-center gap-1 border-b border-border bg-surface px-1 pt-[env(safe-area-inset-top)]">
+          <button
+            ref={closer}
+            type="button"
+            aria-label={t('documents.detail.paper.close')}
+            onClick={close}
+            className="grid size-12 shrink-0 place-items-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <ChevronLeft aria-hidden="true" className="size-6" />
+          </button>
+          <p className="truncate pr-4 text-[0.95rem] font-semibold">{title}</p>
+        </div>
+      )}
+      {!phone && (
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 px-6 pt-4 pb-3">
+          <span ref={setActions} className="flex items-center gap-2 empty:hidden" />
+          {tools}
+        </div>
+      )}
+      <div className={cn('relative min-h-0 flex-1', phone && 'mt-3')}>
         <AssetSourceContext.Provider value={FILE_MANAGER_SOURCE}>
           <PreviewActionsContext.Provider value={actions}>
-            <Suspense fallback={<PreviewLoading />}>{shown()}</Suspense>
+            <Suspense fallback={<PreviewLoading />}>
+              <Paper doc={doc} phone={phone} editing={editing} full={full} />
+            </Suspense>
           </PreviewActionsContext.Provider>
         </AssetSourceContext.Provider>
+        {phone && !full && !editing && TAPPABLE.includes(paperKind(doc)) && (
+          <button
+            ref={opener}
+            type="button"
+            aria-label={t('documents.detail.paper.open')}
+            onClick={() => {
+              onFull(true);
+            }}
+            // Under a sentence that takes the paper's place, which has a link of its own.
+            className="absolute inset-0 z-[1] outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+          />
+        )}
       </div>
     </div>
   );

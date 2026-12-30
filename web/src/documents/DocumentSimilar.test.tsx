@@ -14,15 +14,14 @@ afterEach(() => {
 async function openSimilar(id: string, heading: string) {
   renderDetail(id);
   await screen.findByRole('heading', { name: heading });
-  const tab = screen.getByRole('tab', { name: 'Simili' });
-  fireEvent.mouseDown(tab);
-  fireEvent.click(tab);
-  return screen.findByRole('tabpanel', { name: 'Simili' });
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Altro' }), { key: 'Enter' });
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Documenti simili' }));
+  return screen.findByRole('dialog', { name: 'Documenti simili' });
 }
 
 it('the Simili tab links the similar documents in their ranked order', async () => {
   stubServer();
-  const panel = await openSimilar('d2', 'fattura_2026_044.pdf');
+  const panel = await openSimilar('d2', 'fattura_2026_044');
   const links = await within(panel).findAllByRole('link');
   expect(links.map((link) => link.textContent)).toEqual([
     'ddt_2026_118.pdf',
@@ -34,7 +33,7 @@ it('the Simili tab links the similar documents in their ranked order', async () 
 
 it('the Simili tab says when nothing is similar, and when only words ranked them', async () => {
   stubServer();
-  const panel = await openSimilar('d3', 'ddt_2026_118.pdf');
+  const panel = await openSimilar('d3', 'ddt_2026_118');
   expect(await within(panel).findByText('Nessun documento simile nella libreria.')).toBeTruthy();
   expect(within(panel).getByText(/parole in comune/)).toBeTruthy();
   expect(within(panel).queryByRole('link')).toBeNull();

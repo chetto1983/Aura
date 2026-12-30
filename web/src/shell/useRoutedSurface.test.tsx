@@ -11,7 +11,7 @@ import {
 import { RouterProvider } from 'react-router/dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { MODES, type SurfaceIntent } from './modes';
-import { conversationLink, useRoutedSurface } from './useRoutedSurface';
+import { conversationLink, isOpenDocument, useRoutedSurface } from './useRoutedSurface';
 
 afterEach(() => {
   localStorage.clear();
@@ -341,6 +341,12 @@ it('keeps the live page on a later conversation entry that names none', async ()
   await act(() => router.navigate('/c/def'));
   expect(shown()).toBe('posta');
   expect(screen.getByTestId('state').textContent).toBe('{"surface":"posta"}');
+});
+
+it('knows an open document from the lists of documents', () => {
+  expect(isOpenDocument('/documents/document/d1')).toBe(true);
+  for (const address of ['/documents', '/documents/inbox', '/documents/document', '/c/documents'])
+    expect(isOpenDocument(address)).toBe(false);
 });
 
 function LinkTo({ id }: { readonly id: string }) {

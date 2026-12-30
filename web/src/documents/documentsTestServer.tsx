@@ -15,7 +15,9 @@ import type {
 } from './documentsApi';
 
 // jsdom has no canvas and no worker: a PDF's paper opens and stays on its kept picture.
-vi.mock('./pdfView', () => ({ showPdf: () => () => undefined }));
+vi.mock('./pdfView', () => ({
+  showPdf: () => ({ fit: () => undefined, close: () => undefined }),
+}));
 
 // The documents API as the view's tests see it: two invoices, the operator's lists, and a server
 // that records what the view asks for.
@@ -59,6 +61,7 @@ function row(
     record_id: values.length > 0 ? `r-${id}` : undefined,
     values,
     needs_review: needsReview,
+    fill: 'filled',
     ...(needsReview || values.length === 0 ? {} : { reviewed_at: '2026-10-18T11:00:00Z' }),
   } as DocumentRow;
 }

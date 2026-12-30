@@ -23,6 +23,7 @@ describe('the registry', () => {
       'documents.list:previous',
       'documents.list:open',
       'documents.list:upload',
+      'documents.list:leave',
     ]);
     expect(shortcutsFor('documents.detail').every((s) => s.area !== 'documents.list')).toBe(true);
   });

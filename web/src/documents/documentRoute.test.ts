@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   documentHref,
+  listKey,
   readDocumentQuery,
   resultHref,
   savedViewHref,
+  toCheckHref,
   writeDocumentQuery,
 } from './documentRoute';
 
@@ -52,6 +54,22 @@ describe('document result routes', () => {
     expect(writeDocumentQuery(state)).not.toMatch(/needs_review|duplicates|include_unreviewed/);
     expect(readDocumentQuery('sort=-file_name').page.sort).toBe('-file_name');
     expect(readDocumentQuery('sort=size_bytes').page.sort).toBe('-indexed_at');
+  });
+  it('knows two addresses of one list, whatever the page and the view', () => {
+    const list = 'type=t1&file_type=documents&sort=-indexed_at';
+    expect(listKey(`${list}&offset=50&display=table&from=%2Fdocuments%2Flibrary`)).toBe(
+      listKey(`${list}&display=cards`),
+    );
+    expect(listKey(list)).not.toBe(listKey(`${list}&type=t2`));
+    expect(listKey(list)).not.toBe(listKey('type=t1&file_type=documents&sort=file_name'));
+  });
+  it('walks the papers to check from the first, and leads back to them', () => {
+    const [path, search = ''] = toCheckHref('d1', 'table').split('?');
+    expect(path).toBe('/documents/document/d1');
+    const { filter, page, display } = readDocumentQuery(search);
+    expect(filter.inbox).toBe(true);
+    expect([page.sort, page.offset, display]).toEqual(['-indexed_at', 0, 'table']);
+    expect(resultHref(new URLSearchParams(search))).toMatch(/^\/documents\/inbox\?/);
   });
   it('rejects external return destinations', () => {
     expect(resultHref(new URLSearchParams('from=https://evil.test'))).toMatch(

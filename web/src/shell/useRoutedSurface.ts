@@ -33,6 +33,11 @@ export function isDocumentsAddress(address: string): boolean {
   return /^\/documents($|[/?#])/.test(address);
 }
 
+/** An open document, which on a phone has a bar of its own in place of the shell's. */
+export function isOpenDocument(address: string): boolean {
+  return address.startsWith('/documents/document/');
+}
+
 /** The history state of an entry that shows `surface`, with whatever else the entry held. An
  * area's page goes once the surface changes, or it would come back open. */
 function withSurface(state: unknown, surface: SurfaceIntent) {

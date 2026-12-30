@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import { api, DocsMCP } from './documentsLive';
+import { api, DocsMCP, openedPaper } from './documentsLive';
 import { auraCommand } from './support/auraCli';
 import {
   cleanFiles,
@@ -108,7 +108,7 @@ test.describe('the trash, live', () => {
 
       // 1. Delete from the page; the undo puts it back.
       await page.goto(`/documents/document/${encodeURIComponent(doc.id)}`);
-      await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+      await expect(openedPaper(page, name)).toBeVisible();
       await page.getByRole('button', { name: 'Move to trash' }).click();
       const toast = page.getByRole('status').filter({ hasText: 'moved to the trash' });
       await expect(toast).toContainText(`“${name}” moved to the trash.`);

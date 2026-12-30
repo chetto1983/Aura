@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { api, paper, type LiveRow } from './documentsLive';
+import { api, openedPaper, paper, type LiveRow } from './documentsLive';
 import { cleanFiles, fixturePDF, indexed, openPaperless, uploadSources } from './paperlessFixtures';
 
 // The keyboard shortcuts on the live stack (Task 6 of
@@ -78,7 +78,7 @@ test.describe('keyboard shortcuts, live', () => {
       await chooser;
 
       await page.keyboard.press('Enter');
-      await expect(page.getByRole('heading', { name: nameA, exact: true })).toBeVisible();
+      await expect(openedPaper(page, nameA)).toBeVisible();
 
       // The document: "?" shows its keys, the arrows step, Ctrl+S saves from a field, Esc goes back.
       await page.keyboard.press('Shift+?');
@@ -87,18 +87,18 @@ test.describe('keyboard shortcuts, live', () => {
       await shot('sheet-detail');
       await page.keyboard.press('Escape');
       await expect(sheet).toBeHidden();
-      await expect(page.getByRole('heading', { name: nameA, exact: true })).toBeVisible();
+      await expect(openedPaper(page, nameA)).toBeVisible();
 
-      const nextButton = page.getByRole('button', { name: 'Next document' });
-      await expect(nextButton).toHaveAttribute('aria-keyshortcuts', 'ArrowRight');
-      await expect(nextButton).toBeEnabled();
+      // Both wait to be checked: "Skip" stands where a confirmed one has its arrows.
+      const skip = page.getByRole('button', { name: 'Skip', exact: true });
+      await expect(skip).toBeEnabled();
       await page.keyboard.press('ArrowRight');
-      await expect(page.getByRole('heading', { name: nameB, exact: true })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Previous document' })).toBeEnabled();
+      await expect(openedPaper(page, nameB)).toBeVisible();
+      await expect(skip).toBeEnabled();
       await page.keyboard.press('ArrowLeft');
-      await expect(page.getByRole('heading', { name: nameA, exact: true })).toBeVisible();
+      await expect(openedPaper(page, nameA)).toBeVisible();
 
-      const date = page.getByRole('textbox', { name: 'Document date' });
+      const date = page.getByLabel('Date', { exact: true });
       await date.fill('2026-12-05');
       await date.press('Control+s');
       await expect
@@ -113,7 +113,7 @@ test.describe('keyboard shortcuts, live', () => {
         .toBe('2026-12-05');
 
       // The save ends with a refetch, and every way out waits for it: the buttons are disabled.
-      await expect(nextButton).toBeEnabled();
+      await expect(skip).toBeEnabled();
       await date.blur();
       await page.keyboard.press('Escape');
       await expect(page).toHaveURL(/\/documents\/library/);

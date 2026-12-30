@@ -13,7 +13,7 @@ afterEach(() => {
 
 async function openNotes() {
   renderDetail('d2');
-  await screen.findByRole('heading', { name: 'fattura_2026_044.pdf' });
+  await screen.findByRole('heading', { name: 'fattura_2026_044' });
   const tab = screen.getByRole('tab', { name: 'Note' });
   fireEvent.mouseDown(tab);
   fireEvent.click(tab);

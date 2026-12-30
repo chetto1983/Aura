@@ -25,6 +25,7 @@ const neighbors = (search: string) =>
 it('asks the server once, with the whole list query, and finds each neighbour its page', async () => {
   const calls = answer({ position: 50, previous: 'd24', next: 'd26' });
   expect(await neighbors('inbox=true&file_type=code&q=Cedar&sort=file_name')).toEqual({
+    position: 50,
     previous: { id: 'd24', offset: 0 },
     next: { id: 'd26', offset: 50 },
   });
@@ -44,11 +45,15 @@ it('asks the server once, with the whole list query, and finds each neighbour it
 it('keeps the page of a neighbour that stays on it, and steps by the limit from the address', async () => {
   answer({ position: 57, previous: 'd31', next: 'd33' });
   expect(await neighbors('offset=8')).toEqual({
+    position: 57,
     previous: { id: 'd31', offset: 8 },
     next: { id: 'd33', offset: 58 },
   });
   answer({ position: 0, next: 'd1' });
-  expect(await neighbors('offset=50')).toEqual({ next: { id: 'd1', offset: 0 } });
+  expect(await neighbors('offset=50')).toEqual({
+    position: 0,
+    next: { id: 'd1', offset: 0 },
+  });
 });
 
 it('gives no neighbours when the list no longer holds the document', async () => {
