@@ -4,6 +4,7 @@ package docfields
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -246,7 +247,7 @@ func TestANameTypedByHandThatAuraHadAdded(t *testing.T) {
 	if got := labelNamesOf(t, s, ctx, id); got != typed.Name {
 		t.Fatalf("lists = %q: the name the person typed went", got)
 	}
-	if _, err := s.SaveLabel(ctx, id, Label{Kind: KindCounterparty, Name: valdorsa}); err == nil || !strings.Contains(err.Error(), "already exists") {
+	if _, err := s.SaveLabel(ctx, id, Label{Kind: KindCounterparty, Name: valdorsa}); !errors.Is(err, ErrNameTaken) || !errors.Is(err, ErrInvalid) {
 		t.Fatalf("err = %v, want a name already theirs refused", err)
 	}
 }

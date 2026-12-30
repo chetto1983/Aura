@@ -1,3 +1,4 @@
+import i18n from '@/i18n/i18n';
 import { getJSON, HttpError, httpErrorFrom, sendJSON } from '@/api/json';
 
 /**
@@ -516,9 +517,11 @@ export async function deleteCustomField(id: string): Promise<void> {
   await sendJSON('DELETE', `${documentsBase}/custom-fields/${encodeURIComponent(id)}`);
 }
 
-/** errorMessage is what the operator reads of a failed write: the server's own sentence when it
- * sent one (writeDocumentsError puts it beside the code). */
+/** errorMessage is what a person reads of a failed write, in the page's own words: the server's
+ * sentence is English and names internal ids (writeDocumentsError). */
 export function errorMessage(err: unknown): string {
-  if (err instanceof HttpError && err.detail !== '') return err.detail;
-  return err instanceof Error ? err.message : String(err);
+  if (!(err instanceof HttpError)) return i18n.t('documents.workspace.said.retry');
+  if (err.status === 404) return i18n.t('documents.workspace.said.gone');
+  if (err.reason === 'name_taken') return i18n.t('documents.workspace.said.taken');
+  return i18n.t(`documents.workspace.said.${err.status === 400 ? 'check' : 'retry'}`);
 }

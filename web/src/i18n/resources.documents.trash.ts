@@ -46,7 +46,8 @@ export const trashIt: typeof trashEn = {
   purgeBody:
     'Il file, i suoi campi, le note e la cronologia vengono rimossi. Non si può annullare.',
   keep: 'Mantieni',
-  taken: 'Ora c’è un altro file che si chiama «{{name}}»: rinominalo in File, poi ripristina questo.',
+  taken:
+    'Ora c’è un altro file che si chiama «{{name}}»: rinominalo in File, poi ripristina questo.',
   failed: 'Non ci sono riuscita. Riprova.',
   moveToTrash: 'Sposta nel cestino',
   moved: '“{{name}}” spostato nel cestino.',

@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
+import { HttpError } from '@/api/json';
+import i18n from '@/i18n/i18n';
 import {
+  errorMessage,
   bulkApply,
   CountChangedError,
   documentsQuery,
@@ -8,6 +11,22 @@ import {
   withField,
   type DocumentsFilter,
 } from './documentsApi';
+
+describe('errorMessage', () => {
+  it('says a failed write in the page’s own words, never in the server’s', async () => {
+    await i18n.changeLanguage('it');
+    const answered = (status: number, code: string) =>
+      new HttpError(status, code, 'invalid document field: label 4f1c already exists');
+
+    expect(errorMessage(answered(404, 'not_found'))).toBe(
+      'Quello che stavi usando non c’è più. Ricarica la pagina.',
+    );
+    expect(errorMessage(answered(400, 'name_taken'))).toBe('C’è già una voce con questo nome.');
+    expect(errorMessage(answered(400, 'invalid'))).toBe('Controlla quello che hai scritto.');
+    expect(errorMessage(answered(500, 'internal'))).toBe('Riprova.');
+    expect(errorMessage(new TypeError('Failed to fetch'))).toBe('Riprova.');
+  });
+});
 
 describe('documentsQuery', () => {
   it('explicitly requests Documents for the default library', () => {

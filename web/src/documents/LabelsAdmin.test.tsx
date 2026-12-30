@@ -124,7 +124,7 @@ describe('the lists', () => {
     expect(within(editor).queryByLabelText('Testo da cercare')).toBeNull();
   });
 
-  it("shows the server's message when it refuses a rule", async () => {
+  it('says in its own words that a rule is refused', async () => {
     const message = 'invalid matching pattern: error parsing regexp: missing closing ): `(fattura`';
     const { writes } = stubServer(undefined, {
       status: 400,
@@ -140,7 +140,8 @@ describe('the lists', () => {
       target: { value: '(fattura' },
     });
     fireEvent.click(within(editor).getByRole('button', { name: 'Salva' }));
-    expect((await within(editor).findByRole('alert')).textContent).toContain(message);
+    const said = (await within(editor).findByRole('alert')).textContent;
+    expect(said).toBe('Non salvato. Controlla quello che hai scritto.');
     expect(writes[0]).toEqual({
       method: 'POST',
       path: '/api/documents/labels',

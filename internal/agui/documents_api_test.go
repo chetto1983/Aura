@@ -426,6 +426,7 @@ func TestDocumentsStoreErrorsAnswerByKind(t *testing.T) {
 	}{
 		{docfields.ErrNotFound, http.StatusNotFound, "not_found"},
 		{fmt.Errorf("wrapped: %w", docfields.ErrInvalid), http.StatusBadRequest, "invalid"},
+		{fmt.Errorf("%w: %w", docfields.ErrInvalid, docfields.ErrNameTaken), http.StatusBadRequest, "name_taken"},
 		{errors.New("arcadedb down"), http.StatusInternalServerError, "internal"},
 	} {
 		rec := httptest.NewRecorder()

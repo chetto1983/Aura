@@ -45,7 +45,7 @@ it('retries only a failed item and reuses its collision-safe folder', async () =
   await waitFor(() => {
     expect(result.current.items[0]?.status).toBe('failed');
   });
-  expect(result.current.items[0]?.error).toBe('Store unavailable');
+  expect(result.current.items[0]?.error).toBe('Try again.');
   act(() => {
     result.current.retry(result.current.items[0]?.key ?? '');
   });

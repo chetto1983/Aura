@@ -84,6 +84,12 @@ export const workspaceEn = {
   setValue: 'Set value',
   clearValue: 'Clear value',
   customEdit: 'Edit custom fields',
+  said: {
+    retry: 'Try again.',
+    gone: 'What you were using is no longer there. Reload the page.',
+    taken: 'There is already an entry with this name.',
+    check: 'Check what you typed.',
+  },
 };
 export const workspaceIt = {
   clearSelectedOnly:
@@ -171,4 +177,10 @@ export const workspaceIt = {
   setValue: 'Imposta valore',
   clearValue: 'Svuota valore',
   customEdit: 'Modifica campi personalizzati',
+  said: {
+    retry: 'Riprova.',
+    gone: 'Quello che stavi usando non c’è più. Ricarica la pagina.',
+    taken: 'C’è già una voce con questo nome.',
+    check: 'Controlla quello che hai scritto.',
+  },
 };

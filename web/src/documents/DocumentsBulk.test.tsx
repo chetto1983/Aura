@@ -442,7 +442,7 @@ describe('bulk edit', () => {
       screen.getByRole('dialog', { name: 'Confermi la modifica?' }),
     ).findByRole('alert');
     expect(failed.textContent).toBe(
-      "La modifica non è andata a buon fine: Impossibile caricare l'archivio.",
+      "La modifica non è andata a buon fine. Impossibile caricare l'archivio.",
     );
     expect(server.posts).toHaveLength(1);
   });

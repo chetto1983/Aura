@@ -13,7 +13,7 @@ import (
 // NameKey: they are saved and deleted the same way.
 
 // saveNamed inserts a record of table, or updates the one id names, setting set. A name already
-// on the list is ErrInvalid, said as duplicate; an unknown id is ErrNotFound. It returns the id.
+// on the list is ErrInvalid and ErrNameTaken, said as duplicate; an unknown id is ErrNotFound. It returns the id.
 func saveNamed(ctx context.Context, c *arcadedb.Client, table, id, set string, params map[string]any, now, duplicate string) (string, error) {
 	params["now"] = now
 	var err error
@@ -30,7 +30,7 @@ func saveNamed(ctx context.Context, c *arcadedb.Client, table, id, set string, p
 		}
 	}
 	if arcadedb.IsDuplicateKey(err) {
-		return "", invalid("%s", duplicate)
+		return "", fmt.Errorf("%w: %w: %s", ErrInvalid, ErrNameTaken, duplicate)
 	}
 	if err != nil {
 		return "", fmt.Errorf("save %s: %w", table, err)

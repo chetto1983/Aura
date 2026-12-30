@@ -25,6 +25,8 @@ var (
 	ErrNotFound = errors.New("not found in this identity's document fields")
 	// ErrInvalid wraps every validation refusal; its message names what to fix.
 	ErrInvalid = errors.New("invalid document fields input")
+	// ErrNameTaken is the ErrInvalid of a name already on its list: the page has a sentence for it.
+	ErrNameTaken = errors.New("a name already on the list")
 )
 
 // Store reads and writes one identity's document fields at a time.

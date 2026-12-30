@@ -120,7 +120,7 @@ it('keeps a refused view and its confirmation visible so deletion can be retried
   await chooseDelete(screen.getByRole('button', { name: 'More options: Cedar contracts' }));
   fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
   const dialog = screen.getByRole('dialog', { name: 'Delete this saved view?' });
-  expect((await within(dialog).findByRole('alert')).textContent).toContain('Delete refused');
+  expect((await within(dialog).findByRole('alert')).textContent).toContain('Try again.');
   expect(
     fixture.client.getQueryData<SavedView[]>(['documents-views', 'documents-test']),
   ).toHaveLength(2);

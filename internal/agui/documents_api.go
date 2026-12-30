@@ -267,6 +267,8 @@ func writeDocumentsError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, docfields.ErrNotFound):
 		status, code = http.StatusNotFound, "not_found"
+	case errors.Is(err, docfields.ErrNameTaken):
+		status, code = http.StatusBadRequest, "name_taken"
 	case errors.Is(err, docfields.ErrInvalid):
 		status, code = http.StatusBadRequest, "invalid"
 	case errors.Is(err, assets.ErrRestoreTaken), errors.Is(err, assets.ErrDestinationHeld):
