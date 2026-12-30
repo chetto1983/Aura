@@ -1,0 +1,83 @@
+{
+ "name": "files-taken-out-of-a-note",
+ "prepare": [],
+ "steps": [
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "upload-file",
+   "arguments": {"base64":"<base64 of pdf>","filename":"a.pdf"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"file_id":"<uuid 1>","mime_type":"application/pdf","name":"a.pdf","size":191,"suggested_markdown":"[a.pdf](http://127.0.0.1:8089/media/<uuid 1>)","url":"http://127.0.0.1:8089/media/<uuid 1>?expires=<now+1800>&signature=<signature>"},"type":"text"}],"structuredContent":{"file_id":"<uuid 1>","mime_type":"application/pdf","name":"a.pdf","size":191,"suggested_markdown":"[a.pdf](http://127.0.0.1:8089/media/<uuid 1>)","url":"http://127.0.0.1:8089/media/<uuid 1>?expires=<now+1800>&signature=<signature>"}},
+   "rows": [
+    {"table":"media","change":"created","id":"<media 1>","after":{"collection_name":"pending-uploads","conversions_disk":"s3","created_at":"<now 0000-00-00T00:00:00>","custom_properties":{"source":"base64","uploaded_by":"01maxk2ma5k4g5mw1kmyhdht9y"},"disk":"s3","file_name":"<object 1>.pdf","generated_conversions":[],"manipulations":[],"mime_type":"application/pdf","model_id":"01maxk2cb3yb7wy2anr34drd5c","model_type":"workspace","name":"a.pdf","order_column":1,"responsive_images":[],"size":191,"updated_at":"<now 0000-00-00T00:00:00>","uuid":"<uuid 1>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ],
+   "bucket": [
+    {"change":"created","key":"uploads/<uuid 1>/<object 1>.pdf","size":191,"type":"application/pdf"}
+   ]},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "upload-file",
+   "arguments": {"base64":"<base64 of png>","filename":"foto.png"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"file_id":"<uuid 2>","mime_type":"image/png","name":"foto.png","size":92,"suggested_markdown":"![foto.png](http://127.0.0.1:8089/media/<uuid 2>)","url":"http://127.0.0.1:8089/media/<uuid 2>?expires=<now+1800>&signature=<signature>"},"type":"text"}],"structuredContent":{"file_id":"<uuid 2>","mime_type":"image/png","name":"foto.png","size":92,"suggested_markdown":"![foto.png](http://127.0.0.1:8089/media/<uuid 2>)","url":"http://127.0.0.1:8089/media/<uuid 2>?expires=<now+1800>&signature=<signature>"}},
+   "rows": [
+    {"table":"media","change":"created","id":"<media 2>","after":{"collection_name":"pending-uploads","conversions_disk":"s3","created_at":"<now 0000-00-00T00:00:00>","custom_properties":{"source":"base64","uploaded_by":"01maxk2ma5k4g5mw1kmyhdht9y"},"disk":"s3","file_name":"<object 2>.png","generated_conversions":[],"manipulations":[],"mime_type":"image/png","model_id":"01maxk2cb3yb7wy2anr34drd5c","model_type":"workspace","name":"foto.png","order_column":2,"responsive_images":[],"size":92,"updated_at":"<now 0000-00-00T00:00:00>","uuid":"<uuid 2>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ],
+   "bucket": [
+    {"change":"created","key":"uploads/<uuid 2>/<object 2>.png","size":92,"type":"image/png"}
+   ]},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "create-note-tool",
+   "arguments": {"custom_fields":{"body":"[a.pdf](http://127.0.0.1:8089/media/<uuid 1>)\n\n![foto.png](http://127.0.0.1:8089/media/<uuid 2>)"},"title":"Prova"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"data":{"attributes":{"created_at":"<now 0000-00-00T00:00:00.000000Z>","creation_source":"mcp","custom_fields":{"body":"<p><a href=\"http://127.0.0.1:8089/media/<uuid 1>?expires=<now+1800>&amp;signature=<signature>\">a.pdf</a></p><p><img alt=\"foto.png\" data-id=\"<uuid 2>\" src=\"http://127.0.0.1:8089/media/<uuid 2>?expires=<now+1800>&amp;signature=<signature>\"></p>"},"title":"Prova","updated_at":"<now 0000-00-00T00:00:00.000000Z>"},"id":"<id 1>","type":"notes","url":"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=<id 1>"}},"type":"text"}],"structuredContent":{"data":{"attributes":{"created_at":"<now 0000-00-00T00:00:00.000000Z>","creation_source":"mcp","custom_fields":{"body":"<p><a href=\"http://127.0.0.1:8089/media/<uuid 1>?expires=<now+1800>&amp;signature=<signature>\">a.pdf</a></p><p><img alt=\"foto.png\" data-id=\"<uuid 2>\" src=\"http://127.0.0.1:8089/media/<uuid 2>?expires=<now+1800>&amp;signature=<signature>\"></p>"},"title":"Prova","updated_at":"<now 0000-00-00T00:00:00.000000Z>"},"id":"<id 1>","type":"notes","url":"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=<id 1>"}}},
+   "rows": [
+    {"table":"notes","change":"created","id":"<id 1>","after":{"created_at":"<now 0000-00-00T00:00:00>","creation_source":"mcp","creator_id":"01maxk2ma5k4g5mw1kmyhdht9y","title":"Prova","updated_at":"<now 0000-00-00T00:00:00>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}},
+    {"table":"custom_field_values","change":"created","id":"<id 2>","after":{"custom_field_id":"01maxk2cenjrh4jw366mbr2aza","entity_id":"<id 1>","entity_type":"note","tenant_id":"01maxk2cb3yb7wy2anr34drd5c","text_value":"<p><a href=\"http://127.0.0.1:8089/media/<uuid 1>\">a.pdf</a></p><p><img alt=\"foto.png\" data-id=\"<uuid 2>\"></p>"}},
+    {"table":"activity_log","change":"created","id":"<activity_log 1>","after":{"attribute_changes":{"attributes":{"title":"Prova"}},"batch_uuid":"<uuid 3>","causer_id":"01maxk2ma5k4g5mw1kmyhdht9y","causer_type":"user","created_at":"<now 0000-00-00T00:00:00>","description":"created","event":"created","log_name":"crm","properties":{"source":"mcp"},"subject_id":"<id 1>","subject_type":"note","updated_at":"<now 0000-00-00T00:00:00>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}},
+    {"table":"activity_log","change":"created","id":"<activity_log 2>","after":{"attribute_changes":[],"batch_uuid":"<uuid 3>","causer_id":"01maxk2ma5k4g5mw1kmyhdht9y","causer_type":"user","created_at":"<now 0000-00-00T00:00:00>","description":"custom_field_changes","event":"custom_field_changes","log_name":"crm","properties":{"custom_field_changes":[{"code":"body","label":"Testo","new":{"label":"<p><a href=\"http://127.0.0.1:8089/media/<uuid 1>\">a.pdf</a></p><p><img alt=\"foto.png\" data-id=\"<uuid 2>\"></p>","value":"<p><a href=\"http://127.0.0.1:8089/media/<uuid 1>\">a.pdf</a></p><p><img alt=\"foto.png\" data-id=\"<uuid 2>\"></p>"},"old":{"label":"—","value":null},"type":"rich-editor"}],"source":"mcp"},"subject_id":"<id 1>","subject_type":"note","updated_at":"<now 0000-00-00T00:00:00>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}},
+    {"table":"media","change":"changed","id":"<media 1>","before":{"collection_name":"pending-uploads","model_id":"01maxk2cb3yb7wy2anr34drd5c","model_type":"workspace","updated_at":"<step 1 0000-00-00T00:00:00>"},"after":{"collection_name":"attachments","model_id":"<id 1>","model_type":"note","updated_at":"<now 0000-00-00T00:00:00>"}},
+    {"table":"media","change":"changed","id":"<media 2>","before":{"collection_name":"pending-uploads","model_id":"01maxk2cb3yb7wy2anr34drd5c","model_type":"workspace","updated_at":"<step 2 0000-00-00T00:00:00>"},"after":{"collection_name":"attachments","model_id":"<id 1>","model_type":"note","updated_at":"<now 0000-00-00T00:00:00>"}}
+   ]},
+  {"person": "bruno@aura-misura.test", "role": "member", "headers": {}, "call": "update-note-tool",
+   "arguments": {"custom_fields":{"body":"Solo [a.pdf](http://127.0.0.1:8089/media/<uuid 1>)"},"id":"<id 1>"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"data":{"attributes":{"created_at":"<step 3 0000-00-00T00:00:00.000000Z>","creation_source":"mcp","custom_fields":{"body":"<p>Solo <a href=\"http://127.0.0.1:8089/media/<uuid 1>?expires=<now+1800>&amp;signature=<signature>\">a.pdf</a></p>"},"title":"Prova","updated_at":"<now 0000-00-00T00:00:00.000000Z>"},"id":"<id 1>","type":"notes","url":"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=<id 1>"}},"type":"text"}],"structuredContent":{"data":{"attributes":{"created_at":"<step 3 0000-00-00T00:00:00.000000Z>","creation_source":"mcp","custom_fields":{"body":"<p>Solo <a href=\"http://127.0.0.1:8089/media/<uuid 1>?expires=<now+1800>&amp;signature=<signature>\">a.pdf</a></p>"},"title":"Prova","updated_at":"<now 0000-00-00T00:00:00.000000Z>"},"id":"<id 1>","type":"notes","url":"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=<id 1>"}}},
+   "rows": [
+    {"table":"notes","change":"changed","id":"<id 1>","before":{"updated_at":"<step 3 0000-00-00T00:00:00>"},"after":{"updated_at":"<now 0000-00-00T00:00:00>"}},
+    {"table":"custom_field_values","change":"changed","id":"<id 2>","before":{"text_value":"<p><a href=\"http://127.0.0.1:8089/media/<uuid 1>\">a.pdf</a></p><p><img alt=\"foto.png\" data-id=\"<uuid 2>\"></p>"},"after":{"text_value":"<p>Solo <a href=\"http://127.0.0.1:8089/media/<uuid 1>\">a.pdf</a></p>"}},
+    {"table":"activity_log","change":"created","id":"<activity_log 3>","after":{"attribute_changes":[],"batch_uuid":"<uuid 4>","causer_id":"01maxk2phb5kpd638aqn36wmwz","causer_type":"user","created_at":"<now 0000-00-00T00:00:00>","description":"custom_field_changes","event":"custom_field_changes","log_name":"crm","properties":{"custom_field_changes":[{"code":"body","label":"Testo","new":{"label":"<p>Solo <a href=\"http://127.0.0.1:8089/media/<uuid 1>\">a.pdf</a></p>","value":"<p>Solo <a href=\"http://127.0.0.1:8089/media/<uuid 1>\">a.pdf</a></p>"},"old":{"label":"<p><a href=\"http://127.0.0.1:8089/media/<uuid 1>\">a.pdf</a></p><p><img alt=\"foto.png\" data-id=\"<uuid 2>\"></p>","value":"<p><a href=\"http://127.0.0.1:8089/media/<uuid 1>\">a.pdf</a></p><p><img alt=\"foto.png\" data-id=\"<uuid 2>\"></p>"},"type":"rich-editor"}],"source":"mcp"},"subject_id":"<id 1>","subject_type":"note","updated_at":"<now 0000-00-00T00:00:00>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}},
+    {"table":"media","change":"deleted","id":"<media 2>","before":{"collection_name":"attachments","conversions_disk":"s3","created_at":"<step 2 0000-00-00T00:00:00>","custom_properties":{"source":"base64","uploaded_by":"01maxk2ma5k4g5mw1kmyhdht9y"},"disk":"s3","file_name":"<object 2>.png","generated_conversions":[],"manipulations":[],"mime_type":"image/png","model_id":"<id 1>","model_type":"note","name":"foto.png","order_column":2,"responsive_images":[],"size":92,"updated_at":"<step 3 0000-00-00T00:00:00>","uuid":"<uuid 2>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ],
+   "bucket": [
+    {"change":"deleted","key":"uploads/<uuid 2>/<object 2>.png","size":92,"type":"image/png"}
+   ]},
+  {"person": "bruno@aura-misura.test", "role": "member", "headers": {}, "call": "GET /media/<uuid 2>?expires=<expires>&signature=<signature>",
+   "arguments": {},
+   "is_error": true,
+   "answer": {"status":404},
+   "rows": []},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "update-note-tool",
+   "arguments": {"custom_fields":{"body":"Niente"},"id":"<id 1>"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"data":{"attributes":{"created_at":"<step 3 0000-00-00T00:00:00.000000Z>","creation_source":"mcp","custom_fields":{"body":"<p>Niente</p>"},"title":"Prova","updated_at":"<now 0000-00-00T00:00:00.000000Z>"},"id":"<id 1>","type":"notes","url":"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=<id 1>"}},"type":"text"}],"structuredContent":{"data":{"attributes":{"created_at":"<step 3 0000-00-00T00:00:00.000000Z>","creation_source":"mcp","custom_fields":{"body":"<p>Niente</p>"},"title":"Prova","updated_at":"<now 0000-00-00T00:00:00.000000Z>"},"id":"<id 1>","type":"notes","url":"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=<id 1>"}}},
+   "rows": [
+    {"table":"notes","change":"changed","id":"<id 1>","before":{"updated_at":"<step 4 0000-00-00T00:00:00>"},"after":{"updated_at":"<now 0000-00-00T00:00:00>"}},
+    {"table":"custom_field_values","change":"changed","id":"<id 2>","before":{"text_value":"<p>Solo <a href=\"http://127.0.0.1:8089/media/<uuid 1>\">a.pdf</a></p>"},"after":{"text_value":"<p>Niente</p>"}},
+    {"table":"activity_log","change":"created","id":"<activity_log 4>","after":{"attribute_changes":[],"batch_uuid":"<uuid 5>","causer_id":"01maxk2ma5k4g5mw1kmyhdht9y","causer_type":"user","created_at":"<now 0000-00-00T00:00:00>","description":"custom_field_changes","event":"custom_field_changes","log_name":"crm","properties":{"custom_field_changes":[{"code":"body","label":"Testo","new":{"label":"<p>Niente</p>","value":"<p>Niente</p>"},"old":{"label":"<p>Solo <a href=\"http://127.0.0.1:8089/media/<uuid 1>\">a.pdf</a></p>","value":"<p>Solo <a href=\"http://127.0.0.1:8089/media/<uuid 1>\">a.pdf</a></p>"},"type":"rich-editor"}],"source":"mcp"},"subject_id":"<id 1>","subject_type":"note","updated_at":"<now 0000-00-00T00:00:00>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}},
+    {"table":"media","change":"deleted","id":"<media 1>","before":{"collection_name":"attachments","conversions_disk":"s3","created_at":"<step 1 0000-00-00T00:00:00>","custom_properties":{"source":"base64","uploaded_by":"01maxk2ma5k4g5mw1kmyhdht9y"},"disk":"s3","file_name":"<object 1>.pdf","generated_conversions":[],"manipulations":[],"mime_type":"application/pdf","model_id":"<id 1>","model_type":"note","name":"a.pdf","order_column":1,"responsive_images":[],"size":191,"updated_at":"<step 3 0000-00-00T00:00:00>","uuid":"<uuid 1>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ],
+   "bucket": [
+    {"change":"deleted","key":"uploads/<uuid 1>/<object 1>.pdf","size":191,"type":"application/pdf"}
+   ]},
+  {"person": "bruno@aura-misura.test", "role": "member", "headers": {}, "call": "GET /media/<uuid 1>?expires=<expires>&signature=<signature>",
+   "arguments": {},
+   "is_error": true,
+   "answer": {"status":404},
+   "rows": []},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "update-note-tool",
+   "arguments": {"custom_fields":{"body":"Di nuovo [a.pdf](http://127.0.0.1:8089/media/<uuid 1>)"},"id":"<id 1>"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"data":{"attributes":{"created_at":"<step 3 0000-00-00T00:00:00.000000Z>","creation_source":"mcp","custom_fields":{"body":"<p>Di nuovo <a href=\"http://127.0.0.1:8089/media/<uuid 1>\">a.pdf</a></p>"},"title":"Prova","updated_at":"<now 0000-00-00T00:00:00.000000Z>"},"id":"<id 1>","type":"notes","url":"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=<id 1>"}},"type":"text"}],"structuredContent":{"data":{"attributes":{"created_at":"<step 3 0000-00-00T00:00:00.000000Z>","creation_source":"mcp","custom_fields":{"body":"<p>Di nuovo <a href=\"http://127.0.0.1:8089/media/<uuid 1>\">a.pdf</a></p>"},"title":"Prova","updated_at":"<now 0000-00-00T00:00:00.000000Z>"},"id":"<id 1>","type":"notes","url":"http://127.0.0.1:8089/app/aura/notes?tableAction=edit&tableActionRecord=<id 1>"}}},
+   "rows": [
+    {"table":"notes","change":"changed","id":"<id 1>","before":{"updated_at":"<step 6 0000-00-00T00:00:00>"},"after":{"updated_at":"<now 0000-00-00T00:00:00>"}},
+    {"table":"custom_field_values","change":"changed","id":"<id 2>","before":{"text_value":"<p>Niente</p>"},"after":{"text_value":"<p>Di nuovo <a href=\"http://127.0.0.1:8089/media/<uuid 1>\">a.pdf</a></p>"}},
+    {"table":"activity_log","change":"created","id":"<activity_log 5>","after":{"attribute_changes":[],"batch_uuid":"<uuid 6>","causer_id":"01maxk2ma5k4g5mw1kmyhdht9y","causer_type":"user","created_at":"<now 0000-00-00T00:00:00>","description":"custom_field_changes","event":"custom_field_changes","log_name":"crm","properties":{"custom_field_changes":[{"code":"body","label":"Testo","new":{"label":"<p>Di nuovo <a href=\"http://127.0.0.1:8089/media/<uuid 1>\">a.pdf</a></p>","value":"<p>Di nuovo <a href=\"http://127.0.0.1:8089/media/<uuid 1>\">a.pdf</a></p>"},"old":{"label":"<p>Niente</p>","value":"<p>Niente</p>"},"type":"rich-editor"}],"source":"mcp"},"subject_id":"<id 1>","subject_type":"note","updated_at":"<now 0000-00-00T00:00:00>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ]}
+ ]
+}

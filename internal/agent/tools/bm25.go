@@ -5,6 +5,7 @@ import (
 	"math"
 	"sort"
 	"strings"
+	"unicode"
 )
 
 // In-process Okapi BM25 ranker over deferred-tool "search documents". This is
@@ -148,8 +149,7 @@ func foldPlural(t string) string {
 // query always speak the same vocabulary.
 func tokenize(s string) []string {
 	raw := strings.FieldsFunc(strings.ToLower(s), func(r rune) bool {
-		alphanumeric := (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9')
-		return !alphanumeric
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
 	})
 	out := make([]string, 0, len(raw))
 	for _, t := range raw {
@@ -178,15 +178,24 @@ type bm25Index struct {
 }
 
 func newBM25Index(specs []Spec) *bm25Index {
+	docs := make([]string, len(specs))
+	for i, s := range specs {
+		docs[i] = searchDocument(s)
+	}
+	return indexDocuments(docs)
+}
+
+// indexDocuments indexes any short texts: a page's passages as well as the tools' documents.
+func indexDocuments(docs []string) *bm25Index {
 	idx := &bm25Index{
-		tf:    make([]map[string]int, len(specs)),
-		docLn: make([]int, len(specs)),
+		tf:    make([]map[string]int, len(docs)),
+		docLn: make([]int, len(docs)),
 		idf:   make(map[string]float64),
 	}
 	df := make(map[string]int)
 	var totalLen int
-	for i, s := range specs {
-		terms := tokenize(searchDocument(s))
+	for i, doc := range docs {
+		terms := tokenize(doc)
 		tf := make(map[string]int, len(terms))
 		for _, t := range terms {
 			tf[t]++
@@ -198,8 +207,8 @@ func newBM25Index(specs []Spec) *bm25Index {
 			df[t]++
 		}
 	}
-	n := float64(len(specs))
-	if len(specs) > 0 {
+	n := float64(len(docs))
+	if len(docs) > 0 {
 		idx.avgdl = float64(totalLen) / n
 	}
 	for t, nt := range df {

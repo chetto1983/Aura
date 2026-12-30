@@ -11,3 +11,6 @@ func (e *InputError) Error() string { return e.Text }
 // ErrNotFound means the workspace has no such record: it never had it, it was deleted, or the id is
 // of another kind of record.
 var ErrNotFound = errors.New("no such record")
+
+// ErrNotAdmin means that only an administrator may do what was asked.
+var ErrNotAdmin = errors.New("only an administrator may")

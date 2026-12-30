@@ -17,6 +17,8 @@ R are the decisions on the reads (2026-12-27), W those on the writes (2026-12-28
 - **R17.** A read that runs out of time (10 s) says to narrow the filter or the search.
 - **R19, R20, R21.** The settings routes answer the recorded flags; a timeout there is a 422.
 - **R22.** Replaced by W9 and W26.
+- **W81.** A record answers every active field of its kind, empty ones as `null` or `[]`, also a field made after the record. Relaticle leaves that one out.
+- **W83.** In a schema the example of a choice field is the first of its own labels, `null` when it has none. Relaticle's is always "In progress" or "Enterprise, EU", refused if sent.
 - **R24.** The pool has at least 10 connections, whatever the processors.
 - **R25.** A search of 1.2 to 2.3 s at 20,000 notes and 50,000 people is accepted.
 
@@ -29,6 +31,7 @@ R are the decisions on the reads (2026-12-27), W those on the writes (2026-12-28
 - **W35.** For +39, `(0)` before a valid ten-digit mobile is dropped.
 - **W36, W45, W51.** What is not one number is refused: a last `/8`, ` - 12` or `(12)` after a number that is whole without it. One separator throughout is one number; a last group of one digit never is part of it. "int. 12" is an extension.
 - **W37.** Characters nobody sees go first.
+- **W61.** A number written without its country code is read as Italian, in the service, its filters and the page; a foreign one is written with its own. W35, W36, W45 and W51 hold for it. Eleven digits that are also an Italian number, as a VAT number beginning 0123, are that number. Known and accepted: a foreign number of ten digits that is also a valid Italian one (`32 2 555 12 12`) is read as Italian, and a short landline written with 39 and no `+` (`39 02 422989`) as a mobile number.
 - **W18.** A write to an encrypted field is refused; it reads as empty.
 - **W19, W40.** Whole numbers are exact, however they are written, or refused.
 - **W33, W39.** An amount is kept to the cent as it was asked for, or refused.
@@ -52,6 +55,8 @@ R are the decisions on the reads (2026-12-27), W those on the writes (2026-12-28
 - **W3.** Owners and assignees are members of the workspace.
 - **W13.** Members are listed by name, then id.
 - **W11.** A list past its limit is refused only if it is longer than what is stored.
+- **W62.** The form's phone has the country beside it: the one the number says, else the last chosen on that device, else the browser's, else Italy.
+- **W70.** A phone and a link field hold up to 5 values, as emails and domains do, whatever their setting says: Relaticle gives one, and a person at work has an office number and a mobile. The setting in the row is not rewritten. A list already longer stays (W11).
 - **W14.** An empty reference is no reference; on update it clears the company or the owner.
 - **W16.** A link to a deleted record can be detached.
 - **W17.** An argument nobody declared is refused.
@@ -70,6 +75,32 @@ R are the decisions on the reads (2026-12-27), W those on the writes (2026-12-28
 - **W12.** The matched value is always kept.
 - **W52.** `account_owner_id` in a row is refused; with `merge` an empty list removes nothing; at most 200 locked values a write and 1,000 values a list.
 - **W53.** One order for every write: the values it brings, then the row.
+
+## Settings: fields and stages
+
+- **W63.** A refusal is in Italian, names the field or the option by its label, and says "la lista è cambiata, ricarica" instead of chat words.
+- **W64.** A field whose name has no Latin letter or digit gets the code `campo`, `campo_1`, …, where Relaticle leaves it empty.
+- **W65.** `replacements: {id: ""}` empties the field on the records of the removed option, as Relaticle. The page never sends it, and the history keeps the old value.
+- **W66.** An option held only by deleted records goes without asking; their value is emptied with a history line, as Relaticle.
+- **W67.** Options of an encrypted field are refused (W18).
+- **W68.** Every write of values takes a shared lock on the fields of its kind: two statements more, so no deal stays on a stage that is gone.
+- **W69.** Two administrators at once on one list: names and options are protected, the order is the last one saved, since the request carries no old order.
+
+## Files
+
+- **W59.** A save never writes to the bucket: the rows of `media` are claimed in the record's own transaction.
+- **W60, W74.** A file no text links any more goes back to pending, and its 24 hours start from then (`created_at`, which the cleaning reads).
+- **W71.** A file is ours by its row and its owner, never by the address in the text: any host with `/media/<uuid>` is read, as Relaticle does, and written back with our address.
+- **W72.** A pending file belongs to who uploaded it: a colleague neither claims it nor finishes its upload.
+- **W73.** A released file remembers its record (`released_by`): a colleague who undoes puts it back there and nowhere else; who uploaded it may also link it in another record.
+- **W75.** A file has its row from `create-upload-url`: nothing is in the bucket without a row, and a row may have no object.
+- **W76.** Content that is refused is answered 204 to the PUT and refused in words by `upload-file`, as Relaticle; it is never stored.
+- **W77.** `upload-file` asked twice for one upload answers the same file.
+- **W78.** A name ends as an accepted type in both tools; the type is the content's.
+- **W79.** `GET /media/{uuid}` without a good signature is 403 whether the file exists or not. An empty PUT is 422.
+- **W80.** Relaticle's limit of 60 uploads an hour is not there.
+- **W82.** A text saved more than 24 hours after its upload keeps a link to a file that is gone, as Relaticle; on one saved from the cockpit, the tap says the file is not there any more.
+- **W84.** Deleting a field of formatted text leaves its files attached to their records, unread and not cleaned. Nobody can make such a field from the cockpit; if that changes, the delete releases them.
 
 ## The card of a delete
 

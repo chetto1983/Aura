@@ -19,7 +19,8 @@ dated back from the moment of the recording, and before that hour none falls on 
 
 `bash scripts/crm_oracle.sh scenarios` records only the writes (`scenarios/`), on the `rows.sql` that is
 already here, in about ten minutes and at any hour. It first asks four of the recorded questions and stops if one is
-answered otherwise. `record` records the scenarios too, on its own new rows.
+answered otherwise. `record` records the scenarios too, on its own new rows. With a prefix, as `scenarios settings-`, it records only the
+scenarios whose name begins so and leaves every other file as it is.
 
 The questions and the records are in `internal/crm/oracle/`. Everything here but this file is replaced
 together, and only when every question got the kind of answer it expects: records, an empty list or a
@@ -39,7 +40,7 @@ counts differ in the three time zones. Ids and times are new each time; the rest
 | `answers/records` | Lists, order, relations, one record, the schema |
 | `answers/filters` | Filters and searches. `each-*` are generated from the schema: one field, one operator, a value that some records have and some do not. `left-out-*` are the filters the Go service refuses on purpose |
 | `answers/overview` | Pipeline, summary, history, stages, fields and their options |
-| `scenarios` | The writes: `create-*`, `update-*`, `link-*`, `delete-*`, `upsert-*`, and one question about the settings. The next section |
+| `scenarios` | The writes: `create-*`, `update-*`, `link-*`, `delete-*`, `upsert-*`, `settings-*` and `files-*`, and one question about the settings. The next section |
 
 An answer file holds the person's email, their role, the call, its arguments, whether it was an error,
 and the answer whole: `structuredContent` and `content` of a tool, `status` and `body` of a REST route. The
@@ -51,7 +52,7 @@ sorted.
 A scenario is a file of a few calls, played one after the other. Each starts from `rows.sql`, so none depends on
 another. A `create-*` one only creates, and reads. A file is
 
-    {"name", "prepare": [SQL], "steps": [{"person", "role", "headers", "call", "arguments", "is_error", "answer", "rows"}]}
+    {"name", "prepare": [SQL], "steps": [{"person", "role", "headers", "call", "arguments", "is_error", "answer", "rows", "bucket"}]}
 
 - `headers` are those sent beside the token and the role: the run and the actor for the agent's calls, none
   for a click in the cockpit or an import. A run's id is written as Aura sends it, `turn-` and a uuid, in
@@ -63,6 +64,11 @@ another. A `create-*` one only creates, and reads. A file is
   "deleted", "id", "before", "after"}`. A row made or taken away has its columns without the null ones, a changed
   one only the columns that changed. Rows with a number for an id come in the order they were written, the others in that of
   their content, since ids made in one millisecond are in no order.
+- `bucket` is what the call changed in the bucket of the files, which each scenario finds empty: `{"change", "key", "size",
+  "type"}`. Relaticle keeps the files there, as compose.yaml has it do, in a Garage of the recorder's own.
+- A `files-*` scenario also uses the signed links, which go without a token: `PUT /mcp/uploads/…` and `GET /media/…`. The
+  call has the marks of the last link that was answered for that address. Of a file read, the headers that reach the
+  browser are kept.
 - `prepare` is SQL to run after `rows.sql`: two scenarios need what no call of Aura's can make, encrypted
   fields and a user outside the workspace.
 
@@ -73,6 +79,9 @@ What is new at every run has a mark in its place (`internal/crm/crmtest/names.go
 | `<id 1>`, `<uuid 1>` | An id made in the scenario, numbered as it first appears: in the answer, then in the rows, the names of an object in alphabetical order. In a later step's arguments the replay puts its own id |
 | `<noteables 1>` | The same for a table that counts its rows |
 | `<now 0000-00-00T00:00:00Z>` | The time of the step, in the form it was written in. `<step 1 …>` is that of an earlier step |
+| `<upload 1>`, `<object 1>` | What `create-upload-url` calls a file still to come, and the name of one in the bucket |
+| `<now+1800 …>`, `<now+300 …>`, `<signature>` | Until when a link opens a file or takes one, and what signs it. In a call, `<expires>` and `<signature>` are those of the link that was answered, and `<another signature>` has its last character changed |
+| `<file pdf>`, `<base64 of pdf>` | A file of `internal/crm/crmtest/samples.go`, made there and never kept here |
 | `<encrypted>` | A value kept encrypted, with a key that was thrown away |
 
 Two recordings are the same byte for byte. Relaticle runs without the worker that an installation has: the queue is
@@ -116,6 +125,7 @@ Of a scenario the entry names the step (`scenarios/create-tags#07`).
 | `create-date`, `create-date-time#08` | A day is written year first, `2026-12-31`, and no other way (W7) |
 | `create-name-kept`, `create-title-kept#02`, `create-name-with-blanks-then-found` | A name has no blanks at its edges, so it is found, and one of blanks alone is refused (W8) |
 | `create-phones-refused#01`, `#13` | Two numbers written with a zero in brackets are read (W9) |
+| `create-phones-refused#02`, `#03`, `#04`, `filters/phone-has-any-without-prefix` | A number written without its country code is Italian, when it is written and when it is looked for (W61) |
 | `create-note-from-*`, `create-task-from-text` | Rich text is Go's own: the attributes in another order, loose text in a paragraph, a `div` and what else a browser puts on a line of its own as a paragraph (W28, W38), `noopener` on a link that opens another window, no style on an image, an address with its scheme in small letters (W10); a number or a yes becomes its text (W25) |
 | `create-company-owner#04`, `create-person-company#03` | An empty reference is none (W14) |
 | `create-tags` | Tags are trimmed, are texts, and one written in other letters is the same tag (W15) |
@@ -139,8 +149,20 @@ Of a scenario the entry names the step (`scenarios/create-tags#07`).
 | `upsert-an-owner`, `upsert-keeps-what-the-file-lacks#02` | A row that names an owner is refused, not saved without it (W17) |
 | `upsert-a-value-of-two-records` | A second record cannot take an email in other letters, so the row finds one and nothing is asked (W20); `TestOldDuplicatesAsk` has the question |
 | `upsert-clashes-with-another-record#03` | An email in other letters is the same email (W20) |
-| `upsert-merges-past-the-limit#02`, `#05` | A list that a merge made longer than its limit may be saved again (W11) |
+| `upsert-merges-past-the-limit#02` | A list that a merge made longer than its limit may be saved again (W11) |
+| `upsert-merges-past-the-limit#05`, `create-phones-refused#14`, `create-links-refused#14` | A phone and a link field hold up to five values (W70) |
 | `upsert-without-the-matched-field-in-the-body#05`, `#06` | The value a row is matched on is always kept, so the same row finds its record again (W12) |
+| `files-*` with `create-upload-url` | A file has its row from when it is announced, and its place in the bucket from when its bytes come: nothing is ever in the bucket without a row, and there is no `tmp/`. The row it ends with is Relaticle's |
+| `files-exchanged-in-a-note`, `files-in-a-task#04`, `files-taken-out-of-a-note` | A file its text no longer links is pending again for a day, and opens; a save never touches the bucket (W59, W60) |
+| `files-uploaded-twice` | A link to upload takes one file, once. `upload-file` asked again answers the same file |
+| `files-finished-by-another-person#03`, `files-of-another-person#02` | A file that no text links yet is of who uploaded it |
+| `files-finished-under-another-name#03`, `files-names-of-another-type` | A name ends as those of the files that can be attached, in one call too |
+| `files-names#25`, `#29`, `files-names-in-three-steps` | A name is kept whole, and `suggested_markdown` shows it as it is |
+| `files-read-links#12`, `#14`, `files-content-refused#13` | A link has its two parameters once each; without a good signature the answer is 403, whether the file is there or not; an empty file is 422 |
+| `files-asked-at-another-address#04`, `#05` | What is kept has the CRM's own address, whichever it was asked at. The signed links of an answer have the caller's |
+| `files-pictures-in-html#07`, `#08` | A picture keeps its attributes in their order, without a style (W10) |
+| `files-in-a-note#12` | The history of one record is all of it (spec 8) |
+| `files-with-an-argument-nobody-declared` | An argument the tool does not declare is refused (W17) |
 
 `crm_oracle.sh back` asks both servers about records that Go wrote, where more shows than the recorded
 rows hold. Those differences are `onTheWayBack` in `internal/crm/crmserver/way_back_differences_test.go`:
@@ -155,7 +177,7 @@ rows hold. Those differences are `onTheWayBack` in `internal/crm/crmserver/way_b
 
 ## How a replay compares a scenario
 
-The replay (`TestReplayCreates`, `-Updates`, `-Links`, `-Deletes`, `-Upserts`) starts each scenario from its own copy of `rows.sql`, sets the clock one second later
+The replay (`TestReplayCreates`, `-Updates`, `-Links`, `-Deletes`, `-Upserts`, `-Settings`, `-Files`) starts each scenario from its own copy of `rows.sql`, sets the clock one second later
 at each step, and puts its own marks. Marks are compared by pairs: what matters is that the id in one place is the id in the
 other place, not the number it got. A scenario of a task still to be written stands in `scenariosNotYet`, by name and task.
 

@@ -5,6 +5,7 @@ package crmserver_test
 import (
 	"net"
 	"net/http"
+	"os"
 	"os/exec"
 	"reflect"
 	"strings"
@@ -63,7 +64,19 @@ func TestTheWayBack(t *testing.T) {
 		t.Errorf("Relaticle says %+v, and said %+v", old.User, metByRelaticle.User)
 	}
 
-	theRecordsComeBack(t, s, pool, database, relaticle, service, base)
+	// Each leaves Relaticle up, for the one after it.
+	t.Run("records", func(t *testing.T) {
+		theRecordsComeBack(t, s, pool, database, relaticle, service, base, "create-", "link-", "update-", "upsert-", "delete-")
+	})
+	t.Run("files", func(t *testing.T) { theFilesComeBack(t, s, pool, relaticle, service, base) })
+	// Apart from the records: these change the fields the others are about. With it the whole run is longer
+	// than 25 minutes, so it is asked for.
+	t.Run("files and settings", func(t *testing.T) {
+		if os.Getenv("AURA_CRM_ORACLE_SETTINGS") != "1" {
+			t.Skip("AURA_CRM_ORACLE_SETTINGS is not 1")
+		}
+		theRecordsComeBack(t, s, pool, database, relaticle, service, base, "files-", "settings-")
+	})
 }
 
 func listenForKeys(t *testing.T, s *service, address string) {

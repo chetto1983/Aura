@@ -1,0 +1,42 @@
+{
+ "name": "settings-options-remove-used",
+ "prepare": [],
+ "steps": [
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "PUT /api/v1/aura/fields/company/01maxk2t8aje0y43smmgrwk713/options",
+   "arguments": {"options":[{"id":"01maxk2t9a3rcckaavqxr8sjty","name":"Centro","was":"Centro"},{"id":"01maxk2t9qkadjbz1dmm023ke8","name":"Sud","was":"Sud"}],"removed":["01maxk2t8vrvgjv22ma0z3423y"],"replacements":{}},
+   "is_error": true,
+   "answer": {"body":{"errors":{"options":["Alcuni record usano ancora \"Nord\", quindi serve un'opzione sostitutiva dal nuovo elenco."]},"message":"Alcuni record usano ancora \"Nord\", quindi serve un'opzione sostitutiva dal nuovo elenco."},"status":422},
+   "rows": []},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "PUT /api/v1/aura/fields/company/01maxk2t8aje0y43smmgrwk713/options",
+   "arguments": {"options":[{"id":"01maxk2t9a3rcckaavqxr8sjty","name":"Centro","was":"Centro"},{"id":"01maxk2t9qkadjbz1dmm023ke8","name":"Sud","was":"Sud"}],"removed":["01maxk2t8vrvgjv22ma0z3423y"],"replacements":{"01maxk2t8vrvgjv22ma0z3423y":"01maxk2t8vrvgjv22ma0z3423y"}},
+   "is_error": true,
+   "answer": {"body":{"errors":{"options":["I record con \"Nord\" devono passare a un'opzione del nuovo elenco."]},"message":"I record con \"Nord\" devono passare a un'opzione del nuovo elenco."},"status":422},
+   "rows": []},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "PUT /api/v1/aura/fields/company/01maxk2t8aje0y43smmgrwk713/options",
+   "arguments": {"options":[{"id":"01maxk2t9a3rcckaavqxr8sjty","name":"Centro","was":"Centro"},{"id":"01maxk2t9qkadjbz1dmm023ke8","name":"Sud","was":"Sud"}],"removed":["01maxk2t8vrvgjv22ma0z3423y"],"replacements":{"01maxk2t8vrvgjv22ma0z3423y":"01zzzzzzzzzzzzzzzzzzzzzzzz"}},
+   "is_error": true,
+   "answer": {"body":{"errors":{"options":["I record con \"Nord\" devono passare a un'opzione del nuovo elenco."]},"message":"I record con \"Nord\" devono passare a un'opzione del nuovo elenco."},"status":422},
+   "rows": []},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "PUT /api/v1/aura/fields/company/01maxk2t8aje0y43smmgrwk713/options",
+   "arguments": {"options":[{"id":"01maxk2t9a3rcckaavqxr8sjty","name":"Centro","was":"Centro"}],"removed":["01maxk2t8vrvgjv22ma0z3423y","01maxk2t9qkadjbz1dmm023ke8"],"replacements":{"01maxk2t8vrvgjv22ma0z3423y":"01maxk2t9qkadjbz1dmm023ke8","01maxk2t9qkadjbz1dmm023ke8":"01maxk2t8vrvgjv22ma0z3423y"}},
+   "is_error": true,
+   "answer": {"body":{"errors":{"options":["I record con \"Nord\" devono passare a un'opzione del nuovo elenco.","I record con \"Sud\" devono passare a un'opzione del nuovo elenco."]},"message":"I record con \"Nord\" devono passare a un'opzione del nuovo elenco. (e 1 altro errore)"},"status":422},
+   "rows": []},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "PUT /api/v1/aura/fields/company/01maxk2t8aje0y43smmgrwk713/options",
+   "arguments": {"options":[{"id":"01maxk2t9a3rcckaavqxr8sjty","name":"Centro","was":"Centro"},{"id":"01maxk2t9qkadjbz1dmm023ke8","name":"Sud","was":"Sud"}],"removed":["01maxk2t8vrvgjv22ma0z3423y"],"replacements":{"01maxk2t8vrvgjv22ma0z3423y":"01maxk2t9qkadjbz1dmm023ke8"}},
+   "is_error": false,
+   "answer": {"body":{"data":{"colors":false,"encrypted":false,"options":[{"color":null,"description":null,"id":"01maxk2t9a3rcckaavqxr8sjty","name":"Centro","records":1},{"color":null,"description":null,"id":"01maxk2t9qkadjbz1dmm023ke8","name":"Sud","records":2}]}},"status":200},
+   "rows": [
+    {"table":"custom_fields","change":"changed","id":"01maxk2t8aje0y43smmgrwk713","before":{"updated_at":"2026-12-28T05:48:27"},"after":{"updated_at":"<now 0000-00-00T00:00:00>"}},
+    {"table":"custom_field_options","change":"deleted","id":"01maxk2t8vrvgjv22ma0z3423y","before":{"created_at":"2026-12-28T05:48:27","custom_field_id":"01maxk2t8aje0y43smmgrwk713","name":"Nord","settings":{"celebrate":null,"color":null,"description":null},"sort_order":0,"tenant_id":"01maxk2cb3yb7wy2anr34drd5c","updated_at":"2026-12-28T05:48:27"}},
+    {"table":"custom_field_values","change":"changed","id":"01maxk2yjyftedpmpzb921tfcy","before":{"string_value":"01maxk2t8vrvgjv22ma0z3423y"},"after":{"string_value":"01maxk2t9qkadjbz1dmm023ke8"}},
+    {"table":"activity_log","change":"created","id":"<activity_log 1>","after":{"attribute_changes":[],"batch_uuid":"<uuid 1>","causer_id":"01maxk2ma5k4g5mw1kmyhdht9y","causer_type":"user","created_at":"<now 0000-00-00T00:00:00>","description":"custom_field_changes","event":"custom_field_changes","log_name":"crm","properties":{"custom_field_changes":[{"code":"zona","label":"Zona","new":{"label":"Sud","value":"01maxk2t9qkadjbz1dmm023ke8"},"old":{"label":"Nord","value":"01maxk2t8vrvgjv22ma0z3423y"},"type":"select"}],"source":"api"},"subject_id":"01maxk2yfv8e1kzh87y3jv9rn0","subject_type":"company","updated_at":"<now 0000-00-00T00:00:00>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}},
+    {"table":"activity_log","change":"created","id":"<activity_log 2>","after":{"attribute_changes":{"old":{"name":"Nord","settings":{"celebrate":null,"color":null,"description":null}}},"batch_uuid":"<uuid 1>","causer_id":"01maxk2ma5k4g5mw1kmyhdht9y","causer_type":"user","created_at":"<now 0000-00-00T00:00:00>","description":"deleted","event":"deleted","log_name":"crm","properties":{"source":"api"},"subject_id":"01maxk2t8vrvgjv22ma0z3423y","subject_type":"custom_field_option","updated_at":"<now 0000-00-00T00:00:00>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ]},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "GET /api/v1/aura/fields/company/01maxk2t8aje0y43smmgrwk713/options",
+   "arguments": {},
+   "is_error": false,
+   "answer": {"body":{"data":{"colors":false,"encrypted":false,"options":[{"color":null,"description":null,"id":"01maxk2t9a3rcckaavqxr8sjty","name":"Centro","records":1},{"color":null,"description":null,"id":"01maxk2t9qkadjbz1dmm023ke8","name":"Sud","records":2}]}},"status":200},
+   "rows": []}
+ ]
+}

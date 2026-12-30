@@ -51,10 +51,9 @@ export function fieldKind(field: CRMSchemaField): FieldKind {
   return KINDS[field.type] ?? 'readonly';
 }
 
-/** The input type a list field's entries take, so a phone keyboard opens for a phone. */
-export function listInputType(field: CRMSchemaField): 'email' | 'tel' | 'url' | 'text' {
+/** The input type a list field's entries take (phones have their own field, CRMPhoneList). */
+export function listInputType(field: CRMSchemaField): 'email' | 'url' | 'text' {
   if (field.type === 'email') return 'email';
-  if (field.type === 'phone') return 'tel';
   return field.type === 'link' ? 'url' : 'text';
 }
 

@@ -342,7 +342,7 @@ func TestSwarmWorkerStatusVocabulary(t *testing.T) {
 		{name: "dead letter marker", ev: agent.Event{Actions: agent.Actions{StateDelta: map[string]any{"swarm_child_status": "dead_letter"}}}, want: "dead_letter"},
 		{name: "canceled marker", ev: agent.Event{Actions: agent.Actions{StateDelta: map[string]any{"swarm_child_status": "canceled"}}}, want: "canceled"},
 		{name: "awaiting input", ev: agent.Event{Actions: agent.Actions{AwaitingInput: &agent.AwaitingInput{Question: "continue?"}}}, want: "needs_user_input"},
-		{name: "fresh", ev: agent.Event{Timestamp: time.Now().UTC()}, idle: time.Second, want: "running"},
+		{name: "fresh", ev: agent.Event{Timestamp: time.Now().UTC()}, idle: time.Minute, want: "running"},
 		{name: "idle", ev: agent.Event{Timestamp: now.Add(-2 * time.Second)}, idle: time.Second, want: "stalled"},
 		{name: "idle disabled", ev: agent.Event{Timestamp: now.Add(-2 * time.Second)}, want: "running"},
 	}

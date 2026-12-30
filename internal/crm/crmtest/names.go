@@ -7,6 +7,7 @@ import (
 	"maps"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -20,8 +21,37 @@ var (
 	digit  = regexp.MustCompile(`\d`)
 	// ciphered is an encrypted value of Laravel's: `{"iv":` and the rest, in base64.
 	ciphered = regexp.MustCompile(`eyJpdiI6[A-Za-z0-9+/=]+`)
-	mark     = regexp.MustCompile(`<(id|uuid) \d+>`)
+	// upload is what create-upload-url calls a file still to come: Relaticle's three parts, or ours, the
+	// uuid it will have with the end of its name.
+	upload = regexp.MustCompile(`\b(?:0[0-9A-Z]{25}\.0[0-9A-Z]{25}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\.[\w.-]+`)
+	// object is an id in capitals with the end of a name after it: a file in the bucket. Alone it is the
+	// example that a schema gives.
+	object    = regexp.MustCompile(`\b0[0-9A-HJKMNP-TV-Z]{25}\.[a-z]+\b`)
+	expires   = regexp.MustCompile(`\bexpires=(\d{10})\b`)
+	signature = regexp.MustCompile(`\bsignature=[0-9a-f]{64}\b`)
+	mark      = regexp.MustCompile(`<(id|uuid|upload|object) \d+>`)
 )
+
+// idForms are the forms of the ids, in the order in which they are looked for.
+var idForms = []struct {
+	kind string
+	form *regexp.Regexp
+}{{"upload", upload}, {"object", object}, {"id", ulid}, {"uuid", uuid}}
+
+// eachID rewrites the ids of a text, and leaves the end of a file's name as it is.
+func eachID(text string, rewrite func(kind, id string) string) string {
+	for _, one := range idForms {
+		text = one.form.ReplaceAllStringFunc(text, func(found string) string {
+			id, end := found, ""
+			if one.kind == "object" {
+				id, end, _ = strings.Cut(found, ".")
+				end = "." + end
+			}
+			return rewrite(one.kind, id) + end
+		})
+	}
+	return text
+}
 
 // Names puts marks in the place of what is new at every run of a scenario, the ids it makes and the
 // time it runs at, so that two runs can be compared:
@@ -30,6 +60,9 @@ var (
 //     `<noteables 1>` those of a table that counts its rows;
 //   - `<now 0000-00-00T00:00:00Z>` is the time of the step, in the form it was written in, and
 //     `<step 1 …>` that of an earlier step;
+//   - `<upload 1>` is a file still to come, and `<object 1>` the name of one in the bucket;
+//   - `<now+1800 …>` is half an hour after the step, until when a link is good, `<now+300 …>` five minutes
+//     after it, and `<signature>` what signs the link;
 //   - `<encrypted>` is a value kept encrypted.
 //
 // An id that the recorded rows or the scenario's own calls hold stays as it is.
@@ -67,8 +100,7 @@ func (n *Names) Step(from, to time.Time) {
 // and of the entries of a list.
 func (n *Names) Mark(value any) any {
 	return walk(value, func(text string) string {
-		text = ulid.ReplaceAllStringFunc(n.markFixed(text), func(id string) string { return n.markID("id", id, id) })
-		return uuid.ReplaceAllStringFunc(text, func(id string) string { return n.markID("uuid", id, id) })
+		return eachID(n.markFixed(text), func(kind, id string) string { return n.markID(kind, id, id) })
 	})
 }
 
@@ -87,7 +119,43 @@ func (n *Names) Unmark(t testing.TB, value any) any {
 
 // markFixed puts the marks that take no number.
 func (n *Names) markFixed(text string) string {
+	text = signature.ReplaceAllString(expires.ReplaceAllStringFunc(text, n.markExpiry), "signature=<signature>")
 	return ciphered.ReplaceAllString(moment.ReplaceAllStringFunc(text, n.markMoment), "<encrypted>")
+}
+
+// markExpiry marks the second until which a link is good.
+func (n *Names) markExpiry(text string) string {
+	seconds, err := strconv.ParseInt(strings.TrimPrefix(text, "expires="), 10, 64)
+	if err != nil {
+		return text
+	}
+	if when, found := n.when(time.Unix(seconds, 0)); found {
+		return "expires=<" + when + ">"
+	}
+	return text
+}
+
+// lives are how long after a step a moment of its own can be: a link to upload and a link to read end then.
+var lives = []time.Duration{0, 5 * time.Minute, 30 * time.Minute}
+
+// when says of which step a moment is.
+func (n *Names) when(at time.Time) (string, bool) {
+	for i, step := range slices.Backward(n.steps) {
+		for _, life := range lives {
+			if began := at.Add(-life); began.Before(step[0]) || began.After(step[1]) {
+				continue
+			}
+			when := "now"
+			if i < len(n.steps)-1 {
+				when = fmt.Sprintf("step %d", i+1)
+			}
+			if life > 0 {
+				when += fmt.Sprintf("+%.0f", life.Seconds())
+			}
+			return when, true
+		}
+	}
+	return "", false
 }
 
 func (n *Names) markID(kind, id, key string) string {
@@ -107,19 +175,13 @@ func (n *Names) markMoment(text string) string {
 	if !read {
 		return text
 	}
-	for i, step := range slices.Backward(n.steps) {
-		if at.Before(step[0]) || at.After(step[1]) {
-			continue
-		}
-		when := "now"
-		if i < len(n.steps)-1 {
-			when = fmt.Sprintf("step %d", i+1)
-		}
-		// The date and the time are of this run. The fraction and the offset are how it is written.
-		written := len(moment.FindStringSubmatch(text)[1])
-		return "<" + when + " " + digit.ReplaceAllString(text[:written], "0") + text[written:] + ">"
+	when, found := n.when(at)
+	if !found {
+		return text
 	}
-	return text
+	// The date and the time are of this run. The fraction and the offset are how it is written.
+	written := len(moment.FindStringSubmatch(text)[1])
+	return "<" + when + " " + digit.ReplaceAllString(text[:written], "0") + text[written:] + ">"
 }
 
 // readMoment reads a time without an offset as UTC.
@@ -136,7 +198,7 @@ func readMoment(text string) (time.Time, bool) {
 // sortKey is a change's content with every id that has no mark yet written the same.
 func (n *Names) sortKey(t testing.TB, change Change) []byte {
 	t.Helper()
-	blind := func(id string) string {
+	blind := func(_, id string) string {
 		switch {
 		case n.known[id]:
 			return id
@@ -147,7 +209,7 @@ func (n *Names) sortKey(t testing.TB, change Change) []byte {
 	}
 	key := []any{change.Change, change.Before, change.After, change.ID}
 	return canonical(t, walk(key, func(text string) string {
-		return uuid.ReplaceAllStringFunc(ulid.ReplaceAllStringFunc(n.markFixed(text), blind), blind)
+		return eachID(n.markFixed(text), blind)
 	}))
 }
 

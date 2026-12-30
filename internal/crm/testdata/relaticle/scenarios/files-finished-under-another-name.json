@@ -1,0 +1,30 @@
+{
+ "name": "files-finished-under-another-name",
+ "prepare": [],
+ "steps": [
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "create-upload-url",
+   "arguments": {"filename":"a.pdf"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"expires_at":"<now+300 0000-00-00T00:00:00+00:00>","headers":{"Content-Type":"application/octet-stream"},"upload_id":"<upload 1>","url":"http://127.0.0.1:8089/mcp/uploads/<upload 1>?expires=<now+300>&signature=<signature>"},"type":"text"}],"structuredContent":{"expires_at":"<now+300 0000-00-00T00:00:00+00:00>","headers":{"Content-Type":"application/octet-stream"},"upload_id":"<upload 1>","url":"http://127.0.0.1:8089/mcp/uploads/<upload 1>?expires=<now+300>&signature=<signature>"}},
+   "rows": []},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {"Content-Type":"application/octet-stream"}, "call": "PUT /mcp/uploads/<upload 1>?expires=<expires>&signature=<signature>",
+   "arguments": {"body":"<file pdf>"},
+   "is_error": false,
+   "answer": {"status":204},
+   "rows": [],
+   "bucket": [
+    {"change":"created","key":"tmp/<upload 1>","size":191,"type":"application/pdf"}
+   ]},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "upload-file",
+   "arguments": {"filename":"programma.exe","upload_id":"<upload 1>"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"file_id":"<uuid 1>","mime_type":"application/pdf","name":"programma.exe","size":191,"suggested_markdown":"[programma.exe](http://127.0.0.1:8089/media/<uuid 1>)","url":"http://127.0.0.1:8089/media/<uuid 1>?expires=<now+1800>&signature=<signature>"},"type":"text"}],"structuredContent":{"file_id":"<uuid 1>","mime_type":"application/pdf","name":"programma.exe","size":191,"suggested_markdown":"[programma.exe](http://127.0.0.1:8089/media/<uuid 1>)","url":"http://127.0.0.1:8089/media/<uuid 1>?expires=<now+1800>&signature=<signature>"}},
+   "rows": [
+    {"table":"media","change":"created","id":"<media 1>","after":{"collection_name":"pending-uploads","conversions_disk":"s3","created_at":"<now 0000-00-00T00:00:00>","custom_properties":{"source":"signed_put","uploaded_by":"01maxk2ma5k4g5mw1kmyhdht9y"},"disk":"s3","file_name":"<object 1>.pdf","generated_conversions":[],"manipulations":[],"mime_type":"application/pdf","model_id":"01maxk2cb3yb7wy2anr34drd5c","model_type":"workspace","name":"programma.exe","order_column":1,"responsive_images":[],"size":191,"updated_at":"<now 0000-00-00T00:00:00>","uuid":"<uuid 1>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ],
+   "bucket": [
+    {"change":"deleted","key":"tmp/<upload 1>","size":191,"type":"application/pdf"},
+    {"change":"created","key":"uploads/<uuid 1>/<object 1>.pdf","size":191,"type":"application/pdf"}
+   ]}
+ ]
+}

@@ -1,3 +1,0 @@
-import{n}from"./rolldown-runtime-EGe-iR-J.js";function t(n){(function(n){n.languages.diff={coord:[/^(?:\*{3}|-{3}|\+{3}).*$/m,/^@@.*@@$/m,/^\d.*$/m]};var t={"deleted-sign":`-`,"deleted-arrow":`<`,"inserted-sign":`+`,"inserted-arrow":`>`,unchanged:` `,diff:`!`};Object.keys(t).forEach(function(e){var r=t[e],i=[];/^\w+$/.test(e)||i.push(/\w+/.exec(e)[0]),e===`diff`&&i.push(`bold`),n.languages.diff[e]={pattern:RegExp(`^(?:[`+r+`].*(?:\r
-?|
-|(?![\\s\\S])))+`,`m`),alias:i,inside:{line:{pattern:/(.)(?=[\s\S]).*(?:\r\n?|\n)?/,lookbehind:!0},prefix:{pattern:/[\s\S]/,alias:/\w+/.exec(e)[0]}}}}),Object.defineProperty(n.languages.diff,"PREFIXES",{value:t})})(n)}function e(){return(e=n((()=>{t.displayName=`diff`,t.aliases=[]})))()}e();export{t as default};

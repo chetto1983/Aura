@@ -60,7 +60,8 @@ func TestStoredRichTextIsAsRecorded(t *testing.T) {
 		for _, write := range recordedWrites(t, field.code, "text_value") {
 			given, ok := asText(write.given)
 			want, stored := write.stored.(string)
-			if !ok || !stored {
+			// What becomes of a link to a file depends on the rows of the files: TestReplayFiles compares it.
+			if !ok || !stored || strings.HasPrefix(write.at, "files-") {
 				continue
 			}
 			compared++

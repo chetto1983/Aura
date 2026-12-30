@@ -12,6 +12,11 @@ var phoneDifferences = map[string]string{
 	// W9: a number that is not valid as written is tried once without the zero in brackets.
 	"create-phones-refused/0":  "+393350000000",
 	"create-phones-refused/12": "+34911234567",
+	// W61: without a country code a number is Italian.
+	"create-phones-refused/1": "+39027654321",
+	"create-phones-refused/2": "+39027654321",
+	"create-phones-refused/3": "+393350000000",
+	"upsert-refused/6":        "+393350000000",
 }
 
 func TestStoredPhoneIsAsRecorded(t *testing.T) {
@@ -54,6 +59,7 @@ func TestStoredPhoneIsOneNumber(t *testing.T) {
 	for _, written := range []string{
 		"+39 02/1234567/8", "+39 02 1234567 - 12", "+39 (0)30/1234567/8", "+49 30/1234567/8", "+39 335/1234567/8", "+39 02 765-43-21 - 8",
 		"+39 02 765 43 21/8", "+39 02/765/4321 - 12", "+39 02/1234567/8/9", "+39 02/765/43/21/8", "+39 02 7654321 - 12 - 13", "+39 02 1234567/8", "+33 1/42/68/53/00/12", "+39 (0)335 1234567 - 8", "+39 02 7654321/8", "+39 02 7654321 / 78", "+39 02 765432/3/4", "+39 02 7654321 - 12", "+39 02 7654321 \u2013 1", "+39 02 7654321- 123",
+		"02 7654321/8", "02 7654321 - 12", "02 7654321 (12)", "02/1234567/8", "3248682055 / 6", "0039 02 7654321/8",
 		"+39 02 7654321 -12", "+39 02 7654321 (12)", "+39 02 7654321(1)", "+39 02 765432\u00a0-\u00a012", "+39 02 7654321 - 12 int. 3",
 	} {
 		_, err := storedPhone(written)
@@ -110,6 +116,50 @@ func TestStoredPhone(t *testing.T) {
 		{"\u202a+39 02 7654321\u202c", "+39027654321"},
 		{"\u200e+39\u200b 02\u00ad 7654321\ufeff", "+39027654321"},
 		{"\u00a0+39 02 7654321\u2007", "+39027654321"},
+		// W61: without a country code a number is Italian.
+		{"3248682055", "+393248682055"},
+		{"324 868 2055", "+393248682055"},
+		{"tel:324.868.2055", "+393248682055"},
+		{"02 7654321", "+39027654321"},
+		{"(02) 7654321", "+39027654321"},
+		{"0141 123456", "+390141123456"},
+		{"02 7654321 int. 12", "+39027654321;ext=12"},
+		{"02 765/43/21", "+39027654321"},
+		{"02/765/43/21", "+39027654321"},
+		{"02 - 7654321", "+39027654321"},
+		{"335 - 1234 - 567", "+393351234567"},
+		{"\u202a02 7654321\u202c", "+39027654321"},
+		// The 00 of a call abroad is read after a + too.
+		{"+0039 02 7654321", "+39027654321"},
+		{"0039 02 7654321", "+39027654321"},
+		{"0049 30 1234567", "+49301234567"},
+		{"39 02 7654321", "+39027654321"},
+		{"393248682055", "+393248682055"},
+		// The two the refusal gives as examples.
+		{"02 1234567", "+39021234567"},
+		{"+41 44 668 18 00", "+41446681800"},
+		{"391 234 5678", "+393912345678"},
+		{"(0)335 0000000", "+393350000000"},
+		{"(0)331 1234567", "+393311234567"},
+		{"0331 1234567", "+3903311234567"},
+		// Eleven or twelve digits that begin with 3 are a voicemail of Italy to Google's data: without
+		// their code they are a number abroad, or a mobile with a digit too many.
+		{"33 1 42 68 53 00", ""},
+		{"34 91 123 45 67", ""},
+		{"351 21 234 5678", ""},
+		{"385 1 234 5678", ""},
+		{"386 1 234 56 78", ""},
+		{"335 12345678", ""},
+		// Ten digits that are a number of Italy too are read as one, though written for Brussels.
+		{"32 2 555 12 12", "+393225551212"},
+		{"12", ""},
+		{"chiamare dopo", ""},
+		{"02 7654321 ufficio", ""},
+		{"800 FLOWERS", ""},
+		{"02 7654321 / 335 0000000", ""},
+		{"+02 7654321", ""},
+		// The digits of a VAT number that is a number of Lanzo too, whose code is 0123, are that number.
+		{"01234567890", "+3901234567890"},
 		// The library would read letters as the keys of a telephone: Rosa is 7672.
 		{"+49 30 123 Rosa", ""},
 		{"+1 800 FLOWERS", ""},

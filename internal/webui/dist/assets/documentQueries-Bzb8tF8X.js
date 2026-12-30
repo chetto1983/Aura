@@ -1,1 +1,0 @@
-import{n}from"./rolldown-runtime-EGe-iR-J.js";function t(n,t){return Promise.all([n.invalidateQueries({queryKey:[`documents`,t]}),n.invalidateQueries({predicate:({queryKey:n})=>n[0]===`documents-labels`&&n[2]===t})])}function e(){return(e=n((()=>{})))()}export{t as n,e as t};

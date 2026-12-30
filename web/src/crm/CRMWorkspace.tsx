@@ -99,6 +99,8 @@ export default function CRMWorkspace() {
   }, []);
 
   useEffect(() => {
+    // Nothing new searched, as when the list opens: a reset would drop what was just picked.
+    if (search === q) return;
     const timer = setTimeout(() => {
       setQ(search);
       setPage(1);
@@ -107,7 +109,7 @@ export default function CRMWorkspace() {
     return () => {
       clearTimeout(timer);
     };
-  }, [search]);
+  }, [search, q]);
 
   const pipeline = entity === 'opportunities' && dealsView === 'pipeline';
   const list = useQuery({

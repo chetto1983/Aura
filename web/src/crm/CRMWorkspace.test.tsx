@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SEARCH_DELAY_MS } from './useSettled';
 import i18n from '@/i18n/i18n';
 import { renderCRM, stubCRM } from '@/test/crmServer';
 import { mediaQueryList } from '@/test/mediaQuery';
@@ -234,6 +235,16 @@ describe('CRMWorkspace', () => {
     await waitFor(() => {
       expect(screen.queryByRole('region', { name: '1 selezionato' })).toBeNull();
     });
+  });
+
+  // The search's delayed reset also ran as the list opened, and dropped what had been picked
+  // meanwhile, with the confirmation open on it.
+  it('keeps a record picked as soon as the list opens', async () => {
+    stubCRM();
+    renderCRM();
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Seleziona Marco Ferraris' }));
+    await act(() => new Promise((resolve) => setTimeout(resolve, SEARCH_DELAY_MS + 50)));
+    expect(screen.getByRole('region', { name: '1 selezionato' })).toBeTruthy();
   });
 
   it('moves the deals picked to a stage', async () => {

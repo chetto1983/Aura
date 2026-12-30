@@ -141,7 +141,7 @@ func TestCreateIsWholeOrNothing(t *testing.T) {
 						if err != nil {
 							t.Fatalf("nothing broken: %v", err)
 						}
-						if want := map[string]int64{"company": 14, "task": 12}[name]; at-1 != want {
+						if want := map[string]int64{"company": 15, "task": 14}[name]; at-1 != want {
 							t.Errorf("%d statements, want %d", at-1, want)
 						}
 						break
@@ -167,7 +167,8 @@ func TestCreateIsWholeOrNothing(t *testing.T) {
 	}
 }
 
-// A create costs the same statements however many fields it fills.
+// A create costs the same statements however many fields it fills. One that brings values shares the lock of
+// its kind's fields and reads them again, two statements; with new tags, which read them again already, one.
 func TestCreateCostsTheSameForOneFieldAndTen(t *testing.T) {
 	t.Parallel()
 	store, caller, pool, statements := writing(t)
@@ -183,7 +184,7 @@ func TestCreateCostsTheSameForOneFieldAndTen(t *testing.T) {
 	one, more := cost("company", `{"name":"Uno","custom_fields":{"icp":true}}`), cost("company", ten)
 	bare, whole := cost("company", `{"name":"Nome"}`), cost("company", everyStatement(t, pool)["company"])
 	task := cost("task", everyStatement(t, pool)["task"])
-	if one != more || bare != 8 || more != 9 || whole != 14 || task != 12 {
+	if one != more || bare != 8 || more != 11 || whole != 15 || task != 14 {
 		t.Errorf("a name %d, one field %d, ten %d, every statement %d, a task with links %d", bare, one, more, whole, task)
 	}
 }

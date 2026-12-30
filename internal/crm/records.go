@@ -102,7 +102,7 @@ func (s *Store) answer(ctx context.Context, c Caller, e *Entity, fields customFi
 	if err != nil {
 		return nil, err
 	}
-	if err := s.addCustomFields(ctx, c.WorkspaceID, fields, append(rows, nested...)); err != nil {
+	if err := s.addCustomFields(ctx, c, fields, append(rows, nested...)); err != nil {
 		return nil, err
 	}
 	return records, nil

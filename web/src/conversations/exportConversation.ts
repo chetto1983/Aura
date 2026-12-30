@@ -5,28 +5,7 @@
 // download named by the server's Content-Disposition (RFC-6266: quoted ASCII
 // fallback + filename*=UTF-8'' extended param — internal/agui/content_disposition.go).
 
-import { downloadBlob } from '@/lib/download';
-
-/**
- * Extract the download filename from an RFC-6266 Content-Disposition value.
- * Prefers the unicode `filename*=UTF-8''…` extended param, falls back to the
- * quoted `filename="…"`, then to the caller's fallback. Never throws: a
- * malformed header or bad percent-encoding degrades to the fallback.
- */
-export function filenameFromContentDisposition(header: string | null, fallback: string): string {
-  if (header === null || header.length === 0) return fallback;
-  const extended = /filename\*=UTF-8''([^;]+)/i.exec(header)?.[1];
-  if (extended !== undefined) {
-    try {
-      const decoded = decodeURIComponent(extended).trim();
-      if (decoded.length > 0) return decoded;
-    } catch {
-      // fall through to the quoted form
-    }
-  }
-  const quoted = /filename="([^"]*)"/i.exec(header)?.[1]?.trim();
-  return quoted !== undefined && quoted.length > 0 ? quoted : fallback;
-}
+import { downloadBlob, filenameFromContentDisposition } from '@/lib/download';
 
 /**
  * GET the Markdown export for a conversation and trigger a browser download.

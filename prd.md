@@ -6347,6 +6347,22 @@ No installation runs it yet.
 - **Not proved:** settings and files, which are the next plan; two people on one record at the same moment outside the database tests; an import of thousands
   of rows; the service under a team's use for days.
 
+**Settings, stages and files in Go, and a phone with its country, measured 2026-12-30**
+(`docs/superpowers/verification/2026-12-30-crm-go-3-settings-files.md`, [decisions](docs/superpowers/specs/2026-12-27-crm-go-rulings.md)).
+No installation runs it yet.
+- **Fields, choices and stages** are changed from the cockpit's settings on Go as on Relaticle: 291 recorded steps are asked again, the rows each one leaves
+  compared. A stage or a choice in use asks where its records go, and no write can land on one that is going: each write of values holds the fields of its kind.
+- **Files of notes and tasks** (pdf, Word, Excel, PowerPoint and pictures, up to 10 MB): 326 recorded steps. A file belongs to its row and its owner, never to the address written in a
+  text. One that no text links is kept 24 hours and then taken away, every hour. Either server opens what the other stored.
+- **The way back holds with files:** after 833 calls written by Go, Relaticle put back on the same tables answers 1,854 questions about 343 records, and
+  965 more after 86 scenarios of files and settings, with no difference beyond the accepted ones, opens Go's files and takes away what Go left unlinked. The service holds 13.6 MiB at the end of it; its image is 66 MB.
+- **A phone without its country code is Italian** (operator, 2026-12-30) in the service, the CSV import and the address book, and the form's box shows the country,
+  the prefix and the number spaced while it is typed. A phone and a link field hold up to 5 values, where Relaticle's own setting says one.
+- **A file opens inside the installed app.** A link in a new window lost the session's cookie and ended on the sign-in page, on Relaticle too: a picture now
+  shows under its text, a PDF is saved with its name. Seen on the operator's Android phone.
+- **Not proved:** an iPhone; a file attached from the phone's gallery; two administrators on one list at the same moment outside the database tests; a file
+  near 10 MB on the VM; the service under a team's use for days.
+
 ## 14. Skills and sharing
 
 Postgres owns catalog and grants; filesystem roots hold bodies. Names are owner-scoped.
@@ -7616,8 +7632,18 @@ three mini PCs for a home server and make a sheet. No run gave the sheet, and th
 - **An empty account** is documented by Claude as a 402 and arrived as a 400 with a sentence. A round that ends so
   now says it (`interrupted_reason = 'credit'`, migration 0207).
 
-What this does not prove: the job done end to end with these changes, which no paid run has shown yet; the wake's
-answer calling a tool that changes state on the VM (its test passes); another model's bytes a token.
+- **What a search gives.** Titles, addresses and two lines each made a worker open page after page. `web_search` now opens
+  its first five results together, five seconds at most, and gives the four parts of each that answer the query best,
+  as LibreChat does. Over that worker's fourteen searches 43 of 70 pages opened, in about a second a search, for
+  5.7 KB against 76 KB of whole pages; shops refuse most often.
+
+With all of it the same request ended on the same VM (mistral-5-flash through OpenRouter): one attempt, 2 minutes and
+39 seconds, 87,761 tokens at the most, and the sheet delivered by the chat's own answer 50 seconds later, while "17 per
+23" had been answered in between. The chat cost $0.022, and the worker about $0.06 by its tokens. It still made 14 searches
+and 18 page reads, 8 of them refused.
+
+What this does not prove: the same with another model, since the model changed together with the code; a run long
+enough to be lightened by the new measure; that the figures in the sheet are right, as two of its sources disagreed.
 
 ## 16. Observability and operator experience
 

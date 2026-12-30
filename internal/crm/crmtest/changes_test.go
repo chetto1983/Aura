@@ -4,6 +4,7 @@ package crmtest
 
 import (
 	"encoding/json"
+	"fmt"
 	"reflect"
 	"testing"
 	"time"
@@ -42,6 +43,37 @@ func TestNamesMarkWhatIsNew(t *testing.T) {
 	}
 	if got := names.Unmark(t, map[string]any{"id": "<id 2>", "ids": []any{"<id 1>"}}); !reflect.DeepEqual(got, map[string]any{"id": otherID, "ids": []any{madeID}}) {
 		t.Errorf("the marks are read as %v", got)
+	}
+}
+
+// What a file brings: the two forms of an upload's name, the name in the bucket, and the two lives of a link.
+func TestNamesMarkFiles(t *testing.T) {
+	const theirs, object = "01MAXWS000000000000000000A.01MAWK000000000000000000AB.a-b.pdf", "01MAWK000000000000000000AC"
+	names := NewNames("")
+	at := time.Date(2026, 12, 27, 21, 4, 5, 0, time.UTC)
+	names.Step(at, at.Add(time.Second))
+	link := func(path string, life time.Duration) string {
+		return fmt.Sprintf("http://crm.test/%s?expires=%d&signature=%064x", path, at.Add(life).Unix(), 7)
+	}
+	marked := names.Mark(map[string]any{
+		"a": theirs, "b": batch + ".pdf", "c": "uploads/" + batch + "/" + object + ".pdf",
+		"d": link("media/"+batch, 30*time.Minute), "e": link("mcp/uploads/"+theirs, 5*time.Minute), "f": "2026-12-27T21:09:05+00:00", "g": "an example is " + object,
+	})
+	want := map[string]any{
+		"a": "<upload 1>", "b": "<upload 2>", "c": "uploads/<uuid 1>/<object 1>.pdf",
+		"d": "http://crm.test/media/<uuid 1>?expires=<now+1800>&signature=<signature>",
+		"e": "http://crm.test/mcp/uploads/<upload 1>?expires=<now+300>&signature=<signature>", "f": "<now+300 0000-00-00T00:00:00+00:00>",
+		"g": "an example is " + object,
+	}
+	if !reflect.DeepEqual(marked, want) {
+		t.Errorf("marked %v\nwant   %v", marked, want)
+	}
+
+	links := Links{}
+	links.Learn(link("media/"+batch, time.Minute))
+	filled := links.Fill(t, "GET /media/"+batch+"?expires=<expires>&signature=<another signature>")
+	if want := fmt.Sprintf("GET /media/%s?expires=%d&signature=%063x0", batch, at.Add(time.Minute).Unix(), 0); filled != want {
+		t.Errorf("a link is filled as %v, want %s", filled, want)
 	}
 }
 

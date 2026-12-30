@@ -74,7 +74,6 @@ describe('the record form', () => {
     });
     expect(fieldKind({ name: '', type: 'rich-editor' })).toBe('rich');
     expect(fieldKind({ name: '', type: 'date-time' })).toBe('date');
-    expect(listInputType({ name: '', type: 'phone' })).toBe('tel');
     expect(listInputType({ name: '', type: 'email' })).toBe('email');
     expect(listInputType({ name: '', type: 'link' })).toBe('url');
     expect(listInputType({ name: '', type: 'domain' })).toBe('text');

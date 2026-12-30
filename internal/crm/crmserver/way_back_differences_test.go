@@ -27,6 +27,9 @@ func onTheWayBack(t *testing.T, pool *pgxpool.Pool, queries map[string]string) [
 			files: []string{name}, settle: searchedAsText(stored, query)})
 	}
 	return append(list,
+		difference{reason: "W81: a record answers every active field empty, one made after it included, where Relaticle leaves it out",
+			files: []string{everyAnswer}, settle: emptyFieldsOfOurs},
+		difference{reason: "each server signs the link to a file its own way", files: []string{everyAnswer}, settle: signaturesAside},
 		difference{reason: "R7: sums are exact to the cent", files: []string{"overview/summary-*"}, settle: summaryToTheCent},
 		difference{reason: "W56: a formatted text in the history keeps its words apart",
 			files: []string{"overview/written-history-note-*", "overview/written-history-task-*"}, settle: changesAsRuled(wordsApart)},
@@ -34,6 +37,62 @@ func onTheWayBack(t *testing.T, pool *pgxpool.Pool, queries map[string]string) [
 			files: []string{"overview/written-history-company-*"}, settle: changesAsRuled(tagsAndAll)},
 		difference{reason: "tags of one rank come in no order", files: []string{"records/schema-company"}, settle: tagsByRank(t, pool)},
 	)
+}
+
+// everyAnswer is the name of any question of the way back, as folder and name.
+const everyAnswer = "*/*"
+
+// emptyFieldsOfOurs drops from Go's answer a custom field that is empty there, null or [], and that
+// Relaticle's record does not have (W81). Never the reverse, never a field with a value.
+func emptyFieldsOfOurs(want, got *answer) { dropEmptyFields(want.Value, got.Value) }
+
+func dropEmptyFields(theirs, ours any) {
+	switch ours := ours.(type) {
+	case map[string]any:
+		their, _ := theirs.(map[string]any)
+		for key, value := range ours {
+			fields, isObject := value.(map[string]any)
+			kept, isThere := their[key].(map[string]any)
+			if key == "custom_fields" && isObject && isThere {
+				for code, field := range fields {
+					list, isList := field.([]any)
+					isEmpty := field == nil || isList && len(list) == 0
+					if _, has := kept[code]; !has && isEmpty {
+						delete(fields, code)
+					}
+				}
+			}
+			dropEmptyFields(their[key], value)
+		}
+	case []any:
+		their, _ := theirs.([]any)
+		for i := range min(len(their), len(ours)) {
+			dropEmptyFields(their[i], ours[i])
+		}
+	}
+}
+
+var signature = regexp.MustCompile(`\?expires=\d+(&amp;|&)signature=[0-9a-f]{64}`)
+
+// signaturesAside reads the links of the two servers as one: each signs with its own scheme, at its own moment.
+func signaturesAside(want, got *answer) {
+	want.Value, got.Value = unsignedValue(want.Value), unsignedValue(got.Value)
+}
+
+func unsignedValue(value any) any {
+	switch value := value.(type) {
+	case string:
+		return signature.ReplaceAllString(value, "?signed")
+	case []any:
+		for i := range value {
+			value[i] = unsignedValue(value[i])
+		}
+	case map[string]any:
+		for key := range value {
+			value[key] = unsignedValue(value[key])
+		}
+	}
+	return value
 }
 
 // storedIn is the formatted texts of a record, as the rows hold them.

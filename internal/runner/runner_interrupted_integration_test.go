@@ -10,6 +10,7 @@ import (
 
 	"github.com/chetto1983/aura/internal/agent/agenttest"
 	"github.com/chetto1983/aura/internal/conversations"
+	"github.com/chetto1983/aura/internal/llm/openai_compat"
 )
 
 // Every reason the runner can write passes the real column CHECK (migration 0164). A code the Go
@@ -23,6 +24,7 @@ func TestEveryInterruptedReasonPassesTheColumnCheck(t *testing.T) {
 		conversations.InterruptedTimeout:     context.DeadlineExceeded,
 		conversations.InterruptedUnavailable: errors.New(`{"type":"service_unavailable_error","message":"Our servers are currently overloaded."}`),
 		conversations.InterruptedPermission:  errors.New("401 unauthorized"),
+		conversations.InterruptedCredit:      &openai_compat.HTTPError{StatusCode: 402, Body: `{"error":{"message":"Insufficient credits"}}`},
 		conversations.InterruptedInvalid:     errors.New("invalid request body"),
 		conversations.InterruptedInternal:    errors.New("boom"),
 	}

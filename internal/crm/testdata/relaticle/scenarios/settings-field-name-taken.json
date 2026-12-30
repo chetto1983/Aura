@@ -1,0 +1,52 @@
+{
+ "name": "settings-field-name-taken",
+ "prepare": [],
+ "steps": [
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "POST /api/v1/aura/fields/company",
+   "arguments": {"name":"Zona","type":"text"},
+   "is_error": true,
+   "answer": {"body":{"errors":{"name":["Esiste già un campo chiamato \"Zona\" su company. I nomi dei campi devono essere unici per entità. Scegli un altro nome, oppure modifica il campo esistente."]},"message":"Esiste già un campo chiamato \"Zona\" su company. I nomi dei campi devono essere unici per entità. Scegli un altro nome, oppure modifica il campo esistente."},"status":422},
+   "rows": []},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "POST /api/v1/aura/fields/company",
+   "arguments": {"name":"zONA","type":"text"},
+   "is_error": true,
+   "answer": {"body":{"errors":{"name":["Esiste già un campo chiamato \"zONA\" su company. I nomi dei campi devono essere unici per entità. Scegli un altro nome, oppure modifica il campo esistente."]},"message":"Esiste già un campo chiamato \"zONA\" su company. I nomi dei campi devono essere unici per entità. Scegli un altro nome, oppure modifica il campo esistente."},"status":422},
+   "rows": []},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "POST /api/v1/aura/fields/company",
+   "arguments": {"name":"  Zona  ","type":"text"},
+   "is_error": true,
+   "answer": {"body":{"errors":{"name":["Esiste già un campo chiamato \"Zona\" su company. I nomi dei campi devono essere unici per entità. Scegli un altro nome, oppure modifica il campo esistente."]},"message":"Esiste già un campo chiamato \"Zona\" su company. I nomi dei campi devono essere unici per entità. Scegli un altro nome, oppure modifica il campo esistente."},"status":422},
+   "rows": []},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "POST /api/v1/aura/fields/company",
+   "arguments": {"name":"Vecchio codice","type":"text"},
+   "is_error": true,
+   "answer": {"body":{"errors":{"name":["Esiste già un campo chiamato \"Vecchio codice\" su company. I nomi dei campi devono essere unici per entità. Scegli un altro nome, oppure modifica il campo esistente."]},"message":"Esiste già un campo chiamato \"Vecchio codice\" su company. I nomi dei campi devono essere unici per entità. Scegli un altro nome, oppure modifica il campo esistente."},"status":422},
+   "rows": []},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "POST /api/v1/aura/fields/company",
+   "arguments": {"name":"Dipendenti","type":"text"},
+   "is_error": true,
+   "answer": {"body":{"errors":{"name":["Esiste già un campo chiamato \"Dipendenti\" su company. I nomi dei campi devono essere unici per entità. Scegli un altro nome, oppure modifica il campo esistente."]},"message":"Esiste già un campo chiamato \"Dipendenti\" su company. I nomi dei campi devono essere unici per entità. Scegli un altro nome, oppure modifica il campo esistente."},"status":422},
+   "rows": []},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "POST /api/v1/aura/fields/company",
+   "arguments": {"name":"ICP","type":"text"},
+   "is_error": true,
+   "answer": {"body":{"errors":{"name":["Esiste già un campo chiamato \"ICP\" su company. I nomi dei campi devono essere unici per entità. Scegli un altro nome, oppure modifica il campo esistente."]},"message":"Esiste già un campo chiamato \"ICP\" su company. I nomi dei campi devono essere unici per entità. Scegli un altro nome, oppure modifica il campo esistente."},"status":422},
+   "rows": []},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "POST /api/v1/aura/fields/people",
+   "arguments": {"name":"Zona","type":"text"},
+   "is_error": false,
+   "answer": {"body":{"data":{"active":true,"code":"zona","currency":null,"id":"<id 1>","name":"Zona","system":false,"type":"text"}},"status":201},
+   "rows": [
+    {"table":"custom_fields","change":"created","id":"<id 1>","after":{"active":true,"code":"zona","created_at":"<now 0000-00-00T00:00:00>","entity_type":"people","name":"Zona","settings":{"additional":[],"allow_multiple":false,"enable_option_colors":false,"encrypted":false,"list_toggleable_hidden":false,"max_values":1,"searchable":false,"unique_per_entity_type":false,"visible_in_list":true,"visible_in_view":true},"sort_order":7,"system_defined":false,"tenant_id":"01maxk2cb3yb7wy2anr34drd5c","type":"text","updated_at":"<now 0000-00-00T00:00:00>"}},
+    {"table":"activity_log","change":"created","id":"<activity_log 1>","after":{"attribute_changes":{"attributes":{"active":true,"name":"Zona","settings":{"additional":[],"allow_multiple":false,"enable_option_colors":false,"encrypted":false,"list_toggleable_hidden":false,"max_values":1,"searchable":false,"unique_per_entity_type":false,"visible_in_list":true,"visible_in_view":true}}},"batch_uuid":"<uuid 1>","causer_id":"01maxk2ma5k4g5mw1kmyhdht9y","causer_type":"user","created_at":"<now 0000-00-00T00:00:00>","description":"created","event":"created","log_name":"crm","properties":{"source":"api"},"subject_id":"<id 1>","subject_type":"custom_field","updated_at":"<now 0000-00-00T00:00:00>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ]},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "POST /api/v1/aura/fields/company",
+   "arguments": {"name":"Nome","type":"text"},
+   "is_error": false,
+   "answer": {"body":{"data":{"active":true,"code":"nome","currency":null,"id":"<id 2>","name":"Nome","system":false,"type":"text"}},"status":201},
+   "rows": [
+    {"table":"custom_fields","change":"created","id":"<id 2>","after":{"active":true,"code":"nome","created_at":"<now 0000-00-00T00:00:00>","entity_type":"company","name":"Nome","settings":{"additional":[],"allow_multiple":false,"enable_option_colors":false,"encrypted":false,"list_toggleable_hidden":false,"max_values":1,"searchable":false,"unique_per_entity_type":false,"visible_in_list":true,"visible_in_view":true},"sort_order":24,"system_defined":false,"tenant_id":"01maxk2cb3yb7wy2anr34drd5c","type":"text","updated_at":"<now 0000-00-00T00:00:00>"}},
+    {"table":"activity_log","change":"created","id":"<activity_log 2>","after":{"attribute_changes":{"attributes":{"active":true,"name":"Nome","settings":{"additional":[],"allow_multiple":false,"enable_option_colors":false,"encrypted":false,"list_toggleable_hidden":false,"max_values":1,"searchable":false,"unique_per_entity_type":false,"visible_in_list":true,"visible_in_view":true}}},"batch_uuid":"<uuid 2>","causer_id":"01maxk2ma5k4g5mw1kmyhdht9y","causer_type":"user","created_at":"<now 0000-00-00T00:00:00>","description":"created","event":"created","log_name":"crm","properties":{"source":"api"},"subject_id":"<id 2>","subject_type":"custom_field","updated_at":"<now 0000-00-00T00:00:00>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ]}
+ ]
+}

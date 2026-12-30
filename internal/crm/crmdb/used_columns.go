@@ -80,4 +80,12 @@ var usedColumns = []struct{ table, kind, columns string }{
 	{"activity_log", "json", "attribute_changes properties"},
 	{"activity_log", moment, "created_at updated_at"},
 	{"activity_log", "uuid", "batch_uuid"},
+	{"media", "bigint", "id size"},
+	{"media", shortText, "model_type collection_name name file_name mime_type disk conversions_disk"},
+	{"media", "character varying(36)", "model_id"},
+	{"media", "uuid", "uuid"},
+	{"media", "json", "manipulations custom_properties generated_conversions responsive_images"},
+	{"media", "integer", "order_column"},
+	{"media", ulid, "workspace_id"},
+	{"media", moment, "created_at updated_at"},
 }

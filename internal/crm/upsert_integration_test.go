@@ -47,7 +47,7 @@ func TestWhatARowOfAnImportCosts(t *testing.T) {
 		"5 the same company":                  cost(companies, "riga.example", company("mai usata prima", "Uno"), false),
 	}
 	want := map[string]int64{
-		"1 a new person": 12, "2 the same row": 12, "3 another title": 15, "4 a new company, tag, text, domains": 15, "5 the same company": 13,
+		"1 a new person": 14, "2 the same row": 14, "3 another title": 17, "4 a new company, tag, text, domains": 16, "5 the same company": 15,
 	}
 	for row, statements := range want {
 		if got[row] != statements {

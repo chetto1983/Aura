@@ -1,1 +1,0 @@
-import{n}from"./rolldown-runtime-EGe-iR-J.js";import{n as e,t}from"./t4-templating-Do2XNADu.js";import{n as r,t as i}from"./vbnet-BKPSZpfE.js";function a(n){n.register(e),n.register(r),n.languages[`t4-vb`]=n.languages[`t4-templating`].createT4(`vbnet`)}function o(){return(o=n((()=>{t(),i(),a.displayName=`t4-vb`,a.aliases=[]})))()}o();export{a as default};

@@ -253,15 +253,17 @@ fi
 
 if [ "$CRM_SERVER" = go ]; then
   ledger=mcp-live-crm-go
-  # All of TestCRMLive* but three: the two that add and change fields through routes the Go service
-  # does not have yet, and the pinned tool list, which is Relaticle's: it has the two upload tools the
-  # service does not serve yet and two the spec drops. go test passes a -run that matches nothing, so
-  # each of these is looked for in the output afterwards.
+  # All of TestCRMLive*; the pinned tool list is Relaticle's less the two tools that the spec
+  # drops. This run has no bucket: no scenario attaches a file. go test passes a -run that
+  # matches nothing, so each of these is looked for in the output afterwards.
   scenarios=(
+    TestCRMLiveSignsEachIdentityIntoTheTeam/the_image_serves_the_pinned_tools
     TestCRMLiveSignsEachIdentityIntoTheTeam/a_token_that_names_nobody_is_refused
     TestCRMLiveSignsEachIdentityIntoTheTeam/racing_first_calls_make_one_person
     TestCRMLiveSignsEachIdentityIntoTheTeam/two_people_write_the_same_records
     TestCRMLiveSignsEachIdentityIntoTheTeam/each_call_seats_the_role_Aura_sends
+    "TestCRMLiveSignsEachIdentityIntoTheTeam/an_administrator's_field,_hidden,_shown_and_deleted"
+    TestCRMLiveSignsEachIdentityIntoTheTeam/a_currency_field_offers_the_currencies_in_use
     "TestCRMLiveSignsEachIdentityIntoTheTeam/a_record's_history_tells_the_agent_from_a_click"
     TestCRMLiveSpeaksItalian/the_schema_names_fields_and_stages_in_Italian
     TestCRMLiveSpeaksItalian/a_validation_error_is_Italian

@@ -132,6 +132,9 @@ func (s *Store) update(ctx context.Context, c Caller, o Origin, e Entity, own lo
 	if err := s.write(ctx, c, e, held, found, saved); err != nil {
 		return err
 	}
+	if err := s.moveFiles(ctx, c, saved, checked.files); err != nil {
+		return err
+	}
 	if err := s.relink(ctx, c, e, &saved, found.links, checked.names); err != nil {
 		return err
 	}

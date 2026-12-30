@@ -9,8 +9,10 @@ import (
 	"time"
 	_ "time/tzdata" // the image has no zone files
 
+	"github.com/chetto1983/aura/internal/crm"
 	"github.com/chetto1983/aura/internal/crm/crmserver"
 	"github.com/chetto1983/aura/internal/mcpresource"
+	"github.com/chetto1983/aura/internal/objectstore"
 )
 
 const (
@@ -21,6 +23,17 @@ const (
 type config struct {
 	databaseURL, baseURL, listen, timezone string
 	resource                               mcpresource.Config
+	files                                  filesConfig
+}
+
+// filesConfig is where the files of the CRM are and what their links are signed with. The
+// bucket's variables have the names compose.yaml already gives this container.
+type filesConfig struct {
+	signer *crm.Signer
+	bucket string
+	store  objectstore.S3Config
+	// missing are the variables that are not set. With any, the CRM works and keeps no files.
+	missing []string
 }
 
 // configFromEnv reads the environment, and names everything wrong with it at once.
@@ -51,6 +64,9 @@ func configFromEnv() (config, error) {
 	if cfg.databaseURL, err = withPassword(address, password); err != nil {
 		wrong = append(wrong, err)
 	}
+	if cfg.files, err = filesFromEnv(); err != nil {
+		wrong = append(wrong, err)
+	}
 	// "Local" is the machine's zone to Go and nothing to Postgres.
 	if _, err := time.LoadLocation(cfg.timezone); err != nil || cfg.timezone == "Local" {
 		wrong = append(wrong, fmt.Errorf("AURA_CRM_TIMEZONE is %q, want a name such as Europe/Rome", cfg.timezone))
@@ -64,6 +80,31 @@ func configFromEnv() (config, error) {
 		Scope: tokenScope, RequiredClaims: crmserver.RequiredClaims,
 	}
 	return cfg, nil
+}
+
+func filesFromEnv() (filesConfig, error) {
+	var files filesConfig
+	needed := func(name string) string {
+		value := strings.TrimSpace(os.Getenv(name))
+		if value == "" {
+			files.missing = append(files.missing, name)
+		}
+		return value
+	}
+	key := needed("AURA_CRM_APP_KEY")
+	files.bucket = needed("AWS_BUCKET")
+	files.store = objectstore.S3Config{
+		Endpoint: needed("AWS_ENDPOINT"), AccessKey: needed("AWS_ACCESS_KEY_ID"), SecretKey: needed("AWS_SECRET_ACCESS_KEY"),
+		Region: optional("AWS_DEFAULT_REGION", "garage"), PathStyle: true,
+	}
+	if len(files.missing) > 0 {
+		return files, nil
+	}
+	var err error
+	if files.signer, err = crm.NewSigner(key); err != nil {
+		return files, fmt.Errorf("AURA_CRM_APP_KEY: %w", err)
+	}
+	return files, nil
 }
 
 func optional(name, fallback string) string {

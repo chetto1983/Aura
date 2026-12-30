@@ -30,6 +30,8 @@ const (
 	amountLimit = 1e15
 	// mostEntries is how many values a call may list in one place: each is compared with the others.
 	mostEntries = 1000
+	// mostNumbers is how many phones or links a field holds: a person at work has an office number and a mobile.
+	mostNumbers = 5
 )
 
 // Each is said after the field's label, as the end of a sentence.
@@ -368,17 +370,23 @@ func (f field) several(sent any, had int) ([]string, error) {
 		}
 	}
 	if most := f.limit(); most > 0 && len(list) > max(most, had) {
-		return nil, fmt.Errorf("prende al massimo %d valori, non %d", max(most, had), len(list))
+		most, word := max(most, had), "valori"
+		if most == 1 {
+			word = "valore"
+		}
+		return nil, fmt.Errorf("prende al massimo %d %s, non %d", most, word, len(list))
 	}
 	return list, nil
 }
 
 // limit is how many values the field holds, zero for as many as one likes. The settings of a choice and
-// of tags say one, and mean nothing.
+// of tags say one, and mean nothing; a phone and a link take more than theirs say.
 func (f field) limit() int {
 	switch {
 	case f.Type == tagsType || fieldKinds[f.Type].choice:
 		return 0
+	case f.Type == "phone" || f.Type == "link":
+		return mostNumbers
 	case f.Several:
 		return max(f.Most, 1)
 	}
