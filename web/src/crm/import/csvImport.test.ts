@@ -120,11 +120,10 @@ describe('the values', () => {
   };
 
   it('splits a list cell, refuses a malformed email, and writes a phone as the CRM takes it', () => {
-    vi.spyOn(navigator, 'language', 'get').mockReturnValue('it-IT');
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('en-US');
     expect(cellValue(field('emails'), 'a@b.it; c@d.it, a@b.it')).toEqual(['a@b.it', 'c@d.it']);
     expect(cellValue(field('emails'), 'not an email')).toBeUndefined();
-    // Relaticle refuses a phone without its country code (src/crm/phone.ts): a local one is read
-    // in the browser's country.
+    // A number without its country code is Italian (W61), whatever the browser.
     expect(cellValue(field('phone_number'), '+39 011 555 0123; 339 744 0232')).toEqual([
       '+390115550123',
       '+393397440232',
@@ -133,6 +132,16 @@ describe('the values', () => {
       '+390115550123',
     ]);
     expect(cellValue(field('phone_number'), '+39 011 555 0123; centralino')).toBeUndefined();
+    expect(cellValue(field('phone_number'), '3248682055; 02/765/43/21')).toEqual([
+      '+393248682055',
+      '+39027654321',
+    ]);
+    expect(cellValue(field('phone_number'), '02 7654321/8')).toBeUndefined();
+    expect(cellValue(field('phone_number'), '33 1 42 68 53 00')).toBeUndefined();
+    // Where a cell differs from the service's one number: it is a list, split at a comma or a
+    // semicolon, so an extension set off by one is read as an entry of its own, and refused.
+    expect(cellValue(field('phone_number'), '02 7654321, int. 12')).toBeUndefined();
+    expect(cellValue(field('phone_number'), '02 7654321 int. 12')).toEqual(['+39027654321;ext=12']);
   });
 
   it('reads yes and no, Italian and plain numbers, Italian and ISO dates, a choice by its label', () => {

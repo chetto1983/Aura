@@ -40,8 +40,8 @@ func TestCrmAnnotations(t *testing.T) {
 			t.Errorf("%s: its annotations give mutating %t destructive %t, the table %t %t", tool.Name, mutating, destructive, wantMutating, wantDestructive)
 		}
 	}
-	// Creates, updates, attaches and detaches; deletes.
-	if seen[mcpActionMutate] != 14 || seen[mcpActionDestructive] != 5 || seen[mcpActionRead] == 0 {
+	// Creates, updates, attaches, detaches and the two that store a file; deletes.
+	if seen[mcpActionMutate] != 16 || seen[mcpActionDestructive] != 5 || seen[mcpActionRead] == 0 {
 		t.Errorf("the service serves %v by class", seen)
 	}
 }

@@ -34,8 +34,12 @@ func New(store *crm.Store, cfg mcpresource.Config, verify auth.TokenVerifier) ht
 	server := NewMCP(store)
 	// A list answers whole texts, and Go writes six bytes for each of their marks.
 	cfg.JSONResponse = true
-	mux := mcpresource.Mux(cfg, verify, maxBodyBytes, server, signedIn(store))
+	// The routes have no such call: theirs is the config without it.
+	tools := cfg
+	tools.Large = &mcpresource.LargeCall{Tool: uploadFileTool, MaxBody: largestCall, AtOnce: filesAtOnce}
+	mux := mcpresource.Mux(tools, verify, maxBodyBytes, server, signedIn(store))
 	mux.Handle("/api/v1/", mcpresource.Handler(cfg, verify, maxBodyBytes, signedIn(store)(restRoutes(store))))
+	addFileRoutes(mux, store)
 	return mux
 }
 
@@ -47,6 +51,7 @@ func NewMCP(store *crm.Store) *mcp.Server {
 	addSearchTool(server, store)
 	addCreateTools(server, store)
 	addChangeTools(server, store)
+	addFileTools(server, store)
 	return server
 }
 
@@ -75,6 +80,7 @@ func signedIn(store *crm.Store) func(http.Handler) http.Handler {
 				http.Error(w, "Il CRM non è disponibile, riprova tra poco.", http.StatusServiceUnavailable)
 				return
 			}
+			caller.Base = "http://" + r.Host
 			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), callerKey{}, caller)))
 		})
 	}

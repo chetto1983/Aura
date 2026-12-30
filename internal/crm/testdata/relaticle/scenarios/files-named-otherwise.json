@@ -1,0 +1,141 @@
+{
+ "name": "files-named-otherwise",
+ "prepare": [],
+ "steps": [
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "upload-file",
+   "arguments": {"base64":"<base64 of png>","filename":"p.jpg"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"file_id":"<uuid 1>","mime_type":"image/png","name":"p.jpg","size":92,"suggested_markdown":"![p.jpg](http://127.0.0.1:8089/media/<uuid 1>)","url":"http://127.0.0.1:8089/media/<uuid 1>?expires=<now+1800>&signature=<signature>"},"type":"text"}],"structuredContent":{"file_id":"<uuid 1>","mime_type":"image/png","name":"p.jpg","size":92,"suggested_markdown":"![p.jpg](http://127.0.0.1:8089/media/<uuid 1>)","url":"http://127.0.0.1:8089/media/<uuid 1>?expires=<now+1800>&signature=<signature>"}},
+   "rows": [
+    {"table":"media","change":"created","id":"<media 1>","after":{"collection_name":"pending-uploads","conversions_disk":"s3","created_at":"<now 0000-00-00T00:00:00>","custom_properties":{"source":"base64","uploaded_by":"01maxk2ma5k4g5mw1kmyhdht9y"},"disk":"s3","file_name":"<object 1>.png","generated_conversions":[],"manipulations":[],"mime_type":"image/png","model_id":"01maxk2cb3yb7wy2anr34drd5c","model_type":"workspace","name":"p.jpg","order_column":1,"responsive_images":[],"size":92,"updated_at":"<now 0000-00-00T00:00:00>","uuid":"<uuid 1>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ],
+   "bucket": [
+    {"change":"created","key":"uploads/<uuid 1>/<object 1>.png","size":92,"type":"image/png"}
+   ]},
+  {"person": "bruno@aura-misura.test", "role": "member", "headers": {}, "call": "GET /media/<uuid 1>?expires=<expires>&signature=<signature>",
+   "arguments": {},
+   "is_error": false,
+   "answer": {"body":"<file png>","headers":{"Cache-Control":"no-store, private","Content-Disposition":"inline; filename=p.jpg","Content-Length":"92","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; sandbox","Content-Type":"image/png","X-Content-Type-Options":"nosniff"},"status":200},
+   "rows": []},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "upload-file",
+   "arguments": {"base64":"<base64 of jpeg>","filename":"p.png"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"file_id":"<uuid 2>","mime_type":"image/jpeg","name":"p.png","size":672,"suggested_markdown":"![p.png](http://127.0.0.1:8089/media/<uuid 2>)","url":"http://127.0.0.1:8089/media/<uuid 2>?expires=<now+1800>&signature=<signature>"},"type":"text"}],"structuredContent":{"file_id":"<uuid 2>","mime_type":"image/jpeg","name":"p.png","size":672,"suggested_markdown":"![p.png](http://127.0.0.1:8089/media/<uuid 2>)","url":"http://127.0.0.1:8089/media/<uuid 2>?expires=<now+1800>&signature=<signature>"}},
+   "rows": [
+    {"table":"media","change":"created","id":"<media 2>","after":{"collection_name":"pending-uploads","conversions_disk":"s3","created_at":"<now 0000-00-00T00:00:00>","custom_properties":{"source":"base64","uploaded_by":"01maxk2ma5k4g5mw1kmyhdht9y"},"disk":"s3","file_name":"<object 2>.jpg","generated_conversions":[],"manipulations":[],"mime_type":"image/jpeg","model_id":"01maxk2cb3yb7wy2anr34drd5c","model_type":"workspace","name":"p.png","order_column":2,"responsive_images":[],"size":672,"updated_at":"<now 0000-00-00T00:00:00>","uuid":"<uuid 2>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ],
+   "bucket": [
+    {"change":"created","key":"uploads/<uuid 2>/<object 2>.jpg","size":672,"type":"image/jpeg"}
+   ]},
+  {"person": "bruno@aura-misura.test", "role": "member", "headers": {}, "call": "GET /media/<uuid 2>?expires=<expires>&signature=<signature>",
+   "arguments": {},
+   "is_error": false,
+   "answer": {"body":"<file jpeg>","headers":{"Cache-Control":"no-store, private","Content-Disposition":"inline; filename=p.png","Content-Length":"672","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; sandbox","Content-Type":"image/jpeg","X-Content-Type-Options":"nosniff"},"status":200},
+   "rows": []},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "upload-file",
+   "arguments": {"base64":"<base64 of png>","filename":"p.pdf"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"file_id":"<uuid 3>","mime_type":"image/png","name":"p.pdf","size":92,"suggested_markdown":"![p.pdf](http://127.0.0.1:8089/media/<uuid 3>)","url":"http://127.0.0.1:8089/media/<uuid 3>?expires=<now+1800>&signature=<signature>"},"type":"text"}],"structuredContent":{"file_id":"<uuid 3>","mime_type":"image/png","name":"p.pdf","size":92,"suggested_markdown":"![p.pdf](http://127.0.0.1:8089/media/<uuid 3>)","url":"http://127.0.0.1:8089/media/<uuid 3>?expires=<now+1800>&signature=<signature>"}},
+   "rows": [
+    {"table":"media","change":"created","id":"<media 3>","after":{"collection_name":"pending-uploads","conversions_disk":"s3","created_at":"<now 0000-00-00T00:00:00>","custom_properties":{"source":"base64","uploaded_by":"01maxk2ma5k4g5mw1kmyhdht9y"},"disk":"s3","file_name":"<object 3>.png","generated_conversions":[],"manipulations":[],"mime_type":"image/png","model_id":"01maxk2cb3yb7wy2anr34drd5c","model_type":"workspace","name":"p.pdf","order_column":3,"responsive_images":[],"size":92,"updated_at":"<now 0000-00-00T00:00:00>","uuid":"<uuid 3>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ],
+   "bucket": [
+    {"change":"created","key":"uploads/<uuid 3>/<object 3>.png","size":92,"type":"image/png"}
+   ]},
+  {"person": "bruno@aura-misura.test", "role": "member", "headers": {}, "call": "GET /media/<uuid 3>?expires=<expires>&signature=<signature>",
+   "arguments": {},
+   "is_error": false,
+   "answer": {"body":"<file png>","headers":{"Cache-Control":"no-store, private","Content-Disposition":"inline; filename=p.pdf","Content-Length":"92","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; sandbox","Content-Type":"image/png","X-Content-Type-Options":"nosniff"},"status":200},
+   "rows": []},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "upload-file",
+   "arguments": {"base64":"<base64 of pdf>","filename":"p.png"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"file_id":"<uuid 4>","mime_type":"application/pdf","name":"p.png","size":191,"suggested_markdown":"[p.png](http://127.0.0.1:8089/media/<uuid 4>)","url":"http://127.0.0.1:8089/media/<uuid 4>?expires=<now+1800>&signature=<signature>"},"type":"text"}],"structuredContent":{"file_id":"<uuid 4>","mime_type":"application/pdf","name":"p.png","size":191,"suggested_markdown":"[p.png](http://127.0.0.1:8089/media/<uuid 4>)","url":"http://127.0.0.1:8089/media/<uuid 4>?expires=<now+1800>&signature=<signature>"}},
+   "rows": [
+    {"table":"media","change":"created","id":"<media 4>","after":{"collection_name":"pending-uploads","conversions_disk":"s3","created_at":"<now 0000-00-00T00:00:00>","custom_properties":{"source":"base64","uploaded_by":"01maxk2ma5k4g5mw1kmyhdht9y"},"disk":"s3","file_name":"<object 4>.pdf","generated_conversions":[],"manipulations":[],"mime_type":"application/pdf","model_id":"01maxk2cb3yb7wy2anr34drd5c","model_type":"workspace","name":"p.png","order_column":4,"responsive_images":[],"size":191,"updated_at":"<now 0000-00-00T00:00:00>","uuid":"<uuid 4>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ],
+   "bucket": [
+    {"change":"created","key":"uploads/<uuid 4>/<object 4>.pdf","size":191,"type":"application/pdf"}
+   ]},
+  {"person": "bruno@aura-misura.test", "role": "member", "headers": {}, "call": "GET /media/<uuid 4>?expires=<expires>&signature=<signature>",
+   "arguments": {},
+   "is_error": false,
+   "answer": {"body":"<file pdf>","headers":{"Cache-Control":"no-store, private","Content-Disposition":"attachment; filename=p.png","Content-Length":"191","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; sandbox","Content-Type":"application/pdf","X-Content-Type-Options":"nosniff"},"status":200},
+   "rows": []},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "upload-file",
+   "arguments": {"base64":"<base64 of docx>","filename":"p.xlsx"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"file_id":"<uuid 5>","mime_type":"application/vnd.openxmlformats-officedocument.wordprocessingml.document","name":"p.xlsx","size":488,"suggested_markdown":"[p.xlsx](http://127.0.0.1:8089/media/<uuid 5>)","url":"http://127.0.0.1:8089/media/<uuid 5>?expires=<now+1800>&signature=<signature>"},"type":"text"}],"structuredContent":{"file_id":"<uuid 5>","mime_type":"application/vnd.openxmlformats-officedocument.wordprocessingml.document","name":"p.xlsx","size":488,"suggested_markdown":"[p.xlsx](http://127.0.0.1:8089/media/<uuid 5>)","url":"http://127.0.0.1:8089/media/<uuid 5>?expires=<now+1800>&signature=<signature>"}},
+   "rows": [
+    {"table":"media","change":"created","id":"<media 5>","after":{"collection_name":"pending-uploads","conversions_disk":"s3","created_at":"<now 0000-00-00T00:00:00>","custom_properties":{"source":"base64","uploaded_by":"01maxk2ma5k4g5mw1kmyhdht9y"},"disk":"s3","file_name":"<object 5>.docx","generated_conversions":[],"manipulations":[],"mime_type":"application/vnd.openxmlformats-officedocument.wordprocessingml.document","model_id":"01maxk2cb3yb7wy2anr34drd5c","model_type":"workspace","name":"p.xlsx","order_column":5,"responsive_images":[],"size":488,"updated_at":"<now 0000-00-00T00:00:00>","uuid":"<uuid 5>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ],
+   "bucket": [
+    {"change":"created","key":"uploads/<uuid 5>/<object 5>.docx","size":488,"type":"application/vnd.openxmlformats-officedocument.wordprocessingml.document"}
+   ]},
+  {"person": "bruno@aura-misura.test", "role": "member", "headers": {}, "call": "GET /media/<uuid 5>?expires=<expires>&signature=<signature>",
+   "arguments": {},
+   "is_error": false,
+   "answer": {"body":"<file docx>","headers":{"Cache-Control":"no-store, private","Content-Disposition":"attachment; filename=p.xlsx","Content-Length":"488","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; sandbox","Content-Type":"application/vnd.openxmlformats-officedocument.wordprocessingml.document","X-Content-Type-Options":"nosniff"},"status":200},
+   "rows": []},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "upload-file",
+   "arguments": {"base64":"<base64 of docx>","filename":"p.doc"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"file_id":"<uuid 6>","mime_type":"application/vnd.openxmlformats-officedocument.wordprocessingml.document","name":"p.doc","size":488,"suggested_markdown":"[p.doc](http://127.0.0.1:8089/media/<uuid 6>)","url":"http://127.0.0.1:8089/media/<uuid 6>?expires=<now+1800>&signature=<signature>"},"type":"text"}],"structuredContent":{"file_id":"<uuid 6>","mime_type":"application/vnd.openxmlformats-officedocument.wordprocessingml.document","name":"p.doc","size":488,"suggested_markdown":"[p.doc](http://127.0.0.1:8089/media/<uuid 6>)","url":"http://127.0.0.1:8089/media/<uuid 6>?expires=<now+1800>&signature=<signature>"}},
+   "rows": [
+    {"table":"media","change":"created","id":"<media 6>","after":{"collection_name":"pending-uploads","conversions_disk":"s3","created_at":"<now 0000-00-00T00:00:00>","custom_properties":{"source":"base64","uploaded_by":"01maxk2ma5k4g5mw1kmyhdht9y"},"disk":"s3","file_name":"<object 6>.docx","generated_conversions":[],"manipulations":[],"mime_type":"application/vnd.openxmlformats-officedocument.wordprocessingml.document","model_id":"01maxk2cb3yb7wy2anr34drd5c","model_type":"workspace","name":"p.doc","order_column":6,"responsive_images":[],"size":488,"updated_at":"<now 0000-00-00T00:00:00>","uuid":"<uuid 6>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ],
+   "bucket": [
+    {"change":"created","key":"uploads/<uuid 6>/<object 6>.docx","size":488,"type":"application/vnd.openxmlformats-officedocument.wordprocessingml.document"}
+   ]},
+  {"person": "bruno@aura-misura.test", "role": "member", "headers": {}, "call": "GET /media/<uuid 6>?expires=<expires>&signature=<signature>",
+   "arguments": {},
+   "is_error": false,
+   "answer": {"body":"<file docx>","headers":{"Cache-Control":"no-store, private","Content-Disposition":"attachment; filename=p.doc","Content-Length":"488","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; sandbox","Content-Type":"application/vnd.openxmlformats-officedocument.wordprocessingml.document","X-Content-Type-Options":"nosniff"},"status":200},
+   "rows": []},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "upload-file",
+   "arguments": {"base64":"<base64 of doc>","filename":"p.docx"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"file_id":"<uuid 7>","mime_type":"application/msword","name":"p.docx","size":5632,"suggested_markdown":"[p.docx](http://127.0.0.1:8089/media/<uuid 7>)","url":"http://127.0.0.1:8089/media/<uuid 7>?expires=<now+1800>&signature=<signature>"},"type":"text"}],"structuredContent":{"file_id":"<uuid 7>","mime_type":"application/msword","name":"p.docx","size":5632,"suggested_markdown":"[p.docx](http://127.0.0.1:8089/media/<uuid 7>)","url":"http://127.0.0.1:8089/media/<uuid 7>?expires=<now+1800>&signature=<signature>"}},
+   "rows": [
+    {"table":"media","change":"created","id":"<media 7>","after":{"collection_name":"pending-uploads","conversions_disk":"s3","created_at":"<now 0000-00-00T00:00:00>","custom_properties":{"source":"base64","uploaded_by":"01maxk2ma5k4g5mw1kmyhdht9y"},"disk":"s3","file_name":"<object 7>.doc","generated_conversions":[],"manipulations":[],"mime_type":"application/msword","model_id":"01maxk2cb3yb7wy2anr34drd5c","model_type":"workspace","name":"p.docx","order_column":7,"responsive_images":[],"size":5632,"updated_at":"<now 0000-00-00T00:00:00>","uuid":"<uuid 7>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ],
+   "bucket": [
+    {"change":"created","key":"uploads/<uuid 7>/<object 7>.doc","size":5632,"type":"application/msword"}
+   ]},
+  {"person": "bruno@aura-misura.test", "role": "member", "headers": {}, "call": "GET /media/<uuid 7>?expires=<expires>&signature=<signature>",
+   "arguments": {},
+   "is_error": false,
+   "answer": {"body":"<file doc>","headers":{"Cache-Control":"no-store, private","Content-Disposition":"attachment; filename=p.docx","Content-Length":"5632","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; sandbox","Content-Type":"application/msword","X-Content-Type-Options":"nosniff"},"status":200},
+   "rows": []},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "upload-file",
+   "arguments": {"base64":"<base64 of gif then a page>","filename":"p.gif"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"file_id":"<uuid 8>","mime_type":"image/gif","name":"p.gif","size":101,"suggested_markdown":"![p.gif](http://127.0.0.1:8089/media/<uuid 8>)","url":"http://127.0.0.1:8089/media/<uuid 8>?expires=<now+1800>&signature=<signature>"},"type":"text"}],"structuredContent":{"file_id":"<uuid 8>","mime_type":"image/gif","name":"p.gif","size":101,"suggested_markdown":"![p.gif](http://127.0.0.1:8089/media/<uuid 8>)","url":"http://127.0.0.1:8089/media/<uuid 8>?expires=<now+1800>&signature=<signature>"}},
+   "rows": [
+    {"table":"media","change":"created","id":"<media 8>","after":{"collection_name":"pending-uploads","conversions_disk":"s3","created_at":"<now 0000-00-00T00:00:00>","custom_properties":{"source":"base64","uploaded_by":"01maxk2ma5k4g5mw1kmyhdht9y"},"disk":"s3","file_name":"<object 8>.gif","generated_conversions":[],"manipulations":[],"mime_type":"image/gif","model_id":"01maxk2cb3yb7wy2anr34drd5c","model_type":"workspace","name":"p.gif","order_column":8,"responsive_images":[],"size":101,"updated_at":"<now 0000-00-00T00:00:00>","uuid":"<uuid 8>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ],
+   "bucket": [
+    {"change":"created","key":"uploads/<uuid 8>/<object 8>.gif","size":101,"type":"image/gif"}
+   ]},
+  {"person": "bruno@aura-misura.test", "role": "member", "headers": {}, "call": "GET /media/<uuid 8>?expires=<expires>&signature=<signature>",
+   "arguments": {},
+   "is_error": false,
+   "answer": {"body":"<file gif then a page>","headers":{"Cache-Control":"no-store, private","Content-Disposition":"inline; filename=p.gif","Content-Length":"101","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; sandbox","Content-Type":"image/gif","X-Content-Type-Options":"nosniff"},"status":200},
+   "rows": []},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "upload-file",
+   "arguments": {"base64":"<base64 of pdf after blanks>","filename":"p.pdf"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"file_id":"<uuid 9>","mime_type":"application/pdf","name":"p.pdf","size":193,"suggested_markdown":"[p.pdf](http://127.0.0.1:8089/media/<uuid 9>)","url":"http://127.0.0.1:8089/media/<uuid 9>?expires=<now+1800>&signature=<signature>"},"type":"text"}],"structuredContent":{"file_id":"<uuid 9>","mime_type":"application/pdf","name":"p.pdf","size":193,"suggested_markdown":"[p.pdf](http://127.0.0.1:8089/media/<uuid 9>)","url":"http://127.0.0.1:8089/media/<uuid 9>?expires=<now+1800>&signature=<signature>"}},
+   "rows": [
+    {"table":"media","change":"created","id":"<media 9>","after":{"collection_name":"pending-uploads","conversions_disk":"s3","created_at":"<now 0000-00-00T00:00:00>","custom_properties":{"source":"base64","uploaded_by":"01maxk2ma5k4g5mw1kmyhdht9y"},"disk":"s3","file_name":"<object 9>.pdf","generated_conversions":[],"manipulations":[],"mime_type":"application/pdf","model_id":"01maxk2cb3yb7wy2anr34drd5c","model_type":"workspace","name":"p.pdf","order_column":9,"responsive_images":[],"size":193,"updated_at":"<now 0000-00-00T00:00:00>","uuid":"<uuid 9>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ],
+   "bucket": [
+    {"change":"created","key":"uploads/<uuid 9>/<object 9>.pdf","size":193,"type":"application/pdf"}
+   ]},
+  {"person": "bruno@aura-misura.test", "role": "member", "headers": {}, "call": "GET /media/<uuid 9>?expires=<expires>&signature=<signature>",
+   "arguments": {},
+   "is_error": false,
+   "answer": {"body":"<file pdf after blanks>","headers":{"Cache-Control":"no-store, private","Content-Disposition":"attachment; filename=p.pdf","Content-Length":"193","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; sandbox","Content-Type":"application/pdf","X-Content-Type-Options":"nosniff"},"status":200},
+   "rows": []}
+ ]
+}

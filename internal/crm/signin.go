@@ -54,6 +54,9 @@ type Caller struct {
 	// Timezone is the person's own, or the installation's.
 	Timezone string
 	Role     Role
+	// Base is the address the call arrived at, for the links that whoever made it follows: the daemon has
+	// another name for this service in Compose and outside. Empty is Options.BaseURL.
+	Base string
 }
 
 // SignIn finds the person the claims name, and makes them the first time. Aura owns the name, the

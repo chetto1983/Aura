@@ -1,0 +1,251 @@
+{
+ "name": "files-in-three-steps",
+ "prepare": [],
+ "steps": [
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "create-upload-url",
+   "arguments": {"filename":"Offerta n. 0.pdf"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"expires_at":"<now+300 0000-00-00T00:00:00+00:00>","headers":{"Content-Type":"application/octet-stream"},"upload_id":"<upload 1>","url":"http://127.0.0.1:8089/mcp/uploads/<upload 1>?expires=<now+300>&signature=<signature>"},"type":"text"}],"structuredContent":{"expires_at":"<now+300 0000-00-00T00:00:00+00:00>","headers":{"Content-Type":"application/octet-stream"},"upload_id":"<upload 1>","url":"http://127.0.0.1:8089/mcp/uploads/<upload 1>?expires=<now+300>&signature=<signature>"}},
+   "rows": []},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {"Content-Type":"application/octet-stream"}, "call": "PUT /mcp/uploads/<upload 1>?expires=<expires>&signature=<signature>",
+   "arguments": {"body":"<file pdf>"},
+   "is_error": false,
+   "answer": {"status":204},
+   "rows": [],
+   "bucket": [
+    {"change":"created","key":"tmp/<upload 1>","size":191,"type":"application/pdf"}
+   ]},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "upload-file",
+   "arguments": {"filename":"Offerta n. 0.pdf","upload_id":"<upload 1>"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"file_id":"<uuid 1>","mime_type":"application/pdf","name":"Offerta n. 0.pdf","size":191,"suggested_markdown":"[Offerta n. 0.pdf](http://127.0.0.1:8089/media/<uuid 1>)","url":"http://127.0.0.1:8089/media/<uuid 1>?expires=<now+1800>&signature=<signature>"},"type":"text"}],"structuredContent":{"file_id":"<uuid 1>","mime_type":"application/pdf","name":"Offerta n. 0.pdf","size":191,"suggested_markdown":"[Offerta n. 0.pdf](http://127.0.0.1:8089/media/<uuid 1>)","url":"http://127.0.0.1:8089/media/<uuid 1>?expires=<now+1800>&signature=<signature>"}},
+   "rows": [
+    {"table":"media","change":"created","id":"<media 1>","after":{"collection_name":"pending-uploads","conversions_disk":"s3","created_at":"<now 0000-00-00T00:00:00>","custom_properties":{"source":"signed_put","uploaded_by":"01maxk2ma5k4g5mw1kmyhdht9y"},"disk":"s3","file_name":"<object 1>.pdf","generated_conversions":[],"manipulations":[],"mime_type":"application/pdf","model_id":"01maxk2cb3yb7wy2anr34drd5c","model_type":"workspace","name":"Offerta n. 0.pdf","order_column":1,"responsive_images":[],"size":191,"updated_at":"<now 0000-00-00T00:00:00>","uuid":"<uuid 1>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ],
+   "bucket": [
+    {"change":"deleted","key":"tmp/<upload 1>","size":191,"type":"application/pdf"},
+    {"change":"created","key":"uploads/<uuid 1>/<object 1>.pdf","size":191,"type":"application/pdf"}
+   ]},
+  {"person": "bruno@aura-misura.test", "role": "member", "headers": {}, "call": "create-upload-url",
+   "arguments": {"filename":"Offerta n. 1.doc"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"expires_at":"<now+300 0000-00-00T00:00:00+00:00>","headers":{"Content-Type":"application/octet-stream"},"upload_id":"<upload 2>","url":"http://127.0.0.1:8089/mcp/uploads/<upload 2>?expires=<now+300>&signature=<signature>"},"type":"text"}],"structuredContent":{"expires_at":"<now+300 0000-00-00T00:00:00+00:00>","headers":{"Content-Type":"application/octet-stream"},"upload_id":"<upload 2>","url":"http://127.0.0.1:8089/mcp/uploads/<upload 2>?expires=<now+300>&signature=<signature>"}},
+   "rows": []},
+  {"person": "bruno@aura-misura.test", "role": "member", "headers": {"Content-Type":"application/octet-stream"}, "call": "PUT /mcp/uploads/<upload 2>?expires=<expires>&signature=<signature>",
+   "arguments": {"body":"<file doc>"},
+   "is_error": false,
+   "answer": {"status":204},
+   "rows": [],
+   "bucket": [
+    {"change":"created","key":"tmp/<upload 2>","size":5632,"type":"application/msword"}
+   ]},
+  {"person": "bruno@aura-misura.test", "role": "member", "headers": {}, "call": "upload-file",
+   "arguments": {"filename":"Offerta n. 1.doc","upload_id":"<upload 2>"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"file_id":"<uuid 2>","mime_type":"application/msword","name":"Offerta n. 1.doc","size":5632,"suggested_markdown":"[Offerta n. 1.doc](http://127.0.0.1:8089/media/<uuid 2>)","url":"http://127.0.0.1:8089/media/<uuid 2>?expires=<now+1800>&signature=<signature>"},"type":"text"}],"structuredContent":{"file_id":"<uuid 2>","mime_type":"application/msword","name":"Offerta n. 1.doc","size":5632,"suggested_markdown":"[Offerta n. 1.doc](http://127.0.0.1:8089/media/<uuid 2>)","url":"http://127.0.0.1:8089/media/<uuid 2>?expires=<now+1800>&signature=<signature>"}},
+   "rows": [
+    {"table":"media","change":"created","id":"<media 2>","after":{"collection_name":"pending-uploads","conversions_disk":"s3","created_at":"<now 0000-00-00T00:00:00>","custom_properties":{"source":"signed_put","uploaded_by":"01maxk2phb5kpd638aqn36wmwz"},"disk":"s3","file_name":"<object 2>.doc","generated_conversions":[],"manipulations":[],"mime_type":"application/msword","model_id":"01maxk2cb3yb7wy2anr34drd5c","model_type":"workspace","name":"Offerta n. 1.doc","order_column":2,"responsive_images":[],"size":5632,"updated_at":"<now 0000-00-00T00:00:00>","uuid":"<uuid 2>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ],
+   "bucket": [
+    {"change":"deleted","key":"tmp/<upload 2>","size":5632,"type":"application/msword"},
+    {"change":"created","key":"uploads/<uuid 2>/<object 2>.doc","size":5632,"type":"application/msword"}
+   ]},
+  {"person": "carla@aura-misura.test", "role": "member", "headers": {}, "call": "create-upload-url",
+   "arguments": {"filename":"Offerta n. 2.docx"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"expires_at":"<now+300 0000-00-00T00:00:00+00:00>","headers":{"Content-Type":"application/octet-stream"},"upload_id":"<upload 3>","url":"http://127.0.0.1:8089/mcp/uploads/<upload 3>?expires=<now+300>&signature=<signature>"},"type":"text"}],"structuredContent":{"expires_at":"<now+300 0000-00-00T00:00:00+00:00>","headers":{"Content-Type":"application/octet-stream"},"upload_id":"<upload 3>","url":"http://127.0.0.1:8089/mcp/uploads/<upload 3>?expires=<now+300>&signature=<signature>"}},
+   "rows": []},
+  {"person": "carla@aura-misura.test", "role": "member", "headers": {"Content-Type":"application/octet-stream"}, "call": "PUT /mcp/uploads/<upload 3>?expires=<expires>&signature=<signature>",
+   "arguments": {"body":"<file docx>"},
+   "is_error": false,
+   "answer": {"status":204},
+   "rows": [],
+   "bucket": [
+    {"change":"created","key":"tmp/<upload 3>","size":488,"type":"application/vnd.openxmlformats-officedocument.wordprocessingml.document"}
+   ]},
+  {"person": "carla@aura-misura.test", "role": "member", "headers": {}, "call": "upload-file",
+   "arguments": {"filename":"Offerta n. 2.docx","upload_id":"<upload 3>"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"file_id":"<uuid 3>","mime_type":"application/vnd.openxmlformats-officedocument.wordprocessingml.document","name":"Offerta n. 2.docx","size":488,"suggested_markdown":"[Offerta n. 2.docx](http://127.0.0.1:8089/media/<uuid 3>)","url":"http://127.0.0.1:8089/media/<uuid 3>?expires=<now+1800>&signature=<signature>"},"type":"text"}],"structuredContent":{"file_id":"<uuid 3>","mime_type":"application/vnd.openxmlformats-officedocument.wordprocessingml.document","name":"Offerta n. 2.docx","size":488,"suggested_markdown":"[Offerta n. 2.docx](http://127.0.0.1:8089/media/<uuid 3>)","url":"http://127.0.0.1:8089/media/<uuid 3>?expires=<now+1800>&signature=<signature>"}},
+   "rows": [
+    {"table":"media","change":"created","id":"<media 3>","after":{"collection_name":"pending-uploads","conversions_disk":"s3","created_at":"<now 0000-00-00T00:00:00>","custom_properties":{"source":"signed_put","uploaded_by":"01maxk2q0e7vh937aqxqrvn630"},"disk":"s3","file_name":"<object 3>.docx","generated_conversions":[],"manipulations":[],"mime_type":"application/vnd.openxmlformats-officedocument.wordprocessingml.document","model_id":"01maxk2cb3yb7wy2anr34drd5c","model_type":"workspace","name":"Offerta n. 2.docx","order_column":3,"responsive_images":[],"size":488,"updated_at":"<now 0000-00-00T00:00:00>","uuid":"<uuid 3>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ],
+   "bucket": [
+    {"change":"deleted","key":"tmp/<upload 3>","size":488,"type":"application/vnd.openxmlformats-officedocument.wordprocessingml.document"},
+    {"change":"created","key":"uploads/<uuid 3>/<object 3>.docx","size":488,"type":"application/vnd.openxmlformats-officedocument.wordprocessingml.document"}
+   ]},
+  {"person": "dario@aura-misura.test", "role": "admin", "headers": {}, "call": "create-upload-url",
+   "arguments": {"filename":"Offerta n. 3.xlsx"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"expires_at":"<now+300 0000-00-00T00:00:00+00:00>","headers":{"Content-Type":"application/octet-stream"},"upload_id":"<upload 4>","url":"http://127.0.0.1:8089/mcp/uploads/<upload 4>?expires=<now+300>&signature=<signature>"},"type":"text"}],"structuredContent":{"expires_at":"<now+300 0000-00-00T00:00:00+00:00>","headers":{"Content-Type":"application/octet-stream"},"upload_id":"<upload 4>","url":"http://127.0.0.1:8089/mcp/uploads/<upload 4>?expires=<now+300>&signature=<signature>"}},
+   "rows": []},
+  {"person": "dario@aura-misura.test", "role": "admin", "headers": {"Content-Type":"application/octet-stream"}, "call": "PUT /mcp/uploads/<upload 4>?expires=<expires>&signature=<signature>",
+   "arguments": {"body":"<file xlsx>"},
+   "is_error": false,
+   "answer": {"status":204},
+   "rows": [],
+   "bucket": [
+    {"change":"created","key":"tmp/<upload 4>","size":484,"type":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
+   ]},
+  {"person": "dario@aura-misura.test", "role": "admin", "headers": {}, "call": "upload-file",
+   "arguments": {"filename":"Offerta n. 3.xlsx","upload_id":"<upload 4>"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"file_id":"<uuid 4>","mime_type":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","name":"Offerta n. 3.xlsx","size":484,"suggested_markdown":"[Offerta n. 3.xlsx](http://127.0.0.1:8089/media/<uuid 4>)","url":"http://127.0.0.1:8089/media/<uuid 4>?expires=<now+1800>&signature=<signature>"},"type":"text"}],"structuredContent":{"file_id":"<uuid 4>","mime_type":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","name":"Offerta n. 3.xlsx","size":484,"suggested_markdown":"[Offerta n. 3.xlsx](http://127.0.0.1:8089/media/<uuid 4>)","url":"http://127.0.0.1:8089/media/<uuid 4>?expires=<now+1800>&signature=<signature>"}},
+   "rows": [
+    {"table":"media","change":"created","id":"<media 4>","after":{"collection_name":"pending-uploads","conversions_disk":"s3","created_at":"<now 0000-00-00T00:00:00>","custom_properties":{"source":"signed_put","uploaded_by":"01maxk2qcprbd0ezqqzgw61xh5"},"disk":"s3","file_name":"<object 4>.xlsx","generated_conversions":[],"manipulations":[],"mime_type":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","model_id":"01maxk2cb3yb7wy2anr34drd5c","model_type":"workspace","name":"Offerta n. 3.xlsx","order_column":4,"responsive_images":[],"size":484,"updated_at":"<now 0000-00-00T00:00:00>","uuid":"<uuid 4>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ],
+   "bucket": [
+    {"change":"deleted","key":"tmp/<upload 4>","size":484,"type":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"},
+    {"change":"created","key":"uploads/<uuid 4>/<object 4>.xlsx","size":484,"type":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
+   ]},
+  {"person": "elena@aura-misura.test", "role": "member", "headers": {}, "call": "create-upload-url",
+   "arguments": {"filename":"Offerta n. 4.pptx"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"expires_at":"<now+300 0000-00-00T00:00:00+00:00>","headers":{"Content-Type":"application/octet-stream"},"upload_id":"<upload 5>","url":"http://127.0.0.1:8089/mcp/uploads/<upload 5>?expires=<now+300>&signature=<signature>"},"type":"text"}],"structuredContent":{"expires_at":"<now+300 0000-00-00T00:00:00+00:00>","headers":{"Content-Type":"application/octet-stream"},"upload_id":"<upload 5>","url":"http://127.0.0.1:8089/mcp/uploads/<upload 5>?expires=<now+300>&signature=<signature>"}},
+   "rows": []},
+  {"person": "elena@aura-misura.test", "role": "member", "headers": {"Content-Type":"application/octet-stream"}, "call": "PUT /mcp/uploads/<upload 5>?expires=<expires>&signature=<signature>",
+   "arguments": {"body":"<file pptx>"},
+   "is_error": false,
+   "answer": {"status":204},
+   "rows": [],
+   "bucket": [
+    {"change":"created","key":"tmp/<upload 5>","size":494,"type":"application/vnd.openxmlformats-officedocument.presentationml.presentation"}
+   ]},
+  {"person": "elena@aura-misura.test", "role": "member", "headers": {}, "call": "upload-file",
+   "arguments": {"filename":"Offerta n. 4.pptx","upload_id":"<upload 5>"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"file_id":"<uuid 5>","mime_type":"application/vnd.openxmlformats-officedocument.presentationml.presentation","name":"Offerta n. 4.pptx","size":494,"suggested_markdown":"[Offerta n. 4.pptx](http://127.0.0.1:8089/media/<uuid 5>)","url":"http://127.0.0.1:8089/media/<uuid 5>?expires=<now+1800>&signature=<signature>"},"type":"text"}],"structuredContent":{"file_id":"<uuid 5>","mime_type":"application/vnd.openxmlformats-officedocument.presentationml.presentation","name":"Offerta n. 4.pptx","size":494,"suggested_markdown":"[Offerta n. 4.pptx](http://127.0.0.1:8089/media/<uuid 5>)","url":"http://127.0.0.1:8089/media/<uuid 5>?expires=<now+1800>&signature=<signature>"}},
+   "rows": [
+    {"table":"media","change":"created","id":"<media 5>","after":{"collection_name":"pending-uploads","conversions_disk":"s3","created_at":"<now 0000-00-00T00:00:00>","custom_properties":{"source":"signed_put","uploaded_by":"01maxk2qrmmaz19f9xcpsr6v1x"},"disk":"s3","file_name":"<object 5>.pptx","generated_conversions":[],"manipulations":[],"mime_type":"application/vnd.openxmlformats-officedocument.presentationml.presentation","model_id":"01maxk2cb3yb7wy2anr34drd5c","model_type":"workspace","name":"Offerta n. 4.pptx","order_column":5,"responsive_images":[],"size":494,"updated_at":"<now 0000-00-00T00:00:00>","uuid":"<uuid 5>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ],
+   "bucket": [
+    {"change":"deleted","key":"tmp/<upload 5>","size":494,"type":"application/vnd.openxmlformats-officedocument.presentationml.presentation"},
+    {"change":"created","key":"uploads/<uuid 5>/<object 5>.pptx","size":494,"type":"application/vnd.openxmlformats-officedocument.presentationml.presentation"}
+   ]},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "create-upload-url",
+   "arguments": {"filename":"Offerta n. 5.jpg"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"expires_at":"<now+300 0000-00-00T00:00:00+00:00>","headers":{"Content-Type":"application/octet-stream"},"upload_id":"<upload 6>","url":"http://127.0.0.1:8089/mcp/uploads/<upload 6>?expires=<now+300>&signature=<signature>"},"type":"text"}],"structuredContent":{"expires_at":"<now+300 0000-00-00T00:00:00+00:00>","headers":{"Content-Type":"application/octet-stream"},"upload_id":"<upload 6>","url":"http://127.0.0.1:8089/mcp/uploads/<upload 6>?expires=<now+300>&signature=<signature>"}},
+   "rows": []},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {"Content-Type":"application/octet-stream"}, "call": "PUT /mcp/uploads/<upload 6>?expires=<expires>&signature=<signature>",
+   "arguments": {"body":"<file jpeg>"},
+   "is_error": false,
+   "answer": {"status":204},
+   "rows": [],
+   "bucket": [
+    {"change":"created","key":"tmp/<upload 6>","size":672,"type":"image/jpeg"}
+   ]},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "upload-file",
+   "arguments": {"filename":"Offerta n. 5.jpg","upload_id":"<upload 6>"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"file_id":"<uuid 6>","mime_type":"image/jpeg","name":"Offerta n. 5.jpg","size":672,"suggested_markdown":"![Offerta n. 5.jpg](http://127.0.0.1:8089/media/<uuid 6>)","url":"http://127.0.0.1:8089/media/<uuid 6>?expires=<now+1800>&signature=<signature>"},"type":"text"}],"structuredContent":{"file_id":"<uuid 6>","mime_type":"image/jpeg","name":"Offerta n. 5.jpg","size":672,"suggested_markdown":"![Offerta n. 5.jpg](http://127.0.0.1:8089/media/<uuid 6>)","url":"http://127.0.0.1:8089/media/<uuid 6>?expires=<now+1800>&signature=<signature>"}},
+   "rows": [
+    {"table":"media","change":"created","id":"<media 6>","after":{"collection_name":"pending-uploads","conversions_disk":"s3","created_at":"<now 0000-00-00T00:00:00>","custom_properties":{"source":"signed_put","uploaded_by":"01maxk2ma5k4g5mw1kmyhdht9y"},"disk":"s3","file_name":"<object 6>.jpg","generated_conversions":[],"manipulations":[],"mime_type":"image/jpeg","model_id":"01maxk2cb3yb7wy2anr34drd5c","model_type":"workspace","name":"Offerta n. 5.jpg","order_column":6,"responsive_images":[],"size":672,"updated_at":"<now 0000-00-00T00:00:00>","uuid":"<uuid 6>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ],
+   "bucket": [
+    {"change":"deleted","key":"tmp/<upload 6>","size":672,"type":"image/jpeg"},
+    {"change":"created","key":"uploads/<uuid 6>/<object 6>.jpg","size":672,"type":"image/jpeg"}
+   ]},
+  {"person": "bruno@aura-misura.test", "role": "member", "headers": {}, "call": "create-upload-url",
+   "arguments": {"filename":"Offerta n. 6.jpeg"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"expires_at":"<now+300 0000-00-00T00:00:00+00:00>","headers":{"Content-Type":"application/octet-stream"},"upload_id":"<upload 7>","url":"http://127.0.0.1:8089/mcp/uploads/<upload 7>?expires=<now+300>&signature=<signature>"},"type":"text"}],"structuredContent":{"expires_at":"<now+300 0000-00-00T00:00:00+00:00>","headers":{"Content-Type":"application/octet-stream"},"upload_id":"<upload 7>","url":"http://127.0.0.1:8089/mcp/uploads/<upload 7>?expires=<now+300>&signature=<signature>"}},
+   "rows": []},
+  {"person": "bruno@aura-misura.test", "role": "member", "headers": {"Content-Type":"application/octet-stream"}, "call": "PUT /mcp/uploads/<upload 7>?expires=<expires>&signature=<signature>",
+   "arguments": {"body":"<file jpeg>"},
+   "is_error": false,
+   "answer": {"status":204},
+   "rows": [],
+   "bucket": [
+    {"change":"created","key":"tmp/<upload 7>","size":672,"type":"image/jpeg"}
+   ]},
+  {"person": "bruno@aura-misura.test", "role": "member", "headers": {}, "call": "upload-file",
+   "arguments": {"filename":"Offerta n. 6.jpeg","upload_id":"<upload 7>"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"file_id":"<uuid 7>","mime_type":"image/jpeg","name":"Offerta n. 6.jpeg","size":672,"suggested_markdown":"![Offerta n. 6.jpeg](http://127.0.0.1:8089/media/<uuid 7>)","url":"http://127.0.0.1:8089/media/<uuid 7>?expires=<now+1800>&signature=<signature>"},"type":"text"}],"structuredContent":{"file_id":"<uuid 7>","mime_type":"image/jpeg","name":"Offerta n. 6.jpeg","size":672,"suggested_markdown":"![Offerta n. 6.jpeg](http://127.0.0.1:8089/media/<uuid 7>)","url":"http://127.0.0.1:8089/media/<uuid 7>?expires=<now+1800>&signature=<signature>"}},
+   "rows": [
+    {"table":"media","change":"created","id":"<media 7>","after":{"collection_name":"pending-uploads","conversions_disk":"s3","created_at":"<now 0000-00-00T00:00:00>","custom_properties":{"source":"signed_put","uploaded_by":"01maxk2phb5kpd638aqn36wmwz"},"disk":"s3","file_name":"<object 7>.jpg","generated_conversions":[],"manipulations":[],"mime_type":"image/jpeg","model_id":"01maxk2cb3yb7wy2anr34drd5c","model_type":"workspace","name":"Offerta n. 6.jpeg","order_column":7,"responsive_images":[],"size":672,"updated_at":"<now 0000-00-00T00:00:00>","uuid":"<uuid 7>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ],
+   "bucket": [
+    {"change":"deleted","key":"tmp/<upload 7>","size":672,"type":"image/jpeg"},
+    {"change":"created","key":"uploads/<uuid 7>/<object 7>.jpg","size":672,"type":"image/jpeg"}
+   ]},
+  {"person": "carla@aura-misura.test", "role": "member", "headers": {}, "call": "create-upload-url",
+   "arguments": {"filename":"Offerta n. 7.png"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"expires_at":"<now+300 0000-00-00T00:00:00+00:00>","headers":{"Content-Type":"application/octet-stream"},"upload_id":"<upload 8>","url":"http://127.0.0.1:8089/mcp/uploads/<upload 8>?expires=<now+300>&signature=<signature>"},"type":"text"}],"structuredContent":{"expires_at":"<now+300 0000-00-00T00:00:00+00:00>","headers":{"Content-Type":"application/octet-stream"},"upload_id":"<upload 8>","url":"http://127.0.0.1:8089/mcp/uploads/<upload 8>?expires=<now+300>&signature=<signature>"}},
+   "rows": []},
+  {"person": "carla@aura-misura.test", "role": "member", "headers": {"Content-Type":"application/octet-stream"}, "call": "PUT /mcp/uploads/<upload 8>?expires=<expires>&signature=<signature>",
+   "arguments": {"body":"<file png>"},
+   "is_error": false,
+   "answer": {"status":204},
+   "rows": [],
+   "bucket": [
+    {"change":"created","key":"tmp/<upload 8>","size":92,"type":"image/png"}
+   ]},
+  {"person": "carla@aura-misura.test", "role": "member", "headers": {}, "call": "upload-file",
+   "arguments": {"filename":"Offerta n. 7.png","upload_id":"<upload 8>"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"file_id":"<uuid 8>","mime_type":"image/png","name":"Offerta n. 7.png","size":92,"suggested_markdown":"![Offerta n. 7.png](http://127.0.0.1:8089/media/<uuid 8>)","url":"http://127.0.0.1:8089/media/<uuid 8>?expires=<now+1800>&signature=<signature>"},"type":"text"}],"structuredContent":{"file_id":"<uuid 8>","mime_type":"image/png","name":"Offerta n. 7.png","size":92,"suggested_markdown":"![Offerta n. 7.png](http://127.0.0.1:8089/media/<uuid 8>)","url":"http://127.0.0.1:8089/media/<uuid 8>?expires=<now+1800>&signature=<signature>"}},
+   "rows": [
+    {"table":"media","change":"created","id":"<media 8>","after":{"collection_name":"pending-uploads","conversions_disk":"s3","created_at":"<now 0000-00-00T00:00:00>","custom_properties":{"source":"signed_put","uploaded_by":"01maxk2q0e7vh937aqxqrvn630"},"disk":"s3","file_name":"<object 8>.png","generated_conversions":[],"manipulations":[],"mime_type":"image/png","model_id":"01maxk2cb3yb7wy2anr34drd5c","model_type":"workspace","name":"Offerta n. 7.png","order_column":8,"responsive_images":[],"size":92,"updated_at":"<now 0000-00-00T00:00:00>","uuid":"<uuid 8>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ],
+   "bucket": [
+    {"change":"deleted","key":"tmp/<upload 8>","size":92,"type":"image/png"},
+    {"change":"created","key":"uploads/<uuid 8>/<object 8>.png","size":92,"type":"image/png"}
+   ]},
+  {"person": "dario@aura-misura.test", "role": "admin", "headers": {}, "call": "create-upload-url",
+   "arguments": {"filename":"Offerta n. 8.gif"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"expires_at":"<now+300 0000-00-00T00:00:00+00:00>","headers":{"Content-Type":"application/octet-stream"},"upload_id":"<upload 9>","url":"http://127.0.0.1:8089/mcp/uploads/<upload 9>?expires=<now+300>&signature=<signature>"},"type":"text"}],"structuredContent":{"expires_at":"<now+300 0000-00-00T00:00:00+00:00>","headers":{"Content-Type":"application/octet-stream"},"upload_id":"<upload 9>","url":"http://127.0.0.1:8089/mcp/uploads/<upload 9>?expires=<now+300>&signature=<signature>"}},
+   "rows": []},
+  {"person": "dario@aura-misura.test", "role": "admin", "headers": {"Content-Type":"application/octet-stream"}, "call": "PUT /mcp/uploads/<upload 9>?expires=<expires>&signature=<signature>",
+   "arguments": {"body":"<file gif>"},
+   "is_error": false,
+   "answer": {"status":204},
+   "rows": [],
+   "bucket": [
+    {"change":"created","key":"tmp/<upload 9>","size":35,"type":"image/gif"}
+   ]},
+  {"person": "dario@aura-misura.test", "role": "admin", "headers": {}, "call": "upload-file",
+   "arguments": {"filename":"Offerta n. 8.gif","upload_id":"<upload 9>"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"file_id":"<uuid 9>","mime_type":"image/gif","name":"Offerta n. 8.gif","size":35,"suggested_markdown":"![Offerta n. 8.gif](http://127.0.0.1:8089/media/<uuid 9>)","url":"http://127.0.0.1:8089/media/<uuid 9>?expires=<now+1800>&signature=<signature>"},"type":"text"}],"structuredContent":{"file_id":"<uuid 9>","mime_type":"image/gif","name":"Offerta n. 8.gif","size":35,"suggested_markdown":"![Offerta n. 8.gif](http://127.0.0.1:8089/media/<uuid 9>)","url":"http://127.0.0.1:8089/media/<uuid 9>?expires=<now+1800>&signature=<signature>"}},
+   "rows": [
+    {"table":"media","change":"created","id":"<media 9>","after":{"collection_name":"pending-uploads","conversions_disk":"s3","created_at":"<now 0000-00-00T00:00:00>","custom_properties":{"source":"signed_put","uploaded_by":"01maxk2qcprbd0ezqqzgw61xh5"},"disk":"s3","file_name":"<object 9>.gif","generated_conversions":[],"manipulations":[],"mime_type":"image/gif","model_id":"01maxk2cb3yb7wy2anr34drd5c","model_type":"workspace","name":"Offerta n. 8.gif","order_column":9,"responsive_images":[],"size":35,"updated_at":"<now 0000-00-00T00:00:00>","uuid":"<uuid 9>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ],
+   "bucket": [
+    {"change":"deleted","key":"tmp/<upload 9>","size":35,"type":"image/gif"},
+    {"change":"created","key":"uploads/<uuid 9>/<object 9>.gif","size":35,"type":"image/gif"}
+   ]},
+  {"person": "elena@aura-misura.test", "role": "member", "headers": {}, "call": "create-upload-url",
+   "arguments": {"filename":"Offerta n. 9.webp"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"expires_at":"<now+300 0000-00-00T00:00:00+00:00>","headers":{"Content-Type":"application/octet-stream"},"upload_id":"<upload 10>","url":"http://127.0.0.1:8089/mcp/uploads/<upload 10>?expires=<now+300>&signature=<signature>"},"type":"text"}],"structuredContent":{"expires_at":"<now+300 0000-00-00T00:00:00+00:00>","headers":{"Content-Type":"application/octet-stream"},"upload_id":"<upload 10>","url":"http://127.0.0.1:8089/mcp/uploads/<upload 10>?expires=<now+300>&signature=<signature>"}},
+   "rows": []},
+  {"person": "elena@aura-misura.test", "role": "member", "headers": {"Content-Type":"application/octet-stream"}, "call": "PUT /mcp/uploads/<upload 10>?expires=<expires>&signature=<signature>",
+   "arguments": {"body":"<file webp>"},
+   "is_error": false,
+   "answer": {"status":204},
+   "rows": [],
+   "bucket": [
+    {"change":"created","key":"tmp/<upload 10>","size":42,"type":"image/webp"}
+   ]},
+  {"person": "elena@aura-misura.test", "role": "member", "headers": {}, "call": "upload-file",
+   "arguments": {"filename":"Offerta n. 9.webp","upload_id":"<upload 10>"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"file_id":"<uuid 10>","mime_type":"image/webp","name":"Offerta n. 9.webp","size":42,"suggested_markdown":"![Offerta n. 9.webp](http://127.0.0.1:8089/media/<uuid 10>)","url":"http://127.0.0.1:8089/media/<uuid 10>?expires=<now+1800>&signature=<signature>"},"type":"text"}],"structuredContent":{"file_id":"<uuid 10>","mime_type":"image/webp","name":"Offerta n. 9.webp","size":42,"suggested_markdown":"![Offerta n. 9.webp](http://127.0.0.1:8089/media/<uuid 10>)","url":"http://127.0.0.1:8089/media/<uuid 10>?expires=<now+1800>&signature=<signature>"}},
+   "rows": [
+    {"table":"media","change":"created","id":"<media 10>","after":{"collection_name":"pending-uploads","conversions_disk":"s3","created_at":"<now 0000-00-00T00:00:00>","custom_properties":{"source":"signed_put","uploaded_by":"01maxk2qrmmaz19f9xcpsr6v1x"},"disk":"s3","file_name":"<object 10>.webp","generated_conversions":[],"manipulations":[],"mime_type":"image/webp","model_id":"01maxk2cb3yb7wy2anr34drd5c","model_type":"workspace","name":"Offerta n. 9.webp","order_column":10,"responsive_images":[],"size":42,"updated_at":"<now 0000-00-00T00:00:00>","uuid":"<uuid 10>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ],
+   "bucket": [
+    {"change":"deleted","key":"tmp/<upload 10>","size":42,"type":"image/webp"},
+    {"change":"created","key":"uploads/<uuid 10>/<object 10>.webp","size":42,"type":"image/webp"}
+   ]},
+  {"person": "bruno@aura-misura.test", "role": "member", "headers": {}, "call": "GET /media/<uuid 1>?expires=<expires>&signature=<signature>",
+   "arguments": {},
+   "is_error": false,
+   "answer": {"body":"<file pdf>","headers":{"Cache-Control":"no-store, private","Content-Disposition":"attachment; filename=\"Offerta n. 0.pdf\"","Content-Length":"191","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; sandbox","Content-Type":"application/pdf","X-Content-Type-Options":"nosniff"},"status":200},
+   "rows": []}
+ ]
+}

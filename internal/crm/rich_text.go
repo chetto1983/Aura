@@ -153,6 +153,8 @@ func keptHTML() *bluemonday.Policy {
 	p.AllowAttrs("target").Matching(regexp.MustCompile(`^_blank$`)).OnElements("a")
 	p.AllowAttrs("rel").Matching(bluemonday.SpaceSeparatedTokens).OnElements("a")
 	p.AllowAttrs("src", "alt", "title").OnElements("img")
+	// The file of the CRM that a picture is (rich_text_files.go).
+	p.AllowAttrs("data-id").Matching(regexp.MustCompile(`^[\w-]{1,64}$`)).OnElements("img")
 	p.AllowAttrs("width", "height").Matching(number).OnElements("img")
 	p.AllowAttrs("loading").Matching(regexp.MustCompile(`^(?:lazy|eager)$`)).OnElements("img")
 	p.AllowAttrs("start").Matching(regexp.MustCompile(`^-?\d{1,9}$`)).OnElements("ol")

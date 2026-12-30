@@ -90,6 +90,12 @@ services:
       AURA_CRM_JWKS_URL: http://aura:9080/oauth/jwks
       AURA_CRM_AUDIENCES: http://aura-crm:8080/mcp,http://127.0.0.1:8098/mcp
       AURA_CRM_BASE_URL: http://aura-crm:8080
+      AURA_CRM_APP_KEY: \${AURA_CRM_APP_KEY:-}
+      AWS_ENDPOINT: http://garage:3900
+      AWS_DEFAULT_REGION: \${AURA_OBJECTSTORE_REGION:-garage}
+      AWS_BUCKET: \${AURA_CRM_OBJECTSTORE_BUCKET:-aura-crm}
+      AWS_ACCESS_KEY_ID: \${AURA_CRM_OBJECTSTORE_ACCESS_KEY:-}
+      AWS_SECRET_ACCESS_KEY: \${AURA_CRM_OBJECTSTORE_SECRET_KEY:-}
       AURA_CRM_TIMEZONE: Europe/Rome
     volumes: !reset []
     healthcheck:

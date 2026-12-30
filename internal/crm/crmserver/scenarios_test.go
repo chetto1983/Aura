@@ -3,10 +3,12 @@
 package crmserver_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
+	"net/http"
 	"os"
-	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -18,26 +20,23 @@ import (
 
 	"github.com/chetto1983/aura/internal/crm"
 	"github.com/chetto1983/aura/internal/crm/crmtest"
+	"github.com/chetto1983/aura/internal/objectstore"
 )
 
 // scenariosReplayed are the beginnings of the scenarios' names that a test here replays.
-var scenariosReplayed = []string{"create-", "update-", "link-", "delete-", "upsert-"}
+var scenariosReplayed = []string{"create-", "update-", "link-", "delete-", "upsert-", "settings-", "files-"}
 
-// scenariosNotYet are the recorded scenarios the service cannot play, with who is to. It only shrinks.
-var scenariosNotYet = map[string]string{
-	"settings-*": "part 3",
-}
-
-func TestReplayCreates(t *testing.T) { replayScenarios(t, "create-") }
-func TestReplayUpdates(t *testing.T) { replayScenarios(t, "update-") }
-func TestReplayLinks(t *testing.T)   { replayScenarios(t, "link-") }
-func TestReplayDeletes(t *testing.T) { replayScenarios(t, "delete-") }
-func TestReplayUpserts(t *testing.T) { replayScenarios(t, "upsert-") }
+func TestReplayCreates(t *testing.T)  { replayScenarios(t, "create-") }
+func TestReplayUpdates(t *testing.T)  { replayScenarios(t, "update-") }
+func TestReplayLinks(t *testing.T)    { replayScenarios(t, "link-") }
+func TestReplayDeletes(t *testing.T)  { replayScenarios(t, "delete-") }
+func TestReplayUpserts(t *testing.T)  { replayScenarios(t, "upsert-") }
+func TestReplayFiles(t *testing.T)    { replayScenarios(t, "files-") }
+func TestReplaySettings(t *testing.T) { checkRefusedSettings(t, replayScenarios(t, "settings-")) }
 
 // A recorded scenario must not go unplayed without anybody noticing.
 func TestEveryScenarioIsAccountedFor(t *testing.T) {
 	t.Parallel()
-	awaited := map[string]bool{}
 	for _, name := range scenarioNames(t, "") {
 		played := 0
 		for _, prefix := range scenariosReplayed {
@@ -45,19 +44,8 @@ func TestEveryScenarioIsAccountedFor(t *testing.T) {
 				played++
 			}
 		}
-		for pattern := range scenariosNotYet {
-			if matched, _ := path.Match(pattern, name); matched {
-				awaited[pattern] = true
-				played++
-			}
-		}
 		if played != 1 {
-			t.Errorf("%s is replayed or awaited %d times, want once", name, played)
-		}
-	}
-	for pattern, by := range scenariosNotYet {
-		if !awaited[pattern] {
-			t.Errorf("no scenario is %s, which %s is to answer", pattern, by)
+			t.Errorf("%s is replayed %d times, want once", name, played)
 		}
 	}
 	// ofScenarios leaves to each replay its own differences: one of no replayed prefix nobody would check.
@@ -117,9 +105,9 @@ func readScenario(t *testing.T, name string) scenario {
 }
 
 // replayScenarios plays the scenarios whose name begins so, each on its own copy of the recorded rows, and
-// compares every step: what is answered and the rows it changes. A step is named scenarios/<its
+// compares every step: what is answered and the rows it changes. It answers ours, by step. A step is named scenarios/<its
 // scenario>#<its number of two digits>, and a difference is accepted for steps, never for a file.
-func replayScenarios(t *testing.T, prefix string) {
+func replayScenarios(t *testing.T, prefix string) map[string]answer {
 	t.Helper()
 	t.Parallel()
 	recording := crmtest.ReadRecording(t)
@@ -144,13 +132,14 @@ func replayScenarios(t *testing.T, prefix string) {
 		}
 	})
 	if t.Failed() {
-		return
+		return nil
 	}
 	problems := compareAll(steps, ofScenarios(accepted, prefix), func(step question) (answer, error) { return answers[step.name], nil })
 	for _, problem := range problems {
 		t.Error(problem)
 	}
 	t.Logf("%s: %d recorded steps compared, %d problems", prefix, len(steps), len(problems))
+	return answers
 }
 
 // ofScenarios are the differences without the patterns of the other scenarios, which have nothing to
@@ -182,8 +171,13 @@ func play(t *testing.T, played scenario, pool *pgxpool.Pool, recording crmtest.R
 	}
 	// A second for each step, all after the recorded rows were made.
 	now := recording.At.Truncate(time.Second).Add(time.Hour)
-	service := serve(t, crm.New(pool, crm.Options{Now: func() time.Time { return now }, BaseURL: recording.BaseURL}), recording)
-	names, pairs := crmtest.NewNames(rows), crmtest.NewPairs()
+	bucket := objectstore.NewFake()
+	service := serve(t, crm.New(pool, crm.Options{
+		Now: func() time.Time { return now }, BaseURL: recording.BaseURL, Files: filesIn(t, bucket),
+	}), recording)
+	names, pairs, links := crmtest.NewNames(rows), crmtest.NewPairs(), crmtest.Links{}
+	files := map[string]crmtest.Object{}
+	home := strings.TrimPrefix(recording.BaseURL, "http://")
 	before := crmtest.TakeSnapshot(t, pool)
 	answered := make([]answer, len(played.Steps))
 	for i, step := range played.Steps {
@@ -195,41 +189,83 @@ func play(t *testing.T, played scenario, pool *pgxpool.Pool, recording crmtest.R
 		}
 		names.Know(string(headers))
 		names.Know(string(step.Arguments))
-		got, err := service.ask(withOurMarks(t, step, names, pairs))
+		if step.Headers["Host"] == "" {
+			// A link is to the address the call arrived at: the recorded one, not that of the test's own server.
+			step.Headers = maps.Clone(step.Headers)
+			step.Headers["Host"] = home
+		}
+		got, err := service.askStep(t, withOurMarks(t, step, names, pairs, links))
 		if err != nil {
 			t.Fatalf("step %d: %s was not answered: %v", i+1, step.Call, err)
 		}
 		after := crmtest.TakeSnapshot(t, pool)
-		value := names.Mark(readTexts(got.Value))
+		read := readTexts(got.Value)
+		links.Learn(read)
+		value := names.Mark(read)
 		changed := asJSON(t, crmtest.Changes(t, before, after, names))
-		before = after
+		held := crmtest.TakeBucket(t, bucket, crmtest.Bucket)
+		stored := asJSON(t, crmtest.BucketChanges(files, held, names))
+		before, files = after, held
 		if got.IsError && len(changed) > 0 {
 			t.Errorf("step %d is refused and leaves %v", i+1, changed)
 		}
 		pairs.Bind(step.Answer, value)
 		pairs.BindRows(step.Rows, changed)
-		answered[i] = answer{IsError: got.IsError, Value: pairs.Recorded(value), Rows: pairs.Recorded(changed).([]any)}
+		answered[i] = answer{IsError: got.IsError, Value: pairs.Recorded(value), Rows: pairs.Recorded(changed).([]any), Bucket: pairs.Recorded(stored).([]any)}
 	}
 	return answered
 }
 
 // withOurMarks is the recorded call with the ids of this run where it names what an earlier step made.
-func withOurMarks(t *testing.T, step question, names *crmtest.Names, pairs *crmtest.Pairs) question {
+func withOurMarks(t testing.TB, step question, names *crmtest.Names, pairs *crmtest.Pairs, links crmtest.Links) question {
 	t.Helper()
 	var arguments any
 	if err := decode(step.Arguments, &arguments); err != nil {
 		t.Fatal(err)
 	}
-	written, err := json.Marshal(names.Unmark(t, pairs.Ours(t, arguments)))
+	written, err := json.Marshal(links.Fill(t, names.Unmark(t, pairs.Ours(t, arguments))))
 	if err != nil {
 		t.Fatal(err)
 	}
 	step.Arguments = written
+	// A route names its record in the call itself.
+	step.Call, _ = links.Fill(t, names.Unmark(t, pairs.Ours(t, step.Call))).(string)
 	return step
 }
 
+// askStep is ask for a step of a scenario, which may send a file or open one on its link.
+func (s *service) askStep(t *testing.T, step question) (answer, error) {
+	t.Helper()
+	var arguments map[string]any
+	if err := decode(step.Arguments, &arguments); err != nil {
+		return s.ask(step)
+	}
+	if crmtest.IsLinkCall(step.Call) {
+		status, value := crmtest.AskLink(t, s.url, step.Call, step.Headers, arguments["body"])
+		return answer{IsError: status >= http.StatusBadRequest, Value: value}, nil
+	}
+	if bytes.Contains(step.Arguments, []byte("<base64 of ")) || bytes.Contains(step.Arguments, []byte(`\u003cbase64 of `)) {
+		written, err := json.Marshal(crmtest.WithSamples(t, arguments))
+		if err != nil {
+			return answer{}, err
+		}
+		step.Arguments = written
+	}
+	return s.ask(step)
+}
+
+// filesIn are the CRM's files in a bucket of the test's own.
+func filesIn(t *testing.T, bucket objectstore.Store) *crm.Files {
+	t.Helper()
+	signer, err := crm.NewSigner("base64:" + strings.Repeat("A", 43) + "=")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return crm.NewFiles(bucket, crmtest.Bucket, signer)
+}
+
 // asJSON is the changes as a file of the recording keeps them.
-func asJSON(t *testing.T, changes []crmtest.Change) []any {
+func asJSON(t *testing.T, changes any) []any {
 	t.Helper()
 	written, err := json.Marshal(changes)
 	if err != nil {

@@ -1,1 +1,0 @@
-import{t}from"./rolldown-runtime-EGe-iR-J.js";var e=t(((t,e)=>{e.exports=function(t){return{name:`Node REPL`,contains:[{className:`meta`,starts:{end:/ |$/,starts:{end:`$`,subLanguage:`javascript`}},variants:[{begin:/^>(?=[ ]|$)/},{begin:/^\.\.\.(?=[ ]|$)/}]}]}}}));export default e();

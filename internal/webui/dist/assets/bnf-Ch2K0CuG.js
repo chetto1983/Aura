@@ -1,1 +1,0 @@
-import{t}from"./rolldown-runtime-EGe-iR-J.js";var e=t(((t,e)=>{e.exports=function(t){return{name:`Backus–Naur Form`,contains:[{className:`attribute`,begin:/</,end:/>/},{begin:/::=/,end:/$/,contains:[{begin:/</,end:/>/},t.C_LINE_COMMENT_MODE,t.C_BLOCK_COMMENT_MODE,t.APOS_STRING_MODE,t.QUOTE_STRING_MODE]}]}}}));export default e();

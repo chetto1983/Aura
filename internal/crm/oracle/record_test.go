@@ -19,6 +19,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/chetto1983/aura/internal/crm/crmtest"
+	"github.com/chetto1983/aura/internal/objectstore"
 	"github.com/chetto1983/aura/internal/testenv"
 )
 
@@ -52,9 +53,22 @@ func TestRecord(t *testing.T) {
 	t.Cleanup(func() { _ = db.Close(context.Background()) })
 	started := time.Now()
 	c := newClient(base, startIssuer(t, issuerURL, testenv.Require(t, "AURA_CRM_ORACLE_LISTEN"), base+"/mcp"))
+	c.bucket, err = objectstore.NewS3(t.Context(), objectstore.S3Config{
+		Endpoint: testenv.Require(t, "AURA_CRM_ORACLE_S3_ENDPOINT"), PathStyle: true,
+		AccessKey: testenv.Require(t, "AURA_CRM_ORACLE_S3_ACCESS_KEY"), SecretKey: testenv.Require(t, "AURA_CRM_ORACLE_S3_SECRET_KEY"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	// scripts/crm_oracle.sh scenarios: the writes on the rows already recorded, and no more.
 	if os.Getenv("AURA_CRM_ORACLE_ONLY") == "scenarios" {
-		save(t, out, []string{"scenarios"}, recordScenarios(t, c, db, out, image))
+		prefix := os.Getenv("AURA_CRM_ORACLE_PREFIX")
+		files := recordScenarios(t, c, db, out, image, prefix)
+		replaced := []string{"scenarios"}
+		if prefix != "" {
+			replaced = withPrefix(t, out, prefix, files)
+		}
+		save(t, out, replaced, files)
 		return
 	}
 	newborn := askNewInstallation(t, c, db)
@@ -111,12 +125,29 @@ func TestRecord(t *testing.T) {
 		t.Error("the questions changed the rows they were asked about")
 	}
 	checkOneDay(t, started)
-	maps.Copy(files, runScenarios(t, c, db, rows))
+	maps.Copy(files, runScenarios(t, c, db, rows, ""))
 	if t.Failed() {
 		t.Fatal("nothing saved")
 	}
 	save(t, out, []string{"answers", "scenarios", "rows.sql", "new.sql", "structure.json", "recorded.json"}, files)
 	t.Logf("%d questions, %s", len(asked)+len(newborn)-1, time.Since(started).Round(time.Second))
+}
+
+// withPrefix are the files of the scenarios whose name begins so, those there and those recorded now:
+// one of them that is recorded no more goes, and every other file stays as it is.
+func withPrefix(t *testing.T, out, prefix string, files map[string]any) []string {
+	t.Helper()
+	there, err := filepath.Glob(filepath.Join(out, "scenarios", prefix+"*.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := slices.Collect(maps.Keys(files))
+	for _, file := range there {
+		if name := filepath.Join("scenarios", filepath.Base(file)); files[name] == nil {
+			names = append(names, name)
+		}
+	}
+	return names
 }
 
 // checkTimeZonesDiffer takes the summaries of the three time zones: a count that is the same in two of
@@ -185,7 +216,10 @@ func save(t *testing.T, out string, replaced []string, files map[string]any) {
 		if _, err := os.Stat(filepath.Join(out, name)); err == nil {
 			moves = append(moves, [2]string{filepath.Join(out, name), filepath.Join(old, name)})
 		}
-		moves = append(moves, [2]string{filepath.Join(fresh, name), filepath.Join(out, name)})
+		// One that is replaced by nothing has nothing to move in.
+		if _, err := os.Stat(filepath.Join(fresh, name)); err == nil {
+			moves = append(moves, [2]string{filepath.Join(fresh, name), filepath.Join(out, name)})
+		}
 	}
 	for i, move := range moves {
 		err := os.Rename(move[0], move[1])

@@ -24,6 +24,8 @@ type Options struct {
 	// Timezone is where the day begins and ends for a person who has set no time zone of their own,
 	// an IANA name; empty is UTC.
 	Timezone string
+	// Files are the files of the records' texts; nil is an installation that keeps none.
+	Files *Files
 }
 
 // Store answers for the CRM's database. It is safe for concurrent use.

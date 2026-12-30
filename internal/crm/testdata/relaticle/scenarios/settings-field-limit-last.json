@@ -1,0 +1,19 @@
+{
+ "name": "settings-field-limit-last",
+ "prepare": ["INSERT INTO custom_fields (id, tenant_id, code, name, type, entity_type, sort_order, validation_rules, active, system_defined, settings, created_at, updated_at)\n\t\t\tSELECT '01zzzzzzzzzzzzzzzzzzzz' || lpad(g::text, 4, '0'), tenant_id, 'pieno_' || g, 'Pieno ' || g, type, entity_type, 100 + g, validation_rules, true, false, settings, created_at, updated_at\n\t\t\tFROM custom_fields, generate_series(1, 43) g WHERE entity_type = 'people' AND code = 'job_title'"],
+ "steps": [
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "POST /api/v1/aura/fields/people",
+   "arguments": {"name":"L'ultimo","type":"text"},
+   "is_error": false,
+   "answer": {"body":{"data":{"active":true,"code":"lultimo","currency":null,"id":"<id 1>","name":"L'ultimo","system":false,"type":"text"}},"status":201},
+   "rows": [
+    {"table":"custom_fields","change":"created","id":"<id 1>","after":{"active":true,"code":"lultimo","created_at":"<now 0000-00-00T00:00:00>","entity_type":"people","name":"L'ultimo","settings":{"additional":[],"allow_multiple":false,"enable_option_colors":false,"encrypted":false,"list_toggleable_hidden":false,"max_values":1,"searchable":false,"unique_per_entity_type":false,"visible_in_list":true,"visible_in_view":true},"sort_order":144,"system_defined":false,"tenant_id":"01maxk2cb3yb7wy2anr34drd5c","type":"text","updated_at":"<now 0000-00-00T00:00:00>"}},
+    {"table":"activity_log","change":"created","id":"<activity_log 1>","after":{"attribute_changes":{"attributes":{"active":true,"name":"L'ultimo","settings":{"additional":[],"allow_multiple":false,"enable_option_colors":false,"encrypted":false,"list_toggleable_hidden":false,"max_values":1,"searchable":false,"unique_per_entity_type":false,"visible_in_list":true,"visible_in_view":true}}},"batch_uuid":"<uuid 1>","causer_id":"01maxk2ma5k4g5mw1kmyhdht9y","causer_type":"user","created_at":"<now 0000-00-00T00:00:00>","description":"created","event":"created","log_name":"crm","properties":{"source":"api"},"subject_id":"<id 1>","subject_type":"custom_field","updated_at":"<now 0000-00-00T00:00:00>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ]},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "POST /api/v1/aura/fields/people",
+   "arguments": {"name":"Uno di troppo","type":"text"},
+   "is_error": true,
+   "answer": {"body":{"errors":{"entity_type":["Non si possono creare più di 50 campi personalizzati per il tipo di entità \"people\"."]},"message":"Non si possono creare più di 50 campi personalizzati per il tipo di entità \"people\"."},"status":422},
+   "rows": []}
+ ]
+}

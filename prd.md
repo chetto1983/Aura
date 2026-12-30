@@ -6307,6 +6307,22 @@ No installation runs it yet.
 - **Not proved:** settings and files, which are the next plan; two people on one record at the same moment outside the database tests; an import of thousands
   of rows; the service under a team's use for days.
 
+**Settings, stages and files in Go, and a phone with its country, measured 2026-12-30**
+(`docs/superpowers/verification/2026-12-30-crm-go-3-settings-files.md`, [decisions](docs/superpowers/specs/2026-12-27-crm-go-rulings.md)).
+No installation runs it yet.
+- **Fields, choices and stages** are changed from the cockpit's settings on Go as on Relaticle: 291 recorded steps are asked again, the rows each one leaves
+  compared. A stage or a choice in use asks where its records go, and no write can land on one that is going: each write of values holds the fields of its kind.
+- **Files of notes and tasks** (pdf, Word, Excel, PowerPoint and pictures, up to 10 MB): 326 recorded steps. A file belongs to its row and its owner, never to the address written in a
+  text. One that no text links is kept 24 hours and then taken away, every hour. Either server opens what the other stored.
+- **The way back holds with files:** after 833 calls written by Go, Relaticle put back on the same tables answers 1,854 questions about 343 records with no
+  difference beyond the accepted ones, opens Go's files and takes away what Go left unlinked. The service holds 13.5 MiB at the end of it; its image is 66 MB.
+- **A phone without its country code is Italian** (operator, 2026-12-30) in the service, the CSV import and the address book, and the form's box shows the country,
+  the prefix and the number spaced while it is typed. A phone and a link field hold up to 5 values, where Relaticle's own setting says one.
+- **A file opens inside the installed app.** A link in a new window lost the session's cookie and ended on the sign-in page, on Relaticle too: a picture now
+  shows under its text, a PDF is saved with its name. Seen on the operator's Android phone.
+- **Not proved:** an iPhone; a file attached from the phone's gallery; two administrators on one list at the same moment outside the database tests; a file
+  near 10 MB on the VM; the service under a team's use for days.
+
 ## 14. Skills and sharing
 
 Postgres owns catalog and grants; filesystem roots hold bodies. Names are owner-scoped.

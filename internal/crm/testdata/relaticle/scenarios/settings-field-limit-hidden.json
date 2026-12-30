@@ -1,0 +1,11 @@
+{
+ "name": "settings-field-limit-hidden",
+ "prepare": ["INSERT INTO custom_fields (id, tenant_id, code, name, type, entity_type, sort_order, validation_rules, active, system_defined, settings, created_at, updated_at)\n\t\t\tSELECT '01zzzzzzzzzzzzzzzzzzzz' || lpad(g::text, 4, '0'), tenant_id, 'pieno_' || g, 'Pieno ' || g, type, entity_type, 100 + g, validation_rules, false, false, settings, created_at, updated_at\n\t\t\tFROM custom_fields, generate_series(1, 500) g WHERE entity_type = 'people' AND code = 'job_title'"],
+ "steps": [
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "POST /api/v1/aura/fields/people",
+   "arguments": {"name":"Uno di troppo","type":"text"},
+   "is_error": true,
+   "answer": {"body":{"errors":{"entity_type":["Non si possono creare più di 50 campi personalizzati per il tipo di entità \"people\"."]},"message":"Non si possono creare più di 50 campi personalizzati per il tipo di entità \"people\"."},"status":422},
+   "rows": []}
+ ]
+}

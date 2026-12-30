@@ -60,6 +60,38 @@ func TestUpsertRace(t *testing.T) {
 	}
 }
 
+// W61: two rows that write one person's number with and without its country code make one person, who has the
+// one number and is found by either.
+func TestUpsertRaceOfOneNumber(t *testing.T) {
+	c := newChanging(t)
+	for round := range 10 {
+		address := fmt.Sprintf("numero%d@importata.example", round)
+		number := fmt.Sprintf("32486820%02d", round)
+		statuses := make([]int, 2)
+		var calls []func()
+		for i, written := range []string{number, "+39" + number} {
+			rest := `"name":"Numero","custom_fields":{"phone_number":["` + written + `"]}`
+			calls = append(calls, func() { statuses[i], _ = c.row("people", address, rest) })
+		}
+		together(calls...)
+		if statuses[0]+statuses[1] != http.StatusCreated+http.StatusOK {
+			t.Errorf("round %d: %v", round, statuses)
+		}
+		for _, asked := range []string{number, "0039 " + number, "+39" + number} {
+			said := c.ok("list-people-tool", `{"filter":{"custom_fields":{"phone_number":{"$has_any":["`+asked+`"]}}}}`)
+			if strings.Count(said, address) == 0 {
+				t.Errorf("round %d: %s does not find them: %.300s", round, asked, said)
+			}
+		}
+		kept := c.one(`SELECT string_agg(DISTINCT e, ' ') FROM people p JOIN custom_field_values v ON v.entity_id = p.id
+			JOIN custom_fields f ON f.id = v.custom_field_id AND f.code = 'phone_number', json_array_elements_text(v.json_value) e
+			WHERE p.deleted_at IS NULL AND v.json_value::text LIKE '%' || $1 || '%'`, number)
+		if made := c.peopleWith(address); made != "1" || kept != "+39"+number {
+			t.Errorf("round %d: %s people, kept %q", round, made, kept)
+		}
+	}
+}
+
 // Aura and an import add one person at the same moment: one record. Whoever comes second is refused if it
 // is Aura, and changes the record there is if it is the import.
 func TestCreateRacesUpsert(t *testing.T) {

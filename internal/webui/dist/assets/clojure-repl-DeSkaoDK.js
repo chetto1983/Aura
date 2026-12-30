@@ -1,0 +1,1 @@
+import{t as e}from"./rolldown-runtime-EGe-iR-J.js";var t=e(((e,t)=>{t.exports=function(e){return{name:`Clojure REPL`,contains:[{className:`meta`,begin:/^([\w.-]+|\s*#_)?=>/,starts:{end:/$/,subLanguage:`clojure`}}]}}}));export default t();

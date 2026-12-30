@@ -75,7 +75,7 @@ var fieldKinds = map[string]fieldKind{
 	"checkbox-list":  choiceMany,
 	tagsType:         {column: jsonColumn, inputFormat: "a list of words of your own", example: []string{"priority", "customer"}},
 	"email":          {column: jsonColumn, inputFormat: "a list of email addresses", example: []string{"user@example.com"}},
-	"phone":          {column: jsonColumn, inputFormat: "a list of phone numbers", example: []string{"+390212345678"}},
+	"phone":          {column: jsonColumn, inputFormat: "a list of phone numbers, one without a country code being Italian", example: []string{"+390212345678"}},
 	"link":           {column: jsonColumn, inputFormat: "a list of web addresses", example: []string{"https://example.com"}},
 	"domain":         {column: jsonColumn, inputFormat: "a list of domains; of a web address only the host is kept", example: []string{"example.com"}},
 }

@@ -82,7 +82,7 @@ func arrange(parent *html.Node, inPre bool) {
 		arrange(n, inPre || n.DataAtom == atom.Pre)
 		switch n.DataAtom {
 		case atom.Img:
-			if attribute(n, "src") == "" {
+			if attribute(n, "src") == "" && attribute(n, "data-id") == "" {
 				parent.RemoveChild(n)
 			}
 		case atom.A:

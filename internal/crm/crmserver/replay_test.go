@@ -59,9 +59,11 @@ type question struct {
 	Arguments json.RawMessage `json:"arguments"`
 	IsError   bool            `json:"is_error"`
 	Answer    any             `json:"answer"`
-	// Headers are those sent beside the role, and Rows what the call changed: only a scenario has them.
+	// Headers are those sent beside the role, Rows what the call changed and Bucket the files it stored or
+	// took away: only a scenario has them.
 	Headers map[string]string `json:"headers"`
 	Rows    []any             `json:"rows"`
+	Bucket  []any             `json:"bucket"`
 	name    string
 }
 
@@ -71,6 +73,7 @@ type answer struct {
 	IsError bool
 	Value   any
 	Rows    []any
+	Bucket  []any
 }
 
 // replay asks the service what Relaticle was asked in one folder of the recording, over HTTP, on the
@@ -137,7 +140,7 @@ func compareAll(questions map[string]question, accepted []difference, ask func(q
 			problems = append(problems, fmt.Sprintf("%s: %s was not compared: %v", name, asked.Call, err))
 			continue
 		}
-		want := answer{IsError: asked.IsError, Value: readTexts(asked.Answer), Rows: asked.Rows}
+		want := answer{IsError: asked.IsError, Value: readTexts(asked.Answer), Rows: asked.Rows, Bucket: asked.Bucket}
 		got.Value = readTexts(got.Value)
 		for _, accept := range accepted {
 			for _, pattern := range accept.files {
@@ -177,7 +180,8 @@ func (s *service) ask(asked question) (answer, error) {
 			return answer{}, err
 		}
 		var read any
-		if err := decode(body, &read); err != nil {
+		// A delete answers with no body, as it was recorded.
+		if err := decode(body, &read); err != nil && status != http.StatusNoContent {
 			return answer{}, fmt.Errorf("%d without JSON: %s", status, body)
 		}
 		return answer{IsError: status >= http.StatusBadRequest, Value: map[string]any{"status": json.Number(fmt.Sprint(status)), "body": read}}, nil
@@ -256,10 +260,13 @@ func diff(want, got answer) []string {
 		found = append(found, fmt.Sprintf("is_error: got %t, want %t", got.IsError, want.IsError))
 	}
 	found = append(found, diffValues("answer", want.Value, got.Value)...)
-	if len(want.Rows)+len(got.Rows) == 0 {
-		return found
+	if len(want.Rows)+len(got.Rows) > 0 {
+		found = append(found, diffValues("rows", want.Rows, got.Rows)...)
 	}
-	return append(found, diffValues("rows", want.Rows, got.Rows)...)
+	if len(want.Bucket)+len(got.Bucket) > 0 {
+		found = append(found, diffValues("bucket", want.Bucket, got.Bucket)...)
+	}
+	return found
 }
 
 // diffValues compares two JSON values by meaning: names in any order, 10 the same as 10.0.

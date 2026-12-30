@@ -33,7 +33,14 @@ func TestPhoneIsFoundAsItIsKept(t *testing.T) {
 		{"+36 (06)1 234 5678", "+3612345678", nil},
 		{"+44\u00a020\u00a07946\u00a00958 ", "+442079460958", nil},
 		{"+34 91 123 45 67", "+34911234567", nil},
-		{"02 123456", "", errNotAPhone},
+		// W61: without a country code it is Italian.
+		{"02 123456", "+3902123456", nil},
+		{"3248682055", "+393248682055", nil},
+		{"0039 02 123456", "+3902123456", nil},
+		// What is possible but not valid is looked for only when it is written with a +.
+		{"123456", "", errNotAPhone},
+		{"41 44 668 18 00", "", errNotAPhone},
+		{"12", "", errNotAPhone},
 		{"+39 02 1", "", errNotAPhone},
 		{"+39 1234567890123456", "", errNotAPhone},
 		{"+39 chiama", "", errNotAPhone},

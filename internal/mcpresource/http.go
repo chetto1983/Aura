@@ -24,7 +24,11 @@ const (
 // before the server, the first outermost: it reads the token's claims from the request
 // (auth.TokenInfoFromContext), and what it puts in the request's context reaches the tools.
 func Mux(cfg Config, verify auth.TokenVerifier, maxBody int64, server *mcp.Server, between ...func(http.Handler) http.Handler) *http.ServeMux {
-	next := statelessHandler(server, maxBody, cfg.JSONResponse)
+	most := maxBody
+	if cfg.Large != nil {
+		most = max(maxBody, cfg.Large.MaxBody)
+	}
+	next := statelessHandler(server, most, cfg.JSONResponse)
 	for _, wrap := range slices.Backward(between) {
 		next = wrap(next)
 	}
@@ -47,10 +51,14 @@ func Mux(cfg Config, verify auth.TokenVerifier, maxBody int64, server *mcp.Serve
 }
 
 // Handler lets a request through to next only with a bearer token verify accepts, and only
-// with a body of at most maxBody bytes. A token verify cannot judge (ErrKeysUnavailable) is
+// with a body of at most maxBody bytes, but for the tool of cfg.Large. A token verify cannot judge (ErrKeysUnavailable) is
 // answered 503.
 func Handler(cfg Config, verify auth.TokenVerifier, maxBody int64, next http.Handler) http.Handler {
-	next = cappedBodyHandler(maxBody, next)
+	if cfg.Large != nil {
+		next = largeCallHandler(maxBody, *cfg.Large, next)
+	} else {
+		next = cappedBodyHandler(maxBody, next)
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// auth.RequireBearerToken answers 500 to every error it does not know, so the token is
 		// judged here first and the middleware is handed the result. A header it reads as a
@@ -117,20 +125,31 @@ func cappedBodyHandler(maxBytes int64, next http.Handler) http.Handler {
 			next.ServeHTTP(w, request)
 			return
 		}
-		request.Body = http.MaxBytesReader(w, request.Body, maxBytes)
-		body, err := io.ReadAll(request.Body)
-		if closeErr := request.Body.Close(); err == nil {
-			err = closeErr
-		}
-		if err != nil {
-			if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
-				http.Error(w, "request body too large", http.StatusRequestEntityTooLarge)
-				return
-			}
-			http.Error(w, "cannot read request body", http.StatusBadRequest)
+		body, isRead := readBody(w, request, maxBytes)
+		if !isRead {
 			return
 		}
 		request.Body = io.NopCloser(bytes.NewReader(body))
 		next.ServeHTTP(w, request)
 	})
+}
+
+const tooLarge = "request body too large"
+
+// readBody reads a body of at most maxBytes, and answers the request itself when it cannot.
+func readBody(w http.ResponseWriter, request *http.Request, maxBytes int64) ([]byte, bool) {
+	limited := http.MaxBytesReader(w, request.Body, maxBytes)
+	body, err := io.ReadAll(limited)
+	if closeErr := limited.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
+			http.Error(w, tooLarge, http.StatusRequestEntityTooLarge)
+			return nil, false
+		}
+		http.Error(w, "cannot read request body", http.StatusBadRequest)
+		return nil, false
+	}
+	return body, true
 }

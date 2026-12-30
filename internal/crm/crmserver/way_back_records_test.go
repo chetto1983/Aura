@@ -54,10 +54,11 @@ type bothSides struct {
 	paced     map[string][]time.Time
 }
 
-// theRecordsComeBack plays every scenario the Go service replays on one database, asks it what it now
-// holds, and asks Relaticle the same on the same database. The scenarios are recorded each on a
+// theRecordsComeBack plays on one database, on the recorded rows loaded again, every scenario whose name
+// begins with one of the prefixes, asks the Go service what it now holds, and asks Relaticle the same on the
+// same database. The scenarios are recorded each on a
 // database of its own, so what is compared here is the two servers, not the recording.
-func theRecordsComeBack(t *testing.T, s *service, pool *pgxpool.Pool, database, relaticle, goService, base string) {
+func theRecordsComeBack(t *testing.T, s *service, pool *pgxpool.Pool, database, relaticle, goService, base string, prefixes ...string) {
 	recording := crmtest.ReadRecording(t)
 	tables := strings.Join(crmtest.Tables, ", ")
 	// cache: what Relaticle keeps of the fields it had when it was born.
@@ -74,7 +75,7 @@ func theRecordsComeBack(t *testing.T, s *service, pool *pgxpool.Pool, database, 
 	}
 
 	before := crmtest.TakeSnapshot(t, pool)
-	playOnOneDatabase(t, s, pool)
+	playOnOneDatabase(t, s, pool, prefixes)
 	records := writtenBetween(t, before, crmtest.TakeSnapshot(t, pool))
 
 	both := &bothSides{s: s, questions: map[string]question{}, ours: map[string]answer{}, paced: map[string][]time.Time{}}
@@ -98,11 +99,12 @@ func theRecordsComeBack(t *testing.T, s *service, pool *pgxpool.Pool, database, 
 // playOnOneDatabase makes the calls of every scenario to the Go service. A call that the recording
 // shows saving may be refused here, where an earlier scenario holds the same email: it is counted and
 // said, and so is a call that names a record such a refusal did not make.
-func playOnOneDatabase(t *testing.T, s *service, pool *pgxpool.Pool) {
+func playOnOneDatabase(t *testing.T, s *service, pool *pgxpool.Pool, prefixes []string) {
 	rows := string(crmtest.File(t, "rows.sql"))
 	counts := map[string]int{}
-	// The deletions last: the others are about the records they take away.
-	for _, prefix := range []string{"create-", "link-", "update-", "upsert-", "delete-"} {
+	// The deletions come last: the others are about the records they take away.
+	links := crmtest.Links{}
+	for _, prefix := range prefixes {
 		for _, name := range scenarioNames(t, prefix) {
 			counts["scenarios"]++
 			played := readScenario(t, name)
@@ -117,20 +119,22 @@ func playOnOneDatabase(t *testing.T, s *service, pool *pgxpool.Pool) {
 				}
 				names.Know(string(headers))
 				names.Know(string(step.Arguments))
-				ours, missing := markedOrNot(t, step, names, pairs)
+				ours, missing := markedOrNot(t, step, names, pairs, links)
 				if missing != "" {
 					counts["calls not made, their record was not"]++
 					t.Logf("%s#%02d not made: %s", name, i+1, missing)
 					continue
 				}
 				from := time.Now()
-				got, err := s.ask(ours)
+				got, err := s.askStep(t, ours)
 				if err != nil {
 					t.Fatalf("%s#%02d: %s was not answered: %v", name, i+1, step.Call, err)
 				}
 				names.Step(from, time.Now())
 				after := crmtest.TakeSnapshot(t, pool)
-				value := names.Mark(readTexts(got.Value))
+				read := readTexts(got.Value)
+				links.Learn(read)
+				value := names.Mark(read)
 				changed := asJSON(t, crmtest.Changes(t, before, after, names))
 				before = after
 				pairs.Bind(step.Answer, value)
@@ -147,7 +151,8 @@ func playOnOneDatabase(t *testing.T, s *service, pool *pgxpool.Pool) {
 				default:
 					counts["calls that changed nothing"]++
 				}
-				if got.IsError && (said == "" || len(changed) > 0) {
+				// A refusal on a signed link is its status alone.
+				if got.IsError && (said == "" && !crmtest.IsLinkCall(step.Call) || len(changed) > 0) {
 					t.Errorf("%s#%02d: the service failed, or saved what it refused: %.500v", name, i+1, got.Value)
 				}
 			}
@@ -194,27 +199,19 @@ func (s *stopped) Fatalf(format string, args ...any) {
 }
 
 // markedOrNot is withOurMarks, or what this run has not made that the call names.
-func markedOrNot(t *testing.T, step question, names *crmtest.Names, pairs *crmtest.Pairs) (question, string) {
-	var arguments any
-	if err := decode(step.Arguments, &arguments); err != nil {
-		t.Fatal(err)
-	}
+func markedOrNot(t *testing.T, step question, names *crmtest.Names, pairs *crmtest.Pairs, links crmtest.Links) (question, string) {
 	seen := &stopped{TB: t}
-	var ours []byte
+	var ours question
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		written, err := json.Marshal(names.Unmark(seen, pairs.Ours(seen, arguments)))
-		if err == nil {
-			ours = written
-		}
+		ours = withOurMarks(seen, step, names, pairs, links)
 	}()
 	<-done
 	if seen.said != "" {
 		return step, seen.said
 	}
-	step.Arguments = ours
-	return step, ""
+	return ours, ""
 }
 
 // writtenBetween are the records the writes made or changed: their own rows, their values and the
@@ -253,6 +250,10 @@ func writtenBetween(t *testing.T, before, after crmtest.Snapshot) []written {
 	counts := map[string]int{}
 	for _, about := range slices.Sorted(maps.Keys(touched)) {
 		entity, id, _ := strings.Cut(about, "/")
+		// A change of the settings is told of the field or of its option, which are no records to open.
+		if strings.HasPrefix(entity, "custom_field") {
+			continue
+		}
 		at := slices.IndexFunc(writtenKinds, func(kind writtenKind) bool { return kind.entity == entity })
 		if at < 0 {
 			t.Fatalf("a write is about %s, which no question reads", about)

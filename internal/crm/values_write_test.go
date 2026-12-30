@@ -83,11 +83,13 @@ func TestRefusalsNameTheField(t *testing.T) {
 		{"email", `["Anna <anna@x.example>"]`, `email: "Anna <anna@x.example>" non è un indirizzo email, come anna@acme.com.`},
 		{"email", `["` + long("l", 245) + `@x.example"]`, "email: "},
 		{"email", `["a@x.example","b@x.example","c@x.example"]`, "email: prende al massimo 2 valori, non 3."},
-		{"phone", `["02 7654321"]`, `phone: "02 7654321" non è un numero di telefono valido con il prefisso internazionale`},
-		{"phone", `["+390276543210","+390276543211"]`, "phone: prende al massimo 1 valori, non 2."},
+		{"phone", `["12345678"]`, `phone: "12345678" non è un numero di telefono valido: scrivilo come 02 1234567, o con il prefisso se è estero, come +41 44 668 18 00.`},
+		{"phone", `["+390276543210","+390276543211","+390276543212","+390276543213","+390276543214","+390276543215"]`, "phone: prende al massimo 5 valori, non 6."},
+		{"link", `["a.example","b.example","c.example","d.example","e.example","f.example"]`, "link: prende al massimo 5 valori, non 6."},
 		{"link", `["https://acme.example:8443"]`, `link: "https://acme.example:8443" non è un indirizzo web, come https://acme.com/chi-siamo.`},
 		{"link", `["javascript:alert(1)//a.example"]`, "link: "},
 		{"link", `["https://a.example/` + long("a", 2031) + `"]`, "link: "},
+		{"domain", `["a.example","b.example"]`, "domain: prende al massimo 1 valore, non 2."},
 		{"domain", `["10.0.0.1"]`, `domain: "10.0.0.1" non è un dominio, come acme.com.`},
 		{"domain", `["a.example\nb"]`, "domain: "},
 		{"secret", `"x"`, "Segreto: è cifrato e da qui non si può scrivere."},
@@ -152,7 +154,7 @@ func TestParseWriteReadsTheShape(t *testing.T) {
 	}
 }
 
-// A field that holds one value says so in its settings, or says nothing of it at all.
+// A phone and a link take five whatever their settings say, and the others what the settings say.
 func TestLimitOfAField(t *testing.T) {
 	t.Parallel()
 	for _, test := range []struct {
@@ -161,12 +163,38 @@ func TestLimitOfAField(t *testing.T) {
 	}{
 		{field{Type: "email", Several: true, Most: 5}, 5},
 		{field{Type: "email", Most: 5}, 1},
-		{field{Type: "phone", Several: true}, 1},
+		{field{Type: "domain", Several: true}, 1},
+		{field{Type: "phone"}, 5},
+		{field{Type: "phone", Several: true, Most: 10}, 5},
+		{field{Type: "link", Most: 1}, 5},
 		{field{Type: "multi-select", Most: 1}, 0},
 		{field{Type: tagsType, Most: 1}, 0},
 	} {
 		if got := test.field.limit(); got != test.want {
 			t.Errorf("%+v holds %d, want %d", test.field, got, test.want)
+		}
+	}
+}
+
+// The schema says how many a list takes, where there is a most.
+func TestTheSchemaSaysHowManyAListTakes(t *testing.T) {
+	t.Parallel()
+	e, _ := EntityOf("company")
+	for _, test := range []struct {
+		field field
+		want  string
+	}{
+		{field{Type: "phone"}, "; at most 5"},
+		{field{Type: "link"}, "; at most 5"},
+		{field{Type: "email", Several: true, Most: 3}, "; at most 3"},
+		{field{Type: "domain"}, "; at most 1"},
+		{field{Type: tagsType, Most: 1}, ""},
+		{field{Type: "multi-select", Most: 1}, ""},
+		{field{Type: "text"}, ""},
+	} {
+		want := fieldKinds[test.field.Type].inputFormat + test.want
+		if got := described(e, test.field).InputFormat; got != want {
+			t.Errorf("%+v is said %q, want %q", test.field, got, want)
 		}
 	}
 }

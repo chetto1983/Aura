@@ -1,0 +1,66 @@
+{
+ "name": "files-names-of-another-type",
+ "prepare": [],
+ "steps": [
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "upload-file",
+   "arguments": {"base64":"<base64 of pdf>","filename":"a.exe"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"file_id":"<uuid 1>","mime_type":"application/pdf","name":"a.exe","size":191,"suggested_markdown":"[a.exe](http://127.0.0.1:8089/media/<uuid 1>)","url":"http://127.0.0.1:8089/media/<uuid 1>?expires=<now+1800>&signature=<signature>"},"type":"text"}],"structuredContent":{"file_id":"<uuid 1>","mime_type":"application/pdf","name":"a.exe","size":191,"suggested_markdown":"[a.exe](http://127.0.0.1:8089/media/<uuid 1>)","url":"http://127.0.0.1:8089/media/<uuid 1>?expires=<now+1800>&signature=<signature>"}},
+   "rows": [
+    {"table":"media","change":"created","id":"<media 1>","after":{"collection_name":"pending-uploads","conversions_disk":"s3","created_at":"<now 0000-00-00T00:00:00>","custom_properties":{"source":"base64","uploaded_by":"01maxk2ma5k4g5mw1kmyhdht9y"},"disk":"s3","file_name":"<object 1>.pdf","generated_conversions":[],"manipulations":[],"mime_type":"application/pdf","model_id":"01maxk2cb3yb7wy2anr34drd5c","model_type":"workspace","name":"a.exe","order_column":1,"responsive_images":[],"size":191,"updated_at":"<now 0000-00-00T00:00:00>","uuid":"<uuid 1>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ],
+   "bucket": [
+    {"change":"created","key":"uploads/<uuid 1>/<object 1>.pdf","size":191,"type":"application/pdf"}
+   ]},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "upload-file",
+   "arguments": {"base64":"<base64 of pdf>","filename":"a"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"file_id":"<uuid 2>","mime_type":"application/pdf","name":"a","size":191,"suggested_markdown":"[a](http://127.0.0.1:8089/media/<uuid 2>)","url":"http://127.0.0.1:8089/media/<uuid 2>?expires=<now+1800>&signature=<signature>"},"type":"text"}],"structuredContent":{"file_id":"<uuid 2>","mime_type":"application/pdf","name":"a","size":191,"suggested_markdown":"[a](http://127.0.0.1:8089/media/<uuid 2>)","url":"http://127.0.0.1:8089/media/<uuid 2>?expires=<now+1800>&signature=<signature>"}},
+   "rows": [
+    {"table":"media","change":"created","id":"<media 2>","after":{"collection_name":"pending-uploads","conversions_disk":"s3","created_at":"<now 0000-00-00T00:00:00>","custom_properties":{"source":"base64","uploaded_by":"01maxk2ma5k4g5mw1kmyhdht9y"},"disk":"s3","file_name":"<object 2>.pdf","generated_conversions":[],"manipulations":[],"mime_type":"application/pdf","model_id":"01maxk2cb3yb7wy2anr34drd5c","model_type":"workspace","name":"a","order_column":2,"responsive_images":[],"size":191,"updated_at":"<now 0000-00-00T00:00:00>","uuid":"<uuid 2>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ],
+   "bucket": [
+    {"change":"created","key":"uploads/<uuid 2>/<object 2>.pdf","size":191,"type":"application/pdf"}
+   ]},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "upload-file",
+   "arguments": {"base64":"<base64 of pdf>","filename":"a.pdf.exe"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"file_id":"<uuid 3>","mime_type":"application/pdf","name":"a.pdf.exe","size":191,"suggested_markdown":"[a.pdf.exe](http://127.0.0.1:8089/media/<uuid 3>)","url":"http://127.0.0.1:8089/media/<uuid 3>?expires=<now+1800>&signature=<signature>"},"type":"text"}],"structuredContent":{"file_id":"<uuid 3>","mime_type":"application/pdf","name":"a.pdf.exe","size":191,"suggested_markdown":"[a.pdf.exe](http://127.0.0.1:8089/media/<uuid 3>)","url":"http://127.0.0.1:8089/media/<uuid 3>?expires=<now+1800>&signature=<signature>"}},
+   "rows": [
+    {"table":"media","change":"created","id":"<media 3>","after":{"collection_name":"pending-uploads","conversions_disk":"s3","created_at":"<now 0000-00-00T00:00:00>","custom_properties":{"source":"base64","uploaded_by":"01maxk2ma5k4g5mw1kmyhdht9y"},"disk":"s3","file_name":"<object 3>.pdf","generated_conversions":[],"manipulations":[],"mime_type":"application/pdf","model_id":"01maxk2cb3yb7wy2anr34drd5c","model_type":"workspace","name":"a.pdf.exe","order_column":3,"responsive_images":[],"size":191,"updated_at":"<now 0000-00-00T00:00:00>","uuid":"<uuid 3>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ],
+   "bucket": [
+    {"change":"created","key":"uploads/<uuid 3>/<object 3>.pdf","size":191,"type":"application/pdf"}
+   ]},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "upload-file",
+   "arguments": {"base64":"<base64 of pdf>","filename":"a.svg"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"file_id":"<uuid 4>","mime_type":"application/pdf","name":"a.svg","size":191,"suggested_markdown":"[a.svg](http://127.0.0.1:8089/media/<uuid 4>)","url":"http://127.0.0.1:8089/media/<uuid 4>?expires=<now+1800>&signature=<signature>"},"type":"text"}],"structuredContent":{"file_id":"<uuid 4>","mime_type":"application/pdf","name":"a.svg","size":191,"suggested_markdown":"[a.svg](http://127.0.0.1:8089/media/<uuid 4>)","url":"http://127.0.0.1:8089/media/<uuid 4>?expires=<now+1800>&signature=<signature>"}},
+   "rows": [
+    {"table":"media","change":"created","id":"<media 4>","after":{"collection_name":"pending-uploads","conversions_disk":"s3","created_at":"<now 0000-00-00T00:00:00>","custom_properties":{"source":"base64","uploaded_by":"01maxk2ma5k4g5mw1kmyhdht9y"},"disk":"s3","file_name":"<object 4>.pdf","generated_conversions":[],"manipulations":[],"mime_type":"application/pdf","model_id":"01maxk2cb3yb7wy2anr34drd5c","model_type":"workspace","name":"a.svg","order_column":4,"responsive_images":[],"size":191,"updated_at":"<now 0000-00-00T00:00:00>","uuid":"<uuid 4>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ],
+   "bucket": [
+    {"change":"created","key":"uploads/<uuid 4>/<object 4>.pdf","size":191,"type":"application/pdf"}
+   ]},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "upload-file",
+   "arguments": {"base64":"<base64 of pdf>","filename":"a.html"},
+   "is_error": false,
+   "answer": {"content":[{"text":{"file_id":"<uuid 5>","mime_type":"application/pdf","name":"a.html","size":191,"suggested_markdown":"[a.html](http://127.0.0.1:8089/media/<uuid 5>)","url":"http://127.0.0.1:8089/media/<uuid 5>?expires=<now+1800>&signature=<signature>"},"type":"text"}],"structuredContent":{"file_id":"<uuid 5>","mime_type":"application/pdf","name":"a.html","size":191,"suggested_markdown":"[a.html](http://127.0.0.1:8089/media/<uuid 5>)","url":"http://127.0.0.1:8089/media/<uuid 5>?expires=<now+1800>&signature=<signature>"}},
+   "rows": [
+    {"table":"media","change":"created","id":"<media 5>","after":{"collection_name":"pending-uploads","conversions_disk":"s3","created_at":"<now 0000-00-00T00:00:00>","custom_properties":{"source":"base64","uploaded_by":"01maxk2ma5k4g5mw1kmyhdht9y"},"disk":"s3","file_name":"<object 5>.pdf","generated_conversions":[],"manipulations":[],"mime_type":"application/pdf","model_id":"01maxk2cb3yb7wy2anr34drd5c","model_type":"workspace","name":"a.html","order_column":5,"responsive_images":[],"size":191,"updated_at":"<now 0000-00-00T00:00:00>","uuid":"<uuid 5>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ],
+   "bucket": [
+    {"change":"created","key":"uploads/<uuid 5>/<object 5>.pdf","size":191,"type":"application/pdf"}
+   ]},
+  {"person": "anna@aura-misura.test", "role": "admin", "headers": {}, "call": "upload-file",
+   "arguments": {"base64":"<base64 of pdf>","filename":"a.pdf."},
+   "is_error": false,
+   "answer": {"content":[{"text":{"file_id":"<uuid 6>","mime_type":"application/pdf","name":"a.pdf.","size":191,"suggested_markdown":"[a.pdf.](http://127.0.0.1:8089/media/<uuid 6>)","url":"http://127.0.0.1:8089/media/<uuid 6>?expires=<now+1800>&signature=<signature>"},"type":"text"}],"structuredContent":{"file_id":"<uuid 6>","mime_type":"application/pdf","name":"a.pdf.","size":191,"suggested_markdown":"[a.pdf.](http://127.0.0.1:8089/media/<uuid 6>)","url":"http://127.0.0.1:8089/media/<uuid 6>?expires=<now+1800>&signature=<signature>"}},
+   "rows": [
+    {"table":"media","change":"created","id":"<media 6>","after":{"collection_name":"pending-uploads","conversions_disk":"s3","created_at":"<now 0000-00-00T00:00:00>","custom_properties":{"source":"base64","uploaded_by":"01maxk2ma5k4g5mw1kmyhdht9y"},"disk":"s3","file_name":"<object 6>.pdf","generated_conversions":[],"manipulations":[],"mime_type":"application/pdf","model_id":"01maxk2cb3yb7wy2anr34drd5c","model_type":"workspace","name":"a.pdf.","order_column":6,"responsive_images":[],"size":191,"updated_at":"<now 0000-00-00T00:00:00>","uuid":"<uuid 6>","workspace_id":"01maxk2cb3yb7wy2anr34drd5c"}}
+   ],
+   "bucket": [
+    {"change":"created","key":"uploads/<uuid 6>/<object 6>.pdf","size":191,"type":"application/pdf"}
+   ]}
+ ]
+}

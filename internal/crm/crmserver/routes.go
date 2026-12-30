@@ -1,6 +1,7 @@
 package crmserver
 
-// The routes Aura asks over REST, at the paths Relaticle served them: here the reads of the settings.
+// The routes Aura asks over REST, at the paths Relaticle served them: here the reads of the settings,
+// their changes in rest_settings.go.
 
 import (
 	"context"
@@ -12,8 +13,11 @@ import (
 	"github.com/chetto1983/aura/internal/crm"
 )
 
-// notFound is said of a route, a kind, a field or a method that is not here.
-const notFound = "Non trovato."
+const (
+	// notFound is said of a route, a kind, a field or a method that is not here.
+	notFound   = "Non trovato."
+	onlyAdmins = "Solo un amministratore può cambiare i campi e le opzioni del CRM."
+)
 
 // settled are the kinds of record whose fields the settings show, as Relaticle's route did.
 func settled(name string) (crm.Entity, bool) {
@@ -26,13 +30,13 @@ type fieldList struct {
 	Currencies []crm.Currency     `json:"currencies"`
 }
 
-// route answers one GET for a person.
+// route answers one request for a person.
 type route func(ctx context.Context, caller crm.Caller, r *http.Request) (any, error)
 
 func restRoutes(store *crm.Store) http.Handler {
 	mux := http.NewServeMux()
 	get := func(pattern string, answer route) {
-		mux.Handle("GET "+pattern, served(pattern, answer))
+		mux.Handle("GET "+pattern, served(pattern, http.StatusOK, toSay, answer))
 	}
 	get("/api/v1/aura/stages", func(ctx context.Context, caller crm.Caller, _ *http.Request) (any, error) {
 		return store.Stages(ctx, caller)
@@ -55,6 +59,7 @@ func restRoutes(store *crm.Store) http.Handler {
 		}
 		return store.FieldOptions(ctx, caller, entity, r.PathValue("field"))
 	})
+	addSettingsRoutes(mux, store)
 	addUpsertRoutes(mux, store)
 	// Everything else, another method included, is not here.
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
@@ -63,23 +68,28 @@ func restRoutes(store *crm.Store) http.Handler {
 	return mux
 }
 
-// served writes what a route answers as `data`, and what it refuses as `message`.
-func served(pattern string, answer route) http.HandlerFunc {
+// served writes what a route answers as `data`, with that status, and what it refuses as `message`, in the
+// words that told has for a failure.
+func served(pattern string, status int, told func(context.Context, string, error) error, answer route) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		caller, _ := r.Context().Value(callerKey{}).(crm.Caller)
 		data, err := answer(r.Context(), caller, r)
 		switch {
 		case errors.Is(err, crm.ErrNotFound):
 			writeMessage(w, http.StatusNotFound, notFound)
+		case errors.Is(err, crm.ErrNotAdmin):
+			writeMessage(w, http.StatusForbidden, onlyAdmins)
 		case err != nil:
-			said := toSay(r.Context(), pattern, err)
-			status := http.StatusInternalServerError
+			said := told(r.Context(), pattern, err)
+			failed := http.StatusInternalServerError
 			if _, correctable := errors.AsType[*crm.InputError](said); correctable {
-				status = http.StatusUnprocessableEntity
+				failed = http.StatusUnprocessableEntity
 			}
-			writeMessage(w, status, said.Error())
+			writeMessage(w, failed, said.Error())
+		case status == http.StatusNoContent:
+			w.WriteHeader(status)
 		default:
-			writeJSON(w, http.StatusOK, map[string]any{"data": data})
+			writeJSON(w, status, map[string]any{"data": data})
 		}
 	}
 }

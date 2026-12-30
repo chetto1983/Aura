@@ -1,3 +1,0 @@
-import{t}from"./rolldown-runtime-EGe-iR-J.js";var e=t(((t,e)=>{e.exports=function(t){let e={className:`literal`,begin:/[+-]/,relevance:0};return{name:`Brainfuck`,aliases:[`bf`],contains:[t.COMMENT(`[^\\[\\]\\.,\\+\\-<> \r
-]`,`[\\[\\]\\.,\\+\\-<> \r
-]`,{returnEnd:!0,relevance:0}),{className:`title`,begin:`[\\[\\]]`,relevance:0},{className:`string`,begin:`[\\.,]`,relevance:0},{begin:/(?:\+\+|--)/,contains:[e]},e]}}}));export default e();

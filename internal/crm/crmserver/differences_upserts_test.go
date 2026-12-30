@@ -16,7 +16,9 @@ func init() {
 		difference{reason: "W20: an email in other letters is the same", files: []string{"scenarios/upsert-clashes-with-another-record#03"},
 			settle: refusedInstead("Email: Bruna@damico.example è già di Bruna Prova.")},
 		difference{reason: "W11: a list that a merge made longer than its limit may be saved again", settle: savedNothingInstead,
-			files: []string{"scenarios/upsert-merges-past-the-limit#0[25]"}},
+			files: []string{"scenarios/upsert-merges-past-the-limit#02"}},
+		difference{reason: "W70: a phone field holds up to five numbers", settle: savedNothingInstead,
+			files: []string{"scenarios/upsert-merges-past-the-limit#05"}},
 		difference{reason: "W12: the value a row is matched on is always kept", files: []string{"scenarios/upsert-without-the-matched-field-in-the-body#05"},
 			settle: swapped(
 				`["altra@importata.example"]`, `["altra@importata.example","chiave@importata.example"]`,
