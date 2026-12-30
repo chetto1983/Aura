@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/chetto1983/aura/internal/arcadedb"
 	"github.com/chetto1983/aura/internal/docfields"
@@ -106,6 +107,36 @@ func TestDocumentThumbnailIsAskedForAgainAndNotSentAgain(t *testing.T) {
 	}
 	if older := thumbnailWithTag(t, s, documentsOwner, documentsOwner, `".aura-previews/v0/same-version.png"`); older.Code != 200 || p.calls != 2 {
 		t.Fatalf("an older picture=%d after %d drawings", older.Code, p.calls)
+	}
+}
+
+// waitingPreviewer is a picture whose turn does not come.
+type waitingPreviewer struct{ waiting chan struct{} }
+
+func (p waitingPreviewer) Preview(ctx context.Context, _, _, _ string, _ documents.PreviewSource) (documents.Picture, error) {
+	close(p.waiting)
+	<-ctx.Done()
+	return documents.Picture{}, ctx.Err()
+}
+
+// A request may wait a minute for its turn, and the daemon drains its requests for ten seconds.
+func TestAThumbnailThatWaitsEndsWithTheDaemon(t *testing.T) {
+	s, p := documentsServer(&previewDocumentsStore{}), waitingPreviewer{waiting: make(chan struct{})}
+	s.SetFileOpener(&fakeFileOpener{})
+	s.SetDocumentPreviewer(p)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	req := httptest.NewRequest(http.MethodGet, "/api/documents/"+documentsOwner+"/thumbnail", nil).WithContext(ctx)
+	rec, done := httptest.NewRecorder(), make(chan struct{})
+	go func() {
+		defer close(done)
+		s.Mux().ServeHTTP(rec, withPrincipal(req, documentsOwner))
+	}()
+	<-p.waiting
+	s.BeginShutdown()
+	<-done
+	if ctx.Err() != nil || rec.Code != http.StatusRequestTimeout {
+		t.Fatalf("answered %d, the request's own end %v", rec.Code, ctx.Err())
 	}
 }
 

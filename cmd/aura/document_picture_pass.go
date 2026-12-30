@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"io"
 	"log/slog"
 	"time"
 
@@ -13,6 +14,10 @@ import (
 	"github.com/chetto1983/aura/internal/documents"
 	"github.com/chetto1983/aura/internal/identity"
 )
+
+// pictureTurnWait is how long the pass waits for the slot it shares with the page. Somebody who opens
+// an old library holds it for a minute, and a paper that arrives must not wait for all of that.
+const pictureTurnWait = time.Second
 
 // documentPictures is the store a documentPicturePass reads: *docfields.Store in production.
 type documentPictures interface {
@@ -59,9 +64,12 @@ func (p *documentPicturePass) ProcessOnce(ctx context.Context) (int, error) {
 		return 1, fillErr
 	}
 	started := p.now()
-	_, drawErr := p.keeper.Preview(ctx, p.identityID, doc.FileName, doc.ContentHash, agui.DocumentPreviewSource(p.files, p.identityID, doc.SourceKey))
+	drawErr, busy := p.draw(ctx, doc)
 	if ctx.Err() != nil {
 		return 0, ctx.Err()
+	}
+	if busy {
+		return 1, fillErr
 	}
 	if drawErr != nil {
 		slog.Warn("a document's picture was not drawn", "identity", p.identityID, "content", doc.ContentHash, "err", drawErr)
@@ -83,6 +91,20 @@ func (p *documentPicturePass) ProcessOnce(ctx context.Context) (int, error) {
 		slog.Info("document picture drawn", "identity", p.identityID, "ms", p.now().Sub(started).Milliseconds())
 	}
 	return 1, fillErr
+}
+
+// draw gives up a picture whose turn does not come soon. The document is opened when it does.
+func (p *documentPicturePass) draw(ctx context.Context, doc docfields.Undrawn) (err error, busy bool) {
+	turn, giveUp := context.WithCancel(ctx)
+	defer giveUp()
+	waiting := time.AfterFunc(pictureTurnWait, giveUp)
+	defer waiting.Stop()
+	open := agui.DocumentPreviewSource(p.files, p.identityID, doc.SourceKey)
+	_, err = p.keeper.Preview(turn, p.identityID, doc.FileName, doc.ContentHash, func(ctx context.Context) (io.ReadCloser, int64, error) {
+		waiting.Stop()
+		return open(ctx)
+	})
+	return err, turn.Err() != nil
 }
 
 // fieldsThenPictures is the fill worker's turn: the papers of everybody first, and the pictures when

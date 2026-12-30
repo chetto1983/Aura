@@ -60,7 +60,10 @@ func (s *Server) handleDocumentThumbnail(w http.ResponseWriter, r *http.Request,
 		w.WriteHeader(http.StatusNotModified)
 		return
 	}
-	picture, err := s.documentPreviews.Preview(r.Context(), identityID, detail.FileName, detail.RawSHA256,
+	// The picture may wait for its turn behind a page of others.
+	ctx, stop := s.untilShutdown(r.Context())
+	defer stop()
+	picture, err := s.documentPreviews.Preview(ctx, identityID, detail.FileName, detail.RawSHA256,
 		DocumentPreviewSource(s.fileObjects, identityID, detail.SourceKey))
 	if err != nil {
 		writePreviewError(w, err)

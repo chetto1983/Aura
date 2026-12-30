@@ -9,6 +9,7 @@ import (
 	"io"
 	"log/slog"
 	"slices"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -16,6 +17,7 @@ import (
 	"time"
 
 	"github.com/chetto1983/aura/internal/objectstore"
+	"github.com/chetto1983/aura/internal/sandbox/usersandbox"
 )
 
 func hashOf(body string) string {
@@ -431,6 +433,75 @@ func TestACancelledFirstRequestDoesNotFailTheSecond(t *testing.T) {
 		}
 		if !bytes.Equal(buckets.held(t, "owner", hashOf("pdf")), draw.png) {
 			t.Fatal("the second request's picture was not kept")
+		}
+	})
+}
+
+// slowBox takes its time over each native command, and is cut when its context ends.
+type slowBox struct {
+	*previewBox
+	takes time.Duration
+	runs  int
+}
+
+func (b *slowBox) RunPreview(ctx context.Context, h usersandbox.BoxHandle, req usersandbox.ExecRequest) ([]byte, error) {
+	if strings.Contains(req.Command, "-cli") {
+		b.runs++
+		select {
+		case <-time.After(b.takes):
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
+	return b.previewBox.RunPreview(ctx, h, req)
+}
+
+// The first look at an old library asks for a page at once, 50 pictures of 1.2 s (measured
+// 2026-12-30): each waits for its turn, and none is given up because of those before it. Every one is
+// asked for twice, as two open pages do, and drawn once.
+func TestAPageOfOldDocumentsIsDrawnWhole(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		box, buckets := &slowBox{previewBox: newPreviewBox(t), takes: 1200 * time.Millisecond}, newPreviewBuckets()
+		k, answers, start := NewKeptPreviews(NewCraftPreviews(box), buckets), make(chan error, 100), time.Now()
+		for i := range cap(answers) {
+			body := "paper " + strconv.Itoa(i/2)
+			go func() {
+				got, err := k.Preview(t.Context(), "owner", "a.pdf", hashOf(body), previewSource(body))
+				if err == nil && (!got.Exact || !bytes.Equal(got.PNG, box.output)) {
+					err = errors.New("not the picture")
+				}
+				answers <- err
+			}()
+		}
+		var failed []error
+		for range cap(answers) {
+			if err := <-answers; err != nil {
+				failed = append(failed, err)
+			}
+		}
+		if len(failed) != 0 || box.runs != 50 || time.Since(start) != time.Minute {
+			t.Fatalf("%d of 100 failed (%v), %d drawings in %s", len(failed), errors.Join(failed...), box.runs, time.Since(start))
+		}
+	})
+}
+
+// The limit is the drawing's: one that never ends is cut at 30 s, and the next has its own 30.
+func TestTheLimitStartsWithTheDrawing(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		box := &slowBox{previewBox: newPreviewBox(t), takes: time.Hour}
+		p, start := NewCraftPreviews(box), time.Now()
+		answers := make(chan error, 2)
+		ask := func() {
+			_, err := p.Preview(t.Context(), "owner", "a.pdf", previewSource("pdf"))
+			answers <- err
+		}
+		go ask()
+		synctest.Wait()
+		go ask()
+		for turn := 1; turn <= 2; turn++ {
+			if err := <-answers; !errors.Is(err, context.DeadlineExceeded) || time.Since(start) != time.Duration(turn)*previewTimeout {
+				t.Fatalf("answer %d = %v after %s", turn, err, time.Since(start))
+			}
 		}
 	})
 }

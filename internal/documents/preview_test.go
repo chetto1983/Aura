@@ -185,7 +185,7 @@ func TestCraftPreviewRefusesNativePhotoFailure(t *testing.T) {
 }
 
 func TestCraftPreviewClosesSourceAndCleansScratchOnFailures(t *testing.T) {
-	for _, failure := range []string{"source", "script", "output", "run", "corrupt", "short", "oversize"} {
+	for _, failure := range []string{"route", "source", "script", "output", "run", "corrupt", "short", "oversize"} {
 		t.Run(failure, func(t *testing.T) {
 			b := newPreviewBox(t)
 			if failure == "run" {
@@ -207,15 +207,21 @@ func TestCraftPreviewClosesSourceAndCleansScratchOnFailures(t *testing.T) {
 					size = 4
 				}
 				if failure == "oversize" {
-					size = 33 << 20
+					size = previewInputLimit + 1
 				}
 				return &previewCloser{Reader: strings.NewReader("pdf"), closed: &closed}, size, nil
 			})
-			if err == nil || !closed || !strings.Contains(strings.Join(b.commands, "\n"), "rm -rf") {
-				t.Fatalf("err=%v closed=%v cleanup=%v", err, closed, b.commands)
+			if err == nil || !closed {
+				t.Fatalf("err=%v closed=%v", err, closed)
 			}
-			if failure == "oversize" && !errors.Is(err, ErrPreviewTooLarge) {
-				t.Fatalf("oversized source must be refused before copy-in: %v", err)
+			if failure == "oversize" {
+				if !errors.Is(err, ErrPreviewTooLarge) || b.owner != "" || len(b.commands) != 0 {
+					t.Fatalf("a source too large to draw must start nobody's box: %v, box of %q, %v", err, b.owner, b.commands)
+				}
+				return
+			}
+			if failure != "route" && !strings.Contains(strings.Join(b.commands, "\n"), "rm -rf") {
+				t.Fatalf("no cleanup: %v", b.commands)
 			}
 		})
 	}

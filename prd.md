@@ -2452,13 +2452,19 @@ checksum (`src/documents/views.py`, `src/documents/conditionals.py`). Aura now k
   therefore not shown after a sign-out, nor to a second person.
 - **When:** once the rules pass has read a document that arrived, the worker of the fill pass draws
   its picture, one at a time and only when nobody's paper waits for its fields. The fill runs for
-  everybody before each picture, so a paper that arrives waits at most for the drawing under way
-  (about 1.2 s, 30 s at the limit): stopping it would kill a native process, and a kill Docker cannot
-  confirm turns every thumbnail off until a restart. `df_drawn_sha` on the indexed row is the hash a
-  drawing was last tried from: one that fails is logged and not tried at every pass. What an older
-  Aura had indexed is marked as tried once per library, and drawn when somebody first looks at it, as
-  is any picture that failed. A box that is suspended is started for the drawing; one that cannot be
-  reached leaves the document due for a second try, a minute later or more.
+  everybody before each picture, so a paper that arrives waits at most for the drawing under way:
+  about 1.2 s, and 41 s at the worst (1 to get the slot, 30 to draw, 5 to clean up, 5 to keep on a
+  store that hangs). When the page holds the slot the pass gives up after that second and comes back.
+  Stopping the drawing would kill a native process, and a kill Docker cannot confirm turns every
+  thumbnail off until a restart. `df_drawn_sha` on the indexed row is the hash a drawing was last
+  tried from: one that fails is logged and not tried at every pass. What an older Aura had indexed is
+  marked as tried once per library, and drawn when somebody first looks at it, as is any picture that
+  failed. A box that is suspended is started for the drawing; one that cannot be reached leaves the
+  document due for a second try, a minute later or more. A file over 32 MiB starts no box.
+- **A first look at an old library:** the 30 s limit covers the drawing and not the wait for the slot,
+  so a page of 50 fills in about a minute instead of losing what did not fit in 30 s. Aura's server and
+  Caddy set no limit on such a request; behind Cloudflare it is cut at 125 s (its documentation, read
+  2026-12-30), about a hundred pictures, and the rest is drawn when the page is opened again.
 - **What this does not prove:** nothing here has run on the lab VM yet: not the time of a library
   already drawn, nor a drawing at arrival, a purge or the nightly sweep. Started boxes stay up for
   their idle time (30 minutes), and what that costs in memory when papers arrive for several people

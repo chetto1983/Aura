@@ -57,7 +57,8 @@ func NewCraftPreviews(box PreviewSandbox) *CraftPreviews {
 	return &CraftPreviews{box: box, slot: make(chan struct{}, 1), unavailable: make(chan struct{})}
 }
 
-// Preview streams one original into a fresh tenant scratch directory and returns a bounded PNG.
+// Preview streams one original into a fresh tenant scratch directory and returns a bounded PNG. It
+// waits for its turn as long as ctx lasts; previewTimeout bounds the drawing alone.
 func (p *CraftPreviews) Preview(ctx context.Context, identityID, fileName string, open PreviewSource) (out []byte, err error) {
 	kind, extension := previewKind(fileName)
 	if kind == "" {
@@ -69,8 +70,6 @@ func (p *CraftPreviews) Preview(ctx context.Context, identityID, fileName string
 	if strings.TrimSpace(identityID) == "" {
 		return nil, ErrPreviewUnavailable
 	}
-	ctx, cancel := context.WithTimeout(ctx, previewTimeout)
-	defer cancel()
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -88,8 +87,27 @@ func (p *CraftPreviews) Preview(ctx context.Context, identityID, fileName string
 		}
 		<-p.slot
 	}()
+	ctx, cancel := context.WithTimeout(ctx, previewTimeout)
+	defer cancel()
 	if err := ctx.Err(); err != nil {
 		return nil, err
+	}
+	// Before the box: a file too large to draw must not start it.
+	body, size, err := open(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		err = errors.Join(err, body.Close())
+		if err != nil {
+			out = nil
+		}
+	}()
+	if size < 0 {
+		return nil, ErrPreviewInvalid
+	}
+	if size > previewInputLimit {
+		return nil, ErrPreviewTooLarge
 	}
 	h, err := p.box.EnsureBox(ctx, identityID)
 	if ctx.Err() != nil {
@@ -113,22 +131,6 @@ func (p *CraftPreviews) Preview(ctx context.Context, identityID, fileName string
 			err = errors.Join(err, fmt.Errorf("preview scratch cleanup: %w", cleanupErr))
 		}
 	}()
-	body, size, err := open(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer func() {
-		err = errors.Join(err, body.Close())
-		if err != nil {
-			out = nil
-		}
-	}()
-	if size < 0 {
-		return nil, ErrPreviewInvalid
-	}
-	if size > previewInputLimit {
-		return nil, ErrPreviewTooLarge
-	}
 	if _, err := p.box.RunPreview(ctx, h, usersandbox.ExecRequest{Command: "mkdir -m 700 -p " + dir, Dir: "/workspace"}); err != nil {
 		return nil, err
 	}

@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/chetto1983/aura/internal/agui"
@@ -273,6 +274,51 @@ func TestPicturesAreDrawnWhileTheFillFails(t *testing.T) {
 type failingProcessor struct{ err error }
 
 func (f failingProcessor) ProcessOnce(context.Context) (int, error) { return 0, f.err }
+
+// busyKeeper is a keeper whose slot the page holds for wait, and which then draws for takes.
+type busyKeeper struct{ wait, takes time.Duration }
+
+func (k busyKeeper) Preview(ctx context.Context, _, _, _ string, open documents.PreviewSource) (documents.Picture, error) {
+	select {
+	case <-time.After(k.wait):
+	case <-ctx.Done():
+		return documents.Picture{}, ctx.Err()
+	}
+	body, _, err := open(ctx)
+	if err != nil {
+		return documents.Picture{}, err
+	}
+	defer func() { _ = body.Close() }()
+	select {
+	case <-time.After(k.takes):
+		return documents.Picture{Exact: true}, nil
+	case <-ctx.Done():
+		return documents.Picture{}, ctx.Err()
+	}
+}
+
+// Whoever opens an old library fills the slot for a minute: the pass does not queue behind them, or a
+// paper that arrives would wait for all of it.
+func TestAnArrivalDoesNotQueueBehindThePage(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		logged := captureLog(t)
+		s := shelf("nuovo.pdf")
+		p := picturePass(s, nil)
+		p.keeper = busyKeeper{wait: time.Minute}
+		start := time.Now()
+		if n, err := p.ProcessOnce(t.Context()); n != 1 || err != nil || time.Since(start) != pictureTurnWait {
+			t.Fatalf("pass = %d, %v after %s; want it warm after %s", n, err, time.Since(start), pictureTurnWait)
+		}
+		if len(s.tried) != 0 || logged.Len() != 0 {
+			t.Fatalf("tried %v, logged %s", s.tried, logged)
+		}
+		// Once it has the slot it draws for as long as a drawing may take.
+		p.keeper = busyKeeper{wait: pictureTurnWait / 2, takes: 20 * time.Second}
+		if n, err := p.ProcessOnce(t.Context()); n != 1 || err != nil || len(s.tried) != 1 {
+			t.Fatalf("with the slot = %d, %v, tried %v, logged %s", n, err, s.tried, logged)
+		}
+	})
+}
 
 // A daemon that stops during a drawing leaves the document due for the next start.
 func TestADrawingCutByTheShutdownStaysDue(t *testing.T) {
