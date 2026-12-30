@@ -22,17 +22,11 @@ const lowContentRunes = 250
 // (not natural-language prose), so a regex over it is safe.
 var citationAnchorRe = regexp.MustCompile(`\[(?:[^\[\]\\]|\\.)*\]\(#cite_(?:note|ref)[^)]*\)`)
 
-// referencesHeadingRe matches the first markdown heading (any level) whose text is
-// exactly one of the reference-tail section words. Everything from that heading to
-// EOF is the citations bulk and is dropped (the user's "references tail" intent).
-var referencesHeadingRe = regexp.MustCompile(`(?im)^#{1,6}\s+(?:References|Notes|Citations|Bibliography)\s*$`)
+// referencesHeadingRe matches a markdown heading whose text is exactly one of the
+// reference section words. Its section is the citations bulk and is dropped.
+var referencesHeadingRe = regexp.MustCompile(`(?im)^(#{1,6})\s+(?:References|Notes|Citations|Bibliography)\s*$`)
 
-// zeroPaddedReflistRe matches the first ZERO-PADDED ordered-list item marker
-// (`01. `, `02. `, …) at line start. This is the structural signature of a
-// Wikipedia reference list whose "References" heading readability dropped — the
-// CSS list-counter renders zero-padded numbers, which body prose lists never use
-// (those are `1. `, `2. `). Truncating here removes the headingless citations tail.
-var zeroPaddedReflistRe = regexp.MustCompile(`(?m)^0\d+\.\s`)
+var headingRe = regexp.MustCompile(`(?m)^(#{1,6})\s`)
 
 // converterCommentRe matches the `<!--THE END-->` HTML-comment artifact the
 // markdown converter emits around list boundaries; it is noise, never content.
@@ -65,12 +59,20 @@ func extractReadable(body []byte, pageURL *url.URL) (title, markdown, warning st
 	}
 	title = art.Title()
 
-	if art.Node == nil {
+	content := art.Node
+	if doc, pErr := html.Parse(bytes.NewReader(body)); pErr == nil {
+		if whole := wholeUnlessKept(doc, art.Node); whole != nil {
+			absoluteLinks(whole, pageURL)
+			content = whole
+		}
+	}
+	if content == nil {
 		return title, "", WarningLowContent, nil
 	}
 
-	describeImages(art.Node)
-	md, cErr := convertNode(art.Node)
+	dropReflists(content)
+	describeImages(content)
+	md, cErr := convertNode(content)
 	if cErr != nil {
 		return "", "", "", &WebError{Code: CodeExtractionFailed, Message: "could not render readable content"}
 	}
@@ -86,29 +88,57 @@ func extractReadable(body []byte, pageURL *url.URL) (title, markdown, warning st
 
 // cleanMarkdown post-processes the converted markdown to match a cleaner web_fetch
 // payload (Gate-3 2026-06-02): it strips inline #cite_note/#cite_ref citation anchors,
-// the leading "From Wikipedia" boilerplate, and truncates the references/notes tail.
+// the leading "From Wikipedia" boilerplate, and drops the references/notes section.
 // All patterns are STRUCTURAL markdown forms, never natural-language prose.
 func cleanMarkdown(md string) string {
 	md = wikiBoilerplateRe.ReplaceAllString(md, "")
 	md = citationAnchorRe.ReplaceAllString(md, "")
-	md = md[:referencesTailStart(md)]
+	md = withoutReferences(md)
 	md = converterCommentRe.ReplaceAllString(md, "")
 	return strings.TrimSpace(md)
 }
 
-// referencesTailStart returns the offset at which the references/citations tail
-// begins — the EARLIEST of the first References/Notes/Citations/Bibliography
-// heading and the first zero-padded reflist marker — or len(md) when neither is
-// present (nothing to truncate).
-func referencesTailStart(md string) int {
-	cut := len(md)
-	if loc := referencesHeadingRe.FindStringIndex(md); loc != nil && loc[0] < cut {
-		cut = loc[0]
+// withoutReferences drops each references section, up to the next heading of its
+// level or above: a page can go on after its "Notes".
+func withoutReferences(md string) string {
+	for {
+		loc := referencesHeadingRe.FindStringSubmatchIndex(md)
+		if loc == nil {
+			return md
+		}
+		level, end := loc[3]-loc[2], len(md)
+		for _, next := range headingRe.FindAllStringSubmatchIndex(md[loc[1]:], -1) {
+			if next[3]-next[2] <= level {
+				end = loc[1] + next[0]
+				break
+			}
+		}
+		md = md[:loc[0]] + md[end:]
 	}
-	if loc := zeroPaddedReflistRe.FindStringIndex(md); loc != nil && loc[0] < cut {
-		cut = loc[0]
+}
+
+// dropReflists removes a wiki's list of citations, known by its items' cite_note ids: readability can drop
+// the heading above it. Until 2026-12-30 it was known in the markdown by its padded numbers (01.), which the
+// converter gives to every list of ten items or more, and a page was cut at its first long list.
+func dropReflists(n *html.Node) {
+	for c := n.FirstChild; c != nil; {
+		next := c.NextSibling
+		if c.Type == html.ElementNode && c.Data == "ol" && isReflist(c) {
+			n.RemoveChild(c)
+		} else {
+			dropReflists(c)
+		}
+		c = next
 	}
-	return cut
+}
+
+func isReflist(list *html.Node) bool {
+	for c := list.FirstChild; c != nil; c = c.NextSibling {
+		if c.Type == html.ElementNode && c.Data == "li" {
+			return strings.HasPrefix(attr(c, "id"), "cite_note")
+		}
+	}
+	return false
 }
 
 // convertNode renders the readability node tree to markdown. ConvertNode consumes
