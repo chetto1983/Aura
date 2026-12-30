@@ -41,6 +41,10 @@ const notGone = "(df_gone_at IS NULL OR df_gone_at <> indexed_at)"
 // readable admits those the ingest has read under the key they have.
 const readable = notGone + " AND (df_moved_at IS NULL OR df_moved_at <> indexed_at)"
 
+// openable admits those the ingest could read: one it could not has nothing to fill, to draw or to
+// check. A condition and not a df_fill word, so the next version at its key is read as any other.
+const openable = "ifnull(unreadable, '') = ''"
+
 // Rows of DocumentFieldsStamp beside the library's own mark: the papers from before are marked, and
 // each type name the person took off their list.
 const (
@@ -87,7 +91,7 @@ func fillDueWhere(there Models, l looks) string {
 		open += " OR df_fill_no_chat = true"
 	}
 	return "indexed_at IS NOT NULL AND df_passed_at = indexed_at AND df_reviewed_at IS NULL " +
-		"AND " + readable + " AND (" + open + ")"
+		"AND " + readable + " AND " + openable + " AND (" + open + ")"
 }
 
 // FillDue reads the papers to fill: those from before come last until they are read, and so hold none back.

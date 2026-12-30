@@ -117,6 +117,7 @@ func retrievalCards(found []arcadedb.DocumentCard) []RetrievalCard {
 			SizeBytes:        card.SizeBytes,
 			PassageCount:     card.PassageCount,
 			IndexedAt:        card.IndexedAt,
+			Unreadable:       card.Unreadable,
 		})
 	}
 	return cards

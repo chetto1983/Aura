@@ -2430,6 +2430,18 @@ Word converts every page before previewing the first, spreadsheet fit-to-page is
 overview, and native font substitution remains visible. Evidence:
 `docs/superpowers/verification/2026-10-21-craft-document-previews.md`.
 
+**A file that cannot be read says why (2026-12-30).** The ingest writes `IndexedDocument.unreadable`
+(`password`, `empty`, `broken`, `no_text`, or nothing) instead of failing at every pass, and the page and
+`document_search` say it. Such a file is listed, renamed and trashed like any other; it is not filled, drawn
+or under "Da controllare". The reason is a fact about the file: a reader that fails, times out or is out of
+credit still raises, and `aura-media-index` asks `pdfinfo` before any setting or network (exit 4). Measured in
+the ingest image and a disposable ArcadeDB, not on the lab VM: Tika answers nothing and no error for a
+locked Office or PDF file and fails on a cut one; LibreOffice exits 0 with "source file could not be loaded"
+for both. An existing library reads nothing again: `process_file` and `_extract` keep their memo fingerprints,
+so only the files that were failing are read, with no model call. **What this does not prove:** the files
+already recorded with no text (a locked or cut Word or Excel file, an empty file) keep no reason until they
+are uploaded again; a blank page the reader describes in words is not `no_text`.
+
 **A document's picture is drawn once and kept (measured 2026-12-30).** On the lab VM
 (`aura:lab-c86905486`) the library that opens as pictures drew each one at every visit, about 1.2 s
 apiece and one at a time: fourteen took 18.8 s, and a reload drew them all again. Paperless-ngx

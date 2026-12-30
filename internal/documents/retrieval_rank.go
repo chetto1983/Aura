@@ -273,6 +273,7 @@ func ensureRankedDocumentFromCard(
 	// chat attachment.
 	doc.document.Title = card.Title
 	doc.document.Card = card.Card
+	doc.document.Unreadable = card.Unreadable
 	if doc.document.SourceKey == "" {
 		doc.document.SourceKind, doc.document.SourceKey = card.SourceKind, card.SourceKey
 	}

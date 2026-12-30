@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ChevronLeft } from 'lucide-react';
 import type { DocumentRow } from './documentsApi';
 import { pictureURL, titleOf } from './documentsModel';
-import { PaperPicture } from './PaperPicture';
+import { NoPaper, PaperPicture } from './PaperPicture';
 import { editorOf, paperKind } from './paperKind';
 import { PdfPaper } from './PdfPaper';
 import { AssetSourceContext } from '@/chat/artifacts/renderers/assetSourceContext';
@@ -39,6 +39,7 @@ function Paper({
   readonly full: boolean;
   readonly onGone: () => void;
 }) {
+  const { t } = useTranslation();
   // Decided once: a window made narrow must not close an app that holds an unsaved edit.
   const [openedOnPhone] = useState(phone);
   const id = `/${doc.source_key}`;
@@ -46,6 +47,8 @@ function Paper({
   const asset = { assetId: id, mimeType: '', fileName: doc.file_name };
   const file = { download: directURL(id, true), fileName: doc.file_name };
   const editor = editorOf(doc);
+  if (doc.unreadable)
+    return <NoPaper text={t(`documents.workspace.unreadable.${doc.unreadable}`)} {...file} />;
   if (editing && editor) return <CraftFrame app={editor} {...asset} />;
   if (kind === 'pdf')
     return (
@@ -168,7 +171,7 @@ export function DocumentPreview({
             </Suspense>
           </PreviewActionsContext.Provider>
         </AssetSourceContext.Provider>
-        {phone && !full && !editing && TAPPABLE.includes(paperKind(doc)) && (
+        {phone && !full && !editing && !doc.unreadable && TAPPABLE.includes(paperKind(doc)) && (
           <button
             ref={opener}
             type="button"

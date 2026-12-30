@@ -49,7 +49,7 @@ func validateWorkspaceQuery(q ListQuery) error {
 
 // inboxFilled keeps out of the inbox what no fill pass has seen: a paper still to fill, and those
 // from before.
-const inboxFilled = "df_fill = '" + fillFilled + "'"
+const inboxFilled = "df_fill = '" + fillFilled + "' AND " + openable
 
 func workspacePredicates(q ListQuery, params map[string]any, stored bool) []string {
 	var out []string

@@ -99,7 +99,9 @@ export function DocumentTable({
                     sortMarks={sortMarks}
                     init={init}
                     select={false}
-                    autoRowHeight={rows.some((row) => row.match !== undefined)}
+                    autoRowHeight={rows.some(
+                      (row) => row.match !== undefined || row.unreadable !== undefined,
+                    )}
                     onFilterValue={(event: FilterValueEvent) => {
                       onFilter(event.field, event.id);
                     }}

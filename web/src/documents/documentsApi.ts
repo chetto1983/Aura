@@ -24,6 +24,10 @@ export interface FieldValue {
   readonly set_at: string;
 }
 
+/** Why a file cannot be read (docfields.DocumentRow.Unreadable); its words are
+ * documents.workspace.unreadable's. */
+export type UnreadableReason = 'password' | 'empty' | 'broken' | 'no_text';
+
 export interface DocumentRow {
   readonly id: string;
   readonly source_key: string;
@@ -41,6 +45,7 @@ export interface DocumentRow {
   readonly needs_review: boolean;
   /** What became of Aura's reading (docfields.DocumentRow.Fill): absent while it is not read yet. */
   readonly fill?: 'filled' | 'skipped' | 'before';
+  readonly unreadable?: UnreadableReason;
   /** In a content search, the document's best-scoring passage (docfields.PassageMatch). */
   readonly match?: PassageMatch;
 }

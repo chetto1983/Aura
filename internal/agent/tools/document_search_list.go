@@ -70,7 +70,7 @@ func listedDocument(row docfields.DocumentRow) documents.RetrievalDocument {
 	size := row.SizeBytes
 	doc := documents.RetrievalDocument{
 		DocumentID: row.ID, Title: row.FileName, SourceKey: row.SourceKey, OriginalSHA256: row.RawSHA256,
-		SizeBytes: &size, RequiresOpen: true,
+		SizeBytes: &size, RequiresOpen: true, Unreadable: row.Unreadable,
 		Evidence: []documents.RetrievalEvidence{}, Passages: []documents.RetrievalPassage{},
 	}
 	if at, err := arcadedb.ParseDateTime(row.IndexedAt); err == nil && !at.IsZero() {

@@ -38,6 +38,9 @@ const (
 	// cache a blank answer for a transient outage or retry a corpus forever for a
 	// configuration that can never read an image.
 	exitNoVisionRoute = 3
+	// The file itself cannot be opened, for its password or its damage: ingest records why and
+	// does not try again.
+	exitCannotOpen = 4
 
 	// One short-lived process asks once; the TTL only bounds the cached answer inside it.
 	visionCapabilityTTL = time.Minute
@@ -117,7 +120,10 @@ func (r mediaRuntime) describeScannedPDF(ctx context.Context, path string) (stri
 		return "", fmt.Errorf("scanned PDF renderer returned %d pages, limit %d",
 			len(pages), maxScannedPDFPages)
 	}
+	// A scan with nothing on any page has no text. A blank answer beside written ones is a
+	// failure: indexing the rest would keep a cut document for good.
 	sections := make([]string, 0, len(pages))
+	blank := 0
 	for i, page := range pages {
 		// #nosec G304 -- page is produced inside the private renderer workspace.
 		raw, readErr := os.ReadFile(page)
@@ -129,11 +135,33 @@ func (r mediaRuntime) describeScannedPDF(ctx context.Context, path string) (stri
 			return "", fmt.Errorf("describe scanned PDF page %d: %w", i+1, visionErr)
 		}
 		if strings.TrimSpace(text) == "" {
-			return "", fmt.Errorf("describe scanned PDF page %d: empty vision response", i+1)
+			blank++
+		} else {
+			sections = append(sections, fmt.Sprintf("PDF page %d:\n%s", i+1, text))
 		}
-		sections = append(sections, fmt.Sprintf("PDF page %d:\n%s", i+1, text))
+		if blank > 0 && len(sections) > 0 {
+			return "", fmt.Errorf("describe scanned PDF: an empty vision response among %d pages read", i+1)
+		}
 	}
 	return strings.Join(sections, "\n\n"), nil
+}
+
+var errCannotOpen = errors.New("cannot open the PDF")
+
+// checkPDFOpens asks poppler whether the file opens at all. pdfinfo exits 1 for "Error opening a
+// PDF file" (its man page), a password among them; any other failure is not a fact about the file.
+func checkPDFOpens(ctx context.Context, path string) error {
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	// #nosec G204 -- pdfinfo receives the operator-selected path as an argument; no shell parses it.
+	output, err := exec.CommandContext(ctx, "pdfinfo", path).CombinedOutput()
+	if exit, ok := errors.AsType[*exec.ExitError](err); ok && exit.ExitCode() == 1 {
+		return fmt.Errorf("%w: %s", errCannotOpen, strings.TrimSpace(string(output)))
+	}
+	if err != nil {
+		return fmt.Errorf("check the PDF opens: %w", err)
+	}
+	return nil
 }
 
 func renderScannedPDFPages(ctx context.Context, path, outDir string) ([]string, error) {
@@ -237,6 +265,17 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if fs.NArg() != 1 {
 		_, _ = fmt.Fprintln(stderr, "usage: aura-media-index -kind image|audio|pdf [-name NAME] PATH")
 		return 2
+	}
+	// Before anything is asked of the settings or the network: a file nobody can open is a fact
+	// about the file, whatever the services are doing.
+	if mediaKind(*kind) == mediaKindPDF {
+		if err := checkPDFOpens(ctx, fs.Arg(0)); err != nil {
+			_, _ = fmt.Fprintln(stderr, err)
+			if errors.Is(err, errCannotOpen) {
+				return exitCannotOpen
+			}
+			return 1
+		}
 	}
 	cfg, creds, closeStore, err := loadEffectiveConfig(ctx)
 	if err != nil {

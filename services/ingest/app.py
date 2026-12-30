@@ -111,6 +111,9 @@ class IndexedDocument:
     # The label-value rows above a workbook's tables, "<Key>: <Value>", an invoice's
     # "Cliente: ACME SpA": what Aura's document fields suggest a counterparty and a date from.
     header_pairs: list[str]
+    # Why the file cannot be read (extract.Unreadable), "" for one that can. A row written before
+    # this column has none, which reads the same.
+    unreadable: str
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -170,6 +173,8 @@ def _card(path: str, file_name: str) -> Card:
     Service.writeCard does not fail an ingest over a card either -- so a file that cannot
     be described simply has none, and the reason is printed.
     """
+    if isinstance(path, extract.Unreadable):
+        return _NO_CARD
     try:
         done = subprocess.run(
             ["aura-filecard", "-json", "-name", file_name, path],
@@ -227,6 +232,16 @@ class Extracted:
     anchors: list[outline.Anchor]
     rows: list[rows.Row]
     header: list[str]
+    unreadable: str = ""
+
+    def __post_init__(self):
+        # The reason comes in the text's place, so that _extract's own code, which is part of
+        # every file's memo key, does not change and no file already read is read again. A file
+        # that cannot be read keeps nothing that would be embedded or searched as its content.
+        if isinstance(self.text, extract.Unreadable):
+            for name, value in (("unreadable", self.text.reason), ("text", ""),
+                                ("card", ""), ("description", "")):
+                object.__setattr__(self, name, value)
 
 
 @coco.fn(memo=True)
@@ -341,6 +356,7 @@ async def index_object(
         embed_space=embed.SPACE,
         indexed_at=datetime.datetime.now(datetime.UTC),
         header_pairs=list(extracted.header),
+        unreadable=extracted.unreadable,
     ))
 
 

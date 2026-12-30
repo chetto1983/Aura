@@ -70,6 +70,8 @@ type DocumentCard struct {
 	PassageCount     int64
 	Card             string
 	Score            float64
+	// Unreadable is why the file cannot be read; empty for one that can.
+	Unreadable string
 	// IndexedAt is when the reconciler last wrote this record. It is the only ordering a
 	// caller can apply to two documents that carry the SAME file name, which the corpus
 	// does hold: measured 2026-09-09, two meteo_caraglio_settimanale_verificato.docx of
@@ -108,7 +110,7 @@ func documentCardStatement(where string, limit int) string {
 // documentCardFields is every property the reader consumes, in the order decodeCard reads
 // them. file_name_words is deliberately absent: it exists only to be indexed.
 const documentCardFields = "search_document_id, source_kind, source_key, file_name, " +
-	"raw_sha256, normalized_text_sha256, size_bytes, passage_count, card, indexed_at"
+	"raw_sha256, normalized_text_sha256, size_bytes, passage_count, card, indexed_at, unreadable"
 
 // DocumentCardsScoped ranks documents by their own description, constrained by the same
 // document ids and Garage source coordinates as the fused passage leg, and scored on the same
@@ -400,6 +402,9 @@ func decodeDocumentCard(row map[string]any) (DocumentCard, error) {
 	// records were written. Validated when present, because a hash that is not one would
 	// silently alias two unrelated documents onto each other.
 	if card.NormalizedSHA256, err = optionalString(row, "normalized_text_sha256"); err != nil {
+		return DocumentCard{}, err
+	}
+	if card.Unreadable, err = optionalString(row, "unreadable"); err != nil {
 		return DocumentCard{}, err
 	}
 	if card.NormalizedSHA256 != "" && !validSHA256(card.NormalizedSHA256) {

@@ -2,6 +2,7 @@ import { useContext } from 'react';
 import { Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { ICellProps } from '@svar-ui/react-grid';
+import { WhyUnreadable } from './DocumentCard';
 import { DocumentMatch } from './DocumentMatch';
 import type { DocumentRow, FieldValue, FilterField } from './documentsApi';
 import {
@@ -52,7 +53,12 @@ function LabelValue({
 export function NameCell({ row, onAction }: ICellProps) {
   const doc = row as unknown as DocumentRow;
   return (
-    <span className={cn('flex min-w-0 flex-col', doc.match !== undefined && 'py-1')}>
+    <span
+      className={cn(
+        'flex min-w-0 flex-col',
+        (doc.match !== undefined || doc.unreadable !== undefined) && 'py-1',
+      )}
+    >
       <button
         type="button"
         data-action="ignore-click"
@@ -64,6 +70,7 @@ export function NameCell({ row, onAction }: ICellProps) {
       >
         {doc.file_name}
       </button>
+      <WhyUnreadable reason={doc.unreadable} />
       <DocumentMatch match={doc.match} />
     </span>
   );

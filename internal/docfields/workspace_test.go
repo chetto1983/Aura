@@ -140,7 +140,7 @@ func TestWorkspaceFileTypeAndInboxReadTheStoredForm(t *testing.T) {
 	predicates := libraryPredicates(today, params, false)
 	if !strings.HasPrefix(predicates[0], "(file_name.toLowerCase() LIKE :file_extension_0 OR ") || params["file_extension_0"] != "%.pdf" ||
 		!slices.Contains(predicates, "source_key NOT IN (SELECT source_key FROM DocumentFields WHERE reviewed_at IS NOT NULL)") ||
-		!slices.Contains(predicates, "df_fill = 'filled'") {
+		!slices.Contains(predicates, "df_fill = 'filled' AND ifnull(unreadable, '') = ''") {
 		t.Fatalf("today's form = %v, params %v", predicates, params)
 	}
 	if joined := strings.Join(predicates, " "); strings.Contains(joined, "df_ext") || strings.Contains(joined, "df_reviewed_at") {
@@ -149,7 +149,7 @@ func TestWorkspaceFileTypeAndInboxReadTheStoredForm(t *testing.T) {
 
 	params = map[string]any{}
 	predicates = libraryPredicates(today, params, true)
-	if !slices.Equal(predicates, []string{"df_ext IN :file_extensions", "df_reviewed_at IS NULL", "df_fill = 'filled'"}) ||
+	if !slices.Equal(predicates, []string{"df_ext IN :file_extensions", "df_reviewed_at IS NULL", "df_fill = 'filled' AND ifnull(unreadable, '') = ''"}) ||
 		!slices.Equal(params["file_extensions"].([]string), fileTypeExtensions("documents")) || len(params) != 1 {
 		t.Fatalf("the stored form = %v, params %v", predicates, params)
 	}

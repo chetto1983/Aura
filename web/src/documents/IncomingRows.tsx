@@ -5,7 +5,6 @@ import { Thumbnail } from './DocumentCard';
 import { UploadDuplicates } from './DocumentDuplicates';
 import { paperWords, titleOf, type LabelNames } from './documentsModel';
 import type { IncomingFile, useDocumentUploads } from './useDocumentUploads';
-import type { IngestionState } from './workspaceApi';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -23,26 +22,11 @@ type Phase =
   | 'failed'
   | 'needs_file';
 
-/** The indexer answers for the whole library, not for one file: it has answered since the upload,
- * stopped with errors, and the file has still no document. If one appears later, the row follows. */
-function unreadable(item: IncomingFile, ingestion: IngestionState | null | undefined): boolean {
-  return (
-    item.observedAt !== undefined &&
-    ingestion?.status === 'ready' &&
-    ingestion.in_progress === 0 &&
-    ingestion.errors > 0 &&
-    (ingestion.observed_at ?? '') > item.observedAt
-  );
-}
-
-function phaseOf(
-  item: IncomingFile,
-  correspondent: string | undefined,
-  ingestion: IngestionState | null | undefined,
-): Phase {
+function phaseOf(item: IncomingFile, correspondent: string | undefined): Phase {
   if (item.status !== 'waiting') return item.status;
   const { row } = item;
-  if (!row) return unreadable(item, ingestion) ? 'unreadable' : 'reading';
+  if (!row) return 'reading';
+  if (row.unreadable) return 'unreadable';
   if (row.fill === 'skipped' || row.fill === 'before') return 'done';
   if (row.fill === 'filled' || row.reviewed_at !== undefined)
     return correspondent === undefined ? 'unrecognised' : 'understood';
@@ -71,22 +55,21 @@ function Picture({ item }: { readonly item: IncomingFile }) {
 
 interface IncomingRowsProps {
   readonly uploads: ReturnType<typeof useDocumentUploads>;
-  readonly ingestion: IngestionState | null | undefined;
   readonly names: LabelNames;
   readonly onOpen: (documentId: string, key: string) => void;
 }
 
 /** The files being taken in, each saying in words what Aura has understood of it. */
-export function IncomingRows({ uploads, ingestion, names, onOpen }: IncomingRowsProps) {
+export function IncomingRows({ uploads, names, onOpen }: IncomingRowsProps) {
   const { t, i18n } = useTranslation();
   const [all, setAll] = useState(false);
   const rows = uploads.items.slice(0, all ? undefined : SHOWN).map((item) => {
     const words =
       item.row && paperWords(item.row, names, t('documents.unknownLabel'), i18n.language);
-    return { item, words, phase: phaseOf(item, words?.correspondent, ingestion) };
+    return { item, words, phase: phaseOf(item, words?.correspondent) };
   });
   const understood = rows
-    .filter(({ phase }) => phase === 'understood' || phase === 'done')
+    .filter(({ phase }) => phase === 'understood' || phase === 'done' || phase === 'unreadable')
     .map(({ item }) => item.key);
   // Seen is on the screen: a row drawn in a hidden tab was not.
   useEffect(() => {
@@ -142,7 +125,6 @@ const STATUS: Readonly<Partial<Record<Phase, { readonly key: string; readonly to
   uploading: { key: 'documents.workspace.uploading', tone: 'text-text-muted' },
   reading: { key: 'documents.workspace.reading', tone: 'text-text-muted' },
   unrecognised: { key: 'documents.workspace.unrecognised', tone: 'text-warning' },
-  unreadable: { key: 'documents.workspace.unreadable', tone: 'text-warning' },
   failed: { key: 'documents.workspace.failed', tone: 'text-danger' },
   needs_file: { key: 'documents.workspace.needs_file', tone: 'text-warning' },
 };
@@ -168,7 +150,10 @@ function IncomingRow({
     unrecognised: words?.known === '' ? undefined : words?.known,
   };
   const title = heads[phase] ?? name;
-  const status = STATUS[phase];
+  const reason = item.row?.unreadable;
+  const status = reason
+    ? { key: `documents.workspace.unreadable.${reason}`, tone: 'text-warning' }
+    : STATUS[phase];
   const documentId = item.row?.id;
   const body = (
     <>

@@ -12,6 +12,14 @@ const (
 	maxDocuments           = 50
 )
 
+// unreadableSaid is why a file has no text, as the model reads it.
+var unreadableSaid = map[string]string{
+	"password": "it has a password, so its text cannot be read",
+	"empty":    "the file is empty",
+	"broken":   "the file is damaged and cannot be opened",
+	"no_text":  "no text was found in it",
+}
+
 // viewDocument shadows the embedded Passages: encoding/json takes the shallower of two fields
 // with one name.
 type viewDocument struct {
@@ -51,6 +59,7 @@ func searchView(docs []documents.RetrievalDocument) []viewDocument {
 		if len(doc.Passages) > 0 {
 			doc.Card = ""
 		}
+		doc.Unreadable = unreadableSaid[doc.Unreadable]
 		out[i] = viewDocument{RetrievalDocument: doc}
 		if doc.Passages == nil {
 			continue

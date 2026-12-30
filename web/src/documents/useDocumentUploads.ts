@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { refreshDocuments } from './documentQueries';
 import { errorMessage, type DocumentRow } from './documentsApi';
-import type { IngestionState } from './workspaceApi';
 import { getJSON } from '@/api/json';
 import { createFileManagerProvider } from '@/files/filesApi';
 
@@ -12,9 +11,6 @@ export interface UploadItem {
   readonly folder: string;
   readonly status: 'queued' | 'uploading' | 'waiting' | 'failed' | 'needs_file';
   readonly sourceKey?: string;
-  /** When the indexer had last answered as the upload ended, by the server's clock; empty when it
-   * had never answered. */
-  readonly observedAt?: string | undefined;
   /** When an answer last gave this file a document: an older one without it says nothing. */
   readonly foundAt?: number;
   /** The person has seen it understood: it goes when they leave the page. */
@@ -60,15 +56,13 @@ function persist(identity: string, items: readonly UploadItem[]) {
   }
 }
 
-/** Aura says nothing more about a document it has read, or one the person has confirmed. */
-const settled = (row: DocumentRow) => row.fill !== undefined || row.reviewed_at !== undefined;
+/** Aura says nothing more about a document it has read or cannot read, or one the person has
+ * confirmed. */
+const settled = (row: DocumentRow) =>
+  row.unreadable !== undefined || row.fill !== undefined || row.reviewed_at !== undefined;
 
-export function useDocumentUploads(identity: string, ingestion?: IngestionState | null) {
+export function useDocumentUploads(identity: string) {
   const client = useQueryClient();
-  const indexer = useRef(ingestion);
-  useEffect(() => {
-    indexer.current = ingestion;
-  });
   const [state, setState] = useState(() => ({ identity, items: restored(identity) }));
   if (state.identity !== identity) setState({ identity, items: restored(identity) });
   const lifetime = useRef<{
@@ -132,8 +126,6 @@ export function useDocumentUploads(identity: string, ingestion?: IngestionState 
           patch({
             status: 'waiting',
             sourceKey: uploaded.id.slice(1),
-            observedAt:
-              indexer.current === undefined ? undefined : (indexer.current?.observed_at ?? ''),
             file: undefined,
             error: undefined,
           });

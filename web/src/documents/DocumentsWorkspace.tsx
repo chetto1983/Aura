@@ -38,7 +38,6 @@ import { ToCheckStrip } from './ToCheckStrip';
 import { useToCheck } from './useDocumentCounts';
 import { useHeld } from './useHeld';
 import type { useDocumentUploads } from './useDocumentUploads';
-import type { IngestionState } from './workspaceApi';
 import { Button } from '@/components/ui/button';
 import { useCapabilities } from '@/admin/useAdmin';
 import { useShortcuts } from '@/lib/shortcuts';
@@ -63,12 +62,10 @@ export interface ListPlace {
 
 export default function DocumentsWorkspace({
   uploads,
-  ingestion,
   placeRef,
   onAskAura,
 }: {
   readonly uploads: ReturnType<typeof useDocumentUploads>;
-  readonly ingestion: IngestionState | null | undefined;
   readonly placeRef: RefObject<ListPlace | null>;
   /** Writes a question in the main chat, unsent. */
   readonly onAskAura: (question: string) => void;
@@ -240,7 +237,6 @@ export default function DocumentsWorkspace({
         {!selecting && (
           <IncomingRows
             uploads={uploads}
-            ingestion={ingestion}
             names={names}
             onOpen={(id, key) => {
               uploads.dismiss(key);

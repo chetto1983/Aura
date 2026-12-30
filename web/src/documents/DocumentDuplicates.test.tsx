@@ -52,7 +52,6 @@ function renderQueue(documentId: string) {
         element: (
           <IncomingRows
             uploads={queueOf(documentId)}
-            ingestion={null}
             names={labelNames({ type: [], counterparty: [], tags: [] })}
             onOpen={vi.fn()}
           />

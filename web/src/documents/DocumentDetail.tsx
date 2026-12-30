@@ -197,7 +197,7 @@ function DetailPage({
       }
       panel={panel}
       onEdit={
-        phone || editing || !editorOf(doc)
+        phone || editing || doc.unreadable || !editorOf(doc)
           ? undefined
           : () => {
               setEditing(true);

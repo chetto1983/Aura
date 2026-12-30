@@ -2,6 +2,7 @@ package tools
 
 import (
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -94,5 +95,25 @@ func TestDocumentSearchOmitsEmptyLocator(t *testing.T) {
 	}}})
 	if strings.Contains(raw, `"locator"`) {
 		t.Errorf("a passage with no heading path carries a locator: %s", raw)
+	}
+}
+
+// The agent is told why a file has no text, so it does not answer that nothing was found.
+func TestDocumentSearchSaysWhyAFileCannotBeRead(t *testing.T) {
+	t.Parallel()
+	docs := []documents.RetrievalDocument{}
+	for _, reason := range []string{"password", "empty", "broken", "no_text", ""} {
+		docs = append(docs, documents.RetrievalDocument{DocumentID: "d" + reason, Unreadable: reason,
+			Evidence: []documents.RetrievalEvidence{}, Passages: []documents.RetrievalPassage{}})
+	}
+	_, payload := searchJSON(t, documents.RetrievalResponse{Documents: docs})
+	said := []any{}
+	for _, doc := range payload["documents"].([]any) {
+		said = append(said, doc.(map[string]any)["unreadable"])
+	}
+	want := []any{"it has a password, so its text cannot be read", "the file is empty",
+		"the file is damaged and cannot be opened", "no text was found in it", nil}
+	if !reflect.DeepEqual(said, want) {
+		t.Fatalf("said %v, want %v", said, want)
 	}
 }

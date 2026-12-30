@@ -61,6 +61,15 @@ async function takeIn(taken?: (key: string) => DocumentRow | undefined) {
   return { server, ...rendered };
 }
 
+/** The indexer at rest after a run that stopped with errors. */
+const idle = (observedAt: string) => ({
+  status: 'ready',
+  observed_at: observedAt,
+  in_progress: 0,
+  finished: 1,
+  errors: 2,
+});
+
 const reread = (client: Awaited<ReturnType<typeof takeIn>>['client']) =>
   act(() => client.invalidateQueries({ queryKey: ['documents'] }));
 
@@ -126,49 +135,40 @@ describe('a file being taken in', () => {
     expect(within(list).getByLabelText('Scegli file')).toBeTruthy();
   });
 
-  const idle = (observedAt: string, errors: number) => ({
-    status: 'ready',
-    observed_at: observedAt,
-    in_progress: 0,
-    finished: 1,
-    errors,
-  });
-
-  it.each([
-    [
-      'says it cannot read it when the indexer stopped with errors since',
-      2,
-      'Non riesco a leggerlo',
-    ],
-    ['keeps reading when the indexer stopped without errors', 0, 'Lo sto leggendo'],
-  ])('%s', async (_name, errors, said) => {
+  it('says nothing of failing until the file has its own record', async () => {
     const server = stubServer();
-    // Long before the browser's clock: only the server's two answers are compared.
-    server.ingestion = idle('2001-01-01T00:00:00Z', errors);
+    server.ingestion = idle('2001-01-01T00:00:00Z');
     const { client } = renderDocuments('/documents');
     await listed();
-    upload('rotto.pdf');
+    upload('chiusa.pdf', 'una.pdf', 'due.pdf');
     const list = await region();
-    expect(await within(list).findByText('Lo sto leggendo')).toBeTruthy();
-    server.ingestion = idle('2001-01-01T00:05:00Z', errors);
-    await act(() => client.invalidateQueries({ queryKey: ['documents-ingestion'] }));
-    expect(await within(list).findByText(said)).toBeTruthy();
-    expect(within(list).queryByRole('button', { name: 'Riprova' })).toBeNull();
-    expect(
-      within(list).getByRole('button', { name: 'Rimuovi dalla lista: rotto.pdf' }),
-    ).toBeTruthy();
-  });
-
-  it('keeps reading when the indexer has said nothing new since the upload', async () => {
-    const server = stubServer();
-    server.ingestion = idle('2099-01-01T00:00:00Z', 2);
-    const { client } = renderDocuments('/documents');
-    await listed();
-    upload('rotto.pdf');
-    const list = await region();
+    // A run that stopped with errors since the upload: it was for some file, not for these three.
+    server.ingestion = idle('2001-01-01T00:05:00Z');
     await act(() => client.invalidateQueries({ queryKey: ['documents-ingestion'] }));
     await reread(client);
-    expect(within(list).getByText('Lo sto leggendo')).toBeTruthy();
+    expect(within(list).getAllByText('Lo sto leggendo')).toHaveLength(3);
+    expect(within(list).queryByText(/non riesco/i)).toBeNull();
+
+    server.taken = (key) => {
+      const extra: Partial<DocumentRow> = key.endsWith('chiusa.pdf')
+        ? { unreadable: 'password' }
+        : { fill: 'filled', values: [value('counterparty', 'c-gialli')] };
+      return made(`d-${key}`, { file_name: key.slice(key.lastIndexOf('/') + 1), ...extra })(key);
+    };
+    await reread(client);
+    expect(await within(list).findByText('Ha una password, non riesco a leggerlo')).toBeTruthy();
+    expect(within(list).getAllByText('Gialli Import')).toHaveLength(2);
+    expect(within(list).getAllByText(/non riesco/i)).toHaveLength(1);
+    expect(within(list).queryByText('Lo sto leggendo')).toBeNull();
+  });
+
+  it('goes by itself once its reason was seen and the page is left', async () => {
+    const { router } = await takeIn(made('d-new', { unreadable: 'broken' }));
+    await within(await region()).findByText('È rovinato, non riesco ad aprirlo');
+    await act(() => router.navigate('/documents/trash'));
+    await act(() => router.navigate('/documents'));
+    await listed();
+    expect(rows()).toBeNull();
   });
 
   it('reads a paper from before as done', async () => {

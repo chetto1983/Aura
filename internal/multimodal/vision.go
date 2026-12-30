@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/chetto1983/aura/internal/llm"
 )
@@ -89,6 +90,7 @@ type visionChatResponse struct {
 		Message struct {
 			Content string `json:"content"`
 		} `json:"message"`
+		FinishReason string `json:"finish_reason"`
 	} `json:"choices"`
 }
 
@@ -167,7 +169,13 @@ func (c *VisionClient) post(ctx context.Context, baseURL string, keyFunc KeyFunc
 	if len(decoded.Choices) == 0 {
 		return "", "", fmt.Errorf("vision: empty choices")
 	}
-	return decoded.Choices[0].Message.Content, model, nil
+	// Nothing said by an answer that was cut or filtered is a failure, not an image with nothing
+	// on it: taken for that, it would be kept for good.
+	choice := decoded.Choices[0]
+	if strings.TrimSpace(choice.Message.Content) == "" && choice.FinishReason != "" && choice.FinishReason != "stop" {
+		return "", "", fmt.Errorf("vision: empty answer, finish_reason %q", choice.FinishReason)
+	}
+	return choice.Message.Content, model, nil
 }
 
 // route is the SINGLE config-only vision branch (Pitfall 6 / #60). ok is false when

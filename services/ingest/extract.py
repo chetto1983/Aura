@@ -15,6 +15,9 @@ below them, and numeric cells that stay numeric.
 Source files and .txt bypass both (prd.md §11, 2026-10-16): Tika routes on sniffed content,
 so a .tsx holding markup lost its code to the HTML parser and a Go test opening with a %PDF
 literal failed in the PDF parser. They are plain text, and _read_text reads them as such.
+
+A file that cannot be read says why: prepared() and media.index_text answer Unreadable for it,
+and its record carries the reason. A fault of a service is never one: it raises and is retried.
 """
 
 import codecs
@@ -23,6 +26,7 @@ import hashlib
 import pathlib
 import subprocess
 import tempfile
+import zipfile
 
 from iscc_tika import Extractor
 
@@ -68,6 +72,83 @@ _TEXTUAL = {
     ".csv", ".tsv", ".json", ".xml", ".html", ".htm", ".epub", ".rst",
 } | set(_LEGACY)
 
+class Unreadable(str):
+    """Why a file cannot be read: "password", "empty", "broken" or "no_text".
+
+    It stands where the file's text, or the path to read, would: an empty string to all but
+    whoever asks for the reason.
+    """
+
+    reason: str
+
+    def __new__(cls, reason: str):
+        found = super().__new__(cls, "")
+        found.reason = reason
+        return found
+
+
+# The formats that are a zip when they open at all. A password wraps an OOXML file in an OLE
+# container instead, as an encrypted stream of this name; an OLE file without one is an old
+# Office file under a new name, and Tika reads it.
+_ZIPPED = {".docx", ".xlsx", ".xlsm", ".pptx", ".odt", ".ods", ".odp", ".epub"}
+_ZIP_MAGIC = b"PK\x03\x04"
+_OLE_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+_ENCRYPTED_STREAM = "EncryptedPackage".encode("utf-16-le")
+
+
+def is_parse_error(error: TypeError) -> bool:
+    """iscc-tika 0.6.0 raises TypeError("ParseError ...") for a file its parser cannot read."""
+    return "ParseError" in str(error)
+
+
+def _head(path: str) -> bytes:
+    with open(path, "rb") as file:
+        return file.read(len(_OLE_MAGIC))
+
+
+def _unopenable(path: str) -> str:
+    """Why nothing can open the file, as far as its bytes say by themselves; "" when they do not."""
+    file = pathlib.Path(path)
+    if file.stat().st_size == 0:
+        return "empty"
+    if file.suffix.lower() not in _ZIPPED:
+        return ""
+    head = _head(path)
+    if head.startswith(_ZIP_MAGIC) and not zipfile.is_zipfile(path):
+        return "broken"
+    if head == _OLE_MAGIC and _ENCRYPTED_STREAM in file.read_bytes():
+        return "password"
+    return ""
+
+
+def _why_not_loaded(path: str) -> str:
+    """Why LibreOffice could not load a file, on Tika's word too; "" when Tika reads it.
+
+    LibreOffice says the same of a locked file and of a cut one. Tika fails on the cut one and
+    answers nothing for the locked one: an OLE file, or an OpenDocument one that names its
+    encryption in its manifest.
+    """
+    try:
+        text, _ = _extractor.extract_file_to_string(path)
+    except TypeError as error:
+        if not is_parse_error(error):
+            raise
+        return "broken"
+    if text.strip():
+        return ""
+    if _head(path) == _OLE_MAGIC:
+        return "password"
+    if zipfile.is_zipfile(path):
+        with zipfile.ZipFile(path) as archive:
+            if b"encryption-data" in archive.read("META-INF/manifest.xml"):
+                return "password"
+    return ""
+
+
+class _NotLoaded(RuntimeError):
+    """LibreOffice said the source file could not be loaded."""
+
+
 def _plain_text(suffix: str) -> bool:
     return suffix == ".txt" or suffix in source_extensions()
 
@@ -107,13 +188,15 @@ def _read_text(path: str) -> str:
 def normalise(path: str, outdir: str) -> str:
     """Convert a legacy Office file to its OOXML equivalent. Returns the new path."""
     target = _LEGACY[pathlib.Path(path).suffix.lower()]
-    subprocess.run(
+    done = subprocess.run(
         ["soffice", "--headless", "--convert-to", target, "--outdir", outdir, path],
         check=True, capture_output=True, timeout=300,
     )
     out = pathlib.Path(outdir) / (pathlib.Path(path).stem + "." + target)
     if not out.exists():
-        raise RuntimeError(f"soffice produced no {target} for {path}")
+        # It exits 0 for this too (LibreOffice 7.4, measured 2026-12-30).
+        failure = _NotLoaded if b"source file could not be loaded" in done.stderr else RuntimeError
+        raise failure(f"soffice produced no {target} for {path}")
     return str(out)
 
 
@@ -125,21 +208,27 @@ def prepared(path: str):
     aura-filecard for its card -- and converting twice would mean running LibreOffice
     twice on the same bytes for one document. Yielding the path instead of hiding the
     conversion inside extract_text is what lets the card share it.
+
+    A file that cannot be opened yields Unreadable instead of a path.
     """
+    if reason := _unopenable(path):
+        yield Unreadable(reason)
+        return
     if not needs_normalisation(path):
         yield path
         return
     with tempfile.TemporaryDirectory() as tmp:
-        yield normalise(path, tmp)
+        try:
+            ready = normalise(path, tmp)
+        except _NotLoaded:
+            if not (reason := _why_not_loaded(path)):
+                raise
+            ready = Unreadable(reason)
+        yield ready
 
 
 def extract_text(path: str) -> str:
     """Extract plain text: plain-text files as they are, documents through Tika."""
-    # An empty file has no text, and the extractor refuses it ("InputStream must have > 0
-    # bytes"): raising failed the file on every cycle and left it without a row (lab VM,
-    # 2026-09-24, an empty prompt.txt, 59 failures an hour).
-    if pathlib.Path(path).stat().st_size == 0:
-        return ""
     if _plain_text(pathlib.Path(path).suffix.lower()):
         return _read_text(path)
     with prepared(path) as ready:

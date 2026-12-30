@@ -19,6 +19,8 @@ _PDF_EXTENSION = ".pdf"
 # The bridge's own exit code for "no configured route accepts images" (see
 # cmd/aura-media-index exitNoVisionRoute). Distinct from any other failure on purpose.
 _EXIT_NO_VISION_ROUTE = 3
+# exitCannotOpen: poppler cannot open the PDF, for its password or for its damage.
+_EXIT_CANNOT_OPEN = 4
 
 _BINARY = "aura-media-index"
 
@@ -48,6 +50,10 @@ class NoVisionRoute(RuntimeError):
     """
 
 
+class CannotOpen(RuntimeError):
+    """The file itself cannot be opened; the message is poppler's own."""
+
+
 def _run(args: list[str], timeout: float) -> str:
     try:
         done = subprocess.run(
@@ -59,6 +65,8 @@ def _run(args: list[str], timeout: float) -> str:
         detail = done.stderr.decode("utf-8", "replace").strip()
         if done.returncode == _EXIT_NO_VISION_ROUTE:
             raise NoVisionRoute(detail or "no configured route accepts images")
+        if done.returncode == _EXIT_CANNOT_OPEN:
+            raise CannotOpen(detail)
         raise RuntimeError(
             f"media indexer exited {done.returncode}" + (f": {detail}" if detail else "")
         )
@@ -126,25 +134,52 @@ def index_text(path: str, file_name: str, content_type: str | None = None) -> st
     stays findable and the operator can see it exists. Raising here would fail the whole
     component and the file would have no row at all -- which is how two PNGs sat
     unindexed through 470 retries while their OCR sidecar was deliberately switched off.
+
+    A file that cannot be read answers extract.Unreadable, in place of the path that
+    extract.prepared yields or in place of the text.
     """
+    if isinstance(path, extract.Unreadable):
+        return path
     if _is_spreadsheet(path, content_type):
         return ""
     try:
         if extract.extractable(path):
-            text = extract.extract_text(path)
-            # LibreChat gives configured OCR precedence over its document parser; Hermes
-            # extracts text first and hands image-only pages to vision. Aura takes the narrow
-            # latter boundary: digital PDFs stay on the fast local parser, while a PDF whose
-            # complete text layer is blank uses the already-selected, DB-overlaid vision route.
-            if pathlib.PurePath(path).suffix.lower() == _PDF_EXTENSION and not text.strip():
-                return extract_scanned_pdf(path, file_name)
-            return text
+            return _document_text(path, file_name)
         media_kind = kind(file_name or path)
         if media_kind in ("image", "audio"):
             return extract_media(path, file_name, media_kind)
         return ""
     except NoVisionRoute:
         return ""
+
+
+def _document_text(path: str, file_name: str) -> str:
+    """A document's text. LibreChat gives configured OCR precedence over its document parser;
+    Hermes extracts text first and hands image-only pages to vision. Aura takes the narrow latter
+    boundary: digital PDFs stay on the fast local parser, while a PDF with no text layer, or one
+    the parser cannot read, uses the already-selected, DB-overlaid vision route.
+    """
+    is_pdf = pathlib.Path(path).suffix.lower() == _PDF_EXTENSION
+    try:
+        text = extract.extract_text(path)
+    except TypeError as error:
+        if not extract.is_parse_error(error):
+            raise
+        if not is_pdf:
+            return extract.Unreadable("broken")
+        text = ""
+    if is_pdf and not text.strip():
+        return _scan_text(path, file_name)
+    return text
+
+
+def _scan_text(path: str, file_name: str) -> str:
+    """What the reader of scans finds on a PDF's pages."""
+    try:
+        text = extract_scanned_pdf(path, file_name)
+    except CannotOpen as error:
+        return extract.Unreadable("password" if "Incorrect password" in str(error) else "broken")
+    return text or extract.Unreadable("no_text")
 
 
 def _content_sha256(path: str) -> str:

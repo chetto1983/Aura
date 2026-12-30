@@ -152,6 +152,10 @@ type RetrievalDocument struct {
 	PassageCount *int64     `json:"passage_count,omitempty"`
 	IndexedAt    *time.Time `json:"indexed_at,omitempty"`
 
+	// Unreadable is why the file cannot be read, so that it is not taken for one that says
+	// nothing on the subject.
+	Unreadable string `json:"unreadable,omitempty"`
+
 	RequiresOpen bool                `json:"requires_open"`
 	Evidence     []RetrievalEvidence `json:"evidence"`
 	Passages     []RetrievalPassage  `json:"passages"`
@@ -220,6 +224,7 @@ type RetrievalCard struct {
 	SizeBytes        int64
 	PassageCount     int64
 	IndexedAt        time.Time
+	Unreadable       string
 }
 
 // RetrievalControlPlane bounds identity scope and routes IndexedDocument cards in ArcadeDB.

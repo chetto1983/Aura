@@ -34,7 +34,7 @@ export function Thumbnail({
   const { t } = useTranslation();
   const kind = row.file_type ?? 'other';
   const Icon = ICONS[kind] ?? FileText;
-  if (PICTURED.includes(kind) && !failed) {
+  if (PICTURED.includes(kind) && !failed && !row.unreadable) {
     return (
       <img
         loading="lazy"
@@ -51,6 +51,17 @@ export function Thumbnail({
       <span className={small ? 'sr-only' : 'text-xs'}>
         {t(`documents.workspace.fileTypes.${kind}`)}
       </span>
+    </span>
+  );
+}
+
+/** Why the file cannot be read, when it cannot. */
+export function WhyUnreadable({ reason }: { readonly reason: DocumentRow['unreadable'] }) {
+  const { t } = useTranslation();
+  if (!reason) return null;
+  return (
+    <span data-line className="text-xs text-warning">
+      {t(`documents.workspace.unreadable.${reason}`)}
     </span>
   );
 }
@@ -132,6 +143,7 @@ export function DocumentCard(props: DocumentCardProps) {
             {known}
           </span>
         )}
+        <WhyUnreadable reason={row.unreadable} />
         <DocumentMatch match={row.match} />
       </span>
       <span

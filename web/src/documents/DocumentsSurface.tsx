@@ -82,8 +82,8 @@ function Surface({
     setTrashed(null);
   }, []);
   const views = useSavedViews(identity);
-  const ingestion = useIngestion(identity);
-  const uploads = useDocumentUploads(identity, ingestion.data);
+  useIngestion(identity);
+  const uploads = useDocumentUploads(identity);
   const wide = useWideView(NARROW);
   const placeRef = useRef<ListPlace | null>(null);
   // What was seen understood goes once the person has left the list.
@@ -116,14 +116,7 @@ function Surface({
     case '':
     case 'library':
     case 'inbox':
-      content = (
-        <DocumentsWorkspace
-          uploads={uploads}
-          ingestion={ingestion.data}
-          placeRef={placeRef}
-          onAskAura={onAskAura}
-        />
-      );
+      content = <DocumentsWorkspace uploads={uploads} placeRef={placeRef} onAskAura={onAskAura} />;
       break;
     case 'lists':
       content = (
