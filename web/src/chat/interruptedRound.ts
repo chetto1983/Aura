@@ -8,6 +8,7 @@ const INTERRUPTED_REASONS = [
   'timeout',
   'unavailable',
   'permission',
+  'credit',
   'invalid',
   'internal',
 ] as const;

@@ -17,6 +17,7 @@ const ITALIAN: Record<string, string> = {
   timeout: 'Il modello non ha risposto in tempo',
   unavailable: 'Il fornitore del modello non era disponibile o era sovraccarico',
   permission: 'Il fornitore del modello ha rifiutato la richiesta',
+  credit: 'Il credito del conto del modello è finito',
   invalid: 'Il fornitore del modello ha respinto la richiesta',
   internal: 'Un errore interno ha fermato l’esecuzione',
 };

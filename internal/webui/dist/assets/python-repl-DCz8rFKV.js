@@ -1,1 +1,0 @@
-import{t as e}from"./rolldown-runtime-EGe-iR-J.js";var t=e(((e,t)=>{t.exports=function(e){return{aliases:[`pycon`],contains:[{className:`meta`,starts:{end:/ |$/,starts:{end:`$`,subLanguage:`python`}},variants:[{begin:/^>>>(?=[ ]|$)/},{begin:/^\.\.\.(?=[ ]|$)/}]}]}}}));export default t();

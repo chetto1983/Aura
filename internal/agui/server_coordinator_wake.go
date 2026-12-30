@@ -6,7 +6,9 @@ import (
 	"iter"
 
 	"github.com/chetto1983/aura/internal/agent"
+	"github.com/chetto1983/aura/internal/idempotency"
 	"github.com/chetto1983/aura/internal/runner"
+	"github.com/chetto1983/aura/internal/steer"
 	"github.com/google/uuid"
 )
 
@@ -23,6 +25,10 @@ func (s *Server) ResumePendingSteer(ctx context.Context, owner, conv string) (bo
 	ctx, err := s.wakeRoute(ctx, owner, conv)
 	if err != nil {
 		return false, err
+	}
+	ctx, err = idempotency.WithWake(ctx, owner, conv, steer.SourceWorker, "")
+	if err != nil {
+		return false, fmt.Errorf("coordinator wake: %w", err)
 	}
 	prepared, ok := s.run.(pendingSteerRunner)
 	if !ok {

@@ -4,11 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/chetto1983/aura/internal/agent"
 	"github.com/chetto1983/aura/internal/agent/agenttest"
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/config"
@@ -122,7 +124,7 @@ func assertRefusals(t *testing.T, facts *denyFactStore, n int) {
 
 // TestDelegationRetriesOnlyAWorkerThatChangedNothing: a retry runs the whole worker again, so
 // after a call that may change state a failure is reported instead (prd.md §5, same rule as
-// agent_job). A refused call counts, and a stalled worker takes the same arm (FW1 peer review,
+// agent_job), and so is one a new run would meet again. A refused call counts, and a stalled worker takes the same arm (FW1 peer review,
 // M8). The report keeps the worker's failure, which is what the operator reads.
 func TestDelegationRetriesOnlyAWorkerThatChangedNothing(t *testing.T) {
 	failingAfter := func(name, args string) llm.Client {
@@ -146,6 +148,10 @@ func TestDelegationRetriesOnlyAWorkerThatChangedNothing(t *testing.T) {
 		{name: "read only", client: failingAfter("echo", `{}`), wantRetries: 1},
 		{name: "changes state", client: failingAfter("send_note", `{}`), wantCause: "scripted model failure"},
 		{name: "a refused call", client: failingAfter("skill_manage", deleteSkillArgs), refused: true, wantCause: "scripted model failure"},
+		{name: "the window is full", client: agenttest.NewFakeClient(
+			agenttest.ToolCallTurn(agenttest.MakeToolCall("c1", "echo", `{}`)),
+			agenttest.FakeTurn{Err: fmt.Errorf("request: %w", agent.ErrContextWindowExceeded)},
+		), wantCause: agent.ErrContextWindowExceeded.Error()},
 		{name: "stalled after a read", client: stallingAfter("echo", `{}`), setup: stalls, wantRetries: 1},
 		{name: "stalled after a write", client: stallingAfter("send_note", `{}`), setup: stalls, wantCause: "stalled"},
 	} {

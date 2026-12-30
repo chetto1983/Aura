@@ -136,7 +136,7 @@ describe('the account', () => {
     expect(await screen.findByDisplayValue(pending.authorizationUrl)).toBeTruthy();
     probeMcpServer.mockReturnValue(new Promise(() => undefined));
     await otherTabAndBack();
-    expect(screen.getByText('Checking…')).toBeTruthy();
+    expect(await screen.findByText('Checking…')).toBeTruthy();
     expect(screen.getByDisplayValue(pending.authorizationUrl)).toBeTruthy();
   });
 

@@ -251,6 +251,8 @@ test.describe('cockpit voice lane — speaker + dictation + hands-free + degrade
     await expect(speak).toBeVisible({ timeout: 10000 });
     assertions += 1;
 
+    // With a pointer the actions take a press only while it is over their message.
+    await page.getByText(REPLY_TEXT).first().hover();
     // Click Read aloud → the app POSTs /api/tts and, on the mocked audio/mpeg response, plays.
     const [ttsResponse] = await Promise.all([
       page.waitForResponse(

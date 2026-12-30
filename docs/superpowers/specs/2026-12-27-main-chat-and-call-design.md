@@ -3,6 +3,7 @@
 Status: drawing and text approved by the operator on 2026-12-27 ("sì, approvo il progetto"). It covers ROADMAP Next 7 and takes Next 5
 (the end of a spoken turn) with it. Drawing: six frames, phone and desktop, kept outside the repository.
 The two voice buttons (section 3, point 1) were corrected by the operator the same evening, after trying Muse's.
+On 2026-12-30 they took the line of a background job out of the chat ("facciamo come Muse, nessuna riga nella chat"): section 2, points 2 to 4.
 
 ## What it is, and why
 
@@ -10,8 +11,8 @@ Today every conversation is equal, so nothing Aura does on her own has a place t
 chat, the offers of the day need an empty chat, long work fills the talk with its steps. And there are two voices, a
 microphone in the box that does not close by itself and a dark page that covers the chat.
 
-The operator asked for Muse's shape: **one permanent chat, called Aura, where everything arrives; long work done elsewhere
-and one line in the chat; a call that stays in the chat, and a held microphone for one message.** "La UI resta sempre pulita."
+The operator asked for Muse's shape: **one permanent chat, called Aura, where everything arrives; long work done elsewhere;
+a call that stays in the chat, and a held microphone for one message.** "La UI resta sempre pulita."
 
 ## Measured today (lab VM, 2026-12-27)
 
@@ -71,12 +72,12 @@ Telegram keeps its own thread for now. Joining it to the main chat is a question
 
 1. **Work that takes more than a few steps goes to a worker**, sequential work included. Aura says so in one sentence and the person goes
    on talking to her. Short questions she answers herself. Today's instructions send out only parallel work and long research.
-2. **The chat shows one line for it:** what it is, how long, the step it is on. A tap opens the steps: the side panel on a desktop,
-   the sheet on a phone. They are never written in the chat.
-3. **When it ends the line closes and her answer follows it,** once, with its files, and only what is new is fetched. If she is answering
+2. **The chat shows nothing of it but her sentence**, as in Muse. The job is told in two places: under Aura's figure, what she is doing, and as a
+   row in "Attività", with what it is and since when. A tap on the row opens its steps in plain words. They are never written in the chat.
+3. **When it ends her answer arrives in the chat by itself,** once, with its files, and only what is new is fetched. If she is answering
    something else, the result waits for that answer to end. Today it is pushed into the running answer (`internal/swarm/delegation_delivery.go`,
    and `internal/cron/dispatch_record.go` for a scheduled job), and a file a worker hands over is filed under the worker, not the chat.
-4. **Several works are several lines.** One is stopped or corrected by saying it in the chat, or stopped from its steps. Aura cannot do
+4. **Several works are several rows**, one per job: a correction keeps its row, and a stopped one says it was stopped. One is stopped or corrected by saying it in the chat, or stopped from its steps. Aura cannot do
    either today: she can only start a worker and ask how it is going.
 5. **What asks first still asks in the chat.** A worker prepares, and Aura makes the call that sends, deletes or unsubscribes, with the card she
    shows today. What the person has set to go by itself goes by itself for a worker too, as now. No new kind of approval, no change to the
@@ -143,7 +144,7 @@ Three plans, each live on the lab VM before the next: **main chat**, **backgroun
    A look on the real account opens WhatsApp chats with one person and no group, and changes no message's read mark.
 4. A main chat with 2,000 stored turns opens on the phone as quickly as a chat of 50 does, and scrolls back to its first message. A message of its first day, found by the search, is on the phone's screen in a second, and the page is as quick afterwards.
    After `/clear` the next question is answered without what was said before, which is still on screen and found by the search.
-5. "Compare three suppliers and make me a sheet" shows one line; a question asked meanwhile gets its own answer first; the result
+5. "Compare three suppliers and make me a sheet" leaves one sentence in the chat and one row in "Attività"; a question asked meanwhile gets its own answer first; the result
    arrives once, with its file, with no reload. "Stop" and a correction reach the job while it runs. A job that ends in a mail ends on one card, in the chat.
 6. On the phone and with a mouse: held, spoken, released, and one message is sent with those words; slid off, nothing is sent; a tap sends nothing.
    A call of ten turns on the phone: each closes by itself, a thought with a 4 s pause gets one spoken answer, to the whole, she never cuts herself
@@ -168,7 +169,7 @@ message that joins the running work. **Left:** thirty ideas by theme, the Feed, 
 - **Hermes** (`95e707d1a`). One permanent chat per bot, found by its title, which a unique index protects, and never by a stored id, because every lost chat came
   from a pointer to a dead row (`apps/desktop/src/plugins/hermes-bots/canonical-chat.ts`): **taken**. A finished background job comes back as one
   turn, between turns, claimed once, and the page shows a compact line (`gateway/run_notifications*.py`): Aura already does the
-  first half for a parent that is idle; the wait for a busy one and the line are **taken**. Results of jobs made in a desktop chat go to a separate inbox: left, it is one more page to look
+  first half for a parent that is idle; the wait for a busy one is **taken**, the line is not (2026-12-30). Results of jobs made in a desktop chat go to a separate inbox: left, it is one more page to look
   at. Its voice level meter runs in an audio worklet, not on the page's clock: **taken**, a hidden page samples once a second.
   Its rule for "the sentence is finished" is a list of English words over a live transcript: left.
 
@@ -178,7 +179,7 @@ Searched on 2026-12-27; sizes read from the packages.
 
 | What | Licence | Verdict |
 |---|---|---|
-| assistant-ui elements: `elements-agent-status`, `elements-voice-conversation` | MIT | Start from these for the line and the call; copied in, restyled, no new dependency |
+| assistant-ui elements: `elements-agent-status`, `elements-voice-conversation` | MIT | Start from the second for the call; copied in, restyled, no new dependency |
 | `@ricky0123/vad-web` (Silero) + `onnxruntime-web` | ISC, MIT | The detector to measure. About 6 MB compressed, served by Aura, loaded at the first call only |
 | `@echogarden/fvad-wasm` (WebRTC's detector) | BSD-3 | 20 KB: measured beside it |
 | pipecat Smart Turn v3 | BSD-2 | Says whether a thought is finished, Italian listed; 8.7 MB on top of a detector. Not needed while section 3, point 4 holds |
@@ -195,4 +196,4 @@ person's own voice is written and not spoken (3.4). The call closes by itself af
 ## Left to the builder
 
 How the main chat is marked and made (a constraint allows one per person); how pages of history are cut so that a tool call and its result
-stay together; how the dot is stored; the words of the instruction that sends work out (`internal/agent/prompt.go`, `research_note.go`, the description of `swarm_spawn`); the wording of the line.
+stay together; how the dot is stored; the words of the instruction that sends work out (`internal/agent/prompt.go`, `research_note.go`, the description of `swarm_spawn`); the words under the figure and on the row.

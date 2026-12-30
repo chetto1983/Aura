@@ -40,6 +40,11 @@ func providerError(err error, key string) error {
 	result := *httpErr
 	result.Body = openai_compat.ScrubBody(result.Body, key)
 	result.RequestID = openai_compat.Scrub(result.RequestID, key)
+	// An empty account is documented as a 402 billing_error and arrives as a 400 invalid_request_error
+	// (lab VM, 2026-12-30): only its sentence tells it from a malformed request.
+	if result.StatusCode == http.StatusBadRequest && strings.Contains(result.Body, "credit balance is too low") {
+		result.StatusCode = http.StatusPaymentRequired
+	}
 	switch result.StatusCode {
 	case http.StatusUnauthorized:
 		return fmt.Errorf("anthropic: Claude refused the API key; check ANTHROPIC_API_KEY in Settings: %w", &result)

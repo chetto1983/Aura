@@ -325,18 +325,23 @@ func (l *DelegationClaimLoop) processJob(ctx context.Context, job documents.Inge
 			msg = "worker failed"
 		}
 		if report.askedForChange {
-			return l.failWithoutRetry(ctx, job, payload, report, msg)
+			return l.failWithoutRetry(ctx, job, payload, report, "the worker had already asked for a call that changes state. "+
+				"Do not delegate it again without a new operator request.", msg)
+		}
+		if report.willRepeat {
+			return l.failWithoutRetry(ctx, job, payload, report, "it would fail the same way. "+
+				"Do not delegate the same goal again.", msg)
 		}
 		return l.recordFailure(ctx, job, errors.New(msg))
 	}
 }
 
-// failWithoutRetry ends a job whose worker may already have acted: a retry runs the whole
-// worker again and could send or delete twice (prd.md §5, agent_job's rule). The report keeps
+// failWithoutRetry ends a job a new run cannot help. A retry runs the whole worker again: one that
+// has already acted could send or delete twice (prd.md §5, agent_job's rule), and one that filled the
+// model's window would pay for every page again to fill it again. The report keeps
 // the worker's own failure status, because the card prints the reason only for those.
-func (l *DelegationClaimLoop) failWithoutRetry(ctx context.Context, job documents.IngestionJob, payload DelegationPayload, report ChildReport, cause string) error {
-	report.Error = "Not retried: the worker had already asked for a call that changes state. " +
-		"Do not delegate it again without a new operator request. Cause: " + cause
+func (l *DelegationClaimLoop) failWithoutRetry(ctx context.Context, job documents.IngestionJob, payload DelegationPayload, report ChildReport, why, cause string) error {
+	report.Error = "Not retried: " + why + " Cause: " + cause
 	slog.Warn("swarm.delegation.not_retried", "job_id", job.ID, "attempts", job.AttemptCount, "err", cause)
 	return l.deliverWorkerReport(ctx, job, payload, report, "dead_letter", "handler_failed", report.Error,
 		"swarm_delegation.dead_letter", report.Error)

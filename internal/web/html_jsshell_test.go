@@ -14,7 +14,7 @@ import (
 
 func extract(t *testing.T, body string) (string, string, error) {
 	t.Helper()
-	_, md, _, warning, err := ExtractMarkdown([]byte(body), mustParse(t, "https://shop.test/p"))
+	_, md, warning, err := ExtractMarkdown([]byte(body), mustParse(t, "https://shop.test/p"))
 	return md, warning, err
 }
 

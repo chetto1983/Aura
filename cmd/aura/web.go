@@ -141,7 +141,7 @@ func runWebToolFetch(ctx context.Context, client *web.Client, raw string) {
 	if page.Warning != "" {
 		fmt.Printf("warning: %s\n", page.Warning)
 	}
-	fmt.Printf("links: %d\n---\n%s\n", len(page.Links), page.ContentMD)
+	fmt.Printf("---\n%s\n", page.ContentMD)
 }
 
 // printWebError renders the SANITIZED model-visible error to the operator. The

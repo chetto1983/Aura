@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-EGe-iR-J.js";function t(n){try{return window.sessionStorage.getItem(n)??void 0}catch{}}function e(n,t){try{t===void 0?window.sessionStorage.removeItem(n):window.sessionStorage.setItem(n,t)}catch{}}function r(){return(r=n((()=>{})))()}export{t as n,e as r,r as t};

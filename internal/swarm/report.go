@@ -56,6 +56,7 @@ type ChildReport struct {
 	Attempts         int      `json:"attempts,omitempty"`
 
 	askedForChange bool // a call that may change state was asked: the delegation is not retried
+	willRepeat     bool // a new run would fail the same way: the delegation is not retried
 }
 
 // dumpTranscript appends ev (via Event.MarshalJSON, one JSON object per line) to

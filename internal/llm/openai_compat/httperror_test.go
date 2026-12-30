@@ -84,6 +84,7 @@ func TestHTTPErrorClassFollowsTheStatus(t *testing.T) {
 		529:                            "unavailable",
 		http.StatusUnauthorized:        "permission",
 		http.StatusForbidden:           "permission",
+		http.StatusPaymentRequired:     "credit",
 		http.StatusConflict:            "conflict",
 		http.StatusBadRequest:          "invalid",
 		http.StatusNotFound:            "invalid",

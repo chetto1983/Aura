@@ -87,6 +87,10 @@ func (a *LlmAgent) streamWithOpenRetry(ctx context.Context, req llm.Request, req
 	return nil, lastErr
 }
 
+// ErrContextWindowExceeded ends a run whose request no longer fits the model's window, lightened as far
+// as it can be. A new run of the same work would meet it again.
+var ErrContextWindowExceeded = conversations.ErrContextWindowExceeded
+
 // IsTransientLLMError reports whether a failed model call may succeed if tried later: the rule
 // the stream retry applies. A scheduled job uses it to decide whether a failure before any
 // tool ran is worth a later fire (internal/cron/handlers).

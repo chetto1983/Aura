@@ -36,6 +36,10 @@ func (p *fakePaper) holds(field, key string) {
 // lookAgain makes a paper due as docfields.Store.LookAgain does.
 func (p *fakePaper) lookAgain(chatFor ...string) {
 	p.changed = true
+	if !p.noChat {
+		// What was open to the chat model counts only while the paper waits for it.
+		p.chatFor = nil
+	}
 	if len(chatFor) > 0 && (!p.noChat || len(p.chatFor) > 0) {
 		p.chatFor = append(p.chatFor, chatFor...)
 		p.noChat = true

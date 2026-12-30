@@ -22,6 +22,7 @@ import (
 	"github.com/chetto1983/aura/internal/agent/display"
 	"github.com/chetto1983/aura/internal/agent/prompt"
 	"github.com/chetto1983/aura/internal/agent/tools"
+	"github.com/chetto1983/aura/internal/conversations"
 	"github.com/chetto1983/aura/internal/gateway"
 	"github.com/chetto1983/aura/internal/llm"
 	"github.com/chetto1983/aura/internal/obs"
@@ -96,6 +97,8 @@ type LlmAgent struct {
 	history []llm.Message
 	// loadedHistory is loadedHistoryCount of the constructed history, fixed for the run.
 	loadedHistory int
+	// lastRequest is the size the provider gave the run's last request (lightenHistory).
+	lastRequest conversations.RequestSize
 
 	// recoveryAttempts is the per-run recovery gate (D-08): a COUNTER, never a
 	// one-shot boolean latch (CrewAI #1656 anti-pattern). The FIRST early-
@@ -419,6 +422,7 @@ func (a *LlmAgent) Run(ic InvocationContext) iter.Seq2[*Event, error] {
 			// Fold THIS call in before any exit path below reads the total. The span keeps
 			// reporting the single call, which is what a span is: one request.
 			turnU.add(out.usage)
+			a.sizeLastRequest(out.usage)
 			setSpanAttrs(span, a.cfg.Model, a.cfg.Provider, requestID, out.usage)
 			span.End()
 			cancel()

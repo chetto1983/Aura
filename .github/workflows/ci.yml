@@ -767,7 +767,7 @@ jobs:
   knowledge-integration-test:
     name: Owned-surface coverage gate (live Postgres + ArcadeDB + embed sidecar)
     runs-on: ubuntu-latest
-    timeout-minutes: 25 # guards against a hung model/plugin download
+    timeout-minutes: 35 # guards against a hung model/plugin download; a sound run took 22 to 26 min on 2026-12-30
     env:
       POSTGRES_USER: aura
       POSTGRES_PASSWORD: ci-test-password

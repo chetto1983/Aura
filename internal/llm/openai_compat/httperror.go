@@ -63,6 +63,8 @@ func (e *HTTPError) ErrorClass() string {
 		return "unavailable"
 	case e.StatusCode == http.StatusUnauthorized || e.StatusCode == http.StatusForbidden:
 		return "permission"
+	case e.StatusCode == http.StatusPaymentRequired:
+		return "credit"
 	case e.StatusCode == http.StatusConflict:
 		return "conflict"
 	case e.StatusCode >= 400:
