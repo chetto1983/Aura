@@ -50,7 +50,12 @@ func TestCheckAnswersAsReadyAndOnlyReads(t *testing.T) {
 			address: relaticle("CREATE TABLE somebodys () INHERITS (imports)"), refusal: "somebodys holds imports",
 		},
 		"a database without tables": {address: func(t *testing.T) string { return crmtest.EmptyDatabase(t) }},
-		"one the service made":      {address: func(t *testing.T) string { return crmtest.RecordedDatabase(t) }},
+		"another program's": {address: func(t *testing.T) string {
+			address := crmtest.EmptyDatabase(t)
+			exec(t, crmtest.Open(t, address), "CREATE TABLE sessions (id text)")
+			return address
+		}, refusal: "companies.id is missing"},
+		"one the service made": {address: func(t *testing.T) string { return crmtest.RecordedDatabase(t) }},
 		"one with a later table of the same name": {address: func(t *testing.T) string {
 			address := crmtest.RecordedDatabase(t)
 			exec(t, crmtest.Open(t, address), "CREATE TABLE favorites (id int)")
@@ -78,6 +83,42 @@ func TestCheckAnswersAsReadyAndOnlyReads(t *testing.T) {
 			}
 			if (err == nil) != (c.refusal == "") {
 				t.Errorf("Ready = %v, which is not what the check says", err)
+			}
+		})
+	}
+}
+
+// The first start drops the unused tables for good: until somebody says that they were copied, the
+// service starts on no database that still has one, and leaves it as it is.
+func TestCopiedFirst(t *testing.T) {
+	for name, c := range map[string]struct {
+		address func(*testing.T) string
+		refused bool
+	}{
+		"an old installation": {func(t *testing.T) string { _, a := installation(t, neverMigrated); return a }, true},
+		"at version 1":        {func(t *testing.T) string { _, a := installation(t, atVersionOne); return a }, true},
+		"a drop that was cut short": {func(t *testing.T) string {
+			_, a := installation(t, "UPDATE aura_crm_migrations SET version = 2, dirty = true")
+			return a
+		}, true},
+		"a database without tables": {func(t *testing.T) string { return crmtest.EmptyDatabase(t) }, false},
+		"one the service made":      {func(t *testing.T) string { return crmtest.RecordedDatabase(t) }, false},
+		"one with a later table of the same name": {func(t *testing.T) string {
+			address := crmtest.RecordedDatabase(t)
+			exec(t, crmtest.Open(t, address), "CREATE TABLE favorites (id int)")
+			return address
+		}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			address := c.address(t)
+			pool := crmtest.Open(t, address)
+			before := relations(t, pool)
+			err := crmdb.CopiedFirst(t.Context(), address)
+			if (err != nil) != c.refused || c.refused && !strings.Contains(err.Error(), "AURA_CRM_COPIED=1") {
+				t.Errorf("CopiedFirst = %v, want refused %t with what to do", err, c.refused)
+			}
+			if after := relations(t, pool); !maps.Equal(after, before) {
+				t.Errorf("the database was changed:\n got %v\nwant %v", after, before)
 			}
 		})
 	}

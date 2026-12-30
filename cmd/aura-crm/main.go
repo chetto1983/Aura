@@ -76,6 +76,11 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	if !cfg.copied {
+		if err := crmdb.CopiedFirst(ctx, cfg.databaseURL); err != nil {
+			return err
+		}
+	}
 	pool, err := crmdb.Ready(ctx, cfg.databaseURL)
 	if err != nil {
 		return err

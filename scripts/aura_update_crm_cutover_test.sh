@@ -29,7 +29,10 @@ echo "psql $sql" >>"$MACHINE/calls"
 [ ! -e "$MACHINE/sql-mute" ] || exit 0
 case "$sql" in
   *pg_database*) if [ -d "$MACHINE/db" ]; then echo 1; else echo 0; fi ;;
-  *aura_crm_migrations*) if [ -e "$MACHINE/go-served" ]; then echo t; else echo f; fi ;;
+  *'version = 2 AND NOT dirty'*) if [ -e "$MACHINE/go-served" ]; then echo new; else echo old; fi ;;
+  *pg_tables*)
+    if [ -e "$MACHINE/go-served" ] || [ -e "$MACHINE/drop-failed" ]; then echo served
+    elif [ -n "$(ls "$MACHINE/db")" ]; then echo old; else echo empty; fi ;;
   *to_regclass*) t="${sql#*public.}" && t="${t%%\'*}" && [ ! -e "$MACHINE/db/$t" ] || echo "$t" ;;
   *'count(*) FROM public.'*) cat "$MACHINE/db/${sql##*public.}" ;;
   *) echo "unexpected sql $sql" >&2 && exit 3 ;;
@@ -64,7 +67,10 @@ export AURA_DEFAULTS_FILE="$fixture/defaults" AURA_IMAGE_UPDATE_HEALTH_TIMEOUT=3
 
 # Out of scope here: the updater's other tests drive these.
 # shellcheck disable=SC2034 # read by the sourced apply_update
-sync_payload() { UPDATER_CHANGED=0; }
+sync_payload() {
+  UPDATER_CHANGED=0
+  [[ ! -e restart-now ]] || { rm restart-now && restart_machine; }
+}
 relink_enabled_units() { :; }
 ensure_edge_sidecar_env() { :; }
 pull_sandbox_images() { :; }
@@ -79,7 +85,8 @@ bash() { [[ "$1" == scripts/appliance_posture.sh ]] || fail "unexpected bash $*"
 # volume and files/ are Relaticle's; db/<table> holds a row count; images is the image store.
 # A knob is an empty file: postgres-down, go-sick (its health check fails), die (the tick is
 # killed at the first `up`), volume-in-use, docker-mute (docker does not answer), refuses (the Go
-# service's check of the database says no; go-id is the image a tick last fetched).
+# service's check of the database says no), old-tag (the tag is still on Relaticle's image, its fetch
+# having failed), restart-now (the machine restarts between the payload and the copy).
 state() { cut -d' ' -f1 "c-$1" 2>/dev/null || true; }
 kind() { cut -d' ' -f2 "c-$1"; }
 image_of() { if [[ "$(kind "$1")" == relaticle ]]; then echo sha256:relaticle; else echo "sha256:$(kind "$1")"; fi; }
@@ -88,14 +95,28 @@ copy_is_whole() {
     { [[ -z "$(ls -A files)" ]] || tar -tf backups/crm-before-go-files.tar | grep -q logo.png; }
 }
 starts_new_version() {
-  [[ ! -e volume || ! -d db ]] || { copy_is_whole 2>/dev/null && { [[ -e go-served ]] || grep -qx checked backups/crm-before-go.counts; }; } ||
+  [[ -z "$(ls db 2>/dev/null)" || (! -e volume && -e go-served) ]] || { copy_is_whole 2>/dev/null && { [[ -e go-served ]] || grep -qx checked backups/crm-before-go.counts; }; } ||
     fail "$* ran before the CRM was copied and the new service asked: $(tail backups/crm*)"
   [[ ! -e die ]] || { rm die && exit 9; }
 }
 start_crm() {
   [[ "$(state aura-crm-worker)$(state aura-crm-scheduler)" != *running* ]] || fail "the Go service started beside Relaticle's worker"
+  go_starts
+}
+# As cmd/aura-crm does: on tables that go it ends at once unless told of the copy, and Docker starts it
+# again and again. go-served says that it has dropped them.
+go_starts() {
+  if [[ ! -e go-served && -d db && -n "$(ls db)" ]] && ! grep -qx 'AURA_CRM_COPIED=1' .env; then
+    echo "restarting go" >c-aura-crm
+    return 0
+  fi
   echo "running go" >c-aura-crm
   [[ ! -d db ]] || touch go-served
+}
+# The machine restarts: aura.service's `up -d` on the installed compose.yaml and the tag as fetched.
+restart_machine() {
+  go_starts
+  sed -i 's/^exited relaticle/running relaticle/' c-aura-crm-worker c-aura-crm-scheduler
 }
 docker() {
   echo "docker $*" >>calls
@@ -107,6 +128,7 @@ docker() {
     'compose pull aura-crm') [[ ! -e mended ]] || rm -f refuses ;;
     'compose --progress quiet run --rm --no-deps -T --pull missing aura-crm check')
       copy_is_whole || fail "the service was asked before the CRM was copied"
+      [[ -e drop-failed ]] || ! grep -q AURA_CRM_COPIED .env || fail "the service was told of the copy before it said yes"
       [[ ! -e refuses ]] || { printf 'a line of compose\nthe CRM database is not the one this version knows: companies.name is missing\n' >&2 && return 1; }
       [[ ! -e half-answer ]] || { cat half-answer && return 0; }
       echo 'a line of compose' >&2
@@ -116,7 +138,7 @@ docker() {
     'compose pull '* | 'compose exec -T aura aura version' | 'exec aura curl '* | 'image prune --force' | 'volume prune '*) ;;
     'compose ps -q '* | 'compose ps -aq '*)
       name="$4"
-      [[ "$(state "$name")" == running || ("$3" == -aq && -n "$(state "$name")") ]] || return 0
+      [[ "$(state "$name")" =~ ^(running|restarting)$ || ("$3" == -aq && -n "$(state "$name")") ]] || return 0
       echo "$name-id"
       ;;
     'compose up -d --no-deps --pull missing postgres') echo 'running other' >c-postgres ;;
@@ -150,6 +172,9 @@ docker() {
           ;;
         *) fail "unexpected docker $*" ;;
       esac
+      ;;
+    'image inspect --format {{json .Config.Entrypoint}} ghcr.io/chetto1983/aura-crm:edge')
+      if [[ -e old-tag ]]; then echo '["docker-php-serversideup-entrypoint"]'; else echo '["/usr/local/bin/aura-crm"]'; fi
       ;;
     'image inspect --format {{.Id}} '*) awk -v ref="$5" '($1 ":" $2) == ref { print $3; found = 1 } END { exit !found }' images ;;
     'image inspect --format '*) ;;
@@ -197,7 +222,7 @@ machine() {
     echo 'update_pending() { [[ -e pending ]]; }; image_built() { echo 0; }; retire_pim() { :; }; retire_searxng() { :; }'
   } >deploy/aura-update-consent.sh
   touch compose.yaml volume calls
-  echo AURA_IMAGE=ghcr.io/chetto1983/aura:edge >.env
+  printf '%s\n' AURA_IMAGE=ghcr.io/chetto1983/aura:edge AURA_CRM_IMAGE=ghcr.io/chetto1983/aura-crm:edge AURA_CRM_PULL_POLICY=always >.env
   echo sum compose.yaml >payload_manifest.txt
   echo sha256:other >update/applied-image
   local name
@@ -276,7 +301,8 @@ for how in disk-full cut-short sql-fails sql-mute files-unreadable; do
     relaticle_is_whole "$how" running
     [[ "$(copy_files)" != *dump* && "$(copy_files)" != *partial* && "$(copy_files)" != *counts* ]] || fail "$how: a half copy stays: $(copy_files)"
     nightly_dumps_stay "$how"
-    expect_cockpit "$how" failed "non è riuscita la copia"
+    expect_cockpit "$how" failed "non è riuscita la copia dei suoi dati che si fa prima. Continua a funzionare come prima"
+    ! grep -q AURA_CRM_COPIED .env || fail "$how: the Go service was told of a copy that is not there"
     idle_tick "$how, in the day"
     relaticle_is_whole "$how, in the day" running
     expect_cockpit "$how, in the day" pending "non è riuscita la copia"
@@ -310,7 +336,7 @@ echo "ok: a copy that fails stops the update, leaves no half of itself, and the 
   relaticle_is_whole "a database the service refuses" running
   expect_copy "a database the service refuses" "$whole"
   expect_cockpit "a database the service refuses" failed 'il nuovo non può usare i dati di questa installazione'
-  [[ "$(cockpit error)" == *'Motivo: the CRM database is not the one this version knows: companies.name is missing' ]] ||
+  [[ "$(cockpit error)" == *'Motivo: the CRM database is not the one this version knows: companies.name is missing. Continua a funzionare come prima, e si riprova la prossima notte.' ]] ||
     fail "the reason the cockpit shows is: $(cockpit error)"
   idle_tick "the day after a refusal"
   relaticle_is_whole "the day after a refusal" running
@@ -323,6 +349,15 @@ echo "ok: a copy that fails stops the update, leaves no half of itself, and the 
   relaticle_is_gone "a mended image"
   expect_copy "a mended image" ''
   expect_cockpit "a mended image" current ''
+)
+# The fetch of the night failed, so the tag is on Relaticle's image: the data has nothing to do with it.
+(
+  machine old-tag
+  touch old-tag
+  stops "the new image is not here"
+  ! grep -q 'aura-crm check' calls || fail "Relaticle's image was asked about the database"
+  relaticle_is_whole "the new image is not here" running
+  expect_cockpit "the new image is not here" failed 'il nuovo non è ancora scaricato. Continua a funzionare come prima'
 )
 # An image that takes the word for nothing, or whose answer is cut short, has not said yes.
 for answer in '' 'goes favorites 1'; do
@@ -375,20 +410,39 @@ echo "ok: a database the service refuses replaces nothing, says why, and the nex
 )
 echo "ok: a good copy of this night is kept, an older or a broken one is taken again, and never once Go has served"
 
-(
-  machine no-database
-  rm -r db
-  applies "no database"
-  [[ "$(dumps_taken)" == 0 ]] || fail "with no database something was dumped"
-  expect_copy "no database" ''
-)
+# There is nothing to copy, and Relaticle leaves all the same, for good and without a word.
+for bare in absent empty; do
+  (
+    machine "database-$bare"
+    if [[ "$bare" == absent ]]; then rm -r db; else rm db/*; fi
+    applies "database $bare"
+    [[ "$(dumps_taken)" == 0 ]] || fail "with the database $bare something was dumped"
+    relaticle_is_gone "database $bare"
+    expect_copy "database $bare" ''
+    # What the Go service has made since is no reason for a copy.
+    mkdir -p db && echo 1 >db/users && touch go-served
+    applies "the update after, database $bare"
+    [[ "$(dumps_taken)" == 0 ]] || fail "the update after dumped the new CRM, database $bare"
+    expect_cockpit "the update after, database $bare" current ''
+  )
+done
 (
   machine never-had-it
   rm -r c-aura-crm c-aura-crm-worker c-aura-crm-scheduler volume db
   sed -i /relaticle/d images
   applies "an installation without Relaticle"
-  ! grep -q '^psql\|^pg_dump\|^docker stop\|^docker rm\|^docker volume rm' calls || fail "without Relaticle the tick ran: $(cat calls)"
+  ! grep -q '^pg_dump\|^docker stop\|^docker rm\|^docker volume rm' calls || fail "without Relaticle the tick ran: $(cat calls)"
   expect_cockpit "without Relaticle" current ''
+  ! grep -q AURA_CRM_COPIED .env || fail "an installation without Relaticle was told of a copy"
+)
+# Its volume was removed by hand: the tables are still there, and so is what the first start drops.
+(
+  machine volume-gone
+  rm -r volume files c-aura-crm-worker c-aura-crm-scheduler
+  mkdir files
+  applies "old tables without the volume"
+  [[ "$(dumps_taken)" == 1 && "$(cat c-aura-crm)" == 'running go' ]] || fail "old tables without the volume: $(cat calls out)"
+  expect_copy "old tables without the volume" ''
 )
 # Switched off before Relaticle's first start had made its tables: there are no rows to count.
 (
@@ -469,6 +523,7 @@ echo "ok: with the module off nothing starts, Relaticle leaves, and the copy wai
   machine counts-lost
   touch die
   stops "killed after the copy"
+  ! grep -q AURA_CRM_COPIED .env || fail "Relaticle writes on, and the Go service may still start on last night's copy"
   sed -i /users/d backups/crm-before-go.counts
   copy_is_whole() { :; }
   applies "a count missing from the list"
@@ -496,6 +551,7 @@ echo "ok: with the module off nothing starts, Relaticle leaves, and the copy wai
   rm go-sick
   idle_tick "it answers"
   expect_copy "it answers" ''
+  expect_cockpit "it answers" pending ''
   [[ ! -e volume && ! -e c-aura-crm-worker ]] || fail "Relaticle stays although the Go service answers"
 )
 echo "ok: rows that went missing or a service that never answers keep the copy, and the cockpit says why"
@@ -526,3 +582,58 @@ echo "ok: rows that went missing or a service that never answers keep the copy, 
   expect_cockpit "the update after that boot" current 'Non si sa se'
 )
 echo "ok: a refused removal is tried again at the next tick, and nothing goes without a copy"
+
+# Nothing has failed, and the machine restarts while the update is at work: aura.service starts the Go
+# service before the copy.
+(
+  machine restarts-before-the-copy
+  touch restart-now
+  cat >>deploy/aura-crm-cutover.sh <<'SEEN'
+eval "real_$(declare -f move_crm_to_go)"
+move_crm_to_go() {
+  [[ "$(cat c-aura-crm)" == 'restarting go' && ! -e go-served ]] || fail "before the copy the Go service was: $(cat c-aura-crm)"
+  touch seen-waiting
+  real_move_crm_to_go "$@"
+}
+SEEN
+  applies "a restart between the payload and the copy"
+  [[ -e seen-waiting && "$(dumps_taken)" == 1 ]] || fail "the CRM was not copied after the restart: $(cat calls)"
+  [[ "$(cat c-aura-crm)" == 'running go' ]] || fail "after the update the Go service is: $(cat c-aura-crm)"
+  relaticle_is_gone "a restart between the payload and the copy"
+  expect_copy "a restart between the payload and the copy" ''
+  expect_cockpit "a restart between the payload and the copy" current ''
+)
+# After a refusal or a failed copy it cannot go on as before: Relaticle's container is no longer there.
+for why in refuses disk-full; do
+  (
+    machine "restarts-after-$why"
+    touch "$why"
+    stops "$why"
+    expect_cockpit "$why" failed 'Continua a funzionare come prima'
+    restart_machine
+    idle_tick "$why, then restarted"
+    expect_cockpit "$why, then restarted" pending 'Il CRM è fermo. I suoi dati non sono stati toccati'
+    [[ "$(cockpit error)" != *'come prima'* && ! -e go-served && -e volume && -e c-aura-crm-worker ]] ||
+      fail "$why, then restarted: $(cockpit error); $(ls)"
+    stops "$why again, with the CRM stopped"
+    expect_cockpit "$why again, with the CRM stopped" failed "serve l'assistenza di Aura"
+    [[ "$(cockpit error)" == 'Il CRM non è stato aggiornato: '* && "$(cockpit error)" != *'come prima'* ]] || fail "$why again: $(cockpit error)"
+    rm -f "$why"
+    applies "mended after $why and a restart"
+    relaticle_is_gone "mended after $why and a restart"
+    expect_copy "mended after $why and a restart" ''
+    expect_cockpit "mended after $why and a restart" current ''
+  )
+done
+# The drop itself failed: the service has made its list of migrations and serves nothing.
+(
+  machine drop-failed
+  go_starts() { echo 'restarting go' >c-aura-crm && touch drop-failed; }
+  stops "the drop fails"
+  expect_copy "the drop fails" "$whole"
+  expect_cockpit "the drop fails" failed 'Il nuovo CRM non risponde'
+  touch refuses
+  stops "the night after a drop that failed"
+  expect_cockpit "the night after a drop that failed" failed 'Motivo: the CRM database is not the one'
+)
+echo "ok: a machine that restarts at any moment drops nothing before the copy, and the cockpit says when the CRM is stopped"

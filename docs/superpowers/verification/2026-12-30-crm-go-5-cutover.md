@@ -10,7 +10,9 @@
    `crm-before-go-files.tar` (the files of Relaticle's volume, only if it holds any) and `crm-before-go.counts` (the rows of companies, people, opportunities, tasks,
    notes and users). The dump and the tar are read back whole before they get those names.
 2. It asks the new image whether it takes the database: `aura-crm check`, which only reads. It refuses a structure it does not know, and anything that refers to a table that goes.
-3. If the copy fails or the answer is no, nothing is replaced. The cockpit says why, in Italian, and the next night tries again with the image of that night.
+   On a yes it writes `AURA_CRM_COPIED=1` in `.env`. Without it the Go service starts on no database that still has the tables it would drop, whoever starts it and whenever, and
+   changes nothing there. While Relaticle still serves, every tick takes the line back.
+3. If the copy fails or the answer is no, nothing is replaced. The cockpit says why, in Italian, and whether the CRM goes on or is stopped; the next night tries again with the image of that night.
 4. It stops Relaticle's worker and scheduler, then brings the stack up: Compose stops Relaticle's own container before it starts the Go service.
 5. Once the Go service answers `/health`, or is off with its module, the worker, the scheduler, the volume and the images go.
 6. The copy goes when the service runs, each of the six tables has at least the rows written down, and no table that went held rows a person may have written. Otherwise it stays,
@@ -37,11 +39,21 @@ the recording, and this branch's `aura-crm` from `compose.yaml`. The functions o
 | the copy restored beside | 13 companies and 84 tables, as before the change |
 | the module off | the new container is created and not started, Relaticle goes, the copy stays; once the service is started, the next tick deletes the copy |
 
+**Again after the first review**, in the same way, with the Go service that waits for the copy. The first table was not run again on it.
+
+| What was done | What happened |
+|---|---|
+| the tag still on Relaticle's image | "il nuovo non è ancora scaricato. Continua a funzionare come prima"; the database is not blamed |
+| a refusal, then `docker compose up -d --pull missing`, which is what `aura.service` runs at boot | the Go service ends at once and says to copy first; still 84 tables, and no list of migrations of its own. The next tick says "Il CRM è fermo. I suoi dati non sono stati toccati" |
+| the update after it, with the database mended | the service takes the database, 84 tables become 19, Relaticle and the copy go, no notice |
+| the night after | no copy, no container made again |
+| a new installation | it starts with no `AURA_CRM_COPIED`, and none is written |
+
 ## What this does not prove
 
 - Aura was a stand-in: the updater's whole tick, with Aura's own containers, is run against a stub (`scripts/aura_update_crm_cutover_test.sh`) and still has to be run on the lab VM.
 - Relaticle's rows were loaded from the recording, not written by people over months.
 - The CRM had no bucket here: the files kept on Garage do not move in the cutover, and were not looked at.
-- A machine that restarts after a failed copy or a refusal has the new `compose.yaml` already, so `aura.service` may start the Go service with no copy taken. The next update then copies
-  before it removes anything of Relaticle, but by then the unused tables are gone: that copy stays, and the cockpit says that nobody knows whether they held something. The nightly
-  dump of the night before has them.
+- No machine was restarted: the `up` of `aura.service` was given by hand after a refusal. An `up` between the new `compose.yaml` and the copy is run only against the stub.
+- After a refusal or a failed copy, a restart leaves the CRM stopped until an update succeeds: Relaticle's container is gone, and the Go service waits.
+- With the old CRM's volume but no tables in the database, the volume goes with no copy of its files.

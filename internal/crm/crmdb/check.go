@@ -29,25 +29,49 @@ func Check(ctx context.Context, url string) (map[string]int64, error) {
 		return nil, err
 	}
 	defer pool.Close()
-	there, err := sqlc.New(pool).Tables(ctx)
+	there, going, err := toDrop(ctx, pool)
 	if err != nil {
-		return nil, fmt.Errorf("read the CRM database's tables: %w", err)
+		return nil, err
 	}
-	if slices.Contains(there, migrationsTable) {
-		if dropped, err := unusedDropped(ctx, pool); err != nil || dropped {
-			return nil, err
-		}
-	} else if !slices.Contains(there, "users") {
+	if len(going) == 0 && (slices.Contains(there, migrationsTable) || !slices.Contains(there, "users")) {
 		return nil, nil
 	}
 	if err := CheckColumns(ctx, pool); err != nil {
 		return nil, err
 	}
-	going := slices.DeleteFunc(unusedTables(), func(table string) bool { return !slices.Contains(there, table) })
 	if err := checkNothingHolds(ctx, pool, going); err != nil {
 		return nil, err
 	}
 	return countRows(ctx, pool, slices.DeleteFunc(going, func(table string) bool { return slices.Contains(filledByItself, table) }))
+}
+
+// CopiedFirst refuses a database that still has tables the first start drops for good: asked before Ready
+// of one that nobody has said was copied. aura.service may start the service at any time, and the updater
+// that copies the database may not have come to it yet.
+func CopiedFirst(ctx context.Context, url string) error {
+	pool, err := Open(ctx, url)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	if _, going, err := toDrop(ctx, pool); err != nil || len(going) == 0 {
+		return err
+	}
+	return errors.New("the CRM has not started, and has changed nothing: this database has tables of the old CRM, which its first start drops for good. " +
+		"Copy the database, then start it with AURA_CRM_COPIED=1; Aura's updater does both")
+}
+
+// toDrop is what the database holds, and which of those tables the next start would drop.
+func toDrop(ctx context.Context, pool *pgxpool.Pool) (there, going []string, err error) {
+	if there, err = sqlc.New(pool).Tables(ctx); err != nil {
+		return nil, nil, fmt.Errorf("read the CRM database's tables: %w", err)
+	}
+	if slices.Contains(there, migrationsTable) {
+		if dropped, err := unusedDropped(ctx, pool); err != nil || dropped {
+			return there, nil, err
+		}
+	}
+	return there, slices.DeleteFunc(unusedTables(), func(table string) bool { return !slices.Contains(there, table) }), nil
 }
 
 // checkNothingHolds finds what somebody else made on a table that goes, which stops the migration that

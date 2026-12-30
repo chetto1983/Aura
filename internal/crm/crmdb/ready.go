@@ -2,13 +2,10 @@ package crmdb
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-
-	"github.com/chetto1983/aura/internal/crm/crmdb/sqlc"
 )
 
 // Ready brings the database at url to what this version runs on, seeds it if it is new, and opens it.
@@ -43,23 +40,11 @@ func prepare(ctx context.Context, url string, pool *pgxpool.Pool) error {
 // database that is then refused. On one that still has tables to drop, whoever made it, there is no
 // way to have them back.
 func beforeMigrating(ctx context.Context, pool *pgxpool.Pool) error {
-	there, err := sqlc.New(pool).Tables(ctx)
+	there, going, err := toDrop(ctx, pool)
 	if err != nil {
-		return fmt.Errorf("read the CRM database's tables: %w", err)
+		return err
 	}
-	migrated := slices.Contains(there, migrationsTable)
-	if migrated {
-		if dropped, err := unusedDropped(ctx, pool); err != nil || dropped {
-			return err
-		}
-	}
-	var going []string
-	for _, table := range unusedTables() {
-		if slices.Contains(there, table) {
-			going = append(going, table)
-		}
-	}
-	if len(going) == 0 && (migrated || !slices.Contains(there, "users")) {
+	if len(going) == 0 && (slices.Contains(there, migrationsTable) || !slices.Contains(there, "users")) {
 		return nil
 	}
 	if err := CheckColumns(ctx, pool); err != nil {

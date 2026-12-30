@@ -14,10 +14,14 @@
 #                       ones), then the copy, unless a table has fewer rows than were written down
 #                       or one that went held rows a person may have written.
 #
-# What is left to do is read from the machine and never from a record of it: Relaticle's volume
-# outlives its containers, and crm-before-go.counts, the last of the copy's files to be written,
-# holds the rows counted then and the Go service's answer about the database. Delete this file, but for up_stack, once every appliance has updated past this
-# release.
+# aura.service may start the Go service at any moment, before the copy too: it starts on Relaticle's
+# tables only with AURA_CRM_COPIED=1, which prepare_crm_cutover writes in .env when it is done. The
+# rest of what is left to do is read from the machine: Relaticle's volume outlives its containers,
+# and crm-before-go.counts, the last of the copy's files to be written, holds the rows counted then
+# and the Go service's answer about the database.
+#
+# Once every appliance has updated past this release, delete this file, but for up_stack, and add
+# AURA_CRM_COPIED to RETIRED_ENV_KEYS.
 
 RELATICLE_HELPERS=(aura-crm-worker aura-crm-scheduler)
 # No row of these is ever deleted: a record is marked, and neither CRM deletes a user on request.
@@ -29,6 +33,7 @@ declare -A CRM_TABLE_WORDS=([companies]=aziende [people]=contatti [opportunities
 # an apply that died did, and why the copy is still there.
 APPLY_ERROR=''
 CRM_NOTICE=''
+CRM_STOPPED="Il CRM è fermo. I suoi dati non sono stati toccati, ma per farlo ripartire serve l'assistenza di Aura."
 
 # in_postgres <script> [argument...]: a shell in Postgres's container, where compose mounts the
 # backup directory on /backups wherever the host keeps it.
@@ -37,6 +42,38 @@ in_postgres() { docker compose exec -T postgres sh -c "$1" sh "${@:2}" </dev/nul
 crm_sql() { # <database> <statement>
   # shellcheck disable=SC2016 # the container's shell expands them
   in_postgres 'exec psql -U "$POSTGRES_USER" -d "$1" -v ON_ERROR_STOP=1 -Atc "$2"' "$@"
+}
+
+GO_ENTRYPOINT='["/usr/local/bin/aura-crm"]'
+
+# Whether somebody's word that the copy is done stands in .env, and how it is given and taken back.
+crm_is_copied() { [[ "$(env_value AURA_CRM_COPIED)" == 1 ]]; }
+take_back_crm_copied() { sed -i '/^AURA_CRM_COPIED=/d' .env; }
+say_crm_copied() {
+  take_back_crm_copied
+  # A last line without its newline would swallow this one.
+  [[ -z "$(tail -c1 .env)" ]] || echo >>.env
+  echo AURA_CRM_COPIED=1 >>.env
+}
+
+# What the CRM's database is: absent, empty, old while it has the tables that go, new once the Go
+# service has dropped them (its migration 2). Fails when Postgres says nothing else.
+crm_database() {
+  local answer
+  answer="$(crm_sql postgres "SELECT count(*) FROM pg_database WHERE datname = 'aura_crm'")" || return 1
+  if [[ "${answer}" == 1 ]]; then
+    answer="$(crm_sql aura_crm "SELECT CASE WHEN to_regclass('public.aura_crm_migrations') IS NOT NULL THEN 'served'
+      WHEN EXISTS (SELECT FROM pg_tables WHERE schemaname = 'public') THEN 'old' ELSE 'empty' END")" || return 1
+  fi
+  if [[ "${answer}" == served ]]; then
+    answer="$(crm_sql aura_crm "SELECT CASE WHEN EXISTS (SELECT FROM public.aura_crm_migrations
+      WHERE version > 2 OR version = 2 AND NOT dirty) THEN 'new' ELSE 'old' END")" || return 1
+  fi
+  case "${answer}" in
+    0) echo absent ;;
+    empty | old | new) echo "${answer}" ;;
+    *) return 1 ;;
+  esac
 }
 
 # The name of Relaticle's volume, nothing on a machine without it; fails when docker does not answer.
@@ -62,9 +99,8 @@ CRM_COUNT_ROWS='
 
 crm_counts() { in_postgres "${CRM_COUNT_ROWS}"$'\n''count_rows "$@"' "${CRM_TABLES[@]}"; }
 
-# crm_copy_is_good <t|f: the Go service has been on this database>: the copy is whole, and of this
-# night while Relaticle still writes. pg_restore --list passes a dump cut short; reading it all does
-# not (measured 2026-12-30).
+# crm_copy_is_good <t|f: Relaticle writes no more>: the copy is whole, and of this night while it
+# does. pg_restore --list passes a dump cut short; reading it all does not (measured 2026-12-30).
 crm_copy_is_good() {
   # shellcheck disable=SC2016 # the container's shell expands them
   in_postgres 'cd /backups && [ -s crm-before-go.counts ] && pg_restore -f /dev/null crm-before-go.dump &&
@@ -105,10 +141,16 @@ copy_crm_database() {
 }
 
 # The service's own check of the tables, in a container of the new image that only reads
-# (`aura-crm check`), and its answer beside the copy. The tick has just fetched that image, so one
-# mended since a refusal is the one asked the night after.
+# (`aura-crm check`), and its answer beside the copy. The image is fetched first: one mended since a
+# refusal is the one to ask, and a fetch that failed leaves the tag on Relaticle's.
 ask_go_about_the_database() {
   local answer lines
+  docker compose pull aura-crm >/dev/null 2>&1 || true
+  if [[ "$(docker image inspect --format '{{json .Config.Entrypoint}}' "$(crm_image)" 2>/dev/null)" != "${GO_ENTRYPOINT}" ]]; then
+    echo "crm: the new service's image is not here yet." >&2
+    APPLY_ERROR='Il CRM non è stato aggiornato: il nuovo non è ancora scaricato.'
+    return 1
+  fi
   if answer="$(docker compose --progress quiet run --rm --no-deps -T --pull missing aura-crm check 2>&1 </dev/null)" &&
     lines="$(grep -xE 'goes [a-z0-9_]+ [0-9]+|checked' <<<"${answer}")" && [[ "${lines##*$'\n'}" == checked ]]; then
     # shellcheck disable=SC2016 # the container's shell expands it
@@ -121,37 +163,70 @@ ask_go_about_the_database() {
     return 0
   fi
   echo "crm: the new service refuses the database: ${answer}" >&2
-  APPLY_ERROR="Il CRM non è stato aggiornato: il nuovo non può usare i dati di questa installazione. Continua a funzionare come prima, e si riprova la prossima notte. Motivo: ${answer##*$'\n'}"
+  APPLY_ERROR="Il CRM non è stato aggiornato: il nuovo non può usare i dati di questa installazione. Motivo: ${answer##*$'\n'}."
   return 1
 }
 
-# Ends the update, before it has started anything, when the CRM cannot be moved.
+# The image compose.yaml starts, with its default.
+crm_image() {
+  local image
+  image="$(env_value AURA_CRM_IMAGE)"
+  echo "${image:-aura-crm:local}"
+}
+
+# Ends the update, before it has started anything, when the CRM cannot be moved. The installer has no
+# cockpit to tell yet, so what is said is also printed.
 prepare_crm_cutover() {
-  local volume databases served
-  APPLY_ERROR='Il CRM non è stato aggiornato: non è riuscita la copia dei suoi dati che si fa prima. Continua a funzionare come prima, e si riprova la prossima notte.'
-  volume="$(relaticle_volume)" || exit 1
-  if [[ -n "${volume}" ]]; then
-    service_is_healthy postgres || {
-      docker compose up -d --no-deps --pull missing postgres
-      wait_healthy postgres
-    }
-    databases="$(crm_sql postgres "SELECT count(*) FROM pg_database WHERE datname = 'aura_crm'")" || exit 1
-    if [[ "${databases}" != 0 ]]; then
-      served="$(crm_sql aura_crm "SELECT to_regclass('public.aura_crm_migrations') IS NOT NULL")" || exit 1
-      [[ "${databases}${served}" =~ ^1[tf]$ ]] || { echo "crm: Postgres does not say what the CRM's database holds." >&2 && exit 1; }
-      if crm_copy_is_good "${served}"; then
-        echo "crm: the copy taken before the change is good; kept."
-      else
-        copy_crm_files "${volume}" || exit 1
-        copy_crm_database || exit 1
-        echo "crm: copied to crm-before-go.dump in the backup directory, and read back whole."
-      fi
-      # Once the service has run, the tables it would tell of have gone: a copy without its answer is
-      # never deleted.
-      [[ "${served}" == t ]] || ask_go_about_the_database || exit 1
-    fi
+  local volume database
+  APPLY_ERROR='Il CRM non è stato aggiornato: non è riuscita la copia dei suoi dati che si fa prima.'
+  volume="$(relaticle_volume)" || crm_stays
+  if [[ -n "${volume}" ]] && ! service_is_healthy postgres; then
+    docker compose up -d --no-deps --pull missing postgres
+    wait_healthy postgres
+  fi
+  if ! service_is_healthy postgres || ! database="$(crm_database)"; then
+    [[ -z "${volume}" ]] || { echo "crm: Postgres does not say what the CRM's database holds." >&2 && crm_stays; }
+    # A first installation, or an update that may be what mends Postgres. The Go service refuses old
+    # tables by itself.
+    database=empty
+  fi
+  if { [[ "${database}" == old && -n "${volume}" ]]; } || { [[ "${database}" == old || -n "${volume}" ]] && ! crm_is_copied; }; then
+    move_crm_to_go "${database}" "${volume}" || crm_stays
+    say_crm_copied
   fi
   APPLY_ERROR=''
+}
+
+crm_stays() { echo "${APPLY_ERROR}" >&2 && exit 1; }
+
+# move_crm_to_go <old|new|empty|absent> <Relaticle's volume, or nothing>: the copy, and the yes of the
+# new service. Where it has already dropped the tables it would tell of, it is not asked: a copy
+# without its answer is never deleted.
+move_crm_to_go() {
+  local done=f
+  [[ "$1" == old || "$1" == new ]] || return 0
+  [[ "$1" == old && -n "$2" ]] || done=t
+  if crm_copy_is_good "${done}"; then
+    echo "crm: the copy taken before the change is good; kept."
+  else
+    [[ -z "$2" ]] || copy_crm_files "$2" || return 1
+    copy_crm_database || return 1
+    echo "crm: copied to crm-before-go.dump in the backup directory, and read back whole."
+  fi
+  [[ "$1" == new ]] || ask_go_about_the_database
+}
+
+# What to add to the reason an update stopped for: what the CRM does meanwhile, read from the machine,
+# which may have restarted since onto a service that waits for the copy.
+crm_meanwhile() {
+  local id
+  if service_is_healthy aura-crm; then
+    echo 'Continua a funzionare come prima, e si riprova la prossima notte.'
+  elif id="$(docker compose ps -aq aura-crm)" && [[ -n "${id}" ]] && ! stopped_on_purpose aura-crm; then
+    echo "${CRM_STOPPED}"
+  else
+    echo 'Si riprova la prossima notte.'
+  fi
 }
 
 # Compose no longer names them, so an `up` leaves them running, on the tables the Go service writes.
@@ -192,7 +267,7 @@ crm_rows_missing() {
 # Never ends a tick: whatever cannot be done or read now is left to the next. Errexit may be off
 # where this runs, so each step says itself what follows from its failure.
 finish_crm_cutover() {
-  local volume before now missing gone name
+  local volume before entrypoint now missing gone name
   local kept='La copia fatta prima del cambio è stata conservata: è crm-before-go.dump, nella cartella dei backup.'
   CRM_NOTICE=''
   volume="$(relaticle_volume)" || return 0
@@ -200,15 +275,24 @@ finish_crm_cutover() {
   before="$(in_postgres 'cd /backups && if [ -e crm-before-go.dump ]; then cat crm-before-go.counts
     else rm -f crm-before-go-files.tar crm-before-go.counts; fi' 2>/dev/null)" || return 0
   [[ -n "${volume}${before}" ]] || return 0
-  [[ "$(docker inspect --format '{{json .Config.Entrypoint}}' aura-crm 2>/dev/null)" == '["/usr/local/bin/aura-crm"]' ]] || return 0
+  entrypoint="$(docker inspect --format '{{json .Config.Entrypoint}}' aura-crm 2>/dev/null)" || return 0
+  if [[ "${entrypoint}" != "${GO_ENTRYPOINT}" ]]; then
+    # Relaticle writes on, so the copy and the yes were for a night that is over.
+    ! crm_is_copied || take_back_crm_copied
+    return 0
+  fi
   if ! service_is_healthy aura-crm && ! stopped_on_purpose aura-crm; then
-    [[ -z "${before}" ]] ||
+    if ! crm_is_copied; then
+      CRM_NOTICE="${CRM_STOPPED}"
+    elif [[ -n "${before}" ]]; then
       CRM_NOTICE="Il nuovo CRM non risponde. ${kept}"
+    fi
     return 0
   fi
 
   if [[ -n "${volume}" ]]; then
-    crm_copy_is_good t || { echo "crm: Relaticle stays until its data is copied." && return 0; }
+    crm_is_copied && { [[ -z "${before}" ]] || crm_copy_is_good t; } ||
+      { echo "crm: Relaticle stays until its data is copied." && return 0; }
     for name in "${RELATICLE_HELPERS[@]}"; do
       ! docker container inspect "${name}" >/dev/null 2>&1 || retired_remove crm container "${name}" rm -f "${name}"
     done
@@ -217,7 +301,7 @@ finish_crm_cutover() {
   fi
 
   # With the module off nobody has tried the service on this data yet.
-  service_is_healthy aura-crm && now="$(crm_counts)" || return 0
+  [[ -n "${before}" ]] && service_is_healthy aura-crm && now="$(crm_counts)" || return 0
   missing="$(crm_rows_missing "${before}" "${now}")"
   gone="$(sed -n 's/^goes \([a-z0-9_]*\) \([0-9]*\)$/\1: \2/p' <<<"${before}" | paste -sd, | sed 's/,/, /g')"
   if [[ -n "${missing}" ]]; then

@@ -1595,6 +1595,9 @@ services:
       # the service takes each with or without a trailing slash.
       AURA_CRM_AUDIENCES: http://aura-crm:8080/mcp,http://127.0.0.1:8098/mcp
       AURA_CRM_BASE_URL: http://aura-crm:8080
+      # 1 once deploy/aura-crm-cutover.sh has copied an older CRM's database, whose tables the first
+      # start drops for good: without it the service refuses to start on them.
+      AURA_CRM_COPIED: ${AURA_CRM_COPIED:-}
       # What "today" is for a person who has set no time zone of their own.
       AURA_CRM_TIMEZONE: ${AURA_SCHEDULER_TZ:-Europe/Rome}
       # Signs the links to the files, for 30 minutes each (scripts/install_env.sh and

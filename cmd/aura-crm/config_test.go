@@ -22,7 +22,7 @@ func setEnv(t *testing.T, changes map[string]string) {
 		"AURA_CRM_DB_URL": "postgres://aura_crm@127.0.0.1:1/aura_crm?sslmode=disable", "AURA_CRM_DB_PASSWORD": password,
 		"AURA_CRM_ISSUER": "http://127.0.0.1:9080", "AURA_CRM_JWKS_URL": "http://aura:9080/oauth/jwks",
 		"AURA_CRM_AUDIENCES": "http://aura-crm:8080/mcp, http://127.0.0.1:8098/mcp/,", "AURA_CRM_BASE_URL": "http://aura-crm:8080/",
-		"AURA_CRM_LISTEN": "", "AURA_CRM_TIMEZONE": "",
+		"AURA_CRM_LISTEN": "", "AURA_CRM_TIMEZONE": "", "AURA_CRM_COPIED": "",
 		"AURA_CRM_APP_KEY": appKey, "AWS_ENDPOINT": "http://garage:3900", "AWS_BUCKET": "aura-crm", "AWS_ACCESS_KEY_ID": "GKtest",
 		"AWS_SECRET_ACCESS_KEY": password, "AWS_DEFAULT_REGION": "",
 	}

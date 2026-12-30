@@ -63,6 +63,8 @@ load_status() {
   DEFERRED_BY="$(valid_or "$(kv_value "${file}" deferred_by)" '^[0-9a-f-]{0,36}$' '')"
   HANDLED_REQUEST="$(valid_or "$(kv_value "${file}" handled_request)" "${hex}" '')"
   UPDATE_ERROR="$(kv_value "${file}" error)"
+  # A notice is said anew by every tick, for as long as there is a reason; an apply's error stays.
+  [[ "${UPDATE_ERROR}" != "$(kv_value "${file}" notice)" ]] || UPDATE_ERROR=''
 }
 
 record_status() {
@@ -73,7 +75,7 @@ record_status() {
   printf '%s\n' "state=$1" "running_rev=${RUNNING_REV}" "available_rev=${AVAILABLE_REV}" \
     "available_built=${AVAILABLE_BUILT}" "pending_since=${PENDING_SINCE}" "apply_at=${APPLY_AT}" "deadline=${DEADLINE}" \
     "deferred_until=${DEFERRED_UNTIL}" "deferred_by=${DEFERRED_BY}" \
-    "handled_request=${HANDLED_REQUEST}" "error=${UPDATE_ERROR//$'\n'/ }" "checked_at=$(date +%s)" >"${tmp}"
+    "handled_request=${HANDLED_REQUEST}" "error=${UPDATE_ERROR//$'\n'/ }" "notice=${CRM_NOTICE}" "checked_at=$(date +%s)" >"${tmp}"
   chmod 0644 "${tmp}"
   mv -f "${tmp}" "${dir}/status"
 }
@@ -262,7 +264,7 @@ decide_update() {
   fi
   case "${PREV_STATE}" in
     pending | failed | applying) ((PENDING_SINCE > 0)) || PENDING_SINCE="${now}" ;;
-    *) PENDING_SINCE="${now}" APPLY_AT=0 DEFERRED_UNTIL=0 DEFERRED_BY='' UPDATE_ERROR='' ;;
+    *) PENDING_SINCE="${now}" APPLY_AT=0 DEFERRED_UNTIL=0 DEFERRED_BY='' ;;
   esac
   [[ -z "${CRM_NOTICE}" ]] || UPDATE_ERROR="${CRM_NOTICE}"
   ((APPLY_AT > 0)) || APPLY_AT="$(next_apply_at "${PENDING_SINCE}")"
@@ -304,6 +306,7 @@ decide_update() {
 on_apply_exit() {
   (($1 != 0)) || return 0
   finish_crm_cutover
+  [[ -z "${APPLY_ERROR}" ]] || APPLY_ERROR+=" $(crm_meanwhile)"
   UPDATE_ERROR="${APPLY_ERROR:-${CRM_NOTICE:-the update stopped with exit code $1; see journalctl -u aura-image-update}}"
   APPLY_AT="$(next_apply_at "$(date +%s)")"
   record_status failed || true
