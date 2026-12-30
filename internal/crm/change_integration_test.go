@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/chetto1983/aura/internal/crm"
 	"github.com/chetto1983/aura/internal/crm/crmtest"
@@ -73,19 +74,7 @@ func TestAChangeIsWholeOrNothing(t *testing.T) {
 			return err
 		},
 	}
-	ways := []func(ctx context.Context, conn *pgx.Conn) context.Context{
-		func(ctx context.Context, _ *pgx.Conn) context.Context {
-			ctx, cancel := context.WithCancel(ctx)
-			cancel()
-			return ctx
-		},
-		func(ctx context.Context, conn *pgx.Conn) context.Context {
-			if _, err := pool.Exec(ctx, "SELECT pg_terminate_backend($1)", conn.PgConn().PID()); err != nil {
-				t.Error(err)
-			}
-			return ctx
-		},
-	}
+	ways := brokenWays(t, pool)
 	// Each in its turn, broken at each of its statements in both ways, until it is made whole.
 	for _, name := range []string{"update with missing rows", "update", "update of links", "attach", "detach", "row that makes one", "row that changes one", "delete"} {
 		before := crmtest.Rows(t, pool)
@@ -114,6 +103,24 @@ func TestAChangeIsWholeOrNothing(t *testing.T) {
 			}
 		}
 		broken.at = 0
+	}
+}
+
+// brokenWays are the two ways a statement does not reach the database: its caller gives up, or its
+// connection is lost.
+func brokenWays(t *testing.T, pool *pgxpool.Pool) []func(ctx context.Context, conn *pgx.Conn) context.Context {
+	return []func(ctx context.Context, conn *pgx.Conn) context.Context{
+		func(ctx context.Context, _ *pgx.Conn) context.Context {
+			ctx, cancel := context.WithCancel(ctx)
+			cancel()
+			return ctx
+		},
+		func(ctx context.Context, conn *pgx.Conn) context.Context {
+			if _, err := pool.Exec(ctx, "SELECT pg_terminate_backend($1)", conn.PgConn().PID()); err != nil {
+				t.Error(err)
+			}
+			return ctx
+		},
 	}
 }
 
