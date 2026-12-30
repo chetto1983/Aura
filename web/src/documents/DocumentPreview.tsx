@@ -50,7 +50,7 @@ function Paper({
   if (kind === 'pdf')
     return (
       <PdfPaper
-        key={doc.raw_sha256}
+        key={`${doc.source_key}:${doc.raw_sha256 ?? ''}`}
         url={directURL(id, false)}
         picture={pictureURL(doc)}
         full={full}

@@ -14,14 +14,18 @@ export const detail = (id: string): DocumentDetail => {
 };
 
 /** waiting is a server whose papers to check are d2, d3 and d4: a confirmed one leaves the list. A
- * test may change what it holds of a document, or refuse a request. */
+ * test may change what it holds of a document, or refuse a request. A new title moves the document to
+ * another id, and nothing is left under the one it had. */
 export function waiting() {
   const server = stubServer();
   const state = {
     rows: [detail('d2'), detail('d3'), detail('d4')] as readonly DocumentRow[],
     held: new Map<string, DocumentDetail>(),
     refuse: (_method: string, _path: string): number | undefined => undefined,
+    /** The code a new title is refused with. */
+    refuseTitle: undefined as string | undefined,
   };
+  const left = new Set<string>();
   const publish = () => {
     server.library.page = {
       rows: state.rows,
@@ -41,6 +45,26 @@ export function waiting() {
       if (status !== undefined)
         return Promise.resolve(Response.json({ error: 'refused' }, { status }));
       const id = pathname.split('/')[3] ?? '';
+      if (left.has(id))
+        return Promise.resolve(Response.json({ error: 'not_found' }, { status: 404 }));
+      if (method === 'PUT' && pathname.endsWith('/title')) {
+        const body = JSON.parse(init?.body as string) as { title: string };
+        server.writes.push({ method, path: pathname, body });
+        if (state.refuseTitle !== undefined)
+          return Promise.resolve(Response.json({ error: state.refuseTitle }, { status: 400 }));
+        const name = `${body.title}.pdf`;
+        const renamed = {
+          ...(state.held.get(id) ?? detail(id)),
+          id: `${id}-bis`,
+          file_name: name,
+          source_key: `chat/${name}`,
+        };
+        left.add(id);
+        state.held.set(renamed.id, renamed);
+        state.rows = state.rows.map((row) => (row.id === id ? renamed : row));
+        publish();
+        return Promise.resolve(Response.json({ id: renamed.id, file_name: name }));
+      }
       if (method === 'GET' && pathname === `/api/documents/${id}` && state.held.has(id))
         return Promise.resolve(Response.json(state.held.get(id)));
       if (method === 'POST' && pathname.endsWith('/review')) {

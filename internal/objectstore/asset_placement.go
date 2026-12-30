@@ -173,6 +173,11 @@ func encodeFileName(name string) string {
 	return url.PathEscape(stem + ext)
 }
 
+// KeepsFileName reports whether an object can carry name whole: encodeFileName cuts a long one.
+func KeepsFileName(name string) bool {
+	return DecodeFileName(encodeFileName(name)) == name
+}
+
 // DecodeFileName reverses encodeFileName and returns "" for anything it cannot vouch for.
 //
 // Empty is the honest answer for an object uploaded before this channel existed -- there are

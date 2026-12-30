@@ -67,6 +67,7 @@ func (s *Server) registerDocumentRoutes(mux *http.ServeMux) {
 	s.registerDocumentPreviewRoutes(mux)
 	s.registerDocumentNoteRoutes(mux)
 	s.registerDocumentTrashRoutes(mux)
+	s.registerDocumentTitleRoute(mux)
 }
 
 // documentsHandler is a Documenti route with the store checked and the caller's identity resolved.

@@ -504,13 +504,22 @@ export function renderDocuments(path = '/documents/library', retry: number | fal
 export function renderDetail(id: string) {
   const onClose = vi.fn();
   const onOpen = vi.fn();
+  const onRenamed = vi.fn();
   const onTrashed = vi.fn();
   const client = newClient(false);
   const router = createMemoryRouter(
     [
       {
         path: '/documents/document/:id',
-        element: <DocumentDetail id={id} onClose={onClose} onOpen={onOpen} onTrashed={onTrashed} />,
+        element: (
+          <DocumentDetail
+            id={id}
+            onClose={onClose}
+            onOpen={onOpen}
+            onRenamed={onRenamed}
+            onTrashed={onTrashed}
+          />
+        ),
       },
     ],
     { initialEntries: [`/documents/document/${id}`] },

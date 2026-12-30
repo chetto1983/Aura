@@ -156,6 +156,10 @@ function Surface({
             setTrashed(doc);
             void navigate(resultHref(params));
           }}
+          onRenamed={(id) => {
+            const from = params.get('from') ?? '/documents/library';
+            void navigate(documentHref(id, from, query), { replace: true });
+          }}
           onOpen={(id, offset) => {
             void navigate(
               documentHref(id, params.get('from') ?? '/documents/library', {

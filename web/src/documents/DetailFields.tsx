@@ -1,12 +1,14 @@
-import { useId, type ReactNode } from 'react';
+import type { ComponentProps } from 'react';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Field } from './DetailField';
 import type { CustomField, DocumentRow, FieldValue, FilterField } from './documentsApi';
 import { formOf, guessesOf, TAG_FIELD, type DetailForm } from './detailModel';
 import type { DetailNames } from './detailNames';
 import { proposedName } from './documentsModel';
 import type { DocumentLists } from './useDocumentLists';
 import { DocumentLabelPicker } from './DocumentLabelPicker';
+import { TitleField } from './TitleField';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { isDay, shortDay } from '@/lib/day';
@@ -15,6 +17,7 @@ import { usePhoneShell } from '@/shell/breakpoints';
 
 interface DetailFieldsProps {
   readonly doc: DocumentRow;
+  readonly title: Pick<ComponentProps<typeof TitleField>, 'value' | 'refused' | 'onChange'>;
   readonly form: DetailForm;
   readonly onChange: (form: DetailForm) => void;
   readonly lists: DocumentLists['lists'];
@@ -33,19 +36,19 @@ const INPUT_TYPE: Readonly<Record<CustomField['data_type'], string>> = {
 
 const DATE_FIELD = 'document_date';
 
+const PILL =
+  'min-h-[44px] rounded-full border border-border px-4 text-sm font-semibold! text-accent-text outline-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 md:min-h-8 md:px-3';
+
 /** A control is a box on a computer, and on a phone the right half of its row. */
 const CONTROL =
   'min-h-[44px] w-full border-0 bg-transparent px-0 text-[0.95rem] max-md:font-semibold! md:min-h-[46px] md:rounded-md md:border md:border-border-strong md:bg-surface md:px-3.5';
 
-const PILL =
-  'min-h-[44px] rounded-full border border-border px-4 text-sm font-semibold! text-accent-text outline-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 md:min-h-8 md:px-3';
-
 /**
- * The detail's form: who the paper is from, its type, its date and its tags, then the person's own
+ * The detail's form: its title, who the paper is from, its type, its date and its tags, then the person's own
  * fields, each with what else Aura found under it. A tap on one, as every edit, changes the form only.
  */
 export function DetailFields(props: DetailFieldsProps) {
-  const { doc, form, onChange, lists, customFields, names, busy } = props;
+  const { doc, title, form, onChange, lists, customFields, names, busy } = props;
   const { t, i18n } = useTranslation();
   const phone = usePhoneShell();
   const setSingle = (field: string, key: string) => {
@@ -121,6 +124,7 @@ export function DetailFields(props: DetailFieldsProps) {
   const tagList = lists.tags.filter((label) => !form.tags.includes(label.id));
   return (
     <div className="flex flex-col md:gap-3.5">
+      <TitleField {...title} busy={busy} className={CONTROL} />
       {labelSelect('counterparty', 'counterparty')}
       {labelSelect('type', 'type')}
       <Field
@@ -210,45 +214,6 @@ export function DetailFields(props: DetailFieldsProps) {
           </Field>
         );
       })}
-    </div>
-  );
-}
-
-/** One field: its name over its control, or at its left on a phone, and what else was found. */
-function Field({
-  legend,
-  under,
-  underLabel,
-  children,
-}: {
-  readonly legend: string;
-  readonly under: readonly ReactNode[];
-  readonly underLabel?: string;
-  readonly children: ReactNode;
-}) {
-  const labelId = useId();
-  return (
-    <div className="min-w-0">
-      <div className="grid min-h-[48px] grid-cols-[7.25rem_minmax(0,1fr)] items-center gap-2.5 border-b border-border md:block md:min-h-0 md:border-0">
-        <span className="min-w-0 text-sm break-words text-text-faint md:mb-1 md:block">
-          {legend}
-        </span>
-        {children}
-      </div>
-      {under.length > 0 && (
-        <div
-          role="group"
-          {...(underLabel === undefined ? {} : { 'aria-labelledby': labelId })}
-          className={cn('flex flex-wrap items-center gap-2 py-2 md:pt-1.5 md:pb-0')}
-        >
-          {underLabel !== undefined && (
-            <span id={labelId} className="text-sm text-text-faint">
-              {underLabel}
-            </span>
-          )}
-          {under}
-        </div>
-      )}
     </div>
   );
 }

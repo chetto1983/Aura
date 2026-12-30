@@ -30,7 +30,7 @@ export function DocumentHistory({ doc, names }: DocumentHistoryProps) {
   };
   const line = (event: HistoryEvent) => {
     const words = `${did(event)} · ${day(event.at)}`;
-    if (event.action === 'reviewed' || event.action === 'moved') return words;
+    if (['reviewed', 'moved', 'renamed'].includes(event.action)) return words;
     return `${names.field(event.field)}: ${names.value(event.field, event.value_key)}, ${words}`;
   };
 

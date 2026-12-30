@@ -60,16 +60,23 @@ export function DocumentDetail({
     queryFn: ({ signal }) => fetchDocument(id, signal),
   });
   const steppedFromRef = useRef<string | null>(null);
+  // A renamed document has another id and is the same page: a note half written stays on it.
+  const [renamed, setRenamed] = useState<{ id: string; page: string } | null>(null);
+  const page = renamed?.id === id ? renamed.page : id;
   const gone = detail.error instanceof HttpError && detail.error.status === 404;
   if (detail.data)
     return (
       <DetailPage
-        key={`${identityId}:${id}`}
+        key={`${identityId}:${page}`}
         doc={detail.data}
         gone={gone}
         identity={identityId}
         steppedFromRef={steppedFromRef}
         {...navigation}
+        onRenamed={(to) => {
+          setRenamed({ id: to, page });
+          navigation.onRenamed(to);
+        }}
       />
     );
   return (
@@ -144,7 +151,8 @@ function DetailPage({
   const [tab, setTab] = useState<string>('details');
   const [editing, setEditing] = useState(false);
   const [full, setFull] = useState(false);
-  const [fileGone, setFileGone] = useState(false);
+  const [missing, setMissing] = useState('');
+  const fileGone = missing === doc.source_key;
   // The next paper opens with its fields, not with a wait.
   const nextId = neighbors.data?.next?.id;
   useEffect(() => {
@@ -217,6 +225,7 @@ function DetailPage({
       {lists.settled ? (
         <DetailFields
           doc={doc}
+          title={detail.title}
           form={detail.form}
           onChange={detail.change}
           lists={lists.lists}
@@ -305,7 +314,7 @@ function DetailPage({
               full={full}
               onFull={setFull}
               onGone={() => {
-                setFileGone(true);
+                setMissing(doc.source_key);
               }}
               tools={
                 <>
@@ -341,10 +350,10 @@ function DetailPage({
         onOpenChange={(open) => {
           if (!open) detail.question.cancel();
         }}
-        title={t('documents.detail.unsavedTitle')}
-        description={t('documents.detail.unsavedBody')}
+        title={detail.question.title}
+        description={detail.question.body}
         cancelLabel={t('documents.detail.stay')}
-        confirmLabel={t('documents.detail.discard')}
+        confirmLabel={detail.question.yes}
         onConfirm={detail.question.discard}
       />
     </section>

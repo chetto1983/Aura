@@ -53,11 +53,11 @@ describe.each([
   });
 
   it.each([
-    ['"Va bene, avanti"', 'Va bene, avanti'],
-    ['"Salta"', 'Salta'],
-    ['the way back', /^Da controllare/],
-    ['Back', null],
-  ])('is asked about before %s leaves it', async (_name, name) => {
+    ['"Va bene, avanti"', 'Va bene, avanti', 'Andare avanti lo stesso?', 'Continua'],
+    ['"Salta"', 'Salta', QUESTION, 'Esci senza salvare'],
+    ['the way back', /^Da controllare/, QUESTION, 'Esci senza salvare'],
+    ['Back', null, QUESTION, 'Esci senza salvare'],
+  ])('is asked about before %s leaves it', async (_name, name, asked, yes) => {
     const { router, writes } = await openInvoice();
     await typeNote('Richiamare Zanetti', phone);
     const leave = async () => {
@@ -68,10 +68,11 @@ describe.each([
         });
     };
     await leave();
-    let question = await screen.findByRole('dialog', { name: QUESTION });
+    let question = await screen.findByRole('dialog', { name: asked });
+    expect(within(question).getByText(/perdi la nota che non hai aggiunto\.$/)).toBeTruthy();
     fireEvent.click(within(question).getByRole('button', { name: 'Resta' }));
     await waitFor(() => {
-      expect(screen.queryByRole('dialog', { name: QUESTION })).toBeNull();
+      expect(screen.queryByRole('dialog', { name: asked })).toBeNull();
     });
     expect(router.state.location.pathname).toBe('/documents/document/d2');
     expect(writes).toEqual([]);
@@ -88,8 +89,8 @@ describe.each([
       });
     }
     await leave();
-    question = await screen.findByRole('dialog', { name: QUESTION });
-    fireEvent.click(within(question).getByRole('button', { name: 'Esci senza salvare' }));
+    question = await screen.findByRole('dialog', { name: asked });
+    fireEvent.click(within(question).getByRole('button', { name: yes }));
     await waitFor(() => {
       expect(router.state.location.pathname).not.toBe('/documents/document/d2');
     });

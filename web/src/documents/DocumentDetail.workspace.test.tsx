@@ -281,9 +281,7 @@ it('still guards route navigation after a confirmed file-discard review fails', 
     expect(review).toHaveProperty('disabled', false);
   });
   fireEvent.click(review);
-  fireEvent.click(
-    within(await screen.findByRole('dialog')).getByRole('button', { name: 'Close without saving' }),
-  );
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Go on' }));
   await screen.findByText(/The change did not go through/);
   await act(async () => {
     await router.navigate('/documents/library');

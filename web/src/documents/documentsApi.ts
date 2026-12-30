@@ -209,7 +209,7 @@ export function isEmptyDiff(diff: FieldsDiff): boolean {
 export interface HistoryEvent {
   readonly field: string;
   readonly value_key: string;
-  readonly action: 'set' | 'accepted' | 'rejected' | 'removed' | 'reviewed' | 'moved';
+  readonly action: 'set' | 'accepted' | 'rejected' | 'removed' | 'reviewed' | 'moved' | 'renamed';
   readonly actor: string;
   readonly before?: FieldValue;
   readonly after?: FieldValue;
@@ -452,6 +452,31 @@ export async function reviewDocument(
 ): Promise<boolean> {
   const url = `${documentURL(id)}/review`;
   return (await sendJSON<{ confirmed: boolean }>('POST', url, { shown }, signal)).confirmed;
+}
+
+/** Why a title is refused, as the server's codes say it (internal/agui/documents_title_api.go). */
+export const TITLE_REFUSALS = [
+  'title_empty',
+  'title_too_long',
+  'title_characters',
+  'title_dot',
+  'title_taken',
+] as const;
+export type TitleRefusal = (typeof TITLE_REFUSALS)[number];
+
+/** titleRefusal is why the server refused a title, or undefined for any other failure. */
+export function titleRefusal(err: unknown): TitleRefusal | undefined {
+  return err instanceof HttpError ? TITLE_REFUSALS.find((code) => code === err.reason) : undefined;
+}
+
+/** saveTitle renames the document's file, which keeps its ending. A document's id is made from its
+ * file's name, so it has another one after. */
+export function saveTitle(
+  id: string,
+  title: string,
+  signal?: AbortSignal,
+): Promise<{ readonly id: string; readonly file_name: string }> {
+  return sendJSON('PUT', `${documentURL(id)}/title`, { title }, signal);
 }
 
 /** A label as the operator writes it: no id for a new one. */

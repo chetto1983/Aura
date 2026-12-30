@@ -8,14 +8,20 @@ import type { DocumentNeighbor } from './documentNeighbors';
 import {
   errorMessage,
   isEmptyDiff,
+  fetchDocument,
   patchDocument,
   reviewDocument,
+  saveTitle,
+  titleRefusal,
   type DocumentDetail,
   type FieldsDiff,
+  type TitleRefusal,
 } from './documentsApi';
+import { titleOf } from './documentsModel';
 import { trashDocument, type TrashedDocument } from './trashApi';
 import type { DocumentListsState } from './useDocumentLists';
 import type { usePlace } from './useListPlace';
+import { questionWords, type WayOn } from './unsavedWords';
 import { useShortcuts } from '@/lib/shortcuts';
 
 const EMPTY_DIFF: FieldsDiff = { set: [], remove: [] };
@@ -27,6 +33,8 @@ const JUST_COME_MS = 600;
 export interface DetailNavigation {
   readonly onClose: () => void;
   readonly onOpen: (id: string, offset?: number) => void;
+  /** The open document has another address: the page stays, and Back does not lead to the old one. */
+  readonly onRenamed: (id: string) => void;
   /** The document went to the trash: the page leaves it and offers the undo. */
   readonly onTrashed: (doc: TrashedDocument) => void;
 }
@@ -49,6 +57,7 @@ export function useDocumentDetail({
   noteDraft,
   onClose,
   onOpen,
+  onRenamed,
   onTrashed,
 }: DetailNavigation & {
   readonly doc: DocumentDetail;
@@ -60,20 +69,29 @@ export function useDocumentDetail({
   /** A note typed and not added yet, which leaving would lose. */
   readonly noteDraft: string;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const client = useQueryClient();
   const [diff, setDiff] = useState<FieldsDiff>(EMPTY_DIFF);
+  const [typedTitle, setTypedTitle] = useState<string | null>(null);
+  const [titleRefused, setTitleRefused] = useState<TitleRefusal>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [fileDirty, setFileDirty] = useState(false);
   // The document as it stood when a saved change could not be read back: nothing is left to save,
   // and the page keeps what was saved until the document is read again.
   const [unread, setUnread] = useState<DocumentDetail | null>(null);
-  if (unread && unread !== doc) {
+  if (unread && unread.id === doc.id && unread !== doc) {
     setUnread(null);
     setDiff(EMPTY_DIFF);
   }
-  const [pending, setPending] = useState<(() => void) | null>(null);
+  // The new address of a document just renamed. Until the page is on it, it shows what was typed.
+  const [renamedTo, setRenamedTo] = useState<{ id: string; read: boolean } | null>(null);
+  if (renamedTo?.id === doc.id) {
+    setRenamedTo(null);
+    setTypedTitle(null);
+    if (renamedTo.read) setDiff(EMPTY_DIFF);
+  }
+  const [pending, setPending] = useState<{ way: WayOn; go: () => void } | null>(null);
   const allowNavigation = useRef(false);
   const inFlight = useRef(false);
   // The page stands a moment longer once the next one is asked for: a press there must not count.
@@ -94,9 +112,13 @@ export function useDocumentDetail({
   // Read against what the document holds now: a field the person cleared may have been filled
   // again since, and what Save sends must still leave it empty.
   const change = formDiff(doc, form, diff);
-  const dirty = !unread && !isEmptyDiff(change);
+  const fieldsDirty = !unread && !isEmptyDiff(change);
+  const newTitle = (typedTitle ?? '').trim();
+  const titleDirty = typedTitle !== null && newTitle !== titleOf(doc.file_name);
+  const dirty = fieldsDirty || titleDirty;
   // What "Va bene, avanti" does not save itself.
-  const besides = fileDirty || noteDraft.trim() !== '';
+  const noteDirty = noteDraft.trim() !== '';
+  const besides = fileDirty || noteDirty;
   const blocker = useBlocker(() => !allowNavigation.current && (dirty || besides || busy));
   useBeforeUnload((event) => {
     if (dirty || besides || busy) event.preventDefault();
@@ -128,16 +150,23 @@ export function useDocumentDetail({
     if (neighbor) onOpen(neighbor.id, neighbor.offset);
     else onClose();
   };
+  /** freely changes the address without the question. */
+  const freely = <T>(action: () => T): T => {
+    allowNavigation.current = true;
+    try {
+      return action();
+    } finally {
+      allowNavigation.current = false;
+    }
+  };
   const guarded = (action: () => void) => {
     if (busy) return;
     if (dirty || besides)
-      setPending(() => () => {
-        allowNavigation.current = true;
-        try {
-          action();
-        } finally {
-          allowNavigation.current = false;
-        }
+      setPending({
+        way: 'leave',
+        go: () => {
+          freely(action);
+        },
       });
     else action();
   };
@@ -149,43 +178,80 @@ export function useDocumentDetail({
       const confirmed = await reviewDocument(doc.id, seen, signal);
       return confirmed ? '' : t('documents.detail.changedMeanwhile');
     } catch (err) {
-      if (!dirty) throw err;
+      if (!fieldsDirty) throw err;
       return t('documents.detail.savedNotConfirmed', { message: errorMessage(err) });
     }
+  };
+  /** rename gives the file the typed title. It answers the document's new id, or what to tell the person
+   * when the title was not taken: it stays in its field. */
+  const rename = async (signal: AbortSignal) => {
+    try {
+      return { to: await saveTitle(doc.id, newTitle, signal), problem: '' };
+    } catch (err) {
+      const refused = titleRefusal(err);
+      if (!signal.aborted) setTitleRefused(refused);
+      return { to: undefined, problem: refused ? '' : t('documents.detail.titleFailed') };
+    }
+  };
+  /** follow takes the page to the renamed document's address, with all it holds, and answers the
+   * document there and whether it could be read. */
+  const follow = async (id: string, fileName: string, signal: AbortSignal) => {
+    const read = await fetchDocument(id, signal).catch(() => undefined);
+    const folder = doc.source_key.slice(0, doc.source_key.lastIndexOf('/') + 1);
+    const now = read ?? { ...doc, id, file_name: fileName, source_key: folder + fileName };
+    client.setQueryData(['document', identity, id], now);
+    const places = ['documents', identity, 'neighbors'];
+    for (const [key, place] of client.getQueriesData({ queryKey: [...places, doc.id] }))
+      client.setQueryData([...places, id, ...key.slice(places.length + 1)], place);
+    if (!signal.aborted) {
+      setRenamedTo({ id, read: read !== undefined });
+      freely(() => {
+        onRenamed(id);
+      });
+      await refreshDocuments(client, identity);
+    }
+    return { now, read: read !== undefined };
   };
   const save = (next: boolean) => {
     const work = () => {
       run(async (signal) => {
         const active = () => !signal.aborted;
-        if (dirty) await patchDocument(doc.id, change, signal);
+        if (fieldsDirty) await patchDocument(doc.id, change, signal);
         if (!active()) return;
         const unconfirmed = next ? await confirm(signal) : '';
         if (!active()) return;
-        if (next && unconfirmed === '') {
+        const renamed = titleDirty ? await rename(signal) : undefined;
+        if (!active()) return;
+        const refused = renamed !== undefined && renamed.to === undefined;
+        if (next && unconfirmed === '' && !refused) {
           setDiff(EMPTY_DIFF);
-          allowNavigation.current = true;
-          try {
+          freely(() => {
             go(neighbors.data?.next);
-          } finally {
-            allowNavigation.current = false;
-          }
+          });
           void refresh();
-        } else {
-          setError(unconfirmed);
+          return;
+        }
+        const rest = refused && (fieldsDirty || next) ? t('documents.detail.restSaved') : '';
+        const told = unconfirmed || [renamed?.problem, rest].filter(Boolean).join(' ');
+        setError(told);
+        let page = { now: doc, read: false };
+        if (renamed?.to) page = await follow(renamed.to.id, renamed.to.file_name, signal);
+        else {
           await refresh();
-          // What was typed stays while the page could not read the document again: the old value under
-          // "the change is saved" would say it is not.
-          const read = client.getQueryState(['document', identity, doc.id])?.status === 'success';
-          if (active() && read) setDiff(EMPTY_DIFF);
-          else if (active() && dirty) {
-            setUnread(doc);
-            setError(unconfirmed || t('documents.detail.savedNotRead'));
-          }
+          page.read = client.getQueryState(['document', identity, doc.id])?.status === 'success';
+          if (active() && page.read) setDiff(EMPTY_DIFF);
+        }
+        // What was typed stays while the page could not read the document again: the old value under
+        // "the change is saved" would say it is not.
+        if (active() && !page.read && fieldsDirty) {
+          setUnread(page.now);
+          setError(told || t('documents.detail.savedNotRead'));
         }
       });
     };
     // Ask before any metadata/review request: cancel must leave both drafts untouched.
-    if (next && besides) setPending(() => work);
+    if (next ? besides : titleDirty && fileDirty)
+      setPending({ way: next ? 'next' : 'save', go: work });
     else work();
   };
   const toTrash = () => {
@@ -193,12 +259,9 @@ export function useDocumentDetail({
       run(async (signal) => {
         const trashed = await trashDocument(doc.id);
         if (signal.aborted) return;
-        allowNavigation.current = true;
-        try {
+        freely(() => {
           onTrashed(trashed);
-        } finally {
-          allowNavigation.current = false;
-        }
+        });
         void refresh();
       });
     });
@@ -242,17 +305,27 @@ export function useDocumentDetail({
   const discard = () => {
     setPending(null);
     if (blocker.state === 'blocked') blocker.proceed();
-    else pending?.();
+    else pending?.go();
   };
 
   return {
     form,
+    title: {
+      value: typedTitle ?? titleOf(doc.file_name),
+      refused: titleRefused,
+      onChange: (title: string) => {
+        setTypedTitle(title);
+        setTitleRefused(undefined);
+      },
+    },
     change: (next: DetailForm) => {
       setUnread(null);
       setDiff(formDiff(doc, next, diff));
     },
     undo: () => {
       setDiff(EMPTY_DIFF);
+      setTypedTitle(null);
+      setTitleRefused(undefined);
     },
     save: () => {
       save(false);
@@ -278,7 +351,18 @@ export function useDocumentDetail({
     canSave,
     error,
     /** The question before something unsaved is left. */
-    question: { asking: pending !== null || blocker.state === 'blocked', cancel, discard },
+    question: {
+      asking: pending !== null || blocker.state === 'blocked',
+      ...questionWords(
+        t,
+        i18n.language,
+        pending?.way ?? 'leave',
+        { fields: fieldsDirty, title: titleDirty, note: noteDirty, file: fileDirty },
+        busy,
+      ),
+      cancel,
+      discard,
+    },
   };
 }
 

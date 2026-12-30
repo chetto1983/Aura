@@ -195,6 +195,7 @@ func TestDocumentsRoutesAnswer503Unwired(t *testing.T) {
 		{http.MethodDelete, "/api/documents/custom-fields/cf1", ""},
 		{http.MethodGet, "/api/documents/trash", ""},
 		{http.MethodPost, "/api/documents/d1/trash", ""},
+		{http.MethodPut, "/api/documents/d1/title", `{"title":"x"}`},
 		{http.MethodGet, "/api/documents/fill", ""},
 		{http.MethodPost, "/api/documents/fill/before", ""},
 		{http.MethodPost, "/api/documents/fill/company-line", ""},
