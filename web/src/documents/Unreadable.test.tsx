@@ -23,6 +23,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it('gives no tick to a confirmed paper that can no longer be read', () => {
+  const row = { ...PAGE.rows[0], reviewed_at: '2026-12-30T10:00:00Z', unreadable: 'broken' };
+  const cell = render(<StatusCell {...({ row } as unknown as ICellProps)} />);
+  expect(cell.container.textContent).toBe('');
+});
+
 const WORDS: readonly (readonly [UnreadableReason, string, string])[] = [
   ['password', 'Ha una password, non riesco a leggerlo', 'It has a password, so I can’t read it'],
   ['empty', 'È vuoto', 'It’s empty'],

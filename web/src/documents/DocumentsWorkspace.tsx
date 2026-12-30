@@ -103,6 +103,7 @@ export default function DocumentsWorkspace({
   const { rows, total, facets } = page;
   // A page past the end is empty too, and there the search did find.
   const notFound = total === 0 ? filter.search.trim() : '';
+  const searchOnly = notFound !== '' && !isNarrowed(filter);
   const recount = page.recount;
   const bulk = useBulkEdit({ rows, total, filter, facets, recount, onTrashed });
   const { selecting, startSelecting, stopSelecting } = bulk;
@@ -327,7 +328,9 @@ export default function DocumentsWorkspace({
                       },
                     )}
               </h2>
-              <p className="text-sm text-text-muted">{t('documents.workspace.emptyHint')}</p>
+              <p className="text-sm text-text-muted">
+                {t(`documents.workspace.${searchOnly ? 'searchHint' : 'emptyHint'}`)}
+              </p>
               {notFound !== '' && (
                 <Button
                   className="min-h-[44px]"
@@ -344,7 +347,7 @@ export default function DocumentsWorkspace({
                   changeFilter({ ...EMPTY_FILTER, inbox: filter.inbox });
                 }}
               >
-                {t('documents.workspace.clear')}
+                {t(`documents.workspace.${searchOnly ? 'clearSearch' : 'clear'}`)}
               </Button>
             </div>
           ) : table ? (

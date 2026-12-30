@@ -3,6 +3,7 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import { refreshDocuments } from './documentQueries';
 import { errorMessage, type DocumentRow } from './documentsApi';
 import { getJSON } from '@/api/json';
+import i18n from '@/i18n/i18n';
 import { createFileManagerProvider } from '@/files/filesApi';
 
 export interface UploadItem {
@@ -84,6 +85,16 @@ async function lookUp(keys: readonly string[], signal: AbortSignal) {
   return { rows: answers.flatMap((answer) => answer.rows) };
 }
 
+/** The largest request the upload route reads (config.DefaultAssetMaxDocumentBytes). */
+const LARGEST_UPLOAD = 100 * 1024 * 1024;
+
+/** refusedUpload says why this file can never go up, before it is sent. */
+function refusedUpload(file: File): string | undefined {
+  if (file.size > LARGEST_UPLOAD) return i18n.t('documents.workspace.said.tooLarge');
+  if (file.name.startsWith('.')) return i18n.t('documents.workspace.said.dotName');
+  return undefined;
+}
+
 export function useDocumentUploads(identity: string) {
   const client = useQueryClient();
   const [state, setState] = useState(() => ({ identity, items: restored(identity) }));
@@ -133,6 +144,12 @@ export function useDocumentUploads(identity: string) {
             current.map((entry) => (entry.key === item.key ? { ...entry, ...values } : entry)),
           );
         };
+        const refused = refusedUpload(item.file);
+        if (refused !== undefined) {
+          // Without its file the row offers no "Riprova", which could not succeed.
+          patch({ status: 'failed', error: refused, file: undefined });
+          continue;
+        }
         patch({ status: 'uploading' });
         try {
           const form = new FormData();

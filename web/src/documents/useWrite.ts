@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { errorMessage } from './documentsApi';
 
 /** useWrite runs one write at a time for a page of the Documenti view: busy while it runs, and
- * the server's sentence under failedKey when it fails. */
+ * the page's words under failedKey when it fails. */
 export function useWrite(failedKey: string) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);

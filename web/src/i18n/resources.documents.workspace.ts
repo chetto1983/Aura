@@ -42,6 +42,8 @@ export const workspaceEn = {
   empty: 'No documents match this view.',
   allChecked: 'All checked.',
   emptyHint: 'Upload files or adjust your filters.',
+  searchHint: 'Try other words.',
+  clearSearch: 'Clear the search',
   noneFound: 'No document with “{{search}}”',
   noneFoundFiltered: 'No document with “{{search}}” under these filters',
   askAura: 'Ask Aura',
@@ -90,6 +92,8 @@ export const workspaceEn = {
     gone: 'What you were using is no longer there. Reload the page.',
     taken: 'There is already an entry with this name.',
     check: 'Check what you typed.',
+    tooLarge: 'It is larger than 100 MB, the most I can take.',
+    dotName: 'Its name starts with a dot: rename it and add it again.',
   },
 };
 export const workspaceIt = {
@@ -136,6 +140,8 @@ export const workspaceIt = {
   empty: 'Nessun documento corrisponde a questa vista.',
   allChecked: 'Hai controllato tutto.',
   emptyHint: 'Carica file o modifica i filtri.',
+  searchHint: 'Prova con altre parole.',
+  clearSearch: 'Cancella la ricerca',
   noneFound: 'Nessun documento con «{{search}}»',
   noneFoundFiltered: 'Con questi filtri, nessun documento con «{{search}}»',
   askAura: 'Chiedi ad Aura',
@@ -183,6 +189,8 @@ export const workspaceIt = {
     retry: 'Riprova.',
     gone: 'Quello che stavi usando non c’è più. Ricarica la pagina.',
     taken: 'C’è già una voce con questo nome.',
+    tooLarge: 'Supera i 100 MB, il massimo che posso prendere.',
+    dotName: 'Il nome comincia con un punto: rinominalo e caricalo di nuovo.',
     check: 'Controlla quello che hai scritto.',
   },
 };

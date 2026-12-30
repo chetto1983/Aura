@@ -221,6 +221,24 @@ it('takes every file past the hundredth, in two batches, and looks them up by th
   expect(again.result.current.items).toHaveLength(160);
 }, 30_000);
 
+it('says why a file that can never go up is refused, and sends nothing', () => {
+  const server = store();
+  const large = new File(['a'], 'film.mp4');
+  Object.defineProperty(large, 'size', { value: 100 * 1024 * 1024 + 1 });
+  const { result } = renderHook(() => useDocumentUploads('alice'), { wrapper });
+  act(() => {
+    result.current.add([large, new File(['a'], '.nascosto')]);
+  });
+  return waitFor(() => {
+    expect(result.current.items.map((item) => [item.status, item.error])).toEqual([
+      ['failed', 'It is larger than 100 MB, the most I can take.'],
+      ['failed', 'Its name starts with a dot: rename it and add it again.'],
+    ]);
+    expect(server.keys).toHaveLength(0);
+    expect(result.current.items.some((item) => item.file)).toBe(false);
+  });
+});
+
 it('drops no row when one group of the lookup fails', async () => {
   const server = store();
   const { result } = renderHook(() => useDocumentUploads('alice'), { wrapper });
