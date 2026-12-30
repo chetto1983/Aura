@@ -110,3 +110,16 @@ Build `aura:lab-2efeafabc` and `aura-ingest:lab-2efeafabc`: this branch at `425b
 - **A cut PDF loaded with the earlier build**, which could not record it, stood on "Lo sto leggendo" and was read by itself at the full pass that runs every 30 minutes: "È rovinato, non riesco
   ad aprirlo".
 - **Not proven:** a real phone on this build, "Elimina" on hundreds of papers, a library of thousands.
+
+## The last fixes: third run (2026-12-30 23:35 to 23:42)
+
+Build `aura:lab-e628333f0` and `aura-ingest:lab-e628333f0`: the branch at `754fa16fb`, with master `204613492`. It is what is published.
+
+- **The locked file, asked in ordinary words again:** the answer comes in 5.3 s with one step, against 80 s and 13 steps: the file has a password, and what helps is to take the password away and
+  load it again.
+- **"Poi seguila: avvisami se non risponde entro venerdì sera":** the mail is followed at once, and no scheduled task is proposed. Aura says when the notice comes: Monday 4 January at 9:00.
+- **"Elimina":** the paper leaves the list and the counts at once; "Annulla" brings it back within 20 s with its fields.
+- **Enter saves the title.** A company on the line "Ditta: Fabbro Zorzan S.r.l." is filled as "Fabbro Zorzan S.r.l.".
+- **Cards decided by the agent in this run:** one approved, the send of a second `[aura-misura]` mail to the operator's own address.
+- **Not proven:** the page on a real phone on this build; what a real provider answers for an image it fails on; "Per ora non riesco a leggerlo. Riprovo più tardi." (tests only); 100 files loaded
+  together (tests only); a move of hundreds of papers.

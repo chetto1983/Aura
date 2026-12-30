@@ -49,7 +49,6 @@ No plan is open: the CRM in Go closed on 2026-12-30. The CMMS comes after the we
 |---|---|
 | [settings-redesign-2b](plans/2026-12-24-settings-redesign-2b.md) | Not started, three tasks: Persone and Telegram, Accesso remoto, signing out with unsaved text. After the week of use |
 | [daily-briefing](plans/2026-10-30-daily-briefing.md) (item 5) | Five working days against the no-model baseline. One run from chat passed on 2026-12-14 |
-| [documents-2-the-page](plans/2026-12-30-documents-2-the-page.md) | In progress, six tasks: Documenti as one page, papers shown by their picture and who they are from, one search, the paper beside its fields. Second of the three plans of Next 2 |
 | [documents-3-the-rest](plans/2026-12-30-documents-3-the-rest.md) | Cut by the operator on 2026-12-30. Task 1, why a file cannot be read, is done with the page. The other five (a second try soon after a service fails, electronic invoices, photographed papers, a link for one paper, the fields set from the chat) wait for the end of the week of use, and each is done only if somebody missed it |
 | [work-board](plans/2026-10-09-work-board.md) (item 3) | A run on a phone; a week of real use |
 | [anthropic-deferred-tools](plans/2026-11-28-anthropic-deferred-tools.md) | Measured on the wire, not built: loading a tool still rewrites Claude's cached prefix |
@@ -83,7 +82,7 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
 2. **Documents that arrive filled in, as in Paperless-ngx** ([spec](specs/2026-12-27-documents-like-paperless-design.md), measured in
    `spikes/documents-fill/`). The operator chose to do in Aura what Paperless does, with the decision model for the labels, and approved all of it on
    2026-12-27. Three plans, each live before the next; the third was cut on 2026-12-30 (above). The first, the fields filled in, closed on 2026-12-30
-   ([run](verification/2026-12-28-documents-1-filled-in.md)). The page is [in progress](plans/2026-12-30-documents-2-the-page.md); the rest [is planned](plans/2026-12-30-documents-3-the-rest.md).
+   ([run](verification/2026-12-28-documents-1-filled-in.md)). The second, the page, closed the same day ([run](verification/2026-12-30-documents-2-the-page.md)); the rest [is planned](plans/2026-12-30-documents-3-the-rest.md).
 3. **The rest of the scheduled task's sheet**: what it may do, and "edit in chat". The sheet itself (on/off, run
    history, run now, delete, for members too) closed with the main chat ([run](verification/2026-12-27-main-chat.md)). To spec.
 4. **Memoria, Strumenti and one size of icon** ([spec](specs/2026-12-24-memory-tools-icons-design.md)): the
@@ -138,7 +137,7 @@ Agreed by the four sessions on 2026-12-27, at the operator's request. It changes
 | Session | Now | Then | After the week of use |
 |---|---|---|---|
 | Main chat | background-work, Tasks 1 and 2 | The fixes of the week of use | What the week missed of background-work and the call (Next 7 with 5); settings-redesign-2b, the rail on a desktop (Next 1), Memoria and the icons (Next 4, 6) |
-| Idee di design | The documents part's page, with why a file cannot be read; the message of a followed mail with its buttons; the Gofer fork and its upstream PRs; what phone notifications 1 and 2 owe | embedding-burst | The Feed page (Next 7, 8); the scheduled task's card (Next 3) |
+| Idee di design | The Gofer fork (0.30.0-aura.7) and its upstream PRs; the fixes of the week of use; what phone notifications 1 and 2 owe | embedding-burst | The Feed page (Next 7, 8); the scheduled task's card (Next 3) |
 | CRM | The CRM in the week of real use | | The CMMS, its first plan |
 | Plans and roadmap | The weekly scan, the pins and Dependabot; the rows that wait only for a measurement | vision-large-photo-resize; unified-tool-approval case 3, after asking the operator | The rest of the 100 people (Next 11) |
 
@@ -164,6 +163,14 @@ Free for whoever ends first: mcp-elicitation-question-card, context-breakdown, O
   - coming back to the list on a slow line it is drawn at the top and moves later (task 3 N5: to restore at once it would show again a paper just confirmed);
   - a file uploaded and trashed elsewhere before the page ever saw it keeps its row "Lo sto leggendo" until it is closed (task 3 N3);
   - a filter's selection can be titled one paper short after an unticked one leaves the filter (task 2 M12);
+  - a corrected file loaded over one just moved to the Trash, or a paper restored from another tab, stays hidden until the page is loaded again; a long move to the Trash stops when the person
+    leaves the list; leaving Documenti ends the uploads still waiting (review of the last fixes, web 1, 4, 8);
+  - a one-page scan that the reader always refuses says "Riprovo più tardi" or "Lo sto leggendo" for ever, at almost no cost; a scan restored from the Trash after a full pass is paid for once
+    more; the note of a scan can stay on the ingest's volume up to 45 days after its file (server 1 to 4);
+  - a push that arrives on its second try still leaves "Non sono riuscita ad avvisarti" in the chat;
+  - names saved as "Ditta: ..." before 2026-12-30 stay as they are;
+  - seen beside Muse: text files have no drawn preview; "Testo" of a scan holds the reader's descriptions in English. Another prompt would read every scan again, and pay for it;
+  - the approval card of a connector's tool shows the server's own English names ("Send a message", "subject"), and "Promuovi" on a chat's attachment says nothing to a customer;
   - `search_mode` "name" and "content" are still in the store, with no page sending them: about ten tests search by name on libraries with no text index;
   - an approval of a built-in tool names the tool in words but shows the call's own names and values ("action: delete"), with no sentence of its own;
   - a lost office or picture file still offers "Scarica" (task 4 M3); on the phone html, audio and video use their own viewer (M1).

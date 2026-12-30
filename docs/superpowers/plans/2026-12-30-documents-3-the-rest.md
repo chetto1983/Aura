@@ -10,7 +10,7 @@
 
 **Tech Stack:** Python with CocoIndex, iscc-tika and `a38` 0.1.8 (Apache-2.0); Go 1.27; ArcadeDB 26.12.1; Postgres; React 19.
 
-**Spec:** `docs/superpowers/specs/2026-12-27-documents-like-paperless-design.md`: section 1 points 9 and 11, section 2 point 10, section 5, section 6, "In what order" point 3. It starts after `documents-2-the-page` is closed.
+**Spec:** `docs/superpowers/specs/2026-12-27-documents-like-paperless-design.md`: section 1 points 9 and 11, section 2 point 10, section 5, section 6, "In what order" point 3. `documents-2-the-page` closed on 2026-12-30.
 
 ## Global Constraints
 
