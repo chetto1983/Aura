@@ -1,13 +1,20 @@
 // Command aura-crm is the team CRM: an MCP server on the tables Relaticle made
-// (docs/superpowers/specs/2026-12-27-crm-go-design.md).
+// (docs/superpowers/specs/2026-12-27-crm-go-design.md). `aura-crm check` starts nothing: it says
+// whether the service would start with this environment on this database.
 package main
 
 import (
 	"context"
+	"fmt"
+	"io"
 	"log/slog"
+	"maps"
 	"os"
 	"os/signal"
+	"slices"
+	"strings"
 	"syscall"
+	"time"
 
 	"github.com/chetto1983/aura/internal/crm"
 	"github.com/chetto1983/aura/internal/crm/crmdb"
@@ -19,10 +26,49 @@ import (
 func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stderr, nil))
 	slog.SetDefault(logger)
+	if len(os.Args) > 1 {
+		if err := command(context.Background(), os.Args[1:], os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	if err := run(context.Background(), logger); err != nil {
 		logger.Error("fatal", "error", err)
 		os.Exit(1)
 	}
+}
+
+// checkTimeout bounds the check: an update waits for it.
+const checkTimeout = time.Minute
+
+func command(ctx context.Context, args []string, out io.Writer) error {
+	if len(args) != 1 || args[0] != "check" {
+		return fmt.Errorf("aura-crm takes no argument, or check; not %q", args)
+	}
+	cfg, err := configFromEnv()
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, checkTimeout)
+	defer cancel()
+	leaves, err := crmdb.Check(ctx, cfg.databaseURL)
+	if err != nil {
+		return err
+	}
+	return writeAnswer(out, leaves)
+}
+
+// writeAnswer is what deploy/aura-crm-cutover.sh keeps beside the copy: a line for each table that goes
+// with rows somebody may have written, and a last one that says the answer is whole.
+func writeAnswer(out io.Writer, leaves map[string]int64) error {
+	var answer strings.Builder
+	for _, table := range slices.Sorted(maps.Keys(leaves)) {
+		fmt.Fprintf(&answer, "goes %s %d\n", table, leaves[table])
+	}
+	answer.WriteString("checked\n")
+	_, err := io.WriteString(out, answer.String())
+	return err
 }
 
 func run(ctx context.Context, logger *slog.Logger) error {
