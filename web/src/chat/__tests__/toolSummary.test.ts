@@ -109,3 +109,39 @@ describe('resultMeta — collapsed hint per payload type', () => {
     });
   });
 });
+
+const UUID = '3f2b8c1a-9d4e-4f6a-8b2c-1a2b3c4d5e6f';
+const WORKER = 'w2-0123456789abcdef0123456789abcdef';
+
+describe('summarizeArgs — an id is never the subject', () => {
+  it.each<[string, Record<string, unknown>, string]>([
+    ['document_open', { document_id: 'doc_9f2c' }, ''],
+    ['document_open', { document_id: UUID, file_name: 'fattura.pdf' }, 'fattura.pdf'],
+    ['read_tool_output', { tool_call_id: 'call_abc', offset: 0 }, ''],
+    ['tool_poll', { task_id: UUID }, ''],
+    ['shell_poll', { shell_id: 'sh-1' }, ''],
+    ['shell_kill', { shell_id: 'sh-1' }, ''],
+    ['swarm_status', { child_id: WORKER, tail_events: 5 }, ''],
+    ['board', { action: 'move', before: 'card-9', id: 'card-1' }, ''],
+    ['board', { action: 'add', label: 'Spesa' }, 'Spesa'],
+    ['board', { action: 'search', query: 'affitto' }, 'affitto'],
+    ['task', { action: 'cancel', task_id: UUID }, ''],
+    ['task', { action: 'schedule', payload: { title: 'Riordino' } }, 'Riordino'],
+    ['mail_follow', { action: 'follow', account_id: 'a-1', message_id: 'm-1' }, ''],
+    ['video_generate', { job_id: 'job-1' }, ''],
+    ['video_generate', { first_frame_asset_id: 'a', prompt: 'un gatto' }, 'un gatto'],
+    ['image_generate', { reference_asset_ids: ['a'], prompt: 'un faro' }, 'un faro'],
+    ['ask_user', { kind: 'choice', proxied_from_child_id: 'w2', question: 'Quale?' }, 'Quale?'],
+    ['calendar__create_event', { calendarId: 'primary', summary: 'Pranzo' }, 'Pranzo'],
+    ['mail__get_message', { messageId: 'm-1' }, ''],
+    ['crm__link', { ids: 'a,b', account_ID: 'x' }, ''],
+    ['generic_tool', { ref: 'call_abc', title: 'Verbale' }, 'Verbale'],
+    ['generic_tool', { ref: 'toolu_01A' }, ''],
+    ['generic_tool', { ref: UUID.toUpperCase() }, ''],
+    ['generic_tool', { ref: WORKER }, ''],
+    ['generic_tool', { ref: 'w1' }, ''],
+    ['generic_tool', { ref: 'w3c validator' }, 'w3c validator'],
+  ])('%s %o → "%s"', (tool, args, expected) => {
+    expect(summarizeArgs(tool, JSON.stringify(args))).toBe(expected);
+  });
+});

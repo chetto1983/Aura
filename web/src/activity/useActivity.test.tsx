@@ -35,4 +35,24 @@ describe('useActivity', () => {
     await tick(60_000);
     expect(fetch).toHaveBeenCalledTimes(2);
   });
+
+  it('asks once every 10 seconds, however many read it and whenever they arrive', async () => {
+    const client = new QueryClient();
+    const mount = () =>
+      renderHook(useActivity, {
+        wrapper: ({ children }: { readonly children: ReactNode }) =>
+          createElement(QueryClientProvider, { client }, children),
+      });
+    const first = mount();
+    await tick(3_000);
+    mount();
+    await tick(3_000);
+    mount();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await tick(24_000);
+    expect(fetch).toHaveBeenCalledTimes(4);
+    first.unmount();
+    await tick(10_000);
+    expect(fetch).toHaveBeenCalledTimes(5);
+  });
 });

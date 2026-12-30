@@ -39,9 +39,7 @@ const (
 // and the transcript filename (Pitfall 4). The needs_user_input fields
 // (Question/Options/ToolCallID) carry the worker's ask_user pause payload (D-04)
 // so the parent can proxy it via D-05. Goal and Attempts (51-11) are additive
-// and omitempty: every existing wire consumer, including the shipped
-// swarm_report display normalizer, is byte-unchanged for a synchronous swarm
-// that never sets them.
+// and omitempty, so a synchronous swarm that never sets them is byte-unchanged.
 type ChildReport struct {
 	GoalIndex        int      `json:"goal_index"`
 	ChildID          string   `json:"child_id"`

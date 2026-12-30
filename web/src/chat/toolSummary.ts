@@ -31,13 +31,30 @@ function str(value: unknown): string | undefined {
   return typeof value === 'string' && value.length > 0 ? value : undefined;
 }
 
+// An id is nothing to a person: an argument named like one, or a value shaped like one (a UUID, a
+// call, a worker), is never the subject.
+const ID_NAME = /ids?$/i;
+const ID_VALUE =
+  /^(?:(?:call_|toolu_)\S*|w\d+(?:-[0-9a-f]{32})?|[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/i;
+
 function firstString(args: Record<string, unknown>): string | undefined {
-  for (const value of Object.values(args)) {
+  for (const [name, value] of Object.entries(args)) {
     const s = str(value);
-    if (s !== undefined) return s;
+    if (s !== undefined && !ID_NAME.test(name) && !ID_VALUE.test(s)) return s;
   }
   return undefined;
 }
+
+/** The tools whose first argument is not what a person would call their subject. */
+const SUBJECTS: Readonly<Record<string, (args: Record<string, unknown>) => string | undefined>> = {
+  ask_user: (args) => str(args.question),
+  board: (args) => str(args.label) ?? str(args.query),
+  document_open: (args) => str(args.file_name),
+  image_generate: (args) => str(args.prompt),
+  mail_follow: () => undefined,
+  task: (args) => str((args.payload as { title?: unknown } | null | undefined)?.title),
+  video_generate: (args) => str(args.prompt),
+};
 
 export function cap(value: string, max: number): string {
   return value.length > max ? `${value.slice(0, max)}…` : value;
@@ -58,7 +75,9 @@ export function summarizeArgs(toolName: string, argsText: string): string {
   if (args === null) return '';
 
   let out: string | undefined;
-  if (toolName.endsWith('_search')) {
+  if (Object.hasOwn(SUBJECTS, toolName)) {
+    out = SUBJECTS[toolName]?.(args);
+  } else if (toolName.endsWith('_search')) {
     out = str(args.query);
   } else if (toolName.startsWith('fs_')) {
     out = str(args.path);
@@ -72,7 +91,7 @@ export function summarizeArgs(toolName: string, argsText: string): string {
   } else if (toolName === 'send_file') {
     out = str(args.filename) ?? str(args.path);
   } else if (toolName.includes('__')) {
-    // MCP tools (server__tool): the first string-valued property is the subject.
+    // MCP tools (server__tool) keep the longer cap.
     out = firstString(args);
   } else {
     const first = firstString(args);

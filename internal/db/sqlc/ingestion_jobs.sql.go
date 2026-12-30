@@ -328,9 +328,10 @@ func (q *Queries) HeartbeatIngestionJob(ctx context.Context, arg HeartbeatIngest
 
 const listActivityDelegationJobs = `-- name: ListActivityDelegationJobs :many
 SELECT (job.payload->>'fanout_key')::text AS fanout_key,
-    (CASE WHEN jsonb_typeof(job.payload->'title') = 'string' AND btrim(job.payload->>'title') <> ''
-          THEN left(job.payload->>'title', 60)
-          ELSE left(COALESCE(job.payload->>'goal', ''), 60) END)::text AS title,
+    left(COALESCE(
+        NULLIF(CASE WHEN jsonb_typeof(job.payload->'title') = 'string'
+                    THEN regexp_replace(job.payload->>'title', '^\s+|\s+$', '', 'g') END, ''),
+        regexp_replace(COALESCE(job.payload->>'goal', ''), '^\s+|\s+$', '', 'g')), 60)::text AS title,
     COALESCE(job.payload->>'conversation_id', '')::text AS conversation_id,
     COALESCE(job.payload->>'child_id', job.id::text)::text AS child_id,
     job.status, job.created_at,

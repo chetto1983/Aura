@@ -42,6 +42,8 @@ async function openSheet(name = 'Tre mini PC a confronto') {
   return screen.findByRole('dialog', { name });
 }
 
+const DOC_ID = '3f2b8c1a-9d4e-4f6a-8b2c-1a2b3c4d5e6f';
+
 const noIds = (text: string) => {
   expect(text).not.toMatch(/f-0123456789abcdef|feedbeef|cafe|conv-job/);
 };
@@ -200,11 +202,83 @@ describe('a background job in the activity panel', () => {
     expect(within(sheet).queryByRole('button', { name: 'Ferma' })).toBeNull();
   });
 
+  it('names each step in words, with no id', async () => {
+    serveJobs([JOB]);
+    renderJobs();
+    const sheet = await openSheet();
+    workerStatus('w1-feedbeef', 'running');
+    call('w1-feedbeef', 'c1', 'document_open', { document_id: DOC_ID });
+    call('w1-feedbeef', 'c2', 'read_tool_output', { tool_call_id: 'call_cafe' });
+    call('w1-feedbeef', 'c3', 'tool_poll', { task_id: DOC_ID });
+    call('w1-feedbeef', 'c4', 'swarm_status', { child_id: 'w1-feedbeef' });
+    await waitFor(() => {
+      expect(sheet).toHaveTextContent('Stato degli agenti');
+    });
+    expect(
+      within(sheet)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      'Lettura di un documento',
+      'Lettura di un risultato',
+      'Controllo di un lavoro',
+      'Stato degli agenti',
+    ]);
+  });
+
   it('offers no stop for a job that only waits for an answer', async () => {
     serveJobs([{ ...JOB, status: 'waiting' }]);
     renderJobs();
     const sheet = await openSheet();
+    expect(within(sheet).queryByRole('button', { name: 'Ferma' })).toBeNull();
     workerStatus('w1-feedbeef', 'needs_user_input');
     expect(within(sheet).queryByRole('button', { name: 'Ferma' })).toBeNull();
+  });
+});
+
+/** jsdom lays nothing out: the sheet is 300 high, and each step adds 40 to its content. */
+function measured(sheet: HTMLElement, top: number) {
+  Object.defineProperties(sheet, {
+    clientHeight: { configurable: true, get: () => 300 },
+    scrollHeight: {
+      configurable: true,
+      get: () => 1000 + 40 * sheet.querySelectorAll('li').length,
+    },
+    scrollTop: { configurable: true, writable: true, value: top },
+  });
+}
+
+describe('the steps of an open job', () => {
+  async function running(children = ['w1-feedbeef']) {
+    serveJobs([{ ...JOB, children }]);
+    renderJobs();
+    const sheet = await openSheet();
+    for (const child of children) workerStatus(child, 'running');
+    return sheet;
+  }
+
+  async function step(sheet: HTMLElement, child: string, id: string, query: string) {
+    call(child, id, 'web_search', { query });
+    await waitFor(() => {
+      expect(sheet).toHaveTextContent(query);
+    });
+  }
+
+  it('keeps a reader who is at the end there', async () => {
+    const sheet = await running();
+    measured(sheet, 700);
+    await step(sheet, 'w1-feedbeef', 'c1', 'primo');
+    expect(sheet.scrollTop).toBe(1040);
+  });
+
+  it('never moves a sheet read from above', async () => {
+    const into = vi.spyOn(Element.prototype, 'scrollIntoView');
+    const sheet = await running(['w1-feedbeef', 'w2-feedbeef']);
+    measured(sheet, 120);
+    await step(sheet, 'w1-feedbeef', 'c1', 'primo');
+    await step(sheet, 'w2-feedbeef', 'c2', 'secondo');
+    expect(sheet.scrollTop).toBe(120);
+    expect(into).not.toHaveBeenCalled();
+    into.mockRestore();
   });
 });

@@ -57,10 +57,10 @@ func TestActivityJobsAreTheCallersOwn(t *testing.T) {
 		return p
 	}
 	old := yesterday.From.AddDate(0, 0, -3)
-	seed.job(a, "running", old, payload("f-old", "w2", 1, map[string]any{"title": title}))
-	seed.job(a, "succeeded", old, payload("f-old", "w1", 0, map[string]any{"title": title}))
+	seed.job(a, "running", old, payload("f-old", "w2", 1, map[string]any{"title": "\n\t " + title + " \n"}))
+	seed.job(a, "succeeded", old, payload("f-old", "w1", 0, map[string]any{"title": "\n\t " + title + " \n"}))
 	seed.job(a, "failed", today.From.Add(time.Hour), payload("f-notitle", "w3", 0, map[string]any{"goal": strings.Repeat("🧪", 70), "title": 12}))
-	seed.job(a, "succeeded", yesterday.From.Add(time.Hour), payload("f-done", "w4", 0, map[string]any{"title": ""}))
+	seed.job(a, "succeeded", yesterday.From.Add(time.Hour), payload("f-done", "w4", 0, map[string]any{"title": " \n\t", "goal": "\n\t cerca w4 \n"}))
 	seed.job(a, "succeeded", old, payload("f-long-gone", "w5", 0, nil))
 	seed.job(a, "succeeded", old, payload("f-late", "w9", 0, nil), today.From.Add(2*time.Hour))
 	seed.job(a, "succeeded", old, payload("f-late", "w10", 1, nil), old)

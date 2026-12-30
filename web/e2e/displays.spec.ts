@@ -32,7 +32,7 @@ function conversationRecord(): Record<string, unknown> {
 interface ToolCallSnapshot {
   readonly id: string;
   readonly function: { readonly name: string; readonly arguments: string };
-  readonly display: Record<string, unknown>;
+  readonly display?: Record<string, unknown>;
 }
 
 function snapshotBody(answer: string, toolCalls: readonly ToolCallSnapshot[]): string {
@@ -86,11 +86,15 @@ async function installBaseRoutes(page: Page, snapshot: string) {
 async function openWith(
   page: Page,
   answer: string,
-  display: Record<string, unknown>,
+  display: Record<string, unknown> | undefined,
   toolName = 'web_search',
 ) {
   const snapshot = snapshotBody(answer, [
-    { id: 'call-1', function: { name: toolName, arguments: '{"query":"q"}' }, display },
+    {
+      id: 'call-1',
+      function: { name: toolName, arguments: '{"query":"q"}' },
+      ...(display === undefined ? {} : { display }),
+    },
   ]);
   await installBaseRoutes(page, snapshot);
   await gotoAuthenticated(page, `/c/${CONV_ID}`);
@@ -219,20 +223,13 @@ test.describe('Phase 26 — typed displays (desktop + mobile)', () => {
     await expect(page.getByText(/metadata host blocked/)).toHaveCount(0);
   });
 
-  test('a swarm_spawn call of an old chat is not drawn: no card, no step, no work line', async ({
-    page,
-  }) => {
-    const display = {
-      type: 'swarm_report',
-      tool_call_id: 'call-1',
-      swarm: [{ goal_index: 0, child_id: 'child-aaa', status: 'ok', summary: 'gathered' }],
-    };
-    await openWith(page, 'Workers done.', display, 'swarm_spawn');
+  test('a swarm_spawn call is not drawn: no card, no step, no work line', async ({ page }) => {
+    await openWith(page, 'Workers done.', undefined, 'swarm_spawn');
 
     await expect(page.getByText('Workers done.')).toBeVisible({ timeout: 15000 });
     await expect(page.getByTestId('tool-row')).toHaveCount(0);
     await expect(page.getByTestId('work-line')).toHaveCount(0);
-    await expect(page.getByText(/child-aaa|Agents/)).toHaveCount(0);
+    await expect(page.getByText(/Agents/)).toHaveCount(0);
   });
 
   test('table card supports sort / filter / copy / CSV and paginates rows', async ({ page }) => {

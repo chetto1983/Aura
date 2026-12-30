@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { ThreadMessageLike } from '@assistant-ui/react';
 import { useTranslation } from 'react-i18next';
 import { stepWords } from '../chat/stepWords';
 import { useToolLabel } from '../chat/toolLabel';
 import { openWorkerStream, type WorkerStatus } from '../chat/workers/workerStream';
 
-// The steps of a job's workers, in the words the chat's own steps use, the newest in view.
+// The steps of a job's workers, in the words the chat's own steps use. A reader at the end of
+// the sheet stays there as they arrive; one reading higher up is left where they are.
 
 interface StepPart {
   readonly type: string;
@@ -20,6 +21,20 @@ interface Read {
 
 const UNREAD: Read = { parts: [], failed: false };
 
+const END_SLACK_PX = 8;
+
+/** The nearest ancestor with something to scroll: the sheet's body, on a phone or in a dialog. */
+function scrollerOf(element: Element | null): Element | null {
+  let at = element?.parentElement ?? null;
+  while (at !== null && at.scrollHeight <= at.clientHeight) at = at.parentElement;
+  return at;
+}
+
+function atEnd(scroller: Element | null): boolean {
+  if (scroller === null) return true;
+  return scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= END_SLACK_PX;
+}
+
 function partsOf(messages: readonly ThreadMessageLike[]): readonly StepPart[] {
   const content = messages[0]?.content;
   if (!Array.isArray(content)) return [];
@@ -32,7 +47,12 @@ function partsOf(messages: readonly ThreadMessageLike[]): readonly StepPart[] {
  * One worker's transcript. Its stream ends with each run, so it is read again when the worker goes
  * back to running or starts another run; nothing is read before the worker is known.
  */
-function useWorkerRead(conversationId: string, childId: string, status?: WorkerStatus): Read {
+function useWorkerRead(
+  conversationId: string,
+  childId: string,
+  status: WorkerStatus | undefined,
+  beforeRead: RefObject<() => void>,
+): Read {
   const [read, setRead] = useState<Read>(UNREAD);
   const [attempt, setAttempt] = useState(0);
   const lifecycle = status?.status;
@@ -51,6 +71,7 @@ function useWorkerRead(conversationId: string, childId: string, status?: WorkerS
     if (!known) return undefined;
     const stream = openWorkerStream(conversationId, childId, {
       onMessages: (messages) => {
+        beforeRead.current();
         setRead({ parts: partsOf(messages), failed: false });
       },
       onError: () => {
@@ -60,7 +81,7 @@ function useWorkerRead(conversationId: string, childId: string, status?: WorkerS
     return () => {
       stream.close();
     };
-  }, [attempt, childId, conversationId, known]);
+  }, [attempt, beforeRead, childId, conversationId, known]);
   return read;
 }
 
@@ -80,13 +101,20 @@ function WorkerSteps({
 }) {
   const { t } = useTranslation();
   const toolLabel = useToolLabel();
-  const { parts, failed } = useWorkerRead(conversationId, childId, status);
-  const newest = useRef<HTMLLIElement>(null);
+  const section = useRef<HTMLElement>(null);
+  const follow = useRef(false);
+  // Asked before the new steps are drawn: once they are, the end has moved.
+  const beforeRead = useRef(() => {
+    follow.current = atEnd(scrollerOf(section.current));
+  });
+  const { parts, failed } = useWorkerRead(conversationId, childId, status, beforeRead);
   useEffect(() => {
-    newest.current?.scrollIntoView({ block: 'nearest' });
+    const scroller = scrollerOf(section.current);
+    // To the end, not to the step: what stands under the steps, Stop among it, keeps its place.
+    if (follow.current && scroller !== null) scroller.scrollTop = scroller.scrollHeight;
   }, [parts.length]);
   return (
-    <section className="min-w-0">
+    <section ref={section} className="min-w-0">
       {heading === undefined ? null : (
         <h3 className="text-[0.8125rem] font-medium text-text">{heading}</h3>
       )}
@@ -100,11 +128,7 @@ function WorkerSteps({
       ) : null}
       <ol className="space-y-1">
         {parts.map((part, i) => (
-          <li
-            key={i}
-            ref={i === parts.length - 1 ? newest : undefined}
-            className="text-[0.875rem] text-text-muted [overflow-wrap:anywhere]"
-          >
+          <li key={i} className="text-[0.875rem] text-text-muted [overflow-wrap:anywhere]">
             {stepWords(
               part.type === 'tool-call' ? part : undefined,
               t('chat.reasoning.label'),

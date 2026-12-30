@@ -73,7 +73,6 @@ describe('workStep', () => {
     ['answered', {}],
     ['running', { result: undefined }],
     ['refused', { isError: true }],
-    ['of an old chat, with its report', { display: { type: 'swarm_report' } }],
   ])('a swarm_spawn call %s is not drawn: no row, no line, no break', (_, over) => {
     const status = { type: over.result === undefined && 'result' in over ? 'running' : 'complete' };
     const alone = [user, assistant([spawn(over)], { status })];

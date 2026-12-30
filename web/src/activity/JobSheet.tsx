@@ -58,7 +58,7 @@ export function JobSheet({
       children.some((child) => {
         const status = statuses.get(child)?.status;
         return (
-          status === undefined || (status !== 'needs_user_input' && !isTerminalSwarmStatus(status))
+          status !== undefined && status !== 'needs_user_input' && !isTerminalSwarmStatus(status)
         );
       }));
   const stopAll = () => {

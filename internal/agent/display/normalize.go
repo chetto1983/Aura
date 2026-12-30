@@ -10,7 +10,6 @@ import "github.com/chetto1983/aura/internal/web"
 // result must be the concrete decoded value the live path holds (Pitfall 4):
 //   - web_search  -> []web.Result
 //   - web_fetch   -> web.Page
-//   - swarm_spawn -> []ChildReport
 //   - shell_exec / shell_poll -> Terminal; legacy shell_exec / sandbox_exec -> CodeInput
 //   - any tool's error -> *web.WebError
 //
@@ -38,12 +37,6 @@ func NormalizeWithRegistry(toolCallID, toolName string, result any, reg *Registr
 			return Payload{}, false
 		}
 		return normalizeWebFetch(toolCallID, page, reg)
-	case "swarm_spawn":
-		reports, ok := result.([]ChildReport)
-		if !ok {
-			return Payload{}, false
-		}
-		return normalizeSwarm(toolCallID, reports)
 	case "shell_exec", "sandbox_exec":
 		if terminal, ok := result.(Terminal); ok {
 			return Payload{Type: KindTerminal, ToolCallID: toolCallID, Terminal: &terminal}, true

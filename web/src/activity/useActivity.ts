@@ -12,6 +12,8 @@ export function useActivity() {
     queryKey: [ACTIVITY_KEY],
     queryFn: fetchActivity,
     refetchInterval: REFRESH_MS,
+    // Without it every reader that appears asks again.
+    staleTime: REFRESH_MS,
     refetchOnWindowFocus: true,
     retry: false,
   });
