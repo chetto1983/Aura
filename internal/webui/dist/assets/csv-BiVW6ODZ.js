@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-EGe-iR-J.js";function t(n){n.languages.csv={value:/[^\r\n,"]+|"(?:[^"]|"")*"(?!")/,punctuation:/,/}}function e(){return(e=n((()=>{t.displayName=`csv`,t.aliases=[]})))()}e();export{t as default};

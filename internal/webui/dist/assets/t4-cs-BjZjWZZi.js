@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-EGe-iR-J.js";import{r,t}from"./csharp-BaYPYZtv.js";import{n as e,t as i}from"./t4-templating-Do2XNADu.js";function a(n){n.register(t),n.register(e),n.languages.t4=n.languages[`t4-cs`]=n.languages[`t4-templating`].createT4(`csharp`)}function o(){return(o=n((()=>{r(),i(),a.displayName=`t4-cs`,a.aliases=[`t4`]})))()}o();export{a as default};
