@@ -40,6 +40,13 @@ func TestUnreadableByNameKeepsOnlySharedWordsOfTheName(t *testing.T) {
 			t.Fatalf("statement lacks %q:\n%s", want, statement)
 		}
 	}
+	// A number names a file only when it is all that was asked: doc_b is "Notaio 2.pdf".
+	for question, want := range map[string]int{"quanto abbiamo speso nel 2": 0, "il 2": 1} {
+		if cards, err := index.UnreadableByName(t.Context(), filter, question); err != nil || len(cards) != want {
+			t.Fatalf("%q names %d files, %v; want %d", question, len(cards), err, want)
+		}
+	}
+	*requests = (*requests)[:1]
 	// Nothing left to search for is no request.
 	if cards, err := index.UnreadableByName(t.Context(), filter, "che il di?!"); err != nil || len(cards) != 0 {
 		t.Fatalf("%v, %v", cards, err)

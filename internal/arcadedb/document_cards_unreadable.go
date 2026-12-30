@@ -34,6 +34,10 @@ func (d *DocumentIndex) UnreadableByName(ctx context.Context, filter CandidateFi
 		_, stop := documentStopwords[word]
 		return stop
 	})
+	// A number says which file only beside nothing else: "quanto nel 2026" names no "Contratto 2026.pdf".
+	if words := slices.DeleteFunc(slices.Clone(asked), isNumber); len(words) > 0 {
+		asked = words
+	}
 	if len(asked) == 0 {
 		return nil, nil
 	}
@@ -77,4 +81,8 @@ func wordsOfName(text string) []string {
 	return strings.FieldsFunc(strings.ToLower(text), func(r rune) bool {
 		return !unicode.IsLetter(r) && !unicode.IsNumber(r)
 	})
+}
+
+func isNumber(word string) bool {
+	return !strings.ContainsFunc(word, func(r rune) bool { return !unicode.IsNumber(r) })
 }
