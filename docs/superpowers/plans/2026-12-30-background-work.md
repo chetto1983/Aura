@@ -16,7 +16,7 @@
 - **As plain as Muse:** a rule the spec does not name is not added; if one seems needed, it is reported.
 - **What changes shows at once,** with no reload. **No technical id** is shown to a person: no worker id, no job id, no tool name.
 - **No new kind of approval and no change to what the gate asks for.** What the person set to go by itself goes by itself for a worker too.
-- **Migrations** are numbered at landing with `ls internal/db/migrations/ | tail -1`; none is expected. No new env var, no new dependency.
+- **Migrations** are numbered at landing with `ls internal/db/migrations/ | tail -1`; one is expected, the `job` kind of `push_notices`. No new env var, no new dependency.
 - **Sizes:** targets at least 44 px, text in `rem` classes that pass `readabilityTokens`, nothing cut at 320 px, light and dark.
 - **Prompts and tool descriptions in English.** Files stay under 600 lines.
 - **Tests:** Go in WSL, `go test -race -count=1 -run '<names>' ./<touched package>/`; web on Windows, vitest on the touched files, then `npm run typecheck`, `npm run lint`, `npm run deadcode`, `npm run build`. A changed test is named in the commit body with its reason.
@@ -57,7 +57,9 @@
 - **A job has its own limits,** a multiple of an answer's two settings, for each worker. The multiple comes out of Task 1's measurement: the smallest whole number that lets the measured job end with a third to spare, and never more than 4 (100 steps and 20 minutes with the default settings).
 - **The figure and the panel read one thing:** `GET /api/activity`, asked every 10 s while the page is visible, by whichever of the two is on it, and at once when an answer that sent out or stopped a job ends. So a job started on another device shows within 10 s.
 - **`swarm_control` is always loaded** and small: a deferred tool was not found by the model when `swarm_spawn` was one (lab VM, 2026-12-18).
-- **Not in this plan, to say to the operator:** a notification on the phone when a job ends and the page is closed. The dot "Novità" is there already.
+- **The phone is told when a job ends** (operator, 2026-12-30: "guarda, Muse manda una notifica push"), as a scheduled task's end is: the person's channel, the quiet hours, nothing while the cockpit is in use; a tap opens the chat. `internal/push` holds it: a kind `job` beside `run`, queued when the job's answer is stored, or when the job fails with no answer. Task 2.
+- **Measured before the first task** (lab VM, 2026-12-30, prd.md §15): a worker's first limit is the model's window, then the silence clock, never its steps or its time. Both are corrected, with the operation of the wake. The multiple of a job's own limits waits for a run that ends.
+- **LibreChat, Hermes, OpenBot on a long run:** LibreChat (1587bdc62, `@librechat/agents` 4.2.45) prunes old results before each model call and corrects its estimate by the provider's count; Hermes (3cba08c7ee) leaves a stub and the text on file, compacts at 75% and does not retry an overflow; OpenBot (7fce7ae) leaves it to its engine, past 150,000 tokens.
 
 ## File structure
 
@@ -76,7 +78,7 @@
 - Produces: `activity.Row{Kind: "job", ID: <fan-out key>, Title, Status: "running"|"waiting"|"done"|"failed"|"stopped", At: <created>, ConversationID, Children []string}`; on the wire `children`.
 - Produces: `openJob(row)` from `web/src/activity`, the sheet's opener.
 
-- [ ] **Step 1: Measure today, on the lab VM, before any code.** In the main chat, `[aura-misura]`: "Confronta tre mini PC per un server di casa e fammi un foglio di calcolo", with the words "in sottofondo". Record in the verification file: does she send it out, the steps and seconds the worker used, how it ended, what the chat showed, where the file went. If the worker ended on its limit, say at which.
+- [x] **Step 1 (done 2026-12-30, prd.md §15: no run ended; what stopped them is corrected): Measure today, on the lab VM, before any code.** In the main chat, `[aura-misura]`: "Confronta tre mini PC per un server di casa e fammi un foglio di calcolo", with the words "in sottofondo". Record in the verification file: does she send it out, the steps and seconds the worker used, how it ended, what the chat showed, where the file went. If the worker ended on its limit, say at which.
 - [ ] **Step 2: Failing tests.** `TestSwarmSpawnTitle` (stored in the payload; missing → first 60 runes of the first goal); `TestJobRows` in `internal/activity` for each state of the table above, three workers → one row, a job of yesterday still running → today; `TestActivityJobsAreTheCallersOwn` (db_integration): another identity's job is not there; `ActivityPanel.jobs.test.tsx`: title, state, hour, no id in the text; `AgentPresence`: one job → its title, two → the count, an answer running or a card waiting keeps today's words.
 - [ ] **Step 3: Implement.** The query selects the payload's named fields, never the whole payload (it can hold a whole history). `useActivity` as decided above, also with the panel closed.
 - [ ] **Step 4: The sheet.** `JobSheet` follows `ScheduledTaskSheet`: title, state, since when, the steps from today's transcript stream in the plain words of the chat's own steps (`WorkLine`), newest in view. It opens for a job of any chat of the caller. `Ferma` calls today's cancel for each worker until Task 3.
@@ -97,6 +99,7 @@
   - `TestTelegramJobAnswersOnTelegram`: the wake's answer reaches the chat's channel once, and the undrained notice is not sent for it.
   - `TestResultOutlivesAWaitingCard`: a card open for three days in the chat; answered, the result arrives.
   - `TestJobFilesReachTheAnswer`: a sheet sent and an image made by a worker are in the report with their ids; `send_file{asset_id}` gives each a card in the chat, live and after a reload, with one row in the library; another person's asset is refused.
+  - `TestAFinishedJobTellsThePhone`: once, on the person's channel; not while the cockpit is in use; a finished one waits for the end of the quiet hours; its tap opens the chat.
   - `TestWorkerQuestionIsOnlyItsCard`: no turn and no steer; the card is there, on Telegram too, and its answer resumes the worker.
 - [ ] **Step 2: Read before changing** what `leftoverTurnInput` stores of a drained message (`internal/runner`). If a reload does not give the model the same report, the report stays an assistant turn, written under the wake's lock just before the answer, and the ledger says so.
 - [ ] **Step 3: Implement** the queue's filter, the wake by job, the one record, the failure's fallback, Telegram's delivery, the files in the report, `send_file{asset_id}`, the question by its card alone.
