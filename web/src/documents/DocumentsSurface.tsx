@@ -79,9 +79,9 @@ function Surface({
   const closeUndo = useCallback(() => {
     setTrashed(null);
   }, []);
-  const uploads = useDocumentUploads(identity);
   const views = useSavedViews(identity);
   const ingestion = useIngestion(identity);
+  const uploads = useDocumentUploads(identity, ingestion.data);
   const wide = useWideView(NARROW);
   const placeRef = useRef<ListPlace | null>(null);
   // What was seen understood goes once the person has left the list.
@@ -98,6 +98,10 @@ function Surface({
     <DocumentsNavigation
       identity={identity}
       views={views.data ?? []}
+      viewsFailed={views.isError}
+      onRetryViews={() => {
+        void views.refetch();
+      }}
       compact={narrow}
       counting={counting}
       onNavigate={() => {

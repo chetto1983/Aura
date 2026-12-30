@@ -6,14 +6,11 @@ import { ariaKeys, useShortcuts } from '@/lib/shortcuts';
 
 export function DocumentUpload({
   onFiles,
-  short = false,
 }: {
   readonly onFiles: (files: readonly File[]) => void;
-  /** Beside the search, where one word says it. */
-  readonly short?: boolean;
 }) {
   const { t } = useTranslation();
-  const label = t(`documents.workspace.${short ? 'uploadShort' : 'upload'}`);
+  const label = t('documents.workspace.uploadShort');
   const input = useRef<HTMLInputElement>(null);
   useShortcuts('documents.list', { upload: () => input.current?.click() });
   return (

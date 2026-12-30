@@ -153,9 +153,21 @@ export function SavedViewActions({
   };
   // The dialogs have no trigger of their own: the focus goes back to the button that led to them.
   const trigger = useRef<HTMLButtonElement>(null);
+  // Where it goes once that button has gone with its view.
+  const after = useRef<HTMLElement | null>(null);
   const refocus = (event: Event) => {
     event.preventDefault();
-    trigger.current?.focus();
+    (trigger.current?.isConnected ? trigger.current : after.current)?.focus();
+  };
+  const findAfter = () => {
+    const row = trigger.current?.closest('[data-view-row]');
+    const beside = [row?.nextElementSibling, row?.previousElementSibling].find((other) =>
+      other?.matches('[data-view-row]'),
+    );
+    after.current =
+      beside?.querySelector('a') ??
+      trigger.current?.closest('nav')?.querySelector('a[href="/documents/inbox"]') ??
+      null;
   };
   return (
     <>
@@ -204,6 +216,7 @@ export function SavedViewActions({
         <DeleteViewDialog
           identity={identity}
           view={view}
+          onDelete={findAfter}
           onClose={close}
           onCloseAutoFocus={refocus}
         />
@@ -215,11 +228,14 @@ export function SavedViewActions({
 function DeleteViewDialog({
   identity,
   view,
+  onDelete,
   onClose,
   onCloseAutoFocus,
 }: {
   readonly identity: string;
   readonly view: SavedView;
+  /** Before the delete is asked, while the view's row still stands. */
+  readonly onDelete: () => void;
   readonly onClose: () => void;
   readonly onCloseAutoFocus: NonNullable<DialogContentProps['onCloseAutoFocus']>;
 }) {
@@ -239,6 +255,7 @@ function DeleteViewDialog({
       confirmPending={write.isPending}
       onConfirm={() => {
         if (write.isPending) return;
+        onDelete();
         write.mutate(() => deleteView(view.id), { onSuccess: onClose });
       }}
     >

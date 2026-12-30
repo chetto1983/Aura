@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DocumentRow } from './documentsApi';
 import { renderDocuments, stubServer } from './documentsTestServer';
@@ -13,6 +13,9 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
+
+/** The row's own button, not the cross beside it. */
+const ROW = /^(?!Rimuovi).*scan0001/;
 
 async function listed() {
   await screen.findByText('fattura_2026_031', { selector: '[data-title]' });
@@ -123,27 +126,56 @@ describe('a file being taken in', () => {
     expect(within(list).getByLabelText('Scegli file')).toBeTruthy();
   });
 
+  const idle = (observedAt: string, errors: number) => ({
+    status: 'ready',
+    observed_at: observedAt,
+    in_progress: 0,
+    finished: 1,
+    errors,
+  });
+
   it.each([
-    ['says it cannot read it when the indexer stopped with errors', 2, 'Non riesco a leggerlo'],
+    [
+      'says it cannot read it when the indexer stopped with errors since',
+      2,
+      'Non riesco a leggerlo',
+    ],
     ['keeps reading when the indexer stopped without errors', 0, 'Lo sto leggendo'],
   ])('%s', async (_name, errors, said) => {
     const server = stubServer();
-    server.ingestion = {
-      status: 'ready',
-      observed_at: '2099-01-01T00:00:00Z',
-      in_progress: 0,
-      finished: 1,
-      errors,
-    };
-    renderDocuments('/documents');
+    // Long before the browser's clock: only the server's two answers are compared.
+    server.ingestion = idle('2001-01-01T00:00:00Z', errors);
+    const { client } = renderDocuments('/documents');
     await listed();
     upload('rotto.pdf');
     const list = await region();
+    expect(await within(list).findByText('Lo sto leggendo')).toBeTruthy();
+    server.ingestion = idle('2001-01-01T00:05:00Z', errors);
+    await act(() => client.invalidateQueries({ queryKey: ['documents-ingestion'] }));
     expect(await within(list).findByText(said)).toBeTruthy();
     expect(within(list).queryByRole('button', { name: 'Riprova' })).toBeNull();
     expect(
       within(list).getByRole('button', { name: 'Rimuovi dalla lista: rotto.pdf' }),
     ).toBeTruthy();
+  });
+
+  it('keeps reading when the indexer has said nothing new since the upload', async () => {
+    const server = stubServer();
+    server.ingestion = idle('2099-01-01T00:00:00Z', 2);
+    const { client } = renderDocuments('/documents');
+    await listed();
+    upload('rotto.pdf');
+    const list = await region();
+    await act(() => client.invalidateQueries({ queryKey: ['documents-ingestion'] }));
+    await reread(client);
+    expect(within(list).getByText('Lo sto leggendo')).toBeTruthy();
+  });
+
+  it('reads a paper from before as done', async () => {
+    await takeIn(made('d-new', { fill: 'before' }));
+    const list = await region();
+    expect(await within(list).findByRole('button', { name: /^scan0001/ })).toBeTruthy();
+    expect(within(list).queryByText('Lo sto leggendo')).toBeNull();
   });
 
   it('says it is already there, and opens the other', async () => {
@@ -219,5 +251,70 @@ describe('a file being taken in', () => {
     await listed();
     expect(rows()).toBeNull();
     expect(screen.queryByText('loro.pdf')).toBeNull();
+  });
+
+  it('goes once its document is gone, and stays gone after a reload', async () => {
+    const { server, client, unmount } = await takeIn(made('d-new', { fill: 'filled' }));
+    await within(await region()).findByRole('button', { name: ROW });
+    server.taken = () => undefined;
+    await reread(client);
+    await waitFor(() => {
+      expect(rows()).toBeNull();
+    });
+    unmount();
+    renderDocuments('/documents');
+    await listed();
+    expect(rows()).toBeNull();
+  });
+
+  it('goes after a reload when its document went meanwhile', async () => {
+    const { server, unmount } = await takeIn(made('d-new'));
+    await within(await region()).findByRole('button', { name: ROW });
+    unmount();
+    server.taken = () => undefined;
+    renderDocuments('/documents');
+    await waitFor(() => {
+      expect(rows()).toBeNull();
+    });
+  });
+
+  it('stays when the lookup fails', async () => {
+    const { client } = await takeIn(made('d-new', { fill: 'filled' }));
+    await within(await region()).findByRole('button', { name: ROW });
+    const original = fetch;
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) =>
+      typeof input === 'string' && input.includes('source_key')
+        ? Promise.resolve(new Response('{}', { status: 503 }))
+        : original(input, init),
+    );
+    await reread(client);
+    expect(await within(await region()).findByRole('alert')).toBeTruthy();
+    expect(within(await region()).getByRole('button', { name: ROW })).toBeTruthy();
+  });
+
+  it('stays while an older answer, from before it had a document, is on screen', async () => {
+    const server = stubServer();
+    renderDocuments('/documents');
+    await listed();
+    upload('a.pdf');
+    const list = await region();
+    await within(list).findByText('Lo sto leggendo');
+    // The answer that knows a.pdf alone has no document for it, and stays cached.
+    await waitFor(() => {
+      expect(server.asides.some((params) => params.getAll('source_key').length === 1)).toBe(true);
+    });
+    server.taken = (key) => (key.endsWith('a.pdf') ? made('d-a')(key) : undefined);
+    upload('b.pdf');
+    await within(list).findByRole('button', { name: /^a/ });
+    // With b.pdf dismissed the old key, and its old answer, come back while the new one is asked.
+    const original = fetch;
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) =>
+      typeof input === 'string' && input.includes('source_key')
+        ? new Promise<Response>(() => undefined)
+        : original(input, init),
+    );
+    fireEvent.click(within(list).getByRole('button', { name: 'Rimuovi dalla lista: b.pdf' }));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(within(list).getByRole('button', { name: 'Rimuovi dalla lista: a.pdf' })).toBeTruthy();
   });
 });

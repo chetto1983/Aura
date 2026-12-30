@@ -34,6 +34,8 @@ import { FillNotices } from './FillNotices';
 import { DocumentUpload } from './DocumentUpload';
 import { IncomingRows } from './IncomingRows';
 import { ToCheckStrip } from './ToCheckStrip';
+import { useToCheck } from './useDocumentCounts';
+import { useHeld } from './useHeld';
 import type { useDocumentUploads } from './useDocumentUploads';
 import type { IngestionState } from './workspaceApi';
 import { Button } from '@/components/ui/button';
@@ -97,8 +99,14 @@ export default function DocumentsWorkspace({
   const notFound = total === 0 ? filter.search.trim() : '';
   const bulk = useBulkEdit({ rows, total, filter, facets, recount: page.recount });
   const { selecting, startSelecting, stopSelecting } = bulk;
+  // The list as it opens: no filter and no search, so the papers to check stand over it.
+  const home = !isNarrowed(filter) && filter.search.trim() === '';
   const scroller = useRef<HTMLDivElement>(null);
   const below = useRef<HTMLDivElement>(null);
+  const toCheck = useToCheck(identityId, home);
+  // A stale answer is from before a change, a paper just confirmed among them.
+  const waiting = useHeld(toCheck.isStale ? undefined : toCheck.data, below);
+  const placing = home && !waiting.decided && !toCheck.isError;
   const here = `${filter.inbox ? 'inbox' : 'library'}?${writeDocumentQuery(query)}`;
   const leave = (id: string) => {
     placeRef.current = { href: here, top: scroller.current?.scrollTop ?? 0 };
@@ -106,7 +114,7 @@ export default function DocumentsWorkspace({
   };
   // Back from a paper, the list is where it was left.
   useLayoutEffect(() => {
-    if (page.isPending || placeRef.current?.href !== here) return;
+    if (page.isPending || placing || placeRef.current?.href !== here) return;
     if (scroller.current) scroller.current.scrollTop = placeRef.current.top;
     placeRef.current = null;
   });
@@ -145,11 +153,9 @@ export default function DocumentsWorkspace({
     changeQuery({ ...query, page: { ...request, offset } });
   };
   const table = wide && display === 'table';
-  // The list as it opens: no filter and no search, so the papers to check stand over it.
-  const home = !isNarrowed(filter) && filter.search.trim() === '';
   const emptyLibrary = home && !page.isPending && !page.isError && total === 0;
   const nothingYet = emptyLibrary && uploads.items.length === 0;
-  const upload = <DocumentUpload onFiles={uploads.add} short />;
+  const upload = <DocumentUpload onFiles={uploads.add} />;
 
   return (
     <section
@@ -235,13 +241,7 @@ export default function DocumentsWorkspace({
         )}
         <div ref={below} className="flex shrink-0 grow flex-col">
           {!selecting && home && (
-            <ToCheckStrip
-              identity={identityId}
-              names={names}
-              phone={!wide}
-              area={below}
-              onOpen={leave}
-            />
+            <ToCheckStrip waiting={waiting.value} names={names} phone={!wide} onOpen={leave} />
           )}
           {!selecting && !emptyLibrary && (
             <header className="flex shrink-0 flex-wrap items-baseline gap-2 px-3 py-2">

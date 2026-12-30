@@ -7,6 +7,7 @@ import { EMPTY_FILTER } from './documentsApi';
 import type { SavedView } from './workspaceApi';
 import { SavedViewActions } from './SavedViews';
 import { useToCheck, useTotal } from './useDocumentCounts';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 type Destination = (typeof DOCUMENT_DESTINATIONS)[number];
@@ -30,6 +31,8 @@ function Count({ of }: { readonly of: number | undefined }) {
 interface NavigationProps {
   readonly identity: string;
   readonly views: readonly SavedView[];
+  readonly viewsFailed: boolean;
+  readonly onRetryViews: () => void;
   readonly compact?: boolean;
   /** Whether the column is on the page: a hidden one asks for no number. */
   readonly counting: boolean;
@@ -74,6 +77,19 @@ export function DocumentsNavigation(props: NavigationProps) {
     >
       {entry('library', compact ? null : <Count of={all} />)}
       {entry('inbox', compact ? null : <Count of={toCheck} />)}
+      {!compact && props.viewsFailed && (
+        <div role="alert" className="px-3 pt-4 text-xs text-text-muted">
+          <p className="pb-1">{t('documents.loadFailed')}</p>
+          <Button
+            variant="outline"
+            size="sm"
+            className="min-h-[44px] md:min-h-8"
+            onClick={props.onRetryViews}
+          >
+            {t('documents.workspace.retry')}
+          </Button>
+        </div>
+      )}
       {!compact && views.length > 0 && (
         <>
           <p className="px-3 pt-4 pb-1 text-xs text-text-muted">{t('documents.workspace.views')}</p>
@@ -108,7 +124,10 @@ function ViewRow({
 }) {
   const count = useTotal(identity, readDocumentQuery(view.query).filter, counting).data;
   return (
-    <div className="flex shrink-0 items-center rounded-lg text-text-muted hover:bg-surface-2 hover:text-text">
+    <div
+      data-view-row
+      className="flex shrink-0 items-center rounded-lg text-text-muted hover:bg-surface-2 hover:text-text"
+    >
       <Link to={savedViewHref(view)} onClick={onNavigate} className={cn(ROW, 'flex-1 pr-1')}>
         <Bookmark aria-hidden="true" className="size-4 shrink-0" />
         <span className="min-w-0 py-1 break-words">{view.name}</span>

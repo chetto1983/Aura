@@ -1,4 +1,4 @@
-import { useEffect, useState, type RefObject } from 'react';
+import { useLayoutEffect, useState, type RefObject } from 'react';
 
 /** Whether a change of height or order at area's top would move what the person is on: they are
  * further down the page, or the pointer, a finger or the focus is at or below it. */
@@ -11,32 +11,34 @@ function engaged(area: HTMLElement): boolean {
   return scrolled || hovering || area.matches(':active') || area.contains(document.activeElement);
 }
 
-/** useHeld gives the first value it gets, and each later one only once showing it moves nothing
- * under the person. area is what would move: the block that starts with what shows the value. */
-export function useHeld<T>(
-  latest: T | undefined,
-  area: RefObject<HTMLElement | null>,
-): T | undefined {
-  const [held, setHeld] = useState(latest);
-  if (held === undefined && latest !== undefined) setHeld(latest);
-  useEffect(() => {
+/** useHeld gives each value only once showing it moves nothing under the person; area is what would
+ * move: the block that starts with what shows the value. A value there when the page is drawn is
+ * shown with it. decided says the first one has been shown or held back. */
+export function useHeld<T>(latest: T | undefined, area: RefObject<HTMLElement | null>) {
+  const [state, setState] = useState(() => ({ decided: latest !== undefined, value: latest }));
+  useLayoutEffect(() => {
     const block = area.current;
     if (latest === undefined || !block) return;
-    const scroller = block.closest('[data-page-scroll]');
+    const take = () => {
+      const busy = engaged(block);
+      setState((current) => {
+        const value = busy ? current.value : latest;
+        return current.decided && current.value === value ? current : { decided: true, value };
+      });
+    };
+    take();
     let timer: number | undefined;
     // After the event, when the focus and the pointer are where they went.
     const later = () => {
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => {
-        if (!engaged(block)) setHeld(() => latest);
-      });
+      timer = window.setTimeout(take);
     };
+    const scroller = block.closest('[data-page-scroll]');
     const left = ['pointerleave', 'pointerup', 'pointercancel', 'focusout'];
     left.forEach((type) => {
       block.addEventListener(type, later);
     });
     scroller?.addEventListener('scroll', later);
-    later();
     return () => {
       window.clearTimeout(timer);
       left.forEach((type) => {
@@ -45,5 +47,5 @@ export function useHeld<T>(
       scroller?.removeEventListener('scroll', later);
     };
   }, [latest, area]);
-  return held ?? latest;
+  return state;
 }

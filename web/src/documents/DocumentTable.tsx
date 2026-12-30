@@ -86,31 +86,33 @@ export function DocumentTable({
   return (
     // The keyboard picks a row by its name or its box; this only widens what a pointer can hit.
     // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
-    <div className="min-h-96 flex-1 [&>*]:h-full" onClick={pickRow}>
-      <Theme fonts={false}>
-        <Locale words={documentsWords(i18n.language)}>
-          <DocumentsCellContext.Provider value={names}>
-            <SelectingContext.Provider value={selecting}>
-              <SelectionContext.Provider value={selection}>
-                <Grid
-                  data={rows.map((row) => ({ ...row }))}
-                  columns={columns}
-                  sortMarks={sortMarks}
-                  init={init}
-                  select={false}
-                  autoRowHeight={rows.some((row) => row.match !== undefined)}
-                  onFilterValue={(event: FilterValueEvent) => {
-                    onFilter(event.field, event.id);
-                  }}
-                  onOpenDocument={(event: OpenDocumentEvent) => {
-                    handlers.current.onOpen(event.id);
-                  }}
-                />
-              </SelectionContext.Provider>
-            </SelectingContext.Provider>
-          </DocumentsCellContext.Provider>
-        </Locale>
-      </Theme>
+    <div className="relative min-h-[min(24rem,50dvh)] flex-1" onClick={pickRow}>
+      <div className="absolute inset-0 [&>*]:h-full">
+        <Theme fonts={false}>
+          <Locale words={documentsWords(i18n.language)}>
+            <DocumentsCellContext.Provider value={names}>
+              <SelectingContext.Provider value={selecting}>
+                <SelectionContext.Provider value={selection}>
+                  <Grid
+                    data={rows.map((row) => ({ ...row }))}
+                    columns={columns}
+                    sortMarks={sortMarks}
+                    init={init}
+                    select={false}
+                    autoRowHeight={rows.some((row) => row.match !== undefined)}
+                    onFilterValue={(event: FilterValueEvent) => {
+                      onFilter(event.field, event.id);
+                    }}
+                    onOpenDocument={(event: OpenDocumentEvent) => {
+                      handlers.current.onOpen(event.id);
+                    }}
+                  />
+                </SelectionContext.Provider>
+              </SelectingContext.Provider>
+            </DocumentsCellContext.Provider>
+          </Locale>
+        </Theme>
+      </div>
     </div>
   );
 }

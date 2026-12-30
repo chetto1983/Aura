@@ -1,9 +1,10 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DocumentRow } from './documentsApi';
-import { renderDocuments, stubServer } from './documentsTestServer';
+import { gate, renderDocuments, stubServer } from './documentsTestServer';
 import type { SavedView } from './workspaceApi';
 import i18n from '@/i18n/i18n';
+import { PHONE_QUERY } from '@/shell/breakpoints';
 
 beforeEach(async () => {
   await act(() => i18n.changeLanguage('it'));
@@ -258,4 +259,110 @@ describe('back from a paper', () => {
       });
     },
   );
+});
+
+const scroller = () => {
+  const found = document.querySelector<HTMLElement>('[data-page-scroll]');
+  if (!found) throw new Error('the page has no scroller');
+  return found;
+};
+
+describe('the strip and what the person was reading', () => {
+  it('holds even its first papers from a person who scrolled while they loaded', async () => {
+    const server = stubServer();
+    server.toCheck = WAITING;
+    const held = gate((params) => params.get('inbox') === 'true');
+    held.close();
+    renderDocuments('/documents');
+    await listed();
+    scroller().scrollTop = 300;
+    held.open();
+    await waitFor(() => {
+      expect(within(nav()).getByRole('link', { name: /Da controllare\s*4/ })).toBeTruthy();
+    });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(strip()).toBeNull();
+    scroller().scrollTop = 0;
+    fireEvent.scroll(scroller());
+    expect(await screen.findByRole('region', { name: 'Da controllare' })).toBeTruthy();
+  });
+
+  it('does not come back on a phone with the paper just confirmed', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === PHONE_QUERY || query === '(max-width: 63.999rem)',
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    const server = stubServer();
+    server.toCheck = WAITING;
+    const { router, client } = renderDocuments('/documents');
+    await screen.findByRole('region', { name: 'Da controllare' });
+    await listed();
+    scroller().scrollTop = 240;
+    fireEvent.click(screen.getByRole('button', { name: /fattura_2026_031/ }));
+    server.toCheck = { rows: [paper('w2', 'casoni_istat.pdf')], total: 3 };
+    await act(() => client.invalidateQueries({ queryKey: ['documents'] }));
+    await act(() => router.navigate(-1));
+    const region = await screen.findByRole('region', { name: 'Da controllare' });
+    await listed();
+    expect(within(region).queryByText('offerta_estate')).toBeNull();
+    expect(within(region).getByText('3')).toBeTruthy();
+    await waitFor(() => {
+      expect(scroller().scrollTop).toBe(240);
+    });
+  });
+});
+
+describe('the column and its views', () => {
+  it('says it could not read the views, and tries again', async () => {
+    const server = stubServer();
+    server.views = [view('v1', 'Furgone', 'q=furgone')];
+    const original = fetch;
+    let failing = true;
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) =>
+      input === '/api/documents/views' && failing
+        ? Promise.resolve(new Response('{}', { status: 503 }))
+        : original(input, init),
+    );
+    renderDocuments('/documents');
+    const alert = await within(await screen.findByRole('navigation')).findByRole('alert');
+    expect(alert.textContent).toContain('Impossibile caricare l');
+    failing = false;
+    fireEvent.click(within(alert).getByRole('button', { name: 'Riprova' }));
+    expect(await within(nav()).findByRole('link', { name: /Furgone/ })).toBeTruthy();
+    expect(within(nav()).queryByRole('alert')).toBeNull();
+  });
+
+  it.each([
+    ['the next view', 'Alfa', /^Beta/],
+    ['the view before, after the last', 'Beta', /^Alfa/],
+    ['the papers to check, after the only one', 'Sola', /^Da controllare/],
+  ])('gives the focus to %s once a view is deleted', async (_to, deleted, next) => {
+    const server = stubServer();
+    let views = (deleted === 'Sola' ? ['Sola'] : ['Alfa', 'Beta']).map((name) =>
+      view(name, name, 'q=x'),
+    );
+    server.views = views;
+    const original = fetch;
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'DELETE') {
+        views = views.filter((item) => item.id !== deleted);
+        server.views = views;
+      }
+      return original(input, init);
+    });
+    renderDocuments('/documents');
+    const menu = await screen.findByRole('button', { name: `Altre opzioni: ${deleted}` });
+    menu.focus();
+    fireEvent.keyDown(menu, { key: 'Enter' });
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Elimina' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Conferma' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: `Altre opzioni: ${deleted}` })).toBeNull();
+    });
+    await waitFor(() => {
+      expect(document.activeElement).toBe(within(nav()).getByRole('link', { name: next }));
+    });
+  });
 });

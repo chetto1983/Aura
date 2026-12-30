@@ -1,32 +1,27 @@
-import { useId, type RefObject } from 'react';
+import { useId } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { DocumentCard } from './DocumentCard';
+import type { DocumentRow } from './documentsApi';
 import type { LabelNames } from './documentsModel';
-import { useToCheck } from './useDocumentCounts';
-import { useHeld } from './useHeld';
 
 /** On a phone the strip is rows, and more than these would push the list off the screen. */
 const PHONE_ROWS = 3;
 
 /** The newest papers to check, over the list. It is not there when nothing waits. */
 export function ToCheckStrip({
-  identity,
+  waiting,
   names,
   phone,
-  area,
   onOpen,
 }: {
-  readonly identity: string;
+  readonly waiting: { readonly rows: readonly DocumentRow[]; readonly total: number } | undefined;
   readonly names: LabelNames;
   readonly phone: boolean;
-  /** What would move if the strip changed: itself and the list under it. */
-  readonly area: RefObject<HTMLElement | null>;
   readonly onOpen: (id: string) => void;
 }) {
   const { t } = useTranslation();
   const heading = useId();
-  const waiting = useHeld(useToCheck(identity).data, area);
   if (!waiting || waiting.total === 0) return null;
   return (
     <section aria-labelledby={heading} className="shrink-0 px-3 pt-2 pb-3">
@@ -49,7 +44,7 @@ export function ToCheckStrip({
           phone
             ? 'flex flex-col gap-2'
             : // One line, each as wide as a column of the list; the rest scrolls sideways.
-              'scroll-rail -m-1 grid auto-cols-[max(11rem,calc((100%-4.375rem)/6))] grid-flow-col gap-3.5 overflow-x-auto p-1'
+              '-m-1 grid auto-cols-[max(11rem,calc((100%-4.375rem)/6))] grid-flow-col gap-3.5 overflow-x-auto p-1'
         }
       >
         {waiting.rows.slice(0, phone ? PHONE_ROWS : undefined).map((row) => (

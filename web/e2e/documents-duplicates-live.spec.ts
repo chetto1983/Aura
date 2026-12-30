@@ -71,9 +71,8 @@ test.describe('the duplicates of a document, live', () => {
         expect(hashes[0]).toMatch(/^[0-9a-f]{64}$/);
         expect(hashes[1]).toBe(hashes[0]);
 
-        await queued
-          .getByRole('button', { name: new RegExp(original.replace('.pdf', '')) })
-          .click();
+        // The row's own button: the cross beside it names the file too.
+        await queued.getByRole('button', { name: /^(?!Dismiss: )/ }).click();
         await expect(page.getByRole('heading', { name: copy, exact: true })).toBeVisible();
         const section = page.getByRole('region', { name: 'Duplicates' });
         await expect(section.getByRole('link')).toHaveText([original]);

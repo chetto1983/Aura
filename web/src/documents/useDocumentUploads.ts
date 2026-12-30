@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { refreshDocuments } from './documentQueries';
 import { errorMessage, type DocumentRow } from './documentsApi';
+import type { IngestionState } from './workspaceApi';
 import { getJSON } from '@/api/json';
 import { createFileManagerProvider } from '@/files/filesApi';
 
@@ -11,7 +12,11 @@ export interface UploadItem {
   readonly folder: string;
   readonly status: 'queued' | 'uploading' | 'waiting' | 'failed' | 'needs_file';
   readonly sourceKey?: string;
-  readonly uploadedAt?: string;
+  /** When the indexer had last answered as the upload ended, by the server's clock; empty when it
+   * had never answered. */
+  readonly observedAt?: string | undefined;
+  /** When an answer last gave this file a document: an older one without it says nothing. */
+  readonly foundAt?: number;
   /** The person has seen it understood: it goes when they leave the page. */
   readonly seen?: boolean;
   readonly error?: string | undefined;
@@ -58,8 +63,12 @@ function persist(identity: string, items: readonly UploadItem[]) {
 /** Aura says nothing more about a document it has read, or one the person has confirmed. */
 const settled = (row: DocumentRow) => row.fill !== undefined || row.reviewed_at !== undefined;
 
-export function useDocumentUploads(identity: string) {
+export function useDocumentUploads(identity: string, ingestion?: IngestionState | null) {
   const client = useQueryClient();
+  const indexer = useRef(ingestion);
+  useEffect(() => {
+    indexer.current = ingestion;
+  });
   const [state, setState] = useState(() => ({ identity, items: restored(identity) }));
   if (state.identity !== identity) setState({ identity, items: restored(identity) });
   const lifetime = useRef<{
@@ -123,7 +132,8 @@ export function useDocumentUploads(identity: string) {
           patch({
             status: 'waiting',
             sourceKey: uploaded.id.slice(1),
-            uploadedAt: new Date().toISOString(),
+            observedAt:
+              indexer.current === undefined ? undefined : (indexer.current?.observed_at ?? ''),
             file: undefined,
             error: undefined,
           });
@@ -171,6 +181,26 @@ export function useDocumentUploads(identity: string) {
     void refreshDocuments(client, identity);
     void client.invalidateQueries({ queryKey: ['document', identity] });
   }, [progress, identity, client]);
+
+  // A document that is no longer found was trashed, purged or renamed: its row goes with it. Only an
+  // answer newer than the one that had it says so: a failed or older one says nothing.
+  const { data, dataUpdatedAt, isPlaceholderData } = lookup;
+  useEffect(() => {
+    if (!data || isPlaceholderData) return;
+    const held = new Set(data.rows.map((row) => row.source_key));
+    change((current) => {
+      const next = current.flatMap((item) => {
+        if (item.status !== 'waiting' || !item.sourceKey || !keys.includes(item.sourceKey))
+          return [item];
+        const newer = dataUpdatedAt > (item.foundAt ?? 0);
+        if (held.has(item.sourceKey)) return [newer ? { ...item, foundAt: dataUpdatedAt } : item];
+        return newer && item.foundAt !== undefined ? [] : [item];
+      });
+      const same =
+        next.length === current.length && next.every((item, index) => item === current[index]);
+      return same ? current : next;
+    });
+  });
 
   return {
     items: items.map((item): IncomingFile => ({

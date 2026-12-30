@@ -4,7 +4,7 @@ import { EMPTY_FILTER, fetchDocuments, fetchTotal, type DocumentsFilter } from '
 /** How many papers to check the page shows over its list. */
 const STRIP_SIZE = 8;
 
-/** The column and the strip mount a moment apart: a write or the ingest still asks again at once. */
+/** A column that mounts again a moment later does not count again; a write or the ingest does. */
 const FRESH_MS = 5000;
 
 /** useToCheck reads the newest papers to check and how many there are: the strip over the list and
@@ -22,7 +22,8 @@ export function useToCheck(identity: string, enabled = true) {
       );
       return { rows, total };
     },
-    staleTime: FRESH_MS,
+    // Every change invalidates it, so stale means changed: the strip does not show that answer.
+    staleTime: Infinity,
     retry: false,
   });
 }

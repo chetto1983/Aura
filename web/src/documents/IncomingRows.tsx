@@ -23,14 +23,15 @@ type Phase =
   | 'failed'
   | 'needs_file';
 
-/** The indexer answers for the whole library, not for one file: it stopped with errors after the
- * upload and the file has still no document. If one appears later, the row follows it. */
+/** The indexer answers for the whole library, not for one file: it has answered since the upload,
+ * stopped with errors, and the file has still no document. If one appears later, the row follows. */
 function unreadable(item: IncomingFile, ingestion: IngestionState | null | undefined): boolean {
   return (
+    item.observedAt !== undefined &&
     ingestion?.status === 'ready' &&
     ingestion.in_progress === 0 &&
     ingestion.errors > 0 &&
-    Date.parse(ingestion.observed_at ?? '') > Date.parse(item.uploadedAt ?? '')
+    (ingestion.observed_at ?? '') > item.observedAt
   );
 }
 
@@ -42,7 +43,7 @@ function phaseOf(
   if (item.status !== 'waiting') return item.status;
   const { row } = item;
   if (!row) return unreadable(item, ingestion) ? 'unreadable' : 'reading';
-  if (row.fill === 'skipped') return 'done';
+  if (row.fill === 'skipped' || row.fill === 'before') return 'done';
   if (row.fill === 'filled' || row.reviewed_at !== undefined)
     return correspondent === undefined ? 'unrecognised' : 'understood';
   return 'reading';
