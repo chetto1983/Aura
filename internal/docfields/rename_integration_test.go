@@ -219,6 +219,35 @@ func TestAPaperRenamedAgainBackOrTrashedBeforeTheIngest(t *testing.T) {
 			}
 		})
 	}
+	// Until then its row is no paper of any type, and nobody confirmed it: a list by type, or of what
+	// was checked, would show a file that is in the trash.
+	t.Run("trashed once confirmed", func(t *testing.T) {
+		s, ctx, id, c := ingestedLibrary(t)
+		filledScan(t, s, ctx, id, c)
+		was := idOf(t, id, oldKey)
+		doc, err := s.Document(ctx, id, was)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if confirmed, err := s.ReviewDocument(ctx, id, was, refsOf(doc.Values)); err != nil || !confirmed {
+			t.Fatalf("confirmed %v, %v", confirmed, err)
+		}
+		row := func() map[string]any {
+			t.Helper()
+			rows, err := c.Query(ctx, "SELECT df_type, df_reviewed_at FROM IndexedDocument WHERE source_key = :k", map[string]any{"k": oldKey})
+			if err != nil || len(rows) != 1 {
+				t.Fatalf("the paper's row = %v, %v", rows, err)
+			}
+			return rows[0]
+		}
+		if held := row(); held["df_type"] == nil || held["df_reviewed_at"] == nil {
+			t.Fatalf("the row before the trash = %v, want a type and a review date", held)
+		}
+		rename(t, s, ctx, id, oldKey, TrashPrefix+"r1/"+oldKey)
+		if left := row(); left["df_type"] != nil || left["df_reviewed_at"] != nil {
+			t.Fatalf("the row of the trashed paper = %v, want neither", left)
+		}
+	})
 	t.Run("then deleted for good", func(t *testing.T) {
 		s, ctx, id, c := ingestedLibrary(t)
 		filledScan(t, s, ctx, id, c)

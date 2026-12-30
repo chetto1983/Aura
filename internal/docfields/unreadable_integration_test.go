@@ -70,6 +70,21 @@ func TestAFileThatCannotBeReadIsNotToCheck(t *testing.T) {
 	}
 }
 
+// One from before replaced by a locked one: the person's word would fill nothing, so the line that asks
+// for it does not count it.
+func TestAFileThatCannotBeReadIsNotAPaperFromBefore(t *testing.T) {
+	s, ctx, id, c := indexedLibrary(t)
+	oldPaper(t, c, "chat/a.pdf", "2026-10-01 10:00:00.000", "s1")
+	oldPaper(t, c, "chat/b.pdf", "2026-10-01 10:00:00.000", "s2")
+	if state := stateOf(t, s, ctx, id); state.Before != 2 {
+		t.Fatalf("state = %+v", state)
+	}
+	unreadable(t, c, "chat/a.pdf", "password")
+	if state := stateOf(t, s, ctx, id); state.Before != 1 {
+		t.Fatalf("state = %+v, want the one that can be read", state)
+	}
+}
+
 func TestARenameKeepsWhyAFileCannotBeRead(t *testing.T) {
 	s, ctx, id, c := ingestedLibrary(t)
 	ingest(t, c, id, oldKey, "scan0001.pdf", paperAt)
