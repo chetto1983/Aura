@@ -71,8 +71,8 @@ func (t *Telegram) handleTurn(ctx context.Context, bot botSender, chatID int64, 
 }
 
 // showTurn is handleTurn for a turn that already is one: the answer to an ended background job, which
-// has no message (job_answer.go).
-func (t *Telegram) showTurn(ctx context.Context, bot botSender, chatID int64, turn iter.Seq2[*agent.Event, error], inboundWasVoice bool) {
+// has no message (job_answer.go). It returns the consumer that showed the text.
+func (t *Telegram) showTurn(ctx context.Context, bot botSender, chatID int64, turn iter.Seq2[*agent.Event, error], inboundWasVoice bool) eventConsumer {
 	idgen := agui.NewIDGenerator()
 	runID := uuid.NewString()
 
@@ -130,6 +130,7 @@ func (t *Telegram) showTurn(ctx context.Context, bot botSender, chatID int64, tu
 	// to a voice note when ShouldSpeak. Skipped on a cancelled ctx (a /cancel mid-turn
 	// must not still produce a voice note) or when TTS is unconfigured.
 	t.speakIfNeeded(ctx, bot, to, rend, inboundWasVoice)
+	return rend
 }
 
 // speakIfNeeded synthesizes the rendered answer to a Telegram voice note when the

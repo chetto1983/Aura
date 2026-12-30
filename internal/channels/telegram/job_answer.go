@@ -36,6 +36,9 @@ func (t *Telegram) AnswerJob(ctx context.Context, identityID, conversationID, fa
 	if err != nil || !mine {
 		return false, false, err
 	}
+	if t.jobsWait(account.TelegramUserID) {
+		return true, false, nil
+	}
 	ctx, err = idempotency.WithWake(identityctx.WithIdentityID(ctx, identityID), identityID, conversationID, steer.SourceWorker, "")
 	if err != nil {
 		return true, false, fmt.Errorf("telegram job answer: %w", err)
@@ -57,21 +60,25 @@ func (t *Telegram) AnswerJob(ctx context.Context, identityID, conversationID, fa
 
 // startJobAnswer runs the prepared turn beside the poller, unless the chat is taken or the channel is
 // stopping. The conversation is let go when the turn ends, before a card it left is shown: the
-// person can answer one at once.
+// person can answer one at once. An answer is made only for a chat that can have it.
 func (t *Telegram) startJobAnswer(ctx context.Context, cancel context.CancelFunc, sender botSender, chatID int64, turn iter.Seq2[*agent.Event, error], unlock func()) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if t.stopping || !t.cmds.registerTurn(chatID, cancel) {
+	if isClosed(t.stopping) || !t.cmds.registerTurn(chatID, cancel) {
 		return false
 	}
 	t.wg.Go(func() {
 		defer cancel()
 		defer t.cmds.unregisterTurn(chatID)
 		defer unlock()
-		t.showTurn(ctx, sender, chatID, func(yield func(*agent.Event, error) bool) {
-			defer unlock()
-			turn(yield)
-		}, false)
+		if t.reaches(sender, chatID) {
+			shown := t.showTurn(ctx, sender, chatID, func(yield func(*agent.Event, error) bool) {
+				defer unlock()
+				turn(yield)
+			}, false)
+			unlock()
+			t.sendAgain(ctx, chatID, shown)
+		}
 		unlock()
 		t.deliverPendingTurn(ctx, sender, chatID)
 	})
