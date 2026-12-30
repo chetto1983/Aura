@@ -62,6 +62,17 @@ func (cs *childStaleness) Progress() {
 	cs.timer.Reset(cs.idle)
 }
 
+// ToolRunning stops the clock while a tool call the worker made runs: the batch's results come together,
+// when its last call ends, so three slow pages in a row were silence and the worker was reaped at work
+// (lab VM, 2026-12-30). A call has its own time limit and the worker its own; this deadline is for a model
+// that says nothing. The next event starts the clock again.
+func (cs *childStaleness) ToolRunning() {
+	if cs == nil || cs.timer == nil {
+		return
+	}
+	cs.timer.Stop()
+}
+
 // Stop releases the timer without firing cancel -- the normal-completion path
 // (deferred in runChild) so a finished worker leaves no timer/goroutine behind.
 // nil-safe; safe to call after a fire (Stop on an already-fired AfterFunc timer is

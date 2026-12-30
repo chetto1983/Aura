@@ -166,13 +166,9 @@ func TestFetch_JSONTakesTheTextLane(t *testing.T) {
 	if page.Warning != WarningRawContent {
 		t.Fatalf("warning = %q, want %q", page.Warning, WarningRawContent)
 	}
-	// No Title and no Links: producing either would mean parsing the bytes this lane
-	// exists precisely not to parse.
+	// No Title: producing one would mean parsing the bytes this lane exists precisely not to parse.
 	if page.Title != "" {
 		t.Fatalf("Title = %q, want empty on the text lane", page.Title)
-	}
-	if page.Links != nil {
-		t.Fatalf("Links = %v, want nil on the text lane", page.Links)
 	}
 	if page.URL == "" {
 		t.Fatal("URL must still be reported")

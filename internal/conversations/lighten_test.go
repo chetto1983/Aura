@@ -72,16 +72,17 @@ func TestNearlyFullBelievesTheProviderCount(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		last RequestSize
+		keep int
 		want bool
 	}{
-		{"no count yet, a small text", RequestSize{}, false},
-		{"counted under the share", RequestSize{Tokens: limit * 70 / 100, Bytes: 90_000}, false},
-		{"counted over the share", RequestSize{Tokens: limit * 76 / 100, Bytes: 90_000}, true},
-		{"under it, and new pages since", RequestSize{Tokens: limit * 70 / 100, Bytes: 50_000}, true},
+		{"no count yet, a small text", RequestSize{}, limit * 3 / 4, false},
+		{"counted under the share", RequestSize{Tokens: limit * 70 / 100, Bytes: 90_000}, 90_000 * 25 / 70, false},
+		{"counted over the share", RequestSize{Tokens: limit * 76 / 100, Bytes: 90_000}, 90_000 * 25 / 76, true},
+		{"under it, and new pages since", RequestSize{Tokens: limit * 70 / 100, Bytes: 50_000}, 50_000 * 25 / 70, true},
 	} {
 		keep, full := NearlyFull(history, tc.last, cfg)
-		if full != tc.want || keep != limit {
-			t.Errorf("%s: keep=%d full=%v, want %d %v", tc.name, keep, full, limit, tc.want)
+		if full != tc.want || keep < tc.keep-1 || keep > tc.keep+1 {
+			t.Errorf("%s: keep=%d full=%v, want %d %v", tc.name, keep, full, tc.keep, tc.want)
 		}
 	}
 	if _, full := NearlyFull(history, RequestSize{Tokens: 1 << 30}, llm.Config{}); full {

@@ -4,7 +4,6 @@ package web
 
 import (
 	"net/url"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -24,9 +23,9 @@ it as boilerplate. The quick brown fox jumps over the lazy dog repeatedly to pad
 <footer>FOOTER_FIXTURE_MARKER copyright 2026</footer>
 </body></html>`
 
-func TestExtractMarkdown_BodyAndLinks(t *testing.T) {
+func TestExtractMarkdown_BodyWithItsLinks(t *testing.T) {
 	pageURL, _ := url.Parse("https://src.example/article")
-	title, md, links, warning, err := ExtractMarkdown([]byte(richHTML), pageURL)
+	title, md, warning, err := ExtractMarkdown([]byte(richHTML), pageURL)
 	if err != nil {
 		t.Fatalf("ExtractMarkdown: %v", err)
 	}
@@ -42,15 +41,32 @@ func TestExtractMarkdown_BodyAndLinks(t *testing.T) {
 	if strings.Contains(md, "FOOTER_FIXTURE_MARKER") || strings.Contains(md, "NAVLINK_FIXTURE_MARKER") {
 		t.Errorf("markdown leaked nav/footer boilerplate: %q", md)
 	}
-	// Links must be deduped, absolute, resolved against pageURL.
-	if !containsStr(links, "https://src.example/relative/page") {
-		t.Errorf("relative link not resolved to absolute: %v", links)
+	for _, link := range []string{"[relative link](https://src.example/relative/page)", "[absolute link](https://other.example/abs)"} {
+		if !strings.Contains(md, link) {
+			t.Errorf("%s missing: %q", link, md)
+		}
 	}
-	if !containsStr(links, "https://other.example/abs") {
-		t.Errorf("absolute link missing: %v", links)
+}
+
+// TestExtractMarkdown_DescribesPictures: on a shop's page the pictures' addresses were more than half of
+// what the model read (lab VM, 2026-12-30).
+func TestExtractMarkdown_DescribesPictures(t *testing.T) {
+	pageURL, _ := url.Parse("https://shop.example/p")
+	page := strings.Replace(richHTML, "<p>A second", `<p><img src="/big.jpg?v=1" alt="Mini PC
+ (8C/16T) [front]" title="Mini PC (8C/16T)"><img src="data:image/png;base64,AAAA"><a href="/buy"><img src="/buy.png" alt="Buy"></a></p><p>A second`, 1)
+	_, md, _, err := ExtractMarkdown([]byte(page), pageURL)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if countStr(links, "https://src.example/relative/page") != 1 {
-		t.Errorf("duplicate link not deduped: %v", links)
+	for _, gone := range []string{"big.jpg", "data:image", "buy.png", "!["} {
+		if strings.Contains(md, gone) {
+			t.Errorf("%q still in %q", gone, md)
+		}
+	}
+	for _, want := range []string{"(image: Mini PC (8C/16T)", "(image: Buy)", "https://shop.example/buy", "genuine readable article body"} {
+		if !strings.Contains(md, want) {
+			t.Errorf("%q missing in %q", want, md)
+		}
 	}
 }
 
@@ -79,7 +95,7 @@ It links to an <a href="https://other.example/abs">external source</a> and to a
 
 func TestExtractMarkdown_StripsCitationNoise(t *testing.T) {
 	pageURL, _ := url.Parse("https://en.wikipedia.org/wiki/Knowledge_graph")
-	_, md, links, _, err := ExtractMarkdown([]byte(citeHTML), pageURL)
+	_, md, _, err := ExtractMarkdown([]byte(citeHTML), pageURL)
 	if err != nil {
 		t.Fatalf("ExtractMarkdown: %v", err)
 	}
@@ -95,13 +111,8 @@ func TestExtractMarkdown_StripsCitationNoise(t *testing.T) {
 	if strings.Contains(md, "From Wikipedia") {
 		t.Errorf("Wikipedia boilerplate line not stripped: %q", md)
 	}
-	for _, l := range links {
-		if strings.Contains(l, "#") {
-			t.Errorf("fragment-only link not filtered: %q (all: %v)", l, links)
-		}
-	}
-	if !containsStr(links, "https://other.example/abs") {
-		t.Errorf("absolute link missing after cleanup: %v", links)
+	if !strings.Contains(md, "(https://other.example/abs)") {
+		t.Errorf("absolute link missing after cleanup: %q", md)
 	}
 }
 
@@ -143,7 +154,7 @@ func TestExtractMarkdown_LowContentAfterCleanup(t *testing.T) {
 <li>` + strings.Repeat("REFERENCE_BULK citation text that dominates the raw page length. ", 40) + `</li>
 </ol>
 </article></body></html>`
-	_, md, _, warning, err := ExtractMarkdown([]byte(html), pageURL)
+	_, md, warning, err := ExtractMarkdown([]byte(html), pageURL)
 	if err != nil {
 		t.Fatalf("ExtractMarkdown: %v", err)
 	}
@@ -157,7 +168,7 @@ func TestExtractMarkdown_LowContentAfterCleanup(t *testing.T) {
 
 func TestExtractMarkdown_LowContent(t *testing.T) {
 	pageURL, _ := url.Parse("https://src.example/thin")
-	_, md, _, warning, err := ExtractMarkdown([]byte(`<html><body><p>tiny</p></body></html>`), pageURL)
+	_, md, warning, err := ExtractMarkdown([]byte(`<html><body><p>tiny</p></body></html>`), pageURL)
 	if err != nil {
 		t.Fatalf("low content must not be an error: %v", err)
 	}
@@ -165,18 +176,4 @@ func TestExtractMarkdown_LowContent(t *testing.T) {
 		t.Errorf("warning = %q, want low_content", warning)
 	}
 	_ = md // markdown may be short/empty but the call succeeds (D-22)
-}
-
-func containsStr(ss []string, want string) bool {
-	return slices.Contains(ss, want)
-}
-
-func countStr(ss []string, want string) int {
-	n := 0
-	for _, s := range ss {
-		if s == want {
-			n++
-		}
-	}
-	return n
 }

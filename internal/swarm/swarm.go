@@ -333,6 +333,10 @@ func runChild(ctx context.Context, rc RunConfig, budget *agent.Budget, idx int, 
 		}},
 	})
 
+	// The worker's own time limit ends a call in flight too, as it does in a chat (runner.Run): while a
+	// tool runs the inactivity clock is stopped.
+	boundedCtx, stopBound := budget.WithDeadline(workerCtx)
+	defer stopBound()
 	ic := agent.InvocationContext{
 		// A worker's events are consumed by the loop below and dumped to a per-child
 		// transcript; they never reach the Runner that writes a dispatch's `end` row.
@@ -340,7 +344,7 @@ func runChild(ctx context.Context, rc RunConfig, budget *agent.Budget, idx int, 
 		// itself — without it every worker tool call orphaned a `start`, and the
 		// reconciler stamped succeeded calls as indeterminate half an hour later
 		// (spike 099: 5/5 worker calls, 0/3 parent calls).
-		Ctx:       gateway.WithDelegatedDispatch(workerCtx),
+		Ctx:       gateway.WithDelegatedDispatch(boundedCtx),
 		RequestID: uuid.Must(uuid.NewV7()),
 		Budget:    budget,
 	}
@@ -356,7 +360,11 @@ func runChild(ctx context.Context, rc RunConfig, budget *agent.Budget, idx int, 
 		if ev == nil {
 			continue
 		}
-		staleness.Progress() // a worker that streams is a worker that is alive
+		if inv := ev.Actions.ToolInvocation; inv != nil && inv.Event == agent.ToolInvocationStart {
+			staleness.ToolRunning()
+		} else {
+			staleness.Progress() // a worker that streams is a worker that is alive
+		}
 		_ = dumpTranscript(rc.Cfg.RunDir, rc.ConvID, childID, *ev)
 		report.askedForChange = report.askedForChange || ev.AsksForChange(registry)
 		if ai := ev.Actions.AwaitingInput; ai != nil {

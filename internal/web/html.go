@@ -43,45 +43,45 @@ var converterCommentRe = regexp.MustCompile(`(?m)^\s*<!--THE END-->\s*$`)
 var wikiBoilerplateRe = regexp.MustCompile(`(?im)^\s*From Wikipedia, the free encyclopedia\s*$`)
 
 // ExtractMarkdown turns already-fetched, size-gated HTML bytes into clean markdown
-// plus deduped absolute links. It NEVER fetches — readability.FromReader runs on
+// with its links in it, absolute. It NEVER fetches — readability.FromReader runs on
 // the bytes the hardened transport already pulled, so the SSRF gate is never
 // bypassed (the self-fetching readability entry point is forbidden, T-07-22).
 // pageURL anchors relative link resolution (D-19). title is art.Title() only (no
 // byline/excerpt/site/time, D-18). Readable text shorter than lowContentRunes
 // returns markdown with warning=WarningLowContent and a nil error (D-22), unless the
 // page is a JavaScript shell with nothing to read: that is javascript_required.
-func ExtractMarkdown(body []byte, pageURL *url.URL) (title, markdown string, links []string, warning string, err error) {
-	title, markdown, links, warning, err = extractReadable(body, pageURL)
+func ExtractMarkdown(body []byte, pageURL *url.URL) (title, markdown, warning string, err error) {
+	title, markdown, warning, err = extractReadable(body, pageURL)
 	if err == nil && warning == WarningLowContent && isJavaScriptShell(body) {
-		return "", "", nil, "", errJavaScriptRequired()
+		return "", "", "", errJavaScriptRequired()
 	}
-	return title, markdown, links, warning, err
+	return title, markdown, warning, err
 }
 
-func extractReadable(body []byte, pageURL *url.URL) (title, markdown string, links []string, warning string, err error) {
+func extractReadable(body []byte, pageURL *url.URL) (title, markdown, warning string, err error) {
 	art, perr := readability.FromReader(bytes.NewReader(body), pageURL)
 	if perr != nil {
-		return "", "", nil, "", &WebError{Code: CodeExtractionFailed, Message: "could not extract readable content"}
+		return "", "", "", &WebError{Code: CodeExtractionFailed, Message: "could not extract readable content"}
 	}
 	title = art.Title()
 
 	if art.Node == nil {
-		return title, "", nil, WarningLowContent, nil
+		return title, "", WarningLowContent, nil
 	}
 
+	describeImages(art.Node)
 	md, cErr := convertNode(art.Node)
 	if cErr != nil {
-		return "", "", nil, "", &WebError{Code: CodeExtractionFailed, Message: "could not render readable content"}
+		return "", "", "", &WebError{Code: CodeExtractionFailed, Message: "could not render readable content"}
 	}
 	md = cleanMarkdown(md)
-	links = extractLinks(art.Node, pageURL)
 
 	// Re-evaluate low_content AFTER cleanup so a page that becomes thin once the
 	// citation/references noise is stripped is correctly flagged (D-22).
 	if utf8.RuneCountInString(strings.TrimSpace(md)) < lowContentRunes {
 		warning = WarningLowContent
 	}
-	return title, md, links, warning, nil
+	return title, md, warning, nil
 }
 
 // cleanMarkdown post-processes the converted markdown to match a cleaner web_fetch
@@ -125,41 +125,24 @@ func convertNode(node *html.Node) (string, error) {
 	return htmltomarkdown.ConvertString(buf.String())
 }
 
-// extractLinks walks the READABLE node tree (not the raw page) for <a href>,
-// resolves each against pageURL, and dedups into normalized absolute URL strings
-// (D-19 — strings, not {text,url} objects). A malformed href is skipped.
-func extractLinks(root *html.Node, pageURL *url.URL) []string {
-	seen := make(map[string]struct{})
-	var links []string
-	var walk func(*html.Node)
-	walk = func(n *html.Node) {
-		if n.Type == html.ElementNode && n.Data == "a" {
-			for _, a := range n.Attr {
-				if a.Key != "href" {
-					continue
-				}
-				raw := strings.TrimSpace(a.Val)
-				ref, perr := url.Parse(raw)
-				if perr != nil {
-					continue
-				}
-				// Skip fragment-only / intra-page anchors (e.g. #cite_note-*,
-				// #cite_ref-*, table-of-contents jumps): no scheme, no host, no
-				// path — just a fragment. They are not navigable targets (D-19).
-				if ref.Scheme == "" && ref.Host == "" && ref.Path == "" && ref.Fragment != "" {
-					continue
-				}
-				abs := pageURL.ResolveReference(ref).String()
-				if _, ok := seen[abs]; !ok {
-					seen[abs] = struct{}{}
-					links = append(links, abs)
-				}
-			}
-		}
-		for c := n.FirstChild; c != nil; c = c.NextSibling {
-			walk(c)
+// describeImages puts each picture's description in its place. Its address is dropped: a model cannot see a
+// picture by it, and on a shop's page the addresses were more than half of the text it read (lab VM,
+// 2026-12-30: 12,766 of 19,774 characters).
+func describeImages(n *html.Node) {
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		describeImages(c)
+	}
+	if n.Type != html.ElementNode || n.Data != "img" {
+		return
+	}
+	alt := ""
+	for _, a := range n.Attr {
+		if a.Key == "alt" {
+			alt = strings.Join(strings.Fields(a.Val), " ")
 		}
 	}
-	walk(root)
-	return links
+	n.Type, n.Data, n.DataAtom, n.Attr = html.TextNode, "", 0, nil
+	if alt != "" {
+		n.Data = "(image: " + alt + ")"
+	}
 }
