@@ -11,11 +11,12 @@ WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
 COPY web/ ./
-# The web TypeScript build includes src/__tests__, and two suites import a fixture
-# from the repo root: sseAdapter the captured AG-UI stream, projectStore the Studio
-# project the Go re-key check also reads. Copy only those fixtures into the paths
+# The web TypeScript build includes the tests, and three suites import a fixture from the
+# repo root that Go reads too: sseAdapter the captured AG-UI stream, projectStore the Studio
+# project, DocumentDetail.title the titles. Copy only those fixtures into the paths
 # the relative imports resolve to inside this stage.
 COPY internal/agui/testdata/golden-events.json /internal/agui/testdata/golden-events.json
+COPY internal/agui/testdata/document-titles.json /internal/agui/testdata/document-titles.json
 COPY internal/assets/testdata/studio-project.json /internal/assets/testdata/studio-project.json
 RUN npm run build
 
