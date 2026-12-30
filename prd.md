@@ -179,11 +179,22 @@ every gate it was sent through. The backup was read back unchanged. The run also
 board's pause and resume never mounted on the parent mux since they shipped (2026-10-07); both
 now reach the handler.
 
+**The skill fetch runs in the installing identity's box (2026-12-29, issue #419).** The
+`npx skills add`/`find` transport no longer runs in the daemon's process tree: it runs inside
+the installing identity's per-identity sandbox box — the same containment `shell_exec` gets —
+and only the staged `.claude/skills` tree crosses back, extracted under entry/size caps with
+symlinks refused, into the unchanged validation/write/audit path. There is no host fallback:
+without a wired box transport the install refuses. The `identity.create` gate above stays,
+because an install activates third-party instructions. Unit-proven against a fake box backend
+(identity resolution, shell-quoting, cleanup, hostile-tar refusal, fail-closed); this does not
+establish a live fetch on the lab VM, which is still owed before the point is called closed
+there.
+
 This does not establish:
 - that an admin's install is contained: it still runs as the daemon's user, root in the
   appliance image (`id` in the lab VM's `aura` container, 2026-10-10), and can read the
   daemon's environment. Closing that takes a non-root daemon or secrets mounted as files, not
-  a capability;
+  a capability; (superseded for the fetch itself by the 2026-12-29 paragraph above)
 - an owner rule in the store: the check is in the board's handlers, `scheduler_tasks` has no
   RLS, and the agent's `task` tool keeps its own owner scoping, not re-measured here;
 - background shells across identities, still open;

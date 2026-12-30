@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"testing"
 )
@@ -89,6 +90,11 @@ func pastValidation(t *testing.T, install func() error) (err error) {
 	t.Helper()
 	defer func() {
 		if r := recover(); r != nil {
+			// Only the nil-pool audit transaction is the expected boundary;
+			// any other panic is a failure, never a validation pass.
+			if !strings.Contains(string(debug.Stack()), "db.WithTx") {
+				panic(r)
+			}
 			err = nil
 		}
 	}()
@@ -356,28 +362,6 @@ func TestInstallerSearchDualFailure(t *testing.T) {
 	}
 }
 
-func TestExecCommandEnvDisablesTelemetry(t *testing.T) {
-	t.Setenv("DO_NOT_TRACK", "0")
-	t.Setenv("GIT_TERMINAL_PROMPT", "1")
-	lastValue := func(env []string, key string) string {
-		prefix := key + "="
-		value := ""
-		for _, entry := range env {
-			if after, ok := strings.CutPrefix(entry, prefix); ok {
-				value = after
-			}
-		}
-		return value
-	}
-	env := execCommandEnv()
-	if got := lastValue(env, "DO_NOT_TRACK"); got != "1" {
-		t.Fatalf("DO_NOT_TRACK = %q, want 1", got)
-	}
-	if got := lastValue(env, "GIT_TERMINAL_PROMPT"); got != "0" {
-		t.Fatalf("GIT_TERMINAL_PROMPT = %q, want 0", got)
-	}
-}
-
 // fakeAddMulti returns a CommandRunner that stages SEVERAL skill dirs under
 // <dir>/.claude/skills/, exactly as `npx skills add <monorepo>` does when the source
 // ships many skills and the caller named none (measured 2026-09-04: one such source
@@ -470,5 +454,95 @@ func TestInstallChecklistFiveItems(t *testing.T) {
 		if strings.Contains(strings.ToLower(it.Label), "ignore-scripts") {
 			t.Fatalf("checklist must NOT mention --ignore-scripts, found %q", it.Label)
 		}
+	}
+}
+
+// TestInstallerFetchRunsAsScopedIdentity proves the production transport seam:
+// Install hands the fetch the identity Installer.For scoped to, and the staged
+// tree the fetch materializes goes through the same validation boundary.
+func TestInstallerFetchRunsAsScopedIdentity(t *testing.T) {
+	t.Parallel()
+	w, _ := newTestWriter(t)
+	var gotIdentity, gotSource string
+	inst := NewInstaller(InstallerConfig{
+		Writer: w,
+		Fetch: func(_ context.Context, identity, source, workDir string) error {
+			gotIdentity, gotSource = identity, source
+			dir := filepath.Join(workDir, ".claude", "skills", "box-skill")
+			if err := os.MkdirAll(dir, 0o750); err != nil {
+				return err
+			}
+			md := "---\nname: box-skill\ndescription: fetched in the box\ntype: instruction\n---\nbody"
+			return os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte(md), 0o600)
+		},
+		Blocklist:    []string{"<|im_start|>"},
+		BodyCapBytes: 32,
+	})
+	scoped, err := inst.For("identity-9")
+	if err != nil {
+		t.Fatalf("For: %v", err)
+	}
+	if err := pastValidation(t, func() error {
+		_, err := scoped.Install(t.Context(), "owner/box-skill", AuditActor{ActorID: "operator", IdentityID: "identity-9"})
+		return err
+	}); err != nil {
+		t.Fatalf("install did not reach validation: %v", err)
+	}
+	if gotIdentity != "identity-9" || gotSource != "owner/box-skill" {
+		t.Fatalf("fetch identity/source = %q/%q, want identity-9/owner/box-skill", gotIdentity, gotSource)
+	}
+}
+
+// TestInstallerWithoutTransportRefuses proves there is no daemon fallback: an
+// Installer with neither the box transport nor a test fake refuses to install
+// and to run the catalog CLI fallback (issue #419).
+func TestInstallerWithoutTransportRefuses(t *testing.T) {
+	t.Setenv(externalDiscoveryEnv, "")
+	w, _ := newTestWriter(t)
+	inst := NewInstaller(InstallerConfig{
+		Writer: w,
+		CatalogSearch: func(context.Context, string) ([]CatalogHit, error) {
+			return nil, errors.New("catalog API down")
+		},
+		Blocklist:    []string{"<|im_start|>"},
+		BodyCapBytes: 32,
+	})
+	if _, err := inst.Install(t.Context(), "owner/repo", AuditActor{ActorID: "cli"}); err == nil ||
+		!strings.Contains(err.Error(), "no sandbox transport") {
+		t.Fatalf("Install without transport = %v, want a sandbox-transport refusal", err)
+	}
+	if _, err := inst.Search(t.Context(), "docx"); err == nil ||
+		!strings.Contains(err.Error(), "no sandbox transport") {
+		t.Fatalf("Search fallback without transport = %v, want a sandbox-transport refusal", err)
+	}
+}
+
+// TestInstallerSearchFallbackRunsAsCallerIdentity proves the catalog CLI fallback
+// receives the scoped caller identity, not the shared installer's empty field.
+func TestInstallerSearchFallbackRunsAsCallerIdentity(t *testing.T) {
+	t.Setenv(externalDiscoveryEnv, "")
+	w, _ := newTestWriter(t)
+	var gotIdentity string
+	inst := NewInstaller(InstallerConfig{
+		Writer: w,
+		Find: func(_ context.Context, identity, _ string) (string, error) {
+			gotIdentity = identity
+			return "owner/docx 12K installs", nil
+		},
+		CatalogSearch: func(context.Context, string) ([]CatalogHit, error) {
+			return nil, errors.New("catalog API down")
+		},
+		Blocklist:    []string{"<|im_start|>"},
+		BodyCapBytes: 32,
+	})
+	scoped, err := inst.For("identity-7")
+	if err != nil {
+		t.Fatalf("For: %v", err)
+	}
+	if _, err := scoped.Search(t.Context(), "docx"); err != nil {
+		t.Fatalf("Search: %v", err)
+	}
+	if gotIdentity != "identity-7" {
+		t.Fatalf("fallback identity = %q, want identity-7", gotIdentity)
 	}
 }
