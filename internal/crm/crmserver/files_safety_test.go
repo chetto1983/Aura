@@ -41,7 +41,7 @@ func TestDisguisedPage(t *testing.T) {
 		f.refused("upload-file", `{"upload_id":"`+announced.UploadID+`"}`, "non è di un tipo che si può allegare")
 		// Neither its address nor a text makes a file of it.
 		id := strings.TrimSuffix(announced.UploadID, ".png")
-		f.refused("create-note-tool", noteWith(t, "[a](http://crm.test/media/"+id+")"), "non si può usare qui")
+		f.refused("create-note-tool", noteWith(t, "[a](http://crm.test/media/"+id+")"), "è stato rifiutato")
 	}
 	if len(f.held()) != 0 {
 		t.Errorf("the bucket holds %v", f.held())

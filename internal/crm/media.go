@@ -120,6 +120,12 @@ func (s *Store) ReceiveFile(ctx context.Context, uploadID string, body io.Reader
 	if id == "" {
 		return ErrFileGone
 	}
+	// Before a byte is read. The UPDATE below is what guards the place.
+	if isAwaited, err := s.isAwaited(ctx, id); err != nil {
+		return err
+	} else if !isAwaited {
+		return ErrFileGone
+	}
 	received, err := receive(body)
 	if err != nil {
 		return err
@@ -142,6 +148,15 @@ func (s *Store) ReceiveFile(ctx context.Context, uploadID string, body io.Reader
 		return nil
 	}
 	return files.Put(ctx, objectKey(id, object), received.content, received.size, received.kind.mime)
+}
+
+// isAwaited says whether the file's bytes are still to come.
+func (s *Store) isAwaited(ctx context.Context, id string) (bool, error) {
+	read, err := s.query(ctx, `SELECT 1 FROM media WHERE uuid = $1 AND collection_name = '`+pending+`' AND mime_type IS NULL`, []any{id})
+	if err != nil {
+		return false, fmt.Errorf("read the row of a file: %w", err)
+	}
+	return len(read) > 0, nil
 }
 
 // awaited is the uuid of the file an upload id is about, empty when it is no upload id.

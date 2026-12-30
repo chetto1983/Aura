@@ -157,17 +157,9 @@ func (s *Store) home(ctx context.Context, c Caller, texts map[string]formatted) 
 	for _, text := range texts {
 		all = append(all, text.kept, text.again)
 	}
-	named := filesNamed(all...)
-	if len(named) == 0 {
-		return nil
-	}
-	read, err := s.query(ctx, `SELECT uuid::text AS id FROM media WHERE workspace_id = $1 AND uuid = ANY ($2::uuid[])`, []any{c.WorkspaceID, named})
-	if err != nil {
-		return fmt.Errorf("read the files a text names: %w", err)
-	}
-	files := make([]string, len(read))
-	for i, row := range read {
-		files[i], _ = row["id"].(string)
+	files, err := s.filesAmong(ctx, c, filesNamed(all...))
+	if err != nil || len(files) == 0 {
+		return err
 	}
 	for code, text := range texts {
 		text.kept, text.again = keptLinks(text.kept, s.options.BaseURL, files), keptLinks(text.again, s.options.BaseURL, files)
@@ -177,6 +169,22 @@ func (s *Store) home(ctx context.Context, c Caller, texts map[string]formatted) 
 		texts[code] = text
 	}
 	return nil
+}
+
+// filesAmong are those of the named uuids that are files of the workspace.
+func (s *Store) filesAmong(ctx context.Context, c Caller, named []string) ([]string, error) {
+	if len(named) == 0 {
+		return nil, nil
+	}
+	read, err := s.query(ctx, `SELECT uuid::text AS id FROM media WHERE workspace_id = $1 AND uuid = ANY ($2::uuid[])`, []any{c.WorkspaceID, named})
+	if err != nil {
+		return nil, fmt.Errorf("read the files a text names: %w", err)
+	}
+	files := make([]string, len(read))
+	for i, row := range read {
+		files[i], _ = row["id"].(string)
+	}
+	return files, nil
 }
 
 // fileMoves are the files that a save gives to its record, and those that its texts no longer link.
@@ -234,7 +242,11 @@ func (s *Store) moves(ctx context.Context, c Caller, e Entity, w Write, held hol
 		case row["own"] == true || !isLinked:
 		case row["free"] == true && row["good"] == true:
 			moves.claimed = append(moves.claimed, id)
-		case by[id].ID != "":
+		case by[id].ID == "":
+		case row["free"] == true:
+			wrong.add(customFieldsArgument+"."+by[id].Code, by[id].Name,
+				"uno dei file collegati non è arrivato o è stato rifiutato: caricalo di nuovo.")
+		default:
 			wrong.add(customFieldsArgument+"."+by[id].Code, by[id].Name,
 				"uno dei file collegati non si può usare qui, perché è di un altro record o di un'altra persona: caricalo di nuovo.")
 		}

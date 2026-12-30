@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -164,5 +166,43 @@ func TestLinksToFiles(t *testing.T) {
 	}
 	if got := filesNamed(`<a href="/media/`+two+`">a</a>`, `<img data-id="`+one+`" src="/media/`+two+`">`); fmt.Sprint(got) != fmt.Sprint([]string{two, one}) {
 		t.Errorf("the files named are %v", got)
+	}
+}
+
+// An archive is refused for its entries before its directory is read: one of 10 MiB holds enough of them to
+// take tens of megabytes.
+func TestAnArchiveOfTooManyEntriesIsRefused(t *testing.T) {
+	entries := func(count int) []byte {
+		names := []string{"[Content_Types].xml", "word/document.xml"}
+		for i := len(names); i < count; i++ {
+			names = append(names, fmt.Sprintf("word/%d", i))
+		}
+		return archive(t, names...)
+	}
+	typed := func(content []byte) bool {
+		kind, isGood := typeOfContent(bytes.NewReader(content), int64(len(content)))
+		if isGood && kind != docxType {
+			t.Errorf("typed as %v", kind)
+		}
+		return isGood
+	}
+	if !typed(entries(mostArchived)) || typed(entries(mostArchived+1)) {
+		t.Errorf("the most entries an archive may have is not %d", mostArchived)
+	}
+
+	// An end record that says one entry: the directory would be read whole all the same.
+	huge := entries(60_000)
+	lying := slices.Clone(huge)
+	end := bytes.LastIndex(lying, []byte("PK\x05\x06"))
+	binary.LittleEndian.PutUint16(lying[end+8:], 1)
+	binary.LittleEndian.PutUint16(lying[end+10:], 1)
+	for name, content := range map[string][]byte{"honest": huge, "lying": lying} {
+		var before, after runtime.MemStats
+		runtime.ReadMemStats(&before)
+		isGood := typed(content)
+		runtime.ReadMemStats(&after)
+		if took := after.TotalAlloc - before.TotalAlloc; isGood || took > 1<<20 {
+			t.Errorf("%s: taken %t, %d bytes allocated for %d of archive", name, isGood, took, len(content))
+		}
 	}
 }

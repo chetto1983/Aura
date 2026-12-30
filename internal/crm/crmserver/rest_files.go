@@ -27,6 +27,7 @@ const (
 	noSuchFile  = "Il file non c'è più."
 	uploadTaken = "Questo caricamento è già stato fatto o è scaduto: ricomincia dal file."
 	tooHeavy    = "Il file supera 10 MB."
+	notWhole    = "Il file non è arrivato intero: riprova."
 )
 
 // uploadPatience is how long the bytes of a file may take to arrive.
@@ -37,9 +38,15 @@ func addFileRoutes(mux *http.ServeMux, store *crm.Store) {
 		if !signedFor(w, r, store, crm.PurposeUpload) {
 			return
 		}
-		body := &timedBody{r.Body, http.NewResponseController(w)}
+		body := &timedBody{Reader: r.Body, connection: http.NewResponseController(w)}
 		_ = body.connection.SetReadDeadline(time.Now().Add(uploadPatience))
 		if err := store.ReceiveFile(r.Context(), r.PathValue("upload"), body); err != nil {
+			// A sender that stops halfway, or is too slow, is no failure of the CRM.
+			if body.cut != nil {
+				slog.Warn("crm: a file did not arrive whole", "error", body.cut)
+				writeMessage(w, http.StatusRequestTimeout, notWhole)
+				return
+			}
 			refuseFile(w, r, err, http.StatusConflict, uploadTaken)
 			return
 		}
@@ -77,12 +84,17 @@ func addFileRoutes(mux *http.ServeMux, store *crm.Store) {
 type timedBody struct {
 	io.Reader
 	connection *http.ResponseController
+	// cut is why the body ended before its end, if it did.
+	cut error
 }
 
 func (b *timedBody) Read(into []byte) (int, error) {
 	n, err := b.Reader.Read(into)
 	if err != nil {
 		_ = b.connection.SetReadDeadline(time.Time{})
+		if err != io.EOF {
+			b.cut = err
+		}
 	}
 	return n, err
 }

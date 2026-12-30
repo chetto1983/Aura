@@ -108,8 +108,37 @@ func typeOfContent(content io.ReaderAt, size int64) (fileType, bool) {
 	return docType, isWordDocument(content, head)
 }
 
+// mostArchived is how many entries the archive of an Office document may have.
+const mostArchived = 5000
+
+// centralHeader begins each entry of an archive's directory.
+var centralHeader = []byte("PK\x01\x02")
+
+// isOverfull says whether content holds more entry headers than an archive may. archive/zip reads a
+// directory to its last header whatever count the archive gives, so they are counted as bytes before it
+// reads any. One that cannot be read counts as overfull.
+func isOverfull(content io.ReaderAt, size int64) bool {
+	from, buffer := io.NewSectionReader(content, 0, size), make([]byte, 32<<10)
+	for count, kept := 0, 0; ; {
+		n, err := from.Read(buffer[kept:])
+		n += kept
+		count += bytes.Count(buffer[:n], centralHeader)
+		if count > mostArchived {
+			return true
+		}
+		if err != nil {
+			return err != io.EOF
+		}
+		// A header cut in two is counted with what follows: too few bytes are kept to count one twice.
+		kept = copy(buffer, buffer[max(0, n-len(centralHeader)+1):n])
+	}
+}
+
 // officeType tells which of the three an archive is, by the folder of its main part.
 func officeType(content io.ReaderAt, size int64) (fileType, bool) {
+	if isOverfull(content, size) {
+		return fileType{}, false
+	}
 	archive, err := zip.NewReader(content, size)
 	if err != nil || !slices.ContainsFunc(archive.File, func(f *zip.File) bool { return f.Name == "[Content_Types].xml" }) {
 		return fileType{}, false

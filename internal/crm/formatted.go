@@ -71,6 +71,8 @@ func (s *Store) restating(ctx context.Context, c Caller, e Entity, id string, w 
 	if err != nil {
 		return Write{}, err
 	}
+	// refused is what was sent and what is stored of the texts that our reader does not take.
+	refused := map[string][2]string{}
 	for _, f := range w.fields {
 		done, brought := w.formatted[f.Code]
 		stored := held[f.ID].TextValue
@@ -79,10 +81,7 @@ func (s *Store) restating(ctx context.Context, c Caller, e Entity, id string, w 
 		}
 		if done.err != nil {
 			sent, _ := scalarText(opened(w.Custom[f.Code]))
-			if sent = unsigned(sent); sent == stored.String || sent == answeredHTML(stored.String) {
-				done.kept = stored.String
-				w.formatted[f.Code] = done
-			}
+			refused[f.Code] = [2]string{unsigned(sent), stored.String}
 			continue
 		}
 		if again, err := readRichText(ctx, stored.String, e.Type == "task"); err == nil {
@@ -93,5 +92,32 @@ func (s *Store) restating(ctx context.Context, c Caller, e Entity, id string, w 
 	if ctx.Err() != nil {
 		return w, ctx.Err()
 	}
-	return w, s.home(ctx, c, w.formatted)
+	if err := s.home(ctx, c, w.formatted); err != nil {
+		return w, err
+	}
+	// After home, which is not to rewrite what stays as it is.
+	for code, text := range refused {
+		sent, stored := text[0], text[1]
+		same, err := s.isSentBack(ctx, c, sent, stored)
+		if err != nil {
+			return w, err
+		}
+		if same {
+			done := w.formatted[code]
+			done.kept = stored
+			w.formatted[code] = done
+		}
+	}
+	return w, nil
+}
+
+// isSentBack says whether a text is the stored one as an answer shows it, whatever the address each file
+// is at: the cockpit sends back its own.
+func (s *Store) isSentBack(ctx context.Context, c Caller, sent, stored string) (bool, error) {
+	files, err := s.filesAmong(ctx, c, filesNamed(sent, stored))
+	if err != nil {
+		return false, err
+	}
+	written := func(text string) string { return keptLinks(text, s.options.BaseURL, files) }
+	return written(sent) == written(stored) || written(sent) == written(answeredHTML(stored)), nil
 }
