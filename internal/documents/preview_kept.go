@@ -67,13 +67,15 @@ func NewKeptPreviews(draw PreviewDrawer, objects PreviewObjects) *KeptPreviews {
 // Preview returns the picture of the document whose indexed bytes have contentHash, kept or drawn
 // now. The caller has already found the document in identityID's library.
 func (k *KeptPreviews) Preview(ctx context.Context, identityID, fileName, contentHash string, open PreviewSource) (Picture, error) {
-	if kind, _ := previewKind(fileName); kind == "" {
+	kind, _ := previewKind(fileName)
+	if kind == "" {
 		return Picture{}, ErrPreviewUnsupported
 	}
 	if contentHash == "" {
 		body, err := k.draw.Preview(ctx, identityID, fileName, open)
 		return Picture{PNG: body}, err
 	}
+	drawing := identityID + "/" + contentHash + "/" + kind
 	for {
 		leading := false
 		flight := k.flights.DoChan(identityID+"/"+contentHash, func() (picture any, err error) {
@@ -82,9 +84,10 @@ func (k *KeptPreviews) Preview(ctx context.Context, identityID, fileName, conten
 			defer func() {
 				if broken := recover(); broken != nil {
 					picture, err = Picture{}, fmt.Errorf("%w: the drawing panicked: %v", ErrPreviewInvalid, broken)
+					k.remember(ctx, drawing, err)
 				}
 			}()
-			return k.keptOrDrawn(ctx, identityID, fileName, contentHash, open)
+			return k.keptOrDrawn(ctx, identityID, fileName, contentHash, drawing, open)
 		})
 		select {
 		case <-ctx.Done():
@@ -99,7 +102,7 @@ func (k *KeptPreviews) Preview(ctx context.Context, identityID, fileName, conten
 	}
 }
 
-func (k *KeptPreviews) keptOrDrawn(ctx context.Context, identityID, fileName, contentHash string, open PreviewSource) (Picture, error) {
+func (k *KeptPreviews) keptOrDrawn(ctx context.Context, identityID, fileName, contentHash, drawing string, open PreviewSource) (Picture, error) {
 	key := objectstore.DocumentPreviewKey(contentHash)
 	body, err := k.kept(ctx, identityID, key)
 	if err == nil {
@@ -111,8 +114,6 @@ func (k *KeptPreviews) keptOrDrawn(ctx context.Context, identityID, fileName, co
 	if !objectstore.IsNotFound(err) {
 		slog.Warn("documents: a kept picture cannot be used and is drawn again", "identity_id", identityID, "key", key, "err", err)
 	}
-	kind, _ := previewKind(fileName)
-	drawing := identityID + "/" + contentHash + "/" + kind
 	if err := k.failure(drawing); err != nil {
 		return Picture{}, err
 	}
