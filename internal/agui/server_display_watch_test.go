@@ -59,6 +59,22 @@ func TestASubjectCannotEscapeThePlainTextBlock(t *testing.T) {
 	}
 }
 
+// The block names its language, which the cockpit draws as Aura's own words (web/src/chat/rehypeQuoted.ts),
+// whether the subject holds markup or not.
+func TestTheBlockOfAWatchRecordIsNoCode(t *testing.T) {
+	t.Parallel()
+	for quoted, want := range map[string]string{
+		"«Tetto»: ha scritto Ada.":        "```quoted\n«Tetto»: ha scritto Ada.\n```",
+		"«<b>Tetto</b>»: ha scritto Ada.": "```quoted\n«<b>Tetto</b>»: ha scritto Ada.\n```",
+		"«```»: ha scritto Ada.":          "````quoted\n«```»: ha scritto Ada.\n````",
+	} {
+		got := snapshotContent(llm.Message{Role: llm.RoleAssistant, Content: agent.FrameUntrustedPromptContent(agent.WatchRecordSource, quoted)})
+		if got != want {
+			t.Errorf("the cockpit gets %q, want %q", got, want)
+		}
+	}
+}
+
 type watchSearchStore struct {
 	errConvStore
 	content string
