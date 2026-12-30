@@ -3,6 +3,7 @@ package agui
 import (
 	"strings"
 
+	"github.com/chetto1983/aura/internal/agent"
 	"github.com/chetto1983/aura/internal/arcadedb"
 )
 
@@ -111,6 +112,10 @@ func displayGraphProperties(properties map[string]any) map[string]any {
 		if !strings.EqualFold(key, "embedding") {
 			out[key] = value
 		}
+	}
+	// A conversation turn's text, which the page prints to a person.
+	if content, ok := out["content"].(string); ok {
+		out["content"] = agent.PlainRecord(content)
 	}
 	return out
 }

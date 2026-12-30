@@ -15,7 +15,7 @@ import (
 
 const (
 	unanswered = "Ada Rossi non ha ancora risposto alla tua mail «uno» del 21 dicembre.\nVuoi che prepari un sollecito?"
-	lost       = "Non trovo più la tua mail «uno» nella posta: smetto di seguirla."
+	lost       = "Non trovo più la mail «uno» nella posta: smetto di seguirla."
 )
 
 func anchorReads(mail *fakeGofer) (n int) {
@@ -27,14 +27,14 @@ func anchorReads(mail *fakeGofer) (n int) {
 	return n
 }
 
-func TestTickReadsTheAnchorOnlyOfARowAboutToExpire(t *testing.T) {
+func TestTickReadsTheAnchorOnlyOfAMailItTells(t *testing.T) {
 	answered := due(2, "a1", "t-2", "due")
 	w, _, mail := world(watched(1, "a1", "t-1", "s"), answered, expired(3, "a1", "t-3", "s"), undelivered(4), due(5, "a2", "t-5", "uno"))
 	replyFrom(mail, "a1", "t-2", "Ada", tickNow.Add(-time.Minute))
 	if got := tick(t, w).Notice; got != "1. Ada ha risposto alla tua mail «due».\n\n2. "+unanswered {
 		t.Fatalf("notice %q", got)
 	}
-	if anchorReads(mail) != 1 || mail.count("read_message a2/t-5") != 1 {
+	if anchorReads(mail) != 2 || mail.count("read_message a1/t-2") != 1 || mail.count("read_message a2/t-5") != 1 {
 		t.Fatalf("calls %v", mail.calls)
 	}
 	// Nor is it read while the notice has to wait for working hours.
@@ -254,7 +254,7 @@ func TestTickTwiceAtOnceTellsAGoneConversationOnce(t *testing.T) {
 	}
 }
 
-// Anchors are read for the lines the notice has room for, no more.
+// An anchor is read for each line the notice has room for, no more.
 func TestTickReadsNoMoreAnchorsThanItCanTell(t *testing.T) {
 	var rows []Follow
 	for i := range 13 {
@@ -263,7 +263,7 @@ func TestTickReadsNoMoreAnchorsThanItCanTell(t *testing.T) {
 	w, _, mail := world(rows...)
 	replyFrom(mail, "a1", "t-12", "Ada", tickNow.Add(-time.Minute))
 	out := tick(t, w)
-	if anchorReads(mail) != noticeItems-1 || out.Summary != "open=13 answered=1 removed=0 expired=9 unread=none" {
+	if anchorReads(mail) != noticeItems || out.Summary != "open=13 answered=1 removed=0 expired=9 unread=none" {
 		t.Fatalf("%d anchors, %q", anchorReads(mail), out.Summary)
 	}
 	if out = tick(t, w); out.Summary != "open=3 answered=0 removed=0 expired=3 unread=none" {

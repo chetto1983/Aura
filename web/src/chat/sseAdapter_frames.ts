@@ -239,6 +239,7 @@ export interface SnapshotMessage {
   readonly record?: unknown;
   /** What that message told of the person's followed mail. */
   readonly follows?: unknown;
+  readonly followsNote?: unknown;
   /** When the turn was stored, RFC 3339. Only on a read that names its part. */
   readonly createdAt?: unknown;
 }

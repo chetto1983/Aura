@@ -121,7 +121,7 @@ describe('WaitingSection', () => {
     await waitFor(() => {
       expect(screen.queryByRole('link', { name: 'Offerta' })).toBeNull();
     });
-    expect(screen.getByRole('alert')).toHaveTextContent('Non più disponibile');
+    expect(screen.getByRole('alert')).toHaveTextContent('Nel frattempo è cambiato qualcosa');
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
     await act(() => client.invalidateQueries({ queryKey: ['mail-follows'] }));
     await waitFor(() => {

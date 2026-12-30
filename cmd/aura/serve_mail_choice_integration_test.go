@@ -118,7 +118,7 @@ func TestAFollowedMailFollowsTheChoiceToThePhone(t *testing.T) {
 		t.Errorf("what Telegram told reads %+v", got)
 	}
 	follows.during = nil
-	const line = "Mario ha risposto alla tua mail «<b>Ricambi</b> & co 🎂».\n\nLa tua mail (senza oggetto) a Ada non risulta consegnata."
+	const line = "Mario ha risposto alla tua mail «<b>Ricambi</b> & co 🎂».\n\nLa tua mail senza oggetto a Ada non risulta consegnata."
 	second := sweep("the next sweep", reports("after the choice", "stdout"), line, 1, 1, 1)
 	want := push.RunNotice{ConversationID: main, Kind: push.RunFollowedMail, Text: line}
 	if got := reads(owner, second); got != want {

@@ -75,7 +75,7 @@ func TestFollowFeedbackToasts(t *testing.T) {
 		"ma|7|y": "Non più disponibile",
 		mailfollow.AnswerData(7, mailfollow.ActionDrop):     "Va bene, non la seguo più",
 		mailfollow.AnswerData(7, mailfollow.ActionLater):    "Te lo ricordo venerdì 26 dicembre",
-		mailfollow.AnswerData(7, mailfollow.ActionContinue): "Va bene, la seguo ancora. Te lo ricordo venerdì 26 dicembre",
+		mailfollow.AnswerData(7, mailfollow.ActionContinue): "La seguo ancora. Se non arriva altro te lo dico venerdì 26 dicembre",
 	} {
 		if got := pressFollow(t, tg, owner.TelegramUserID, data); got != want {
 			t.Errorf("%q answered %q, want %q", data, got, want)

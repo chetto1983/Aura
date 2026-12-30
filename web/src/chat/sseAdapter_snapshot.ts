@@ -341,13 +341,22 @@ function drawnFromSnapshot(
   ];
   if (text.length > 0 || content.length === 0) content.push({ type: 'text', text });
   const follows = toldMails(raw.follows);
+  const { followsNote } = raw;
   return {
     id,
     role: 'assistant',
     content,
     status: { type: 'complete', reason: 'stop' },
     ...(raw.record === true
-      ? { metadata: { custom: { record: true, ...(follows === undefined ? {} : { follows }) } } }
+      ? {
+          metadata: {
+            custom: {
+              record: true,
+              ...(follows === undefined ? {} : { follows }),
+              ...(typeof followsNote === 'string' ? { followsNote } : {}),
+            },
+          },
+        }
       : {}),
   };
 }

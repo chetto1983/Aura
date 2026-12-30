@@ -144,8 +144,12 @@ func (w *Watch) sweepAccount(ctx context.Context, identityID string, now time.Ti
 	var settled error
 	messages, err := w.read(reading, a, now, rows, own)
 	if err == nil {
-		late, settled = w.settle(ctx, identityID, now, rows, messages, t)
-		late, err = w.anchored(reading, late)
+		late, settled = w.settle(ctx, identityID, now, rows, messages, t, func(f Follow, about *Told) {
+			// What someone wrote is told whether this can be read or not.
+			anchor, _ := anchorMessage(reading, w.Mail, f.Account, f.AnchorID)
+			about.about(anchor, own)
+		})
+		late, err = w.anchored(reading, late, own)
 	}
 	switch {
 	// The run ending is not the account's failure.
@@ -183,7 +187,7 @@ func (w *Watch) unlisted(ctx context.Context, identityID string, now time.Time, 
 	if !tell {
 		return errors.Join(cause, err)
 	}
-	t.outages = append(t.outages, Told{Case: CaseUnread})
+	t.outages = append(t.outages, Told{Case: CaseUnreadAll})
 	return nil
 }
 
@@ -281,7 +285,10 @@ func (w *Watch) unreadable(ctx context.Context, identityID string, now time.Time
 	}
 	claimed, err := w.Store.ClaimOutageNotice(ctx, identityID, a.ID, now, due)
 	if claimed {
-		outage := Told{Case: CaseUnread, Provider: short(kind, providerRunes)}
+		outage := Told{Case: CaseUnread}
+		if a.Provider == "gmail" || a.Provider == "outlook" {
+			outage.Provider = kind
+		}
 		if !slices.Contains(t.outages, outage) {
 			t.outages = append(t.outages, outage)
 		}

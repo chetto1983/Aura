@@ -391,7 +391,7 @@ func (m ownerMail) Call(ctx context.Context, tool string, args map[string]any) (
 func TestSweepTellsAReplyOnceFromPostgres(t *testing.T) {
 	s, owner := storeFor(t)
 	f := conversation("t-1")
-	f.LineAt = time.Now().Add(-2 * time.Hour)
+	f.AnchorID, f.LineAt = "a1/t-1", time.Now().Add(-2*time.Hour)
 	upsert(t, s, owner, f)
 	mail := newGofer()
 	replyFrom(mail, "a1", "t-1", "Ada", time.Now().Add(-time.Hour))

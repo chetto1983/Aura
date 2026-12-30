@@ -18,7 +18,7 @@ import (
 type Case string
 
 // Nobody answered in time; someone did; the mail came back; its account, or the mail itself, is no
-// longer there; an account, or with no Provider the whole mail, cannot be read.
+// longer there; an account, or every one, cannot be read.
 const (
 	CaseExpired     Case = "expired"
 	CaseAnswered    Case = "answered"
@@ -26,19 +26,24 @@ const (
 	CaseAccountGone Case = "account_gone"
 	CaseMailGone    Case = "mail_gone"
 	CaseUnread      Case = "unread"
+	CaseUnreadAll   Case = "unread_all"
 )
 
 // Told is one thing a sweep told, as its record keeps it: the cockpit draws it, and the model finds
 // the follow-up's number in it. Who and Subject are other people's words, on one bounded line.
 type Told struct {
-	ID      int64  `json:"id,omitempty"`
-	Case    Case   `json:"case"`
+	ID   int64 `json:"id,omitempty"`
+	Case Case  `json:"case"`
+	// Own is a mail the person is known to have sent.
+	Own bool `json:"own,omitempty"`
+	// Who is "" for an undelivered mail that others may have received.
 	Who     string `json:"who,omitempty"`
 	Subject string `json:"subject,omitempty"`
 	// Sent is when the mail that waits was sent, in the person's zone.
 	Sent time.Time `json:"sent,omitzero"`
 	// Open is the mail client's page of the message that arrived, under the client's base path.
-	Open     string `json:"open,omitempty"`
+	Open string `json:"open,omitempty"`
+	// Provider is the unread account's, when it has a name people know.
 	Provider string `json:"provider,omitempty"`
 }
 
@@ -47,19 +52,31 @@ const (
 	lineRunes    = 120
 	subjectRunes = 70
 	senderRunes  = 40
-	// providerRunes fits the server's own word for a kind of account Aura has no name for.
-	providerRunes = 19
-	noName        = "(senza nome)"
 )
 
-// question follows the line of a passed deadline, on a line of its own: no subject can write one.
-const question = "\nVuoi che prepari un sollecito?"
+// A question follows the line of a passed deadline, on a line of its own: no subject can write one.
+const (
+	askReminder = "\nVuoi che prepari un sollecito?"
+	askMessage  = "\nVuoi che prepari un messaggio?"
+)
+
+var noQuestions = strings.NewReplacer(askReminder, "", askMessage, "")
 
 // Headline is a record's words for a locked screen, where there is nothing to answer with.
-func Headline(record string) string { return strings.ReplaceAll(record, question, "") }
+func Headline(record string) string { return noQuestions.Replace(record) }
 
 func tell(f Follow, c Case) Told {
 	return Told{ID: f.ID, Case: c, Who: Name(f.Counterpart), Subject: Title(f.Subject)}
+}
+
+// about takes from the followed mail, as the server answers it, whose it is and whether a person can be
+// named for not having received it. The zero message, one that could not be read, says neither.
+func (t *Told) about(anchor gofermail.Message, own map[string]bool) {
+	t.Own = own[gofermail.BareAddress(anchor.From.Email)]
+	// The report does not say which address failed.
+	if t.Case == CaseUndelivered && (!t.Own || len(anchor.To)+len(anchor.CC)+len(anchor.BCC) != 1) {
+		t.Who = ""
+	}
 }
 
 // Name is a person's name, or their address, as a message about their mail shows it.
@@ -69,30 +86,60 @@ func Name(name string) string { return short(name, senderRunes) }
 func Title(subject string) string { return short(subject, subjectRunes) }
 
 // text is t in Aura's words. An account's or a mail's end leaves out who it was for: the reason needs
-// the room.
+// the room. A mail not known to be the person's is told in words that are true whoever sent it.
 func (t Told) text(now time.Time) string {
-	who := cmp.Or(t.Who, noName)
+	who := cmp.Or(t.Who, "Qualcuno")
 	switch t.Case {
 	case CaseExpired:
-		return t.line(who+" non ha ancora risposto alla tua mail ", " "+dated(t.Sent, now)+".") + question
+		if t.Own {
+			return t.line(who+" non ha ancora risposto alla tua mail ", " "+dated(t.Sent, now)+".") + askReminder
+		}
+		return t.line(who+" non ti ha ancora scritto dopo la mail ", " "+dated(t.Sent, now)+".") + askMessage
 	case CaseAnswered:
-		return t.line(who+" ha risposto alla tua mail ", ".")
+		if t.Own {
+			return t.line(who+" ha risposto alla tua mail ", ".")
+		}
+		if t.Subject == "" {
+			return who + " ti ha scritto."
+		}
+		return t.line(who+" ti ha scritto: ", ".")
 	case CaseUndelivered:
+		if t.Who == "" {
+			return t.line("La tua mail ", " non risulta consegnata a tutti.")
+		}
 		return t.line("La tua mail ", " a "+who+" non risulta consegnata.")
 	case CaseAccountGone:
-		return t.line("Non seguo più la tua mail ", ": il suo account di posta è stato rimosso.")
+		return t.line("Non seguo più la mail ", ": il suo account di posta è stato rimosso.")
 	case CaseMailGone:
-		return t.line("Non trovo più la tua mail ", " nella posta: smetto di seguirla.")
+		return t.line("Non trovo più la mail ", " nella posta: smetto di seguirla.")
 	default:
-		mail := strings.TrimSpace("la tua posta " + t.Provider)
-		return "Non riesco a leggere " + mail + ". Continuo a provare, ma per ora non so se qualcuno ti ha risposto."
+		return "Non riesco a leggere " + t.unread() + ". Continuo a provare, ma per ora non so se qualcuno ti ha risposto."
 	}
+}
+
+func (t Told) unread() string {
+	switch {
+	case t.Case == CaseUnreadAll:
+		return "la tua posta"
+	case t.Provider == "":
+		return "uno dei tuoi account di posta"
+	default:
+		return "la tua posta " + t.Provider
+	}
+}
+
+// label is what the button of a says: the first one prepares what the question offered.
+func (t Told) label(a Action) string {
+	if a == ActionPrepare && !t.Own {
+		return "Prepara il messaggio"
+	}
+	return actionLabels[a]
 }
 
 // line puts the subject between before and after, in the room they leave: the cut at the end of a line
 // would take what happened.
 func (t Told) line(before, after string) string {
-	subject := gofermail.NoSubject
+	subject := "senza oggetto"
 	if t.Subject != "" {
 		// The chat keeps the line under NFKC (agent.EscapePromptText), which writes "…" as three points.
 		fixed := utf8.RuneCountInString(norm.NFKC.String(before + "«…»" + after))

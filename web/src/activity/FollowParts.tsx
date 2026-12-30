@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { mailAddress } from '../shell/useMailPage';
 import { followSubject } from './activityWords';
-import { readsAlike } from './followWords';
+import { twinsOf } from './followWords';
 import type { FollowAnswer, MailFollow } from './followsApi';
 import { useRereadFollows, type AnswerFailure } from './useFollows';
 import { Button } from '@/components/ui/button';
@@ -16,7 +16,8 @@ function mailName(follow: MailFollow, all: readonly MailFollow[], t: TFunction):
   const name = [followSubject(follow, t), follow.counterpart]
     .filter((part) => part !== '')
     .join(', ');
-  return readsAlike(follow, all) ? `${name} (n. ${String(follow.id)})` : name;
+  const alike = twinsOf(follow, all).some((twin) => twin.counterpart === follow.counterpart);
+  return alike ? `${name} (n. ${String(follow.id)})` : name;
 }
 
 type Choice = 'open' | 'prepare' | FollowAnswer;
@@ -49,6 +50,9 @@ export interface FollowChoicesProps {
   /** The follow-ups listed beside this one. */
   readonly all: readonly MailFollow[];
   readonly look?: keyof typeof LOOKS;
+  /** false for a mail not known to be the person's: what is prepared is a message, not a reminder.
+   * The panel's rows do not say, and are taken for theirs. */
+  readonly own?: boolean;
   /** An answer of this one is on its way. */
   readonly busy: boolean;
   /** No reminder can be asked for now. */
@@ -58,6 +62,8 @@ export interface FollowChoicesProps {
   readonly answer: (id: number, action: FollowAnswer) => void;
   /** Says the row is no longer there to act on. */
   readonly gone: () => void;
+  /** Says whether the row could not be read again, where nothing else does. */
+  readonly unread?: (failed: boolean) => void;
   /** Asks for the reminder of a follow-up read again just now, where one can be asked for. */
   readonly prepare?: (now: MailFollow) => void;
 }
@@ -66,11 +72,13 @@ export function FollowChoices({
   follow,
   all,
   look = 'row',
+  own = true,
   busy,
   locked = false,
   page,
   answer,
   gone,
+  unread,
   prepare,
 }: FollowChoicesProps) {
   const { t } = useTranslation();
@@ -79,12 +87,13 @@ export function FollowChoices({
   const { id } = follow;
   const askReminder = async () => {
     setPreparing(true);
+    unread?.(false);
     let rows: readonly MailFollow[];
     try {
       // The list may be a minute old: the row moved on, or its conversation deleted since.
       rows = await reread();
     } catch {
-      // Whoever draws the list says that it could not be read.
+      unread?.(true);
       return;
     } finally {
       setPreparing(false);
@@ -105,7 +114,11 @@ export function FollowChoices({
   return (
     <div data-row-actions className={`flex flex-wrap ${list}`}>
       {choices.map((choice, i) => {
-        const label = t(`activity.follow.${choice}`);
+        const label = t(
+          choice === 'prepare' && !own
+            ? 'activity.follow.prepareMessage'
+            : `activity.follow.${choice}`,
+        );
         const same = {
           variant: 'outline',
           size: 'sm',
@@ -133,11 +146,17 @@ export function FollowChoices({
   );
 }
 
+const FAILURES: Readonly<Record<AnswerFailure, string>> = {
+  gone: 'activity.follow.gone',
+  failed: 'activity.follow.saveError',
+  unread: 'activity.follow.checkError',
+};
+
 export function FollowFailure({ failure }: { readonly failure: AnswerFailure | null }) {
   const { t } = useTranslation();
   return failure === null ? null : (
     <p role="alert" className="pb-1 text-[0.8125rem] text-danger">
-      {failure === 'gone' ? t('activity.follow.gone') : t('activity.follow.saveError')}
+      {t(FAILURES[failure])}
     </p>
   );
 }

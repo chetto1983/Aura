@@ -112,7 +112,7 @@ var (
 	followData   = regexp.MustCompile(`(?s)\n*<tool_output source="` + followRecordSource + frameTail)
 	followRecord = regexp.MustCompile(`(?s)\A\[Scheduled task ` + string(cron.KindMailFollow) + ` [0-9a-f-]+\]\n\n` +
 		`<tool_output source="` + regexp.QuoteMeta(WatchRecordSource) + frameTail +
-		`\n\n<tool_output source="` + followRecordSource + frameTail + `\z`)
+		`\n\n<tool_output source="` + followRecordSource + frameTail + `(?:\n\n(Not delivered via .*))?\z`)
 )
 
 // FrameFollowRecord is a sweep's record: its words, then what they say as JSON. Both hold other
@@ -122,15 +122,15 @@ func FrameFollowRecord(words, data string) string {
 	return FrameUntrustedPromptContent(WatchRecordSource, words) + "\n\n" + FrameUntrustedPromptContent(followRecordSource, data)
 }
 
-// FollowRecord is the JSON of a sweep's record, "" for any other turn. The author line, which cron
-// writes, tells it from a reminder that spells out the frames. A record that ends with a push that
-// failed gives none: its words say so and the data does not.
-func FollowRecord(content string) string {
+// FollowRecord is the JSON of a sweep's record, "" for any other turn, and Aura's note beside it when
+// its push failed (cron's undeliveredNote). The author line, which cron writes, tells it from a reminder
+// that spells out the frames.
+func FollowRecord(content string) (data, note string) {
 	match := followRecord.FindStringSubmatch(content)
 	if match == nil {
-		return ""
+		return "", ""
 	}
-	return unescapePromptText(match[2])
+	return unescapePromptText(match[2]), match[3]
 }
 
 // ShowRecord rewrites a turn for a person: each record's frame gives way to its text, unescaped.

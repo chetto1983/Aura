@@ -64,18 +64,23 @@ func TestFollowRecordIsReadOnlyFromASweepsOwnRecord(t *testing.T) {
 	t.Parallel()
 	const data = `[{"id":7,"subject":"a & \u003cb\u003e"}]`
 	frames := FrameFollowRecord("Ada ha risposto.", data)
-	if got := FollowRecord(followAuthor + frames); got != data {
-		t.Errorf("the record keeps %q, want %q", got, data)
+	if got, note := FollowRecord(followAuthor + frames); got != data || note != "" {
+		t.Errorf("the record keeps %q and %q, want %q", got, note, data)
+	}
+	// Telegram told nobody: the cockpit's buttons are the only ones left.
+	const failed = "Not delivered via telegram: down\n\n<b>403</b>"
+	if got, note := FollowRecord(followAuthor + frames + "\n\n" + failed); got != data || note != failed {
+		t.Errorf("beside a push that failed the record keeps %q and %q, want %q and %q", got, note, data, failed)
 	}
 	for name, content := range map[string]string{
-		"a reminder whose text holds the frames":  "[Scheduled task reminder 01a221d9-2502-7170-afd4-b4ae70dbd81c]\n\n" + frames,
-		"an answer that quotes a record":          "Ecco:\n" + followAuthor + frames,
-		"a push that failed, which the words say": followAuthor + frames + "\n\nNot delivered via telegram: down",
-		"a record written before the data was":    followAuthor + FrameUntrustedPromptContent(WatchRecordSource, "x"),
-		"a subject that holds a frame":            followAuthor + FrameUntrustedPromptContent(WatchRecordSource, frames),
+		"a reminder whose text holds the frames": "[Scheduled task reminder 01a221d9-2502-7170-afd4-b4ae70dbd81c]\n\n" + frames,
+		"an answer that quotes a record":         "Ecco:\n" + followAuthor + frames,
+		"a record written before the data was":   followAuthor + FrameUntrustedPromptContent(WatchRecordSource, "x"),
+		"words that are not Aura's note":         followAuthor + frames + "\n\nEcco.",
+		"a subject that holds a frame":           followAuthor + FrameUntrustedPromptContent(WatchRecordSource, frames),
 	} {
-		if got := FollowRecord(content); got != "" {
-			t.Errorf("%s gives %q", name, got)
+		if got, note := FollowRecord(content); got != "" || note != "" {
+			t.Errorf("%s gives %q and %q", name, got, note)
 		}
 	}
 }

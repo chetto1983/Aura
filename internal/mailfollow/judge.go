@@ -64,8 +64,10 @@ func newest(messages []Message, f Follow, match func(Message) bool) (Message, bo
 }
 
 // settle changes the rows the read decides, and moves the line of the others that fell behind. The
-// rows whose deadline passed are left to expire, as many as the notice still has room for.
+// rows whose deadline passed are left to expire, as many as the notice still has room for. whose reads
+// the mail a verdict is told about, before its row moves: a run that ends there has lost nothing.
 func (w *Watch) settle(ctx context.Context, identityID string, now time.Time, rows []Follow, messages []Message, t *told,
+	whose func(f Follow, about *Told),
 ) ([]overdue, error) {
 	var failed []error
 	var late []overdue
@@ -83,6 +85,9 @@ func (w *Watch) settle(ctx context.Context, identityID string, now time.Time, ro
 			}
 		case v.told.Case != "" && t.full():
 		default:
+			if v.told.Case != "" {
+				whose(f, &v.told)
+			}
 			moved, err := w.apply(ctx, identityID, f, v, messages)
 			failed = append(failed, err)
 			if moved {

@@ -5,7 +5,7 @@ import { CitationBubble } from './displays/CitationBubble';
 import { turnSources } from './displays/answerSources';
 import { CITATION_NUMBER_ATTR, indexSources, rehypeCitations } from './displays/rehypeCitations';
 import { FollowedMails } from './FollowedMails';
-import { followsOf } from './followedMail';
+import { followsNoteOf, followsOf } from './followedMail';
 import { MarkdownText, type ExtraMarkdownComponents } from './MarkdownText';
 import { rehypeQuoted } from './quoted';
 import { rehypeBubbles } from './rehypeBubbles';
@@ -13,9 +13,10 @@ import { rehypeBubbles } from './rehypeBubbles';
 /** An answer, drawn from what it told of followed mail when it carries that, else from its text. */
 export function AnswerText() {
   const follows = useAuiState((s) => followsOf(s.message));
+  const note = useAuiState((s) => followsNoteOf(s.message));
   return (
     <div className="w-full min-w-0 text-base leading-relaxed text-text">
-      {follows === undefined ? <Prose /> : <FollowedMails told={follows} />}
+      {follows === undefined ? <Prose /> : <FollowedMails told={follows} note={note} />}
     </div>
   );
 }

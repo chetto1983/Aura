@@ -66,7 +66,7 @@ func TestPrepareRunsATurnInTheThread(t *testing.T) {
 			return func(yield func(*agent.Event, error) bool) { yield(textEvent("ok"), nil) }
 		}
 	})
-	if toast := pressFollowOn(context.Background(), t, tg, bot, owner.TelegramUserID, prepare42); toast != "Preparo il sollecito" {
+	if toast := pressFollowOn(context.Background(), t, tg, bot, owner.TelegramUserID, prepare42); toast != "Lo preparo" {
 		t.Fatalf("answered %q", toast)
 	}
 	tg.wg.Wait()
@@ -214,7 +214,7 @@ func TestPrepareWhileATurnRuns(t *testing.T) {
 	// The first press returns while its turn runs: the poller stays free.
 	pressFollowOn(ctx, t, tg, bot, chatID, mailfollow.AnswerData(7, mailfollow.ActionPrepare))
 	<-started
-	if toast := pressFollowOn(ctx, t, tg, bot, chatID, prepare42); toast != "Preparo il sollecito" {
+	if toast := pressFollowOn(ctx, t, tg, bot, chatID, prepare42); toast != "Lo preparo" {
 		t.Errorf("answered %q", toast)
 	}
 	if sent := bot.sentTexts(); len(sent) != 1 || sent[0] != turnSteeredMessage {

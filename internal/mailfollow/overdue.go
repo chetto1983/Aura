@@ -16,10 +16,10 @@ type overdue struct {
 	thread  string
 }
 
-// anchored finds where the anchor of each row is now. Gofer makes a thread id itself and moves
-// conversations to another, so silence under the old one proves nothing. It returns the rows it could
-// tell, for one message that cannot be read says nothing of the others.
-func (w *Watch) anchored(ctx context.Context, rows []overdue) ([]overdue, error) {
+// anchored finds where the anchor of each row is now, and whose it is. Gofer makes a thread id itself
+// and moves conversations to another, so silence under the old one proves nothing. It returns the rows
+// it could tell, for one message that cannot be read says nothing of the others.
+func (w *Watch) anchored(ctx context.Context, rows []overdue, own map[string]bool) ([]overdue, error) {
 	var found []overdue
 	var failed []error
 	for _, row := range rows {
@@ -32,6 +32,7 @@ func (w *Watch) anchored(ctx context.Context, rows []overdue) ([]overdue, error)
 			continue
 		}
 		row.thread = m.ThreadID
+		row.verdict.told.about(m, own)
 		found = append(found, row)
 	}
 	return found, errors.Join(failed...)

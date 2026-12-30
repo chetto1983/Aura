@@ -37,7 +37,7 @@ export function FollowDecision({
         prepare={(now) => {
           prepareReminder(
             now.conversation_id,
-            reminderWords(now, all, thisDay(), t, i18n.language),
+            reminderWords(now, all, true, thisDay(), t, i18n.language),
           );
         }}
       />

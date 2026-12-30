@@ -17,7 +17,7 @@ const followCallbackUnique = "aura_follow"
 
 const (
 	followGoneToast    = "Non più disponibile"
-	followPrepareToast = "Preparo il sollecito"
+	followPrepareToast = "Lo preparo"
 	followPausedToast  = "Prima rispondi alla richiesta in sospeso"
 )
 
@@ -57,11 +57,11 @@ func (t *Telegram) answerFollow(daemonCtx context.Context, cb *tele.Callback) (s
 		return "Va bene, non la seguo più", nil
 	}
 	// The day the notice comes, which a deadline at night or on a weekend is not.
-	when := "Te lo ricordo " + mailfollow.LongDay(mailfollow.NoticeAt(f.Deadline, f.Deadline.Location()))
+	day := mailfollow.LongDay(mailfollow.NoticeAt(f.Deadline, f.Deadline.Location()))
 	if action == mailfollow.ActionContinue {
-		return "Va bene, la seguo ancora. " + when, nil
+		return "La seguo ancora. Se non arriva altro te lo dico " + day, nil
 	}
-	return when, nil
+	return "Te lo ricordo " + day, nil
 }
 
 // prepareReminder has the chat's thread draft the reminder. A message started over a waiting approval

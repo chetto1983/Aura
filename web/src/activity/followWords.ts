@@ -8,12 +8,16 @@ import type { MailFollow } from './followsApi';
 export interface ToldMail {
   readonly id?: number;
   readonly case: ToldCase;
-  readonly who?: string;
-  readonly subject?: string;
+  /** The person is known to have sent the mail. */
+  readonly own?: boolean | undefined;
+  /** Absent from an undelivered mail that others may have received. */
+  readonly who?: string | undefined;
+  readonly subject?: string | undefined;
   /** When the mail that waits was sent, RFC 3339 in the person's zone. */
   readonly sent?: string;
   /** The mail client's page of the message that arrived, under its base path. */
   readonly open?: string;
+  /** The unread account's, when it has a name people know. */
   readonly provider?: string;
 }
 
@@ -24,6 +28,7 @@ const CASES = [
   'account_gone',
   'mail_gone',
   'unread',
+  'unread_all',
 ] as const;
 export type ToldCase = (typeof CASES)[number];
 
@@ -35,6 +40,7 @@ function isToldMail(value: unknown): value is ToldMail {
   return (
     CASES.some((known) => known === mail.case) &&
     (mail.id === undefined || typeof mail.id === 'number') &&
+    (mail.own === undefined || typeof mail.own === 'boolean') &&
     TEXTS.every((key) => mail[key] === undefined || typeof mail[key] === 'string')
   );
 }
@@ -104,6 +110,16 @@ export interface Piece {
   readonly text: string;
 }
 
+/** Which sentence tells of a mail. One not known to be the person's is told in words that are true
+ * whoever sent it. */
+function sentenceOf({ case: told, own = false, who, subject, provider }: ToldMail): string {
+  if (told === 'expired') return own ? 'expired' : 'noWord';
+  if (told === 'answered' && !own) return subject === undefined ? 'wroteBare' : 'wrote';
+  if (told === 'undelivered' && who === undefined) return 'undeliveredSome';
+  if (told === 'unread' && provider === undefined) return 'unreadOne';
+  return told === 'unread_all' ? 'unreadAll' : told;
+}
+
 /** The sentence about a mail, today, in pieces. A subject the mail does not have is Aura's words. */
 export function toldPieces(
   mail: ToldMail,
@@ -112,18 +128,18 @@ export function toldPieces(
   language: string,
 ): readonly Piece[] {
   const { provider = '', sent = '' } = mail;
-  const key = mail.case === 'unread' && provider === '' ? 'unread_all' : mail.case;
-  const sentence = t(`activity.follow.told.${key}`, {
+  const sentence = t(`activity.follow.told.${sentenceOf(mail)}`, {
     who: '{who}',
     subject: '{subject}',
-    provider,
+    provider:
+      provider && t(`activity.follow.told.provider.${provider}`, { defaultValue: provider }),
     when: sent === '' ? '' : sentWhen(sent.slice(0, 10), today, t, language),
   });
   return sentence.split(/(\{who\}|\{subject\})/).map((part): Piece => {
     if (part === '{who}') return { kind: 'who', text: mail.who ?? t('activity.follow.noName') };
     if (part !== '{subject}') return { kind: 'words', text: part };
     return mail.subject === undefined
-      ? { kind: 'words', text: t('activity.follow.noSubject') }
+      ? { kind: 'words', text: t('activity.follow.noSubjectWords') }
       : { kind: 'subject', text: mail.subject };
   });
 }
@@ -153,34 +169,37 @@ export function whatHolds(
     : t('activity.follow.told.following', { day });
 }
 
-/** Whether another of `all` reads the same: the same person and subject. */
-export function readsAlike(follow: MailFollow, all: readonly MailFollow[]): boolean {
-  return all.some(
+/** The others of `all` with this one's subject that may be taken for it: those still followed, and
+ * those in its own state. */
+export function twinsOf(follow: MailFollow, all: readonly MailFollow[]): readonly MailFollow[] {
+  const states = ['open', 'expired', 'undelivered', follow.state];
+  return all.filter(
     (other) =>
-      other.id !== follow.id &&
-      other.subject === follow.subject &&
-      other.counterpart === follow.counterpart,
+      other.id !== follow.id && other.subject === follow.subject && states.includes(other.state),
   );
 }
 
-/** What "Prepara il sollecito" says for the person. The quotes keep a stranger's subject from reading
- * as the person's own words, so it can hold none; the day tells two mails that read alike apart. */
+/** Every mark that can close a quote, in any writing. */
+const QUOTES = /[\p{Pi}\p{Pf}"＂„‚「」『』｢｣〝〞〟❝❞❮❯]/gu;
+
+/** What the first button of a passed deadline says for the person: a reminder of a mail of their `own`,
+ * else a message. The model reads it as theirs, so nobody is named, for a name is a stranger's text,
+ * and the subject, which is one too, cannot close its quotes. The day tells two mails with it apart. */
 export function reminderWords(
   follow: MailFollow,
   all: readonly MailFollow[],
+  own: boolean,
   today: string,
   t: TFunction,
   language: string,
 ): string {
-  const plain = (text: string) => text.replaceAll(/[«»“”]/g, "'");
-  const mail =
+  const named =
     follow.subject === ''
-      ? t('activity.follow.noSubject')
-      : t('activity.follow.quoted', { subject: plain(follow.subject) });
-  const which = readsAlike(follow, all)
-    ? `${mail} ${dated(follow.sent_on, today, t, language)}`
-    : mail;
-  return follow.counterpart === ''
-    ? t('activity.follow.reminderNobody', { mail: which })
-    : t('activity.follow.reminder', { who: plain(follow.counterpart), mail: which });
+      ? t('activity.follow.noSubjectWords')
+      : t('activity.follow.quoted', { subject: follow.subject.replaceAll(QUOTES, "'") });
+  const mail =
+    twinsOf(follow, all).length > 0
+      ? `${named} ${dated(follow.sent_on, today, t, language)}`
+      : named;
+  return t(own ? 'activity.follow.reminder' : 'activity.follow.message', { mail });
 }

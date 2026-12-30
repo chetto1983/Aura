@@ -84,7 +84,7 @@ func TestTickTellsOnceAReplyFoundInTwoFolders(t *testing.T) {
 func TestTickNamesTheAddressWithoutANameAndASubjectlessMail(t *testing.T) {
 	w, _, mail := world(watched(1, "a1", "t-1", ""))
 	mail.put("a1", "inbox", mailRow("2", "t-1", "", "ADA@example.net", tickNow.Add(-time.Hour)))
-	if got := tick(t, w).Notice; got != "ada@example.net ha risposto alla tua mail (senza oggetto)." {
+	if got := tick(t, w).Notice; got != "ada@example.net ha risposto alla tua mail senza oggetto." {
 		t.Fatalf("notice %q", got)
 	}
 }
@@ -363,7 +363,7 @@ func TestTickChangesNothingWithNoAddressOfTheirOwn(t *testing.T) {
 	}
 }
 
-const removed = "Non seguo più la tua mail «uno»: il suo account di posta è stato rimosso."
+const removed = "Non seguo più la mail «uno»: il suo account di posta è stato rimosso."
 
 func TestTickPrunesClosedRowsAfterThirtyDays(t *testing.T) {
 	old, recent := watched(1, "a1", "t-1", "s"), watched(2, "a1", "t-2", "s")

@@ -61,7 +61,7 @@ func TestAFollowedMailIsOneShortLine(t *testing.T) {
 			"Mario ha risposto alla tua mail «Offerta».\n\nLa tua mail «Ricambi» a Ada non risulta consegnata.",
 			"Mario ha risposto alla tua mail «Offerta». La tua mail «Ricambi» a Ada non risulta consegnata.",
 		},
-		"no subject":           {"Mario ha risposto alla tua mail «(senza oggetto)».", "Mario ha risposto alla tua mail «(senza oggetto)»."},
+		"no subject":           {"Mario ha risposto alla tua mail senza oggetto.", "Mario ha risposto alla tua mail senza oggetto."},
 		"markup":               {"<i> ha risposto alla tua mail «<b>x</b> **y** &amp;».", "<i> ha risposto alla tua mail «<b>x</b> **y** &amp;»."},
 		"emoji":                {"Ada ha risposto alla tua mail «🎂 Festa ❤️».", "Ada ha risposto alla tua mail «🎂 Festa ❤️»."},
 		"a direction override": {"Ada\u2028ha risposto\u200b alla tua mail «\u202egnp.exe\u2066».\x07", "Ada ha risposto alla tua mail «gnp.exe»."},

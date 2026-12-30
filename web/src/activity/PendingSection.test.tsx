@@ -293,7 +293,7 @@ describe('PendingSection, the expired follow-ups', () => {
     await waitFor(() => {
       expect(screen.queryByRole('link', { name: /Offerta/ })).toBeNull();
     });
-    expect(screen.getByRole('alert')).toHaveTextContent('Non più disponibile');
+    expect(screen.getByRole('alert')).toHaveTextContent('Nel frattempo è cambiato qualcosa');
   });
 
   it('says a choice it could not save, and keeps the row', async () => {
@@ -301,7 +301,9 @@ describe('PendingSection, the expired follow-ups', () => {
     renderSection();
     await screen.findByRole('link', { name: /Offerta/ });
     press(/^Non serve più/);
-    expect(await screen.findByRole('alert')).toHaveTextContent('Impossibile salvare la scelta.');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'La scelta non è stata salvata. Riprova.',
+    );
     expect(screen.getByRole('link', { name: /Offerta/ })).toBeInTheDocument();
   });
 
@@ -371,7 +373,7 @@ describe('PendingSection, the expired follow-ups', () => {
     await waitFor(() => {
       expect(prepare).toHaveBeenCalledWith(
         conversationId,
-        'Prepara il sollecito a Marco Rossi per la mail «Offerta».',
+        'Prepara il sollecito per la mail «Offerta».',
       );
     });
     expect(prepare).toHaveBeenCalledTimes(1);
@@ -421,7 +423,7 @@ describe('PendingSection, a follow-up that moved on', () => {
     await screen.findByRole('link', { name: /Offerta/ });
     serve(snapshot(), { approvals: [APPROVAL], follows });
     press(/^Prepara il sollecito/);
-    expect(await screen.findByRole('alert')).toHaveTextContent('Non più disponibile');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Nel frattempo è cambiato qualcosa');
     expect(screen.queryByRole('link', { name: /Offerta/ })).toBeNull();
     expect(prepare).not.toHaveBeenCalled();
   });
@@ -463,7 +465,7 @@ describe('PendingSection, a follow-up that moved on', () => {
     await waitFor(() => {
       expect(screen.queryByRole('link', { name: /Offerta/ })).toBeNull();
     });
-    expect(screen.getByRole('alert')).toHaveTextContent('Non più disponibile');
+    expect(screen.getByRole('alert')).toHaveTextContent('Nel frattempo è cambiato qualcosa');
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
     await act(() => client.invalidateQueries(listKey));
     await waitFor(() => {

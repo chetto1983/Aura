@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { onlineManager } from '@tanstack/react-query';
 import type { MailFollow } from '../../activity/followsApi';
 import type { ToldMail } from '../../activity/followWords';
 import i18n from '../../i18n/i18n';
 import { FOLLOW } from '../../test/activityServer';
+import { readUnsent } from '../unsentText';
 import {
   answering,
   held,
@@ -31,6 +33,7 @@ const ROW: MailFollow = {
 const LATE: ToldMail = {
   id: 42,
   case: 'expired',
+  own: true,
   who: 'Elena Conti',
   subject: 'Preventivo tetto',
   sent: '2026-12-28T10:00:00+01:00',
@@ -49,10 +52,14 @@ const told = (seq: number, ...follows: ToldMail[]): Turn => ({
   follows,
 });
 
-async function show(turns: readonly Turn[], follows: MailFollow[] | number = [ROW]) {
+async function show(
+  turns: readonly Turn[],
+  follows: MailFollow[] | number = [ROW],
+  draftKey?: string,
+) {
   server.turns = [...talk(2), ...turns];
   server.follows = follows;
-  const view = open();
+  const view = open(undefined, undefined, draftKey);
   await screen.findByText('turn 1');
   await settle();
   return view;
@@ -80,6 +87,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   cleanup();
+  onlineManager.setOnline(true);
   vi.useRealTimers();
   vi.unstubAllGlobals();
   localStorage.clear();
@@ -124,9 +132,9 @@ describe('a message about a followed mail', () => {
     await i18n.changeLanguage('en');
     await show([told(3, LATE)]);
     expect(bubbles()[0]).toHaveTextContent(
-      "Elena Conti hasn't replied yet to your email Preventivo tetto from Monday. Shall I prepare a reminder?",
+      "Elena Conti hasn't replied to your email Preventivo tetto from Monday yet. Shall I write a follow-up?",
     );
-    expect(buttons()).toEqual(['Prepare the reminder', 'Remind me in 3 days', 'No longer needed']);
+    expect(buttons()).toEqual(['Write a follow-up', 'Remind me in 3 days', 'No longer needed']);
   });
 
   it('gives each mail of one sweep a bubble and choices of its own', async () => {
@@ -200,7 +208,7 @@ describe('the choices of a followed mail', () => {
     await show([told(3, REPLY)], [{ ...ROW, state: 'answered' }]);
     press(/^Continua a seguirla/);
     await settle();
-    const line = 'Va bene, la seguo ancora. Te lo ricordo lunedì 4 gennaio.';
+    const line = 'La seguo ancora. Se non arriva altro te lo dico lunedì 4 gennaio.';
     expect(screen.getByText(line)).toBeInTheDocument();
     cleanup();
     await show([told(3, REPLY)], server.follows);
@@ -230,8 +238,8 @@ describe('the choices of a followed mail', () => {
   });
 
   it.each([
-    [500, 'Impossibile salvare la scelta.'],
-    [409, 'Non più disponibile'],
+    [500, 'La scelta non è stata salvata. Riprova.'],
+    [409, 'Nel frattempo è cambiato qualcosa: questa scelta non vale più.'],
   ])('stay after a refusal %i, which is said', async (status, words) => {
     server.answerStatus = status;
     await show([told(3, LATE)]);
@@ -277,7 +285,7 @@ describe('"Prepara il sollecito" in the chat', () => {
     await screen.findByText('Fatto.');
     expect(messages()).toHaveLength(1);
     expect(JSON.stringify(messages()[0]?.body)).toContain(
-      'Prepara il sollecito a Elena Conti per la mail «Preventivo tetto».',
+      'Prepara il sollecito per la mail «Preventivo tetto».',
     );
     expect(buttons()).toHaveLength(3);
   });
@@ -306,12 +314,107 @@ describe('"Prepara il sollecito" in the chat', () => {
     expect(screen.getByText('Te lo ricordo lunedì 4 gennaio.')).toBeInTheDocument();
   });
 
+  it('prepares a message for a mail that is not known to be theirs', async () => {
+    server.runs = [answering('Fatto.', 4, 5)];
+    await show([told(3, { ...LATE, own: undefined })]);
+    expect(bubbles()[0]).toHaveTextContent('Elena Conti non ti ha ancora scritto dopo la mail');
+    expect(buttons()[0]).toBe('Prepara il messaggio');
+    press(/^Prepara il messaggio/);
+    await screen.findByText('Fatto.');
+    expect(JSON.stringify(messages()[0]?.body)).toContain(
+      'Prepara il messaggio per la mail «Preventivo tetto».',
+    );
+  });
+
+  it('says that the mail could not be read again, and sends nothing', async () => {
+    server.runs = [answering('Fatto.', 4, 5)];
+    await show([told(3, LATE)]);
+    server.follows = 500;
+    press(/^Prepara/);
+    await settle();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Non riesco a controllare questa mail adesso. Riprova.',
+    );
+    expect(messages()).toHaveLength(0);
+    expect(buttons()).toHaveLength(3);
+    server.follows = [ROW];
+    press(/^Prepara/);
+    await screen.findByText('Fatto.');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('goes to no other chat when the person has left this one', async () => {
+    const view = await show([told(3, LATE)], [ROW], MAIN);
+    const list = held();
+    server.followReads = [list.answer];
+    press(/^Prepara/);
+    view.show({ threadId: 'other', mainChat: false }, 'other');
+    await settle();
+    list.give(() => Promise.resolve(new Response(JSON.stringify([ROW]), { status: 200 })));
+    await settle();
+    expect(messages()).toHaveLength(0);
+    // As any text that did not go: in the box of the chat it was for.
+    expect(readUnsent(MAIN)).toBe('Prepara il sollecito per la mail «Preventivo tetto».');
+    expect(screen.getByRole('textbox')).toHaveValue('');
+  });
+
   it('waits while a card waits for the person', async () => {
     server.approvals = [{ ...card('t1', 'Quale?'), conversation_id: MAIN }];
     await show([told(3, LATE)]);
     expect(screen.getByRole('button', { name: /^Prepara/ })).toBeDisabled();
     expect(screen.getByRole('button', { name: /^Non serve/ })).toBeEnabled();
   });
+});
+
+describe('with no network', () => {
+  it.each([
+    [/^Prepara/, 'Non riesco a controllare questa mail adesso. Riprova.'],
+    [/^Ricordamelo/, 'La scelta non è stata salvata. Riprova.'],
+    [/^Non serve più/, 'La scelta non è stata salvata. Riprova.'],
+  ])('%s says so at once, and nothing leaves when it is back', async (name, words) => {
+    await show([told(3, LATE)]);
+    server.down = true;
+    onlineManager.setOnline(false);
+    press(name);
+    await settle();
+    expect(screen.getByRole('alert')).toHaveTextContent(words);
+    expect(buttons()).toHaveLength(3);
+    expect(screen.getByRole('button', { name })).toBeEnabled();
+    server.down = false;
+    act(() => {
+      onlineManager.setOnline(true);
+    });
+    await settle();
+    expect([...answers(), ...messages()]).toEqual([]);
+    expect(buttons()).toHaveLength(3);
+  });
+
+  it('reads the followed mail again when it is back', async () => {
+    await show([told(3, LATE)]);
+    onlineManager.setOnline(false);
+    server.follows = [{ ...ROW, state: 'dropped' }];
+    act(() => {
+      onlineManager.setOnline(true);
+    });
+    await settle();
+    expect(screen.getByText('Va bene, non la seguo più.')).toBeInTheDocument();
+  });
+});
+
+it.each(['mail_gone', 'account_gone'] as const)(
+  'a mail told as %s has nothing under its sentence, though its row is there',
+  async (gone) => {
+    await show([told(3, { ...LATE, case: gone })], [{ ...ROW, state: 'dropped' }]);
+    expect(bubbles()[0]?.querySelectorAll('p')).toHaveLength(1);
+    expect(screen.queryByText('Va bene, non la seguo più.')).toBeNull();
+  },
+);
+
+it('has its buttons, and says so, when Telegram could not be told', async () => {
+  const note = 'Not delivered via telegram: down';
+  await show([{ ...told(3, LATE), followsNote: note }]);
+  expect(buttons()).toHaveLength(3);
+  expect(bubbles().map((bubble) => bubble.textContent)).toEqual([expect.any(String), note]);
 });
 
 it('copies the sentence without its buttons', async () => {

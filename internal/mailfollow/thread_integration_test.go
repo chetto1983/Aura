@@ -91,7 +91,7 @@ func TestSweepDropsAMergedConversationFromPostgres(t *testing.T) {
 	merged.AnchorID, merged.Deadline = "a1/t-1", now.Add(-time.Hour)
 	gone := upsert(t, s, owner, merged)
 	kept := conversation("t-2")
-	kept.Deadline = now.Add(72 * time.Hour)
+	kept.AnchorID, kept.Deadline = "a1/t-2", now.Add(72*time.Hour)
 	upsert(t, s, owner, kept)
 	mail := newGofer()
 	mail.threads["a1/t-1"] = "t-2"

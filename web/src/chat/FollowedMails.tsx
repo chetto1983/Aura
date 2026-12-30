@@ -16,8 +16,18 @@ import { FollowChatContext, lastTold, type FollowChat } from './followedMail';
 import { BUBBLE_CLASS } from './rehypeBubbles';
 import { say } from './say';
 
+/** What leaves the person something to choose. A mail that is gone is over with its sentence. */
+const CHOSEN: readonly ToldMail['case'][] = ['expired', 'answered', 'undelivered'];
+
 /** What a sweep of followed mail told, a bubble for each mail, with the choices that are still open. */
-export function FollowedMails({ told }: { readonly told: readonly ToldMail[] }) {
+export function FollowedMails({
+  told,
+  note,
+}: {
+  readonly told: readonly ToldMail[];
+  /** Aura's own, when the channel it was for could not be told. */
+  readonly note: string | undefined;
+}) {
   const chat = useContext(FollowChatContext);
   // A string, for the state to compare.
   const last = useAuiState((s) => lastTold(s.thread.messages, s.message.index).join(' ')).split(
@@ -29,11 +39,15 @@ export function FollowedMails({ told }: { readonly told: readonly ToldMail[] }) 
       {told.map((mail, i) => (
         <div key={i} className={BUBBLE_CLASS}>
           <Sentence mail={mail} />
-          {chat !== null && mail.id !== undefined && last.includes(String(i)) ? (
+          {chat !== null &&
+          mail.id !== undefined &&
+          CHOSEN.includes(mail.case) &&
+          last.includes(String(i)) ? (
             <Answers mail={mail} id={mail.id} chat={chat} />
           ) : null}
         </div>
       ))}
+      {note === undefined ? null : <div className={BUBBLE_CLASS}>{note}</div>}
     </div>
   );
 }
@@ -69,7 +83,8 @@ function Answers({
 }) {
   const { t, i18n } = useTranslation();
   const { data: all = [], dataUpdatedAt } = useMailFollows();
-  const { answer, gone, pending, failure } = useAnswerFollow(dataUpdatedAt, false);
+  const { answer, gone, unread, pending, failure } = useAnswerFollow(dataUpdatedAt, false);
+  const { own = false } = mail;
   const line = useRef<HTMLParagraphElement>(null);
   const answered = useRef(false);
   const follow = all.find((other) => other.id === id);
@@ -95,6 +110,7 @@ function Answers({
           follow={follow}
           all={all}
           look="message"
+          own={own}
           busy={pending.includes(id)}
           locked={chat.locked}
           page={mail.open}
@@ -103,8 +119,9 @@ function Answers({
             answer(row, action);
           }}
           gone={gone}
+          unread={unread}
           prepare={(now) => {
-            say(chat.threadId, reminderWords(now, all, thisDay(), t, i18n.language));
+            say(chat.threadId, reminderWords(now, all, own, thisDay(), t, i18n.language));
           }}
         />
       ) : null}

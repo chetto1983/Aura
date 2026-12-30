@@ -123,7 +123,7 @@ test.describe('Aura’s panel on a phone', () => {
       await expect(panel.getByText('2 decisions are waiting')).toBeVisible();
       await expect(panel.getByRole('heading', { level: 3 }).first()).toHaveText('To decide');
       await expect(panel.getByRole('button', { name: /^Send/ })).toHaveCount(0);
-      for (const name of [/^Prepare/, /^No longer needed/, /^Remind me in 3 days/]) {
+      for (const name of [/^Write a follow-up/, /^No longer needed/, /^Remind me in 3 days/]) {
         await expect(panel.getByRole('button', { name })).toBeVisible();
       }
       for (const control of await panel.getByRole('button').all()) {

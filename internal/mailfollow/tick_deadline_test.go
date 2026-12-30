@@ -92,7 +92,7 @@ func TestTickWaitsForWorkingHours(t *testing.T) {
 		if told := out.Notice != ""; told != c.told || (store.rows[0].State == StateExpired) != c.told {
 			t.Errorf("%s: notice %q, state %s", name, out.Notice, store.rows[0].State)
 		}
-		if c.told && !strings.HasPrefix(out.Notice, "Ada Rossi non ha ancora risposto alla tua mail (senza oggetto) del ") {
+		if c.told && !strings.HasPrefix(out.Notice, "Ada Rossi non ha ancora risposto alla tua mail senza oggetto del ") {
 			t.Errorf("%s: notice %q", name, out.Notice)
 		}
 	}
@@ -405,7 +405,7 @@ func TestTickTellsAReplyOverALateReminder(t *testing.T) {
 
 // A conversation followed before the hidden characters were dropped at the read still holds them.
 func TestTickTellsAnOldRowWithoutItsHiddenCharacters(t *testing.T) {
-	for subject, want := range map[string]string{"\u202eRicambi": "«Ricambi»", "\u202e": "(senza oggetto)"} {
+	for subject, want := range map[string]string{"\u202eRicambi": "«Ricambi»", "\u202e": "senza oggetto"} {
 		row := watched(1, "a1", "t-1", subject)
 		row.Counterpart, row.Deadline = "\u2066Ada Rossi", tickNow.Add(-time.Minute)
 		w, _, _ := world(row)

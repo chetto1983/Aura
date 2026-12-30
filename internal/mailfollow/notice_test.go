@@ -29,6 +29,14 @@ func TestEverySentenceOfTheSweepFitsTheLockScreen(t *testing.T) {
 		"no answer to an old mail": {func(f *Follow, _ *fakeGofer) {
 			f.Counterpart, f.Deadline, f.AnchorAt = who, passed, time.Date(2024, 9, 8, 12, 0, 0, 0, time.UTC)
 		}, "» dell'8 settembre 2024.", true},
+		"no word after a mail of theirs": {func(f *Follow, mail *fakeGofer) {
+			f.Counterpart, f.Deadline, f.AnchorAt = who, passed, time.Date(2024, 9, 11, 12, 0, 0, 0, time.UTC)
+			mail.anchors["a1/t-1"] = fromAda
+		}, "» dell'11 settembre 2024.", true},
+		"a word after a mail of theirs": {func(_ *Follow, mail *fakeGofer) {
+			replyFrom(mail, "a1", "t-1", who, passed)
+			mail.anchors["a1/t-1"] = fromAda
+		}, "».", true},
 		"mail gone": {func(f *Follow, mail *fakeGofer) {
 			f.Deadline, mail.threads["a1/t-1"] = passed, ""
 		}, "» nella posta: smetto di seguirla.", false},
@@ -48,7 +56,7 @@ func TestEverySentenceOfTheSweepFitsTheLockScreen(t *testing.T) {
 			}
 			_, quoted, _ := strings.Cut(line, "«")
 			quoted, _, _ = strings.Cut(quoted, "»")
-			if n := utf8.RuneCountInString(quoted); n < 13 || n > 70 || !strings.HasSuffix(quoted, "…") {
+			if n := utf8.RuneCountInString(quoted); n < 11 || n > 70 || !strings.HasSuffix(quoted, "…") {
 				t.Errorf("%s, %s: the subject is %d characters: %q", sentence, name, n, quoted)
 			}
 			if !strings.HasSuffix(line, c.ends) || c.named != strings.Contains(line, "Società Agricola Agricola Agricola Agri…") {
@@ -56,7 +64,7 @@ func TestEverySentenceOfTheSweepFitsTheLockScreen(t *testing.T) {
 			}
 		}
 	}
-	for _, sentence := range []string{outage, wholeOutage, Told{Case: CaseUnread, Provider: strings.Repeat("x", providerRunes)}.text(tickNow)} {
+	for _, sentence := range []string{outage, wholeOutage, oneOutage} {
 		if n := utf8.RuneCountInString(sentence); n > 120 {
 			t.Errorf("%d characters: %q", n, sentence)
 		}
@@ -105,9 +113,9 @@ func TestTheSweepSaysWhatItToldAsData(t *testing.T) {
 	mail.threads["a2/t-3"] = ""
 	out := tick(t, w)
 	want := []Told{
-		{ID: 3, Case: CaseAnswered, Who: "Bob **x**", Subject: "uno", Open: "/folder/a1%2Finbox/r-t-1"},
-		{ID: 5, Case: CaseUndelivered, Who: "Ada Rossi", Subject: "cinque", Open: "/folder/a1%2Finbox/b%2F1"},
-		{ID: 7, Case: CaseExpired, Who: "Ada Rossi", Subject: strings.Repeat("x", 69) + "…", Sent: late.AnchorAt.In(loc)},
+		{ID: 3, Case: CaseAnswered, Own: true, Who: "Bob **x**", Subject: "uno", Open: "/folder/a1%2Finbox/r-t-1"},
+		{ID: 5, Case: CaseUndelivered, Own: true, Who: "Ada Rossi", Subject: "cinque", Open: "/folder/a1%2Finbox/b%2F1"},
+		{ID: 7, Case: CaseExpired, Own: true, Who: "Ada Rossi", Subject: strings.Repeat("x", 69) + "…", Sent: late.AnchorAt.In(loc)},
 		{ID: 9, Case: CaseMailGone, Who: "Ada Rossi", Subject: "tre"},
 	}
 	if len(out.Told) != len(want) {

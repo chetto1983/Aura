@@ -68,7 +68,7 @@ function renderShell(isDesktop: boolean) {
   );
 }
 
-const SENTENCE = 'Prepara il sollecito a Marco Rossi per la mail «Offerta».';
+const SENTENCE = 'Prepara il sollecito per la mail «Offerta».';
 
 async function pressPrepare(panel: HTMLElement) {
   fireEvent.mouseDown(within(panel).getByRole('tab', { name: /Approvazioni/ }));

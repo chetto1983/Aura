@@ -59,7 +59,7 @@ func (t told) outcome(now time.Time) Outcome {
 		}
 		notice, record = append(notice, number+text), append(record, text)
 		for _, a := range offered[it.Case] {
-			out.Buttons = append(out.Buttons, Button{Text: mark + actionLabels[a], Data: AnswerData(it.ID, a)})
+			out.Buttons = append(out.Buttons, Button{Text: mark + it.label(a), Data: AnswerData(it.ID, a)})
 		}
 	}
 	out.Notice, out.Record = strings.Join(notice, "\n\n"), strings.Join(record, "\n\n")
