@@ -25,7 +25,7 @@ func (c *Client) Describe(ctx context.Context, image []byte, mimeType, prompt st
 	}
 	// The asset pipeline sends the original bytes of an image it could not downscale.
 	if reason := tooLarge(mediaType, image); reason != "" {
-		return "", fmt.Errorf("%w: anthropic: the image is not sent: %s", llm.ErrMandatoryModalityUnavailable, reason)
+		return "", fmt.Errorf("%w: anthropic: the image is not sent: %s", llm.ErrImageRefused, reason)
 	}
 	key, err := readHouseKey(ctx, c.key)
 	if errors.Is(err, ErrNoKey) {
@@ -78,7 +78,7 @@ func readDescription(stream <-chan llm.Chunk) (string, error) {
 	case failure != nil:
 		return "", failure
 	case finish == llm.FinishContentFilter:
-		return "", fmt.Errorf("%w: anthropic: the model refused to read the image", llm.ErrMandatoryModalityUnavailable)
+		return "", fmt.Errorf("%w: anthropic: the model refused to read the image", llm.ErrImageRefused)
 	case finish != "stop":
 		return "", fmt.Errorf("anthropic: the image description ended on %q", finish)
 	}

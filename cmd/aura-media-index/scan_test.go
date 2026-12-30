@@ -22,6 +22,7 @@ import (
 
 	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/llm"
+	"github.com/chetto1983/aura/internal/multimodal"
 	"github.com/chetto1983/aura/internal/testenv"
 )
 
@@ -99,6 +100,9 @@ func newScanDesk(t *testing.T, pages int) *scanDesk {
 	return desk
 }
 
+// waitADay has the scan's first wait end with the next pass.
+func (d *scanDesk) waitADay() { d.clock = d.clock.Add(scanFirstWait - 30*time.Minute) }
+
 // pass is one ingest pass, the next full one after the last.
 func (d *scanDesk) pass() (string, error) {
 	d.clock = d.clock.Add(30 * time.Minute)
@@ -140,6 +144,25 @@ func TestAPageTheModelDoesNotFinishIsNamedAndTheScanIsRead(t *testing.T) {
 	}
 }
 
+// OpenRouter answers a call that failed on the way with status 200 and finish_reason "error": the provider's
+// fault, so the pages are asked for again and the scan is not kept without them.
+func TestAProviderThatFailsInsideItsAnswerLosesNoPage(t *testing.T) {
+	for name, broken := range map[string]pageAnswer{
+		"nothing said": {finish: "error"}, "cut": {text: "a met", finish: "error"}, "a reason of its own": {finish: "overloaded"},
+	} {
+		desk := newScanDesk(t, 5)
+		desk.answer = failing(broken, 3, 4, 5)
+		_, err := desk.pass()
+		desk.expect(name+", first pass", err, 1, 2, 3, 4)
+		desk.answer = failing(broken)
+		text, err := desk.pass()
+		want := "PDF page 1:\ntesto 1\n\nPDF page 2:\ntesto 2\n\nPDF page 3:\ntesto 3\n\nPDF page 4:\ntesto 4\n\nPDF page 5:\ntesto 5"
+		if err != nil || text != want || !slices.Equal(desk.asked, []int{5, 3, 4}) {
+			t.Errorf("%s: text %q after %v, %v", name, text, desk.asked, err)
+		}
+	}
+}
+
 // An empty answer can be a glitch, and one whose second asking says something is no blank page.
 func TestAPageThatSaysNothingIsAskedOnceMore(t *testing.T) {
 	for name, first := range map[string]pageAnswer{"finished": {finish: "stop"}, "not finished": unfinished} {
@@ -177,7 +200,14 @@ func TestAPageThatAlwaysFailsIsAskedAFewTimesAndTheOthersOnce(t *testing.T) {
 		if err != nil || note.RetryAt != desk.clock.Add(24*time.Hour).Unix() || note.Done {
 			t.Fatalf("%s: note %+v, %v", name, note, err)
 		}
+		// Under another name meanwhile, it is handed over as it is.
+		left := desk.clock
+		if text, err = desk.pass(); !errors.Is(err, errLeftAlone) || text != want || len(desk.asked) != 0 {
+			t.Fatalf("%s: resting: text %q after %v, %v", name, text, desk.asked, err)
+		}
 		// It comes back: only the missing page is asked for.
+		desk.clock = left
+		desk.waitADay()
 		desk.answer = failing(answer)
 		text, err = desk.pass()
 		if err != nil || !slices.Equal(desk.asked, []int{2}) || text != "PDF page 1:\ntesto 1\n\nPDF page 2:\ntesto 2\n\nPDF page 3:\ntesto 3\n\nPDF page 4:\ntesto 4" {
@@ -214,7 +244,7 @@ func TestAnHourWithNoAnswerDoesNotLeaveAGoodScanAlone(t *testing.T) {
 
 // No credit, no key, too many requests, nobody there: it says nothing of the scan, however long.
 func TestAServiceThatDoesNotServeIsNoTry(t *testing.T) {
-	for _, status := range []int{401, 402, 403, 429, 503, 529} {
+	for _, status := range []int{401, 402, 429, 503, 529} {
 		desk := newScanDesk(t, 3)
 		desk.answer = failing(pageAnswer{status: status}, 2, 3)
 		_, err := desk.pass()
@@ -234,6 +264,73 @@ func TestAServiceThatDoesNotServeIsNoTry(t *testing.T) {
 	for range 2 * scanTries {
 		if _, err := desk.pass(); err == nil || errors.Is(err, errLeftAlone) {
 			t.Fatalf("nobody there: %v", err)
+		}
+	}
+}
+
+// A key refused everything answers 403, and OpenRouter answers it to one flagged page. Once a page has
+// been read it is about the page, which is tried a few times and then left out.
+func TestAForbiddenPageIsAboutThePageOnceAnotherWasRead(t *testing.T) {
+	forbidden := pageAnswer{status: http.StatusForbidden}
+	desk := newScanDesk(t, 2)
+	desk.answer = failing(forbidden, 1, 2)
+	for pass := range 3 * scanTries {
+		_, err := desk.pass()
+		page := 1
+		if pass == 1 {
+			page = 2
+		}
+		desk.expect("a refused key", err, page)
+		if errors.Is(err, errLeftAlone) {
+			t.Fatal("a refused key left the scan alone")
+		}
+	}
+
+	desk = newScanDesk(t, 3)
+	desk.answer = failing(forbidden, 1)
+	_, err := desk.pass()
+	desk.expect("the first page flagged", err, 1)
+	_, err = desk.pass()
+	desk.expect("the others", err, 2, 3, 1)
+	for range scanTries - 2 {
+		_, err = desk.pass()
+		desk.expect("again", err, 1)
+	}
+	if text, err := desk.pass(); !errors.Is(err, errLeftAlone) || text != "PDF page 1: could not be read\n\nPDF page 2:\ntesto 2\n\nPDF page 3:\ntesto 3" {
+		t.Fatalf("text %q, %v", text, err)
+	}
+}
+
+// refusingReader is Claude or ChatGPT: it answers with err to the given page.
+type refusingReader struct {
+	desk *scanDesk
+	page string
+	err  error
+}
+
+func (r refusingReader) Describe(_ context.Context, image []byte, _, _ string) (string, error) {
+	r.desk.asked = append(r.desk.asked, len(r.desk.asked)+1)
+	if string(image) == r.page {
+		return "", r.err
+	}
+	return "testo " + string(image), nil
+}
+
+// A page the model refuses is named and the others are kept, the first page too: it is not a model that
+// reads no images, of which nothing is kept.
+func TestAPageTheModelRefusesIsNamed(t *testing.T) {
+	for err, readable := range map[error]bool{llm.ErrImageRefused: true, llm.ErrMandatoryModalityUnavailable: false} {
+		desk := newScanDesk(t, 2)
+		cfg := &config.Config{LLM: llm.Config{Provider: "anthropic", Model: "m"}}
+		runtime := newMediaRuntime(cfg, storedServicesKey("k"), nil, true, refusingReader{desk: desk, page: "1", err: fmt.Errorf("%w: refused", err)})
+		runtime.notePath, runtime.now, runtime.renderPDF = desk.runtime.notePath, desk.runtime.now, desk.runtime.renderPDF
+		desk.runtime = runtime
+		text, got := desk.pass()
+		if readable && (got != nil || text != "PDF page 1: could not be read\n\nPDF page 2:\ntesto 2" || len(desk.asked) != 2) {
+			t.Errorf("%v: text %q after %d calls, %v", err, text, len(desk.asked), got)
+		}
+		if !readable && !errors.Is(got, multimodal.ErrNoVisionRoute) {
+			t.Errorf("%v: text %q, %v", err, text, got)
 		}
 	}
 }
@@ -264,6 +361,12 @@ func TestAScanWithNothingReadIsAskedForAgainLater(t *testing.T) {
 	if !errors.Is(err, errLeftAlone) || text != "" || !slices.Equal(desk.asked, []int{1, 1, 2, 2}) {
 		t.Fatalf("text %q after %v, %v", text, desk.asked, err)
 	}
+	left := desk.clock
+	if text, err = desk.pass(); !errors.Is(err, errLeftAlone) || text != "" || len(desk.asked) != 0 {
+		t.Fatalf("resting: text %q after %v, %v", text, desk.asked, err)
+	}
+	desk.clock = left
+	desk.waitADay()
 	desk.answer = failing(unfinished)
 	if text, err = desk.pass(); err != nil || text != "PDF page 1:\ntesto 1\n\nPDF page 2:\ntesto 2" {
 		t.Fatalf("back: text %q, %v", text, err)

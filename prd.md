@@ -2454,7 +2454,8 @@ renamed paper's row. The page's last changes (the words, the selection's "Elimin
 sections button) were seen only in a browser with an invented server.
 
 **A file that cannot be read says why (2026-12-30).** The ingest writes `IndexedDocument.unreadable`
-(`password`, `empty`, `broken`, `no_text`, `too_long` for a scan of more than 20 pages, or nothing) instead of
+(`password`, `empty`, `broken`, `no_text`, `too_long` for a scan of more than 20 pages, `later` for one that is
+asked for again by itself, or nothing) instead of
 failing at every pass, and the page and `document_search` say it. It has no vector, so a search finds it by the
 words of its name (measured: a zero vector scores 0 under the dense floor) and answers it after the ranked
 documents, three at most. A scan with a blank page among written ones is read. Such a file is listed, renamed and trashed like any other; it is not
@@ -2476,15 +2477,20 @@ before it: up to 20 billed calls, 48 times a day. Read in the code; that a page 
 - **A note per scan,** `<state>/<identity>/scans/<sha256>.json` beside CocoIndex's state (`services/ingest/scans.py`,
   `cmd/aura-media-index/scan_note.go`), keeps each page as soon as it is read, so no page is paid for twice.
 - **An answer with nothing in it is asked for once more.** Empty again and finished, the page is blank. Empty
-  and not finished (`length`, `content_filter`), the text says "PDF page N: could not be read" and goes on.
-- **A page that gives no answer** (a timeout, a refused request, a server's error) fails the pass. After four
+  and not finished (`length`, `content_filter`), the text says "PDF page N: could not be read" and goes on, and so
+  it does for a page Claude or ChatGPT refuses. Any other finish reason is the provider's fault: OpenRouter
+  reports a provider that fails on the way as `error` inside a 200 (openrouter.ai/docs/api-reference/errors).
+- **A page that gives no answer** (a timeout, a refused request, a server's error, that `error`) fails the pass. After four
   passes, no two within 25 minutes, the scan is handed over without it (exit 6): its text names the missing
-  pages, and with no page read at all it is `no_text`. Two failures in a row end a pass, and the next begins
+  pages, and with no page read at all it is `later`. Two failures in a row end a pass, and the next begins
   with the pages not asked yet.
-- **What is no try:** 401, 402, 403, 429, 503, 529 and a connection never made. They say nothing of the file, which goes on waiting.
+- **What is no try:** 401, 402, 429, 503, 529 and a connection never made. They say nothing of the file, which goes on
+  waiting. Nor is a 403 before any page of the scan was read; after that it is about the page, and a try.
 - **It comes back.** The record of such a scan carries a CocoIndex data dependency (`coco.DataDep`,
   experimental in 1.4) that ends after 1 day, then 2, 4, 8, 16 and 30: the next full pass asks for the missing
-  pages only. The same file loaded again under another name begins a round at once.
+  pages only. Until then a rename, or the same file loaded again, gets what the note has.
+- **The note goes** after a full pass with nothing failed or missing, once its scan was handed over whole or its
+  content is in the index no more (the Trash is outside the index), and in any case after 45 days.
 - **Existing libraries:** the five memo fingerprints are those of before, and a pass of the new ingest over a
   state the old one wrote extracted 0 of 4 files with 0 calls (ingest image, cocoindex 1.4.1).
 

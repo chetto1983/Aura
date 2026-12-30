@@ -79,7 +79,7 @@ func readImageStream(ctx context.Context, stream *ssestream.Stream[responses.Res
 			return "", terminalError(event, token)
 		case "response.completed":
 			if refused {
-				return "", fmt.Errorf("%w: chatgpt: the model refused to read the image", llm.ErrMandatoryModalityUnavailable)
+				return "", fmt.Errorf("%w: chatgpt: the model refused to read the image", llm.ErrImageRefused)
 			}
 			return text.String(), nil
 		}

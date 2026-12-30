@@ -28,7 +28,7 @@ const (
 type scanNote struct {
 	// Pages is what each page read so far says, "" for one with nothing on it.
 	Pages map[int]string `json:"pages,omitempty"`
-	// Unfinished are the pages the model answered twice without finishing.
+	// Unfinished are the pages the model answered twice without finishing, or refused.
 	Unfinished []int `json:"unfinished,omitempty"`
 	// Failed are the pages that gave no answer: asked last, so they do not keep the others waiting.
 	Failed  []int     `json:"failed,omitempty"`
@@ -96,6 +96,11 @@ func (n *scanNote) triedJustNow(now time.Time) bool {
 	return n.Tries > 0 && since >= 0 && since < scanTryGap
 }
 
+// resting says the scan was left alone and its wait is not over.
+func (n *scanNote) resting(now time.Time) bool {
+	return !n.Done && now.Unix() < n.RetryAt
+}
+
 // waiting is the pages of a scan of count pages still to be asked, those that failed before last.
 func (n *scanNote) waiting(count int) []int {
 	var fresh, failed []int
@@ -119,7 +124,7 @@ func (n *scanNote) fail(page int) {
 }
 
 // leaveAlone sets when the scan is next asked, and begins again from the pages it has: the next
-// round, or the same file loaded again, asks for the others anew.
+// round asks for the others anew.
 func (n *scanNote) leaveAlone(now time.Time) {
 	wait := scanLastWait
 	if n.Waits < 5 {

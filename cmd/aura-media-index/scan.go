@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/chetto1983/aura/internal/assets"
+	"github.com/chetto1983/aura/internal/llm"
 	"github.com/chetto1983/aura/internal/llm/openai_compat"
 	"github.com/chetto1983/aura/internal/multimodal"
 )
@@ -56,6 +57,11 @@ func (r mediaRuntime) describeScannedPDF(ctx context.Context, path string) (stri
 		return "", fmt.Errorf("scanned PDF renderer returned %d pages, limit %d",
 			len(pages), maxScannedPDFPages)
 	}
+	// Renamed, restored or loaded again, the file has no memo and is read while its scan rests.
+	if note.resting(r.now()) {
+		text, _ := scanText(note, len(pages))
+		return text, errLeftAlone
+	}
 	failure, err := r.askWaitingPages(ctx, note, pages)
 	if err != nil {
 		return "", err
@@ -79,11 +85,15 @@ func (r mediaRuntime) askWaitingPages(ctx context.Context, note *scanNote, pages
 		case err == nil:
 			note.Pages[page] = text
 			inARow = 0
-		case errors.Is(err, multimodal.ErrUnfinished):
+		case errors.Is(err, multimodal.ErrUnfinished), errors.Is(err, llm.ErrImageRefused):
 			note.Unfinished = append(note.Unfinished, page)
 			inARow = 0
 		case errors.Is(err, multimodal.ErrNoVisionRoute), notAnswering(err), ctx.Err() != nil:
 			return nil, fmt.Errorf("describe scanned PDF page %d: %w", page, err)
+		case statusOf(err) == http.StatusForbidden && len(note.Pages) == 0:
+			// The key may be refused everything, or this page alone: the next pass begins with another.
+			note.fail(page)
+			return nil, errors.Join(fmt.Errorf("describe scanned PDF page %d: %w", page, err), note.save())
 		default:
 			failure = fmt.Errorf("describe scanned PDF page %d: %w", page, err)
 			note.fail(page)
@@ -110,23 +120,29 @@ func readPage(ctx context.Context, reader assets.ImageDescriber, raw []byte) (st
 }
 
 // notAnswering says the service was not reached, or does not serve this installation now: no key, no
-// credit, too many requests. It says nothing of the page and costs nothing, so it is no try.
+// credit, too many requests. It says nothing of the page and costs nothing, so it is no try. A 403 is
+// not among them: OpenRouter answers it to a flagged input too.
 func notAnswering(err error) bool {
 	if dial, ok := errors.AsType[*net.OpError](err); ok && dial.Op == "dial" {
 		return true
 	}
-	status := 0
-	if answer, ok := errors.AsType[*multimodal.StatusError](err); ok {
-		status = answer.StatusCode
-	} else if answer, ok := errors.AsType[*openai_compat.HTTPError](err); ok {
-		status = answer.StatusCode
-	}
-	switch status {
-	case http.StatusUnauthorized, http.StatusPaymentRequired, http.StatusForbidden,
+	switch statusOf(err) {
+	case http.StatusUnauthorized, http.StatusPaymentRequired,
 		http.StatusTooManyRequests, http.StatusServiceUnavailable, 529: // 529: Anthropic is overloaded
 		return true
 	}
 	return false
+}
+
+// statusOf is the HTTP status a call failed with, 0 for none.
+func statusOf(err error) int {
+	if answer, ok := errors.AsType[*multimodal.StatusError](err); ok {
+		return answer.StatusCode
+	}
+	if answer, ok := errors.AsType[*openai_compat.HTTPError](err); ok {
+		return answer.StatusCode
+	}
+	return 0
 }
 
 // settleScan hands the scan's text over once every page is settled, or once the passes that failed

@@ -11,6 +11,9 @@ import (
 // ErrMandatoryModalityUnavailable refuses a request that cannot preserve required media.
 var ErrMandatoryModalityUnavailable = errors.New("mandatory modality unavailable")
 
+// ErrImageRefused is an ErrMandatoryModalityUnavailable that is about one image: the model reads others.
+var ErrImageRefused = fmt.Errorf("%w for this image", ErrMandatoryModalityUnavailable)
+
 // ProjectionPrincipal carries the tenant and owner authorization scope.
 type ProjectionPrincipal struct{ TenantID, OwnerID string }
 

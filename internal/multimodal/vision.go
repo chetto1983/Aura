@@ -20,7 +20,8 @@ import (
 // that, and degrading on a transient outage would cache a blank answer.
 var ErrNoVisionRoute = errors.New("vision: no route accepts images")
 
-// ErrUnfinished reports an answer that says nothing because the model was cut or filtered.
+// ErrUnfinished reports an answer that says nothing because the model was cut or filtered: the page's
+// own doing, not the provider's.
 var ErrUnfinished = errors.New("vision: the model said nothing and did not finish")
 
 // ImageReader reads one image with the operator-selected model through that model's own
@@ -100,9 +101,9 @@ type visionChatResponse struct {
 	} `json:"choices"`
 }
 
-// ForPages is this client for the pages of one document, where nothing said by an answer the model
-// cut or filtered is ErrUnfinished: taken for a page with nothing on it, the document would be kept
-// without it. The Claude and ChatGPT readers refuse such an answer themselves.
+// ForPages is this client for the pages of one document, where an answer that did not finish and says
+// nothing is an error: taken for a page with nothing on it, the document would be kept without it. The
+// Claude and ChatGPT readers refuse such an answer themselves.
 func (c *VisionClient) ForPages() *VisionClient {
 	strict := *c
 	strict.cfg.failUnfinished = true
@@ -185,11 +186,25 @@ func (c *VisionClient) post(ctx context.Context, baseURL string, keyFunc KeyFunc
 		return "", "", fmt.Errorf("vision: empty choices")
 	}
 	choice := decoded.Choices[0]
-	if c.cfg.failUnfinished && strings.TrimSpace(choice.Message.Content) == "" &&
-		choice.FinishReason != "" && choice.FinishReason != "stop" {
-		return "", "", fmt.Errorf("%w: finish_reason %q", ErrUnfinished, choice.FinishReason)
+	if c.cfg.failUnfinished {
+		if err := unfinished(choice.FinishReason, strings.TrimSpace(choice.Message.Content) == ""); err != nil {
+			return "", "", err
+		}
 	}
 	return choice.Message.Content, model, nil
+}
+
+// unfinished is why a page's answer cannot be taken for what the page says. OpenRouter reports a
+// provider that failed on the way as reason "error" inside a 200, with what was said until then or
+// nothing (openrouter.ai/docs/api-reference/errors).
+func unfinished(reason string, empty bool) error {
+	if reason != "error" && (!empty || reason == "" || reason == "stop") {
+		return nil
+	}
+	if reason == "length" || reason == llm.FinishContentFilter {
+		return fmt.Errorf("%w: finish_reason %q", ErrUnfinished, reason)
+	}
+	return fmt.Errorf("vision: the answer ended on %q", reason)
 }
 
 // route is the SINGLE config-only vision branch (Pitfall 6 / #60). ok is false when

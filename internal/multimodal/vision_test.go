@@ -173,19 +173,25 @@ func TestVisionEmptyChoices(t *testing.T) {
 	}
 }
 
-// A page's empty answer is a blank page only when the model finished it; Describe itself keeps
-// answering "" either way.
-func TestVisionPageReaderFailsAnUnfinishedEmptyAnswer(t *testing.T) {
-	for reason, fails := range map[string]bool{"stop": false, "": false, "length": true, "content_filter": true, "error": true} {
+// A page's empty answer is a blank page only when the model finished it, and given up only when the page
+// is what ended it. Describe itself keeps answering "" either way.
+func TestVisionPageReaderFailsAnUnfinishedAnswer(t *testing.T) {
+	const fine, ofThePage, ofTheProvider = "", "the page", "the provider"
+	for _, test := range []struct{ reason, said, want string }{
+		{"stop", "", fine}, {"", "", fine}, {"length", "", ofThePage}, {"content_filter", "", ofThePage},
+		{"error", "", ofTheProvider}, {"overloaded", "", ofTheProvider},
+		{"length", "a met", fine}, {"eos", "tutto", fine}, {"error", "a met", ofTheProvider},
+	} {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			_, _ = io.WriteString(w, `{"choices":[{"message":{"content":""},"finish_reason":"`+reason+`"}]}`)
+			_, _ = io.WriteString(w, `{"choices":[{"message":{"content":"`+test.said+`"},"finish_reason":"`+test.reason+`"}]}`)
 		}))
 		c := NewVisionClient(VisionConfig{LocalBaseURL: srv.URL, HTTPClient: srv.Client()})
-		if _, _, err := c.ForPages().Describe(t.Context(), []byte("x"), "image/png", "p"); errors.Is(err, ErrUnfinished) != fails || (err != nil) != fails {
-			t.Errorf("finish_reason %q: a page's err = %v", reason, err)
+		_, _, err := c.ForPages().Describe(t.Context(), []byte("x"), "image/png", "p")
+		if errors.Is(err, ErrUnfinished) != (test.want == ofThePage) || (err != nil) != (test.want != fine) {
+			t.Errorf("finish_reason %q, %q said: a page's err = %v", test.reason, test.said, err)
 		}
 		if _, _, err := c.Describe(t.Context(), []byte("x"), "image/png", "p"); err != nil {
-			t.Errorf("finish_reason %q: err = %v", reason, err)
+			t.Errorf("finish_reason %q: err = %v", test.reason, err)
 		}
 		srv.Close()
 	}
