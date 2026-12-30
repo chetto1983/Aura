@@ -7630,6 +7630,29 @@ and 18 page reads, 8 of them refused.
 What this does not prove: the same with another model, since the model changed together with the code; a run long
 enough to be lightened by the new measure; that the figures in the sheet are right, as two of its sources disagreed.
 
+**A background job outside the chat, its result once, measured 2026-12-30**
+([run](docs/superpowers/verification/2026-12-30-background-work.md)). One `swarm_spawn` call is one job, whatever its workers:
+a row in Attività with its title, state and steps, and nothing in the chat. Its result is no longer pushed into an answer that is
+running, and no longer sent by an outbox of its own:
+
+- **One answer for one job.** The report waits in the steer queue under the job's key, outlives an archive or a card left open,
+  and wakes an answer of its own when the chat is free; the person's waiting words are answered first. The report is written once,
+  under the conversation's lock, just before that answer, and the row is taken only when the answer is stored: a restart in
+  between gives one answer. A job that fails is told, and Aura asks whether to try again.
+- **Its files** are in the report with their ids, and `send_file` takes such an id. A worker's file has one row in the library.
+- **On Telegram** no answer is made while the chat cannot be reached: the job stays owed and is tried every 30 seconds. A text
+  Telegram refuses afterwards is sent again three times, that part alone.
+- **On the phone** a finished job is one notice (`push_notices` kind `job`, migration 0208), never for an answer given on Telegram.
+
+Three other faults showed in the same runs. `web_fetch` cut every page at its first ordered list of ten items or more, taken for
+Wikipedia's notes, and kept one block of a front page: of 29 pages, nine that were no article kept under half of their text. An
+answer had 4,096 tokens, thinking included, and the loop finished without thinking an answer that ran out: unset, it is now
+32,768, or what the model accepts if less. And an answer failed when the memory did not record its file within 20 seconds; one
+record lost for good made every later answer fail until a restart. A lost record is now logged and costs nothing else.
+
+What this does not prove: a job of several workers live, a failed job live, two devices on one answer, any Apple device, and that
+the new room for thinking gives better answers.
+
 ## 16. Observability and operator experience
 
 Expose structured logs, traces, metrics, health and readiness. Process health does not
