@@ -1661,8 +1661,8 @@ jobs:
       - name: Live mcp_live_integration tier
         run: bash scripts/mcp_live_integration.sh
 
-      # The same tier once more with the CRM service in Go on an empty database: only the CRM's
-      # scenarios that read, about two minutes. A step, not a matrix leg, because the test ledger
+      # The same tier once more with the CRM service in Go on an empty database: most of the CRM's
+      # scenarios, about two minutes. A step, not a matrix leg, because the test ledger
       # knows a job's artifact by the job's name.
       - name: Live mcp_live_integration tier, CRM in Go
         env:

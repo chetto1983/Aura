@@ -18,8 +18,8 @@
 #     aura_crm that the run's `aura db migrate` creates in the throwaway Postgres.
 #
 # AURA_CRM_LIVE_SERVER=go puts on 8098 the CRM service in Go, built from docker/aura-crm-go, on the
-# same empty database, and runs only the CRM's scenarios that read (see the -run at the end): the
-# WhatsApp and memory servers are not started, the run without it covers them.
+# same empty database, and runs most of the CRM's scenarios (see the -run at the end):
+# the WhatsApp and memory servers are not started, the run without it covers them.
 # Then it runs the tier and removes all of it: Postgres and ArcadeDB run with --rm, which takes their
 # anonymous volumes with them; the WhatsApp and CRM containers go by docker rm -f -v, and the
 # temporary directory with the bind-mounted store.
@@ -253,15 +253,19 @@ fi
 
 if [ "$CRM_SERVER" = go ]; then
   ledger=mcp-live-crm-go
-  # What the Go service can be asked before it writes: who is refused, one person out of racing first
-  # calls, the role, the Italian schema. The other scenarios of TestCRMLive* create, change or delete
-  # records, fields or files, or pin Relaticle's whole list of tools, writes included. go test passes
-  # a -run that matches nothing, so each of these is looked for in the output afterwards.
+  # All of TestCRMLive* but three: the two that add and change fields through routes the Go service
+  # does not have yet, and the pinned tool list, which is Relaticle's: it has the two upload tools the
+  # service does not serve yet and two the spec drops. go test passes a -run that matches nothing, so
+  # each of these is looked for in the output afterwards.
   scenarios=(
     TestCRMLiveSignsEachIdentityIntoTheTeam/a_token_that_names_nobody_is_refused
     TestCRMLiveSignsEachIdentityIntoTheTeam/racing_first_calls_make_one_person
+    TestCRMLiveSignsEachIdentityIntoTheTeam/two_people_write_the_same_records
     TestCRMLiveSignsEachIdentityIntoTheTeam/each_call_seats_the_role_Aura_sends
+    "TestCRMLiveSignsEachIdentityIntoTheTeam/a_record's_history_tells_the_agent_from_a_click"
     TestCRMLiveSpeaksItalian/the_schema_names_fields_and_stages_in_Italian
+    TestCRMLiveSpeaksItalian/a_validation_error_is_Italian
+    TestCRMLiveSpeaksItalian/a_task_set_to_Completata_is_done
   )
   parents="$(printf '%s\n' "${scenarios[@]%%/*}" | sort -u | paste -sd'|')"
   subtests="$(printf '%s\n' "${scenarios[@]#*/}" | paste -sd'|')"
