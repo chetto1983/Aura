@@ -99,12 +99,32 @@ type historyProperties struct {
 	Aura    *run           `json:"aura,omitempty"`
 }
 
-// addHistory writes the rows of a save in their order, as one.
-func (s *Store) addHistory(ctx context.Context, saved save) error {
-	if len(saved.rows) == 0 {
+// addHistory writes the rows of what one call saved in their order, as one.
+func (s *Store) addHistory(ctx context.Context, saves ...save) error {
+	batch := uuid.New()
+	var rows [][]any
+	for _, saved := range saves {
+		added, err := saved.historyOf(batch)
+		if err != nil {
+			return err
+		}
+		rows = append(rows, added...)
+	}
+	if len(rows) == 0 {
 		return nil
 	}
-	batch := uuid.New()
+	_, err := s.db.CopyFrom(ctx, pgx.Identifier{"activity_log"}, []string{
+		"workspace_id", "log_name", "description", "subject_type", "subject_id", "event", "causer_type", "causer_id",
+		"attribute_changes", "properties", "batch_uuid", "created_at", "updated_at",
+	}, pgx.CopyFromRows(rows))
+	if err != nil {
+		return fmt.Errorf("write the history: %w", err)
+	}
+	return nil
+}
+
+// historyOf are the rows of one record's changes.
+func (saved save) historyOf(batch uuid.UUID) ([][]any, error) {
 	properties := historyProperties{Source: saved.origin.Source}
 	if saved.origin.RunID != "" {
 		properties.Aura = &run{Run: saved.origin.RunID, Actor: saved.origin.ActorRole}
@@ -116,25 +136,18 @@ func (s *Store) addHistory(ctx context.Context, saved save) error {
 		var err error
 		if len(row.record) > 0 {
 			if attributes, err = json.Marshal(row.record); err != nil {
-				return err
+				return nil, err
 			}
 		}
 		properties.Changes = row.changes
 		written, err := json.Marshal(properties)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		rows[i] = []any{
 			saved.caller.WorkspaceID, "crm", row.event, saved.entity.Type, saved.id, row.event, "user", saved.caller.UserID,
 			attributes, written, pgtype.UUID{Bytes: batch, Valid: true}, saved.at, saved.at,
 		}
 	}
-	_, err := s.db.CopyFrom(ctx, pgx.Identifier{"activity_log"}, []string{
-		"workspace_id", "log_name", "description", "subject_type", "subject_id", "event", "causer_type", "causer_id",
-		"attribute_changes", "properties", "batch_uuid", "created_at", "updated_at",
-	}, pgx.CopyFromRows(rows))
-	if err != nil {
-		return fmt.Errorf("write the history: %w", err)
-	}
-	return nil
+	return rows, nil
 }

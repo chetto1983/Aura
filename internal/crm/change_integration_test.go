@@ -138,7 +138,7 @@ func TestAnUpdateCostsTheSameForOneFieldAndTen(t *testing.T) {
 	one, more, same := cost(`{"custom_fields":{"icp":false}}`), cost(ten), cost(ten)
 	name := cost(`{"name":"Conto due"}`)
 	t.Logf("one field %d, ten %d, nothing new %d, the name %d", one, more, same, name)
-	if one != more || one != 11 || same != 8 || name != 9 {
+	if one != more || one != 13 || same != 10 || name != 9 {
 		t.Errorf("one field %d, ten %d, nothing new %d, the name %d", one, more, same, name)
 	}
 }

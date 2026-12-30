@@ -197,8 +197,8 @@ func TestRoutesAreBehindTheSignIn(t *testing.T) {
 		t.Errorf("another audience's token: %d %v", status, err)
 	}
 	for _, c := range []struct{ method, route string }{
-		{http.MethodPut, stages},
-		{http.MethodPost, "/api/v1/aura/fields/company"},
+		{http.MethodDelete, stages},
+		{http.MethodPut, "/api/v1/aura/fields/company"},
 		{http.MethodGet, "/api/v1/aura"},
 		{http.MethodGet, "/api/v1/aura/fields/note"},
 		{http.MethodGet, "/api/v1/aura/fields/company/%27%20OR%201/options"},

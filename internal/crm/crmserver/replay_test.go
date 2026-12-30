@@ -177,7 +177,8 @@ func (s *service) ask(asked question) (answer, error) {
 			return answer{}, err
 		}
 		var read any
-		if err := decode(body, &read); err != nil {
+		// A delete answers with no body, as it was recorded.
+		if err := decode(body, &read); err != nil && status != http.StatusNoContent {
 			return answer{}, fmt.Errorf("%d without JSON: %s", status, body)
 		}
 		return answer{IsError: status >= http.StatusBadRequest, Value: map[string]any{"status": json.Number(fmt.Sprint(status)), "body": read}}, nil

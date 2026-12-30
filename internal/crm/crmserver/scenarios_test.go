@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -21,23 +20,18 @@ import (
 )
 
 // scenariosReplayed are the beginnings of the scenarios' names that a test here replays.
-var scenariosReplayed = []string{"create-", "update-", "link-", "delete-", "upsert-"}
+var scenariosReplayed = []string{"create-", "update-", "link-", "delete-", "upsert-", "settings-"}
 
-// scenariosNotYet are the recorded scenarios the service cannot play, with who is to. It only shrinks.
-var scenariosNotYet = map[string]string{
-	"settings-*": "part 3",
-}
-
-func TestReplayCreates(t *testing.T) { replayScenarios(t, "create-") }
-func TestReplayUpdates(t *testing.T) { replayScenarios(t, "update-") }
-func TestReplayLinks(t *testing.T)   { replayScenarios(t, "link-") }
-func TestReplayDeletes(t *testing.T) { replayScenarios(t, "delete-") }
-func TestReplayUpserts(t *testing.T) { replayScenarios(t, "upsert-") }
+func TestReplayCreates(t *testing.T)  { replayScenarios(t, "create-") }
+func TestReplayUpdates(t *testing.T)  { replayScenarios(t, "update-") }
+func TestReplayLinks(t *testing.T)    { replayScenarios(t, "link-") }
+func TestReplayDeletes(t *testing.T)  { replayScenarios(t, "delete-") }
+func TestReplayUpserts(t *testing.T)  { replayScenarios(t, "upsert-") }
+func TestReplaySettings(t *testing.T) { replayScenarios(t, "settings-") }
 
 // A recorded scenario must not go unplayed without anybody noticing.
 func TestEveryScenarioIsAccountedFor(t *testing.T) {
 	t.Parallel()
-	awaited := map[string]bool{}
 	for _, name := range scenarioNames(t, "") {
 		played := 0
 		for _, prefix := range scenariosReplayed {
@@ -45,19 +39,8 @@ func TestEveryScenarioIsAccountedFor(t *testing.T) {
 				played++
 			}
 		}
-		for pattern := range scenariosNotYet {
-			if matched, _ := path.Match(pattern, name); matched {
-				awaited[pattern] = true
-				played++
-			}
-		}
 		if played != 1 {
-			t.Errorf("%s is replayed or awaited %d times, want once", name, played)
-		}
-	}
-	for pattern, by := range scenariosNotYet {
-		if !awaited[pattern] {
-			t.Errorf("no scenario is %s, which %s is to answer", pattern, by)
+			t.Errorf("%s is replayed %d times, want once", name, played)
 		}
 	}
 	// ofScenarios leaves to each replay its own differences: one of no replayed prefix nobody would check.
@@ -225,6 +208,8 @@ func withOurMarks(t *testing.T, step question, names *crmtest.Names, pairs *crmt
 		t.Fatal(err)
 	}
 	step.Arguments = written
+	// A route names its record in the call itself.
+	step.Call, _ = names.Unmark(t, pairs.Ours(t, step.Call)).(string)
 	return step
 }
 

@@ -27,7 +27,7 @@ type difference struct {
 // accepted is the one list of differences from Relaticle. Whatever is not here is a defect.
 var accepted = []difference{
 	{reason: "ids are made at each installation", files: []string{"new/*"}, settle: idsAside},
-	{reason: "R13: the words of a refusal are ours", files: []string{"records/*", "filters/*", "overview/*", "scenarios/create-*"}, settle: ourRefusal},
+	{reason: "R13: the words of a refusal are ours", files: []string{"records/*", "filters/*", "overview/*", "scenarios/create-*", "scenarios/settings-*"}, settle: ourRefusal},
 	{reason: "R13, R16: the explanatory texts of a schema are ours", files: []string{"records/schema-*", "new/schema-*"}, settle: ourSchemaTexts},
 	{reason: "R14: no conditions on a related record's fields", files: []string{"records/schema-*", "new/schema-*"}, settle: noRelatedConditions},
 	{reason: "R14: a condition on a related record's fields is refused", files: []string{"filters/left-out-*"}, settle: relatedConditionRefused},

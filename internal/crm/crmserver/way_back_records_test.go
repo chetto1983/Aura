@@ -54,7 +54,8 @@ type bothSides struct {
 	paced     map[string][]time.Time
 }
 
-// theRecordsComeBack plays every scenario the Go service replays on one database, asks it what it now
+// theRecordsComeBack plays on one database every scenario the Go service replays but the settings', which
+// change the fields the others are about, asks it what it now
 // holds, and asks Relaticle the same on the same database. The scenarios are recorded each on a
 // database of its own, so what is compared here is the two servers, not the recording.
 func theRecordsComeBack(t *testing.T, s *service, pool *pgxpool.Pool, database, relaticle, goService, base string) {
