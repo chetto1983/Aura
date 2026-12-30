@@ -38,6 +38,7 @@ import { ToCheckStrip } from './ToCheckStrip';
 import { useToCheck } from './useDocumentCounts';
 import { useHeld } from './useHeld';
 import type { useDocumentUploads } from './useDocumentUploads';
+import type { TrashOutcome } from './trashPicked';
 import { Button } from '@/components/ui/button';
 import { useCapabilities } from '@/admin/useAdmin';
 import { useShortcuts } from '@/lib/shortcuts';
@@ -64,11 +65,13 @@ export default function DocumentsWorkspace({
   uploads,
   placeRef,
   onAskAura,
+  onTrashed,
 }: {
   readonly uploads: ReturnType<typeof useDocumentUploads>;
   readonly placeRef: RefObject<ListPlace | null>;
   /** Writes a question in the main chat, unsent. */
   readonly onAskAura: (question: string) => void;
+  readonly onTrashed: (outcome: TrashOutcome) => void;
 }) {
   const { t } = useTranslation();
   const { identityId } = useCapabilities();
@@ -95,7 +98,8 @@ export default function DocumentsWorkspace({
   const { rows, total, facets } = page;
   // A page past the end is empty too, and there the search did find.
   const notFound = total === 0 ? filter.search.trim() : '';
-  const bulk = useBulkEdit({ rows, total, filter, facets, recount: page.recount });
+  const recount = page.recount;
+  const bulk = useBulkEdit({ rows, total, filter, facets, recount, onTrashed });
   const { selecting, startSelecting, stopSelecting } = bulk;
   // The list as it opens: no filter and no search, so the papers to check stand over it.
   const home = !isNarrowed(filter) && filter.search.trim() === '';

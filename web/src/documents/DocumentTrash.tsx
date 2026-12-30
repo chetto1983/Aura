@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { RotateCcw, Trash2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { PageHeading } from '../shell/PageHeading';
 import { fetchTrash, purgeDocument, restoreDocument, type TrashedDocument } from './trashApi';
 import { TrashBulkBar } from './TrashBulkBar';
+import type { TrashOutcome } from './trashPicked';
 import { trashError, useTrashRefresh, useTrashSelection } from './useTrashSelection';
 import { useCapabilities } from '@/admin/useAdmin';
 import { Button } from '@/components/ui/button';
@@ -157,21 +158,32 @@ export function DocumentTrash() {
   );
 }
 
-/** The offer to undo a delete, for UNDO_WINDOW_MS after it. Undo restores the document where it
- * was; the library lists it again once the ingest has indexed it. */
+/** The offer to undo a delete, for UNDO_WINDOW_MS after it. Undo restores the documents where
+ * they were; the library lists them again once the ingest has indexed them. */
 export function TrashUndoToast({
-  doc,
+  outcome: { moved, failed },
   onDone,
 }: {
-  readonly doc: TrashedDocument;
+  readonly outcome: TrashOutcome;
   readonly onDone: () => void;
 }) {
   const { t } = useTranslation();
   const { identityId } = useCapabilities();
   const refresh = useTrashRefresh(identityId);
+  // What an undo has still to bring back: a second press does not ask again for the others.
+  const left = useRef(moved);
   const undo = useMutation({
-    mutationFn: () => restoreDocument(doc.record_id),
-    onSuccess: refresh,
+    mutationFn: async () => {
+      for (const doc of left.current) {
+        try {
+          await restoreDocument(doc.record_id);
+        } catch (error) {
+          throw new Error(trashError(error, doc, t), { cause: error });
+        }
+        left.current = left.current.slice(1);
+      }
+    },
+    onSettled: refresh,
   });
   useEffect(() => {
     if (undo.isPending) return;
@@ -180,16 +192,25 @@ export function TrashUndoToast({
       clearTimeout(timer);
     };
   }, [undo.isPending, onDone]);
-  let message = t('documents.trash.moved', { name: doc.file_name });
-  if (undo.isSuccess) message = t('documents.trash.restored', { name: doc.file_name });
-  else if (undo.isError) message = trashError(undo.error, doc, t);
+  const one = moved.length === 1 ? moved[0]?.file_name : undefined;
+  let message = [
+    ...(one === undefined ? [] : [t('documents.trash.moved', { name: one })]),
+    ...(moved.length > 1 ? [t('documents.trash.movedMany', { count: moved.length })] : []),
+    ...(failed > 0 ? [t('documents.trash.notMoved', { count: failed })] : []),
+  ].join(' ');
+  if (undo.isSuccess)
+    message =
+      one === undefined
+        ? t('documents.trash.restoredMany', { count: moved.length })
+        : t('documents.trash.restored', { name: one });
+  else if (undo.isError) message = undo.error.message;
   return (
     <div
       role="status"
       className="fixed bottom-4 left-1/2 z-50 flex w-[min(32rem,calc(100%-2rem))] -translate-x-1/2 items-center gap-3 rounded-xl border border-border bg-surface-2 px-4 py-3 text-sm shadow-lg"
     >
       <p className="min-w-0 flex-1 break-words">{message}</p>
-      {!undo.isSuccess && (
+      {moved.length > 0 && !undo.isSuccess && (
         <Button
           variant="outline"
           disabled={undo.isPending}

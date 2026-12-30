@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Minus, X } from 'lucide-react';
+import { Check, ChevronDown, Minus, Trash2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { PageHeading } from '../shell/PageHeading';
 import type { BulkPending, ValueState } from './bulkModel';
@@ -16,6 +16,8 @@ export interface BulkBarProps {
   readonly filterTotal: number | null;
   readonly onSelectFilter: () => void;
   readonly onClear: () => void;
+  readonly canTrash: boolean;
+  readonly onTrash: () => void;
   readonly lists: Readonly<Record<FilterField, readonly Label[]>>;
   readonly stateOf: (
     field: FilterField,
@@ -39,6 +41,7 @@ const FIELD_LABEL: Readonly<Record<FilterField, string>> = {
  */
 export function BulkBar(props: BulkBarProps) {
   const { count, filterTotal, onSelectFilter, onClear, canApply, onApply } = props;
+  const { canTrash, onTrash } = props;
   const { t } = useTranslation();
   return (
     <div
@@ -71,14 +74,19 @@ export function BulkBar(props: BulkBarProps) {
           disabled={count === 0}
         />
       </div>
-      {/* Beside the cross, never inside the row that scrolls: it must be in sight. */}
+      {/* Beside the cross, never inside the row that scrolls: they must be in sight. */}
       <Button
         type="button"
         size="sm"
-        className="max-md:ml-auto"
-        disabled={!canApply}
-        onClick={onApply}
+        variant="ghost"
+        className="text-danger max-md:ml-auto max-md:min-w-11"
+        disabled={!canTrash}
+        onClick={onTrash}
       >
+        <Trash2 aria-hidden="true" />
+        <span className="max-md:sr-only">{t('documents.workspace.delete')}</span>
+      </Button>
+      <Button type="button" size="sm" disabled={!canApply} onClick={onApply}>
         {t('documents.bulk.apply')}
       </Button>
       <Button

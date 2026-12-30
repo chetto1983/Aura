@@ -22,6 +22,8 @@ import {
   type FilterField,
 } from './documentsApi';
 import { refreshDocuments } from './documentQueries';
+import { idsInFilter, trashEach, type TrashOutcome } from './trashPicked';
+import { useTrashRefresh } from './useTrashSelection';
 import type { SelectionApi } from './documentsCellContext';
 import { useCapabilities } from '@/admin/useAdmin';
 import { HttpError } from '@/api/json';
@@ -91,6 +93,8 @@ interface BulkEditInput {
   readonly facets: Facets;
   /** recount reads the filter's counts again, and rejects when they could not be read. */
   readonly recount: () => Promise<void>;
+  /** The picked documents went to the trash, as many as could: the page offers to bring them back. */
+  readonly onTrashed: (outcome: TrashOutcome) => void;
 }
 
 /**
@@ -101,7 +105,8 @@ interface BulkEditInput {
  * clears come from its facets, so selecting the whole filter and a changed count both count it
  * again first: the page may have held its counts while the operator turned pages.
  */
-export function useBulkEdit({ rows, total, filter, facets, recount }: BulkEditInput) {
+export function useBulkEdit(input: BulkEditInput) {
+  const { rows, total, filter, facets, recount, onTrashed } = input;
   const { t } = useTranslation();
   const { identityId } = useCapabilities();
   const queryClient = useQueryClient();
@@ -110,6 +115,8 @@ export function useBulkEdit({ rows, total, filter, facets, recount }: BulkEditIn
   const [pending, setPending] = useState<BulkPending>(NO_PENDING);
   const [confirm, setConfirm] = useState<ConfirmState>(CLOSED);
   const [counting, setCounting] = useState(false);
+  const [trashing, setTrashing] = useState(false);
+  const refreshTrash = useTrashRefresh(identityId);
   // Which select-all the counts answer: a clear or a newer select-all outdates an older one.
   const selectRun = useRef(0);
   // Which write the dialog waits for: closing it, leaving the mode or a newer write outdates it.
@@ -260,6 +267,26 @@ export function useBulkEdit({ rows, total, filter, facets, recount }: BulkEditIn
     }
   }
 
+  async function trashPicked() {
+    if (selection === null) return;
+    setTrashing(true);
+    let outcome: TrashOutcome;
+    try {
+      const ids =
+        selection.kind === 'ids'
+          ? [...selection.rows.keys()]
+          : (await idsInFilter(filter)).filter((id) => !selection.exclude.includes(id));
+      outcome = await trashEach(ids);
+    } catch {
+      // The filter's documents could not be listed: none was touched.
+      outcome = { moved: [], failed: count };
+    }
+    setTrashing(false);
+    stopSelecting();
+    onTrashed(outcome);
+    await refreshTrash();
+  }
+
   return {
     selecting,
     startSelecting,
@@ -295,6 +322,10 @@ export function useBulkEdit({ rows, total, filter, facets, recount }: BulkEditIn
         }));
       },
       onClear: stopSelecting,
+      canTrash: count > 0 && !trashing && !counting,
+      onTrash: () => {
+        void trashPicked();
+      },
       stateOf,
       pending,
       onPendingChange: setPending,

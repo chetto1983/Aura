@@ -17,7 +17,7 @@ import {
 } from './documentRoute';
 import { EMPTY_FILTER, withField } from './documentsApi';
 import { TrashUndoToast } from './DocumentTrash';
-import type { TrashedDocument } from './trashApi';
+import type { TrashOutcome } from './trashPicked';
 import { ShortcutsSheet } from '@/components/ShortcutsSheet';
 import type { ShortcutArea } from '@/lib/shortcuts';
 import { Drawer } from '@/shell/Drawer';
@@ -76,7 +76,7 @@ function Surface({
   const reading = destination === 'document';
   const [drawer, setDrawer] = useState(false);
   const [compact, setCompact] = useState(false);
-  const [trashed, setTrashed] = useState<TrashedDocument | null>(null);
+  const [trashed, setTrashed] = useState<TrashOutcome | null>(null);
   const phone = usePhoneShell();
   const closeUndo = useCallback(() => {
     setTrashed(null);
@@ -116,7 +116,14 @@ function Surface({
     case '':
     case 'library':
     case 'inbox':
-      content = <DocumentsWorkspace uploads={uploads} placeRef={placeRef} onAskAura={onAskAura} />;
+      content = (
+        <DocumentsWorkspace
+          uploads={uploads}
+          placeRef={placeRef}
+          onAskAura={onAskAura}
+          onTrashed={setTrashed}
+        />
+      );
       break;
     case 'lists':
       content = (
@@ -146,7 +153,7 @@ function Surface({
             void navigate(resultHref(params));
           }}
           onTrashed={(doc) => {
-            setTrashed(doc);
+            setTrashed({ moved: [doc], failed: 0 });
             void navigate(resultHref(params));
           }}
           onRenamed={(id) => {
@@ -243,7 +250,13 @@ function Surface({
         </Suspense>
       </div>
       <ShortcutsSheet area={shortcutArea(listing ? 'library' : destination)} />
-      {trashed && <TrashUndoToast key={trashed.record_id} doc={trashed} onDone={closeUndo} />}
+      {trashed && (
+        <TrashUndoToast
+          key={trashed.moved[0]?.record_id ?? 'none'}
+          outcome={trashed}
+          onDone={closeUndo}
+        />
+      )}
       <Drawer
         open={drawer}
         side="left"

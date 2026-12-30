@@ -92,6 +92,8 @@ describe('a long counterparty name in the bulk bar menu', () => {
         filterTotal={null}
         onSelectFilter={vi.fn()}
         onClear={vi.fn()}
+        canTrash={false}
+        onTrash={vi.fn()}
         lists={{
           ...empty,
           counterparty: [
@@ -214,6 +216,7 @@ describe('bulk edit', () => {
       () =>
         useBulkEdit({
           rows: many,
+          onTrashed: vi.fn(),
           total: 24,
           filter: EMPTY_FILTER,
           facets: PAGE.facets,
@@ -488,6 +491,7 @@ describe('bulk edit', () => {
       () =>
         useBulkEdit({
           rows: PAGE.rows,
+          onTrashed: vi.fn(),
           total: 24,
           filter: EMPTY_FILTER,
           facets: PAGE.facets,
