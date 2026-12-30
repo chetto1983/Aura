@@ -47,6 +47,7 @@ let saved: Saved[] = [];
 let createURL = vi.fn<() => string>();
 
 beforeEach(async () => {
+  Element.prototype.scrollIntoView = vi.fn();
   await act(() => i18n.changeLanguage('it'));
   saved = [];
   let made = 0;
@@ -77,7 +78,10 @@ describe('CRMFileLinks', () => {
       expect(saved.map((s) => s.name)).toEqual(['offerta.pdf']);
       expect(saved[0]?.href).toMatch(/^blob:/);
     });
-    expect(fetch).toHaveBeenCalledWith(OLD, { credentials: 'same-origin' });
+    expect(fetch).toHaveBeenCalledWith(
+      OLD,
+      expect.objectContaining({ credentials: 'same-origin' }),
+    );
   });
 
   it('asks for the file once when it is tapped twice', async () => {
@@ -85,7 +89,9 @@ describe('CRMFileLinks', () => {
     const fetch = serve(() => new Promise<Response>((resolve) => (answer = resolve)));
     const link = show(OLD);
     fireEvent.click(link);
-    expect((await screen.findByRole('status')).textContent).toBe('Preparazione…');
+    await waitFor(() => {
+      expect(screen.getByRole('status').textContent).toBe('Preparazione…');
+    });
     fireEvent.click(link);
     answer(file('application/pdf'));
     await waitFor(() => {
@@ -94,11 +100,76 @@ describe('CRMFileLinks', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the last file tapped, and drops the one still on its way', async () => {
+    const answers = new Map<string, (res: Response) => void>();
+    const signals = new Map<string, AbortSignal | null | undefined>();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (url: string, init: RequestInit) =>
+          new Promise<Response>((resolve) => {
+            answers.set(url, resolve);
+            signals.set(url, init.signal);
+          }),
+      ),
+    );
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <CRMFileLinks>
+          <a href="/api/crm/media/first">primo</a>
+          <a href="/api/crm/media/second">secondo</a>
+        </CRMFileLinks>
+      </QueryClientProvider>,
+    );
+    fireEvent.click(screen.getByRole('link', { name: 'primo' }));
+    await waitFor(() => {
+      expect(answers.size).toBe(1);
+    });
+    fireEvent.click(screen.getByRole('link', { name: 'secondo' }));
+    await waitFor(() => {
+      expect(answers.size).toBe(2);
+    });
+    expect(signals.get('/api/crm/media/first')?.aborted).toBe(true);
+    expect(signals.get('/api/crm/media/second')?.aborted).toBe(false);
+    await act(async () => {
+      answers.get('/api/crm/media/second')?.(
+        file('application/pdf', 'attachment; filename=due.pdf'),
+      );
+      answers.get('/api/crm/media/first')?.(file('image/png', 'inline; filename=uno.png'));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    await waitFor(() => {
+      expect(saved.map((s) => s.name)).toEqual(['due.pdf']);
+    });
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('has its status in the page before there is anything to say', () => {
+    show(OLD);
+    expect(screen.getByRole('status').textContent).toBe('');
+  });
+
+  it.each([
+    ['it', 'città.png: immagine mostrata sotto il testo.'],
+    ['en', 'città.png is shown below the text.'],
+  ])('says in %s that the picture appeared, once it is drawn', async (language, words) => {
+    await act(() => i18n.changeLanguage(language));
+    serve(() => file('image/png', "inline; filename*=utf-8''citt%C3%A0.png"));
+    fireEvent.click(show(OLD));
+    const status = screen.getByRole('status');
+    const image = await screen.findByRole('img');
+    expect(status.textContent).not.toBe(words);
+    fireEvent.load(image);
+    expect(status.textContent).toBe(words);
+    expect(screen.getByRole('status')).toBe(status);
+  });
+
   it('saves nothing for a note closed while its file was on the way', async () => {
     let answer: (res: Response) => void = () => undefined;
     serve(() => new Promise<Response>((resolve) => (answer = resolve)));
     fireEvent.click(show(OLD));
-    await screen.findByRole('status');
+    await screen.findByText('Preparazione…');
     cleanup();
     await act(async () => {
       answer(file('application/pdf'));

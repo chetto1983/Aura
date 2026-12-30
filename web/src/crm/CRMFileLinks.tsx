@@ -1,4 +1,4 @@
-import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { crmFileErrorText } from './crmFileError';
@@ -10,11 +10,17 @@ import { ImageRoot, ImageZoom } from '@/components/image';
 import { ToolImage } from '@/components/tool-ui-image';
 import { downloadBlob, filenameFromContentDisposition } from '@/lib/download';
 
-/** The file `link` names, read with the session. An expired address has its note read again, so
+interface Wanted {
+  readonly link: URL;
+  readonly text: string;
+  readonly signal: AbortSignal;
+}
+
+/** The file a link names, read with the session. An expired address has its note read again, so
  * the next tap finds a new one. */
-async function readFile(client: QueryClient, link: URL, linkText: string) {
+async function readFile(client: QueryClient, { link, text, signal }: Wanted) {
   const read = client.getQueriesData({ queryKey: ['crm'] }).map(([, data]) => data);
-  const res = await fetch(freshestMediaLink(link, read), { credentials: 'same-origin' });
+  const res = await fetch(freshestMediaLink(link, read), { credentials: 'same-origin', signal });
   if (!res.ok) {
     const error = await httpErrorFrom(res);
     if (error.reason === 'crm_media_expired') {
@@ -27,7 +33,7 @@ async function readFile(client: QueryClient, link: URL, linkText: string) {
   }
   return {
     blob: await res.blob(),
-    name: filenameFromContentDisposition(res.headers.get('Content-Disposition'), linkText),
+    name: filenameFromContentDisposition(res.headers.get('Content-Disposition'), text),
   };
 }
 
@@ -49,6 +55,10 @@ export function CRMFileLinks({ children }: { readonly children: ReactNode }) {
   const share = useShareFiles();
   const [picture, setPicture] = useState<Picture>();
   const [drawn, setDrawn] = useState(true);
+  // The picture that has loaded, for the status to name.
+  const [shown, setShown] = useState<string>();
+  // The read under way: a tap on another file drops it.
+  const reading = useRef<AbortController>(undefined);
   // The object URL of the file on screen or on its way to the share sheet.
   const [held, setHeld] = useState<string>();
   useEffect(
@@ -57,9 +67,8 @@ export function CRMFileLinks({ children }: { readonly children: ReactNode }) {
     },
     [held],
   );
-  const open = useMutation({
-    mutationFn: ({ link, text }: { link: URL; text: string }) => readFile(client, link, text),
-  });
+  // Only the latest mutation reaches the page: its state, and the callback given to mutate.
+  const open = useMutation({ mutationFn: (wanted: Wanted) => readFile(client, wanted) });
 
   function show({ blob, name }: { blob: Blob; name: string }) {
     const url = URL.createObjectURL(blob);
@@ -83,19 +92,26 @@ export function CRMFileLinks({ children }: { readonly children: ReactNode }) {
     const link = mediaLink(anchor.getAttribute('href') ?? '');
     if (link === undefined) return;
     event.preventDefault();
-    if (!open.isPending) open.mutate({ link, text: anchor.textContent }, { onSuccess: show });
+    if (open.isPending && open.variables.link.href === link.href) return;
+    reading.current?.abort();
+    reading.current = new AbortController();
+    const wanted = { link, text: anchor.textContent, signal: reading.current.signal };
+    open.mutate(wanted, { onSuccess: show });
   }
+
+  const appeared = picture !== undefined && drawn && shown === picture.url ? picture.name : '';
 
   return (
     // The links inside are the controls, by keyboard too: Enter on one is a click.
     // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
     <div onClick={onClick}>
       {children}
-      {open.isPending && (
-        <p role="status" className="text-xs text-text-muted">
-          {t('artifacts.save.preparing')}
-        </p>
-      )}
+      {/* Always here, filled later: a status that arrives already full may go unread. */}
+      <p role="status" className={open.isPending ? 'text-xs text-text-muted' : 'sr-only'}>
+        {open.isPending
+          ? t('artifacts.save.preparing')
+          : appeared !== '' && t('crm.files.shown', { name: appeared })}
+      </p>
       {open.isError && (
         <p role="alert" className="text-xs text-danger">
           {crmFileErrorText(open.error, t)}
@@ -118,6 +134,7 @@ export function CRMFileLinks({ children }: { readonly children: ReactNode }) {
           className="mt-2"
           // A long note: the picture lands below the link that asked for it.
           onLoadCapture={(event) => {
+            setShown(picture.url);
             event.currentTarget.scrollIntoView({ block: 'nearest' });
           }}
         >

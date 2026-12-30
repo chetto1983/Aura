@@ -3,6 +3,7 @@ export const filesEn = {
   attach: 'Attach a file',
   vcard: 'Download vCard',
   attaching: 'Attaching {{name}}...',
+  shown: '{{name}} is shown below the text.',
   errors: {
     crm_file_too_large: 'The file is over the CRM’s 10 MB limit.',
     invalid_file: 'That file cannot be sent: check its name.',
@@ -16,6 +17,7 @@ export const filesIt: typeof filesEn = {
   attach: 'Allega un file',
   vcard: 'Scarica vCard',
   attaching: 'Allego {{name}}...',
+  shown: '{{name}}: immagine mostrata sotto il testo.',
   errors: {
     crm_file_too_large: 'Il file supera il limite del CRM, 10 MB.',
     invalid_file: 'Questo file non si può inviare: controlla il nome.',
