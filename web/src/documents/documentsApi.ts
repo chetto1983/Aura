@@ -39,6 +39,8 @@ export interface DocumentRow {
   readonly guesses?: readonly FieldValue[];
   readonly reviewed_at?: string;
   readonly needs_review: boolean;
+  /** What became of Aura's reading (docfields.DocumentRow.Fill): absent while it is not read yet. */
+  readonly fill?: 'filled' | 'skipped' | 'before';
   /** In a content search, the document's best-scoring passage (docfields.PassageMatch). */
   readonly match?: PassageMatch;
 }

@@ -64,16 +64,18 @@ it('persists a query without UI-only keys, reopens it in a fresh session, and ed
   expect(query.has('display')).toBe(false);
   expect(query.has('from')).toBe(false);
   first.unmount();
-  const second = mount('/documents/views');
-  const name = await screen.findByRole('textbox', { name: 'View name' });
-  fireEvent.change(name, { target: { value: 'Pinned contracts' } });
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Pin in navigation' }));
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Show on Overview' }));
+  const second = mount('/documents');
+  const actions = () => screen.findByRole('button', { name: /^More options: / });
+  fireEvent.keyDown(await actions(), { key: 'Enter' });
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Rename' }));
+  fireEvent.change(await screen.findByRole('textbox', { name: 'View name' }), {
+    target: { value: 'Pinned contracts' },
+  });
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() => {
-    expect(views[0]).toMatchObject({ name: 'Pinned contracts', pinned: true, dashboard: true });
+    expect(views[0]).toMatchObject({ name: 'Pinned contracts', query: query.toString() });
   });
-  fireEvent.click(screen.getByRole('link', { name: 'Open view' }));
+  fireEvent.click(await screen.findByRole('link', { name: /^Pinned contracts/ }));
   await waitFor(() => {
     expect(second.router.state.location.pathname).toBe('/documents/library');
   });
@@ -81,9 +83,8 @@ it('persists a query without UI-only keys, reopens it in a fresh session, and ed
   expect(applied.get('q')).toBe('Cedar');
   expect(applied.get('display')).toBe('cards');
   expect(applied.get('offset')).toBe('0');
-  await act(() => second.router.navigate('/documents/views'));
-  await screen.findByRole('textbox', { name: 'View name' });
-  fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+  fireEvent.keyDown(await actions(), { key: 'Enter' });
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }));
   fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
   await waitFor(() => {
     expect(views).toHaveLength(0);

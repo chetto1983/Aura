@@ -177,15 +177,15 @@ describe('selecting', () => {
     stubServer();
     renderDocuments();
     await loaded();
-    expect(title('Tutti i documenti')).toBeTruthy();
+    expect(title('Tutti')).toBeTruthy();
     await startSelecting();
     expect(title('0 selezionati')).toBeTruthy();
-    expect(title('Tutti i documenti')).toBeNull();
+    expect(title('Tutti')).toBeNull();
     pick('fattura_2026_031.pdf');
     pick('fattura_2026_044.pdf');
     expect(title('2 selezionati')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Annulla selezione' }));
-    expect(title('Tutti i documenti')).toBeTruthy();
+    expect(title('Tutti')).toBeTruthy();
     expect(screen.queryByRole('checkbox')).toBeNull();
     await startSelecting();
     expect(title('0 selezionati')).toBeTruthy();
@@ -245,7 +245,7 @@ describe('selecting', () => {
     });
     expect(title('1 selezionato')).toBeTruthy();
     escape();
-    expect(title('Tutti i documenti')).toBeTruthy();
+    expect(title('Tutti')).toBeTruthy();
   });
 
   it('keeps the picked papers across pages and empties them on a changed filter', async () => {

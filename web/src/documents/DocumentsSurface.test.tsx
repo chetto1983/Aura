@@ -33,9 +33,9 @@ it('accepts a file drop and keeps successful uploads waiting across document des
       return original(input, init);
     }),
   );
-  mount('/documents/processing');
-  const heading = await screen.findByRole('heading', { name: 'Processing' });
-  expect(screen.getAllByRole('button', { name: 'Upload files' })).toHaveLength(1);
+  mount('/documents');
+  const heading = await screen.findByRole('heading', { name: 'All' });
+  expect(screen.getAllByRole('button', { name: 'Upload' })).toHaveLength(1);
   fireEvent.drop(heading, {
     dataTransfer: {
       files: [new File(['one'], 'new.pdf'), new File(['two'], 'new.pdf')],
@@ -45,17 +45,14 @@ it('accepts a file drop and keeps successful uploads waiting across document des
   await waitFor(() => {
     expect(folders).toHaveLength(2);
   });
-  expect(await screen.findAllByText('Stored — waiting for indexing')).toHaveLength(2);
-  fireEvent.click(screen.getByRole('link', { name: 'All documents' }));
-  expect(await screen.findByRole('heading', { name: 'All documents' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('link', { name: 'Processing' }));
-  expect(await screen.findAllByText('Stored — waiting for indexing')).toHaveLength(2);
+  expect(await screen.findAllByText('Reading it')).toHaveLength(2);
+  const nav = () => within(screen.getByRole('navigation', { name: 'Document navigation' }));
+  fireEvent.click(nav().getByRole('link', { name: 'Trash' }));
+  expect(await screen.findByText('preventivo.pdf')).toBeTruthy();
+  fireEvent.click(nav().getByRole('link', { name: /^All/ }));
+  expect(await screen.findAllByText('Reading it')).toHaveLength(2);
   expect(folders).toHaveLength(2);
-  fireEvent.click(
-    within(screen.getByRole('navigation', { name: 'Document navigation' })).getByRole('link', {
-      name: 'Files / folders',
-    }),
-  );
+  fireEvent.click(nav().getByRole('link', { name: 'Files' }));
   const files = await screen.findByText('file manager');
   fireEvent.drop(files, {
     dataTransfer: { files: [new File(['owned by file manager'], 'other.pdf')], types: ['Files'] },
@@ -77,23 +74,23 @@ function mount(path = '/documents') {
   );
   return { ...result, router };
 }
-it('opens Overview and the Inbox, through back and reload', async () => {
+it('opens the list and the papers to check, through back and reload', async () => {
   await act(() => i18n.changeLanguage('en'));
   const server = stubServer();
   const { router, unmount } = mount();
-  expect(await screen.findByRole('heading', { name: 'Overview' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'All' })).toBeTruthy();
   expect(screen.queryByText('file manager')).toBeNull();
   const nav = screen.getByRole('navigation', { name: 'Document navigation' });
-  fireEvent.click(within(nav).getByRole('link', { name: 'Inbox' }));
+  fireEvent.click(within(nav).getByRole('link', { name: /^To check/ }));
   await waitFor(() => {
     expect(server.lists.at(-1)?.get('inbox')).toBe('true');
   });
   const path = router.state.location.pathname + router.state.location.search;
   await act(() => router.navigate(-1));
-  expect(await screen.findByRole('heading', { name: 'Overview' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'All' })).toBeTruthy();
   unmount();
   mount(path);
-  expect(await screen.findByRole('heading', { name: 'Inbox' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'To check' })).toBeTruthy();
 });
 
 it('keeps the search, the filters and the more button in sight on a phone', async () => {

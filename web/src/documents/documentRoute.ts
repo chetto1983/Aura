@@ -29,16 +29,7 @@ const SORTS: readonly string[] = [
   '-file_name',
 ];
 
-export const DOCUMENT_DESTINATIONS = [
-  'overview',
-  'library',
-  'inbox',
-  'processing',
-  'views',
-  'lists',
-  'files',
-  'trash',
-] as const;
+export const DOCUMENT_DESTINATIONS = ['library', 'inbox', 'lists', 'files', 'trash'] as const;
 
 function customFilters(raw: string | null): readonly CustomFilter[] {
   try {

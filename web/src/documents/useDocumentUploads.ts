@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { refreshDocuments } from './documentQueries';
-import { errorMessage, type DocumentsAnswer } from './documentsApi';
+import { errorMessage, type DocumentRow } from './documentsApi';
 import { getJSON } from '@/api/json';
 import { createFileManagerProvider } from '@/files/filesApi';
 
@@ -9,12 +9,18 @@ export interface UploadItem {
   readonly key: string;
   readonly name: string;
   readonly folder: string;
-  readonly status: 'queued' | 'uploading' | 'waiting' | 'ready' | 'failed' | 'needs_file';
+  readonly status: 'queued' | 'uploading' | 'waiting' | 'failed' | 'needs_file';
   readonly sourceKey?: string;
-  readonly documentId?: string;
+  readonly uploadedAt?: string;
+  /** The person has seen it understood: it goes when they leave the page. */
+  readonly seen?: boolean;
   readonly error?: string | undefined;
   readonly file?: File | undefined;
 }
+
+/** An upload with the document it has become, once there is one. */
+export type IncomingFile = UploadItem & { readonly row?: DocumentRow | undefined };
+
 const storageKey = (identity: string) => `aura.documents.uploads.v1.${identity}`;
 function restored(identity: string): UploadItem[] {
   if (!identity) return [];
@@ -28,14 +34,12 @@ function restored(identity: string): UploadItem[] {
         return (
           typeof entry.key === 'string' &&
           typeof entry.name === 'string' &&
-          typeof entry.folder === 'string'
+          typeof entry.folder === 'string' &&
+          entry.seen !== true
         );
       })
       .slice(-100)
-      .map((item) => ({
-        ...item,
-        status: item.sourceKey ? (item.documentId ? 'ready' : 'waiting') : 'needs_file',
-      }));
+      .map((item) => ({ ...item, status: item.sourceKey ? 'waiting' : 'needs_file' }));
   } catch {
     return [];
   }
@@ -51,6 +55,9 @@ function persist(identity: string, items: readonly UploadItem[]) {
   }
 }
 
+/** Aura says nothing more about a document it has read, or one the person has confirmed. */
+const settled = (row: DocumentRow) => row.fill !== undefined || row.reviewed_at !== undefined;
+
 export function useDocumentUploads(identity: string) {
   const client = useQueryClient();
   const [state, setState] = useState(() => ({ identity, items: restored(identity) }));
@@ -65,8 +72,7 @@ export function useDocumentUploads(identity: string) {
   useEffect(() => {
     const session = { identity, controller: new AbortController(), running: false };
     lifetime.current = session;
-    const initial = restored(identity);
-    itemsRef.current = initial;
+    itemsRef.current = restored(identity);
     return () => {
       session.controller.abort();
     };
@@ -78,9 +84,15 @@ export function useDocumentUploads(identity: string) {
   ) {
     if (session.controller.signal.aborted || lifetime.current !== session) return;
     const next = change(itemsRef.current);
+    if (next === itemsRef.current) return;
     itemsRef.current = next;
     persist(session.identity, next);
     setState({ identity: session.identity, items: next });
+  }
+  /** As update, for what a render of this identity asks. */
+  function change(apply: (current: UploadItem[]) => UploadItem[]) {
+    const session = lifetime.current;
+    if (session?.identity === identity) update(session, apply);
   }
 
   async function drain(session: NonNullable<typeof lifetime.current>) {
@@ -111,6 +123,7 @@ export function useDocumentUploads(identity: string) {
           patch({
             status: 'waiting',
             sourceKey: uploaded.id.slice(1),
+            uploadedAt: new Date().toISOString(),
             file: undefined,
             error: undefined,
           });
@@ -122,46 +135,48 @@ export function useDocumentUploads(identity: string) {
       session.running = false;
     }
   }
-  const pendingKeys = items.flatMap((item) =>
+
+  const keys = items.flatMap((item) =>
     item.status === 'waiting' && item.sourceKey ? [item.sourceKey] : [],
   );
   const lookup = useQuery({
-    queryKey: ['documents-upload-lookup', identity, pendingKeys],
-    enabled: !!identity && pendingKeys.length > 0,
+    queryKey: ['documents', identity, 'uploads', keys],
+    enabled: !!identity && keys.length > 0,
     queryFn: ({ signal }) => {
       const query = new URLSearchParams({ file_type: 'all', limit: '100', counts: 'none' });
-      pendingKeys.forEach((key) => {
+      keys.forEach((key) => {
         query.append('source_key', key);
       });
-      return getJSON<Pick<DocumentsAnswer, 'rows'>>(`/api/documents?${query.toString()}`, signal);
+      return getJSON<{ rows: readonly DocumentRow[] }>(
+        `/api/documents?${query.toString()}`,
+        signal,
+      );
     },
-    refetchInterval: 3000,
+    // A new upload changes the key: what was already known stays on the page meanwhile.
+    placeholderData: keepPreviousData,
+    refetchInterval: ({ state: { data } }) =>
+      keys.every((key) => data?.rows.some((row) => row.source_key === key && settled(row)))
+        ? false
+        : 3000,
     retry: false,
   });
+  const found = new Map(lookup.data?.rows.map((row) => [row.source_key, row]));
+  // A paper that arrives or is read changes the list, the counts and the names behind them.
+  const progress = [...found.values()]
+    .map((row) => `${row.id} ${row.fill ?? ''}`)
+    .sort()
+    .join('\n');
   useEffect(() => {
-    const session = lifetime.current;
-    if (
-      !session ||
-      session.identity !== identity ||
-      session.controller.signal.aborted ||
-      !lookup.data
-    )
-      return;
-    const found = new Map(lookup.data.rows.map((row) => [row.source_key, row.id]));
-    const next = itemsRef.current.map((item) => {
-      const documentId = item.sourceKey ? found.get(item.sourceKey) : undefined;
-      if (item.status !== 'waiting' || !documentId) return item;
-      return { ...item, status: 'ready' as const, documentId };
-    });
-    if (next.every((item, index) => item === itemsRef.current[index])) return;
-    itemsRef.current = next;
-    persist(identity, next);
-    setState({ identity, items: next });
+    if (progress === '') return;
     void refreshDocuments(client, identity);
-  }, [lookup.data, identity, client]);
+    void client.invalidateQueries({ queryKey: ['document', identity] });
+  }, [progress, identity, client]);
 
   return {
-    items,
+    items: items.map((item): IncomingFile => ({
+      ...item,
+      row: item.sourceKey ? found.get(item.sourceKey) : undefined,
+    })),
     lookupFailed: lookup.isError,
     add: (files: readonly File[]) => {
       const session = lifetime.current;
@@ -194,13 +209,23 @@ export function useDocumentUploads(identity: string) {
       void drain(session);
     },
     dismiss(key: string) {
-      const session = lifetime.current;
-      if (session?.identity === identity)
-        update(session, (current) =>
-          current.filter(
-            (item) => item.key !== key || item.status === 'uploading' || item.status === 'queued',
-          ),
-        );
+      change((current) =>
+        current.filter(
+          (item) => item.key !== key || item.status === 'uploading' || item.status === 'queued',
+        ),
+      );
+    },
+    markSeen(seen: readonly string[]) {
+      change((current) =>
+        current.some((item) => !item.seen && seen.includes(item.key))
+          ? current.map((item) => (seen.includes(item.key) ? { ...item, seen: true } : item))
+          : current,
+      );
+    },
+    forgetSeen() {
+      change((current) =>
+        current.some((item) => item.seen) ? current.filter((item) => !item.seen) : current,
+      );
     },
   };
 }

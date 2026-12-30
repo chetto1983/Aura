@@ -1,16 +1,20 @@
-import { lazy, Suspense, useCallback, useState, type ReactNode } from 'react';
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Files, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
-import { PageHeading } from '../shell/PageHeading';
 import { DocumentsNavigation } from './DocumentsNavigation';
 import { DocumentsPhoneBar } from './DocumentsPhoneBar';
-import { DocumentsOverview } from './DocumentsOverview';
-import { DocumentUpload, UploadQueue } from './DocumentUpload';
-import { IngestionStatus } from './IngestionStatus';
 import { useDocumentUploads } from './useDocumentUploads';
 import { useIngestion, useSavedViews } from './useDocumentWorkspace';
-import { documentHref, readDocumentQuery, resultHref, writeDocumentQuery } from './documentRoute';
+import { useWideView } from './useWideView';
+import type { ListPlace } from './DocumentsWorkspace';
+import {
+  DOCUMENT_DESTINATIONS,
+  documentHref,
+  readDocumentQuery,
+  resultHref,
+  writeDocumentQuery,
+} from './documentRoute';
 import { EMPTY_FILTER, withField } from './documentsApi';
 import { TrashUndoToast } from './DocumentTrash';
 import type { TrashedDocument } from './trashApi';
@@ -32,15 +36,17 @@ const DocumentDetail = lazy(() =>
 const DocumentTrash = lazy(() =>
   import('./DocumentTrash').then((module) => ({ default: module.DocumentTrash })),
 );
-const SavedViews = lazy(() =>
-  import('./SavedViews').then((module) => ({ default: module.SavedViews })),
-);
-
 function shortcutArea(destination: string): ShortcutArea {
   if (destination === 'document') return 'documents.detail';
-  if (destination === 'library' || destination === 'inbox') return 'documents.list';
+  if (destination === 'library') return 'documents.list';
   return 'global';
 }
+
+/** Below `lg` the column is not on the page: its drawer holds it. */
+const NARROW = '(max-width: 63.999rem)';
+
+/** The words after /documents/ that have a page; any other was once one, and leads to the list. */
+const PAGES: readonly string[] = ['', 'document', ...DOCUMENT_DESTINATIONS];
 
 interface DocumentsSurfaceProps {
   readonly mobileMenu?: ReactNode;
@@ -59,11 +65,12 @@ function Surface({
   onAskAura,
 }: DocumentsSurfaceProps & { readonly identity: string }) {
   const { t } = useTranslation();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const { '*': tail = '' } = useParams();
-  const destination = tail === '' ? 'overview' : (tail.split('/')[0] ?? 'overview');
+  const destination = tail.split('/')[0] ?? '';
+  const listing = destination === '' || destination === 'library' || destination === 'inbox';
   const docId = destination === 'document' ? tail.slice('document/'.length) : '';
   const [drawer, setDrawer] = useState(false);
   const [compact, setCompact] = useState(false);
@@ -75,15 +82,24 @@ function Surface({
   const uploads = useDocumentUploads(identity);
   const views = useSavedViews(identity);
   const ingestion = useIngestion(identity);
+  const wide = useWideView(NARROW);
+  const placeRef = useRef<ListPlace | null>(null);
+  // What was seen understood goes once the person has left the list.
+  useEffect(() => {
+    if (!listing) uploads.forgetSeen();
+  });
   const query = readDocumentQuery(params.toString());
+  // The phone's bar already says "Documents": only a section's own name is new.
   const title =
-    destination === 'document' ? t('documents.title') : t(`documents.workspace.${destination}`);
-  const uploadButton = <DocumentUpload onFiles={uploads.add} />;
-  const nav = (
+    listing && destination !== 'inbox'
+      ? t('documents.title')
+      : t(`documents.${destination === 'document' ? 'title' : `workspace.${destination}`}`);
+  const nav = (counting: boolean, narrow: boolean) => (
     <DocumentsNavigation
       identity={identity}
       views={views.data ?? []}
-      compact={compact}
+      compact={narrow}
+      counting={counting}
       onNavigate={() => {
         setDrawer(false);
       }}
@@ -91,58 +107,15 @@ function Surface({
   );
   let content: ReactNode;
   switch (destination) {
-    case 'overview':
-      content = (
-        <DocumentsOverview identity={identity} views={views.data ?? []} upload={uploadButton} />
-      );
-      break;
+    case '':
     case 'library':
     case 'inbox':
       content = (
         <DocumentsWorkspace
-          upload={<DocumentUpload onFiles={uploads.add} short />}
+          uploads={uploads}
+          ingestion={ingestion.data}
+          placeRef={placeRef}
           onAskAura={onAskAura}
-        />
-      );
-      break;
-    case 'processing':
-      content = (
-        <div className="h-full overflow-y-auto p-4 md:p-6 [scrollbar-gutter:stable]">
-          <PageHeading className="font-display text-2xl">{title}</PageHeading>
-          <p className="my-3 max-w-2xl text-sm text-text-muted">
-            {t('documents.workspace.processingHint')}
-          </p>
-          <div className="mb-5 rounded-xl border border-border bg-surface p-4">
-            <h2 className="mb-2 font-semibold">{t('documents.workspace.indexing')}</h2>
-            {ingestion.isError ? (
-              <p role="alert">
-                {t('documents.loadFailed')}{' '}
-                <Button
-                  onClick={() => {
-                    void ingestion.refetch();
-                  }}
-                >
-                  {t('documents.workspace.retry')}
-                </Button>
-              </p>
-            ) : (
-              <IngestionStatus state={ingestion.data} />
-            )}
-          </div>
-          {uploadButton}
-          <UploadQueue queue={uploads} />
-        </div>
-      );
-      break;
-    case 'views':
-      content = (
-        <SavedViews
-          identity={identity}
-          views={views.data ?? []}
-          error={views.isError}
-          onRetry={() => {
-            void views.refetch();
-          }}
         />
       );
       break;
@@ -150,11 +123,11 @@ function Surface({
       content = (
         <ListsPage
           onClose={() => {
-            void navigate('/documents/library');
+            void navigate('/documents');
           }}
           onFilter={(field, id) => {
             void navigate(
-              `/documents/library?${writeDocumentQuery({ ...query, filter: withField({ ...EMPTY_FILTER, fileType: 'all' }, 'include', field, id), page: { ...query.page, offset: 0 } })}`,
+              `/documents?${writeDocumentQuery({ ...query, filter: withField({ ...EMPTY_FILTER, fileType: 'all' }, 'include', field, id), page: { ...query.page, offset: 0 } })}`,
             );
           }}
         />
@@ -190,12 +163,10 @@ function Surface({
       );
       break;
     default:
-      content = (
-        <div className="p-6">
-          <p>{t('documents.loadFailed')}</p>
-          <Link to="/documents/library">{t('documents.workspace.library')}</Link>
-        </div>
-      );
+      content = null;
+  }
+  if (!PAGES.includes(destination)) {
+    return <Navigate replace to={{ pathname: '/documents', search }} />;
   }
   return (
     <div
@@ -229,7 +200,7 @@ function Surface({
             {compact ? <PanelLeftOpen /> : <PanelLeftClose />}
           </Button>
         </div>
-        {nav}
+        {nav(wide, compact)}
       </aside>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <DocumentsPhoneBar>
@@ -244,19 +215,10 @@ function Surface({
           >
             <Files aria-hidden="true" />
           </Button>
-          {/* The phone's bar already says "Documents": only a section's own name is new. */}
           {phone && title === t('documents.title') ? null : (
             <span className="font-semibold">{title}</span>
           )}
         </DocumentsPhoneBar>
-        {uploads.items.length > 0 && destination !== 'processing' && (
-          <Link
-            to="/documents/processing"
-            className="border-b border-border bg-surface-2 px-4 py-2 text-sm text-info"
-          >
-            {t('documents.workspace.uploaded')} · {uploads.items.length}
-          </Link>
-        )}
         <Suspense
           fallback={
             <p role="status" className="p-6">
@@ -272,7 +234,7 @@ function Surface({
           </div>
         </Suspense>
       </div>
-      <ShortcutsSheet area={shortcutArea(destination)} />
+      <ShortcutsSheet area={shortcutArea(listing ? 'library' : destination)} />
       {trashed && <TrashUndoToast key={trashed.record_id} doc={trashed} onDone={closeUndo} />}
       <Drawer
         open={drawer}
@@ -282,13 +244,7 @@ function Surface({
           setDrawer(false);
         }}
       >
-        <DocumentsNavigation
-          identity={identity}
-          views={views.data ?? []}
-          onNavigate={() => {
-            setDrawer(false);
-          }}
-        />
+        {nav(true, false)}
       </Drawer>
     </div>
   );

@@ -119,7 +119,7 @@ describe('DocumentsWorkspace', () => {
     const { library } = stubServer();
     library.page = { rows: [], total: 0, facets: {} };
     renderDocuments('/documents/library?q=%20%20');
-    expect(await screen.findByText('Nessun documento corrisponde a questa vista.')).toBeTruthy();
+    expect(await screen.findByText('Qui non c’è ancora nessun documento.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Chiedi ad Aura' })).toBeNull();
   });
 });

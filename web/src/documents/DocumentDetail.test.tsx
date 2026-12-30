@@ -161,7 +161,8 @@ describe('document detail', () => {
           typeof input === 'string' ? input : input instanceof URL ? input.href : input.url,
           location.origin,
         );
-        if (url.pathname === '/api/documents')
+        // The list alone: the strip of papers to check keeps the stub's answer.
+        if (url.pathname === '/api/documents' && url.searchParams.get('limit') !== '8')
           return Promise.resolve(
             Response.json({ ...PAGE, rows: [...PAGE.rows, DETAILS.d3], total: 3 }),
           );

@@ -4,6 +4,7 @@ import { api, type LiveRow } from './documentsLive';
 import {
   cleanFiles,
   fixturePDF,
+  incomingRow,
   indexed,
   indexingTimeout,
   openPaperless,
@@ -12,7 +13,7 @@ import {
 
 // The duplicates of a document on the live stack (Task 1 of
 // docs/superpowers/plans/2026-12-04-documents-paperless-behaviours.md): the same bytes uploaded
-// under a second name warn in the upload queue once indexed, each detail links the other, and the
+// under a second name warn on its row once read, each detail links the other, and the
 // API's duplicates filter keeps exactly the two. Every file the run uploads is deleted at its end.
 //
 //   AURA_E2E_LIVE_DOCUMENTS=1 bash scripts/web_e2e_ci.sh --project=chrome --workers=1 \
@@ -25,14 +26,6 @@ async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void>
   const path = testInfo.outputPath(`${name}.png`);
   await page.screenshot({ path, animations: 'disabled' });
   await testInfo.attach(name, { path, contentType: 'image/png' });
-}
-
-/** One upload in the queue, by its own name paragraph: a text match would also find the other
- * copy's item, whose warning links this name. */
-function queueItem(page: Page, name: string) {
-  return page.getByRole('listitem').filter({
-    has: page.locator('p').filter({ hasText: new RegExp(`^${name.replaceAll('.', '\\.')}$`) }),
-  });
 }
 
 test.use({ trace: 'off', video: 'off', screenshot: 'off', actionTimeout: 20_000 });
@@ -63,25 +56,24 @@ test.describe('the duplicates of a document, live', () => {
         await page
           .locator('input[type=file]')
           .setInputFiles([{ name: copy, mimeType: 'application/pdf', buffer: bytes }]);
-        const queued = queueItem(page, copy);
-        await expect(queued.getByRole('status')).toHaveText('Indexed', {
+        const queued = incomingRow(page, copy);
+        const warning = queued.getByRole('alert');
+        await expect(warning).toContainText('Already in your documents:', {
           timeout: indexingTimeout,
         });
-        const warning = queued.getByRole('alert');
-        await expect(warning).toContainText('The same bytes are already in the archive as:');
         await expect(warning.getByRole('link', { name: original, exact: true })).toBeVisible();
         // Only the most recent copy warns, also once the first one's detail is read afresh.
         await page.reload();
         await expect(warning.getByRole('link', { name: original, exact: true })).toBeVisible();
-        await expect(queueItem(page, original).getByRole('status')).toHaveText('Indexed');
-        await expect(queueItem(page, original).getByRole('alert')).toHaveCount(0);
         await shot(page, testInfo, `queue-${String(width)}`);
         const second = await indexed(page, copy);
         const hashes = [first, second].map((row) => (row as Hashed).raw_sha256);
         expect(hashes[0]).toMatch(/^[0-9a-f]{64}$/);
         expect(hashes[1]).toBe(hashes[0]);
 
-        await queued.getByRole('link', { name: 'Open document' }).click();
+        await queued
+          .getByRole('button', { name: new RegExp(original.replace('.pdf', '')) })
+          .click();
         await expect(page.getByRole('heading', { name: copy, exact: true })).toBeVisible();
         const section = page.getByRole('region', { name: 'Duplicates' });
         await expect(section.getByRole('link')).toHaveText([original]);

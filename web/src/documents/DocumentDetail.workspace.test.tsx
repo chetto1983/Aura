@@ -49,7 +49,7 @@ it('opens a direct link with content/history tabs and returns to its exact resul
   fireEvent.mouseDown(screen.getByRole('tab', { name: 'Content' }), { button: 0, ctrlKey: false });
   expect(await screen.findByText('Cedar indexed passage')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Documents' }));
-  await screen.findByRole('heading', { name: 'Inbox' });
+  await screen.findByRole('heading', { name: 'To check' });
   expect(router.state.location.search).toContain('file_type=all');
 });
 
@@ -277,14 +277,14 @@ it('still guards route navigation after a confirmed file-discard review fails', 
     within(await screen.findByRole('dialog')).getByRole('button', { name: 'Close without saving' }),
   );
   await screen.findByText(/The change did not go through/);
-  fireEvent.click(screen.getByRole('link', { name: 'Overview' }));
+  fireEvent.click(screen.getByRole('link', { name: /^All/ }));
   expect(await screen.findByRole('dialog')).toBeTruthy();
 });
 
 it('blocks browser Back with metadata edits and restores the same result after discard', async () => {
   server();
   const { router } = renderDocuments('/documents/inbox?file_type=all&display=cards');
-  await screen.findByRole('heading', { name: 'Inbox' });
+  await screen.findByRole('heading', { name: 'To check' });
   await act(async () => {
     await router.navigate(path);
   });
@@ -302,7 +302,7 @@ it('blocks browser Back with metadata edits and restores the same result after d
   });
   dialog = await screen.findByRole('dialog');
   fireEvent.click(within(dialog).getByRole('button', { name: 'Close without saving' }));
-  await screen.findByRole('heading', { name: 'Inbox' });
+  await screen.findByRole('heading', { name: 'To check' });
   expect(router.state.location.search).toBe('?file_type=all&display=cards');
 });
 

@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight, LayoutGrid, List } from 'lucide-react';
@@ -23,6 +31,11 @@ import { DocumentTable } from './DocumentTable';
 import { DocumentRows } from './DocumentRows';
 import { ViewMenu } from './ViewMenu';
 import { FillNotices } from './FillNotices';
+import { DocumentUpload } from './DocumentUpload';
+import { IncomingRows } from './IncomingRows';
+import { ToCheckStrip } from './ToCheckStrip';
+import type { useDocumentUploads } from './useDocumentUploads';
+import type { IngestionState } from './workspaceApi';
 import { Button } from '@/components/ui/button';
 import { useCapabilities } from '@/admin/useAdmin';
 import { useShortcuts } from '@/lib/shortcuts';
@@ -39,11 +52,21 @@ function moveRowFocus(delta: 1 | -1) {
   row?.scrollIntoView({ block: 'nearest' });
 }
 
+/** Where the person was in a list when they opened a paper from it. */
+export interface ListPlace {
+  readonly href: string;
+  readonly top: number;
+}
+
 export default function DocumentsWorkspace({
-  upload,
+  uploads,
+  ingestion,
+  placeRef,
   onAskAura,
 }: {
-  readonly upload?: ReactNode;
+  readonly uploads: ReturnType<typeof useDocumentUploads>;
+  readonly ingestion: IngestionState | null | undefined;
+  readonly placeRef: RefObject<ListPlace | null>;
   /** Writes a question in the main chat, unsent. */
   readonly onAskAura: (question: string) => void;
 }) {
@@ -74,10 +97,23 @@ export default function DocumentsWorkspace({
   const notFound = total === 0 ? filter.search.trim() : '';
   const bulk = useBulkEdit({ rows, total, filter, facets, recount: page.recount });
   const { selecting, startSelecting, stopSelecting } = bulk;
+  const scroller = useRef<HTMLDivElement>(null);
+  const below = useRef<HTMLDivElement>(null);
+  const here = `${filter.inbox ? 'inbox' : 'library'}?${writeDocumentQuery(query)}`;
+  const leave = (id: string) => {
+    placeRef.current = { href: here, top: scroller.current?.scrollTop ?? 0 };
+    void navigate(documentHref(id, pathname, query));
+  };
+  // Back from a paper, the list is where it was left.
+  useLayoutEffect(() => {
+    if (page.isPending || placeRef.current?.href !== here) return;
+    if (scroller.current) scroller.current.scrollTop = placeRef.current.top;
+    placeRef.current = null;
+  });
   // While selecting, the table's name picks the document instead of leaving for it.
   const open = (id: string) => {
     if (!selecting) {
-      void navigate(documentHref(id, pathname, query));
+      leave(id);
       return;
     }
     const row = rows.find((item) => item.id === id);
@@ -109,6 +145,11 @@ export default function DocumentsWorkspace({
     changeQuery({ ...query, page: { ...request, offset } });
   };
   const table = wide && display === 'table';
+  // The list as it opens: no filter and no search, so the papers to check stand over it.
+  const home = !isNarrowed(filter) && filter.search.trim() === '';
+  const emptyLibrary = home && !page.isPending && !page.isError && total === 0;
+  const nothingYet = emptyLibrary && uploads.items.length === 0;
+  const upload = <DocumentUpload onFiles={uploads.add} short />;
 
   return (
     <section
@@ -116,65 +157,94 @@ export default function DocumentsWorkspace({
       className="flex h-full min-h-0 min-w-0 flex-col bg-bg"
     >
       <div className="shrink-0">
-        <FillNotices />
         {/* While selecting, the selection bar takes the whole toolbar's place, as Paperless's
             bulk editor does: two rows of the same names were easy to confuse. */}
         {selecting ? (
           <BulkBar {...bulk.bar} lists={lists} customFields={customFields} />
         ) : (
-          <>
-            <FilterBar
-              upload={upload}
-              filter={filter}
-              onChange={changeFilter}
-              facets={facets}
-              lists={lists}
-              names={names}
+          <FilterBar
+            upload={nothingYet ? null : upload}
+            filter={filter}
+            onChange={changeFilter}
+            facets={facets}
+            lists={lists}
+            names={names}
+            customFields={customFields}
+          >
+            {wide && (
+              <div
+                className="flex shrink-0 gap-1"
+                role="group"
+                aria-label={t('documents.workspace.display')}
+              >
+                {(['cards', 'table'] as const).map((mode) => {
+                  const Icon = mode === 'cards' ? LayoutGrid : List;
+                  return (
+                    <Button
+                      key={mode}
+                      size="icon"
+                      variant={display === mode ? 'secondary' : 'ghost'}
+                      aria-pressed={display === mode}
+                      aria-label={t(`documents.workspace.${mode}`)}
+                      title={t(`documents.workspace.${mode}`)}
+                      onClick={() => {
+                        saveDisplay(mode);
+                        changeQuery({ ...query, display: mode });
+                      }}
+                    >
+                      <Icon aria-hidden="true" />
+                    </Button>
+                  );
+                })}
+              </div>
+            )}
+            <ViewMenu
+              identity={identityId}
+              query={query}
+              onSort={sort}
+              onFilterChange={changeFilter}
               customFields={customFields}
-            >
-              {wide && (
-                <div
-                  className="flex shrink-0 gap-1"
-                  role="group"
-                  aria-label={t('documents.workspace.display')}
-                >
-                  {(['cards', 'table'] as const).map((mode) => {
-                    const Icon = mode === 'cards' ? LayoutGrid : List;
-                    return (
-                      <Button
-                        key={mode}
-                        size="icon"
-                        variant={display === mode ? 'secondary' : 'ghost'}
-                        aria-pressed={display === mode}
-                        aria-label={t(`documents.workspace.${mode}`)}
-                        title={t(`documents.workspace.${mode}`)}
-                        onClick={() => {
-                          saveDisplay(mode);
-                          changeQuery({ ...query, display: mode });
-                        }}
-                      >
-                        <Icon aria-hidden="true" />
-                      </Button>
-                    );
-                  })}
-                </div>
-              )}
-              <ViewMenu
-                identity={identityId}
-                query={query}
-                onSort={sort}
-                onFilterChange={changeFilter}
-                customFields={customFields}
-                shownFields={shownFields}
-                onShownFieldsChange={(ids) => {
-                  setShownFields(ids);
-                  saveShownFields(ids);
-                }}
-                columns={table}
-                onSelect={startSelecting}
-              />
-            </FilterBar>
-            <header className="flex flex-wrap items-baseline gap-2 px-4 py-2">
+              shownFields={shownFields}
+              onShownFieldsChange={(ids) => {
+                setShownFields(ids);
+                saveShownFields(ids);
+              }}
+              columns={table}
+              onSelect={startSelecting}
+            />
+          </FilterBar>
+        )}
+      </div>
+      <BulkConfirmDialog {...bulk.confirm} names={names} customFields={customFields} />
+      <div
+        ref={scroller}
+        data-page-scroll
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-gutter:stable]"
+      >
+        <FillNotices />
+        {!selecting && (
+          <IncomingRows
+            uploads={uploads}
+            ingestion={ingestion}
+            names={names}
+            onOpen={(id, key) => {
+              uploads.dismiss(key);
+              leave(id);
+            }}
+          />
+        )}
+        <div ref={below} className="flex shrink-0 grow flex-col">
+          {!selecting && home && (
+            <ToCheckStrip
+              identity={identityId}
+              names={names}
+              phone={!wide}
+              area={below}
+              onOpen={leave}
+            />
+          )}
+          {!selecting && !emptyLibrary && (
+            <header className="flex shrink-0 flex-wrap items-baseline gap-2 px-3 py-2">
               <PageHeading className="font-display text-xl font-semibold">
                 {t(`documents.workspace.${filter.inbox ? 'inbox' : 'library'}`)}
               </PageHeading>
@@ -185,81 +255,90 @@ export default function DocumentsWorkspace({
                 </span>
               )}
             </header>
-          </>
-        )}
-      </div>
-      <BulkConfirmDialog {...bulk.confirm} names={names} customFields={customFields} />
-      {page.isError ? (
-        <div role="alert" className="p-5 text-danger">
-          {t('documents.loadFailed')}{' '}
-          <Button
-            variant="outline"
-            onClick={() => {
-              // A failed recount leaves this alert in place.
-              page.recount().catch(() => undefined);
-            }}
-          >
-            {t('documents.workspace.retry')}
-          </Button>
-        </div>
-      ) : page.isPending ? (
-        <p role="status" className="p-5 text-text-muted">
-          {t('documents.loading')}
-        </p>
-      ) : rows.length === 0 ? (
-        <div className="grid flex-1 place-content-center gap-3 p-6 text-center">
-          <h2 className="line-clamp-4 font-display text-xl wrap-anywhere">
-            {notFound === ''
-              ? t('documents.workspace.empty')
-              : t(`documents.workspace.${isNarrowed(filter) ? 'noneFoundFiltered' : 'noneFound'}`, {
-                  search: notFound,
-                })}
-          </h2>
-          <p className="text-sm text-text-muted">{t('documents.workspace.emptyHint')}</p>
-          {notFound !== '' && (
-            <Button
-              className="min-h-[44px]"
-              onClick={() => {
-                onAskAura(t('documents.workspace.askAuraQuestion', { search: notFound }));
-              }}
-            >
-              {t('documents.workspace.askAura')}
-            </Button>
           )}
-          <Button
-            variant="outline"
-            onClick={() => {
-              changeFilter({ ...EMPTY_FILTER, inbox: filter.inbox });
-            }}
-          >
-            {t('documents.workspace.clear')}
-          </Button>
+          {page.isError ? (
+            <div role="alert" className="p-5 text-danger">
+              {t('documents.loadFailed')}{' '}
+              <Button
+                variant="outline"
+                onClick={() => {
+                  // A failed recount leaves this alert in place.
+                  page.recount().catch(() => undefined);
+                }}
+              >
+                {t('documents.workspace.retry')}
+              </Button>
+            </div>
+          ) : page.isPending ? (
+            <p role="status" className="p-5 text-text-muted">
+              {t('documents.loading')}
+            </p>
+          ) : emptyLibrary ? (
+            nothingYet && (
+              <div className="grid flex-1 place-content-center justify-items-center gap-3 p-6 text-center">
+                <p className="text-sm text-text-muted">{t('documents.workspace.emptyLibrary')}</p>
+                {upload}
+              </div>
+            )
+          ) : rows.length === 0 ? (
+            <div className="grid flex-1 place-content-center gap-3 p-6 text-center">
+              <h2 className="line-clamp-4 font-display text-xl wrap-anywhere">
+                {notFound === ''
+                  ? t('documents.workspace.empty')
+                  : t(
+                      `documents.workspace.${isNarrowed(filter) ? 'noneFoundFiltered' : 'noneFound'}`,
+                      {
+                        search: notFound,
+                      },
+                    )}
+              </h2>
+              <p className="text-sm text-text-muted">{t('documents.workspace.emptyHint')}</p>
+              {notFound !== '' && (
+                <Button
+                  className="min-h-[44px]"
+                  onClick={() => {
+                    onAskAura(t('documents.workspace.askAuraQuestion', { search: notFound }));
+                  }}
+                >
+                  {t('documents.workspace.askAura')}
+                </Button>
+              )}
+              <Button
+                variant="outline"
+                onClick={() => {
+                  changeFilter({ ...EMPTY_FILTER, inbox: filter.inbox });
+                }}
+              >
+                {t('documents.workspace.clear')}
+              </Button>
+            </div>
+          ) : table ? (
+            <DocumentTable
+              rows={rows}
+              names={names}
+              customFields={customFields}
+              shownFields={shownFields}
+              selection={bulk.selectionApi}
+              selecting={selecting}
+              sort={request.sort}
+              onSort={sort}
+              onOpen={open}
+              onFilter={(field, id) => {
+                changeFilter(withField(filter, 'include', field, id));
+              }}
+            />
+          ) : (
+            <DocumentRows
+              rows={rows}
+              names={names}
+              shape={wide ? 'card' : 'row'}
+              selection={bulk.selectionApi}
+              selecting={selecting}
+              onOpen={open}
+            />
+          )}
         </div>
-      ) : table ? (
-        <DocumentTable
-          rows={rows}
-          names={names}
-          customFields={customFields}
-          shownFields={shownFields}
-          selection={bulk.selectionApi}
-          selecting={selecting}
-          sort={request.sort}
-          onSort={sort}
-          onOpen={open}
-          onFilter={(field, id) => {
-            changeFilter(withField(filter, 'include', field, id));
-          }}
-        />
-      ) : (
-        <DocumentRows
-          rows={rows}
-          names={names}
-          shape={wide ? 'card' : 'row'}
-          selection={bulk.selectionApi}
-          selecting={selecting}
-          onOpen={open}
-        />
-      )}
+      </div>
       {total > 0 && (
         <footer className="mt-auto flex shrink-0 items-center justify-center gap-2 border-t border-border px-3 py-1">
           <Button

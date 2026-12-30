@@ -58,8 +58,16 @@ export async function openPaperless(page: Page): Promise<void> {
   await page.addInitScript(() => {
     localStorage.setItem('aura.language', 'en');
   });
-  await gotoAuthenticated(page, '/documents/processing');
-  await expect(page.getByRole('button', { name: 'Upload files', exact: true })).toBeVisible();
+  await gotoAuthenticated(page, '/documents');
+  await expect(page.getByRole('button', { name: 'Upload', exact: true })).toBeVisible();
+}
+
+/** The row of a file being taken in, by the cross that takes that file off the list. */
+export function incomingRow(page: Page, name: string) {
+  return page
+    .getByRole('region', { name: 'Just uploaded', exact: true })
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('button', { name: `Dismiss: ${name}`, exact: true }) });
 }
 
 export interface Uploaded extends LiveRow {

@@ -7,7 +7,7 @@ import { openPaperless } from './paperlessFixtures';
 test.use({ trace: 'off', video: 'off', screenshot: 'off' });
 
 for (const width of [1440, 390]) {
-  test(`pinned saved views can be cancelled or deleted from the ${String(width)}px navigation`, async ({
+  test(`saved views can be cancelled or deleted from the ${String(width)}px navigation`, async ({
     page,
   }, testInfo) => {
     test.skip(
@@ -46,14 +46,18 @@ for (const width of [1440, 390]) {
       if (width < 1024)
         await page.getByRole('button', { name: 'Document navigation', exact: true }).click();
       const nav = page.getByRole('navigation', { name: 'Document navigation', exact: true });
-      const action = nav.getByRole('button', { name: `Delete: ${target.name}`, exact: true });
+      const action = nav.getByRole('button', { name: `More options: ${target.name}`, exact: true });
+      const askDelete = async () => {
+        await action.click();
+        await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+      };
       await expect(action).toBeVisible();
       const size = await action.boundingBox();
       expect(size?.width).toBeGreaterThanOrEqual(44);
       expect(size?.height).toBeGreaterThanOrEqual(44);
       const url = page.url();
       await page.screenshot({ path: testInfo.outputPath('pinned-view-delete-action.png') });
-      await action.click();
+      await askDelete();
       const confirmation = page.getByRole('dialog', {
         name: 'Delete this saved view?',
         exact: true,
@@ -72,14 +76,14 @@ for (const width of [1440, 390]) {
       await expect(confirmation).toBeHidden();
       await expect(action).toBeFocused();
       expect(deletes).toEqual([]);
-      await expect(nav.getByRole('link', { name: target.name, exact: true })).toBeVisible();
-      await action.click();
+      await expect(nav.getByRole('link', { name: new RegExp(`^${target.name}`) })).toBeVisible();
+      await askDelete();
       await expect(confirmation).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(confirmation).toBeHidden();
       await expect(action).toBeFocused();
       expect(deletes).toEqual([]);
-      await action.click();
+      await askDelete();
       const deleted = page.waitForResponse(
         (response) =>
           response.request().method() === 'DELETE' &&
@@ -87,8 +91,8 @@ for (const width of [1440, 390]) {
       );
       await confirmation.getByRole('button', { name: 'Confirm', exact: true }).click();
       expect((await deleted).status()).toBe(200);
-      await expect(nav.getByRole('link', { name: target.name, exact: true })).toHaveCount(0);
-      await expect(nav.getByRole('link', { name: neighbor.name, exact: true })).toBeVisible();
+      await expect(nav.getByRole('link', { name: new RegExp(`^${target.name}`) })).toHaveCount(0);
+      await expect(nav.getByRole('link', { name: new RegExp(`^${neighbor.name}`) })).toBeVisible();
       expect(deletes).toEqual([`/api/documents/views/${target.id}`]);
       expect(page.url()).toBe(url);
       const afterViews = (await api<{ views: SavedView[] }>(page, 'GET', '/api/documents/views'))

@@ -86,7 +86,7 @@ export function DocumentTable({
   return (
     // The keyboard picks a row by its name or its box; this only widens what a pointer can hit.
     // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
-    <div className="min-h-0 flex-1 [&>*]:h-full" onClick={pickRow}>
+    <div className="min-h-96 flex-1 [&>*]:h-full" onClick={pickRow}>
       <Theme fonts={false}>
         <Locale words={documentsWords(i18n.language)}>
           <DocumentsCellContext.Provider value={names}>

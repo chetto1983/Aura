@@ -1,17 +1,28 @@
 import { randomUUID } from 'node:crypto';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import type { SavedView } from '../src/documents/workspaceApi';
 import { gotoAuthenticated } from './auth';
 import { api, ensureLabel, paper, type LiveRow } from './documentsLive';
 import {
   fixturePDF,
   fixtureWAV,
+  incomingRow,
   indexed,
   indexingTimeout,
   openPaperless,
   cleanFiles,
   uploadSources,
 } from './paperlessFixtures';
+
+/** openSavedView opens a view from the side column, in its drawer on a narrow screen. */
+async function openSavedView(page: Page, name: string, width: number): Promise<void> {
+  if (width < 1024)
+    await page.getByRole('button', { name: 'Document navigation', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'Document navigation', exact: true })
+    .getByRole('link', { name: new RegExp(`^${name}`) })
+    .click();
+}
 
 test.use({ trace: 'off', video: 'off', screenshot: 'off', actionTimeout: 20_000 });
 test.describe('Paperless document workflow on the real backend', () => {
@@ -56,14 +67,14 @@ test.describe('Paperless document workflow on the real backend', () => {
           },
           { name: audioName, mimeType: 'audio/wav', buffer: fixtureWAV() },
         ]);
-        const queue = page.getByRole('listitem').filter({ hasText: pdfName });
-        await expect(queue.getByRole('status')).toHaveText('Stored — waiting for indexing', {
-          timeout: 30_000,
-        });
+        const incoming = incomingRow(page, pdfName);
+        await expect(incoming).toBeVisible({ timeout: 30_000 });
         await expect.poll(async () => (await uploadSources(page, names)).length).toBe(names.length);
         await page.reload();
-        await expect(queue).toBeVisible();
-        await expect(queue.getByRole('status')).toHaveText('Indexed', { timeout: indexingTimeout });
+        await expect(incoming).toBeVisible();
+        await expect(incoming.getByText('Reading it', { exact: true })).toHaveCount(0, {
+          timeout: indexingTimeout,
+        });
         const pdf = await indexed(page, pdfName);
         const code = await indexed(page, codeName);
         const audio = await indexed(page, audioName);
@@ -139,13 +150,9 @@ test.describe('Paperless document workflow on the real backend', () => {
             expect.objectContaining({ field: 'document_date', value_key: '2026-10-22' }),
           ]),
         );
-        await page.goto('/documents/views');
+        await page.goto('/documents');
         await page.reload();
-        await page
-          .getByRole('listitem')
-          .filter({ has: page.locator(`input[value="${viewName}"]`) })
-          .getByRole('link', { name: 'Open view', exact: true })
-          .click();
+        await openSavedView(page, viewName, width);
         await expect(search).toHaveValue(token);
         await expect(result).toBeVisible();
         await page.goto(direct);
@@ -176,12 +183,8 @@ test.describe('Paperless document workflow on the real backend', () => {
           const freshPage = await freshContext.newPage();
           // Entered as the first page was: gotoAuthenticated pins the onboarding status, without
           // which an operator who never finished first-run setup gets it over the view.
-          await gotoAuthenticated(freshPage, '/documents/views');
-          await freshPage
-            .getByRole('listitem')
-            .filter({ has: freshPage.locator(`input[value="${viewName}"]`) })
-            .getByRole('link', { name: 'Open view', exact: true })
-            .click();
+          await gotoAuthenticated(freshPage, '/documents');
+          await openSavedView(freshPage, viewName, width);
           await expect(
             freshPage.getByRole('searchbox', { name: 'Search titles and text' }),
           ).toHaveValue(token);

@@ -24,7 +24,7 @@ export function DocumentRows({
   const { t } = useTranslation();
   const picking = selecting && selection.pageState !== 'none';
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto px-3 pt-1 pb-3 [scrollbar-gutter:stable]">
+    <div className="shrink-0 px-3 pt-1 pb-3">
       {selecting && (
         <label className="mb-2 flex min-h-[44px] items-center gap-2 text-sm">
           <Checkbox

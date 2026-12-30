@@ -88,7 +88,7 @@ it('uploads same-named entries to different folders and polls the returned keys 
     result.current.add([new File(['a'], 'same.mp4'), new File(['b'], 'same.mp4')]);
   });
   await waitFor(() => {
-    expect(result.current.items.every((item) => item.status === 'ready')).toBe(true);
+    expect(result.current.items.every((item) => item.row !== undefined)).toBe(true);
   });
   expect(uploads).toHaveLength(2);
   expect(new Set(uploads).size).toBe(2);

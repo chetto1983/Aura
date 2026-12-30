@@ -7,6 +7,7 @@ import type {
   LabelKind,
 } from './documentsApi';
 import { FILTER_FIELDS } from './documentsApi';
+import { formatDay } from '@/lib/day';
 
 const PROPOSED_PREFIX = 'new:';
 
@@ -59,6 +60,23 @@ export function valuesFor(row: DocumentRow, column: string): readonly FieldValue
  * is only an ending, or ends in a number ("n.12"), stays whole. */
 export function titleOf(fileName: string): string {
   return fileName.replace(/(?<=.)\.(?=[a-z0-9]*[a-z])[a-z0-9]{1,5}$/i, '');
+}
+
+/** paperWords is what a paper says of itself: who it is from, its type and day, and its tags. unknown
+ * stands for a label that is on no list. */
+export function paperWords(row: DocumentRow, names: LabelNames, unknown: string, language: string) {
+  const named = (field: FilterField) =>
+    valuesFor(row, field).map(
+      ({ value_key: key }) => proposedName(key) ?? names[field].get(key) ?? unknown,
+    );
+  const day = valuesFor(row, 'document_date')[0]?.value_key ?? '';
+  // A value that is no day is printed as it is: formatting it would throw, and take the list down.
+  const shownDay = Number.isNaN(Date.parse(`${day}T12:00:00`)) ? day : formatDay(day, language);
+  return {
+    correspondent: named('counterparty')[0],
+    known: [named('type')[0], shownDay].filter(Boolean).join(' · '),
+    tags: named('tags'),
+  };
 }
 
 /** isNarrowed reports a filter, beside the search's words, that may keep a document off the list. */

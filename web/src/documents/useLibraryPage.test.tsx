@@ -168,21 +168,20 @@ describe('useLibraryPage', () => {
     expect(await screen.findByText('fattura_2026_044', { selector: '[data-title]' })).toBeTruthy();
   });
 
-  it('asks only the total for a number, and the total with the overview’s recent rows', async () => {
+  it('asks only the total for a number, and the total with the strip’s rows', async () => {
     await act(() => i18n.changeLanguage('it'));
     const server = stubServer();
     const { router } = renderDocuments();
     await screen.findByText('24 documenti');
 
-    await act(() => router.navigate('/documents'));
-    expect(await screen.findByText('fattura_2026_031.pdf')).toBeTruthy();
     await waitFor(() => {
-      expect(server.lists.find((params) => params.get('inbox') === 'true')?.get('counts')).toBe(
-        'only',
+      expect(server.asides.find((params) => params.get('inbox') === 'true')?.get('counts')).toBe(
+        'total',
       );
     });
-    expect(server.lists.find((params) => params.get('limit') === '6')?.get('counts')).toBe('total');
-    expect(screen.getAllByText('24')).toHaveLength(2);
+    expect(server.asides.find((params) => params.get('inbox') !== 'true')?.get('counts')).toBe(
+      'only',
+    );
 
     await act(() => router.navigate('/documents/lists'));
     fireEvent.mouseDown(await screen.findByRole('tab', { name: 'Campi personalizzati' }));

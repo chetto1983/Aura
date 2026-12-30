@@ -1,9 +1,10 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { UploadQueue } from './DocumentUpload';
-import { renderDetail, stubServer, urlOf } from './documentsTestServer';
+import { labelNames } from './documentsModel';
+import { IncomingRows } from './IncomingRows';
+import { documentsClient, renderDetail, stubServer, urlOf } from './documentsTestServer';
 import type { useDocumentUploads } from './useDocumentUploads';
 import i18n from '@/i18n/i18n';
 
@@ -29,26 +30,39 @@ it('the detail links the documents that hold the same bytes, and says nothing wh
 });
 
 function queueOf(documentId: string): ReturnType<typeof useDocumentUploads> {
+  const row = {
+    id: documentId,
+    file_name: 'copia.pdf',
+    indexed_at: '2026-12-30 10:00:00.000',
+    values: [],
+    fill: 'filled',
+  };
   return {
-    items: [
-      { key: 'k', name: 'copia.pdf', status: 'ready', sourceKey: 'uploads/copia.pdf', documentId },
-    ],
+    items: [{ key: 'k', name: 'copia.pdf', status: 'waiting', row }],
     lookupFailed: false,
-    add: vi.fn(),
-    retry: vi.fn(),
-    dismiss: vi.fn(),
+    markSeen: vi.fn(),
   } as unknown as ReturnType<typeof useDocumentUploads>;
 }
 
 function renderQueue(documentId: string) {
   const router = createMemoryRouter(
-    [{ path: '/documents/*', element: <UploadQueue queue={queueOf(documentId)} /> }],
-    { initialEntries: ['/documents/processing'] },
+    [
+      {
+        path: '/documents',
+        element: (
+          <IncomingRows
+            uploads={queueOf(documentId)}
+            ingestion={null}
+            names={labelNames({ type: [], counterparty: [], tags: [] })}
+            onOpen={vi.fn()}
+          />
+        ),
+      },
+    ],
+    { initialEntries: ['/documents'] },
   );
   return render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
+    <QueryClientProvider client={documentsClient()}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
@@ -58,12 +72,12 @@ it('the most recent copy warns, naming the older file; the first copy and a uniq
   stubServer();
   const view = renderQueue('d2');
   const alert = await screen.findByRole('alert');
-  expect(alert.textContent).toContain('Gli stessi byte sono già');
+  expect(alert.textContent).toContain('È già nell’archivio');
   expect(within(alert).getByRole('link', { name: COPY })).toBeTruthy();
   view.unmount();
   for (const id of ['d9', 'd3']) {
     const quiet = renderQueue(id);
-    await screen.findByRole('link', { name: 'Apri documento' });
+    await screen.findByRole('button', { name: /^copia/ });
     // The detail must have been answered, or "no alert" would only mean "not loaded yet".
     await waitFor(() => {
       expect(

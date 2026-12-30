@@ -3,9 +3,8 @@ import { Code, FileText, Film, Image as ImageIcon, Music } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { DocumentMatch } from './DocumentMatch';
 import type { DocumentRow } from './documentsApi';
-import { proposedName, titleOf, valuesFor, type LabelNames } from './documentsModel';
+import { paperWords, titleOf, type LabelNames } from './documentsModel';
 import { Checkbox } from '@/components/ui/checkbox';
-import { formatDay } from '@/lib/day';
 import { cn } from '@/lib/utils';
 
 const ICONS: Readonly<Partial<Record<string, typeof FileText>>> = {
@@ -24,7 +23,7 @@ const SHOWN_TAGS = 2;
 const revisionOf = (row: DocumentRow) => row.raw_sha256 ?? row.indexed_at;
 
 /** The paper's first page, or its kind when there is none to show. */
-function Thumbnail({
+export function Thumbnail({
   row,
   small,
   failed,
@@ -105,19 +104,13 @@ export function DocumentCard(props: DocumentCardProps) {
   const card = shape === 'card';
   // Held here: selecting draws the paper anew, and must not ask for a picture that already failed.
   const [failedRevision, setFailedRevision] = useState<string>();
-  const named = (field: 'type' | 'counterparty' | 'tags') =>
-    valuesFor(row, field).map(
-      ({ value_key: key }) =>
-        proposedName(key) ?? names[field].get(key) ?? t('documents.unknownLabel'),
-    );
-  const [correspondent] = named('counterparty');
+  const { correspondent, known, tags } = paperWords(
+    row,
+    names,
+    t('documents.unknownLabel'),
+    i18n.language,
+  );
   const title = titleOf(row.file_name);
-  const day = valuesFor(row, 'document_date')[0]?.value_key ?? '';
-  // A value that is no day is printed as it is: formatting it would throw, and take the list down.
-  const shownDay = Number.isNaN(Date.parse(`${day}T12:00:00`))
-    ? day
-    : formatDay(day, i18n.language);
-  const known = [named('type')[0], shownDay].filter(Boolean).join(' · ');
   const bold = 'truncate text-sm font-semibold text-text';
   const plain = 'truncate text-xs text-text-muted';
 
@@ -163,7 +156,7 @@ export function DocumentCard(props: DocumentCardProps) {
             setFailedRevision(revisionOf(row));
           }}
         />
-        {card && <Tags tags={named('tags')} />}
+        {card && <Tags tags={tags} />}
       </span>
     </>
   );

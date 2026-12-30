@@ -317,6 +317,17 @@ export function stubServer(
     ignoreCounts: false,
   };
   const fill = { before: 0, needs_company: false };
+  // The side column's numbers, the strip and the files being taken in: what the page asks beside
+  // its list, kept out of `lists`.
+  const page = {
+    asides: [] as URLSearchParams[],
+    views: [] as unknown[],
+    ingestion: null as unknown,
+    toCheck: { rows: [] as readonly DocumentRow[], total: 0 },
+    /** The document an uploaded file has become, once the test says it has one. */
+    taken: (_sourceKey: string): DocumentRow | undefined => undefined,
+    uploadFails: false,
+  };
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -324,9 +335,16 @@ export function stubServer(
       const method = init?.method ?? 'GET';
       if (url.pathname === '/api/me')
         return json({ identity_id: 'documents-test', capabilities: [] });
-      if (url.pathname === '/api/documents/ingestion') return json({ indexing: null });
+      if (url.pathname === '/api/documents/ingestion') return json({ indexing: page.ingestion });
       if (url.pathname === '/api/documents/fill' && method === 'GET') return json(fill);
-      if (url.pathname === '/api/documents/views' && method === 'GET') return json({ views: [] });
+      if (url.pathname === '/api/documents/views' && method === 'GET')
+        return json({ views: page.views });
+      if (url.pathname === '/api/filemanager/upload') {
+        if (page.uploadFails) return json({ error: 'Store unavailable' }, 503);
+        const sent = init?.body as FormData;
+        const file = sent.get('file') as File;
+        return json({ id: `${url.searchParams.get('id') ?? ''}${file.name}` });
+      }
       const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined;
       const noted = /^\/api\/documents\/d2\/notes(?:\/([^/]+))?$/.exec(url.pathname);
       if (noted !== null) {
@@ -383,12 +401,24 @@ export function stubServer(
         return id in DETAILS ? json(DETAILS[id]) : json({ error: 'not_found' }, 404);
       }
       if (url.pathname !== '/api/documents') return json({ error: 'not_found' }, 404);
+      const asked = url.searchParams;
+      const keys = asked.getAll('source_key');
+      if (keys.length > 0) {
+        page.asides.push(asked);
+        return json({ rows: keys.flatMap((key) => page.taken(key) ?? []) });
+      }
+      const strip = asked.get('inbox') === 'true' && asked.get('limit') === '8';
+      if (strip || (asked.get('counts') === 'only' && !asked.has('custom'))) {
+        page.asides.push(asked);
+        if (strip) return json(page.toCheck);
+        return json({ rows: [], total: library.page.total });
+      }
       const internal = new Headers(init?.headers).has(INTERNAL);
-      if (!internal) lists.push(url.searchParams);
+      if (!internal) lists.push(asked);
       return counted(library.page, url.searchParams.get('counts'), library.ignoreCounts);
     }),
   );
-  return { lists, posts, writes, trash, library, fill };
+  return Object.assign(page, { lists, posts, writes, trash, library, fill });
 }
 
 /** The trash the stub starts with: "occupato" was deleted from a name another file holds now. */

@@ -16,7 +16,7 @@ import {
 test.use({ trace: 'off', video: 'off', screenshot: 'off' });
 
 async function ownFixture(page: Page, token: string): Promise<{ doc: Uploaded; view: SavedView }> {
-  await page.goto('/documents/processing');
+  await page.goto('/documents');
   const name = `isolation-${token}.pdf`;
   await page.locator('input[type=file]').setInputFiles({
     name,
