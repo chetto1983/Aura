@@ -20,13 +20,13 @@ export async function openDocuments(page: Page): Promise<void> {
   await gotoAuthenticated(page, '/documents/library');
 }
 
-/** paper is a document's button in the list, by its file's name: a picture or a phone's row shows
- * the name without its ending, the table with it. */
+/** paper is what opens a document of the list, by its file's name: the table shows the name with
+ * its ending, every other shape without it. The last one, because the strip to check stands over
+ * the list and leaves it a moment after a search or a filter. The same file's row under "Just
+ * uploaded", which stays there until it is dismissed, is not among them. */
 export function paper(scope: Page | Locator, fileName: string): Locator {
   const stem = fileName.replace(/\.[^.]+$/, '');
-  return scope.getByRole('button', {
-    name: new RegExp(stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
-  });
+  return scope.locator('[data-document-open]').filter({ hasText: stem }).last();
 }
 
 /** openedPaper is an open document's title: its file's name without the ending. */
@@ -45,6 +45,8 @@ export async function openPart(page: Page, name: string): Promise<Locator> {
   }
   await more.click();
   await page.getByRole('menuitem', { name, exact: true }).click();
+  // While it fades out the menu still takes Escape, which the callers press to close the sheet.
+  await expect(page.getByRole('menu')).toHaveCount(0);
   return page.getByRole('dialog', { name });
 }
 

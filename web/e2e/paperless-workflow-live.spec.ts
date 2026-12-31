@@ -50,9 +50,10 @@ test.describe('Paperless document workflow on the real backend', () => {
       await page.setViewportSize({ width, height: 900 });
       const run = randomUUID().replaceAll('-', '');
       const token = `CedarAcceptance${run}`;
-      const pdfName = `acceptance-${run}.pdf`;
-      const codeName = `acceptance-${run}.rs`;
-      const audioName = `acceptance-${run}.wav`;
+      // The page shows names without their ending: these differ before it.
+      const pdfName = `contract-${run}.pdf`;
+      const codeName = `source-${run}.rs`;
+      const audioName = `tone-${run}.wav`;
       const labelName = `Acceptance ${run}`;
       const viewName = `View ${run}`;
       const names = [pdfName, codeName, audioName];

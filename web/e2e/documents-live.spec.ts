@@ -129,16 +129,23 @@ test.describe('the Documenti view, live', () => {
             await expect(list.getByRole('listitem').first()).toBeVisible();
           } else {
             await expect(list.locator('.wx-row').first()).toBeVisible();
-            // The grid scrolls inside the room left to it, rather than growing past the page and
-            // taking the rows below the fold and the pager with it.
+            // The table scrolls in a box of its own, never taller than the page's room, so its
+            // headers stay in sight. The strip to check stands over it: the page scrolls to the
+            // whole of it.
+            await list.locator('.wx-grid').evaluate((grid) => {
+              grid.scrollIntoView({ block: 'end' });
+            });
             const fits = await list.evaluate((region) => {
-              const grid = region.querySelector('.wx-grid');
+              const grid = region.querySelector('.wx-grid')?.getBoundingClientRect();
+              const room = region.querySelector('[data-page-scroll]')?.getBoundingClientRect();
               return (
-                grid !== null &&
-                grid.getBoundingClientRect().bottom <= region.getBoundingClientRect().bottom + 1
+                grid !== undefined &&
+                room !== undefined &&
+                grid.top >= room.top - 1 &&
+                grid.bottom <= room.bottom + 1
               );
             });
-            expect(fits, 'the grid stays inside the view').toBe(true);
+            expect(fits, 'the whole table fits in the view').toBe(true);
             const nameWidth = await list
               .locator('.wx-header .wx-cell', { hasText: 'Nome' })
               .evaluate((cell) => cell.getBoundingClientRect().width);
@@ -168,17 +175,21 @@ test.describe('the Documenti view, live', () => {
           await page.keyboard.press('Escape');
           await shot(page, testInfo, `${device.name}-03-filtrato`);
 
-          // "Va bene, avanti" opens the next document in the list's order, the indexing
-          // order, which nothing fixes: the reviewed invoice is the first shown, so it has a next
-          // one, and the other two take the bulk edit.
+          // "Va bene, avanti" opens the next document in the list's order, the indexing order, which
+          // nothing fixes. The reviewed invoice is the first one still to check, so it has a next
+          // one even after the run at the other width confirmed another; the rest take the bulk
+          // edit.
           const placed = await Promise.all(
             INVOICES.map(async (name) => {
               const box = await paper(list, name).boundingBox();
-              return { name, y: box?.y ?? Number.POSITIVE_INFINITY };
+              const [doc] = await documentsNamed(page, name);
+              const waits = doc !== undefined && doc.reviewed_at === undefined;
+              return { name, waits, y: box?.y ?? Number.POSITIVE_INFINITY };
             }),
           );
-          const [reviewedName, ...bulkNames] = placed.sort((a, b) => a.y - b.y).map((p) => p.name);
-          if (reviewedName === undefined) throw new Error('no invoice in the filtered list');
+          const reviewedName = placed.sort((a, b) => a.y - b.y).find((p) => p.waits)?.name;
+          if (reviewedName === undefined) throw new Error('no invoice left to check');
+          const bulkNames = INVOICES.filter((name) => name !== reviewedName);
 
           await page.getByRole('button', { name: 'Altre opzioni', exact: true }).click();
           await page.getByRole('menuitem', { name: 'Seleziona', exact: true }).click();
@@ -214,10 +225,10 @@ test.describe('the Documenti view, live', () => {
           await expect(openedPaper(page, reviewedName)).toBeVisible();
           // The rule's type stands in the field already, unconfirmed: the review confirms it.
           await expect(page.getByRole('combobox', { name: 'Tipo' })).toHaveText(typeName);
-          // An office file opens as its picture or its text: the app that edits it starts only from
-          // "…".
-          await expect(page.locator(`iframe[title="${reviewedName}"]`)).toHaveCount(0);
           await shot(page, testInfo, `${device.name}-07-dettaglio`);
+          // On a computer an office file is in its app from the start; a phone starts none.
+          if (device.isMobile)
+            await expect(page.locator(`iframe[title="${reviewedName}"]`)).toHaveCount(0);
           // The detail is the section holding its review button: the shell's own navigation
           // carries a "Documenti" too.
           const detail = page
@@ -234,7 +245,9 @@ test.describe('the Documenti view, live', () => {
           );
           await shot(page, testInfo, `${device.name}-09-avanti`);
 
-          await page.keyboard.press('Escape');
+          await expect(detail.getByRole('button', { name: 'Va bene, avanti' })).toBeEnabled();
+          // By its button: the app beside the fields may have the keyboard.
+          await page.getByRole('button', { name: /^Tutti/ }).click();
           // On a phone the Documents navigation is a drawer behind its own button.
           if (device.isMobile) await page.getByRole('button', { name: 'Sezioni' }).click();
           await page.getByRole('link', { name: 'Etichette e tipi' }).click();

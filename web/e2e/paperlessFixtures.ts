@@ -98,13 +98,35 @@ export async function cleanFiles(page: Page, sources: readonly string[]): Promis
   // A run that failed half way may have left a file in the trash rather than under its key.
   const purged = await purgeTrashed(page, sources);
   const present = sources.filter((source) => !purged.includes(bareKey(source)));
-  if (present.length === 0) return;
-  const result = await sameOriginFetch(page, '/api/filemanager/files', {
-    method: 'DELETE',
-    body: JSON.stringify({ ids: present.map((source) => `/${source}`) }),
-  });
-  expect(result.status, 'delete only the exact synthetic source keys').toBe(200);
-  await purgeTrashed(page, present);
+  if (present.length > 0) {
+    const result = await sameOriginFetch(page, '/api/filemanager/files', {
+      method: 'DELETE',
+      body: JSON.stringify({ ids: present.map((source) => `/${source}`) }),
+    });
+    expect(result.status, 'delete only the exact synthetic source keys').toBe(200);
+    await purgeTrashed(page, present);
+  }
+  // The list lets them go a moment later: the next spec would see its total change under it.
+  for (const source of sources) {
+    const key = bareKey(source);
+    const name = key.slice(key.lastIndexOf('/') + 1);
+    await expect
+      .poll(async () => (await listedKeys(page, name)).includes(key), {
+        timeout: indexingTimeout,
+        message: `${name} leaves the list`,
+      })
+      .toBe(false);
+  }
+}
+
+/** listedKeys are the keys of the indexed files of any kind with exactly that name. */
+async function listedKeys(page: Page, fileName: string): Promise<string[]> {
+  const { rows } = await api<{ rows: readonly LiveRow[] }>(
+    page,
+    'GET',
+    `/api/documents?file_type=all&search_mode=name&limit=50&q=${encodeURIComponent(fileName)}`,
+  );
+  return rows.filter((row) => row.file_name === fileName).map((row) => bareKey(row.source_key));
 }
 
 const bareKey = (source: string) => source.replace(/^\/+|\/+$/g, '');
@@ -134,8 +156,11 @@ export async function purgeTrashed(page: Page, sources: readonly string[]): Prom
   return ours.map((doc) => doc.original_key);
 }
 
+/** uploadSources are the keys the named uploads were given: from the page's own queue, which holds a
+ * file before it is indexed, and from the index, because the queue lets a file go once it is
+ * opened. */
 export async function uploadSources(page: Page, names: readonly string[]): Promise<string[]> {
-  return page.evaluate(
+  const queued = await page.evaluate(
     (wanted) => {
       const sources: string[] = [];
       for (const key of Object.keys(sessionStorage)) {
@@ -154,4 +179,7 @@ export async function uploadSources(page: Page, names: readonly string[]): Promi
     },
     [...names],
   );
+  const listed = await Promise.all(names.map((name) => listedKeys(page, name)));
+  const uploaded = listed.flat().filter((key) => key.startsWith('uploads/'));
+  return [...new Set([...queued.map(bareKey), ...uploaded])];
 }
