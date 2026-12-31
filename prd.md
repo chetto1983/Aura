@@ -4634,6 +4634,29 @@ This reading does not measure the race itself on a live box, which read tools re
 references (`snapshot` does; `read` and `screenshot` are not measured), nor how a model answers
 the refusal; those are the lab-VM acceptance in the design.
 
+**The live view fits the screen it is on, and control is a press, measured 2026-12-31**
+(`docs/superpowers/verification/2026-12-31-browser-view.md`). On the phone the view was a 1280-pixel page shrunk to
+a quarter, a finger did not scroll it, and a stray tap took control. Design:
+`docs/superpowers/specs/2026-12-31-browser-view-design.md`. What the engine (agent-browser 0.45.1) does:
+- resizing the open page through the daemon's own `POST /api/command` takes 5-84 ms, and the page reflows; a viewport scale
+  gives no sharper frames, `--force-device-scale-factor=2` with `AGENT_BROWSER_STREAM_MAX_WIDTH=1600` and `…_MAX_HEIGHT=3200`
+  does (720 pixels for a page 360 wide). Each viewport is asked at scale 2, the browser's own: at 1 another site's frame is laid
+  out twice as wide as its box, and a captcha in it is cut and missed by the finger;
+- `input_touch` scrolls with the page's own momentum and focuses a field;
+- watching does not keep the browser alive, a command does; and it saves the sign-ins only after two seconds without a
+  command, so the page's fields are read every 500 ms while it is used and every 2.5 s when it is not (at a constant 500 ms: no
+  save in 12 s, against 5). After ten minutes without input the reading stops, and its own three minutes close the browser;
+- a new stream client is first given the last frame the stream ever had: the picture in the chat waits for one sent while the
+  stream says `screencasting`;
+- a browser with a window gets a page of 620 x 197 at that scale and never closes when idle: `headed` is no longer an
+  argument the model may pass.
+
+**This amends the 2026-10-09 paragraph above:** input no longer takes the hold. `POST …/input` answers 409 `not_in_control` until
+"Prendi il controllo" was pressed. It supersedes the element of 2026-09-26: the drawn window, the clicks and the coordinates are gone.
+A password field of the page is typed through a hidden field that is not offered to the phone's password manager, which would have
+offered the password of Aura's own address. Not proven: Apple devices, a sign-in made by a person in the view, a phone on a
+mobile network.
+
 `web-artifacts-builder` is a native, on-demand skill shipped in the binary,
 including scripts, component archive and license. Bootstrap exports native
 resources to the same `/skills/<name>/` path used by the sandbox; a catalog entry
@@ -6638,7 +6661,8 @@ distinguish acceptance from application. Operator cancellation is a terminal out
 not a retryable failure. Stale targets and interrupted owners must be reported honestly;
 a later incarnation must not silently consume a previous one's corrections. The worker
 transcript remains on assistant-ui's native read-only runtime, with localized controls
-and receipt state around it. Spike 104 carries the closing evidence matrix.
+and receipt state around it. Spike 104 carries the closing evidence matrix. **Superseded on 2026-12-31:**
+a person stops or corrects the job they asked for, in the chat (below, "A job is stopped and corrected in the chat").
 The 104S live probe confirmed that stopping a coordinator also terminates its
 descendants' running processes and records their cancellation, while its independent
 sibling completes once. This scope must remain intact for keyboard and pointer controls.
@@ -7792,6 +7816,18 @@ record lost for good made every later answer fail until a restart. A lost record
 
 What this does not prove: a job of several workers live, a failed job live, two devices on one answer, any Apple device, and that
 the new room for thinking gives better answers.
+
+**A job is stopped and corrected in the chat, measured 2026-12-31** (same file, Task 3). `swarm_control {action, job?, text?}` is always
+loaded and small, and works on the job, not on a worker: the three routes and the panel that steered one worker (this section, 2026-09-08) are gone.
+- **Stop** ends every unfinished part. A part that had finished is still delivered, once, by one answer that names what is missing; a
+  job with nothing done wakes no answer, and only a hidden record tells the model. Deleting a chat stops its jobs.
+- **A correction** is kept in the job's row, so that a retry, a restart and an answer to a worker's question all read it, each change
+  once. A part that had already finished is named back to Aura, who sends it out again with the change.
+- **On Telegram** a text under a worker's open question is its answer, "fermalo" included: the worker then ended by itself, without a search.
+  A question is written once, and what was already shown is remembered until the process ends.
+
+What this does not prove: live, a correction followed by a question whose answer loosens it (on Postgres only), and two unfinished jobs
+with a "fermalo" that names neither.
 
 ## 16. Observability and operator experience
 
