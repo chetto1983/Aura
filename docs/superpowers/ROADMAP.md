@@ -147,6 +147,8 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
     site. Taken from it for the extension: the agent pauses when the person moves the mouse, and at a sign-in
     leaves them the page until they press to resume.
 13. **A lighter browser for Aura's own reading** (operator, 2026-12-31: "non ci sono browser meno esosi di memoria?").
+    **Not now** (operator, same day: "lasciamo chrome com'è poi vedremo come farlo scalare"): Aura keeps the whole Chrome, and
+    this is one of the ways to weigh when more people share a host (item 11).
     Playwright's `chrome-headless-shell`, already in the sandbox image, held 56 MiB with a blank page and 310 after
     scrolling a Wikipedia page, where Chrome held 249 and 608 (lab VM, one run each, 2 CPUs); it started in 0.4 s against
     0.9, and the live view got its frames. A site can tell it from a person's Chrome (no `window.chrome`, no plugins, no PDF viewer).
