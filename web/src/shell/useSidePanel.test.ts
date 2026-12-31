@@ -183,6 +183,84 @@ describe('useSidePanel', () => {
     expect(result.current.side.tenant).toMatchObject({ kind: 'browser', session: 'bank' });
   });
 
+  it('no turn of Aura takes a page out of the person’s hands, then or when they close it', () => {
+    const { result } = renderHook(() => useSlot());
+    act(() => {
+      result.current.side.slot.autoOpenBrowser('default', 'c1:1:default');
+    });
+    const mine = result.current.side.tenant;
+    act(() => {
+      result.current.side.slot.browserDriven('default', true);
+    });
+    const nextTurn = () => {
+      act(() => {
+        result.current.side.slot.autoOpenBrowser('default', 'c1:5:default');
+        result.current.side.slot.autoOpenBrowser('bank', 'c1:5:bank');
+      });
+    };
+    nextTurn();
+    expect(result.current.side.tenant).toBe(mine);
+    act(() => {
+      result.current.side.close();
+      result.current.side.slot.browserLeft('default');
+    });
+    nextTurn();
+    expect(result.current.side.tenant?.kind).toBe('activity');
+    act(() => {
+      result.current.side.slot.autoOpenBrowser('default', 'c1:9:default');
+    });
+    expect(result.current.side.tenant).toMatchObject(BROWSER);
+  });
+
+  it('a page handed back on a phone brings the chat back, and closes nothing else', async () => {
+    desktop = false;
+    const { result } = renderHook(() => useSlot());
+    const openBrowser = async (session: string) => {
+      act(() => {
+        result.current.side.open({ kind: 'browser', session });
+      });
+      await waitFor(() => {
+        expect(result.current.side.slot.shownSession).toBe(session);
+      });
+    };
+    await openBrowser('default');
+    act(() => {
+      result.current.side.slot.handBack('default');
+    });
+    expect(result.current.side.active).toBe(false);
+    expect(result.current.surfaces.navOpen).toBe(false);
+    expect(result.current.side.slot.handedBack).toMatchObject({ session: 'default', seq: 1 });
+
+    // The answer may come after X, with something else open there by then.
+    act(() => {
+      result.current.side.open({ kind: 'list' });
+    });
+    await waitFor(() => {
+      expect(result.current.side.active).toBe(true);
+    });
+    act(() => {
+      result.current.side.slot.handBack('default');
+    });
+    expect(result.current.side.listShown).toBe(true);
+    await openBrowser('bank');
+    act(() => {
+      result.current.side.slot.handBack('default');
+    });
+    expect(result.current.side.slot.shownSession).toBe('bank');
+  });
+
+  it('a page handed back on a desktop stays in sight', () => {
+    const { result } = renderHook(() => useSlot());
+    act(() => {
+      result.current.side.open(BROWSER);
+    });
+    const shown = result.current.side.tenant;
+    act(() => {
+      result.current.side.slot.handBack('default');
+    });
+    expect(result.current.side.tenant).toBe(shown);
+  });
+
   it('a browser out of sight on a phone does not read as shown, and only the person brings it back', async () => {
     desktop = false;
     const { result } = renderHook(() => useSlot());

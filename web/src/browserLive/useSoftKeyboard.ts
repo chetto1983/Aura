@@ -121,6 +121,8 @@ export function useSoftKeyboard({
   const kind = useRef<FieldKind>('frame');
   const typed = useRef(FILLER);
   const sawFocus = useRef(false);
+  /** Something was typed since the keyboard went up. */
+  const inUse = useRef(false);
   const lastTap = useRef<LastTap | null>(null);
   const shown = space !== null && space.visible < space.height;
 
@@ -140,6 +142,7 @@ export function useSoftKeyboard({
     input.disabled = false;
     startAfresh(input);
     input.focus({ preventScroll: true });
+    if (raised === null) inUse.current = false;
     setRaised(next);
     sawFocus.current = false;
   };
@@ -187,9 +190,10 @@ export function useSoftKeyboard({
   }, [fields]);
   useEffect(() => {
     if (raised === null) return undefined;
-    // A page whose focus the tap did not change says nothing more.
+    // A page whose focus the tap did not change says nothing more. One that has not answered yet is no
+    // reason to close the keyboard under the fingers of somebody who types.
     const settled = setTimeout(() => {
-      hear();
+      if (!inUse.current) hear();
     }, SETTLE_MS);
     return () => {
       clearTimeout(settled);
@@ -215,6 +219,7 @@ export function useSoftKeyboard({
 
   const onKey = (eventType: 'keyDown' | 'keyUp') => (e: KeyboardEvent<HTMLInputElement>) => {
     e.stopPropagation();
+    inUse.current = true;
     if (fieldTakes(e)) return;
     e.preventDefault();
     send(keyEvent(e, eventType));
@@ -225,6 +230,7 @@ export function useSoftKeyboard({
     onKeyUp: onKey('keyUp'),
     onInput: (e: InputEvent<HTMLInputElement>) => {
       const input = e.currentTarget;
+      inUse.current = true;
       const { deleted, inserted } = typedSince(typed.current, input.value);
       for (let i = 0; i < deleted; i += 1) {
         send(keyEvent(BACKSPACE, 'keyDown'));

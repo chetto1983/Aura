@@ -1,7 +1,8 @@
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../i18n/i18n';
 import {
+  AURAS,
   button,
   DESKTOP,
   NOTICE,
@@ -9,6 +10,7 @@ import {
   openViewInControl,
   picture,
   stage,
+  who,
 } from '../test/browserLiveView';
 import {
   finger,
@@ -222,7 +224,9 @@ describe('the keyboard button', () => {
     fields(null, SEARCH);
     view.live.reply.mockImplementationOnce(() => refused('not_in_control'));
     tap(180, 300);
-    await screen.findByText('Lavora Aura');
+    await waitFor(() => {
+      expect(who()).toBe(AURAS);
+    });
     fireEvent.click(button('Prendi il controllo'));
     await screen.findByRole('button', { name: 'Riconsegna' });
     expect(keyboardButton()).not.toBeNull();
@@ -440,6 +444,31 @@ describe('the page above the keyboard', () => {
     line({ type: 'fields' });
     tap(180, 300);
     fireEvent.click(button('Mostra tastiera'));
+    wait(5000);
+    expect(document.activeElement).toBe(text());
+  });
+
+  // On a slow line the tap is still on its way: the page cannot have said yet where its focus is.
+  it('stays under the fingers of somebody who types before the page has answered', () => {
+    const wait = (ms: number) => {
+      act(() => {
+        vi.advanceTimersByTime(ms);
+      });
+    };
+    tapOn(EMAIL);
+    wait(1000);
+    write(text(), `${FILLER}a`);
+    wait(5000);
+    expect(document.activeElement).toBe(text());
+    // Put away and opened again on nothing, it goes as it did before.
+    fields(null, EMAIL);
+    expect(document.activeElement).toBe(stage());
+    tapOn(EMAIL);
+    wait(1500);
+    expect(document.activeElement).toBe(stage());
+
+    tapOn(EMAIL);
+    fireEvent.keyDown(text(), { key: 'ArrowLeft', code: 'ArrowLeft', keyCode: 37 });
     wait(5000);
     expect(document.activeElement).toBe(text());
   });

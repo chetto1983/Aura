@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -50,7 +51,10 @@ func inBubble(t *testing.T, do func(g *graceServer)) {
 
 // graceStream is one stream, open until drop is called.
 type graceStream struct {
-	mu     sync.Mutex
+	mu sync.Mutex
+	// limit is how long a write may take, and stuck a client that reads nothing any more.
+	limit  time.Time
+	stuck  bool
 	header http.Header
 	body   bytes.Buffer
 	drop   context.CancelFunc
@@ -62,10 +66,30 @@ func (w *graceStream) Header() http.Header { return w.header }
 
 func (w *graceStream) WriteHeader(int) {}
 
+func (w *graceStream) SetWriteDeadline(limit time.Time) error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.limit = limit
+	return nil
+}
+
 func (w *graceStream) Write(p []byte) (int, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	if w.stuck {
+		if w.limit.IsZero() {
+			w.limit = time.Now().Add(time.Hour)
+		}
+		time.Sleep(time.Until(w.limit))
+		return 0, os.ErrDeadlineExceeded
+	}
 	return w.body.Write(p)
+}
+
+func (w *graceStream) standsStill() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.stuck = true
 }
 
 func (w *graceStream) said() []string {
@@ -87,12 +111,15 @@ func (g *graceServer) serve(ctx context.Context, w http.ResponseWriter, method, 
 }
 
 // start asks for a stream and does not wait for it.
-func (g *graceServer) start() *graceStream {
+func (g *graceServer) start() *graceStream { return g.startAfter("") }
+
+// startAfter is start as a view that opens again by itself asks: it names the viewer it was.
+func (g *graceServer) startAfter(viewer string) *graceStream {
 	ctx, drop := context.WithCancel(g.t.Context())
 	stream := &graceStream{header: http.Header{}, drop: drop, over: make(chan struct{})}
 	go func() {
 		defer close(stream.over)
-		g.serve(ctx, stream, http.MethodGet, "stream", "")
+		g.serve(ctx, stream, http.MethodGet, "stream?after="+viewer, "")
 	}()
 	return stream
 }
@@ -294,6 +321,28 @@ func TestBrowserLeaveIsAnsweredWhenTheRelayHasEnded(t *testing.T) {
 	})
 }
 
+// A view that only watches closes its stream before it says that it leaves, as a phone's does after
+// "Riconsegna": by then its page is on its way back, and the answer still waits for it.
+func TestBrowserLeaveOfAWatchingViewWaitsForThePageToo(t *testing.T) {
+	inBubble(t, func(g *graceServer) {
+		g.relay.endDelay = 300 * time.Millisecond
+		stream := g.open(false)
+		g.want(http.StatusNoContent, stream.viewer, "view", postPhone)
+		began := time.Now()
+		stream.drop()
+		synctest.Wait()
+		g.leave(stream)
+		if !g.relay.ended(0)() || time.Since(began) < g.relay.endDelay {
+			g.t.Fatal("answered while the page could still have the phone's size")
+		}
+		<-stream.over
+		g.want(http.StatusConflict, stream.viewer, "view", `{"leave":true}`)
+		if n := len(g.s.browserViewers.ending); n != 0 {
+			g.t.Fatalf("%d views that ended are still remembered", n)
+		}
+	})
+}
+
 func TestBrowserLatePostsOfAClosedViewTouchNothing(t *testing.T) {
 	inBubble(t, func(g *graceServer) {
 		first := g.inHand()
@@ -414,6 +463,91 @@ func TestBrowserGraceDrainsTheRelay(t *testing.T) {
 			g.t.Fatal("the relay stands still with nobody watching")
 		}
 		g.leave(stream)
+	})
+}
+
+// The phone comes back into sight after the person went on at the computer: nobody asked it to take
+// the page, so it does not, and a press there still does.
+func TestBrowserReturnByItselfDoesNotTakeThePageFromAnotherWindow(t *testing.T) {
+	inBubble(t, func(g *graceServer) {
+		phone := g.inHand()
+		phone.drop()
+		synctest.Wait()
+		computer := g.open(true)
+		back := g.startAfter(phone.viewer)
+		synctest.Wait()
+		if got := back.said(); len(got) != 1 || !strings.Contains(got[0], "taken_over") {
+			g.t.Fatalf("the phone was told %q, want taken_over alone", got)
+		}
+		<-back.over
+		if g.relay.opened() != 2 || !g.held() || g.relay.ended(1)() {
+			g.t.Fatal("the phone took the page from the computer")
+		}
+		g.want(http.StatusNoContent, computer.viewer, "input", keyEvent)
+		pressed := g.open(true)
+		g.leave(pressed)
+	})
+}
+
+// Its own page, or one nobody has any more, is there for whoever comes back by itself.
+func TestBrowserReturnByItselfFindsItsOwnPage(t *testing.T) {
+	inBubble(t, func(g *graceServer) {
+		first := g.inHand()
+		first.drop()
+		synctest.Wait()
+		second := g.startAfter(first.viewer)
+		synctest.Wait()
+		if got := second.said(); len(got) == 0 || !strings.Contains(got[0], `"held":true`) {
+			g.t.Fatalf("its own page was refused: %q", got)
+		}
+		second.drop()
+		time.Sleep(browserStreamGrace)
+		synctest.Wait()
+		third := g.startAfter(first.viewer)
+		synctest.Wait()
+		if got := third.said(); len(got) == 0 || !strings.Contains(got[0], `"held":false`) {
+			g.t.Fatalf("a page nobody has was refused: %q", got)
+		}
+		third.drop()
+	})
+}
+
+// A line that breaks twice: the first try is answered after the second, with nobody listening.
+func TestBrowserStreamWhoseClientHasGoneTakesNothing(t *testing.T) {
+	inBubble(t, func(g *graceServer) {
+		first := g.inHand()
+		first.drop()
+		synctest.Wait()
+		g.relay.openDelay = 5 * time.Second
+		lost := g.start()
+		synctest.Wait()
+		lost.drop()
+		g.relay.openDelay = 0
+		good := g.open(true)
+		time.Sleep(5 * time.Second)
+		synctest.Wait()
+		if got := good.said(); strings.Contains(got[len(got)-1], "taken_over") || !g.held() {
+			g.t.Fatalf("the abandoned stream took the page: %q", got)
+		}
+		<-lost.over
+		if n := g.relay.opened(); n != 3 || !g.relay.ended(2)() {
+			g.t.Fatalf("%d relays opened, want three with the abandoned one ended", n)
+		}
+		g.leave(good)
+	})
+}
+
+// A moving page fills the line of a phone that reads no more: that stream has dropped too.
+func TestBrowserStreamNobodyReadsHasDropped(t *testing.T) {
+	inBubble(t, func(g *graceServer) {
+		stream := g.inHand()
+		stream.standsStill()
+		g.want(http.StatusNoContent, stream.viewer, "control", `{"held":true}`) // which the relay echoes
+		time.Sleep(browserStreamGrace + time.Minute)
+		g.isOver(0, append(slices.Clone(phoneInHand), heldByFinger, viewReset)...)
+		if g.held() {
+			g.t.Fatal("a page nobody reads is still held")
+		}
 	})
 }
 

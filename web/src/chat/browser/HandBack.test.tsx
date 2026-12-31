@@ -6,10 +6,11 @@ import i18n from '../../i18n/i18n';
 import { SidePanelContext, type SidePanelSlot } from '../../shell/sidePanelContext';
 import { idleHands } from '../../test/idleHands';
 import { registerChatSender } from '../composer/chatSender';
+import { readUnsent } from '../unsentText';
 import { HandBack } from './HandBack';
 
 // When the chat says for the person that they are done with the page. The whole way, with the real
-// runtime, is in browserLiveThread.test.tsx.
+// runtime, is in handBackThread.test.tsx.
 
 const thread = vi.hoisted(() => ({ isRunning: false }));
 vi.mock('@assistant-ui/react', () => ({
@@ -62,7 +63,7 @@ function chat(hands: Hands, messages: ThreadMessageLike[]) {
   };
   return (
     <SidePanelContext.Provider value={slot}>
-      <HandBack running={thread.isRunning} messages={messages} />
+      <HandBack threadId="conv-1" running={thread.isRunning} messages={messages} />
     </SidePanelContext.Provider>
   );
 }
@@ -75,6 +76,7 @@ afterAll(async () => {
 });
 beforeEach(() => {
   thread.isRunning = false;
+  localStorage.clear();
   send.mockClear();
   unregister = registerChatSender(send);
 });
@@ -135,6 +137,26 @@ describe('HandBack', () => {
     // Closed with X, much later.
     view.rerender(chat(given(1), REFUSED));
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it('says nothing after X, whatever was handed back before the page was taken again', () => {
+    thread.isRunning = true;
+    const view = render(chat(NONE, REFUSED));
+    view.rerender(chat(given(1), REFUSED));
+    view.rerender(chat({ ...given(1), drivenSession: 'lavoro' }, REFUSED));
+    view.rerender(chat(given(1), REFUSED));
+    thread.isRunning = false;
+    view.rerender(chat(given(1), REFUSED));
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('leaves the words in the box when the chat takes no message now', () => {
+    send.mockReturnValueOnce(false);
+    const view = render(chat(NONE, WELL));
+    view.rerender(chat(given(1), WELL));
+    view.rerender(chat(given(1), [...WELL]));
+    expect(send).toHaveBeenCalledOnce();
+    expect(readUnsent('conv-1')).toBe(SAID);
   });
 
   it('says nothing for a view that only closed', () => {

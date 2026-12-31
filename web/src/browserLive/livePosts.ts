@@ -29,6 +29,8 @@ const lost = (res: Response | null) => res === null || res.status >= 500;
 const repeats = ({ route }: Post, res: Response | null) =>
   route === 'view' ? lost(res) : route === 'control' && res === null;
 
+const writes = ({ body }: Post) => body.type === 'input_keyboard' && body.eventType === 'keyDown';
+
 const liftsFinger = ({ body }: Post) =>
   body.eventType === 'touchEnd' || body.eventType === 'touchCancel';
 
@@ -53,12 +55,14 @@ async function refusal(res: Response): Promise<unknown> {
 /**
  * The posts of one viewer, by the name its stream gave it: the server refuses one that arrives when
  * another has the page. Input that waits goes out together, since a phone's network takes as long
- * for one key as for thirty. `refused` hears why a post but a size's was turned down.
+ * for one key as for thirty. `refused` hears why a post but a size's was turned down, and `textLost`
+ * that something typed never got there: in a password the person could not see it.
  */
 export function openPosts(
   session: string,
   viewer: string,
   refused: (error: unknown) => void,
+  textLost: () => void,
 ): LivePosts {
   let waiting: Post[] = [];
   let delivering = false;
@@ -97,6 +101,7 @@ export function openPosts(
     if (over) return;
     // A size that is refused leaves the page as it is, and nothing is said.
     if (res?.status === 409 && first.route !== 'view') refused(await refusal(res));
+    if (lost(res) && posts.some(writes)) textLost();
     for (const post of posts) post.done?.(res?.ok === true || post === lifted);
   };
 

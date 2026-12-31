@@ -83,13 +83,13 @@ func (v *phoneView) goTo(page string) {
 	v.run(`open "` + page + `"`)
 }
 
-const signInPage = `data:text/html,<body style='margin:0'><style>input,iframe{position:absolute;left:20px;width:300px;height:40px;margin:0;border:0;padding:0}</style>
+const signInForm = `data:text/html,<body style='margin:0'><style>input,iframe{position:absolute;left:20px;width:300px;height:40px;margin:0;border:0;padding:0}</style>
 <input id=user style='top:20px'><input id=pass type=password style='top:100px'><input type=hidden value=hidden-value>
 <script>onmessage = (e) => { inside = e.data }</script>
 <iframe style='top:200px;height:80px' sandbox=allow-scripts srcdoc='<body style=margin:0><input style=width:200px;height:40px><script>const say = () => parent.postMessage([innerWidth, document.querySelector(&quot;input&quot;).value].join(), &quot;*&quot;); oninput = onresize = say; say()</script>'></iframe>`
 
 func TestBrowserFieldsOfASignInPage(t *testing.T) {
-	v := openPhoneView(t, signInPage)
+	v := openPhoneView(t, signInForm)
 	v.post("view", phoneSize)
 	v.becomes(pageSize, `"360,676"`)
 	if _, ok := v.fields(); ok {
@@ -192,7 +192,7 @@ func TestBrowserFieldsOfOddPages(t *testing.T) {
 			t.Fatalf("the page's text is among its fields: %s", line)
 		}
 	}
-	v.goTo(signInPage)
+	v.goTo(signInForm)
 	v.waitFields("the next page's fields", func(said pageFields, _ bool) bool { return len(said.Editable) == 2 })
 }
 

@@ -359,8 +359,8 @@ type Server struct {
 	// browserRelay opens the in-box live-view relay (browser_live.go); nil answers 503.
 	browserRelay   BrowserRelay
 	browserViewers browserViewers
-	// browserControl records which viewer drives each session (browser_control.go); nil
-	// keeps the live view as it was and refuses nothing on the agent's side.
+	// browserControl records which viewer drives each session (browser_control.go); with nil
+	// nobody can take control and the view only shows the page.
 	browserControl *browsercontrol.Registry
 	// browserPicture reads the chat card's picture (browser_picture.go); nil answers 503.
 	browserPicture BrowserPicture

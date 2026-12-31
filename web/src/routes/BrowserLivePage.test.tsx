@@ -52,7 +52,7 @@ describe('BrowserLivePage', () => {
     line({ type: 'url', url: 'https://portal.test/login' });
     expect(screen.getByRole('img').getAttribute('src')).toBe('data:image/jpeg;base64,AAAA');
     expect(screen.getByText('portal.test')).toBeTruthy();
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('');
   });
 
   it('sends a click at page coordinates and keys with their real keyCode, in order', async () => {

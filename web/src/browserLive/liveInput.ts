@@ -105,10 +105,13 @@ export function toViewportEdge(
   };
 }
 
+/** A host as a person names it. */
+export const plainSite = (hostname: string) => hostname.replace(/^www\./, '');
+
 /** The site a page is on, as a person names it; '' for a page that is on none. */
 export function siteName(url: string): string {
   try {
-    return new URL(url).hostname.replace(/^www\./, '');
+    return plainSite(new URL(url).hostname);
   } catch {
     return '';
   }

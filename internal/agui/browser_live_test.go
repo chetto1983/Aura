@@ -20,11 +20,12 @@ import (
 
 // echoRelay stands in for the in-box relay: it announces itself, then echoes every input line
 // it receives on stdin back out, the way a browser answers a click with a new frame. failWith
-// makes it end on its own after its status line with that relay_error reason, and endDelay is
-// how long it takes to exit once its input closes. errsOnKill makes a relay killed after its
+// makes it end on its own after its status line with that relay_error reason. openDelay is how
+// long it takes to open, and endDelay how long to exit once its input closes. errsOnKill makes a relay killed after its
 // input closed write a buffer's worth of frames and a relay_error before it exits.
 type echoRelay struct {
 	openErr    error
+	openDelay  time.Duration
 	failWith   string
 	endDelay   time.Duration
 	errsOnKill bool
@@ -68,6 +69,7 @@ func (e *echoRelay) Open(ctx context.Context, session string, in io.ReadCloser, 
 	if e.openErr != nil {
 		return nil, e.openErr
 	}
+	time.Sleep(e.openDelay)
 	h := &echoHandle{stop: make(chan struct{}), done: make(chan struct{}), out: out}
 	e.mu.Lock()
 	e.sessions = append(e.sessions, scopedIdentityID(ctx)+"/"+session)
@@ -123,6 +125,12 @@ func (e *echoRelay) errOnKill(out io.Writer) {
 		_, _ = io.WriteString(out, `{"type":"frame"}`+"\n")
 	}
 	_, _ = io.WriteString(out, `{"type":"relay_error","reason":"stream_closed"}`+"\n")
+}
+
+func (e *echoRelay) opened() int {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return len(e.handles)
 }
 
 func (e *echoRelay) handle(i int) *echoHandle {

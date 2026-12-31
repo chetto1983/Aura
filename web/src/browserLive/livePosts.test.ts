@@ -7,6 +7,7 @@ import { openPosts, type LivePosts } from './livePosts';
 let sent: { route: string; body: Record<string, unknown>; viewer: string | null }[];
 let answer: (status?: number) => Promise<void>;
 let refused: ReturnType<typeof vi.fn<(error: unknown) => void>>;
+let textLost: ReturnType<typeof vi.fn<() => void>>;
 let posts: LivePosts;
 
 const settle = async () => {
@@ -37,7 +38,8 @@ beforeEach(() => {
     }),
   );
   refused = vi.fn<(error: unknown) => void>();
-  posts = openPosts('portal', 'A B&C', refused);
+  textLost = vi.fn<() => void>();
+  posts = openPosts('portal', 'A B&C', refused, textLost);
 });
 
 afterEach(() => {
@@ -100,6 +102,21 @@ describe('the posts of a view', () => {
     await answer(409);
     expect(done.mock.calls).toEqual([[true], [false], [false]]);
     expect(refused).toHaveBeenCalledExactlyOnceWith('x');
+  });
+
+  it('says that text was lost, and sends it no second time', async () => {
+    type('ab');
+    await answer(503);
+    expect(textLost).toHaveBeenCalledOnce();
+    // The rest of the word goes on, and one that was refused was not lost.
+    await answer(409);
+    expect(textLost).toHaveBeenCalledOnce();
+    expect(sent).toHaveLength(2);
+    posts.post({ route: 'input', body: touchEvent('touchMove', [{ x: 1, y: 1, id: 0 }], 16) });
+    await answer(503);
+    posts.post({ route: 'input', body: textEvents('a')[1] ?? {} });
+    await answer(503);
+    expect(textLost).toHaveBeenCalledOnce();
   });
 
   it('says and sends nothing once another stream has the view', async () => {

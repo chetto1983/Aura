@@ -297,8 +297,8 @@ const readOnce = () => {
   return reading;
 };
 
-// Beside everything else: while the page is stuck the reading waits, and what a person does goes on. A page that cannot be read says so with no boxes, unless it was only between two
-// documents.
+// Beside everything else: while the page is stuck the reading waits, and what a person does goes on.
+// A page that cannot be read says so with no boxes, unless it was only between two documents.
 let watch = null;
 const watchFields = async (mine) => {
   let last = "";

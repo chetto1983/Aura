@@ -3,6 +3,7 @@
 // running browser alone, so asking starts nothing.
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { inSight } from '@/lib/inSight';
 
 interface Answer {
   /** The conversation and session it was asked for: it is shown for no other. */
@@ -18,8 +19,6 @@ function subscribe(changed: () => void): () => void {
     document.removeEventListener('visibilitychange', changed);
   };
 }
-
-const inSight = () => document.visibilityState === 'visible';
 
 async function ask(session: string, signal: AbortSignal) {
   try {

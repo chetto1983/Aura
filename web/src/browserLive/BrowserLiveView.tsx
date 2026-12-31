@@ -50,6 +50,7 @@ export function BrowserLiveView({ session, onClose }: BrowserLiveViewProps) {
     touch,
     resize,
   });
+  const view = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const keyboard = useSoftKeyboard({
     active: driving && touch,
@@ -69,7 +70,7 @@ export function BrowserLiveView({ session, onClose }: BrowserLiveViewProps) {
 
   // Nobody else drives the private sign-in: its person has the page whenever the stream is there,
   // without asking, unless the server said no.
-  const theirs = alone && !state.missed;
+  const theirs = alone && state.missed !== 'press';
   const toTake = theirs && live && !state.driving && state.pending === null;
   useEffect(() => {
     if (toTake) take();
@@ -93,6 +94,8 @@ export function BrowserLiveView({ session, onClose }: BrowserLiveViewProps) {
     onClose();
   };
   const giveBack = () => {
+    // The button goes away with the press, and would leave the focus nowhere.
+    view.current?.focus({ preventScroll: true });
     void release().then((given) => {
       if (given) slot?.handBack(session);
     });
@@ -102,7 +105,13 @@ export function BrowserLiveView({ session, onClose }: BrowserLiveViewProps) {
   const who = driving || theirs ? t('browserLive.control.yours') : t('browserLive.control.aura');
   const handBack =
     driving && !alone ? (
-      <Button type="button" className="rounded-full max-lg:px-3" onClick={once(giveBack)}>
+      <Button
+        type="button"
+        className="rounded-full max-lg:px-3"
+        onClick={(e) => {
+          if (once(e)) giveBack();
+        }}
+      >
         {t(desktop ? 'browserLive.control.releaseToAura' : 'browserLive.control.release')}
       </Button>
     ) : null;
@@ -112,10 +121,11 @@ export function BrowserLiveView({ session, onClose }: BrowserLiveViewProps) {
         type="button"
         className="rounded-full"
         disabled={state.pending !== null}
-        onClick={once(() => {
+        onClick={(e) => {
+          if (!once(e)) return;
           if (controlNoticeSeen()) take();
           else setNotice(true);
-        })}
+        }}
       >
         {t('browserLive.control.take')}
       </Button>
@@ -136,11 +146,11 @@ export function BrowserLiveView({ session, onClose }: BrowserLiveViewProps) {
   const says =
     end !== null
       ? `browserLive.ended.${end}`
-      : live
-        ? state.missed
-          ? 'browserLive.missed'
-          : null
-        : 'browserLive.connecting';
+      : !live
+        ? 'browserLive.connecting'
+        : state.missed === null
+          ? null
+          : `browserLive.missed.${state.missed}`;
   const again = end === null || end === 'closed' ? null : `browserLive.again.${end}`;
   // Beside X, the way back and the button, a phone's bar has room for the site alone.
   const siteAlone = driving && !desktop && site !== '';
@@ -148,8 +158,10 @@ export function BrowserLiveView({ session, onClose }: BrowserLiveViewProps) {
 
   return (
     <section
+      ref={view}
       aria-label={t('browserLive.title')}
-      className="flex h-full flex-col overflow-hidden bg-bg pb-[env(safe-area-inset-bottom)] text-text"
+      tabIndex={-1}
+      className="flex h-full flex-col overflow-hidden bg-bg pb-[env(safe-area-inset-bottom)] text-text outline-none"
     >
       <header className="flex min-h-[calc(3.375rem+env(safe-area-inset-top))] shrink-0 items-center gap-1 border-b border-border bg-surface px-1 pt-[env(safe-area-inset-top)] lg:gap-2 lg:px-2">
         {desktop ? null : closeButton}
@@ -199,23 +211,26 @@ export function BrowserLiveView({ session, onClose }: BrowserLiveViewProps) {
         >
           <KeyboardFields {...keyboard.fields} />
         </BrowserStage>
-        {says === null ? null : (
-          <div
-            className={cn(
-              'absolute inset-x-3 mx-auto flex w-fit max-w-full items-center gap-3 rounded-full border border-border bg-surface px-4 text-[0.9375rem] shadow-[var(--shadow-drawer)]',
-              // Over a phone's strip, which has the button to press again.
-              live && !desktop ? 'bottom-20' : 'bottom-6',
-              again === null ? 'py-2' : 'py-1.5 pr-1.5',
-            )}
-          >
-            <p role="status">{t(says)}</p>
-            {again === null ? null : (
-              <Button type="button" className="rounded-full" onClick={reopen}>
-                {t(again)}
-              </Button>
-            )}
-          </div>
-        )}
+        {/* There from the start: words that come together with their element are often not read out. */}
+        <div
+          className={
+            says === null
+              ? 'sr-only'
+              : cn(
+                  'absolute inset-x-3 mx-auto flex w-fit max-w-full items-center gap-3 rounded-full border border-border bg-surface px-4 text-[0.9375rem] shadow-[var(--shadow-drawer)]',
+                  // Over a phone's strip, which has the button to press again.
+                  live && !desktop ? 'bottom-20' : 'bottom-6',
+                  again === null ? 'py-2' : 'py-1.5 pr-1.5',
+                )
+          }
+        >
+          <p role="status">{says === null ? '' : t(says)}</p>
+          {again === null ? null : (
+            <Button type="button" className="rounded-full" onClick={reopen}>
+              {t(again)}
+            </Button>
+          )}
+        </div>
         {!desktop && takeOver ? (
           <div className="absolute inset-x-3 bottom-3 mx-auto flex max-w-md items-center gap-3 rounded-full border border-border bg-surface py-1.5 pr-1.5 pl-5 shadow-[var(--shadow-drawer)]">
             <Dot />
@@ -244,7 +259,7 @@ export function BrowserLiveView({ session, onClose }: BrowserLiveViewProps) {
           </Button>
         ) : null}
         <p aria-live="polite" className="sr-only">
-          {driving && !desktop ? who : ''}
+          {live ? who : ''}
         </p>
       </div>
       <FirstControlNotice open={notice} onOpenChange={setNotice} onUnderstood={take} />
@@ -260,8 +275,4 @@ function endedKey(reason: string): 'closed' | 'takenOver' | 'disconnected' {
 }
 
 /** One press for a double click: hand back and take stand in the same place, one after the other. */
-function once(act: () => void) {
-  return (event: MouseEvent) => {
-    if (event.detail < 2) act();
-  };
-}
+const once = (press: MouseEvent) => press.detail < 2;

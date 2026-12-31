@@ -564,7 +564,7 @@ export function ExternalStoreChat({
                   effortLevels={reasoningCaps.levels}
                   onEffortChange={setEffort}
                 />
-                <HandBack running={isRunning} messages={messages} />
+                <HandBack threadId={threadId} running={isRunning} messages={messages} />
               </div>
             </ThreadPrimitive.Root>
           </ToolCallReceiptsProvider>

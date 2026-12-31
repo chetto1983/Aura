@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { parseRelayLine, touchEvent, type FrameMeta } from './liveInput';
 import { openPosts, sessionPath, type LiveEvent, type LivePosts, type Post } from './livePosts';
 import type { PageFields } from './softKeyboard';
+import { inSight } from '@/lib/inSight';
 
 type LivePhase = 'connecting' | 'live' | 'ended';
 
@@ -22,8 +23,8 @@ interface LiveState {
    */
   driving: boolean;
   pending: Press | null;
-  /** The last press never got there. */
-  missed: boolean;
+  /** What never got there: the last press, or some of what was typed. */
+  missed: 'press' | 'text' | null;
   /** Where the page takes text, told only while a finger drives it; null when nobody can say. */
   fields: PageFields | null;
 }
@@ -43,7 +44,7 @@ const initial: LiveState = {
   reason: '',
   driving: false,
   pending: null,
-  missed: false,
+  missed: null,
   fields: null,
 };
 
@@ -54,10 +55,15 @@ function letGo(state: LiveState): LiveState {
 
 function ended(state: LiveState, reason: string): LiveState {
   if (state.phase === 'ended') return state;
-  return { ...letGo(state), phase: 'ended', reason, pending: null, missed: false };
+  return { ...letGo(state), phase: 'ended', reason, pending: null, missed: null };
 }
 
-const inSight = () => document.visibilityState === 'visible';
+/** They have seen that text was lost, and go back to the page. */
+const touches = ({ eventType }: LiveEvent) =>
+  eventType === 'touchStart' || eventType === 'mousePressed';
+
+const forget = (missed: 'press' | 'text') => (state: LiveState) =>
+  state.missed === missed ? { ...state, missed: null } : state;
 
 /**
  * Watches one agent-browser session of the caller's own box and returns what a viewer may do with
@@ -68,7 +74,8 @@ const inSight = () => document.visibilityState === 'visible';
  *
  * The server keeps a page in control for two minutes after its stream drops, so a phone that went to
  * another app finds it as it was: a view that comes back into sight opens its stream again by itself,
- * once. `leave()` says that nobody comes back.
+ * once. It names the viewer it was, and the server gives it no page that another window has by now:
+ * only `reopen()`, a press, takes that. `leave()` says that nobody comes back.
  */
 export function useBrowserLive(session: string): {
   state: LiveState;
@@ -85,10 +92,12 @@ export function useBrowserLive(session: string): {
   const [state, setState] = useState<LiveState>(() =>
     typeof EventSource === 'function' ? initial : ended(initial, 'unsupported'),
   );
-  const [attempt, setAttempt] = useState(0);
+  const [attempt, setAttempt] = useState({ count: 0, after: '' });
   const stream = useRef<EventSource | null>(null);
   /** The posts of the viewer the server named last, whether its stream still runs or not. */
   const posts = useRef<LivePosts | null>(null);
+  /** That viewer's name. */
+  const name = useRef('');
   /** The touch that may still press the page: until its end has arrived, it does. */
   const touching = useRef<LiveEvent | null>(null);
   /** Who waits to know whether the page has been given back. */
@@ -103,16 +112,20 @@ export function useBrowserLive(session: string): {
     handing.current = null;
   }, []);
 
-  const reopen = useCallback(() => {
+  const openAgain = useCallback((after: string) => {
     dropped.current = false;
     spare.current = false;
     setState((s) => ({ ...s, phase: 'connecting', reason: '' }));
-    setAttempt((count) => count + 1);
+    setAttempt(({ count }) => ({ count: count + 1, after }));
   }, []);
+  const reopen = useCallback(() => {
+    openAgain('');
+  }, [openAgain]);
 
   useEffect(() => {
     if (typeof EventSource !== 'function') return undefined;
-    const source = new EventSource(`${sessionPath(session)}/stream`);
+    const after = attempt.after === '' ? '' : `?after=${encodeURIComponent(attempt.after)}`;
+    const source = new EventSource(`${sessionPath(session)}/stream${after}`);
     stream.current = source;
     const end = (reason: string) => {
       source.close();
@@ -122,10 +135,18 @@ export function useBrowserLive(session: string): {
     // press the last viewer had no answer to is answered by it.
     const meet = (viewer: string, held: boolean) => {
       posts.current?.quit();
-      posts.current = openPosts(session, viewer, (error) => {
-        if (error === 'not_in_control') setState(letGo);
-        else end('taken_over');
-      });
+      name.current = viewer;
+      posts.current = openPosts(
+        session,
+        viewer,
+        (error) => {
+          if (error === 'not_in_control') setState(letGo);
+          else end('taken_over');
+        },
+        () => {
+          setState((s) => (s.phase === 'ended' ? s : { ...s, missed: 'text' }));
+        },
+      );
       touching.current = null;
       settleHanding(!held);
       setState((s) => ({ ...(held ? { ...s, driving: true } : letGo(s)), pending: null }));
@@ -143,7 +164,7 @@ export function useBrowserLive(session: string): {
     const onError = () => {
       if (spare.current && inSight()) {
         source.close();
-        reopen();
+        openAgain(name.current);
       } else {
         dropped.current = true;
         end('disconnected');
@@ -156,19 +177,19 @@ export function useBrowserLive(session: string): {
       source.removeEventListener('error', onError);
       source.close();
     };
-  }, [attempt, reopen, session, settleHanding]);
+  }, [attempt, openAgain, session, settleHanding]);
 
   useEffect(() => {
     const onSight = () => {
       if (!inSight()) return;
-      if (dropped.current) reopen();
+      if (dropped.current) openAgain(name.current);
       else spare.current = true;
     };
     document.addEventListener('visibilitychange', onSight);
     return () => {
       document.removeEventListener('visibilitychange', onSight);
     };
-  }, [reopen]);
+  }, [openAgain]);
 
   const post = useCallback((next: Post) => {
     if (posts.current === null) next.done?.(false);
@@ -182,14 +203,16 @@ export function useBrowserLive(session: string): {
       accept: (state: LiveState) => LiveState,
       done?: (accepted: boolean) => void,
     ) => {
-      setState((s) => ({ ...s, pending, missed: false }));
+      setState((s) => ({ ...s, pending, missed: null }));
       post({
         ...next,
         done: (accepted) => {
           setState((s) => {
             if (s.phase === 'ended') return s;
             const now = accepted ? accept(s) : s;
-            return s.pending === pending ? { ...now, pending: null, missed: !accepted } : now;
+            return s.pending === pending
+              ? { ...now, pending: null, missed: accepted ? now.missed : 'press' }
+              : now;
           });
           done?.(accepted);
         },
@@ -201,12 +224,15 @@ export function useBrowserLive(session: string): {
   const send = useCallback(
     (event: LiveEvent) => {
       if (event.type === 'input_touch') touching.current = event;
+      if (touches(event)) setState(forget('text'));
       const ends = event.eventType === 'touchEnd' || event.eventType === 'touchCancel';
       post({
         route: 'input',
         body: event,
         done: (accepted) => {
-          if (accepted && ends && touching.current === event) touching.current = null;
+          if (!accepted) return;
+          if (ends && touching.current === event) touching.current = null;
+          setState(forget('press'));
         },
       });
     },

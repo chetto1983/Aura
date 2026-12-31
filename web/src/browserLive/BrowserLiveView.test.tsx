@@ -1,8 +1,9 @@
 import { StrictMode } from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../i18n/i18n';
 import {
+  AURAS,
   button,
   DESKTOP,
   NOTICE,
@@ -11,6 +12,8 @@ import {
   PHONE,
   picture,
   stage,
+  who,
+  words,
 } from '../test/browserLiveView';
 import {
   finger,
@@ -58,7 +61,7 @@ describe('Aura in control', () => {
     open();
     frame();
     layOut(picture(), 360, 676);
-    expect(screen.getByText('Lavora Aura')).toBeTruthy();
+    expect(who()).toBe(AURAS);
     expect(button('Prendi il controllo')).toBeTruthy();
 
     finger(picture(), 'pointerDown', 100, 100);
@@ -85,7 +88,7 @@ describe('Aura in control', () => {
   it('shows the same words and one button on a desktop', () => {
     open(DESKTOP);
     frame();
-    expect(screen.getByRole('heading', { name: 'Lavora Aura' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: AURAS })).toBeTruthy();
     expect(button('Prendi il controllo')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Mostra tastiera' })).toBeNull();
   });
@@ -101,7 +104,7 @@ describe('taking control', () => {
     fireEvent.click(button('Ho capito'));
     expect(await screen.findByRole('button', { name: 'Riconsegna' })).toBeTruthy();
     expect(live.sent('control')).toEqual([{ held: true }]);
-    expect(screen.queryByText('Lavora Aura')).toBeNull();
+    expect(who()).not.toBe(AURAS);
   });
 
   it('takes control at once the second time on the same device', async () => {
@@ -155,7 +158,7 @@ describe('taking control', () => {
     frame();
     fireEvent.click(button('Prendi il controllo'));
     await settlePosts();
-    expect(screen.getByText('Lavora Aura')).toBeTruthy();
+    expect(who()).toBe(AURAS);
     expect(button('Prendi il controllo').hasAttribute('disabled')).toBe(false);
   });
 
@@ -164,7 +167,7 @@ describe('taking control', () => {
     await settlePosts();
     expect(live.posts).toEqual([]);
     frame();
-    expect(screen.queryByText('Lavora Aura')).toBeNull();
+    expect(who()).not.toBe(AURAS);
     await settlePosts();
     frame();
     expect(live.sent('control')).toEqual([{ held: true }]);
@@ -194,9 +197,11 @@ describe('the person in control', () => {
     fireEvent.click(button('Pagina precedente'));
     await settlePosts();
     expect(live.sent('back')).toEqual([{}]);
-    expect(screen.queryByText('Lavora Aura')).toBeNull();
+    expect(who()).not.toBe(AURAS);
     fireEvent.click(button('Riconsegna'));
-    expect(await screen.findByText('Lavora Aura')).toBeTruthy();
+    await waitFor(() => {
+      expect(who()).toBe(AURAS);
+    });
     expect(screen.queryByRole('button', { name: 'Pagina precedente' })).toBeNull();
     await settlePosts();
     expect(live.sent('control')).toEqual([{ held: true }, { held: false }]);
@@ -208,7 +213,7 @@ describe('the person in control', () => {
     fireEvent.click(button('Pagina precedente'));
     expect(button('Pagina precedente').hasAttribute('disabled')).toBe(true);
     fireEvent.click(button('Riconsegna'));
-    expect(screen.getByText('Lavora Aura')).toBeTruthy();
+    expect(who()).toBe(AURAS);
     expect(screen.queryByRole('button', { name: 'Riconsegna' })).toBeNull();
     // Not to be taken again before Aura has it.
     expect(button('Prendi il controllo').hasAttribute('disabled')).toBe(true);
@@ -223,7 +228,7 @@ describe('the person in control', () => {
     fireEvent.click(button('Pagina precedente'));
     await settlePosts();
     expect(live.sent('back')).toHaveLength(1);
-    expect(screen.getByRole('status').textContent).toBe('Non è arrivato. Riprova.');
+    expect(words()).toBe('Il comando non è arrivato. Riprova.');
     expect(button('Pagina precedente').hasAttribute('disabled')).toBe(false);
   });
 
@@ -246,7 +251,7 @@ describe('the person in control', () => {
     line({ type: 'fields', focused: null, editable: [] });
     expect(screen.queryByRole('button', { name: 'Mostra tastiera' })).toBeNull();
     meet(false);
-    expect(screen.getByText('Lavora Aura')).toBeTruthy();
+    expect(who()).toBe(AURAS);
     fireEvent.click(button('Prendi il controllo'));
     // Nobody has said yet where this page takes text.
     expect(await screen.findByRole('button', { name: 'Mostra tastiera' })).toBeTruthy();
@@ -270,8 +275,10 @@ describe('the person in control', () => {
     await openInControl();
     live.reply.mockImplementation(() => refused('not_in_control'));
     finger(picture(), 'pointerDown', 10, 10);
-    expect(await screen.findByText('Lavora Aura')).toBeTruthy();
-    expect(screen.queryByRole('status')).toBeNull();
+    await waitFor(() => {
+      expect(who()).toBe(AURAS);
+    });
+    expect(words()).toBe('');
   });
 
   it('sends a drag as a touch at page coordinates, and cancels the browser’s own mouse events', async () => {
@@ -369,7 +376,9 @@ describe('the person in control', () => {
     await openInControl();
     finger(picture(), 'pointerDown', 100, 600);
     fireEvent.click(button('Riconsegna'));
-    await screen.findByText('Lavora Aura');
+    await waitFor(() => {
+      expect(who()).toBe(AURAS);
+    });
     await settlePosts();
     expect(live.posts.slice(-3)).toEqual([
       { route: 'input', body: expect.objectContaining({ eventType: 'touchStart' }) as unknown },
@@ -516,8 +525,8 @@ describe('the page’s size', () => {
     frame();
     await settlePosts();
     expect(live.sent('view')).toHaveLength(1);
-    expect(screen.queryByRole('status')).toBeNull();
-    expect(screen.getByText('Lavora Aura')).toBeTruthy();
+    expect(words()).toBe('');
+    expect(who()).toBe(AURAS);
   });
 
   it('only the last of the sizes that wait is asked for', async () => {

@@ -16,6 +16,9 @@ import (
 type browserViewers struct {
 	mu sync.Mutex
 	m  map[string]*browserViewer
+	// ending has the viewers whose page is getting its size back, by session and name: one that says
+	// it leaves meanwhile is answered when the page has it.
+	ending map[string]*browserViewer
 }
 
 type browserViewer struct {
@@ -68,6 +71,16 @@ func (v *browserViewers) claim(key string, pw *io.PipeWriter, transfer func(from
 	return viewer
 }
 
+// takenSince reports whether another viewer has the session of a stream that opens again by itself:
+// that one names the viewer it was. What nobody pressed takes no page from another window.
+func (v *browserViewers) takenSince(r *http.Request, session string) bool {
+	was := r.URL.Query().Get("after")
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	current := v.m[browserViewerKey(r.Context(), session)]
+	return was != "" && current != nil && current.id != was
+}
+
 // release forgets viewer and reports whether it was still the session's: false when a newer one
 // has taken it.
 func (v *browserViewers) release(key string, viewer *browserViewer) bool {
@@ -77,7 +90,30 @@ func (v *browserViewers) release(key string, viewer *browserViewer) bool {
 		return false
 	}
 	delete(v.m, key)
+	if v.ending == nil {
+		v.ending = map[string]*browserViewer{}
+	}
+	v.ending[key+"\x00"+viewer.id] = viewer
 	return true
+}
+
+// ended says that viewer's relay is gone, and the size it gave the page with it.
+func (v *browserViewers) ended(key string, viewer *browserViewer) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	delete(v.ending, key+"\x00"+viewer.id)
+	close(viewer.gone)
+}
+
+// leaving is the viewer r says goodbye for, once do has run on it if it is still the session's; nil
+// when there is nothing left of it.
+func (v *browserViewers) leaving(r *http.Request, session string, do func(*browserViewer)) (viewer *browserViewer) {
+	if v.withPosting(r, session, func(current *browserViewer) { viewer = current; do(current) }) {
+		return viewer
+	}
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	return v.ending[browserViewerKey(r.Context(), session)+"\x00"+r.URL.Query().Get("viewer")]
 }
 
 // withPosting runs do on the viewer r is a post of, while none can take its place or leave. It

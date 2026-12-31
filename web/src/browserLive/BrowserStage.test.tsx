@@ -1,7 +1,8 @@
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../i18n/i18n';
 import {
+  AURAS,
   button,
   DESKTOP,
   NOTICE,
@@ -9,6 +10,8 @@ import {
   openViewInControl,
   picture,
   stage,
+  who,
+  words,
 } from '../test/browserLiveView';
 import { finger, fingerAt, frame, refused, resizeSpace, settlePosts } from '../test/liveBrowser';
 
@@ -59,7 +62,9 @@ describe('the keyboard field', () => {
     await openViewInControl();
     fireEvent.click(button('Mostra tastiera'));
     fireEvent.click(button('Riconsegna'));
-    await screen.findByText('Lavora Aura');
+    await waitFor(() => {
+      expect(who()).toBe(AURAS);
+    });
     expect(document.activeElement).not.toBe(field());
   });
 });
@@ -112,7 +117,9 @@ describe('a post the network lost', () => {
       const end = up === 'pointerUp' ? 'touchEnd' : 'touchCancel';
       expect(kinds(live)).toEqual(['touchStart', end, end]);
       fireEvent.click(button('Riconsegna'));
-      await screen.findByText('Lavora Aura');
+      await waitFor(() => {
+        expect(who()).toBe(AURAS);
+      });
       expect(kinds(live)).toHaveLength(3);
     },
   );
@@ -136,7 +143,9 @@ describe('a post the network lost', () => {
     finger(picture(), 'pointerUp', 100, 600);
     await settlePosts();
     fireEvent.click(button('Riconsegna'));
-    await screen.findByText('Lavora Aura');
+    await waitFor(() => {
+      expect(who()).toBe(AURAS);
+    });
     expect(kinds(live)).toEqual(['touchStart', 'touchEnd', 'touchEnd', 'touchCancel']);
   });
 
@@ -146,7 +155,9 @@ describe('a post the network lost', () => {
     finger(picture(), 'pointerUp', 100, 600);
     await settlePosts();
     fireEvent.click(button('Riconsegna'));
-    await screen.findByText('Lavora Aura');
+    await waitFor(() => {
+      expect(who()).toBe(AURAS);
+    });
     expect(live.sent('input').map((body) => body.eventType)).toEqual(['touchStart', 'touchEnd']);
   });
 
@@ -157,7 +168,9 @@ describe('a post the network lost', () => {
     finger(picture(), 'pointerDown', 100, 300);
     await settlePosts();
     fireEvent.click(button('Riconsegna'));
-    await screen.findByText('Lavora Aura');
+    await waitFor(() => {
+      expect(who()).toBe(AURAS);
+    });
     expect(live.sent('input').at(-1)?.eventType).toBe('touchCancel');
   });
 
@@ -175,10 +188,14 @@ describe('a post the network lost', () => {
     await settlePosts();
     expect(live.sent('control').slice(2)).toEqual([{ held: false }, { held: false }]);
     expect(button('Riconsegna')).toBeTruthy();
-    expect(screen.getByRole('status').textContent).toBe('Non è arrivato. Riprova.');
+    expect(words()).toBe('Il comando non è arrivato. Riprova.');
     live.reply.mockImplementation(accepted);
+    // Something else gets there: the words are about a line that works again.
+    fireEvent.keyDown(stage(), { key: 'a', code: 'KeyA', keyCode: 65 });
+    await settlePosts();
+    expect(words()).toBe('');
     fireEvent.click(button('Riconsegna'));
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(words()).toBe('');
     await settlePosts();
     expect(button('Prendi il controllo')).toBeTruthy();
   });

@@ -6,13 +6,17 @@ import { SidePanelContext, type SidePanelSlot } from '../shell/sidePanelContext'
 import { FakeEventSource } from '../test/fakeEventSource';
 import { idleHands } from '../test/idleHands';
 import {
+  AURAS,
   button,
+  DESKTOP,
   NOTICE,
   openView,
   openViewInControl,
   PHONE,
   picture,
   stage,
+  who,
+  words,
 } from '../test/browserLiveView';
 import {
   dropStream,
@@ -148,22 +152,22 @@ describe('leaving', () => {
     ['stream_unreachable', 'Aura ha chiuso il navigatore.'],
     ['taken_over', "Aperto in un'altra finestra."],
     ['invalid_session', 'Collegamento interrotto.'],
-  ])('says in words why it ended: %s', async (reason, words) => {
+  ])('says in words why it ended: %s', async (reason, said) => {
     show('visible');
     await openInControl();
     line({ type: 'relay_error', reason });
     expect(FakeEventSource.instances.at(-1)?.closed).toBe(true);
-    expect(screen.getByRole('status').textContent).toBe(words);
+    expect(words()).toBe(said);
     expect(screen.queryByRole('button', { name: /Riconsegna|Prendi/ })).toBeNull();
   });
 
   it('says that the connection dropped', () => {
     open();
-    expect(screen.getByRole('status').textContent).toBe('Mi collego al navigatore…');
+    expect(words()).toBe('Mi collego al navigatore…');
     frame();
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(words()).toBe('');
     dropStream();
-    expect(screen.getByRole('status').textContent).toBe('Collegamento interrotto.');
+    expect(words()).toBe('Collegamento interrotto.');
   });
 
   it('ends when input finds another window in its place', async () => {
@@ -171,14 +175,13 @@ describe('leaving', () => {
     live.reply.mockImplementation(() => refused('no_live_view'));
     finger(picture(), 'pointerDown', 10, 10);
     await waitFor(() => {
-      expect(screen.getByRole('status').textContent).toBe("Aperto in un'altra finestra.");
+      expect(words()).toBe("Aperto in un'altra finestra.");
     });
   });
 });
 
 describe('a line that drops', () => {
   const streams = () => FakeEventSource.instances;
-  const words = () => screen.queryByRole('status')?.textContent;
 
   it('finds the page as it was, still in the person’s hands, when they come back', async () => {
     await openInControl();
@@ -190,13 +193,33 @@ describe('a line that drops', () => {
     expect(words()).toBe('Mi collego al navigatore…');
     meet(true);
     frame(360);
-    expect(words()).toBeUndefined();
+    expect(words()).toBe('');
     expect(button('Riconsegna')).toBeTruthy();
     finger(picture(), 'pointerDown', 10, 10);
     await settlePosts();
     // Its posts are the new viewer's, and control was never asked for again.
     expect(live.viewers.at(-1)).toBe('viewer-2');
     expect(live.sent('control')).toEqual([{ held: true }]);
+  });
+
+  // The person went on at the computer meanwhile: only a press takes the page from there.
+  it('names the viewer it was when it comes back by itself, and nobody when it is asked', async () => {
+    const path = '/api/browser/sessions/portal/stream';
+    await openInControl();
+    show('hidden');
+    dropStream();
+    show('visible');
+    expect(streams().at(-1)?.url).toBe(`${path}?after=viewer-1`);
+    line({ type: 'relay_error', reason: 'taken_over' });
+    expect(words()).toBe("Aperto in un'altra finestra.");
+    fireEvent.click(button('Riportalo qui'));
+    expect(streams().at(-1)?.url).toBe(path);
+    meet(true, 'viewer-9');
+    frame(360);
+    show('hidden');
+    show('visible');
+    dropStream();
+    expect(streams().at(-1)?.url).toBe(`${path}?after=viewer-9`);
   });
 
   it('also when the phone tells of it only after it came back', async () => {
@@ -231,7 +254,7 @@ describe('a line that drops', () => {
     show('visible');
     meet(false);
     frame(1280);
-    expect(screen.getByText('Lavora Aura')).toBeTruthy();
+    expect(who()).toBe(AURAS);
   });
 
   it('offers to try again where the page is in sight, and does', async () => {
@@ -301,10 +324,70 @@ describe('a line that drops', () => {
     dropStream();
     show('visible');
     frame();
-    expect(screen.queryByText('Lavora Aura')).toBeNull();
+    expect(who()).not.toBe(AURAS);
     await settlePosts();
     expect(live.sent('control')).toEqual([{ held: true }, { held: true }]);
     expect(screen.getByText('Il controllo è tuo')).toBeTruthy();
+  });
+});
+
+describe('what gets lost on the way', () => {
+  const LOST = 'Parte del testo non è arrivata.';
+  const down = () => new Response(null, { status: 503 });
+
+  it('says so of what was typed, until the person touches the page again', async () => {
+    await openInControl();
+    live.reply.mockImplementationOnce(down);
+    fireEvent.paste(stage(), { clipboardData: { getData: () => 'ca' } });
+    // Pressed before anybody could know: the page may have been sent half a word.
+    finger(picture(), 'pointerDown', 10, 10);
+    finger(picture(), 'pointerUp', 10, 10);
+    await settlePosts();
+    expect(words()).toBe(LOST);
+    fireEvent.paste(stage(), { clipboardData: { getData: () => 'sa' } });
+    await settlePosts();
+    expect(words()).toBe(LOST);
+    expect(button('Riconsegna')).toBeTruthy();
+    finger(picture(), 'pointerDown', 10, 10);
+    expect(words()).toBe('');
+  });
+
+  it('says nothing of a finger', async () => {
+    await openInControl();
+    live.reply.mockImplementation(down);
+    finger(picture(), 'pointerDown', 10, 10);
+    finger(picture(), 'pointerUp', 10, 10);
+    await settlePosts();
+    expect(words()).toBe('');
+  });
+});
+
+describe('who does not see the page', () => {
+  it.each([PHONE, DESKTOP])('hears whose it is at every change, %o', async (kind) => {
+    open(kind);
+    expect(who()).toBe('');
+    const said = screen.getByRole('status');
+    frame();
+    expect(who()).toBe(AURAS);
+    localStorage.setItem(NOTICE, 'seen');
+    fireEvent.click(button('Prendi il controllo'));
+    await settlePosts();
+    expect(who()).toBe('Il controllo è tuo');
+    meet(false);
+    expect(who()).toBe(AURAS);
+    dropStream();
+    expect(who()).toBe('');
+    // One element from the start: words that come together with theirs are often not read.
+    expect(screen.getByRole('status')).toBe(said);
+  });
+
+  it('keeps the focus in the view when the button they pressed goes away', async () => {
+    await openInControl(DESKTOP);
+    button('Riconsegna ad Aura').focus();
+    fireEvent.click(button('Riconsegna ad Aura'));
+    expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Navigatore' }));
+    await settlePosts();
+    expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Navigatore' }));
   });
 });
 

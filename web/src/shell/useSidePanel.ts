@@ -186,6 +186,8 @@ export function useSidePanel(
     heldRef.current = { tenant, active };
   }, [tenant, active]);
   const onceKeys = useRef<Set<string>>(new Set());
+  const hands = useBrowserHands(conversationId);
+  const inHand = hands.drivenSession !== null;
 
   useEffect(removeRetiredKeys, []);
   useEffect(() => {
@@ -233,12 +235,14 @@ export function useSidePanel(
       }
       const { tenant: held, active: shown } = heldRef.current;
       // What the operator opened stays: an artifact blocks every auto-open (it follows its new
-      // version itself), and a browser in sight yields only to another browser.
+      // version itself), and a browser in sight yields only to another browser. One whose page is in
+      // their hands yields to none, itself included: a view that mounts again lets the page go.
       const blocked =
-        held?.kind === 'artifact' || (held?.kind === 'browser' && shown && next.kind !== 'browser');
+        held?.kind === 'artifact' ||
+        (held?.kind === 'browser' && shown && (inHand || next.kind !== 'browser'));
       if (!blocked) open(next);
     },
-    [isDesktop, open],
+    [inHand, isDesktop, open],
   );
 
   const baseShown = isDesktop && tenant?.kind === 'activity';
@@ -282,7 +286,6 @@ export function useSidePanel(
   }, [close]);
 
   const browserSession = tenant?.kind === 'browser' && active ? tenant.session : null;
-  const hands = useBrowserHands(conversationId);
   const coverKey = `${conversationId}/${String(overlayOpen)}/${String(asked)}`;
   const slotApi = useMemo<SidePanelSlot>(
     () => ({
@@ -310,6 +313,13 @@ export function useSidePanel(
       },
       holdPreview,
       ...hands,
+      handBack: (session) => {
+        hands.handBack(session);
+        // As for a message: a phone's drawer covers what Aura answers. The server may say so after X,
+        // when the drawer shows something else.
+        const { tenant: held } = heldRef.current;
+        if (!isDesktop && held?.kind === 'browser' && held.session === session) close('swipe');
+      },
     }),
     [autoOpen, browserSession, close, coverKey, hands, holdPreview, isDesktop, open, showChat],
   );

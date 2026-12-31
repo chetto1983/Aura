@@ -3,6 +3,8 @@
 // write its link: measured 2026-09-27 on the lab VM, a model that never loaded the browser skill
 // opened a login page and told the user to sign in, with no link and no session name.
 
+import { plainSite } from '../../browserLive/liveInput';
+
 const BROWSER_TOOL_PREFIX = 'browser__agent_browser_';
 const CLOSE_TOOL = `${BROWSER_TOOL_PREFIX}close`;
 const OPEN_TOOL = `${BROWSER_TOOL_PREFIX}open`;
@@ -130,8 +132,6 @@ export function callSite(messages: readonly TurnMessage[], callId: string): stri
       : lastOpenSite(parts.slice(0, at), sessionArg(call.argsText)),
   );
 }
-
-const plainSite = (hostname: string) => hostname.replace(/^www\./, '');
 
 /** A step in words a person reads: the i18n key of the line and the site it names. */
 export function stepWords(step: TurnBrowserStep, site: string): { key: string; site: string } {

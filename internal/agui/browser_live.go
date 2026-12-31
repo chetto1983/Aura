@@ -54,6 +54,10 @@ const browserRelayGrace = time.Second
 // has dropped: going to another app for a code can cut it in the middle of a sign-in.
 const browserStreamGrace = 2 * time.Minute
 
+// browserWriteGrace is how long a client may read nothing before its stream counts as dropped: a tab
+// the phone has frozen keeps its connection, and a write to it would wait as long as that lasts.
+const browserWriteGrace = 30 * time.Second
+
 // browserInputMaxEvents is how many events one post may carry: what waited in the cockpit while the
 // post before was on its way.
 const browserInputMaxEvents = 200
@@ -81,6 +85,13 @@ func (s *Server) handleBrowserStream(w http.ResponseWriter, r *http.Request) {
 		writeJSONStatus(w, http.StatusServiceUnavailable, map[string]string{"error": "browser_unavailable"})
 		return
 	}
+	flusher, _ := w.(http.Flusher)
+	out := sseOut{w: w, flusher: flusher, limit: http.NewResponseController(w).SetWriteDeadline}
+	if s.browserViewers.takenSince(r, session) {
+		startBrowserStream(w, privateLogin)
+		out.send(browserTakenOver)
+		return
+	}
 	// The relay outlives the request: a stream that drops may keep its page for a while.
 	ctx, endStream := s.untilShutdown(context.WithoutCancel(r.Context()))
 	defer endStream()
@@ -95,28 +106,25 @@ func (s *Server) handleBrowserStream(w http.ResponseWriter, r *http.Request) {
 	}
 	ended := make(chan struct{})
 	go func() { _, _ = h.Wait(); close(ended) }()
+	if r.Context().Err() != nil {
+		// Nobody is left to show the page to, and a newer stream of the person's may have it.
+		_ = pw.Close()
+		endBrowserRelay(h, lines, ended)
+		return
+	}
 	viewer := s.claimBrowser(ctx, session, pw)
 	defer func() {
 		last := s.browserViewers.release(key, viewer)
 		s.releaseBrowserControl(ctx, session, viewer)
 		left := make(chan struct{})
 		go func() { viewer.endInput(last); close(left) }()
-		awaitRelayEnd(lines, ended, browserRelayGrace)
-		h.Kill()
-		lines.drain(ended, nil)
+		endBrowserRelay(h, lines, ended)
 		_ = pw.Close()
 		<-left
-		close(viewer.gone)
+		s.browserViewers.ended(key, viewer)
 	}()
 
-	w.Header().Set("Content-Type", "text/event-stream")
-	if !privateLogin {
-		w.Header().Set("Cache-Control", "no-cache")
-	}
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.WriteHeader(http.StatusOK)
-	flusher, _ := w.(http.Flusher)
-	out := sseOut{w: w, flusher: flusher}
+	startBrowserStream(w, privateLogin)
 	held := s.hasBrowserControl(ctx, session, viewer)
 	out.send(fmt.Appendf(nil, "data: {\"type\":\"control\",\"held\":%t,\"viewer\":%q}\n\n", held, viewer.id))
 	if held {
@@ -125,6 +133,15 @@ func (s *Server) handleBrowserStream(w http.ResponseWriter, r *http.Request) {
 	if !s.showBrowser(ctx, r.Context(), out, viewer, lines, ended) && !privateLogin {
 		s.awaitBrowserReturn(ctx, session, viewer, lines, ended)
 	}
+}
+
+func startBrowserStream(w http.ResponseWriter, privateLogin bool) {
+	w.Header().Set("Content-Type", "text/event-stream")
+	if !privateLogin {
+		w.Header().Set("Cache-Control", "no-cache")
+	}
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(http.StatusOK)
 }
 
 // showBrowser writes what the relay says to the viewer's stream until one of them ends, and reports
@@ -220,6 +237,13 @@ func endBrowserStream(out sseOut, viewer *browserViewer, lines browserLines) {
 	}
 }
 
+// endBrowserRelay returns once a relay whose input has closed, or is about to, has ended.
+func endBrowserRelay(h BrowserRelayHandle, lines browserLines, ended <-chan struct{}) {
+	awaitRelayEnd(lines, ended, browserRelayGrace)
+	h.Kill()
+	lines.drain(ended, nil)
+}
+
 // awaitRelayEnd waits at most grace for the relay to end. It does not watch the request: the
 // cockpit closes its stream as soon as it reads taken_over.
 func awaitRelayEnd(lines browserLines, ended <-chan struct{}, grace time.Duration) {
@@ -236,10 +260,15 @@ func sseDataFrame(line []byte) []byte {
 type sseOut struct {
 	w       io.Writer
 	flusher http.Flusher
+	// limit sets until when a write may wait for the client; nil lets it wait.
+	limit func(time.Time) error
 }
 
-// send reports false once the client is gone.
+// send reports false once the client is gone, or has read nothing for browserWriteGrace.
 func (o sseOut) send(frame []byte) bool {
+	if o.limit != nil {
+		_ = o.limit(time.Now().Add(browserWriteGrace)) // without one the write only waits longer
+	}
 	if _, err := o.w.Write(frame); err != nil {
 		return false
 	}

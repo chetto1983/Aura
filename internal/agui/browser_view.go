@@ -64,15 +64,14 @@ func (s *Server) handleBrowserView(w http.ResponseWriter, r *http.Request) {
 }
 
 // leaveBrowserView gives the page back for a person who closed the view, whether its stream is still
-// open or has dropped. It answers once the relay has ended: the card asks for its picture then, and
+// open, has dropped or is ending. It answers once the relay has ended: the card asks for its picture then, and
 // the page must have its own size.
 func (s *Server) leaveBrowserView(w http.ResponseWriter, r *http.Request, session string) {
-	var viewer *browserViewer
-	if !s.browserViewers.withPosting(r, session, func(current *browserViewer) {
-		viewer = current
-		s.releaseBrowserControl(r.Context(), session, viewer)
-		viewer.leaveNow()
-	}) {
+	viewer := s.browserViewers.leaving(r, session, func(current *browserViewer) {
+		s.releaseBrowserControl(r.Context(), session, current)
+		current.leaveNow()
+	})
+	if viewer == nil {
 		writeJSONStatus(w, http.StatusConflict, map[string]string{"error": "no_live_view"})
 		return
 	}

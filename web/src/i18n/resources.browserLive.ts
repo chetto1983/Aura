@@ -33,11 +33,14 @@ export const browserLiveEn = {
     frameAlt: 'The page open in the browser',
     connecting: 'Connecting to the browser…',
     back: 'Previous page',
-    missed: "That didn't get through. Try again.",
+    missed: {
+      press: "That didn't get through. Try again.",
+      text: "Some of what you typed didn't get through.",
+    },
     /** What the chat says for a person who has handed the page back. */
     handedBack: "I'm done in the browser, go on.",
     control: {
-      aura: 'Aura is working',
+      aura: 'Aura is in control',
       yours: "You're in control",
       take: 'Take control',
       release: 'Hand back',
@@ -88,10 +91,13 @@ export const browserLiveIt = {
     frameAlt: 'La pagina aperta nel navigatore',
     connecting: 'Mi collego al navigatore…',
     back: 'Pagina precedente',
-    missed: 'Non è arrivato. Riprova.',
+    missed: {
+      press: 'Il comando non è arrivato. Riprova.',
+      text: 'Parte del testo non è arrivata.',
+    },
     handedBack: 'Ho finito nel navigatore, continua.',
     control: {
-      aura: 'Lavora Aura',
+      aura: 'Il controllo è di Aura',
       yours: 'Il controllo è tuo',
       take: 'Prendi il controllo',
       release: 'Riconsegna',
