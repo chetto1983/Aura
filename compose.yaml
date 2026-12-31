@@ -1348,7 +1348,7 @@ services:
   # It needs outbound egress to query the search engines.
   fourget:
     # The tag names a version Dependabot can compare, so a release opens a PR.
-    image: luuul/4get:1.0.69@sha256:cf8a433dbea61d1f92aea1e46d8f62b3983526813eb4e0051df138da8bdf4b65
+    image: luuul/4get:1.0.70@sha256:0cb446b59ac7809b43fcac26d2168923edec4db10b3b23d016d7bf9af75a8482
     container_name: aura-4get
     restart: unless-stopped
     labels:
