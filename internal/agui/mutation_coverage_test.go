@@ -76,6 +76,9 @@ func TestEveryRegisteredUnsafeHTTPRouteIsClassified(t *testing.T) {
 		// The page's size in the live view: nothing durable is written, and a replay asks for
 		// the same size.
 		"POST /api/browser/sessions/{session}/view": true,
+		// One press on the live view's back arrow, as a keystroke: a second press must go back
+		// again, not answer what the first one did.
+		"POST /api/browser/sessions/{session}/back": true,
 	}
 	matcher := regexp.MustCompile(`mux\.Handle(?:Func)?\("((?:POST|PUT|PATCH|DELETE) [^"]+)"`)
 	entries, err := os.ReadDir(".")
