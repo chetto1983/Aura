@@ -123,3 +123,22 @@ Build `aura:lab-e628333f0` and `aura-ingest:lab-e628333f0`: the branch at `754fa
 - **Cards decided by the agent in this run:** one approved, the send of a second `[aura-misura]` mail to the operator's own address.
 - **Not proven:** the page on a real phone on this build; what a real provider answers for an image it fails on; "Per ora non riesco a leggerlo. Riprovo più tardi." (tests only); 100 files loaded
   together (tests only); a move of hundreds of papers.
+
+## The browser specs against the page (2026-12-31 00:45 to 01:05)
+
+The online run of `40910c9b2` was red in two jobs: six live specs still described the page as it was before. They were run from the PC against the same build on the lab VM, in the operator's
+account, one after the other as online.
+
+| What was red | Why | Now |
+|---|---|---|
+| A paper not found, or found twice | The page shows names without their ending, and a paper is also under "Appena caricati" and, for a moment, in the strip to check | The specs look for the paper of the list |
+| "The grid stays inside the view" | The strip stands over the table and the page scrolls | The whole table must fit in the page's room |
+| A sheet that Escape did not close, at 390 px | The "…" menu still takes Escape while it fades out, about a tenth of a second | The specs wait for the menu to go |
+| The second width had nothing to confirm | The first one had confirmed the same invoice | It takes the first invoice still to check |
+
+- **Result:** `documents-live`, `-duplicates`, `-notes`, `-search-snippets`, `-shortcuts`, `paperless-saved-view-delete` and `paperless-workflow`, 13 tests of 13, at both widths. One later run of
+  the workflow stopped because the online transcription did not answer for two minutes; the next one passed.
+- **Found:** the specs' clean-up left behind every upload that had been opened. It now asks the index too, and waits until the papers are gone. The 12 files left on the VM were removed: 46
+  documents before and after.
+- **Found:** an Excel paper takes the keyboard from the fields when its app has opened. In the roadmap, first of the list.
+- **Not proven here:** the specs that need the `aura` command or a second identity (trash, survival, filters, first import, isolation) and the native media one. They run online.

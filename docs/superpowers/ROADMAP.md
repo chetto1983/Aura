@@ -152,6 +152,8 @@ Free for whoever ends first: mcp-elicitation-question-card, context-breakdown, O
 ## Owed by closed plans
 
 - **Documents 2, the page** (2026-12-30, [run](verification/2026-12-30-documents-2-the-page.md)). Left, to be done if the week of use shows them:
+  - **first of all:** on a computer a Word, Excel or PowerPoint paper takes the keyboard when its app has opened, a few seconds after the page: who is typing in the fields goes on typing in the
+    file (seen on 2026-12-31: one letter of 37 reached the title, the others the sheet's first cell, not saved);
   - a drawing cut by a stop is not waited for, and its copy of the document stays in the person's scratch (task 2b M2);
   - emptying the trash scans the library once for each document (task 2b M4);
   - the contract of the fields' stand-in does not cover the library's hashes (task 2b M5);
