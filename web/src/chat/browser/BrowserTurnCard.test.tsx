@@ -78,9 +78,16 @@ describe('BrowserTurnCard button', () => {
 
 describe('BrowserTurnCard stopped look', () => {
   it('says the browser closed after a close', () => {
-    render(card(slotSpies(), { ...BASE, session: null, step: { ...OPEN_STEP, verb: 'close' } }));
+    render(
+      card(slotSpies(), {
+        ...BASE,
+        session: null,
+        step: { ...OPEN_STEP, verb: 'close', summary: 'gmail' },
+      }),
+    );
     const region = screen.getByRole('region', { name: 'Browser session' });
     expect(within(region).getByText('Browser closed')).toBeTruthy();
+    expect(within(region).queryByText(/close ·|^close$/)).toBeNull();
     expect(within(region).queryByRole('button')).toBeNull();
   });
 

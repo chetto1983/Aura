@@ -18,6 +18,7 @@ import {
   type Turn,
 } from './mainChatHarness';
 import { row as card } from './approvalChatHarness';
+import { jsonResponse } from './chatTestHarness';
 
 // A message about a followed mail: its sentence, its choices while they are open, and what holds after.
 
@@ -214,6 +215,21 @@ describe('the choices of a followed mail', () => {
     await show([told(3, REPLY)], server.follows);
     expect(screen.getByText(line)).toBeInTheDocument();
     expect(buttons()).toEqual([]);
+  });
+
+  it('wait for the list to be read again when the message arrives in an open chat', async () => {
+    const { client } = await show([]);
+    client.setQueryData(['mail-follows'], [{ ...ROW, state: 'open' }]);
+    const read = held(() => Promise.resolve(jsonResponse([ROW])));
+    server.followReads = [read.answer];
+    server.turns = [...server.turns, told(3, LATE)];
+    fireEvent(document, new Event('visibilitychange'));
+    await screen.findByText(/non ha ancora risposto/);
+    // The list read before the message still says that the mail is followed.
+    expect(bubbles()[0]?.textContent).toBe(ASKS);
+    read.give();
+    await settle();
+    expect(buttons()).toHaveLength(3);
   });
 
   it('go when the choice is made elsewhere while the message is on screen', async () => {

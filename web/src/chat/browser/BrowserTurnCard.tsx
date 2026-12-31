@@ -39,9 +39,11 @@ export function BrowserTurnCard({
         <span className="truncate text-sm text-text">
           {site || (session ?? t('browserLive.card.label'))}
         </span>
-        <span className="truncate text-xs text-text-muted">
-          {step.summary === '' ? step.verb : `${step.verb} · ${step.summary}`}
-        </span>
+        {stopped ? null : (
+          <span className="truncate text-xs text-text-muted">
+            {step.summary === '' ? step.verb : `${step.verb} · ${step.summary}`}
+          </span>
+        )}
       </span>
       {stopped ? (
         <span className="flex shrink-0 items-center gap-1.5 text-xs text-text-muted">

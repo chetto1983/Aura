@@ -71,7 +71,8 @@ function Sentence({ mail }: { readonly mail: ToldMail }) {
 }
 
 /** Under the last message about a mail: its choices while its state is what the message says, else what
- * holds since the choice, made here or elsewhere. Nothing while the state is not known. */
+ * holds since the choice, made here or elsewhere. Nothing while the state is not known: a list read before
+ * the message came holds the state it had before it. */
 function Answers({
   mail,
   id,
@@ -82,12 +83,12 @@ function Answers({
   readonly chat: FollowChat;
 }) {
   const { t, i18n } = useTranslation();
-  const { data: all = [], dataUpdatedAt } = useMailFollows();
+  const { data: all = [], dataUpdatedAt, isFetchedAfterMount } = useMailFollows();
   const { answer, gone, unread, pending, failure } = useAnswerFollow(dataUpdatedAt, false);
   const { own = false } = mail;
   const line = useRef<HTMLParagraphElement>(null);
   const answered = useRef(false);
-  const follow = all.find((other) => other.id === id);
+  const follow = isFetchedAfterMount ? all.find((other) => other.id === id) : undefined;
   const holds = follow === undefined ? null : whatHolds(mail.case, follow, t, i18n.language);
   // The button that had the focus is gone with the choice.
   useLayoutEffect(() => {
