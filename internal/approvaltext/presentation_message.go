@@ -17,6 +17,7 @@ var messageFields = map[string]string{
 	"bcc":                 "Ccn",
 	"subject":             "Oggetto",
 	"original_subject":    "Mail originale",
+	"draft":               "Bozza",
 	"body":                "Testo",
 	"html_body":           "Testo",
 	"message":             "Testo",

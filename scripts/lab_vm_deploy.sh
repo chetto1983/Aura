@@ -149,7 +149,10 @@ compose() {
 lab_base() {
   local base
   base=$(S docker inspect -f '{{index .Config.Labels "aura.lab.base"}}' "$(S docker inspect -f '{{.Config.Image}}' "$1")" 2>/dev/null || true)
-  [ -n "$base" ] || base=$(S docker inspect -f '{{.Image}}' "$1")
+  # Gone too when the prune below took it: a base that is a lab image itself carries the label.
+  if [ -z "$base" ] || ! S docker image inspect "$base" >/dev/null 2>&1; then
+    base=$(S docker inspect -f '{{.Image}}' "$1")
+  fi
   echo "$base"
 }
 child() { # container, repository, Dockerfile body -> prints the new tag
