@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { stepWords, turnBrowser, type TurnBrowserStep } from './liveBrowserSession';
+import { callSite, stepWords, turnBrowser, type TurnBrowserStep } from './liveBrowserSession';
 
 function call(toolName: string, args: object | string, result?: string, isError?: boolean) {
   return {
@@ -250,5 +250,63 @@ describe('stepWords', () => {
       key: 'browserLive.card.openingNowhere',
       site: '',
     });
+  });
+});
+
+describe('turnBrowser with no page known open', () => {
+  const only = (...parts: unknown[]) => turnBrowser([user('go'), assistant(...parts)]);
+  const click = (args: object, result?: string, isError?: boolean) =>
+    call('browser__agent_browser_click', args, result, isError);
+
+  it("looks at a failed or running call's session, without opening it by itself", () => {
+    for (const part of [
+      click({ session: 'bank' }, 'stale ref', true),
+      click({ session: 'bank' }),
+    ]) {
+      const found = only(part);
+      expect(found?.session).toBeNull();
+      expect(found?.view).toBe('bank');
+    }
+    expect(only(click({}, 'refused', true))?.view).toBe('default');
+    expect(only(click({ session: '../x' }, 'x', true))?.view).toBeNull();
+  });
+
+  it('looks at nothing for a failed open, a new tab or a close', () => {
+    for (const verb of ['open', 'tab_new', 'close'])
+      expect(only(call(`browser__agent_browser_${verb}`, {}, 'boom', true))?.view).toBeNull();
+    expect(only(call('browser__agent_browser_close', {}, 'closed'))?.view).toBeNull();
+  });
+
+  it('looks at the session it knows is open before any other', () => {
+    const found = only(open({ session: 'docs' }), click({ session: 'broken' }, 'boom', true));
+    expect(found?.view).toBe('docs');
+  });
+
+  it("takes the session's site from an earlier turn", () => {
+    const messages = [
+      user('open the bank'),
+      assistant(open({ url: 'https://bank.example/', session: 'bank' })),
+      assistant(open({ url: 'https://other.example/', session: 'other' })),
+      user('read it'),
+      assistant(call('browser__agent_browser_snapshot', { session: 'bank' }, 'page')),
+    ];
+    expect(turnBrowser(messages)?.site).toBe('bank.example');
+    const failed = [...messages.slice(0, 4), assistant(click({ session: 'bank' }, 'x', true))];
+    expect(turnBrowser(failed)?.site).toBe('bank.example');
+  });
+});
+
+describe('callSite', () => {
+  it("is where the call's session had last been sent when it was made", () => {
+    const early = call('browser__agent_browser_snapshot', { session: 'a' }, 'page');
+    const late = call('browser__agent_browser_snapshot', { session: 'a' }, 'page');
+    const messages = [
+      user('go'),
+      assistant(open({ url: 'https://one.example/', session: 'a' }), early),
+      assistant(open({ url: 'https://two.example/', session: 'a' }), late),
+    ];
+    expect(callSite(messages, early.toolCallId)).toBe('one.example');
+    expect(callSite(messages, late.toolCallId)).toBe('two.example');
+    expect(callSite(messages, 'no-such-call')).toBe('');
   });
 });

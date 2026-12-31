@@ -7,6 +7,7 @@ const BROWSER_TOOL_PREFIX = 'browser__agent_browser_';
 const CLOSE_TOOL = `${BROWSER_TOOL_PREFIX}close`;
 const OPEN_TOOL = `${BROWSER_TOOL_PREFIX}open`;
 const TAB_NEW_TOOL = `${BROWSER_TOOL_PREFIX}tab_new`;
+const OPENS: ReadonlySet<unknown> = new Set([OPEN_TOOL, TAB_NEW_TOOL]);
 // It lists agent-browser's MCP profiles and touches no browser: a turn of only these shows none.
 const PROFILES_TOOL = `${BROWSER_TOOL_PREFIX}tools_profiles`;
 // agent-browser's own name for a call that names none (AGENT_BROWSER_SESSION).
@@ -40,9 +41,15 @@ export interface TurnBrowserStep {
 export interface TurnBrowser {
   /** What the turn's last settled browser call left open: null once closed, or never settled. */
   readonly session: string | null;
+  /**
+   * The session the card looks at and links to. It is `session`, or with none known open the one
+   * the last call names, unless that call was to open a page or to close: a click can fail on a
+   * page that is still there.
+   */
+  readonly view: string | null;
   /** Index of the turn's first message after the user's. */
   readonly turnStart: number;
-  /** Hostname of the page the shown session was last sent to, else ''. */
+  /** Hostname of the page `view`'s session was last sent to, in any turn, else ''. */
   readonly site: string;
   /** The turn's last browser call, running included. */
   readonly step: TurnBrowserStep;
@@ -60,16 +67,18 @@ export interface TurnBrowser {
 export function turnBrowser(messages: readonly TurnMessage[]): TurnBrowser | null {
   let turnStart = messages.length;
   while (turnStart > 0 && messages[turnStart - 1]?.role !== 'user') turnStart -= 1;
-  const parts = messages
-    .slice(turnStart)
-    .flatMap((message) => (Array.isArray(message.content) ? (message.content as unknown[]) : []));
+  const parts = partsOf(messages.slice(turnStart));
   const last = lastBrowserCall(parts);
   if (last === null) return null;
   const session = lastBrowserSession(parts);
+  const mayBeOpen = !OPENS.has(last.toolName) && last.toolName !== CLOSE_TOOL;
+  const view = session ?? (mayBeOpen ? sessionArg(last.argsText) : null);
   return {
     session,
+    view,
     turnStart,
-    site: lastOpenSite(parts, session),
+    // With no view, the running or failed open's own session.
+    site: lastOpenSite(partsOf(messages), view ?? sessionArg(last.argsText)),
     step: stepOf(last),
     callId: typeof last.toolCallId === 'string' ? last.toolCallId : '',
   };
@@ -83,11 +92,40 @@ const WORDS: readonly (readonly [string, RegExp])[] = [
   ['filling', /^(?:fill|type|select|check|uncheck|press)$/],
 ];
 
+function partsOf(messages: readonly TurnMessage[]): unknown[] {
+  return messages.flatMap((message) =>
+    Array.isArray(message.content) ? (message.content as unknown[]) : [],
+  );
+}
+
+/** What a browser tool's call does, in the key of its words; null for any other tool. */
+export function browserWords(toolName: string): string | null {
+  if (!toolName.startsWith(BROWSER_TOOL_PREFIX)) return null;
+  const verb = toolName.slice(BROWSER_TOOL_PREFIX.length);
+  return WORDS.find(([, verbs]) => verbs.test(verb))?.[0] ?? 'using';
+}
+
+/** The site of the page a browser call was made on, as a person reads it; '' when not known. */
+export function callSite(messages: readonly TurnMessage[], callId: string): string {
+  const parts = partsOf(messages);
+  const at = parts.findIndex((part) => (part as ToolCallPart | null)?.toolCallId === callId);
+  const call = parts[at] as ToolCallPart | undefined;
+  if (call === undefined || browserWords(String(call.toolName)) === null) return '';
+  return plainSite(lastOpenSite(parts.slice(0, at + 1), sessionArg(call.argsText)));
+}
+
+const plainSite = (hostname: string) => hostname.replace(/^www\./, '');
+
 /** A step in words a person reads: the i18n key of the line and the site it names. */
 export function stepWords(step: TurnBrowserStep, site: string): { key: string; site: string } {
-  const words = WORDS.find(([, verbs]) => verbs.test(step.verb))?.[0] ?? 'using';
-  const name = site.replace(/^www\./, '');
-  return { key: `browserLive.card.${words}${name === '' ? 'Nowhere' : ''}`, site: name };
+  const words = browserWords(`${BROWSER_TOOL_PREFIX}${step.verb}`) ?? 'using';
+  const name = plainSite(site);
+  return { key: cardLine(words, name), site: name };
+}
+
+/** The i18n key of the line that says `words` of a page of `site`, '' when not known. */
+export function cardLine(words: string, site: string): string {
+  return `browserLive.card.${words}${site === '' ? 'Nowhere' : ''}`;
 }
 
 /** The turn's last browser tool call that `accept` takes, whatever its state. */
@@ -139,7 +177,7 @@ function lastOpenSite(content: readonly unknown[], session: string | null): stri
   for (let i = content.length - 1; i >= 0; i -= 1) {
     const part = content[i] as ToolCallPart | null;
     if (part?.type !== 'tool-call' || part.isError === true) continue;
-    if (part.toolName !== OPEN_TOOL && part.toolName !== TAB_NEW_TOOL) continue;
+    if (!OPENS.has(part.toolName)) continue;
     if (session !== null && sessionArg(part.argsText) !== session) continue;
     const site = hostnameArg(part.argsText);
     if (site !== '') return site;

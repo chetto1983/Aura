@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { ToolCallMessagePartStatus } from '@assistant-ui/react';
 import { sentArgs, type SentEdit } from '../approvals/sentEdits';
+import { browserWords } from './browser/liveBrowserSession';
 import { DisplayRouter } from './displays/DisplayRouter';
 import { McpViewFrame } from './mcpapps/McpViewFrame';
 import type { McpViewDescriptor } from './mcpapps/hostProtocol';
@@ -51,6 +52,8 @@ export interface ToolActivityCardProps {
   readonly mcpView?: McpViewDescriptor;
   /** Where the thread keeps this row open. */
   readonly openKey?: string;
+  /** A browser call's site, which its own arguments do not name. */
+  readonly site?: string;
 }
 
 export function ToolActivityCard({
@@ -70,10 +73,14 @@ export function ToolActivityCard({
   display,
   mcpView,
   openKey,
+  site,
 }: ToolActivityCardProps) {
   const { t } = useTranslation();
   const [open, toggle] = useWorkOpen(openKey);
-  const label = useToolLabel()(toolName);
+  const toolLabel = useToolLabel();
+  // A browser call says what it did and where, never its server's title or its arguments.
+  const browser = browserWords(toolName);
+  const label = browser === null ? toolLabel(toolName) : t(`browserLive.step.${browser}`);
   const argsText =
     edits === undefined || calledWith === undefined ? calledWith : sentArgs(calledWith, edits);
   const status = toolStatus({
@@ -132,7 +139,7 @@ export function ToolActivityCard({
       testId="tool-row"
       status={status}
       label={label}
-      detail={summarizeArgs(toolName, argsText ?? '')}
+      detail={browser === null ? summarizeArgs(toolName, argsText ?? '') : (site ?? '')}
       trailing={trailing}
       open={open}
       onToggle={toggle}

@@ -3,6 +3,7 @@ import { ChevronRight } from 'lucide-react';
 import { useAuiState } from '@assistant-ui/react';
 import { useTranslation } from 'react-i18next';
 import { ToolCallReceipts } from '../questions/ToolCallReceipts';
+import { browserWords, callSite, cardLine } from './browser/liveBrowserSession';
 import { isDisplayPayload } from './displays/types';
 import { formatElapsed, useElapsed } from './durationFormat';
 import { isMcpViewDescriptor } from './mcpapps/hostProtocol';
@@ -45,6 +46,7 @@ interface WorkStepRowProps {
 }
 
 function WorkStepRow({ part, openKey, besideCalls }: WorkStepRowProps) {
+  const site = useCallSite(part);
   if (part.type === 'reasoning') {
     return (
       <ReasoningPill
@@ -61,6 +63,7 @@ function WorkStepRow({ part, openKey, besideCalls }: WorkStepRowProps) {
   const mcpView = isMcpViewDescriptor(part.mcpView) ? part.mcpView : undefined;
   return (
     <ToolActivityCard
+      site={site}
       openKey={openKey}
       toolName={part.toolName ?? ''}
       partStatus={part.status as never}
@@ -81,6 +84,15 @@ function WorkStepRow({ part, openKey, besideCalls }: WorkStepRowProps) {
   );
 }
 
+/** The site of a browser call, which the thread knows and the call may not; else ''. */
+function useCallSite(part: WorkPart | undefined): string {
+  return useAuiState((s) =>
+    browserWords(part?.toolName ?? '') === null
+      ? ''
+      : callSite(s.thread.messages, part?.toolCallId ?? ''),
+  );
+}
+
 /** What goes on under the closed line: the call that runs, else the model thinks. */
 function CurrentStep({ parts }: { readonly parts: readonly WorkPart[] }) {
   const { t } = useTranslation();
@@ -88,9 +100,13 @@ function CurrentStep({ parts }: { readonly parts: readonly WorkPart[] }) {
   const call = parts.findLast(
     (part) => part.type === 'tool-call' && stepStatus(part) === 'running',
   );
+  const site = useCallSite(call);
+  const browser = browserWords(call?.toolName ?? '');
   return (
     <p data-testid="work-current" className="truncate ps-6 text-[0.75rem] text-text-faint">
-      {stepWords(call, t('chat.reasoning.label'), toolLabel)}
+      {browser === null
+        ? stepWords(call, t('chat.reasoning.label'), toolLabel)
+        : t(cardLine(browser, site), { site })}
     </p>
   );
 }

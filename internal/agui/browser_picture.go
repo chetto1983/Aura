@@ -60,7 +60,7 @@ func (s *Server) handleBrowserPicture(w http.ResponseWriter, r *http.Request) {
 		// The card asked again, or the page was left: nobody reads this.
 	case held():
 		writeJSONStatus(w, http.StatusConflict, inControl)
-	case errors.Is(err, ErrNoBrowser) || errors.Is(err, context.DeadlineExceeded):
+	case errors.Is(err, ErrNoBrowser):
 		writeJSONStatus(w, http.StatusNotFound, map[string]string{"error": "no_browser"})
 	case err != nil:
 		slog.Warn("browser picture failed", "session", session, "err", err)

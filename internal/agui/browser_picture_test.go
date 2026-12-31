@@ -149,11 +149,12 @@ func TestBrowserPictureTakenInControlIsNotServed(t *testing.T) {
 	wantPicture(t, srv, "alice", "portal", http.StatusConflict, `{"error":"in_control"}`+"\n")
 }
 
+// A box too slow to answer may still have the page open: the card keeps its way in.
 func TestBrowserPictureOfAHungRelayEndsAfterThreeSeconds(t *testing.T) {
 	picture := &scriptedPicture{hang: true}
 	srv, _ := pictureServer(t, picture, nil)
 	started := time.Now()
-	wantPicture(t, srv, "alice", "portal", http.StatusNotFound, `{"error":"no_browser"}`+"\n")
+	wantPicture(t, srv, "alice", "portal", http.StatusBadGateway, `{"error":"picture_failed"}`+"\n")
 	if took := time.Since(started); took < 2900*time.Millisecond || took > 5*time.Second {
 		t.Fatalf("the picture took %s, want about 3s", took)
 	}

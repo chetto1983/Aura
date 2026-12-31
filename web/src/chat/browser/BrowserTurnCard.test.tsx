@@ -17,8 +17,10 @@ const OPEN_STEP: TurnBrowserStep = { verb: 'open', running: false, failed: false
 const READ_STEP: TurnBrowserStep = { ...OPEN_STEP, verb: 'snapshot' };
 
 function turn(over: Partial<TurnBrowser> = {}): TurnBrowser {
+  const session = over.session === undefined ? 'lavoro' : over.session;
   return {
-    session: 'lavoro',
+    session,
+    view: session,
     turnStart: 1,
     site: 'it.wikipedia.org',
     step: READ_STEP,
@@ -67,7 +69,7 @@ const settle = () =>
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
 const picture = () => screen.queryByRole('img', { name: 'La pagina aperta nel navigatore' });
-const region = () => screen.getByRole('region', { name: 'Sessione browser' });
+const region = () => screen.getByRole('region', { name: 'Navigatore' });
 const line = (text: string) => within(region()).getByText(text);
 const openButton = () => within(region()).queryByRole('button', { name: 'Apri' });
 const noButton = () => within(region()).queryByRole('button') === null;
@@ -146,7 +148,7 @@ describe('BrowserTurnCard states', () => {
   it.each([
     ['open', 'Sta aprendo it.wikipedia.org'],
     ['snapshot', 'Sta leggendo it.wikipedia.org'],
-    ['fill', 'Sta compilando it.wikipedia.org'],
+    ['fill', 'Sta compilando un modulo su it.wikipedia.org'],
     ['click', 'Sta usando it.wikipedia.org'],
   ])('says in plain words what Aura is doing with %s', async (verb, words) => {
     thread.isRunning = true;
@@ -249,6 +251,51 @@ describe('BrowserTurnCard states', () => {
     render(card(slotSpies(), turn({ session: null, step: { ...OPEN_STEP, failed: true } })));
     expect(line('Non è riuscita ad aprire la pagina')).toBeTruthy();
     expect(noButton()).toBe(true);
+  });
+
+  // The turn's only call is a click that failed: nothing says the page is open, and it may be.
+  const FAILED_CLICK = turn({
+    session: null,
+    view: 'lavoro',
+    step: { verb: 'click', running: false, failed: true },
+  });
+
+  it('asks the browser itself about the page a failed click was on', async () => {
+    render(card(slotSpies(), FAILED_CLICK));
+    await settle();
+    expect(asked).toEqual(['/api/browser/sessions/lavoro/picture']);
+    expect(line('Aperto su it.wikipedia.org')).toBeTruthy();
+    expect(picture()).not.toBeNull();
+    expect(openButton()).not.toBeNull();
+    expect(screen.queryByText('Non è riuscita ad aprire la pagina')).toBeNull();
+  });
+
+  it('reads closed after a failed click when there is no browser', async () => {
+    answer = noBrowser;
+    render(card(slotSpies(), FAILED_CLICK));
+    await settle();
+    expect(line('Chiuso')).toBeTruthy();
+    expect(noButton()).toBe(true);
+  });
+
+  it('says the person has the control after a click refused for it, with the way in', async () => {
+    answer = inControl;
+    const slot = slotSpies();
+    render(card(slot, FAILED_CLICK));
+    await settle();
+    expect(line('In pausa: il controllo è tuo')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Apri' }));
+    expect(slot.openBrowser).toHaveBeenCalledExactlyOnceWith('lavoro');
+  });
+
+  it('never opens the view by itself for a page it only hopes is there', async () => {
+    thread.isRunning = true;
+    const slot = slotSpies();
+    render(card(slot, FAILED_CLICK));
+    await settle();
+    expect(line('Sta usando it.wikipedia.org')).toBeTruthy();
+    expect(openButton()).not.toBeNull();
+    expect(slot.autoOpenBrowser).not.toHaveBeenCalled();
   });
 
   it('words a page with no site without one', async () => {
@@ -360,7 +407,7 @@ describe('BrowserTurnCard picture', () => {
     expect(picture()?.className).toContain('object-top');
   });
 
-  it("never shows another conversation's picture", async () => {
+  it('drops the late answer of the conversation it left and shows none of it', async () => {
     const view = render(card(slotSpies(), turn()));
     await settle();
     let late: (value: Response) => void = () => undefined;

@@ -90,9 +90,9 @@ describe('browser card in the thread', () => {
     stubThread(YOUTUBE_TURN);
     renderChat(<ExternalStoreChat threadId="conv-1" />);
     await screen.findByText('Open. Sign in when you are ready.');
-    const card = screen.getByRole('region', { name: 'Browser session' });
-    expect(within(card).getByText('Open on youtube.com')).toBeTruthy();
-    expect(screen.queryByRole('region', { name: 'Browser' })).toBeNull();
+    const card = screen.getByRole('region', { name: 'Browser' });
+    expect(within(card).getByText('Page open on youtube.com')).toBeTruthy();
+    expect(screen.getAllByRole('region', { name: 'Browser' })).toEqual([card]);
     expect(browserStreams()).toEqual([]);
   });
 
@@ -117,7 +117,7 @@ describe('browser card in the thread', () => {
       </SidePanelContext.Provider>,
     );
     await screen.findByText('Open. Sign in when you are ready.');
-    const card = screen.getByRole('region', { name: 'Browser session' });
+    const card = screen.getByRole('region', { name: 'Browser' });
     expect(within(card).queryByRole('button')).toBeNull();
   });
 
@@ -167,8 +167,8 @@ describe('browser card in the thread', () => {
       },
     ]);
     renderChat(<ExternalStoreChat threadId="conv-1" />);
-    const card = await screen.findByRole('region', { name: 'Browser session' });
-    expect(within(card).getByText('Open on youtube.com')).toBeTruthy();
+    const card = await screen.findByRole('region', { name: 'Browser' });
+    expect(within(card).getByText('Page open on youtube.com')).toBeTruthy();
     expect(card.textContent).not.toMatch(/fill|#q/);
     expect(within(card).getByRole('link', { name: 'Open' })).toBeTruthy();
   });
@@ -197,7 +197,7 @@ describe('browser card in the thread', () => {
         <ExternalStoreChat threadId="conv-1" />
       </SidePanelContext.Provider>,
     );
-    const card = await screen.findByRole('region', { name: 'Browser session' });
+    const card = await screen.findByRole('region', { name: 'Browser' });
     await waitFor(() => {
       expect(within(card).getByText('Closed')).toBeTruthy();
     });
@@ -218,8 +218,8 @@ describe('browser card in the thread', () => {
     ]);
     renderChat(<ExternalStoreChat threadId="conv-1" />);
     await screen.findByText('YouTube is open.');
-    const card = screen.getByRole('region', { name: 'Browser session' });
-    expect(within(card).getByText('Open on youtube.com')).toBeTruthy();
+    const card = screen.getByRole('region', { name: 'Browser' });
+    expect(within(card).getByText('Page open on youtube.com')).toBeTruthy();
   });
 
   it('leaves an earlier turn closed once the user has answered it', async () => {
@@ -233,7 +233,7 @@ describe('browser card in the thread', () => {
     ]);
     renderChat(<ExternalStoreChat threadId="conv-1" />);
     await screen.findByText('You are welcome.');
-    expect(screen.queryByRole('region', { name: 'Browser session' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Browser' })).toBeNull();
     expect(browserStreams()).toEqual([]);
   });
 });

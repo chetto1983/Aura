@@ -18,7 +18,7 @@ export function BrowserTurnCard({
 }) {
   const { t } = useTranslation();
   const slot = useSidePanelSlot();
-  const { session, turnStart, site, step, callId } = browser;
+  const { session, view, turnStart, site, step, callId } = browser;
   const autoOpenBrowser = slot?.autoOpenBrowser;
   // Only a turn in progress opens the panel: a conversation loaded from history shows the card
   // and leaves the choice to the button.
@@ -28,16 +28,17 @@ export function BrowserTurnCard({
     if (running && session !== null)
       autoOpenBrowser?.(session, `${conversationId}:${String(turnStart)}:${session}`);
   }, [autoOpenBrowser, conversationId, running, session, turnStart]);
-  const shown = session !== null && slot?.shownSession === session;
+  const shown = view !== null && slot?.shownSession === view;
   const moment = `${callId}/${String(step.running)}/${String(running)}`;
-  const picture = useBrowserPicture(session, conversationId, moment, shown);
-  // With no session, only a turn's first call still running is not over.
-  const closed =
-    session === null ? !(running && step.running) : !running && picture.state === 'gone';
+  const picture = useBrowserPicture(view, conversationId, moment, shown);
+  // With nothing to look at, only a turn's first call still running is not over.
+  const closed = view === null ? !(running && step.running) : !running && picture.state === 'gone';
+  // Only a call that was to open a page leaves no view after failing.
+  const failed = view === null && step.failed && (step.verb === 'open' || step.verb === 'tab_new');
   const words = stepWords(step, site);
 
   const line = () => {
-    if (session === null && step.failed) return t('browserLive.card.failed');
+    if (failed) return t('browserLive.card.failed');
     if (picture.state === 'held') return t('browserLive.card.paused');
     if (closed) return t('browserLive.card.closed');
     if (running) return t(words.key, { site: words.site });
@@ -48,7 +49,7 @@ export function BrowserTurnCard({
 
   return (
     <section
-      aria-label={t('browserLive.card.label')}
+      aria-label={t('browserLive.title')}
       className="w-full max-w-sm overflow-hidden rounded-lg border border-border bg-surface"
     >
       {picture.url === undefined ? null : (
@@ -65,9 +66,9 @@ export function BrowserTurnCard({
           <span className="text-sm font-medium text-text">{t('browserLive.title')}</span>
           <span className="text-sm [overflow-wrap:anywhere] text-text-muted">{line()}</span>
         </span>
-        {session === null || shown || closed ? null : slot === null ? (
+        {view === null || shown || closed ? null : slot === null ? (
           <Button asChild variant="outline" size="sm" className="min-h-11">
-            <a href={`/browser/${encodeURIComponent(session)}`} target="_blank" rel="noopener">
+            <a href={`/browser/${encodeURIComponent(view)}`} target="_blank" rel="noopener">
               {t('browserLive.card.open')}
             </a>
           </Button>
@@ -78,7 +79,7 @@ export function BrowserTurnCard({
             size="sm"
             className="min-h-11"
             onClick={() => {
-              slot.openBrowser(session);
+              slot.openBrowser(view);
             }}
           >
             {t('browserLive.card.open')}
