@@ -22,11 +22,11 @@ function between(low: number, value: number, high: number): number {
 /**
  * The page's size for a space: the space's own, in whole pixels. Past the bounds it is the nearest
  * width there is and the height that keeps the shape, since the picture is drawn to the space's
- * width.
+ * width. Rounded down: a picture taller than its space gets a scroll bar, which takes width.
  */
 export function pageSize(space: Box): Box {
   const width = between(MIN_WIDTH, Math.round(space.width), MAX);
-  const height = Math.round((space.height * width) / space.width);
+  const height = Math.floor((space.height * width) / space.width);
   return { width, height: between(MIN_HEIGHT, height, MAX) };
 }
 

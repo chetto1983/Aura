@@ -363,6 +363,15 @@ describe('the page’s size', () => {
     expect(live.sent('control')).toEqual([]);
   });
 
+  it('is never taller than the space, or a scroll bar takes part of its width', async () => {
+    open();
+    resizeSpace(360, 673.6);
+    await settle();
+    frame();
+    await settlePosts();
+    expect(live.sent('view')).toEqual([{ width: 360, height: 673, touch: true }]);
+  });
+
   it('is asked for once under StrictMode', async () => {
     live = stubLiveBrowser(PHONE);
     render(
