@@ -3,7 +3,7 @@ import { fieldLabels, fieldText, type CRMRecord } from './crmApi';
 import { downloadBlob } from '@/lib/download';
 
 /**
- * A contact as a vCard 3.0 (vcard-creator 1.1.0, which escapes `;` and `,` and writes UTF-8),
+ * A contact as a vCard 3.0 (vcard-creator, which escapes `;` and `,` and writes UTF-8),
  * for a phone's or a mail client's address book. The CRM keeps one name, and vCard 3.0 needs
  * it split: the first word is the given name and the rest the family name, so "Maria De Luca"
  * files under De Luca.

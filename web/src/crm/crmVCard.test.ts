@@ -33,6 +33,10 @@ const NICCOLO: CRMRecord = {
   company: { id: 'c-1', name: 'Officine Ferraris; S.r.l.' },
 };
 
+// PRODID carries the library's own version, which every update of it changes.
+const cardOf = (record: CRMRecord) =>
+  personVCard(record).replace(/(vcard-creator) \d+\.\d+\.\d+/, '$1 x.y.z');
+
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-12-10T21:10:39Z'));
@@ -44,11 +48,11 @@ afterEach(() => {
 
 describe('personVCard', () => {
   it('writes the name, company, title, every email and phone, and LinkedIn', () => {
-    expect(personVCard(NICCOLO)).toBe(
+    expect(cardOf(NICCOLO)).toBe(
       [
         'BEGIN:VCARD',
         'VERSION:3.0',
-        'PRODID:-//vcard-creator//vcard-creator 1.1.0//EN',
+        'PRODID:-//vcard-creator//vcard-creator x.y.z//EN',
         'REV:2026-12-10T21:10:39Z',
         'FN:Niccolò De Ferraris',
         'N:De Ferraris;Niccolò;;;',
@@ -71,11 +75,11 @@ describe('personVCard', () => {
       company: null,
       attributes: { ...NICCOLO.attributes, name: ' Cher ', custom_fields: {} },
     };
-    expect(personVCard(bare)).toBe(
+    expect(cardOf(bare)).toBe(
       [
         'BEGIN:VCARD',
         'VERSION:3.0',
-        'PRODID:-//vcard-creator//vcard-creator 1.1.0//EN',
+        'PRODID:-//vcard-creator//vcard-creator x.y.z//EN',
         'REV:2026-12-10T21:10:39Z',
         'FN:Cher',
         'N:;Cher;;;',
