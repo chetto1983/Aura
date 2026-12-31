@@ -69,7 +69,7 @@ func (t *MailFollowTool) Spec() Spec {
 			"find its number (the record of it above holds its number as id; else list, where the person's words may be cut with …, and ask which one when several match), " +
 			"never write that number to the person, and read it with list {id}; if it is answered or dropped by now, or this conversation shows a reminder for it already sent or waiting for approval, say so and draft nothing. " +
 			"Otherwise read its message with the mail server's read tool to name the recipients and, as `from`, the person's own address on it, draft a short, polite reminder, or, when the person received that message, a short message to its sender, in the person's language as `reply_to_message` on that message, " +
-			"and send it only through that tool, which asks the person. " +
+			"and send it only through that tool, without `draft_only`: it asks the person, who reads the text there before it goes. " +
 			"mail_follow itself sends no mail and changes nothing in the mailbox.",
 		Parameters:     json.RawMessage(mailFollowParamsSchema),
 		Deferred:       true,
