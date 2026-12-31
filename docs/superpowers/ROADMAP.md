@@ -131,6 +131,14 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
     closed on 2026-12-26 ([measurement](verification/2026-12-26-idle-cost.md)), then
     host-sized-limits sized what was left and closed the same day
     ([measurement](verification/2026-12-26-host-sized-limits.md)).
+12. **The person's own Chrome, a study** (`browsermcp/mcp`, Apache-2.0, read at its 2026-12-29 state): an extension and a program on
+    the PC through which an agent works in the sites the person is already signed in to, with no browser on Aura's
+    host. Asked by the operator on 2026-12-31. A second browser beside Aura's, not in its place: it needs the PC on and
+    a desktop Chrome, so no phone and no night runs. It speaks stdio on the PC only, so Aura would reach it as a remote
+    MCP server behind a bridge there. Two things to settle before any use with real sign-ins: its own guide says to treat a
+    page an agent browses as able to read and overwrite any file of the user, and its one `browser` tool for
+    everything leaves Aura nothing to tell a read from a send. First step: a short trial in a Chrome profile with no
+    sign-ins, under a Windows user with no access to the person's files.
 
 Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the order the same day.
 
