@@ -9,6 +9,9 @@
 // https (cookie honoured); the proxy↔serve hop is http on localhost (the serve only
 // reads the cookie value, never the TLS state).
 //
+// It speaks HTTP/2, as caddy does: over HTTP/1.1 a browser opens six connections to a host, and six
+// slow pictures of documents held a search back for as long as they took.
+//
 // Not wired into CI: the mobile-safari project is only added when AURA_E2E_HTTPS_ORIGIN
 // is set (see playwright.config.ts). Env contract:
 //   PROXY_TLS_KEY / PROXY_TLS_CERT  — PEM paths
@@ -17,7 +20,7 @@
 //   PROXY_LISTEN_PORT (default 9443) — the https port the browser hits
 
 import http from 'node:http';
-import https from 'node:https';
+import http2 from 'node:http2';
 import { readFileSync } from 'node:fs';
 
 const TARGET_HOST = '127.0.0.1';
@@ -37,11 +40,18 @@ const tlsOptions =
         cert: readFileSync(process.env.PROXY_TLS_CERT ?? ''),
       };
 
-const server = https.createServer(tlsOptions, (req, res) => {
+// HTTP/2 has no per-connection headers, and Node refuses to send them.
+const CONNECTION_HEADERS = ['connection', 'keep-alive', 'transfer-encoding', 'upgrade'];
+
+// Playwright's own request client still speaks HTTP/1.1.
+const server = http2.createSecureServer({ ...tlsOptions, allowHTTP1: true }, (req, res) => {
   // Rewrite Host/Origin/Referer to the target so any server-side same-origin check
   // sees a self-consistent http://127.0.0.1:<port> request. The browser keeps managing
   // cookies by the proxy origin (https://127.0.0.1:LISTEN_PORT) independently.
-  const headers = { ...req.headers, host: targetHostHeader };
+  const headers = Object.fromEntries(
+    Object.entries(req.headers).filter(([name]) => !name.startsWith(':')),
+  );
+  headers.host = targetHostHeader;
   if (headers.origin !== undefined) headers.origin = targetOrigin;
   if (typeof headers.referer === 'string') {
     headers.referer = headers.referer.replace(/^https:\/\/[^/]+/, targetOrigin);
@@ -50,7 +60,9 @@ const server = https.createServer(tlsOptions, (req, res) => {
   const proxyReq = http.request(
     { host: TARGET_HOST, port: TARGET_PORT, method: req.method, path: req.url, headers },
     (proxyRes) => {
-      res.writeHead(proxyRes.statusCode ?? 502, proxyRes.headers);
+      const answered = { ...proxyRes.headers };
+      if (req.httpVersionMajor === 2) for (const name of CONNECTION_HEADERS) delete answered[name];
+      res.writeHead(proxyRes.statusCode ?? 502, answered);
       proxyRes.pipe(res);
     },
   );

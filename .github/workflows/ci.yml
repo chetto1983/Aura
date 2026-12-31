@@ -2383,6 +2383,19 @@ jobs:
           path: ${{ runner.temp }}/aura-web-e2e.*/*.log
           if-no-files-found: warn
 
+      # What the page showed when a test stopped: without it a list that stays empty and one that is
+      # loading read the same in the log. By name, because test-results also holds the session file.
+      - &e2e-page-shots
+        name: Upload what the page showed (failure only)
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ${{ github.job }}-page-shots
+          path: |
+            web/test-results/**/error-context.md
+            web/test-results/**/test-failed-*.png
+          if-no-files-found: ignore
+
       - &e2e-teardown
         name: Tear down
         if: always()
@@ -2478,6 +2491,7 @@ jobs:
           e2e/documents-trash-live.spec.ts e2e/documents-shortcuts-live.spec.ts
 
       - *e2e-serve-logs
+      - *e2e-page-shots
       - *e2e-teardown
       - *e2e-ledger
 
@@ -2594,6 +2608,7 @@ jobs:
           bash scripts/web_e2e_ci.sh --project=chrome --workers=1 e2e/native-media-live.spec.ts
 
       - *e2e-serve-logs
+      - *e2e-page-shots
       - *e2e-teardown
       - *e2e-ledger
 
