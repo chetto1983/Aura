@@ -30,7 +30,7 @@ act: a sign-in, a captcha, a choice. On a phone that has to work with one thumb.
 view, recording, a mobile user agent, and Muse's "stop the activity" menu (Stop is in the chat).
 Apple devices are not proven here: there is none to test on.
 
-**It fails if** the agent's own work gets worse: larger screenshots for the model, lost sign-ins,
+**It fails if** the agent's own work gets worse: dearer screenshots for the model, lost sign-ins,
 or a browser left at the size of a phone after the person has gone.
 
 ## What a person sees
@@ -65,7 +65,7 @@ A tool name is never shown. A step with no wording of its own reads "Sta usando 
   fields Aura cannot see. It opens and closes the keyboard.
 - **Riconsegna** means "go on". It hands the page back and, once Aura's turn is over, sends "Ho
   finito nel navigatore, continua." in the chat as the person's message, so Aura picks up where the
-  sign-in stopped her. Today the page is released and nothing happens until the person writes.
+  sign-in stopped her. If her turn is still running and goes on by itself, nothing is sent. Today the page is released and nothing happens until the person writes.
 - **X** closes the view and hands the page back, and sends nothing.
 
 **On the desktop.** While Aura works the page keeps its own size and is drawn to the panel's width. When
@@ -145,17 +145,22 @@ not yet through Aura's relay, the cockpit or a phone.
 
 - `docker/aura-sandbox/agent-browser.sh` starts the browser with the scale flag, the two frame
   limits and stream quality 60.
-- **The agent's screenshots stay as they are today: 1280 × 577, the page's own size.** The flag alone doubles
-  them for a session nobody has opened, and they go to the model. The plan's first step finds how
-  to give a new session a 1280 × 577 viewport before its first screenshot. If there is no clean
-  way, the flag is dropped, the frames stay at today's sharpness, and the operator is told.
-- `browser-relay.mjs` learns three messages, sent by Aura's server and never by the browser page:
+- **The model pays nothing more for the sharper page** (operator, 2026-12-31: "per le foto basta
+  ridimensionarle prima di mandarle al modello"). That step exists: a browser screenshot reaches
+  Aura as a file, its bytes never go to the model by themselves, and `read_file` shrinks every
+  picture to 1024 px on its long edge (`internal/agent/tools/read_file_image.go`,
+  `multimodal.DownscaleForVision`). A 2560 × 1154 screenshot and a 1280 × 577 one reach the model
+  at the same size. What can change: a full-page screenshot of a very long page passes the reader's
+  pixel cap sooner, about 2,000 px of page height instead of 7,900, and is refused with the message
+  it already has. That holds only for a session nobody has opened in the view.
+- `browser-relay.mjs` learns four messages, sent by Aura's server and never by the browser page:
   - `view {width, height}`: resize the page.
   - `view_reset`: back to 1280 × 577.
   - `back`: the page's back.
+  - `hold {on, touch}`: a person has taken control or given it back. While it is on, the relay
+    keeps the browser alive, and with `touch` it reads the page's fields.
 - It also reports the page's fields, `fields {focused, editable}`: boxes and the kind of field,
-  **never a value**. It reads them only while the viewer is a touch device in control: after each
-  input, and twice a second.
+  **never a value**. It reads them after each input, and twice a second.
 - `browser-relay.mjs <session> --once` prints one frame and exits. It is what the card's picture
   uses, so the card never takes the session from an open view.
 
@@ -203,7 +208,8 @@ not yet through Aura's relay, the cockpit or a phone.
   out from the value before and after (corrections, suggestions, a password filled in by the phone),
   the right keyboard for mail, number, address and search.
 - The panel, the phone's full screen and the `/browser/{session}` page (the link sent on Telegram)
-  are the same component. The private ChatGPT sign-in opens already in control, because nobody else
+  are the same component. That page has no chat beside it: there "Riconsegna" sends nothing and says
+  "Torna alla chat e dille di continuare." The private ChatGPT sign-in opens already in control, because nobody else
   drives there.
 - The card reads who is in control from the side panel, and asks for a new picture when the turn's
   browser step changes, not on a timer.
@@ -238,7 +244,8 @@ On the lab VM, driven by the real agent, on the operator's Android phone and in 
 4. In control: a tap on a search field opens the keyboard, a word typed with the phone's
    suggestions arrives right, back works, "Riconsegna" gives the page back, and Aura goes on
    with the task without the person writing anything.
-5. After X the page is 1280 × 577 again, and Aura's next screenshot is no larger than today's.
+5. After X the page is 1280 × 577 again, and the screenshot Aura then reads reaches the
+   model at 1024 px on its long edge, as today.
 6. On the desktop the page follows the panel's width while in control.
 7. A sign-in made in the view is still there at the next open. In the middle of it, a minute in
    another app and back finds the page as it was.
