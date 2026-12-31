@@ -137,8 +137,10 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
     a desktop Chrome, so no phone and no night runs. It speaks stdio on the PC only, so Aura would reach it as a remote
     MCP server behind a bridge there. Two things to settle before any use with real sign-ins: its own guide says to treat a
     page an agent browses as able to read and overwrite any file of the user, and its one `browser` tool for
-    everything leaves Aura nothing to tell a read from a send. First step: a short trial in a Chrome profile with no
-    sign-ins, under a Windows user with no access to the person's files.
+    everything leaves Aura nothing to tell a read from a send. The operator's
+    way around both (2026-12-31): no program on the PC, an extension of Aura's own, started from their code, that
+    connects to Aura's server, with the cockpit to switch it on and off and give it permission by site, and separate
+    commands to read, click and type. First step: a minimal extension that opens and reads one page on Aura's word.
 
 Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the order the same day.
 
