@@ -130,6 +130,8 @@ test('the card opens the task, which is paused, run and deleted', async ({ page,
   await expect(sheet(page)).toBeVisible();
   await sheet(page).getByRole('button', { name: 'Delete' }).click();
   await ask.getByRole('button', { name: 'Delete' }).click();
+  // While it fades out it still takes Escape, which is pressed below to close the sheet.
+  await expect(ask).toHaveCount(0);
   await expect(sheet(page)).toContainText('Deleted');
   await expect(sheet(page).getByRole('switch')).toHaveCount(0);
   expect(sent).toEqual(['POST run', 'POST pause', 'DELETE']);

@@ -81,6 +81,8 @@ test.describe('notes on a document, live', () => {
         await panel.getByRole('button', { name: 'Delete the note' }).click();
         const dialog = page.getByRole('dialog', { name: 'Delete this note?' });
         await dialog.getByRole('button', { name: 'Delete the note' }).click();
+        // While it fades out it still takes Escape, which show() presses to close the sheet.
+        await expect(dialog).toHaveCount(0);
         await expect(panel.getByText('No notes yet.')).toBeVisible();
         await show('History');
         await expect(history.last()).toContainText(`Note: ${text}, removed by you`);
