@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { sendToChat } from '../chat/composer/chatSender';
-import { DESKTOP_QUERY } from './breakpoints';
+import { useIsDesktop } from './breakpoints';
 import type { SidePanelSlot } from './sidePanelContext';
 import { usePinsInSight } from './usePinsInSight';
 import type { CloseIntent, SurfaceRestore } from './useSurfaceRestore';
@@ -61,7 +61,8 @@ export interface SidePanelState {
   readonly open: (request: SidePanelRequest) => void;
   /**
    * Takes an empty slot, the list or a browser out of sight, never an artifact; a
-   * browser also re-keys a browser. Once per `onceKey`.
+   * browser also re-keys a browser. Once per `onceKey`. A browser only on a desktop: on a phone it
+   * would cover the chat, so only the person opens it.
    */
   readonly autoOpen: (request: SidePanelRequest, onceKey?: string) => void;
   /** Whether the slot shows the artifacts list, and the Activity panel: their toggles' pressed state. */
@@ -87,26 +88,6 @@ interface Slot {
   readonly collapsed: boolean;
   readonly resetCount: number;
   readonly browserEpoch: number;
-}
-
-function useIsDesktop(): boolean {
-  const [isDesktop, setIsDesktop] = useState<boolean>(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return true;
-    return window.matchMedia(DESKTOP_QUERY).matches;
-  });
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    const media = window.matchMedia(DESKTOP_QUERY);
-    const onChange = () => {
-      setIsDesktop(media.matches);
-    };
-    onChange();
-    media.addEventListener('change', onChange);
-    return () => {
-      media.removeEventListener('change', onChange);
-    };
-  }, []);
-  return isDesktop;
 }
 
 function readStored(): { tenant: SidePanelTenant | null; collapsed: boolean } {
@@ -244,7 +225,7 @@ export function useSidePanel(
 
   const autoOpen = useCallback(
     (next: SidePanelRequest, onceKey?: string) => {
-      if (next.kind === 'artifact') return;
+      if (next.kind === 'artifact' || (next.kind === 'browser' && !isDesktop)) return;
       if (onceKey !== undefined) {
         if (onceKeys.current.has(onceKey)) return;
         onceKeys.current.add(onceKey);
@@ -256,7 +237,7 @@ export function useSidePanel(
         held?.kind === 'artifact' || (held?.kind === 'browser' && shown && next.kind !== 'browser');
       if (!blocked) open(next);
     },
-    [open],
+    [isDesktop, open],
   );
 
   const baseShown = isDesktop && tenant?.kind === 'activity';

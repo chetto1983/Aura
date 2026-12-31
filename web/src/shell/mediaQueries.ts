@@ -3,3 +3,5 @@
 // same width.
 export const PHONE_QUERY = '(max-width: 47.999rem)';
 export const DESKTOP_QUERY = '(min-width: 64rem)';
+/** A screen used with a finger, whatever its width. */
+export const TOUCH_QUERY = '(pointer: coarse)';

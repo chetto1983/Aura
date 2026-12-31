@@ -30,6 +30,16 @@ export class FakeEventSource {
     for (const listener of this.listeners.get(frame.type) ?? []) listener(event);
   }
 
+  /** An event with no name of its own, which reaches the `message` listeners. */
+  message(data: Record<string, unknown>): void {
+    const event = new MessageEvent('message', { data: JSON.stringify(data) });
+    for (const listener of this.listeners.get('message') ?? []) listener(event);
+  }
+
+  fail(): void {
+    for (const listener of this.listeners.get('error') ?? []) listener(new Event('error'));
+  }
+
   /** The open stream of one URL. */
   static open(url: string): FakeEventSource | undefined {
     return FakeEventSource.instances.find((source) => source.url === url && !source.closed);

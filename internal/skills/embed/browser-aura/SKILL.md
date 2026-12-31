@@ -46,8 +46,10 @@ Use only typed tool arguments; extraArgs, restore, local file URLs and arbitrary
 
 1. Open the login page in a named session.
 2. Tell the operator to sign in and stop. In the cockpit chat the live view of the session
-   opens under your answer by itself. On another channel, give them the page to open in the
-   cockpit: `/browser/portal`, with your session's name.
+   opens beside the chat by itself on a computer; on a phone they press Open on the card under
+   your answer. In the view they press Take control, or the page takes nothing they do. On
+   another channel, give them the page to open in the cockpit: `/browser/portal`, with your
+   session's name.
 3. They sign in themselves — password, two-factor code, CAPTCHA — and tell you when they
    are done. Do not poll the page while they type.
 4. Take a snapshot to confirm you are past the login, then carry on.

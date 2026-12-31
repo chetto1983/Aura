@@ -2,7 +2,7 @@
 
 export const browserLiveEn = {
   browserLive: {
-    title: 'Live browser',
+    title: 'Browser',
     card: {
       label: 'Browser session',
       open: 'Open',
@@ -10,33 +10,33 @@ export const browserLiveEn = {
       ended: 'Browser closed',
       failed: 'Browser step failed',
     },
-    panel: { close: 'Close the browser panel', resize: 'Resize browser panel' },
-    done: 'Done',
+    panel: { close: 'Close the browser', resize: 'Resize the browser' },
     keyboard: 'Show keyboard',
-    click: 'click',
-    stageLabel: 'Live browser page. Click to interact, type to enter text.',
-    frameAlt: 'The page open in your sandbox browser',
-    notice:
-      "You are using the browser in your own sandbox. What you type goes to the page, not to the model, but the session it saves stays in the sandbox, where the agent's tools can read it.",
-    connecting: 'Connecting to your sandbox browser…',
+    stageLabel: 'Browser page',
+    frameAlt: 'The page open in the browser',
+    connecting: 'Connecting to the browser…',
     control: {
-      driving: 'You are driving · Aura waits',
-      agentMay: 'Aura may drive · click the page to take over',
-      release: 'Let Aura drive',
+      aura: 'Aura is working',
+      yours: "You're in control",
+      take: 'Take control',
+      release: 'Hand back',
+      releaseToAura: 'Hand back to Aura',
+    },
+    notice: {
+      text: "What you type goes to the page, not to the model. If you sign in to a site, the sign-in stays saved in your space, where Aura's tools can use it.",
+      understood: 'Got it',
     },
     ended: {
-      disconnected: 'The connection to your sandbox browser was lost.',
-      taken_over: 'This browser is now open in another window.',
-      no_such_session: 'The agent has no browser open under this name any more.',
-      stream_closed: 'The agent closed this browser.',
-      stream_unreachable: 'The sandbox browser is not running.',
+      closed: 'Aura closed the browser.',
+      takenOver: 'Open in another window.',
+      disconnected: 'Connection lost.',
     },
   },
 };
 
 export const browserLiveIt = {
   browserLive: {
-    title: 'Browser dal vivo',
+    title: 'Navigatore',
     card: {
       label: 'Sessione browser',
       open: 'Apri',
@@ -44,26 +44,26 @@ export const browserLiveIt = {
       ended: 'Browser chiuso',
       failed: 'Passaggio del browser non riuscito',
     },
-    panel: { close: 'Chiudi il pannello del browser', resize: 'Ridimensiona pannello browser' },
-    done: 'Fatto',
+    panel: { close: 'Chiudi il navigatore', resize: 'Ridimensiona il navigatore' },
     keyboard: 'Mostra tastiera',
-    click: 'clic',
-    stageLabel: 'Pagina del browser dal vivo. Fai clic per interagire, digita per inserire testo.',
-    frameAlt: 'La pagina aperta nel browser della tua sandbox',
-    notice:
-      "Stai usando il browser della tua sandbox. Ciò che digiti va alla pagina, non al modello, ma la sessione che salva resta nella sandbox, dove gli strumenti dell'agente possono leggerla.",
-    connecting: 'Connessione al browser della sandbox…',
+    stageLabel: 'Pagina del navigatore',
+    frameAlt: 'La pagina aperta nel navigatore',
+    connecting: 'Mi collego al navigatore…',
     control: {
-      driving: 'Stai guidando tu · Aura aspetta',
-      agentMay: 'Aura può guidare · fai clic sulla pagina per prendere il controllo',
-      release: 'Lascia guidare Aura',
+      aura: 'Lavora Aura',
+      yours: 'Il controllo è tuo',
+      take: 'Prendi il controllo',
+      release: 'Riconsegna',
+      releaseToAura: 'Riconsegna ad Aura',
+    },
+    notice: {
+      text: "Quello che scrivi va alla pagina, non al modello. Se accedi a un sito, l'accesso resta salvato nel tuo spazio, dove gli strumenti di Aura possono usarlo.",
+      understood: 'Ho capito',
     },
     ended: {
-      disconnected: 'La connessione al browser della sandbox si è interrotta.',
-      taken_over: 'Questo browser ora è aperto in un’altra finestra.',
-      no_such_session: "L'agente non ha più un browser aperto con questo nome.",
-      stream_closed: "L'agente ha chiuso questo browser.",
-      stream_unreachable: 'Il browser della sandbox non è in esecuzione.',
+      closed: 'Aura ha chiuso il navigatore.',
+      takenOver: 'Aperto in un’altra finestra.',
+      disconnected: 'Collegamento interrotto.',
     },
   },
 };

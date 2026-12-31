@@ -183,7 +183,7 @@ describe('useSidePanel', () => {
     expect(result.current.side.tenant).toMatchObject({ kind: 'browser', session: 'bank' });
   });
 
-  it('an invisible browser neither blocks auto-open nor reads as shown', async () => {
+  it('a browser out of sight on a phone does not read as shown, and only the person brings it back', async () => {
     desktop = false;
     const { result } = renderHook(() => useSlot());
     act(() => {
@@ -199,6 +199,10 @@ describe('useSidePanel', () => {
     expect(result.current.side.slot.shownSession).toBeNull();
     act(() => {
       result.current.side.autoOpen(BROWSER, 'c1:7:default');
+    });
+    expect(result.current.side.slot.shownSession).toBeNull();
+    act(() => {
+      result.current.side.slot.openBrowser('default');
     });
     await waitFor(() => {
       expect(result.current.side.slot.shownSession).toBe('default');
@@ -325,6 +329,21 @@ describe('useSidePanel', () => {
     });
     expect(result.current.side.tenant?.kind).toBe('artifact');
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+  });
+
+  it('never opens the browser by itself on a phone, where it would cover the chat', () => {
+    desktop = false;
+    const { result } = renderHook(() => useSlot());
+    act(() => {
+      result.current.side.autoOpen(BROWSER, 'c1:4:default');
+    });
+    expect(result.current.side.tenant).toBeNull();
+    expect(result.current.side.active).toBe(false);
+    act(() => {
+      result.current.side.slot.openBrowser('default');
+    });
+    expect(result.current.side.tenant).toMatchObject(BROWSER);
+    expect(result.current.side.active).toBe(true);
   });
 
   it('auto-opens once per once-key', () => {

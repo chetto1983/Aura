@@ -4,15 +4,21 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
+	"image/jpeg"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/chetto1983/aura/internal/agui"
+	"github.com/chetto1983/aura/internal/browsercontrol"
 	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/sandbox/usersandbox"
@@ -83,6 +89,153 @@ func TestBrowserRelayDrivesTheBoxBrowser(t *testing.T) {
 	}
 	if admitted != nil {
 		t.Fatalf("the slot did not free when the Chrome closed: %v", admitted)
+	}
+}
+
+// touchPage is taller than any view and notes what a finger did to it.
+const touchPage = `data:text/html,<body style='margin:0;height:4000px'><script>
+window.touches=[]; window.moves=0;
+for (const type of ['touchstart','touchend','touchcancel']) addEventListener(type, () => touches.push(type), {passive:true});
+addEventListener('touchmove', () => { moves += 1; }, {passive:true});
+</script>`
+
+// TestBrowserViewFitsThePageOnTheRealImage is a phone's view on the real image, through the
+// server's own routes: the page takes the phone's width and streams at twice its pixels, a finger
+// scrolls it, and once the stream has ended the page has its own size and no finger on it.
+func TestBrowserViewFitsThePageOnTheRealImage(t *testing.T) {
+	ctx, router, h := liveBox(t)
+	eval := func(js string) string {
+		t.Helper()
+		res, err := router.Exec(ctx, h, usersandbox.ExecRequest{Command: `agent-browser --session phone eval "` + js + `"`})
+		if err != nil || res.ExitCode != 0 {
+			t.Fatalf("eval %q: err=%v code=%d err=%s", js, err, res.ExitCode, res.Stderr)
+		}
+		return strings.TrimSpace(string(res.Stdout))
+	}
+	becomes := func(js, want string) {
+		t.Helper()
+		got := ""
+		for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(100 * time.Millisecond) {
+			if got = eval(js); got == want {
+				return
+			}
+		}
+		t.Fatalf("%s = %s, want %s", js, got, want)
+	}
+	if res, err := router.Exec(ctx, h, usersandbox.ExecRequest{Command: `agent-browser --session phone open "` + touchPage + `"`}); err != nil || res.ExitCode != 0 {
+		t.Fatalf("open: err=%v out=%s err=%s", err, res.Stdout, res.Stderr)
+	}
+
+	server := agui.NewServer(nil, nil, agui.ServerConfig{})
+	server.SetBrowserRelay(sandboxBrowserRelay{router: router})
+	server.SetBrowserControl(&browsercontrol.Registry{})
+	mux := server.Mux()
+	web := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mux.ServeHTTP(w, r.WithContext(identityctx.WithIdentityID(r.Context(), h.IdentityID)))
+	}))
+	defer web.Close()
+	post := func(route, body string) {
+		t.Helper()
+		resp, err := http.Post(web.URL+"/api/browser/sessions/phone/"+route, "application/json", strings.NewReader(body))
+		if err != nil {
+			t.Fatalf("post %s: %v", route, err)
+		}
+		_ = resp.Body.Close()
+		if resp.StatusCode != http.StatusNoContent {
+			t.Fatalf("post %s %s = %d", route, body, resp.StatusCode)
+		}
+	}
+	stream, err := http.Get(web.URL + "/api/browser/sessions/phone/stream")
+	if err != nil {
+		t.Fatalf("open stream: %v", err)
+	}
+	// Before web.Close, which waits for every open request.
+	defer func() { _ = stream.Body.Close() }()
+	frames := readFrames(stream.Body)
+	nextFrame(t, frames, 0)
+
+	post("view", `{"width":360,"height":676,"touch":true}`)
+	if frame := nextFrame(t, frames, 360); frame.pixels < 700 {
+		t.Fatalf("a 360-wide page streams a picture %d wide, want at least 700", frame.pixels)
+	}
+	becomes("[innerWidth, innerHeight].join()", `"360,676"`)
+
+	post("control", `{"held":true}`)
+	touch := func(kind string, y, at int) {
+		t.Helper()
+		points := "[]"
+		if y > 0 {
+			points = fmt.Sprintf(`[{"x":180,"y":%d,"id":0}]`, y)
+		}
+		post("input", fmt.Sprintf(`{"type":"input_touch","eventType":%q,"touchPoints":%s,"at":%d}`, kind, points, at))
+	}
+	touch("touchStart", 600, 1000)
+	touch("touchMove", 200, 1200)
+	touch("touchEnd", 0, 1200)
+	becomes("scrollY > 200", "true")
+	becomes("touches.join()", `"touchstart,touchend"`)
+	// The one move of a slow network is the finger's path at its own pace, not a jump.
+	becomes("moves > 3", "true")
+
+	touch("touchStart", 300, 3000)
+	_ = stream.Body.Close()
+	for range frames {
+	}
+	becomes("[innerWidth, innerHeight].join()", `"1280,577"`)
+	becomes("touches.join()", `"touchstart,touchend,touchstart,touchcancel"`)
+}
+
+// viewFrame is one frame of a view: the page's width in CSS pixels and the picture's in its own.
+type viewFrame struct{ page, pixels int }
+
+// readFrames reads the frames of a view's stream until it ends, keeping the newest.
+func readFrames(stream io.Reader) <-chan viewFrame {
+	frames := make(chan viewFrame, 1)
+	go func() {
+		defer close(frames)
+		sc := bufio.NewScanner(stream)
+		sc.Buffer(make([]byte, 1<<20), 8<<20)
+		for sc.Scan() {
+			var msg struct {
+				Type     string
+				Data     []byte
+				Metadata struct{ DeviceWidth float64 }
+			}
+			data, ok := strings.CutPrefix(sc.Text(), "data: ")
+			if !ok || json.Unmarshal([]byte(data), &msg) != nil || msg.Type != "frame" {
+				continue
+			}
+			picture, err := jpeg.DecodeConfig(bytes.NewReader(msg.Data))
+			if err != nil {
+				continue
+			}
+			select {
+			case <-frames:
+			default:
+			}
+			frames <- viewFrame{page: int(msg.Metadata.DeviceWidth), pixels: picture.Width}
+		}
+	}()
+	return frames
+}
+
+// nextFrame waits for a frame of a page of that width, or for any with a width of 0.
+func nextFrame(t *testing.T, frames <-chan viewFrame, page int) viewFrame {
+	t.Helper()
+	deadline := time.After(20 * time.Second)
+	last := viewFrame{}
+	for {
+		select {
+		case frame, ok := <-frames:
+			if !ok {
+				t.Fatal("the stream ended")
+			}
+			if last = frame; page == 0 || frame.page == page {
+				return frame
+			}
+		case <-deadline:
+			t.Fatalf("no frame of a page %d wide within 20s, the last is %+v", page, last)
+		}
 	}
 }
 

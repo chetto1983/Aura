@@ -1,7 +1,6 @@
 package agui
 
 import (
-	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -9,16 +8,16 @@ import (
 )
 
 func TestChatGPTBrowserMetadataOmitsOAuthQueriesAndFragments(t *testing.T) {
-	lines := make(chan []byte, 4)
-	sink := browserLineSink{ctx: context.Background(), out: lines, privateLogin: true}
+	lines := newBrowserLines()
+	sink := browserLineSink{lines: lines, privateLogin: true}
 	input := `{"type":"url","url":"https://auth.openai.com/api/accounts/authorize?id_token_hint=private-jwt&state=private-state"}` + "\n" +
 		`{"type":"tabs","tabs":[{"url":"http://127.0.0.1:1455/auth/callback?code=private-code&state=private-state#private-fragment"}]}` + "\n" +
 		`{"type":"frame","data":"base64frame","metadata":{"deviceWidth":1280,"deviceHeight":720}}` + "\n"
 	if _, err := sink.Write([]byte(input)); err != nil {
 		t.Fatal(err)
 	}
-	for range 3 {
-		output := string(<-lines)
+	for _, waiting := range []<-chan []byte{lines.rest, lines.rest, lines.frame} {
+		output := string(<-waiting)
 		if strings.Contains(output, "private-") || strings.Contains(output, "id_token_hint") || strings.Contains(output, "?code=") {
 			t.Fatal("OAuth secrets reached browser metadata")
 		}

@@ -198,10 +198,9 @@ async function openLogin(page: Page) {
   const popup = await popupPromise;
   await expect(popup).toHaveURL(/\/browser\/chatgpt-[a-f0-9]{24}$/);
   expect(new URL(popup.url()).origin).toBe(new URL(page.url()).origin);
-  await expect(popup.getByRole('heading', { name: 'Live browser' })).toBeVisible();
-  await expect(
-    popup.getByRole('img', { name: 'The page open in your sandbox browser' }),
-  ).toBeVisible();
+  await expect(popup.getByRole('img', { name: 'The page open in the browser' })).toBeVisible();
+  // The sign-in opens in the person's hands: a click before that reaches nothing.
+  await expect(popup.getByText("You're in control")).toBeAttached();
   return popup;
 }
 

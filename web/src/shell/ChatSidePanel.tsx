@@ -1,6 +1,5 @@
 import { Suspense, lazy, useEffect, useRef } from 'react';
 import type { TFunction } from 'i18next';
-import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ActivityPanel } from '../activity/ActivityPanel';
 import { FollowedLinkContext } from '../activity/followedLinkContext';
@@ -10,7 +9,6 @@ import { BrowserLiveView } from '../browserLive/BrowserLiveView';
 import { Drawer } from './Drawer';
 import { SIDE_PANEL_IDS, type SidePanelTenant } from './useSidePanel';
 import type { CloseIntent } from './useSurfaceRestore';
-import { Button } from '@/components/ui/button';
 import { ResizableHandle, ResizablePanel } from '@/components/ui/resizable';
 
 // The slot after the chat, rendered for whichever tenant useSidePanel holds: a ResizablePanel
@@ -70,7 +68,6 @@ function TenantContent({
   phone,
 }: SidePanelProps &
   Pick<PanelCallbacks, 'onClose' | 'onOpenBoard'> & { readonly phone?: boolean | undefined }) {
-  const { t } = useTranslation();
   return (
     <Suspense fallback={null}>
       {tenant.kind === 'list' ? (
@@ -88,19 +85,7 @@ function TenantContent({
         <BrowserLiveView
           key={`${tenant.session}:${String(tenant.epoch)}`}
           session={tenant.session}
-          className="h-full"
-          actions={
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={t('browserLive.panel.close')}
-              onClick={onClose}
-              className="text-text-muted hover:bg-surface-2 hover:text-text"
-            >
-              <X data-icon="icon" aria-hidden="true" focusable="false" />
-            </Button>
-          }
+          onClose={onClose}
         />
       )}
     </Suspense>

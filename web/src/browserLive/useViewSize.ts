@@ -1,0 +1,103 @@
+import { useCallback, useEffect, useRef, useState, type RefCallback } from 'react';
+import type { ViewSize } from './useBrowserLive';
+import { isTypingTarget } from '@/lib/shortcuts';
+
+/** A size is asked for once the space has stopped changing for this long. */
+const SETTLE_MS = 150;
+
+// What the server accepts (internal/agui/browser_view.go).
+const MIN_WIDTH = 320;
+const MIN_HEIGHT = 240;
+const MAX = 1280;
+
+interface Box {
+  readonly width: number;
+  readonly height: number;
+}
+
+function between(low: number, value: number, high: number): number {
+  return Math.min(Math.max(low, value), high);
+}
+
+/**
+ * The page's size for a space: the space's own, in whole pixels. Past the bounds it is the nearest
+ * width there is and the height that keeps the shape, since the picture is drawn to the space's
+ * width.
+ */
+export function pageSize(space: Box): Box {
+  const width = between(MIN_WIDTH, Math.round(space.width), MAX);
+  const height = Math.round((space.height * width) / space.width);
+  return { width, height: between(MIN_HEIGHT, height, MAX) };
+}
+
+/**
+ * On a touch screen the layout shrinks while the keyboard is up (`interactive-widget` in
+ * index.html): the same width, less height, and a field with the focus.
+ */
+function keyboardTook(from: Box, to: Box): boolean {
+  return (
+    Math.round(to.width) === Math.round(from.width) &&
+    to.height < from.height &&
+    isTypingTarget(document.activeElement)
+  );
+}
+
+/**
+ * Asks for the page to be as large as the space it is shown in for as long as `wanted`, and gives
+ * it its own size back when that ends. Returns the ref of the space, and the height the stage
+ * keeps: the keyboard lies over the page and takes none of it away.
+ */
+export function useViewSize({
+  live,
+  wanted,
+  touch,
+  resize,
+}: {
+  readonly live: boolean;
+  readonly wanted: boolean;
+  readonly touch: boolean;
+  readonly resize: (size: ViewSize | null) => void;
+}): { readonly space: RefCallback<HTMLElement>; readonly height: number | undefined } {
+  const [box, setBox] = useState<Box | null>(null);
+  const space = useCallback(
+    (node: HTMLElement | null) => {
+      if (node === null) return undefined;
+      let settle: ReturnType<typeof setTimeout> | undefined;
+      const observer = new ResizeObserver((entries) => {
+        clearTimeout(settle);
+        const seen = entries.at(-1)?.contentRect;
+        if (seen === undefined || seen.width <= 0 || seen.height <= 0) return;
+        const next = { width: seen.width, height: seen.height };
+        settle = setTimeout(() => {
+          setBox((now) => (touch && now !== null && keyboardTook(now, next) ? now : next));
+        }, SETTLE_MS);
+      });
+      observer.observe(node);
+      return () => {
+        clearTimeout(settle);
+        observer.disconnect();
+      };
+    },
+    [touch],
+  );
+
+  const asked = useRef<Box | null>(null);
+  useEffect(() => {
+    if (!live) {
+      asked.current = null;
+      return;
+    }
+    if (!wanted) {
+      if (asked.current !== null) resize(null);
+      asked.current = null;
+      return;
+    }
+    if (box === null) return;
+    const size = pageSize(box);
+    if (asked.current?.width === size.width && asked.current.height === size.height) return;
+    asked.current = size;
+    resize({ ...size, touch });
+  }, [box, live, resize, touch, wanted]);
+
+  return { space, height: box?.height };
+}

@@ -92,7 +92,7 @@ describe('browser card in the thread', () => {
     await screen.findByText('Open. Sign in when you are ready.');
     const card = screen.getByRole('region', { name: 'Browser session' });
     expect(within(card).getByText('www.youtube.com')).toBeTruthy();
-    expect(screen.queryByRole('region', { name: 'Live browser' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Browser' })).toBeNull();
     expect(browserStreams()).toEqual([]);
   });
 

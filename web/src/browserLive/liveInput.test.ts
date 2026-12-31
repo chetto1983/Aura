@@ -4,8 +4,11 @@ import {
   modifiers,
   mouseEvent,
   parseRelayLine,
+  siteName,
   textEvents,
   toViewport,
+  toViewportEdge,
+  touchEvent,
   wheelEvent,
 } from './liveInput';
 
@@ -137,6 +140,25 @@ describe('toViewport', () => {
   });
 });
 
+describe('toViewport on a frame of twice the pixels', () => {
+  // A phone 411 px wide shows a 360-wide page whose JPEG is 720 wide: the picture's own pixels
+  // count for nothing.
+  const rect = { left: 0, top: 54, width: 411, height: 772 };
+  const meta = { deviceWidth: 360 };
+
+  it('scales by the page width the frame declares', () => {
+    expect(toViewport(411, 54, rect, meta)).toEqual({ x: 360, y: 0 });
+    expect(toViewport(205.5, 54 + 386, rect, meta)).toEqual({ x: 180, y: 338 });
+  });
+
+  it('holds a point off the frame at its nearest edge', () => {
+    expect(toViewportEdge(205.5, 440, rect, meta)).toEqual({ x: 180, y: 338 });
+    expect(toViewportEdge(-30, 0, rect, meta)).toEqual({ x: 0, y: 0 });
+    expect(toViewportEdge(900, 2000, rect, meta)).toEqual({ x: 360, y: 676 });
+    expect(toViewportEdge(0, 0, { ...rect, width: 0 }, meta)).toBeNull();
+  });
+});
+
 describe('modifiers', () => {
   it('uses the CDP bitmask', () => {
     expect(modifiers(none)).toBe(0);
@@ -242,5 +264,38 @@ describe('mouseEvent and wheelEvent', () => {
       deltaX: 1,
       deltaY: -120,
     });
+  });
+});
+
+describe('touchEvent', () => {
+  const at = (id: number) => ({ x: id * 10, y: 5, id });
+
+  it('names every finger down, two at most', () => {
+    expect(touchEvent('touchStart', [at(0)], 1234.56)).toEqual({
+      type: 'input_touch',
+      eventType: 'touchStart',
+      touchPoints: [{ x: 0, y: 5, id: 0 }],
+      at: 1235,
+    });
+    expect(touchEvent('touchMove', [at(0), at(1), at(2)], 0).touchPoints).toEqual([at(0), at(1)]);
+  });
+
+  it('names none when the touch ends: Chrome refuses an end that carries points', () => {
+    expect(touchEvent('touchEnd', [at(0)], 0).touchPoints).toEqual([]);
+    expect(touchEvent('touchCancel', [at(0), at(1)], 0).touchPoints).toEqual([]);
+  });
+});
+
+describe('siteName', () => {
+  it.each([
+    ['https://www.wikipedia.org/wiki/Lambretta', 'wikipedia.org'],
+    ['https://it.wikipedia.org:8443/?q=www.', 'it.wikipedia.org'],
+    ['http://wwwhatsup.test/', 'wwwhatsup.test'],
+    ['about:blank', ''],
+    ['data:text/html,<p>', ''],
+    ['', ''],
+    ['not a url', ''],
+  ])('%s is %s', (url, site) => {
+    expect(siteName(url)).toBe(site);
   });
 });

@@ -5,9 +5,14 @@
 // click. Usage: node browser-relay.mjs <session>
 import { readFileSync } from "node:fs";
 import readline from "node:readline";
+import { setTimeout as sleep } from "node:timers/promises";
 
-// Only viewer input crosses into the browser; anything else a caller sends is dropped.
-const INPUT_TYPES = new Set(["input_mouse", "input_keyboard", "input_touch", "config"]);
+// What the cockpit's page may send, which Aura's server checks first, goes to the stream as it
+// is. `config`, `view` and `view_reset` are the server's own. Anything else is dropped.
+const INPUT_TYPES = new Set(["input_mouse", "input_keyboard", "input_touch"]);
+// The page's size when no view asks for another: agent-browser's own at launch, whose frames
+// measured 1280x577 (2026-09-26).
+const OWN_SIZE = { width: 1280, height: 577 };
 const fail = (reason) => {
   process.stdout.write(JSON.stringify({ type: "relay_error", reason }) + "\n");
   process.exit(2);
@@ -23,7 +28,8 @@ try {
 }
 if (!/^\d{1,5}$/.test(port)) fail("no_stream_port");
 
-const ws = new WebSocket(`ws://127.0.0.1:${port}/`);
+// The rate of a viewer that asks for no size, from its first frame; `config` changes it.
+const ws = new WebSocket(`ws://127.0.0.1:${port}/?maxFps=30`);
 // Closing the socket on stdin EOF also fires onerror; only an unrequested failure is an error.
 // A stream that goes away once open (the agent closed its browser) fires error before close,
 // measured on Node 24.16 on 2026-12-18: that error is the browser closing, not one never reached.
@@ -39,6 +45,58 @@ await new Promise((resolve) => {
   };
 });
 
+// The daemon takes commands only from its own origin (its docs, streaming.mdx, "HTTP endpoints").
+// One at a time, so the last size asked for is the one the page keeps. A failure is dropped: the
+// page keeps the size it has.
+const origin = `http://127.0.0.1:${port}`;
+let sizing = Promise.resolve();
+const resize = ({ width, height }) => {
+  sizing = sizing.then(() =>
+    fetch(`${origin}/api/command`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin },
+      body: JSON.stringify({ action: "viewport", width, height, deviceScaleFactor: 1 }),
+      signal: AbortSignal.timeout(5000),
+    })
+      .then((res) => res.arrayBuffer())
+      .catch(() => undefined),
+  );
+};
+
+// A finger's moves arrive one per round trip of its phone, each with the time it was made (`at`,
+// the phone's clock). Sent on as they come, Chrome sees a finger that jumps and stands still, and
+// the page stops dead when it lifts: with a round trip of 60 ms no scroll kept its momentum
+// (measured 2026-12-31). So a move is played over the time the finger took for it, and an end comes
+// as long after the last move as it did on the phone.
+const STEP_MS = 16;
+const LONGEST_MS = 200;
+let finger = { points: [], at: 0, played: 0 };
+const until = (time) => sleep(Math.max(0, time - performance.now()));
+const touch = async ({ at = 0, ...msg }) => {
+  const points = msg.touchPoints ?? [];
+  const now = performance.now();
+  const took = Math.min(Math.max(0, at - finger.at), LONGEST_MS);
+  let played = now;
+  if (msg.eventType === "touchMove" && points.length === finger.points.length) {
+    const from = Math.max(finger.played, now);
+    played = from + took;
+    const steps = Math.ceil(took / STEP_MS);
+    for (let step = 1; step < steps; step += 1) {
+      const part = (start, end) => start + ((end - start) * step) / steps;
+      await until(part(from, played));
+      const touchPoints = points.map((to, i) => ({
+        ...to,
+        x: part(finger.points[i].x, to.x),
+        y: part(finger.points[i].y, to.y),
+      }));
+      ws.send(JSON.stringify({ ...msg, touchPoints }));
+    }
+  } else if (points.length === 0) played = Math.max(finger.played + took, now);
+  await until(played);
+  ws.send(JSON.stringify(msg));
+  finger = { points, at, played };
+};
+
 for await (const line of readline.createInterface({ input: process.stdin })) {
   let msg;
   try {
@@ -46,7 +104,13 @@ for await (const line of readline.createInterface({ input: process.stdin })) {
   } catch {
     continue;
   }
-  if (INPUT_TYPES.has(msg?.type)) ws.send(JSON.stringify(msg));
+  if (msg?.type === "view") resize(msg);
+  else if (msg?.type === "view_reset") resize(OWN_SIZE);
+  else if (msg?.type === "input_touch") await touch(msg);
+  else if (INPUT_TYPES.has(msg?.type) || msg?.type === "config") ws.send(JSON.stringify(msg));
 }
+// A viewer cut off with a finger down would leave it pressed on the page.
+if (finger.points.length > 0) await touch({ type: "input_touch", eventType: "touchCancel", touchPoints: [] });
+await sizing;
 closing = true;
 ws.close();

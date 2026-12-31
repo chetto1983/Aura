@@ -1,28 +1,21 @@
-import { useTranslation } from 'react-i18next';
-import { useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { BrowserLiveView } from '../browserLive/BrowserLiveView';
-import { Button } from '@/components/ui/button';
 
 /** The live view on a page of its own, for another channel's user or a second screen. */
 export function BrowserLivePage() {
-  const { t } = useTranslation();
   const { session = '' } = useParams();
+  const navigate = useNavigate();
   return (
     <main className="h-dvh">
       <BrowserLiveView
         key={session}
         session={session}
-        className="h-full"
-        actions={
-          <Button
-            size="sm"
-            onClick={() => {
-              window.close();
-            }}
-          >
-            {t('browserLive.done')}
-          </Button>
-        }
+        onClose={() => {
+          window.close();
+          // A browser closes only a window that a page opened: one opened from a link elsewhere
+          // goes to the chat.
+          if (!window.closed) void navigate('/');
+        }}
       />
     </main>
   );

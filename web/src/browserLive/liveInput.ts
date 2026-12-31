@@ -1,6 +1,6 @@
 // Pure encoding for the live view of an agent-browser session (prd.md §12). The relay in the box
-// speaks agent-browser's stream protocol: frames and URL updates come out, mouse and keyboard
-// events go in. Everything here is DOM-free so it can be mutation-tested.
+// speaks agent-browser's stream protocol: frames and URL updates come out, mouse, keyboard
+// and touch events go in. Everything here is DOM-free so it can be mutation-tested.
 
 /**
  * The page's viewport width in CSS pixels. The frame's height is NOT metadata.deviceHeight:
@@ -58,22 +58,53 @@ export interface Rect {
   height: number;
 }
 
+interface Point {
+  x: number;
+  y: number;
+}
+
 /**
  * Maps a pointer position on the displayed frame to the page's CSS pixels, or null off-frame.
- * The frame keeps its aspect ratio, so one scale, from its width, serves both axes.
+ * The frame keeps its aspect ratio, so one scale, from its width, serves both axes. The scale
+ * reads the page's width, never the JPEG's: a phone's frames have twice the page's pixels.
  */
 export function toViewport(
   clientX: number,
   clientY: number,
   rect: Rect,
   meta: FrameMeta,
-): { x: number; y: number } | null {
-  if (rect.width <= 0 || rect.height <= 0) return null;
+): Point | null {
   const dx = clientX - rect.left;
   const dy = clientY - rect.top;
   if (dx < 0 || dy < 0 || dx > rect.width || dy > rect.height) return null;
+  return toViewportEdge(clientX, clientY, rect, meta);
+}
+
+/** The same for a finger that went down on the frame and may have left it: off-frame it stays at
+ *  the nearest edge, as on a real screen. */
+export function toViewportEdge(
+  clientX: number,
+  clientY: number,
+  rect: Rect,
+  meta: FrameMeta,
+): Point | null {
+  if (rect.width <= 0 || rect.height <= 0) return null;
   const scale = meta.deviceWidth / rect.width;
-  return { x: Math.round(dx * scale), y: Math.round(dy * scale) };
+  const along = (offset: number, length: number) =>
+    Math.round(Math.min(Math.max(offset, 0), length) * scale);
+  return {
+    x: along(clientX - rect.left, rect.width),
+    y: along(clientY - rect.top, rect.height),
+  };
+}
+
+/** The site a page is on, as a person names it; '' for a page that is on none. */
+export function siteName(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return '';
+  }
 }
 
 export interface ModifierState {
@@ -167,5 +198,30 @@ export function wheelEvent(point: { x: number; y: number }, deltaX: number, delt
     y: point.y,
     deltaX,
     deltaY,
+  };
+}
+
+export interface TouchPoint extends Point {
+  id: number;
+}
+
+/**
+ * Encodes a touch: every finger down, two at most, which is a pinch. An end or a cancel names no
+ * finger and lifts them all, because Chrome refuses one that carries points
+ * (https://chromedevtools.github.io/devtools-protocol/tot/Input/#method-dispatchTouchEvent).
+ * `at` is when the finger did it, in milliseconds: the relay plays the touch at the finger's pace
+ * and not the network's, which is what keeps a scroll's momentum.
+ */
+export function touchEvent(
+  eventType: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel',
+  points: readonly TouchPoint[],
+  at: number,
+) {
+  const down = eventType === 'touchStart' || eventType === 'touchMove';
+  return {
+    type: 'input_touch' as const,
+    eventType,
+    touchPoints: down ? points.slice(0, 2) : [],
+    at: Math.round(at),
   };
 }

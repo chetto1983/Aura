@@ -151,9 +151,9 @@ test.describe('browser sidecar live acceptance', () => {
               call.args.url === fixture.url,
           ),
         ).toBe(true);
-        const live = page.getByRole('region', { name: 'Live browser' });
+        const live = page.getByRole('region', { name: 'Browser', exact: true });
         await expect(live).toBeVisible({ timeout: 30_000 });
-        await expect(live.getByAltText('The page open in your sandbox browser')).toBeVisible({
+        await expect(live.getByAltText('The page open in the browser')).toBeVisible({
           timeout: 30_000,
         });
 
@@ -161,7 +161,7 @@ test.describe('browser sidecar live acceptance', () => {
         const viewer = await page.context().newPage();
         try {
           await viewer.goto(`/browser/${session}`, { waitUntil: 'domcontentloaded' });
-          await expect(viewer.getByAltText('The page open in your sandbox browser')).toBeVisible({
+          await expect(viewer.getByAltText('The page open in the browser')).toBeVisible({
             timeout: 30_000,
           });
         } finally {

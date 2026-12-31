@@ -79,7 +79,7 @@ describe('SidePanelDrawer browser tenant', () => {
     expect(FakeEventSource.opened.map((s) => s.url)).toEqual([
       '/api/browser/sessions/default/stream',
     ]);
-    expect(screen.getByRole('dialog', { name: 'Live browser' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Browser' })).toBeTruthy();
   });
 
   it('closes the stream when another tenant replaces the browser, and opens one for the next', async () => {
@@ -121,8 +121,15 @@ describe('SidePanelDrawer browser tenant', () => {
 
   it('has one header: the view carries the close control', () => {
     render(drawer(BROWSER));
-    expect(screen.getAllByRole('heading', { name: 'Live browser' })).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Close the browser panel' })).toBeTruthy();
+    expect(screen.getAllByRole('heading', { name: 'Browser' })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Close the browser' })).toBeTruthy();
+  });
+
+  it('closes the drawer from the view’s own X, on a phone', () => {
+    const onClose = vi.fn();
+    render(drawer(BROWSER, true, onClose));
+    fireEvent.click(screen.getByRole('button', { name: 'Close the browser' }));
+    expect(onClose).toHaveBeenCalledExactlyOnceWith('explicit');
   });
 
   it('leaves no stream open once the slot is empty or the drawer closed', () => {

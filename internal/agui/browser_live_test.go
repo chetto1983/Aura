@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -32,12 +33,22 @@ type echoRelay struct {
 	handles    []*echoHandle
 }
 
+// received is every line the i-th opened relay has read from its stdin.
+func (e *echoRelay) received(i int) []string {
+	h := e.handle(i)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return slices.Clone(h.got)
+}
+
 type echoHandle struct {
 	stop chan struct{}
 	done chan struct{}
 	once sync.Once
 	// killedRunning records a Kill that reached the relay before it had ended.
 	killedRunning atomic.Bool
+	mu            sync.Mutex
+	got           []string
 }
 
 func (h *echoHandle) Kill() {
@@ -73,6 +84,9 @@ func (e *echoRelay) Open(ctx context.Context, session string, in io.ReadCloser, 
 			defer close(read)
 			sc := bufio.NewScanner(in)
 			for sc.Scan() {
+				h.mu.Lock()
+				h.got = append(h.got, sc.Text())
+				h.mu.Unlock()
 				read <- sc.Text()
 			}
 		}()
@@ -119,10 +133,16 @@ func (e *echoRelay) handle(i int) *echoHandle {
 // RequireAuth plants the session's principal in production.
 func browserTestServer(t *testing.T, relay BrowserRelay) *httptest.Server {
 	t.Helper()
+	return newBrowserTestServer(t, relay, &browsercontrol.Registry{})
+}
+
+func newBrowserTestServer(t *testing.T, relay BrowserRelay, registry *browsercontrol.Registry) *httptest.Server {
+	t.Helper()
 	s := NewServer(&scriptedRunner{}, &fakeConvStore{}, ServerConfig{})
 	if relay != nil {
 		s.SetBrowserRelay(relay)
 	}
+	s.SetBrowserControl(registry)
 	mux := s.Mux()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mux.ServeHTTP(w, withPrincipal(r, r.Header.Get("X-Test-Identity")))
@@ -157,6 +177,8 @@ func openBrowserStream(t *testing.T, srv *httptest.Server, identity, session str
 			}
 		}
 	}()
+	// A test that fails with the stream open would leave the server's own cleanup waiting for it.
+	t.Cleanup(r.close)
 	return r
 }
 
@@ -203,6 +225,7 @@ func TestBrowserLiveRelaysFramesAndInput(t *testing.T) {
 	if got := stream.next(t); got != `{"type":"status","connected":true}` {
 		t.Fatalf("first frame = %s, want the relay's status line", got)
 	}
+	takeBrowserControl(t, srv, "alice", "login")
 	if code := postBrowserInput(t, srv, "alice", "login", "application/json", keyEvent); code != http.StatusNoContent {
 		t.Fatalf("input status = %d, want 204", code)
 	}
@@ -256,6 +279,7 @@ func TestBrowserLiveSecondViewerTakesOver(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("the first viewer's stream never ended")
 	}
+	takeBrowserControl(t, srv, "alice", "login")
 	if code := postBrowserInput(t, srv, "alice", "login", "application/json", keyEvent); code != http.StatusNoContent {
 		t.Fatalf("input to the new viewer = %d, want 204", code)
 	}
@@ -304,77 +328,61 @@ func TestBrowserLiveForwardsTheRelaysOwnEnd(t *testing.T) {
 }
 
 func TestEndBrowserStream(t *testing.T) {
-	closed := func() chan struct{} { c := make(chan struct{}); close(c); return c }
-	queued := func(lines ...string) chan []byte {
-		c := make(chan []byte, len(lines))
-		for _, l := range lines {
-			c <- []byte(l)
-		}
-		return c
-	}
 	frame := `{"type":"frame"}`
 	reason := `{"type":"relay_error","reason":"stream_closed"}`
+	queued := func() browserLines {
+		lines := newBrowserLines()
+		lines.put([]byte(reason))
+		lines.put([]byte(frame))
+		return lines
+	}
 
-	t.Run("the relay's own end forwards what it queued", func(t *testing.T) {
+	t.Run("the relay's own end forwards what it queued, its reason last", func(t *testing.T) {
 		var buf bytes.Buffer
-		viewer := &browserViewer{replaced: make(chan struct{})}
-		endBrowserStream(sseOut{w: &buf}, viewer, queued(frame, reason), closed(), time.Hour)
+		endBrowserStream(sseOut{w: &buf}, &browserViewer{replaced: make(chan struct{})}, queued())
 		if want := "data: " + frame + "\n\ndata: " + reason + "\n\n"; buf.String() != want {
 			t.Fatalf("wrote %q, want %q", buf.String(), want)
 		}
 	})
 	t.Run("a replaced viewer is told it was taken over, even when the relay has ended too", func(t *testing.T) {
 		var buf bytes.Buffer
-		viewer := &browserViewer{replaced: closed()}
-		endBrowserStream(sseOut{w: &buf}, viewer, queued(reason), closed(), time.Hour)
+		viewer := &browserViewer{replaced: make(chan struct{})}
+		close(viewer.replaced)
+		endBrowserStream(sseOut{w: &buf}, viewer, queued())
 		if buf.String() != string(browserTakenOver) {
 			t.Fatalf("wrote %q, want only taken_over", buf.String())
 		}
 	})
-	t.Run("a line the old relay writes while it is waited for never stalls it", func(t *testing.T) {
-		var buf bytes.Buffer
-		viewer := &browserViewer{replaced: closed()}
-		lines := make(chan []byte)
-		ended := make(chan struct{})
-		returned := make(chan struct{})
+}
+
+func TestAwaitRelayEnd(t *testing.T) {
+	t.Run("what the relay writes while it is waited for never stalls it", func(t *testing.T) {
+		lines, ended, returned := newBrowserLines(), make(chan struct{}), make(chan struct{})
 		go func() {
 			defer close(returned)
-			endBrowserStream(sseOut{w: &buf}, viewer, lines, ended, time.Hour)
+			awaitRelayEnd(lines, ended, time.Hour)
+		}()
+		written := make(chan struct{})
+		go func() {
+			defer close(written)
+			for range 3 * browserLineBuffer {
+				lines.put([]byte(`{"type":"tabs"}`))
+				lines.put([]byte(`{"type":"frame"}`))
+			}
 		}()
 		select {
-		case lines <- []byte(reason):
+		case <-written:
 		case <-time.After(5 * time.Second):
 			t.Fatal("a relay line written during the wait stalled")
 		}
 		close(ended)
 		<-returned
-		if buf.String() != string(browserTakenOver) {
-			t.Fatalf("wrote %q, want only taken_over", buf.String())
-		}
 	})
-	t.Run("an old relay that never ends is waited for no longer than the grace", func(t *testing.T) {
-		var buf bytes.Buffer
-		viewer := &browserViewer{replaced: closed()}
-		// Room for the line: a runner that stalls this goroutine past the grace must not turn
-		// the send into a false red. The subtest above pins the drain itself.
-		lines := make(chan []byte, 1)
-		lines <- []byte(reason)
-		returned := make(chan struct{})
+	t.Run("a relay that never ends is waited for no longer than the grace", func(t *testing.T) {
 		start := time.Now()
-		go func() {
-			defer close(returned)
-			endBrowserStream(sseOut{w: &buf}, viewer, lines, make(chan struct{}), 50*time.Millisecond)
-		}()
-		select {
-		case <-returned:
-		case <-time.After(5 * time.Second):
-			t.Fatal("the wait for a relay that never ends did not return")
-		}
+		awaitRelayEnd(newBrowserLines(), make(chan struct{}), 50*time.Millisecond)
 		if waited := time.Since(start); waited < 50*time.Millisecond {
 			t.Fatalf("returned after %v, before the grace", waited)
-		}
-		if buf.String() != string(browserTakenOver) {
-			t.Fatalf("wrote %q, want only taken_over", buf.String())
 		}
 	})
 }
@@ -399,38 +407,6 @@ func TestBrowserLiveRefusesWhatItCannotServe(t *testing.T) {
 	}
 }
 
-func TestBrowserLineSinkKeepsTheViewerLive(t *testing.T) {
-	out := make(chan []byte, 1)
-	sink := &browserLineSink{ctx: context.Background(), out: out}
-	if _, err := io.WriteString(sink, `{"type":"frame","seq":1}`+"\n"+`{"type":"fr`); err != nil {
-		t.Fatalf("write: %v", err)
-	}
-	if _, err := io.WriteString(sink, `ame","seq":2}`+"\n"); err != nil {
-		t.Fatalf("write: %v", err)
-	}
-	if got := string(<-out); got != `{"type":"frame","seq":1}` {
-		t.Fatalf("first line = %s", got)
-	}
-	select {
-	case extra := <-out:
-		t.Fatalf("a frame arriving while the viewer was behind was queued instead of dropped: %s", extra)
-	default:
-	}
-
-	ctx, cancel := context.WithCancel(context.Background())
-	blocked := &browserLineSink{ctx: ctx, out: make(chan []byte)}
-	cancel()
-	if _, err := io.WriteString(blocked, `{"type":"relay_error","reason":"no_such_session"}`+"\n"); !errors.Is(err, context.Canceled) {
-		t.Fatalf("relay_error with no room: err = %v, want it to wait and give up only on ctx", err)
-	}
-
-	big := &browserLineSink{ctx: context.Background(), out: out}
-	_, _ = big.Write(make([]byte, browserLineMax+1))
-	if len(big.pending) != 0 {
-		t.Fatalf("an unterminated line past %d bytes is kept (%d bytes)", browserLineMax, len(big.pending))
-	}
-}
-
 func postBrowserControl(t *testing.T, srv *httptest.Server, identity, session, body string) int {
 	t.Helper()
 	req, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/browser/sessions/"+session+"/control", strings.NewReader(body))
@@ -444,19 +420,18 @@ func postBrowserControl(t *testing.T, srv *httptest.Server, identity, session, b
 	return resp.StatusCode
 }
 
-// controlledBrowserServer is browserTestServer with the control registry wired.
+func takeBrowserControl(t *testing.T, srv *httptest.Server, identity, session string) {
+	t.Helper()
+	if code := postBrowserControl(t, srv, identity, session, `{"held":true}`); code != http.StatusNoContent {
+		t.Fatalf("take control = %d, want 204", code)
+	}
+}
+
+// controlledBrowserServer is browserTestServer with the control registry in the test's hands.
 func controlledBrowserServer(t *testing.T) (*httptest.Server, *browsercontrol.Registry) {
 	t.Helper()
-	s := NewServer(&scriptedRunner{}, &fakeConvStore{}, ServerConfig{})
-	s.SetBrowserRelay(&echoRelay{})
 	registry := &browsercontrol.Registry{}
-	s.SetBrowserControl(registry)
-	mux := s.Mux()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		mux.ServeHTTP(w, withPrincipal(r, r.Header.Get("X-Test-Identity")))
-	}))
-	t.Cleanup(srv.Close)
-	return srv, registry
+	return newBrowserTestServer(t, &echoRelay{}, registry), registry
 }
 
 func waitFor(t *testing.T, what string, cond func() bool) {
@@ -470,8 +445,8 @@ func waitFor(t *testing.T, what string, cond func() bool) {
 	}
 }
 
-// The viewer's input takes the session, the control route hands it back, and the end of the
-// viewer's stream releases it; a release always leaves the session stale for the agent.
+// The control route takes the session and hands it back, and the end of the viewer's stream
+// releases it; a release always leaves the session stale for the agent.
 func TestBrowserControlFollowsTheViewer(t *testing.T) {
 	srv, registry := controlledBrowserServer(t)
 	stream := openBrowserStream(t, srv, "alice", "portal")
@@ -479,11 +454,9 @@ func TestBrowserControlFollowsTheViewer(t *testing.T) {
 	if registry.Held("alice", "portal") {
 		t.Fatal("watching must not take the session")
 	}
-	if code := postBrowserInput(t, srv, "alice", "portal", "application/json", keyEvent); code != http.StatusNoContent {
-		t.Fatalf("input = %d", code)
-	}
+	takeBrowserControl(t, srv, "alice", "portal")
 	if !registry.Held("alice", "portal") {
-		t.Fatal("the viewer's input must take the session")
+		t.Fatal("the press must take the session")
 	}
 	if code := postBrowserControl(t, srv, "alice", "portal", `{"held":false}`); code != http.StatusNoContent {
 		t.Fatalf("release = %d", code)
@@ -503,11 +476,11 @@ func TestBrowserControlSurvivesTheReplacedViewer(t *testing.T) {
 	srv, registry := controlledBrowserServer(t)
 	first := openBrowserStream(t, srv, "alice", "portal")
 	first.next(t)
-	postBrowserInput(t, srv, "alice", "portal", "application/json", keyEvent)
+	takeBrowserControl(t, srv, "alice", "portal")
 	second := openBrowserStream(t, srv, "alice", "portal")
 	defer second.close()
 	second.next(t)
-	postBrowserInput(t, srv, "alice", "portal", "application/json", keyEvent)
+	takeBrowserControl(t, srv, "alice", "portal")
 	first.close()
 	time.Sleep(100 * time.Millisecond)
 	if !registry.Held("alice", "portal") {
@@ -534,7 +507,7 @@ func TestBrowserControlRefusesWhatItCannotServe(t *testing.T) {
 	if code := postBrowserControl(t, srv, "alice", "..%2Fx", `{"held":false}`); code != http.StatusNotFound {
 		t.Fatalf("traversal = %d, want 404", code)
 	}
-	plain := browserTestServer(t, &echoRelay{})
+	plain := newBrowserTestServer(t, &echoRelay{}, nil)
 	if code := postBrowserControl(t, plain, "alice", "portal", `{"held":false}`); code != http.StatusServiceUnavailable {
 		t.Fatalf("unwired = %d, want 503", code)
 	}
