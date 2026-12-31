@@ -12,7 +12,9 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -31,7 +33,7 @@ for (const type of ['touchstart','touchend','touchcancel']) addEventListener(typ
 addEventListener('touchmove', () => { moves += 1; }, {passive:true});
 </script>`
 
-// phoneView is a person's view of touchPage, open in a box of its own.
+// phoneView is a person's view of a page, open in a box of its own.
 type phoneView struct {
 	t      *testing.T
 	ctx    context.Context
@@ -40,13 +42,32 @@ type phoneView struct {
 	url    string
 	stream io.Closer
 	frames <-chan viewFrame
+	// said is every line of the stream but its frames.
+	said *saidLines
 }
 
-func openPhoneView(t *testing.T, openFlags string) *phoneView {
+type saidLines struct {
+	mu    sync.Mutex
+	lines []string
+}
+
+func (s *saidLines) add(line string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.lines = append(s.lines, line)
+}
+
+func (s *saidLines) all() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.lines)
+}
+
+func openPhoneView(t *testing.T, openFlags, page string) *phoneView {
 	t.Helper()
 	ctx, router, h := liveBox(t)
-	v := &phoneView{t: t, ctx: ctx, router: router, box: h}
-	v.run(openFlags + ` open "` + touchPage + `"`)
+	v := &phoneView{t: t, ctx: ctx, router: router, box: h, said: &saidLines{}}
+	v.run(openFlags + ` open "` + page + `"`)
 
 	server := agui.NewServer(nil, nil, agui.ServerConfig{})
 	server.SetBrowserRelay(sandboxBrowserRelay{router: router})
@@ -63,7 +84,7 @@ func openPhoneView(t *testing.T, openFlags string) *phoneView {
 	}
 	// Before web.Close, which waits for every open request.
 	t.Cleanup(func() { _ = stream.Body.Close() })
-	v.stream, v.frames = stream.Body, readFrames(stream.Body)
+	v.stream, v.frames = stream.Body, readFrames(stream.Body, v.said)
 	v.next("the page", func(viewFrame) bool { return true })
 	return v
 }
@@ -116,7 +137,7 @@ const (
 // A phone's view: the page takes the phone's width and streams at twice its pixels, a finger
 // scrolls it, and once the stream has ended the page has its own size and no finger on it.
 func TestBrowserViewFitsThePageOnTheRealImage(t *testing.T) {
-	v := openPhoneView(t, "")
+	v := openPhoneView(t, "", touchPage)
 	v.post("view", phoneSize)
 	if frame := v.next("a 360-wide page", func(f viewFrame) bool { return f.width == 360 }); frame.pixels < 700 {
 		t.Fatalf("a 360-wide page streams a picture %d wide, want at least 700", frame.pixels)
@@ -150,7 +171,7 @@ func TestBrowserViewFitsThePageOnTheRealImage(t *testing.T) {
 // agent-browser runs one command at a time. A view opened and closed while Aura's own is running
 // has its size and its reset wait behind it, and the page still ends at its own size.
 func TestBrowserViewResetOutlivesABusyBrowser(t *testing.T) {
-	v := openPhoneView(t, "")
+	v := openPhoneView(t, "", touchPage)
 	waited := make(chan struct{})
 	go func() {
 		defer close(waited)
@@ -176,7 +197,7 @@ func TestBrowserViewResetOutlivesABusyBrowser(t *testing.T) {
 // page at their left. The cockpit cuts them there (web/src/browserLive/liveInput.ts), by the page
 // width that the stream says again at each resize.
 func TestBrowserViewOfAWindowIsWiderThanThePage(t *testing.T) {
-	v := openPhoneView(t, "--headed")
+	v := openPhoneView(t, "--headed", touchPage)
 	v.post("view", phoneSize)
 	frame := v.next("a window around a 360-wide page", func(f viewFrame) bool { return f.width == 500 && f.pixels == 1000 })
 	if frame.page != 360 {
@@ -195,8 +216,9 @@ func TestBrowserViewOfAWindowIsWiderThanThePage(t *testing.T) {
 // own, and the page's, as the stream's last status gave it.
 type viewFrame struct{ width, pixels, page int }
 
-// readFrames reads the frames of a view's stream until it ends, keeping the newest.
-func readFrames(stream io.Reader) <-chan viewFrame {
+// readFrames reads the frames of a view's stream until it ends, keeping the newest, and every other
+// line in said.
+func readFrames(stream io.Reader, said *saidLines) <-chan viewFrame {
 	frames := make(chan viewFrame, 1)
 	go func() {
 		defer close(frames)
@@ -218,6 +240,7 @@ func readFrames(stream io.Reader) <-chan viewFrame {
 				page = msg.ViewportWidth
 			}
 			if msg.Type != "frame" {
+				said.add(data)
 				continue
 			}
 			picture, err := jpeg.DecodeConfig(bytes.NewReader(msg.Data))

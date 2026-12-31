@@ -16,6 +16,16 @@ import {
 const none = { altKey: false, ctrlKey: false, metaKey: false, shiftKey: false };
 
 describe('parseRelayLine', () => {
+  it('reads where the page takes text, or that nobody can say', () => {
+    const box = { x: 1, y: 2, width: 3, height: 4, kind: 'email' };
+    const said = JSON.stringify({ type: 'fields', focused: null, editable: [box] });
+    expect(parseRelayLine(said)).toEqual({
+      kind: 'fields',
+      fields: { focused: null, editable: [box] },
+    });
+    expect(parseRelayLine('{"type":"fields"}')).toEqual({ kind: 'fields', fields: null });
+  });
+
   it('turns a frame into a JPEG data URL with its page size', () => {
     const line = JSON.stringify({
       type: 'frame',
@@ -243,8 +253,16 @@ describe('textEvents', () => {
       modifiers: 0,
     });
     expect(events[2]).toMatchObject({ eventType: 'keyDown', text: '1' });
-    expect(textEvents('👩‍👩‍👧').filter((e) => e.eventType === 'keyDown')).toHaveLength(1);
     expect(textEvents('')).toEqual([]);
+  });
+
+  it('types an emoji whole, or in its parts when Chrome would refuse the key', () => {
+    const typed = (text: string) =>
+      textEvents(text).flatMap((e) => (e.eventType === 'keyDown' ? [e.key] : []));
+    expect(typed('👍')).toEqual(['👍']);
+    expect(typed('1️⃣')).toEqual(['1️⃣']);
+    expect(typed('👍🏽')).toEqual(['👍', '🏽']);
+    expect(typed('👩‍👧')).toEqual(['👩', '\u200D', '👧']);
   });
 });
 

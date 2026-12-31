@@ -50,7 +50,7 @@ describe('a page narrower than its browser’s window', () => {
     page(360);
     frame(500);
     expect(parseFloat(picture().style.width)).toBeCloseTo((500 / 360) * 100, 3);
-    expect(stage().className).toContain('overflow-hidden');
+    expect(stage().className).toContain('overflow-clip');
 
     // 720 pixels of stage show the 360 of the page; the picture goes on to 1000.
     layOut(picture(), 1000, 1352);
@@ -87,7 +87,8 @@ describe('a page narrower than its browser’s window', () => {
 });
 
 describe('the keyboard field', () => {
-  const field = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Mostra tastiera' });
+  const field = () =>
+    screen.getByRole<HTMLInputElement>('textbox', { name: 'Scrivi nella pagina' });
 
   it('is no place for the focus when the notice closes, or for anything but its button', async () => {
     openView();

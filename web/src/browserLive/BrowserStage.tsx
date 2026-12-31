@@ -1,9 +1,11 @@
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   type KeyboardEvent,
   type MouseEvent,
   type PointerEvent,
+  type ReactNode,
   type RefObject,
 } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -18,6 +20,7 @@ import {
   type FrameMeta,
   type TouchPoint,
 } from './liveInput';
+import type { PagePoint } from './softKeyboard';
 import type { LiveEvent } from './useBrowserLive';
 import { cn } from '@/lib/utils';
 
@@ -31,9 +34,13 @@ interface BrowserStageProps {
   readonly dimmed: boolean;
   /** What the phone's keyboard may cover without shrinking it. */
   readonly height: number | undefined;
+  /** How far up it stands for the keyboard, in pixels. */
+  readonly shift: number;
   readonly send: (event: LiveEvent) => void;
-  /** The field that brings up a phone's keyboard. */
-  readonly softKeys: RefObject<HTMLInputElement | null>;
+  /** A finger's tap, where it is on the page, inside the tap itself. */
+  readonly onTap: (point: PagePoint) => void;
+  readonly stage: RefObject<HTMLDivElement | null>;
+  readonly children: ReactNode;
 }
 
 /**
@@ -47,11 +54,13 @@ export function BrowserStage({
   driving,
   dimmed,
   height,
+  shift,
   send,
-  softKeys,
+  onTap,
+  stage,
+  children,
 }: BrowserStageProps) {
   const { t } = useTranslation();
-  const stage = useRef<HTMLDivElement>(null);
   const picture = useRef<HTMLImageElement>(null);
   const pointAt = (e: MouseEvent, map: typeof toViewport) => {
     const box = picture.current?.getBoundingClientRect();
@@ -64,12 +73,11 @@ export function BrowserStage({
     pointAt(e, inside ? toViewport : toViewportEdge),
   );
 
-  useEffect(() => {
-    if (!driving) return undefined;
-    const keys = softKeys.current;
-    stage.current?.focus({ preventScroll: true });
-    return () => keys?.blur();
-  }, [driving, softKeys]);
+  // With the control itself: an effect that came later would take the focus from a field.
+  useLayoutEffect(() => {
+    if (driving) stage.current?.focus({ preventScroll: true });
+  }, [driving, stage]);
+  const byFinger = useRef(false);
 
   const onMouse = (eventType: 'mousePressed' | 'mouseReleased') => (e: MouseEvent<HTMLElement>) => {
     const point = locate(e);
@@ -107,20 +115,31 @@ export function BrowserStage({
         const point = locate(e);
         if (point) send(wheelEvent(point, e.deltaX, e.deltaY));
       }}
-      onPointerDown={finger.down}
+      onPointerDown={(e) => {
+        byFinger.current = e.pointerType === 'touch';
+        finger.down(e);
+      }}
       onPointerMove={finger.move}
       onPointerUp={finger.up}
       onPointerCancel={finger.cancel}
+      // The last event of a tap: nothing after it takes the focus away again.
+      onClick={(e) => {
+        const point = byFinger.current ? locate(e) : null;
+        if (point) onTap(point);
+      }}
       onKeyDown={onKey('keyDown')}
       onKeyUp={onKey('keyUp')}
       onPaste={(e) => {
         e.preventDefault();
         if (driving) for (const ev of textEvents(e.clipboardData.getData('text/plain'))) send(ev);
       }}
-      style={height === undefined ? undefined : { height: `${String(height)}px` }}
+      style={{
+        height: height === undefined ? undefined : `${String(height)}px`,
+        transform: shift === 0 ? undefined : `translateY(${String(-shift)}px)`,
+      }}
       className={cn(
-        'relative min-h-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
-        driving ? 'touch-none overflow-hidden' : 'overflow-x-hidden overflow-y-auto',
+        'relative min-h-full transition-transform duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
+        driving ? 'touch-none overflow-clip' : 'overflow-x-hidden overflow-y-auto',
       )}
     >
       {frame === null ? null : (
@@ -133,35 +152,7 @@ export function BrowserStage({
           className={cn('block h-auto max-w-none select-none', dimmed && 'opacity-60')}
         />
       )}
-      <input
-        ref={softKeys}
-        disabled
-        onBlur={(e) => {
-          e.currentTarget.disabled = true;
-        }}
-        aria-label={t('browserLive.keyboard')}
-        tabIndex={-1}
-        autoCapitalize="off"
-        autoComplete="off"
-        autoCorrect="off"
-        spellCheck={false}
-        className="pointer-events-none absolute top-0 left-0 size-px opacity-0"
-        // Printable keys arrive through onInput (a phone's keyboard sends no usable key codes);
-        // only editing keys go as key events. Neither may bubble to the stage and be sent twice.
-        onKeyDown={(e) => {
-          e.stopPropagation();
-          if (e.key.length !== 1) onKey('keyDown')(e);
-        }}
-        onKeyUp={(e) => {
-          e.stopPropagation();
-          if (e.key.length !== 1) onKey('keyUp')(e);
-        }}
-        onInput={(e) => {
-          const input = e.currentTarget;
-          if (driving) for (const ev of textEvents(input.value)) send(ev);
-          input.value = '';
-        }}
-      />
+      {children}
     </div>
   );
 }

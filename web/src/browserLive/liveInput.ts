@@ -1,3 +1,5 @@
+import { readFields, type PageFields } from './softKeyboard';
+
 // Pure encoding for the live view of an agent-browser session (prd.md §12). The relay in the box
 // speaks agent-browser's stream protocol: frames and URL updates come out, mouse, keyboard
 // and touch events go in. Everything here is DOM-free so it can be mutation-tested.
@@ -15,6 +17,7 @@ export type RelayMessage =
   | { kind: 'frame'; src: string; meta: FrameMeta }
   | { kind: 'size'; pageWidth: number }
   | { kind: 'url'; url: string }
+  | { kind: 'fields'; fields: PageFields | null }
   | { kind: 'error'; reason: string }
   | { kind: 'other' };
 
@@ -38,6 +41,7 @@ export function parseRelayLine(line: string): RelayMessage {
     const pageWidth = Number(m.viewportWidth);
     return pageWidth > 0 ? { kind: 'size', pageWidth } : { kind: 'other' };
   }
+  if (m.type === 'fields') return { kind: 'fields', fields: readFields(m) };
   if (m.type === 'url' && typeof m.url === 'string') return { kind: 'url', url: m.url };
   // A `url` message comes only when the page navigates. A viewer that joins an open page learns
   // its address from the tab list the stream sends on connect (measured 2026-09-27).
@@ -165,11 +169,21 @@ export function keyEvent(e: KeyLike, eventType: 'keyDown' | 'keyUp') {
   };
 }
 
-/** Encodes text that arrives without key events (paste, a phone's soft keyboard). */
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+/** The longest text of a key that Chrome takes, in UTF-16 units: it refuses the whole key past it
+ *  (input_handler.cc, SetKeyboardEventText). */
+const KEY_TEXT = 3;
 
+/** What one key each can write: an emoji longer than that comes to the same in its code points. */
+function keyTexts(text: string): string[] {
+  return Array.from(graphemes.segment(text), ({ segment }) =>
+    segment.length > KEY_TEXT ? Array.from(segment) : [segment],
+  ).flat();
+}
+
+/** Encodes text that arrives without key events (paste, a phone's soft keyboard). */
 export function textEvents(text: string) {
-  return Array.from(graphemes.segment(text), (s) => s.segment).flatMap((ch) => [
+  return keyTexts(text).flatMap((ch) => [
     {
       type: 'input_keyboard' as const,
       eventType: 'keyDown' as const,

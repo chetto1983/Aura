@@ -98,10 +98,10 @@ describe('BrowserLivePage', () => {
 
   it('types soft-keyboard text once, never also as a bubbled key event', async () => {
     await renderInControl();
-    const soft = screen.getByRole('textbox', { name: /show keyboard/i });
+    const soft = screen.getByRole('textbox', { name: 'Type into the page' });
     fireEvent.keyDown(soft, { key: 'x', keyCode: 229 });
     fireEvent.input(soft, { target: { value: 'x' } });
-    fireEvent.keyDown(soft, { key: 'Backspace', code: 'Backspace', keyCode: 8 });
+    fireEvent.keyDown(soft, { key: 'Enter', code: 'Enter', keyCode: 13 });
 
     await waitFor(() => {
       expect(live.sent('input')).toHaveLength(3);
@@ -109,7 +109,7 @@ describe('BrowserLivePage', () => {
     expect(live.sent('input').map((e) => [e.eventType, e.key])).toEqual([
       ['keyDown', 'x'],
       ['keyUp', 'x'],
-      ['keyDown', 'Backspace'],
+      ['keyDown', 'Enter'],
     ]);
   });
 

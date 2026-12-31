@@ -19,6 +19,9 @@ const (
 	touchFrameRate = `{"type":"config","maxFps":15}`
 	mouseFrameRate = `{"type":"config","maxFps":30}`
 	postPhone      = `{"width":360,"height":676,"touch":true}`
+	heldByFinger   = `{"type":"hold","on":true,"touch":true}`
+	heldByMouse    = `{"type":"hold","on":true,"touch":false}`
+	letGo          = `{"type":"hold","on":false,"touch":true}`
 )
 
 // postBrowser posts body to one of a session's routes and returns the status and the error code.
@@ -68,7 +71,10 @@ func TestBrowserInputNeedsControl(t *testing.T) {
 
 	wantPost(t, srv, "control", `{"held":true}`, http.StatusNoContent, "")
 	wantPost(t, srv, "input", keyEvent, http.StatusNoContent, "")
-	waitFor(t, "the key to reach the relay", func() bool { return len(relay.received(0)) == 1 })
+	waitFor(t, "the key to reach the relay", func() bool {
+		got := relay.received(0)
+		return len(got) == 2 && got[0] == heldByMouse && strings.Contains(got[1], "keyDown")
+	})
 
 	wantPost(t, srv, "control", `{"held":false}`, http.StatusNoContent, "")
 	wantPost(t, srv, "input", keyEvent, http.StatusConflict, "not_in_control")
@@ -94,10 +100,10 @@ func TestBrowserConfigIsNotTakenFromThePage(t *testing.T) {
 	defer stream.close()
 	stream.next(t)
 	wantPost(t, srv, "control", `{"held":true}`, http.StatusNoContent, "")
-	for _, line := range []string{`{"type":"config","maxFps":120}`, viewPhone, viewReset} {
+	for _, line := range []string{`{"type":"config","maxFps":120}`, viewPhone, viewReset, heldByFinger} {
 		wantPost(t, srv, "input", line, http.StatusBadRequest, "input_type_not_allowed")
 	}
-	if got := relay.received(0); len(got) != 0 {
+	if got := relay.received(0); !slices.Equal(got, []string{heldByMouse}) {
 		t.Fatalf("a server's message came from the page: %q", got)
 	}
 }
@@ -211,7 +217,7 @@ func TestBrowserStreamEndResetsTheSize(t *testing.T) {
 		wantPost(t, srv, "control", `{"held":true}`, http.StatusNoContent, "")
 		stream.close()
 		waitFor(t, "the relay to end", relay.ended(0))
-		if got := relay.received(0); !slices.Equal(got, []string{touchFrameRate, viewPhone, viewReset}) {
+		if got := relay.received(0); !slices.Equal(got, []string{touchFrameRate, viewPhone, heldByFinger, viewReset}) {
 			t.Fatalf("the relay received %q, want the reset last", got)
 		}
 		if relay.handle(0).killedRunning.Load() {
@@ -306,4 +312,30 @@ func TestBrowserTwoViewersRacingLeaveOneOwner(t *testing.T) {
 	if resets != 1 {
 		t.Fatalf("%d relays gave the size back, want the last viewer's alone: %q, %q", resets, relay.received(0), relay.received(1))
 	}
+}
+
+// The relay reads the page's fields only while a person holds the page with a finger, so it is told
+// when that begins and when it ends.
+func TestBrowserHoldReachesTheRelay(t *testing.T) {
+	relay := &echoRelay{}
+	srv, _ := viewedBrowserServer(t, relay)
+	stream := openBrowserStream(t, srv, "alice", "portal")
+	defer stream.close()
+	stream.next(t)
+	want := []string{}
+	post := func(route, body string, lines ...string) {
+		t.Helper()
+		wantPost(t, srv, route, body, http.StatusNoContent, "")
+		want = append(want, lines...)
+		waitFor(t, "the relay to hear of "+body, func() bool { return slices.Equal(relay.received(0), want) })
+	}
+
+	post("control", `{"held":true}`, heldByMouse)
+	// A view that takes control as it opens says only afterwards that a finger is on it.
+	post("view", postPhone, touchFrameRate, viewPhone, heldByFinger)
+	post("view", postPhone, touchFrameRate, viewPhone)
+	post("view", `{"reset":true}`, viewReset)
+	post("control", `{"held":false}`, letGo)
+	post("view", `{"width":1280,"height":240}`, mouseFrameRate, `{"type":"view","width":1280,"height":240}`)
+	post("control", `{"held":true}`, heldByMouse)
 }

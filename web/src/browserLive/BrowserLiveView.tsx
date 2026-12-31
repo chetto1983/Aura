@@ -6,9 +6,10 @@ import { TOUCH_QUERY } from '../shell/mediaQueries';
 import { BrowserStage } from './BrowserStage';
 import { controlNoticeSeen } from './controlNotice';
 import { FirstControlNotice } from './FirstControlNotice';
+import { KeyboardFields } from './KeyboardFields';
 import { siteName } from './liveInput';
-import { showKeyboard } from './softKeyboard';
 import { useBrowserLive } from './useBrowserLive';
+import { useSoftKeyboard } from './useSoftKeyboard';
 import { useViewSize } from './useViewSize';
 import { Dot } from '@/components/Dot';
 import { Button } from '@/components/ui/button';
@@ -37,8 +38,28 @@ export function BrowserLiveView({ session, onClose }: BrowserLiveViewProps) {
   const [touch] = useState(() => window.matchMedia(TOUCH_QUERY).matches);
   const live = state.phase === 'live';
   const driving = live && state.driving;
-  const { space, height } = useViewSize({ live, wanted: driving || !desktop, touch, resize });
-  const softKeys = useRef<HTMLInputElement>(null);
+  const { space, seen, height } = useViewSize({
+    live,
+    wanted: driving || !desktop,
+    touch,
+    resize,
+  });
+  const stage = useRef<HTMLDivElement>(null);
+  const keyboard = useSoftKeyboard({
+    active: driving && touch,
+    fields: state.fields,
+    space:
+      seen && height !== undefined && state.meta
+        ? {
+            width: seen.width,
+            visible: seen.height,
+            height,
+            pageWidth: state.meta.deviceWidth * state.share,
+          }
+        : null,
+    stage,
+    send,
+  });
 
   const alone = session.startsWith(PRIVATE_SIGN_IN);
   const [taking, setTaking] = useState(alone);
@@ -135,7 +156,8 @@ export function BrowserLiveView({ session, onClose }: BrowserLiveViewProps) {
         {desktop ? closeButton : null}
       </header>
 
-      <div ref={space} className="relative min-h-0 flex-1 overflow-hidden">
+      {/* Cut and not hidden: a phone scrolls what is hidden to show the field its keyboard is for. */}
+      <div ref={space} className="relative min-h-0 flex-1 overflow-clip">
         <BrowserStage
           frame={state.frame}
           meta={state.meta}
@@ -143,9 +165,13 @@ export function BrowserLiveView({ session, onClose }: BrowserLiveViewProps) {
           driving={driving}
           dimmed={!live}
           height={height}
+          shift={keyboard.shift}
           send={send}
-          softKeys={softKeys}
-        />
+          onTap={keyboard.tap}
+          stage={stage}
+        >
+          <KeyboardFields {...keyboard.fields} />
+        </BrowserStage>
         {live ? null : (
           <p
             role="status"
@@ -165,15 +191,21 @@ export function BrowserLiveView({ session, onClose }: BrowserLiveViewProps) {
             {takeOver}
           </div>
         ) : null}
-        {driving && (touch || !desktop) ? (
+        {keyboard.button ? (
           <Button
             type="button"
             variant="secondary"
             size="icon"
             aria-label={t('browserLive.keyboard')}
-            onClick={() => {
-              showKeyboard(softKeys.current);
+            aria-pressed={keyboard.up}
+            // The focus stays where it is, or pressing it would close the keyboard to open it again.
+            onPointerDown={(e) => {
+              e.preventDefault();
             }}
+            onMouseDown={(e) => {
+              e.preventDefault();
+            }}
+            onClick={keyboard.toggle}
             className="absolute right-3 bottom-3 rounded-full shadow-[var(--shadow-drawer)]"
           >
             <Keyboard aria-hidden="true" className="size-5" />

@@ -54,6 +54,8 @@ type browserViewer struct {
 	// sized records that the page has a size this view asked for, which its end undoes. A viewer
 	// that takes the session inherits it with the page.
 	sized atomic.Bool
+	// touch records that a finger is on the view, as its last size said.
+	touch atomic.Bool
 }
 
 // browserTakenOver is the line a replaced viewer's stream ends with; the cockpit already maps

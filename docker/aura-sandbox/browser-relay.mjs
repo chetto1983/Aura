@@ -8,7 +8,7 @@ import readline from "node:readline";
 import { setTimeout as sleep } from "node:timers/promises";
 
 // What the cockpit's page may send, which Aura's server checks first, goes to the stream as it
-// is. `config`, `view` and `view_reset` are the server's own. Anything else is dropped.
+// is. `config`, `view`, `view_reset` and `hold` are the server's own. Anything else is dropped.
 const INPUT_TYPES = new Set(["input_mouse", "input_keyboard", "input_touch"]);
 // The page's size when no view asks for another: agent-browser's own at launch, whose frames
 // measured 1280x577 (2026-09-26).
@@ -60,7 +60,12 @@ let closing = false;
 let opened = false;
 ws.onerror = () => closing || fail(opened ? "stream_closed" : "stream_unreachable");
 ws.onclose = () => (closing ? process.exit(0) : fail("stream_closed"));
-ws.onmessage = (ev) => process.stdout.write(ev.data + "\n");
+// The daemon tells every stream each command it runs, and its result. Those of the readings of the
+// fields, below, are this process's own business: they carry its id.
+const FIELDS_ID = "aura-fields";
+ws.onmessage = (ev) => {
+  if (!ev.data.includes(FIELDS_ID)) process.stdout.write(ev.data + "\n");
+};
 await new Promise((resolve) => {
   ws.onopen = () => {
     opened = true;
@@ -75,14 +80,18 @@ await new Promise((resolve) => {
 // dropped: the page keeps the size it has.
 const ARRIVAL_MS = 100;
 const origin = `http://127.0.0.1:${port}`;
-const setViewport = ({ width, height }) =>
+const command = (body) =>
   fetch(`${origin}/api/command`, {
     method: "POST",
     headers: { "content-type": "application/json", origin },
-    body: JSON.stringify({ action: "viewport", width, height, deviceScaleFactor: 1 }),
+    body: JSON.stringify(body),
   })
-    .then((res) => res.arrayBuffer())
+    .then((res) => res.json())
     .catch(() => undefined);
+// The scale is the browser's own (agent-browser.sh): at any other the page of a frame from another
+// site is laid out twice as wide as the frame, and a captcha is cut in half (measured 2026-12-31).
+const setViewport = ({ width, height }) =>
+  command({ action: "viewport", width, height, deviceScaleFactor: 2 });
 let wanted = null;
 let sizing = null;
 const sendSizes = async () => {
@@ -135,11 +144,154 @@ const touch = async ({ took, ...msg }, came) => {
   finger = { points, due };
 };
 
+// Where the page takes text, read in the page itself: a phone opens its keyboard only in the tap, so
+// the cockpit must know beforehand. Boxes and kinds, never a value, a label or a name. The focus is a
+// `frame` where it cannot be seen or tapped: in another site's frame, in a closed shadow root, in a
+// field of no size.
+const pageFields = () => {
+  // Aura had chosen a frame for her own commands, and this one runs there: its boxes are not the page's.
+  if (self !== top) throw new Error("not the page");
+  const LEAST = 4;
+  const TYPES = {
+    text: "text", search: "search", email: "email", url: "url", tel: "tel", password: "password",
+    number: "number", date: "number", "datetime-local": "number", month: "number", time: "number", week: "number",
+  };
+  const MODES = { numeric: "number", decimal: "number", tel: "tel", email: "email", url: "url", search: "search" };
+  const kindOf = (el) => {
+    if (el.hasAttribute("contenteditable") && el.isContentEditable) return "multiline";
+    if (el.localName !== "input" && el.localName !== "textarea") return null;
+    if (el.readOnly || el.matches(":disabled")) return null;
+    if (el.localName === "textarea") return "multiline";
+    return el.type === "text" ? (MODES[el.inputMode] ?? "text") : (TYPES[el.type] ?? null);
+  };
+  // Under a banner or a dialog, what a finger would touch there has nothing to do with the field. A
+  // label does, and so does what is drawn over the field beside it.
+  const covered = (root, el, x, y) => {
+    const hit = root.elementFromPoint(x, y);
+    if (hit === null || hit.contains(el) || el.contains(hit)) return false;
+    return hit.closest("label")?.control !== el && !hit.parentElement?.contains(el);
+  };
+  const editable = [];
+  // `at` is where the root's own corner is on the page, and the part of the page it is seen in.
+  const visit = (root, at) => {
+    for (const el of root.querySelectorAll("*")) {
+      if (editable.length === 100) return;
+      if (el.shadowRoot) visit(el.shadowRoot, at);
+      const kind = kindOf(el);
+      const inner = el.localName === "iframe" ? el.contentDocument : null;
+      if (kind === null && inner === null) continue;
+      const box = el.getBoundingClientRect();
+      const left = Math.max(at.left, at.x + box.left);
+      const top = Math.max(at.top, at.y + box.top);
+      const right = Math.min(at.right, at.x + box.right);
+      const bottom = Math.min(at.bottom, at.y + box.bottom);
+      if (right - left <= LEAST || bottom - top <= LEAST) continue;
+      if (!el.checkVisibility({ visibilityProperty: true })) continue;
+      if (inner !== null) {
+        const corner = { x: at.x + box.left + el.clientLeft, y: at.y + box.top + el.clientTop };
+        visit(inner, { ...corner, left, top, right, bottom });
+      } else if (!covered(root, el, (left + right) / 2 - at.x, (top + bottom) / 2 - at.y))
+        editable.push({ x: left, y: top, width: right - left, height: bottom - top, kind });
+    }
+  };
+  visit(document, { x: 0, y: 0, left: 0, top: 0, right: innerWidth, bottom: innerHeight });
+
+  let el = document.activeElement;
+  let [x, y] = [0, 0];
+  for (let inner = el; inner; ) {
+    el = inner;
+    inner = el.shadowRoot?.activeElement;
+    if (el.localName === "iframe" && el.contentDocument) {
+      const frame = el.getBoundingClientRect();
+      x += frame.left + el.clientLeft;
+      y += frame.top + el.clientTop;
+      inner = el.contentDocument.activeElement;
+    }
+  }
+  const kind = el && kindOf(el);
+  const unseen = el && (el.localName === "iframe" || (el.localName.includes("-") && !el.shadowRoot));
+  if (!kind && !unseen) return { focused: null, editable };
+  const box = el.getBoundingClientRect();
+  const small = box.width <= LEAST || box.height <= LEAST;
+  const [width, height] = [Math.max(1, box.width), Math.max(1, box.height)];
+  const focused = { x: x + box.left, y: y + box.top, width, height, kind: kind && !small ? kind : "frame" };
+  return { focused, editable };
+};
+const FIELDS_SCRIPT = `(${pageFields})()`;
+
+// The page can answer anything, its own text included: only numbers and a kind known here go out.
+const KINDS = new Set(["text", "password", "email", "url", "tel", "search", "number", "multiline", "frame"]);
+const field = (said) => {
+  const [x, y, width, height] = [said?.x, said?.y, said?.width, said?.height].map(Math.round);
+  if (![x, y, width, height].every(Number.isFinite) || width <= 0 || height <= 0) return null;
+  return { x, y, width, height, kind: KINDS.has(said.kind) ? said.kind : "text" };
+};
+const readFields = async () => {
+  const said = (await command({ id: FIELDS_ID, action: "evaluate", script: FIELDS_SCRIPT }))?.data?.result;
+  if (!Array.isArray(said?.editable)) return null;
+  return { focused: field(said.focused), editable: said.editable.slice(0, 100).map(field).filter(Boolean) };
+};
+
+// The fields are read just after what a person does, and twice a second while they do it. A command
+// also puts off agent-browser's saving of the sign-ins, which waits for two seconds without one: read
+// twice a second, a page saved nothing in 12 s, against 5 times unread and 4 read every 2.5 s
+// (measured 2026-12-31). So a page nobody has touched for a while is read that slowly.
+const AFTER_INPUT_MS = 100;
+const IN_USE_MS = 500;
+const UNTOUCHED_MS = 2500;
+const LEFT_ALONE_MS = 5000;
+let touchedAt = 0;
+let wake = () => {};
+const touched = () => {
+  touchedAt = performance.now();
+  wake();
+};
+const pause = (readAt) =>
+  new Promise((resolve) => {
+    const now = performance.now();
+    const due = now + (now - touchedAt < LEFT_ALONE_MS ? IN_USE_MS : UNTOUCHED_MS);
+    let timer = setTimeout(resolve, due - now);
+    wake = () => {
+      clearTimeout(timer);
+      timer = setTimeout(resolve, Math.min(AFTER_INPUT_MS, due - performance.now()));
+    };
+    if (touchedAt > readAt) wake();
+  });
+
+// One reading at a time, beside everything else: while the page is stuck it waits, and what a person
+// does goes on. A page that cannot be read says so with no boxes, unless it was only between two
+// documents.
+let watch = null;
+const watchFields = async (mine) => {
+  let last = "";
+  let missed = false;
+  while (watch === mine) {
+    const readAt = performance.now();
+    const fields = await readFields();
+    const line = JSON.stringify({ type: "fields", ...fields });
+    if (watch === mine && line !== last && (fields !== null || missed)) {
+      process.stdout.write(line + "\n");
+      last = line;
+    }
+    missed = fields === null;
+    await pause(readAt);
+  }
+};
+const hold = (msg) => {
+  const wanted = msg.on === true && msg.touch === true;
+  if (wanted === (watch !== null)) return;
+  watch = wanted ? {} : null;
+  touchedAt = performance.now();
+  if (wanted) void watchFields(watch);
+};
+
 // Everything a person does reaches the page in the order it was done.
 let played = Promise.resolve();
 const play = (msg) => {
   const came = performance.now();
-  played = played.then(() => (msg.type === "input_touch" ? touch(msg, came) : ws.send(JSON.stringify(msg))));
+  played = played
+    .then(() => (msg.type === "input_touch" ? touch(msg, came) : ws.send(JSON.stringify(msg))))
+    .then(touched);
 };
 
 for await (const line of readline.createInterface({ input: process.stdin })) {
@@ -151,9 +303,11 @@ for await (const line of readline.createInterface({ input: process.stdin })) {
   }
   if (msg?.type === "view") resize(msg);
   else if (msg?.type === "view_reset") resize(OWN_SIZE);
+  else if (msg?.type === "hold") hold(msg);
   else if (msg?.type === "config") ws.send(JSON.stringify(msg));
   else if (INPUT_TYPES.has(msg?.type)) play(msg);
 }
+watch = null;
 await played;
 // A viewer cut off with a finger down would leave it pressed on the page.
 await touch({ type: "input_touch", eventType: "touchCancel", touchPoints: [] }, performance.now());

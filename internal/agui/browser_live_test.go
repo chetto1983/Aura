@@ -226,6 +226,9 @@ func TestBrowserLiveRelaysFramesAndInput(t *testing.T) {
 		t.Fatalf("first frame = %s, want the relay's status line", got)
 	}
 	takeBrowserControl(t, srv, "alice", "login")
+	if got := stream.next(t); !strings.Contains(got, heldByMouse) {
+		t.Fatalf("echo = %s, want the relay told of the hold first", got)
+	}
 	if code := postBrowserInput(t, srv, "alice", "login", "application/json", keyEvent); code != http.StatusNoContent {
 		t.Fatalf("input status = %d, want 204", code)
 	}
@@ -280,6 +283,9 @@ func TestBrowserLiveSecondViewerTakesOver(t *testing.T) {
 		t.Fatal("the first viewer's stream never ended")
 	}
 	takeBrowserControl(t, srv, "alice", "login")
+	if got := second.next(t); !strings.Contains(got, heldByMouse) {
+		t.Fatalf("echo = %s, want the relay told of the hold first", got)
+	}
 	if code := postBrowserInput(t, srv, "alice", "login", "application/json", keyEvent); code != http.StatusNoContent {
 		t.Fatalf("input to the new viewer = %d, want 204", code)
 	}

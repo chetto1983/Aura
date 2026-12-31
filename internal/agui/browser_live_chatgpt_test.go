@@ -40,3 +40,20 @@ func TestChatGPTBrowserStreamDoesNotCacheUnauthorizedMetadata(t *testing.T) {
 		t.Fatal("login metadata boundary lost")
 	}
 }
+
+func TestPrivateBrowserKeepsThePagesFields(t *testing.T) {
+	lines := newBrowserLines()
+	sink := &browserLineSink{lines: lines, privateLogin: true}
+	said := `{"editable":[{"height":40,"kind":"email","width":300,"x":-3,"y":120}],"focused":{"height":40,"kind":"frame","width":300,"x":30,"y":120},"type":"fields"}`
+	if _, err := sink.Write([]byte(said + "\n")); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case line := <-lines.rest:
+		if string(line) != said {
+			t.Fatalf("the fields reach the viewer as %s, want %s", line, said)
+		}
+	default:
+		t.Fatal("the fields did not go out in order with the other lines")
+	}
+}

@@ -49,6 +49,12 @@ func (s *Server) handleBrowserView(w http.ResponseWriter, r *http.Request) {
 		writeJSONStatus(w, http.StatusConflict, map[string]string{"error": "no_live_view"})
 		return
 	}
+	// A view that opens already in control says only now that a finger is on it.
+	if !body.Reset && viewer.touch.Swap(body.Touch) != body.Touch && s.hasBrowserControl(r.Context(), session, viewer) &&
+		s.tellBrowserHold(r.Context(), session, viewer) != nil {
+		writeJSONStatus(w, http.StatusConflict, map[string]string{"error": "no_live_view"})
+		return
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 

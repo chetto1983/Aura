@@ -44,8 +44,8 @@ function keyboardTook(from: Box, to: Box): boolean {
 
 /**
  * Asks for the page to be as large as the space it is shown in for as long as `wanted`, and gives
- * it its own size back when that ends. Returns the ref of the space, and the height the stage
- * keeps: the keyboard lies over the page and takes none of it away.
+ * it its own size back when that ends. Returns the ref of the space, what is in sight of it now, and
+ * the height the stage keeps: the keyboard lies over the page and takes none of it away.
  */
 export function useViewSize({
   live,
@@ -57,7 +57,12 @@ export function useViewSize({
   readonly wanted: boolean;
   readonly touch: boolean;
   readonly resize: (size: ViewSize | null, done?: (accepted: boolean) => void) => void;
-}): { readonly space: RefCallback<HTMLElement>; readonly height: number | undefined } {
+}): {
+  readonly space: RefCallback<HTMLElement>;
+  readonly seen: Box | null;
+  readonly height: number | undefined;
+} {
+  const [seen, setSeen] = useState<Box | null>(null);
   const [box, setBox] = useState<Box | null>(null);
   const space = useCallback(
     (node: HTMLElement | null) => {
@@ -65,9 +70,10 @@ export function useViewSize({
       let settle: ReturnType<typeof setTimeout> | undefined;
       const observer = new ResizeObserver((entries) => {
         clearTimeout(settle);
-        const seen = entries.at(-1)?.contentRect;
-        if (seen === undefined || seen.width <= 0 || seen.height <= 0) return;
-        const next = { width: seen.width, height: seen.height };
+        const rect = entries.at(-1)?.contentRect;
+        if (rect === undefined || rect.width <= 0 || rect.height <= 0) return;
+        const next = { width: rect.width, height: rect.height };
+        setSeen(next);
         settle = setTimeout(() => {
           setBox((now) => (touch && now !== null && keyboardTook(now, next) ? now : next));
         }, SETTLE_MS);
@@ -106,5 +112,5 @@ export function useViewSize({
     });
   }, [box, live, resize, touch, wanted]);
 
-  return { space, height: box?.height };
+  return { space, seen, height: box?.height };
 }

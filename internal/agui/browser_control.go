@@ -2,6 +2,7 @@ package agui
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
 
@@ -43,6 +44,17 @@ func (s *Server) releaseBrowserControl(ctx context.Context, session string, view
 	}
 }
 
+// tellBrowserHold tells the viewer's relay whether a person holds the page, and with a finger or
+// not: for a finger the relay reads where the page takes text. The registry is read under the lock
+// that orders the relay's lines, so the last one says how things are.
+func (s *Server) tellBrowserHold(ctx context.Context, session string, viewer *browserViewer) error {
+	viewer.mu.Lock()
+	defer viewer.mu.Unlock()
+	_, err := fmt.Fprintf(viewer.in, "{\"type\":\"hold\",\"on\":%t,\"touch\":%t}\n",
+		s.hasBrowserControl(ctx, session, viewer), viewer.touch.Load())
+	return err
+}
+
 // handleBrowserControl takes or releases the caller's own viewer's hold: {"held": true} takes the
 // page, {"held": false} hands it back to the agent.
 func (s *Server) handleBrowserControl(w http.ResponseWriter, r *http.Request) {
@@ -62,14 +74,17 @@ func (s *Server) handleBrowserControl(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Only while the viewer is the session's: a hold taken for one that has just left would
-	// never end.
-	if !s.browserViewers.withCurrent(browserViewerKey(r.Context(), session), func(viewer *browserViewer) {
+	// never end. The relay is told outside: it may be slow to listen, and every other viewer would
+	// wait.
+	var viewer *browserViewer
+	if !s.browserViewers.withCurrent(browserViewerKey(r.Context(), session), func(current *browserViewer) {
+		viewer = current
 		if *body.Held {
 			s.holdBrowserControl(r.Context(), session, viewer)
 		} else {
 			s.releaseBrowserControl(r.Context(), session, viewer)
 		}
-	}) {
+	}) || s.tellBrowserHold(r.Context(), session, viewer) != nil {
 		writeJSONStatus(w, http.StatusConflict, map[string]string{"error": "no_live_view"})
 		return
 	}

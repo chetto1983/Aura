@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { pageShare, parseRelayLine, touchEvent, type FrameMeta } from './liveInput';
+import type { PageFields } from './softKeyboard';
 
 type LivePhase = 'connecting' | 'live' | 'ended';
 
@@ -18,6 +19,8 @@ interface LiveState {
    * over").
    */
   driving: boolean;
+  /** Where the page takes text, told only while a finger drives it; null when nobody can say. */
+  fields: PageFields | null;
 }
 
 /** The size asked for the page, in CSS pixels, and whether a finger will be on it. */
@@ -43,6 +46,7 @@ const initial: LiveState = {
   url: '',
   reason: '',
   driving: false,
+  fields: null,
 };
 
 function ended(state: LiveState, reason: string): LiveState {
@@ -109,6 +113,7 @@ export function useBrowserLive(session: string): {
         const share = pageShare(msg.meta.deviceWidth, pageWidth);
         setState((s) => ({ ...s, phase: 'live', frame: msg.src, meta: msg.meta, share }));
       } else if (msg.kind === 'url') setState((s) => ({ ...s, url: msg.url }));
+      else if (msg.kind === 'fields') setState((s) => ({ ...s, fields: msg.fields }));
       else if (msg.kind === 'error') {
         source.close();
         setState((s) => ended(s, msg.reason));
@@ -144,8 +149,13 @@ export function useBrowserLive(session: string): {
         let res = await ask();
         if (lost(route, res)) res = await ask();
         const accepted = res?.ok === true;
-        if (accepted && route === 'control')
-          setState((s) => (s.phase === 'ended' ? s : { ...s, driving: body.held === true }));
+        if (accepted && route === 'control') {
+          const driving = body.held === true;
+          // The fields of a page just taken may be here before this answer.
+          setState((s) =>
+            s.phase === 'ended' ? s : { ...s, driving, fields: driving ? s.fields : null },
+          );
+        }
         // A size that is refused leaves the page as it is, and nothing is said.
         if (res?.status === 409 && route !== 'view') {
           const handedBack = (await refusal(res)) === 'not_in_control';
