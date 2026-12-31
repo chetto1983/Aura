@@ -41,7 +41,7 @@ func buttonTexts(rows [][]tele.InlineButton) string {
 func TestAMessageIsAnsweredWithInviaAndNonInviare(t *testing.T) {
 	t.Parallel()
 	const longer = "Approva mail__send_message per questa conversazione|Approva sempre, anche nei task: mail__send_message"
-	const reach = "Invia sempre questo tipo di messaggi, a chiunque, in questa conversazione|Invia sempre questo tipo di messaggi, a chiunque, anche nei task"
+	const reach = "Invia sempre in questa chat, a chiunque|Invia sempre, anche nei task, a chiunque"
 	short := messageCard("to: a@example.net")
 	unmarked := short
 	unmarked.Message = false

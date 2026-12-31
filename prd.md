@@ -5029,6 +5029,20 @@ the box stands over the keyboard and the page scrolls to the part it is about.
 *Not proven:* an iPhone, a real loss of signal. Writing directly in the page is out: the page is built from a source in
 the agent's box, and the next build would drop it.
 
+**2026-12-31: a message's card is in a person's words, and says what kind of message leaves.** Measured on the lab
+VM in the cockpit and on Telegram (`docs/superpowers/verification/2026-12-31-before-the-week-of-use.md`):
+- **The server says the kind**, in `_meta.message_kind`: `new`, `reply`, `forward`, `invitation`, `invitation_update`,
+  `invitation_answer`. A forward sends the whole original with its attachments and showed the same lines as a reply. A
+  kind Aura does not know keeps the server's own title on the card.
+- **The server says which argument names an id**, in `_meta.named_by`, and refuses a call whose name is not that id's.
+  The card shows the name and leaves the id out. When the name is missing, hidden or not text, the id stays.
+- **Aura has words for arguments, never for a server or a tool.** They go by the argument's name, whichever server takes
+  it; one with no word keeps its own.
+- **A longer yes says that it reaches anyone.** It is still keyed on the tool alone.
+
+*Not proven:* an invitation, a change or an answer to an invitation that really leaves; a server other than Gofer that
+declares these keys.
+
 **2026-12-24: a message is corrected in its approval card, and an approval is answered in the panel.**
 Measured on the lab VM on 2026-12-23 and 2026-12-24, in the operator's cockpit
 (`docs/superpowers/verification/2026-12-23-edit-before-sending.md`):
@@ -7605,6 +7619,8 @@ stayed, and an old alert's button answers "Avviso non più disponibile"
 | Nessuna notifica | the main chat only: no push, nothing on Telegram |
 | Any other | Telegram when it is linked, as before; the main chat when it is not |
 
+- **"Prepara il sollecito" asks to send, not to prepare (2026-12-31).** Asked to prepare one, the model saved a draft
+  five times out of five; "Manda un sollecito" gave the card that sends four times out of four.
 - A subject is a stranger's text. In the chat it is drawn, copied and read aloud as plain words: the server fences it as
   `quoted`, and the page makes no link, picture or Markdown of it.
 - **What this does not show:** a notice already queued when the person chooses "Nessuna notifica" still goes out; an

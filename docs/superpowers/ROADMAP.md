@@ -19,12 +19,15 @@ code to write waits only for a run or a measurement.
 ### In progress
 
 One permanent chat per person, the first of the three plans of its
-[spec](specs/2026-12-27-main-chat-and-call-design.md), closed on 2026-12-30 ([run](verification/2026-12-27-main-chat.md)); [background-work](plans/2026-12-30-background-work.md) follows, with its Tasks 1 and 2 only:
-the job outside the chat, and its result once with its files.
+[spec](specs/2026-12-27-main-chat-and-call-design.md), closed on 2026-12-30 ([run](verification/2026-12-27-main-chat.md)). Tasks 1 and 2 of [background-work](plans/2026-12-30-background-work.md), the job
+outside the chat and its result once with its files, are done, checked live and published ([run](verification/2026-12-30-background-work.md)).
+
+**The week of real use is next.** All of it was published and green on 2026-12-31. Before the first day: the fixes found on 2026-12-31
+([run](verification/2026-12-31-before-the-week-of-use.md)) published, and the lab VM back on the published images.
 
 The operator agreed the order on 2026-12-27: Strumenti and the proposals, both closed that day, then one main chat
 (closed on 2026-12-30), its background work and its call (Next, 7), then a week of real use. On 2026-12-30 they brought
-the week forward ("non vedo più la fine"): background-work is published after its Task 2, then the week starts, with the
+the week forward ("non vedo più la fine"): it starts after background-work's Task 2, with the
 operator and one more person, no new page, and fixes only for what blocks them. background-work's Tasks 3 and 4 and the
 call are done after the week, and only if they were missed in it. What nobody touched is removed, and a new version is cut. settings-redesign-2b and the rest of Next 4 come after that week.
 
@@ -48,6 +51,7 @@ No plan is open: the CRM in Go closed on 2026-12-30. The CMMS comes after the we
 | Plan | What is left |
 |---|---|
 | [settings-redesign-2b](plans/2026-12-24-settings-redesign-2b.md) | Not started, three tasks: Persone and Telegram, Accesso remoto, signing out with unsaved text. After the week of use |
+| [browser-view](plans/2026-12-31-browser-view.md) | Written on 2026-12-31, waiting for the operator's word to start. Five tasks: the live browser usable on a phone |
 | [daily-briefing](plans/2026-10-30-daily-briefing.md) (item 5) | Five working days against the no-model baseline. One run from chat passed on 2026-12-14 |
 | [documents-3-the-rest](plans/2026-12-30-documents-3-the-rest.md) | Cut by the operator on 2026-12-30. Task 1, why a file cannot be read, is done with the page. The other five (a second try soon after a service fails, electronic invoices, photographed papers, a link for one paper, the fields set from the chat) wait for the end of the week of use, and each is done only if somebody missed it |
 | [work-board](plans/2026-10-09-work-board.md) (item 3) | A run on a phone; a week of real use |
@@ -136,7 +140,7 @@ Agreed by the four sessions on 2026-12-27, at the operator's request. It changes
 
 | Session | Now | Then | After the week of use |
 |---|---|---|---|
-| Main chat | background-work, Tasks 1 and 2 | The fixes of the week of use | What the week missed of background-work and the call (Next 7 with 5); settings-redesign-2b, the rail on a desktop (Next 1), Memoria and the icons (Next 4, 6) |
+| Main chat | The fixes of the week of use | | What the week missed of background-work and the call (Next 7 with 5); settings-redesign-2b, the rail on a desktop (Next 1), Memoria and the icons (Next 4, 6) |
 | Idee di design | The Gofer fork and its upstream PRs; a copy of the mail data before an update that changes its store (Gofer 0.30.0-aura.7 has no way back, and nothing makes one); the fixes of the week of use; what phone notifications 1 and 2 owe | embedding-burst | The Feed page (Next 7, 8); the scheduled task's card (Next 3) |
 | CRM | The CRM in the week of real use | | The CMMS, its first plan |
 | Plans and roadmap | The weekly scan, the pins and Dependabot; the rows that wait only for a measurement | vision-large-photo-resize; unified-tool-approval case 3, after asking the operator | The rest of the 100 people (Next 11) |
@@ -170,7 +174,13 @@ Free for whoever ends first: mcp-elicitation-question-card, context-breakdown, O
   - a push that arrives on its second try still leaves "Non sono riuscita ad avvisarti" in the chat;
   - names saved as "Ditta: ..." before 2026-12-30 stay as they are;
   - seen beside Muse: text files have no drawn preview; "Testo" of a scan holds the reader's descriptions in English. Another prompt would read every scan again, and pay for it;
-  - the approval card of a connector's tool shows the server's own English names ("Send a message", "subject"), and "Promuovi" on a chat's attachment says nothing to a customer;
+  - the approval card of a connector's tool that is not a message still shows the server's own English names ("Discard a draft", "subject"), and so do the steps of a run and the
+    history of decisions ("Reply"); a message's card is in words since 2026-12-31. A server Aura does not ship names itself in the card's caption, so it could call itself "Posta".
+    "Promuovi" on a chat's attachment says nothing to a customer;
+  - the bar "Vuoi che ti avvisi anche ad Aura chiusa?" comes a moment after the page and moves the buttons above it: on 2026-12-31 a press meant for "Prepara il sollecito" fell on
+    "Non serve più". It goes for good once it is answered;
+  - on Telegram the steps of a run show the tools' code names, and the cost to eleven decimals ("mail__read_message - completato", "Costo: $0.00491931495");
+  - a question the model asks by itself (`ask_user`, kind approval) shows its Markdown as signs ("**A:**", "> ") and a box to type in, with no button for yes;
   - `search_mode` "name" and "content" are still in the store, with no page sending them: about ten tests search by name on libraries with no text index;
   - an approval of a built-in tool names the tool in words but shows the call's own names and values ("action: delete"), with no sentence of its own;
   - a lost office or picture file still offers "Scarica" (task 4 M3); on the phone html, audio and video use their own viewer (M1).

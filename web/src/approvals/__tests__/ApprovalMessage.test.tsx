@@ -104,10 +104,10 @@ describe('an approval that is a message', () => {
     renderCard({ approval: mail('m1', 'Offerta') });
     fireEvent.keyDown(button('Other durations'), { key: 'Enter' });
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
-      'Always send this kind of message, to anyone, in this conversation',
-      'Always send this kind of message, to anyone, tasks included',
+      'Always send in this chat, to anyone',
+      'Always send, tasks included, to anyone',
     ]);
-    fireEvent.click(screen.getByRole('menuitem', { name: /in this conversation/ }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /in this chat/ }));
     expect((await screen.findAllByText('Sent')).length).toBeGreaterThan(0);
   });
 

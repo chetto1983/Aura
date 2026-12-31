@@ -396,11 +396,12 @@ var scopeGrammar = map[string]string{
 }
 
 // messageScopeGrammar is scopeGrammar for a message that leaves. A longer yes holds for every message
-// its tool sends, whoever it goes to, and says so. The cockpit has the same words.
+// its tool sends, whoever it goes to, and says so, in what a phone shows of a button. The cockpit has
+// the same words.
 var messageScopeGrammar = map[string]string{
 	"once":    "Invia",
-	"session": "Invia sempre questo tipo di messaggi, a chiunque, in questa conversazione",
-	"always":  "Invia sempre questo tipo di messaggi, a chiunque, anche nei task",
+	"session": "Invia sempre in questa chat, a chiunque",
+	"always":  "Invia sempre, anche nei task, a chiunque",
 }
 
 // scopeButtonText renders one option's button. An option that is not a gateway scope, or a

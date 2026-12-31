@@ -185,7 +185,7 @@ describe('a message corrected in its card', () => {
     const view = await show([mail('m1')]);
     await correct();
     fireEvent.keyDown(button('Other durations'), { key: 'Enter' });
-    fireEvent.click(screen.getByRole('menuitem', { name: /in this conversation/ }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /in this chat/ }));
     await pass(10);
     expect(posts[0]?.body).toMatchObject({
       content: `gateway_scope:session:${MAIL_TOOL}`,
