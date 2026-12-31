@@ -166,12 +166,9 @@ func (t *Telegram) startTurn(
 		}
 		return
 	}
-	// Run the turn OFF the telebot handler goroutine: telebot dispatches updates
-	// sequentially, so a synchronous turn blocks the poller — a long/hung turn would
-	// freeze the whole bot AND make /cancel undeliverable (it can never reach its
-	// handler to fire the cancel). Capture the stable bot + recipient before spawning
-	// (the tele.Context is recycled once the handler returns). The goroutine is
-	// tracked by t.wg so Stop drains it (goleak-clean).
+	// Run the turn OFF the telebot handler goroutine, with the stable bot + recipient captured
+	// before (the tele.Context is recycled once the handler returns), and tracked by t.wg so
+	// Stop drains it: telebot starts each handler in a goroutine of its own and joins none.
 	t.wg.Go(func() {
 		defer cancel()
 		defer t.cmds.unregisterTurn(chatID)

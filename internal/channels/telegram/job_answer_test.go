@@ -13,6 +13,7 @@ import (
 	"github.com/chetto1983/aura/internal/askuser"
 	"github.com/chetto1983/aura/internal/idempotency"
 	"github.com/chetto1983/aura/internal/identityctx"
+	"github.com/chetto1983/aura/internal/runner"
 )
 
 const (
@@ -198,5 +199,91 @@ func TestAWorkersQuestionIsShownInItsChat(t *testing.T) {
 	resume.pendingErr = errors.New("connection refused")
 	if _, err := tg.ShowPause(t.Context(), jobOwner, convID(jobChat), "mine"); err == nil {
 		t.Fatal("a pause that could not be read passed for one not there")
+	}
+}
+
+var askedByAWorker = askuser.Pending{Token: "zona", ConversationID: convID(jobChat), Kind: "clarification", Question: "Quale zona?", OwningWorkerID: "w-1"}
+
+// workerAsks has a worker's question open, and shown by the worker itself.
+func workerAsks(t *testing.T, tg *Telegram, resume *fakeResume) {
+	t.Helper()
+	resume.mu.Lock()
+	resume.pending = []askuser.Pending{askedByAWorker}
+	resume.mu.Unlock()
+	if mine, err := tg.ShowPause(t.Context(), jobOwner, convID(jobChat), askedByAWorker.Token); !mine || err != nil {
+		t.Errorf("show = %v, %v", mine, err)
+	}
+}
+
+// A worker asks while the turn that sent it out still runs, or as it ends: the question is written
+// once, whichever of the two comes first, and a typed answer is its answer.
+func TestAWorkersQuestionIsWrittenOnce(t *testing.T) {
+	for name, order := range map[string]func(tg *Telegram, bot *sendRecorder, resume *fakeResume){
+		"during the turn": func(tg *Telegram, bot *sendRecorder, resume *fakeResume) {
+			tg.showTurn(t.Context(), bot, jobChat, func(yield func(*agent.Event, error) bool) {
+				workerAsks(t, tg, resume)
+				yield(textEvent("Ti faccio sapere."), nil)
+			}, false)
+		},
+		"after the turn": func(tg *Telegram, bot *sendRecorder, resume *fakeResume) {
+			resume.pending = []askuser.Pending{askedByAWorker}
+			tg.showTurn(t.Context(), bot, jobChat, saysThat("Ti faccio sapere."), false)
+			workerAsks(t, tg, resume)
+		},
+		"at the same moment": func(tg *Telegram, bot *sendRecorder, resume *fakeResume) {
+			resume.pending = []askuser.Pending{askedByAWorker}
+			var both sync.WaitGroup
+			both.Go(func() { tg.showTurn(t.Context(), bot, jobChat, saysThat("Ti faccio sapere."), false) })
+			both.Go(func() { workerAsks(t, tg, resume) })
+			both.Wait()
+		},
+		"and then other turns end": func(tg *Telegram, bot *sendRecorder, resume *fakeResume) {
+			workerAsks(t, tg, resume)
+			for range 2 {
+				tg.showTurn(t.Context(), bot, jobChat, saysThat("Altro."), false)
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			resume := &fakeResume{outcome: runner.OutcomeApproved, clearPendingOnSubmit: true}
+			tg, bot := jobChannel(nil, resume)
+			tg.deps.profileAccounts = profileAccountFake{acct: Account{TelegramUserID: jobChat, IdentityID: jobOwner}}
+			order(tg, bot, resume)
+			if n := textsWith(bot, "Quale zona?"); n != 1 {
+				t.Errorf("the question was written %d times: %+v", n, bot.recorded())
+			}
+			if !tg.hitlHandlesText(t.Context(), msgContext(&dispatchBot{}, chatMsg(jobChat)), jobChat, "il centro") {
+				t.Fatal("the answer was taken for a message")
+			}
+			if calls := resume.calls(); len(calls) != 1 || calls[0].token != "zona" || calls[0].content != "il centro" {
+				t.Errorf("submitted %+v", calls)
+			}
+		})
+	}
+}
+
+// The question could not be sent when the worker asked: the turn that ends shows it.
+func TestAWorkersQuestionThatWasNotSentIsShownByTheTurn(t *testing.T) {
+	resume := &fakeResume{}
+	tg, bot := jobChannel(nil, resume)
+	bot.sendErr = errors.New("no network")
+	workerAsks(t, tg, resume)
+	bot.sendErr = nil
+	tg.showTurn(t.Context(), bot, jobChat, saysThat("Ti faccio sapere."), false)
+	if n := textsWith(bot, "Quale zona?"); n != 1 {
+		t.Fatalf("the question was written %d times", n)
+	}
+}
+
+// Aura's own turn asks while a worker's question is open: the person is still asked something at its
+// end, the first question, which a typed answer goes to.
+func TestATurnThatAsksIsNotSilentForAWorkersQuestion(t *testing.T) {
+	resume := &fakeResume{}
+	tg, bot := jobChannel(nil, resume)
+	workerAsks(t, tg, resume)
+	resume.pending = append(resume.pending, askuser.Pending{Token: "ora", ConversationID: convID(jobChat), Kind: "clarification", Question: "A che ora?"})
+	tg.showTurn(t.Context(), bot, jobChat, saysThat("Ancora una cosa."), false)
+	if n := textsWith(bot, "Quale zona?"); n != 2 {
+		t.Fatalf("the first question was written %d times: %+v", n, bot.recorded())
 	}
 }

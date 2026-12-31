@@ -237,14 +237,16 @@ type Telegram struct {
 	profile *profileOnboarding
 	tts     *ttsClient
 
-	hitlRepliesHandled map[hitlReplyKey]struct{}
-
 	// pausePrompts holds the last-rendered ask_user pause prompt message per chat so
 	// a /cancel text command can clear its inline keyboard (M-e) — the "Annulla"
 	// button path disarms via the callback's message, but a /cancel arrives as a
 	// fresh message with no handle on the prompt. Set when a prompt is rendered,
 	// consumed (and cleared) when the pause resolves. Guarded by mu.
 	pausePrompts map[int64]*tele.Message
+
+	// workerAsks holds, by chat and pause token, the open questions of background workers that the chat
+	// was shown: the worker itself shows one, and so does a turn that ends. Guarded by mu.
+	workerAsks map[int64]map[string]struct{}
 
 	// deliverBot / deliverResolver are unexported test seams for Deliver (Phase 20
 	// R3): a recording botSender + a stubbed identity→account resolver so the deliver
@@ -268,11 +270,6 @@ type Telegram struct {
 	// pendingTurns holds media messages queued while a turn was live for the chat,
 	// keyed by chatID. See pendingTurn's own doc comment for what one entry carries.
 	pendingTurns map[int64][]pendingTurn
-}
-
-type hitlReplyKey struct {
-	chatID int64
-	msgID  int
 }
 
 // NewChannel builds an unstarted Telegram channel over the supplied deps. (Named

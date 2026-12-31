@@ -91,8 +91,8 @@ func (t *Telegram) runJobAnswer(ctx context.Context, cancel context.CancelFunc, 
 	return shown
 }
 
-// ShowPause shows a background worker's question in its chat. A question answered meanwhile is not
-// shown.
+// ShowPause shows a background worker's question in its chat. One answered meanwhile is not shown, nor
+// one that a turn of the chat showed as it ended (promptAfterTurn).
 func (t *Telegram) ShowPause(ctx context.Context, identityID, conversationID, pauseToken string) (bool, error) {
 	sender, resolver, ok := t.pushSeams()
 	if !ok || t.deps.Resume == nil {
@@ -108,11 +108,9 @@ func (t *Telegram) ShowPause(ctx context.Context, identityID, conversationID, pa
 		return true, fmt.Errorf("telegram: read the question to show: %w", err)
 	}
 	i := slices.IndexFunc(pending, func(p askuser.Pending) bool { return p.Token == pauseToken })
-	if i < 0 {
+	if i < 0 || !t.claimWorkerAsk(account.TelegramUserID, pending[i], pending) {
 		return true, nil
 	}
-	if prompt := newHitl(t.deps.Resume, nil).show(ctx, sender, account.TelegramUserID, conversationID, pending[i]); prompt != nil {
-		t.trackPausePrompt(account.TelegramUserID, prompt)
-	}
+	t.showClaimed(ctx, sender, account.TelegramUserID, pending[i])
 	return true, nil
 }

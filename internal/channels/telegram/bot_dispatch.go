@@ -1,6 +1,6 @@
 // Package telegram — this file is the inbound DISPATCH: the OnText command/HITL
 // intercept wrapper + the OnVoice/OnPhoto/OnDocument media handlers + the
-// OnCallback/OnReply HITL resume, plus the per-channel dispatch instances they
+// OnCallback HITL resume, plus the per-channel dispatch instances they
 // reuse. It is split out of bot.go (refactor-on-touch, CLAUDE.md ≤600 LOC) so
 // bot.go keeps only the telebot lifecycle.
 //
@@ -19,7 +19,7 @@
 //     → a turn carrying the attachment block. The channel does not decide how an
 //     attachment is read; it carries the bytes and renders the outcome. A failed
 //     ingest sends the per-modality IT copy (plus the 😵 reaction for voice).
-//   - OnCallback (callbackUnique) / OnReply: hitl resolves the pause through the
+//   - OnCallback (callbackUnique): hitl resolves the pause through the
 //     Runner and resumes the SAME loop, rendering the continuation through the
 //     per-turn fanout.
 package telegram
@@ -78,7 +78,8 @@ func (t *Telegram) buildDispatch() {
 // registerHandlers wires every inbound endpoint on the bot. It binds the document
 // async-result callback to drive a turn on the originating chat, then registers
 // OnText (intercept), the three media handlers, the HITL callback (under the
-// callbackUnique inline-button endpoint), and OnReply (the ForceReply answer leg).
+// callbackUnique inline-button endpoint). There is no OnReply: telebot starts it beside OnText for the
+// same message, in a goroutine of its own, and the two answered one question twice.
 func (t *Telegram) registerHandlers(daemonCtx context.Context, bot *tele.Bot) {
 	bot.Handle(tele.OnText, t.onText(daemonCtx))
 	bot.Handle(tele.OnVoice, t.onVoice(daemonCtx))
@@ -98,7 +99,6 @@ func (t *Telegram) registerHandlers(daemonCtx context.Context, bot *tele.Bot) {
 	// the client clears the spinner; it carries no live pause to resolve (a forged
 	// or stale callback is a no-op — T-13-10-PauseHijack).
 	bot.Handle(tele.OnCallback, t.onCallbackFallback())
-	bot.Handle(tele.OnReply, t.onReply(daemonCtx))
 }
 
 // onText is the command/HITL-intercept text handler. A /command is intercepted
@@ -112,9 +112,6 @@ func (t *Telegram) onText(daemonCtx context.Context) tele.HandlerFunc {
 		}
 		chatID := msg.Chat.ID
 		text := c.Text()
-		if msg.ReplyTo != nil && t.takeHitlReplyHandled(chatID, msg.ID) {
-			return nil
-		}
 		if reply, ok := t.handleStartPayload(daemonCtx, msg, text); ok {
 			t.reply(c, reply)
 			return nil
@@ -210,25 +207,6 @@ func startMsgFromMessage(msg *tele.Message, token string) startMsg {
 		out.FirstName = msg.Sender.FirstName
 	}
 	return out
-}
-
-// onReply handles a ForceReply answer to an ask_user clarification. telebot fires
-// OnReply (then OnText) for a reply; routing the answer here keeps the ForceReply
-// leg explicit. With no pending pause it is a no-op so OnText drives the message as
-// an ordinary turn (handleTextReply returns false → no double-handling).
-func (t *Telegram) onReply(daemonCtx context.Context) tele.HandlerFunc {
-	return func(c tele.Context) error {
-		msg := c.Message()
-		if msg == nil || msg.Chat == nil {
-			return nil
-		}
-		if !t.requireLinkedMessage(daemonCtx, c, msg) {
-			t.markHitlReplyHandled(msg.Chat.ID, msg.ID)
-			return nil
-		}
-		t.hitlHandlesReply(daemonCtx, c, msg.Chat.ID, msg.ID, c.Text())
-		return nil
-	}
 }
 
 // onCallback resolves an inline-button press (approval/choice) through the Runner

@@ -75,7 +75,7 @@ func TestHITLAnswerResolvesUnderLinkedIdentity(t *testing.T) {
 				msg := chatMsg(chatID)
 				msg.Text = "Telegram"
 				msg.ReplyTo = &tele.Message{ID: 1}
-				return tg.onReply(context.Background())(msgContext(bot, msg))
+				return tg.onText(context.Background())(msgContext(bot, msg))
 			},
 			want: submitCall{token: token, action: askuser.ActionAccept, content: "Telegram"},
 		},

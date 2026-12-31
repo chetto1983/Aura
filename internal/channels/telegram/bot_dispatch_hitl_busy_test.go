@@ -2,6 +2,7 @@ package telegram
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"testing"
 
@@ -13,8 +14,10 @@ import (
 
 // Final review B, Minor 1: a /cancel or a typed answer the runner refused because a turn still
 // holds the conversation says so, as the buttons' toast and the cockpit do, instead of the
-// generic "could not record your answer". Any other failure keeps the generic notice.
-func TestABusyAnswerSaysTheConversationIsBusy(t *testing.T) {
+// generic "could not record your answer". One that comes after the question was closed, from the
+// cockpit or by its expiry, says that: another try would not help. Any other failure keeps the
+// generic notice.
+func TestAnAnswerNotTakenSaysWhy(t *testing.T) {
 	t.Parallel()
 	question := askuser.Pending{Token: "ask-token", ConversationID: "conv", Kind: "ask_user", Question: "Quale cartella?"}
 	for name, tc := range map[string]struct {
@@ -35,11 +38,30 @@ func TestABusyAnswerSaysTheConversationIsBusy(t *testing.T) {
 			want: hitlBusyMsg,
 		},
 		"another failure": {
-			err: fmt.Errorf("resolve: %w", askuser.ErrPauseNotFound),
+			err: errors.New("no database"),
 			send: func(tg *Telegram, c tele.Context) bool {
 				return tg.hitlHandlesText(context.Background(), c, 84, "documenti")
 			},
 			want: hitlSubmitErrorMsg,
+		},
+		"a question answered in the cockpit": {
+			err: fmt.Errorf("resolve: %w", askuser.ErrPauseNotFound),
+			send: func(tg *Telegram, c tele.Context) bool {
+				return tg.hitlHandlesText(context.Background(), c, 84, "documenti")
+			},
+			want: "Questa domanda non è più aperta: ha già avuto una risposta o è scaduta. Se il tuo messaggio serve ancora, mandalo di nuovo.",
+		},
+		"a question that expired": {
+			err: fmt.Errorf("resolve: %w", askuser.ErrPauseExpired),
+			send: func(tg *Telegram, c tele.Context) bool {
+				return tg.hitlHandlesText(context.Background(), c, 84, "documenti")
+			},
+			want: "Questa domanda non è più aperta: ha già avuto una risposta o è scaduta. Se il tuo messaggio serve ancora, mandalo di nuovo.",
+		},
+		"a /cancel of a question already closed": {
+			err:  fmt.Errorf("resolve: %w", askuser.ErrPauseNotFound),
+			send: func(tg *Telegram, c tele.Context) bool { return tg.cancelPendingPause(context.Background(), c, 84) },
+			want: "Questa domanda non è più aperta: ha già avuto una risposta o è scaduta.",
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

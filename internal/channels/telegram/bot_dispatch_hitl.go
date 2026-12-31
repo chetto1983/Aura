@@ -1,6 +1,6 @@
 // Package telegram — HITL dispatch: the channel-side resolve/render half of an
-// ask_user pause. hitlHandlesText/Reply route a free-text answer to the Runner (via
-// hitl.handleTextReply) when a pause is pending and surface a submit failure to the
+// ask_user pause. hitlHandlesText routes a free-text answer to the Runner (via
+// hitl.handleTextReply) when a pause is pending and surfaces a submit failure to the
 // user; promptPendingPause renders the next FIFO pause; hitlFor builds the per-chat
 // HITL surface whose resume drives the continuation turn through the channel fanout.
 // Split out of bot_dispatch.go (no-god-class cap).
@@ -10,9 +10,11 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 
 	tele "gopkg.in/telebot.v4"
 
+	"github.com/chetto1983/aura/internal/askuser"
 	"github.com/chetto1983/aura/internal/runner"
 )
 
@@ -33,7 +35,7 @@ func (t *Telegram) hitlHandlesText(daemonCtx context.Context, c tele.Context, ch
 	if serr != nil {
 		// The Runner submit failed: tell the user to retry instead of silently
 		// swallowing the answer while the pause stays open.
-		t.notifyHitlSubmitError(c, chatID, serr)
+		t.notifyHitlSubmitError(c, chatID, serr, hitlClosedMsg+" Se il tuo messaggio serve ancora, mandalo di nuovo.")
 		return true
 	}
 	if !resumed {
@@ -80,37 +82,13 @@ func (t *Telegram) cancelPendingPause(daemonCtx context.Context, c tele.Context,
 		return false
 	}
 	if _, serr := t.hitlFor(c, chatID).cancel(ctx, convID(chatID), pending[0].Token); serr != nil {
-		t.notifyHitlSubmitError(c, chatID, serr)
+		t.notifyHitlSubmitError(c, chatID, serr, hitlClosedMsg)
 		return true
 	}
 	if prompt := t.takePausePrompt(chatID); prompt != nil {
 		t.disarmCallbackKeyboard(c.Bot(), prompt)
 	}
 	t.reply(c, pauseCancelledMsg)
-	return true
-}
-
-// hitlHandlesReply routes a ForceReply answer (a reply to the pause prompt) to HITL
-// the same way as hitlHandlesText, additionally marking the reply message id handled
-// so OnText does not double-dispatch it.
-func (t *Telegram) hitlHandlesReply(daemonCtx context.Context, c tele.Context, chatID int64, msgID int, text string) bool {
-	ctx, ok := t.hitlScope(daemonCtx, chatID)
-	if !ok {
-		return false
-	}
-	pending, err := t.deps.Resume.PendingFor(ctx, convID(chatID))
-	if err != nil || len(pending) == 0 {
-		return false
-	}
-	t.markHitlReplyHandled(chatID, msgID)
-	resumed, serr := t.hitlFor(c, chatID).handleTextReply(ctx, convID(chatID), text)
-	if serr != nil {
-		t.notifyHitlSubmitError(c, chatID, serr)
-		return true
-	}
-	if !resumed {
-		t.promptPendingPause(ctx, t.sender(c), chatID)
-	}
 	return true
 }
 
@@ -124,57 +102,98 @@ const hitlSubmitErrorMsg = "⚠️ Non sono riuscito a registrare la tua rispost
 // still there and a retry works.
 const hitlBusyMsg = busyCallbackToast + "."
 
+// hitlClosedMsg is the notice for a question that closed while the person wrote: the cockpit answered
+// it, its worker was stopped, or it expired. Another try would find it closed too.
+const hitlClosedMsg = "Questa domanda non è più aperta: ha già avuto una risposta o è scaduta."
+
 // notifyHitlSubmitError tells the user their HITL answer did not register, and why when the
-// conversation was busy. Best-effort: a failed notice is logged, never fatal to the dispatch.
-func (t *Telegram) notifyHitlSubmitError(c tele.Context, chatID int64, submitErr error) {
+// conversation was busy or the question is closed, with the words the caller has for that.
+// Best-effort: a failed notice is logged, never fatal to the dispatch.
+func (t *Telegram) notifyHitlSubmitError(c tele.Context, chatID int64, submitErr error, closed string) {
 	text := hitlSubmitErrorMsg
-	if errors.Is(submitErr, runner.ErrThreadBusy) {
+	switch {
+	case errors.Is(submitErr, runner.ErrThreadBusy):
 		text = hitlBusyMsg
+	case pauseClosed(submitErr):
+		text = closed
 	}
 	if _, err := t.sender(c).Send(tele.ChatID(chatID), text); err != nil {
 		slog.Warn("telegram hitl: submit-error notice send failed", "chat", chatID, "err", err)
 	}
 }
 
-func (t *Telegram) markHitlReplyHandled(chatID int64, msgID int) {
-	if msgID == 0 {
-		return
-	}
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	if t.hitlRepliesHandled == nil {
-		t.hitlRepliesHandled = make(map[hitlReplyKey]struct{})
-	}
-	t.hitlRepliesHandled[hitlReplyKey{chatID: chatID, msgID: msgID}] = struct{}{}
-}
-
-func (t *Telegram) takeHitlReplyHandled(chatID int64, msgID int) bool {
-	if msgID == 0 {
-		return false
-	}
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	key := hitlReplyKey{chatID: chatID, msgID: msgID}
-	if _, ok := t.hitlRepliesHandled[key]; !ok {
-		return false
-	}
-	delete(t.hitlRepliesHandled, key)
-	return true
-}
-
 // promptPendingPause renders the FIRST unresolved pause for the chat (if any) as an
 // inline keyboard / ForceReply — the channel-side RENDER half of HITL, counterpart to
-// the resolve half (onCallback/onReply). handleTurn calls it after a turn drains so a
-// pause that suspended the loop is shown to the user; the callback/reply legs call it
-// to surface the NEXT FIFO pause when one answer still leaves others pending. A nil
-// Resume seam or a cancelled ctx makes it inert; with no pending pause hitl.prompt is
-// a no-op (the common, non-paused turn), so it is cheap to call unconditionally.
+// the resolve half (onCallback/onText). The answer legs call it to surface the NEXT FIFO
+// pause when one answer still leaves others pending. A nil Resume seam or a cancelled ctx
+// makes it inert, and with no pending pause hitl.prompt is a no-op.
 func (t *Telegram) promptPendingPause(ctx context.Context, bot botSender, chatID int64) {
 	if t.deps.Resume == nil || ctx.Err() != nil {
 		return
 	}
 	prompt := newHitl(t.deps.Resume, nil).prompt(ctx, bot, chatID, convID(chatID))
 	t.trackPausePrompt(chatID, prompt)
+}
+
+// promptAfterTurn is promptPendingPause for a turn that ended: it shows the pause that suspended the
+// loop, and stays silent when all that waits is a worker's question the chat was already shown.
+func (t *Telegram) promptAfterTurn(ctx context.Context, bot botSender, chatID int64) {
+	if t.deps.Resume == nil || ctx.Err() != nil {
+		return
+	}
+	pending, err := t.deps.Resume.PendingFor(ctx, convID(chatID))
+	if err != nil {
+		slog.Warn("telegram hitl: pending lookup failed", "chat", chatID, "err", err)
+		return
+	}
+	if len(pending) == 0 {
+		t.trackPausePrompt(chatID, nil)
+		return
+	}
+	first := pending[0]
+	if !t.claimWorkerAsk(chatID, first, pending) && !slices.ContainsFunc(pending, func(p askuser.Pending) bool { return p.OwningWorkerID == "" }) {
+		return
+	}
+	t.showClaimed(ctx, bot, chatID, first)
+}
+
+// showClaimed shows a pause whose showing claimWorkerAsk gave to the caller, and gives it back when it
+// is not sent.
+func (t *Telegram) showClaimed(ctx context.Context, bot botSender, chatID int64, p askuser.Pending) {
+	prompt := newHitl(t.deps.Resume, nil).show(ctx, bot, chatID, convID(chatID), p)
+	if prompt == nil {
+		t.mu.Lock()
+		delete(t.workerAsks[chatID], p.Token)
+		t.mu.Unlock()
+		return
+	}
+	t.trackPausePrompt(chatID, prompt)
+}
+
+// claimWorkerAsk takes the showing of p, and reports false when a worker's question was already shown
+// or is being shown. A pause of Aura's own is never claimed. The chat's other questions are kept only
+// while they are pending.
+func (t *Telegram) claimWorkerAsk(chatID int64, p askuser.Pending, pending []askuser.Pending) bool {
+	if p.OwningWorkerID == "" {
+		return true
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	shown := t.workerAsks[chatID]
+	if _, ok := shown[p.Token]; ok {
+		return false
+	}
+	kept := map[string]struct{}{p.Token: {}}
+	for _, other := range pending {
+		if _, ok := shown[other.Token]; ok {
+			kept[other.Token] = struct{}{}
+		}
+	}
+	if t.workerAsks == nil {
+		t.workerAsks = make(map[int64]map[string]struct{})
+	}
+	t.workerAsks[chatID] = kept
+	return true
 }
 
 // trackPausePrompt records the last rendered pause-prompt message for a chat so a

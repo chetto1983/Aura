@@ -216,7 +216,7 @@ func TestOnTextUnlinkedUserRequiresActivationNoTurn(t *testing.T) {
 	}
 }
 
-func TestOnReplyUnlinkedUserDoesNotDoubleActivationOnText(t *testing.T) {
+func TestAnUnlinkedReplyIsNoAnswer(t *testing.T) {
 	t.Parallel()
 	rs := &fakeResume{
 		remaining: 0,
@@ -237,11 +237,8 @@ func TestOnReplyUnlinkedUserDoesNotDoubleActivationOnText(t *testing.T) {
 	msg.Sender = &tele.User{ID: 777}
 	msg.Text = "Davide"
 	msg.ReplyTo = &tele.Message{ID: 1}
-	if err := tg.onReply(context.Background())(msgContext(bot, msg)); err != nil {
-		t.Fatalf("onReply(unlinked): %v", err)
-	}
 	if err := tg.onText(context.Background())(msgContext(bot, msg)); err != nil {
-		t.Fatalf("onText(after unlinked OnReply): %v", err)
+		t.Fatalf("onText(unlinked reply): %v", err)
 	}
 	tg.wg.Wait()
 

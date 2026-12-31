@@ -168,6 +168,11 @@ func (h *hitl) send(bot botSender, to tele.Recipient, text string, markup *tele.
 	return out
 }
 
+// pauseClosed reports an answer that came to a pause no longer pending: resolved elsewhere, or expired.
+func pauseClosed(err error) bool {
+	return errors.Is(err, askuser.ErrPauseNotFound) || errors.Is(err, askuser.ErrPauseExpired)
+}
+
 // handleCallbackResult resolves a button press: it parses token|action|value, submits
 // the answer through the Runner, and drives a resume Turn ONLY when nothing is
 // unresolved AND the action was not a cancel (a cancel terminates the turn — the
@@ -204,7 +209,7 @@ func (h *hitl) handleCallbackResult(
 	out.content = value
 	directive, err := h.runner.SubmitAnswer(ctx, token, runner.ResponseInput{Action: action, Content: value})
 	if err != nil {
-		out.stale = errors.Is(err, askuser.ErrPauseNotFound) || errors.Is(err, askuser.ErrPauseExpired)
+		out.stale = pauseClosed(err)
 		out.busy = errors.Is(err, runner.ErrThreadBusy)
 		if !out.stale && !out.busy {
 			slog.Warn("telegram hitl: submit answer failed", "conv", convID, "err", err)

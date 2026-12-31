@@ -102,7 +102,7 @@ func (t *Telegram) requireLinkedCallback(ctx context.Context, c tele.Context, cb
 // a chat-id with a provisioned telegram_accounts row (GetAccountByTelegramID resolves →
 // account.IdentityID). A missing resolver, an absent sender, or an unlinked chat-id all
 // fail CLOSED (no agent run) — every dispatch entry point (onText/onVoice/onPhoto/
-// onDocument/onReply/onCallback) calls this before spawning a turn, so an unknown or
+// onDocument/onCallback) calls this before spawning a turn, so an unknown or
 // unprovisioned user never falls through to another identity's context or the local
 // admin. A linked user's turn is then scoped to THEIR identity in startTurn
 // (scopeTurnToIdentity, D-23), and so is a pause answer (hitlScope).
