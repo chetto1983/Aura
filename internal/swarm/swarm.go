@@ -239,26 +239,15 @@ func panicChildReport(idx int, recovered any) ChildReport {
 	}
 }
 
-// runChild constructs one worker (the workerRegistry-derived, depth-conditional
-// registry, flat SessionID, the D-07 brief) and drains its Event stream into a
-// ChildReport. A worker error → {failed} (D-02); an ask_user pause Event →
-// {needs_user_input} (D-04); the final LLM Event → {ok, summary}. Every event is
-// dumped to the per-child transcript (D-18, best-effort). It NEVER returns an
-// error — failures live in the report. Reused unchanged for a NESTED worker's own
-// children (plan 51-05, SWARM-04/05): the caller's rc.Depth is whatever depth this
-// particular Run call is at, so the depth-conditional registry and the
-// gateway.WithDelegatedDispatch reservation below both apply identically at any
-// nesting level.
+// runChild runs one worker to its end and returns its report. It never returns an error: a failed
+// worker is a {failed} report (D-02), one that stops to ask is {needs_user_input} (D-04). Every event
+// also goes to the worker's transcript (D-18, best-effort). A nested worker's own children run
+// through here too, at their rc.Depth.
 //
-// The second return value is the reconstructed accumulated history (51-06b Task 2):
-// the seeded UserTurns plus every tool-call/tool-result pair the worker actually ran and
-// every correction it read, in order, plus (on a fresh pause) the synthesized ask_user
-// assistant message. It is captured via historyRecorder, an agent.Hook -- the ONLY exported extension point
-// LlmAgentConfig accepts -- so this file never reads internal/agent's private
-// a.history field and internal/agent stays untouched by this plan. The synchronous
-// swarm_spawn wave (runWave) discards it; the background delegation path
-// (delegation_queue.go's runWithHeartbeat) is the one caller that needs it, to persist
-// DelegationResumeState when the worker pauses.
+// The second value is the worker's history, for a run that goes on after its question
+// (DelegationResumeState): its first turns, then each tool call with its result and each correction it
+// read, in order, then the question. historyRecorder rebuilds it from outside internal/agent, which
+// does not export its own. Only the background path reads it.
 func runChild(ctx context.Context, rc RunConfig, budget *agent.Budget, idx int, goal string) (ChildReport, []llm.Message) {
 	ctx, childID, err := workerOperationContext(ctx, rc, idx, goal)
 	report := ChildReport{GoalIndex: idx, ChildID: childID, Status: StatusOK}

@@ -15,8 +15,8 @@ import (
 	"github.com/chetto1983/aura/internal/steer"
 )
 
-// JobControls stops and corrects the background jobs of a chat for the person who sent them out. Every read and
-// write is of that person's jobs in that chat alone.
+// JobControls stops and corrects the background jobs of a chat. Every read and write is of one
+// person's jobs in that chat alone.
 type JobControls struct {
 	Pool   *pgxpool.Pool
 	Jobs   *documents.PostgresIngestionJobStore

@@ -77,7 +77,7 @@ var saidWords = map[locale.Lang]struct {
 	},
 }
 
-// saidGoalRunes is how much of a part's goal, or of a change, the message that stands in for an answer names.
+// saidGoalRunes is how much the stand-in message names of a part's goal or of a change.
 const saidGoalRunes = 80
 
 // AnswerJob makes a job's answer out of its workers' reports as they were queued, with what the person
