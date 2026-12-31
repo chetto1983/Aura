@@ -140,6 +140,9 @@ type Querier interface {
 	// error); a non-NULL result together with a 0-row insert means the queue was full
 	// (steer.ErrQueueFull).
 	ConversationOwner(ctx context.Context, conversationID string) (pgtype.UUID, error)
+	// Keeps a change of the person's with every worker of one background job that has not ended, under
+	// the stop's own fence and lock order. A worker that has the change by its id does not get it twice.
+	CorrectDelegationWorkers(ctx context.Context, arg CorrectDelegationWorkersParams) ([]int32, error)
 	CountConversationsForIdentityPurge(ctx context.Context, identityID pgtype.UUID) (int64, error)
 	CountIngestionJobsByStatus(ctx context.Context, arg CountIngestionJobsByStatusParams) (int64, error)
 	// The open follow-ups other than this conversation's, which an upsert does not add to.
@@ -556,8 +559,7 @@ type Querier interface {
 	ListCacheMetricsSince(ctx context.Context, since pgtype.Timestamptz) ([]AuraCacheMetrics, error)
 	ListCapabilities(ctx context.Context, identityID pgtype.UUID) ([]AuraCapabilityGrants, error)
 	// The workers of one background job (one fan-out key) of a chat, or without a key those of every
-	// job of the chat that has not ended. Named fields only: a payload can hold a parked worker's whole
-	// history. worked is a worker that did its part, whose report may still be on its way.
+	// job of it that has not ended. Named fields only: a payload can hold a whole history.
 	ListChatDelegationWorkers(ctx context.Context, arg ListChatDelegationWorkersParams) ([]ListChatDelegationWorkersRow, error)
 	// The parked calls of one conversation that ended without completing: declined (the operator's
 	// rejection is a refusal, spec 2026-10-12), expired, not_run, cancelled or unknown. Each is keyed
@@ -843,10 +845,9 @@ type Querier interface {
 	// atomicity gate the caller relies on: RowsAffected==0 means the lease was already lost
 	// (reclaimed/expired) between the claim and this call, and the caller MUST NOT also
 	// write a pause -- a pause with no parked row would be answered into nothing (Task 1's
-	// own atomicity requirement). payload is REPLACED wholesale (not merged): the caller
-	// computes the full updated map (the original DelegationPayload plus its new `resume`
-	// sub-object) in Go and passes it whole, mirroring CreateIngestionJob's own plain
-	// sqlc.arg(payload) rather than a jsonb `||` merge. attempt_count is untouched
+	// own atomicity requirement). payload is the caller's whole map (the
+	// original DelegationPayload plus its new `resume` sub-object), except for the corrections:
+	// those are the row's, because a change may have come after the caller read it. attempt_count is untouched
 	// deliberately -- a human being asked a question is not a failed attempt.
 	ParkIngestionJobAwaitingInput(ctx context.Context, arg ParkIngestionJobAwaitingInputParams) (int64, error)
 	// Deactivating an identity stops what it scheduled, in one statement. Only an active task
@@ -1034,12 +1035,12 @@ type Querier interface {
 	// read and every status write, so a job finishing on it later cannot bring it back;
 	// FinalizeAsset or MarkAssetDeleted then ends it once its object is gone.
 	SoftDeleteAsset(ctx context.Context, arg SoftDeleteAssetParams) (AuraAssets, error)
+	// The payload is the worker's own snapshot, but the corrections are the row's: a change may have come
+	// after the snapshot (CorrectDelegationWorkers).
 	StageDelegationDelivery(ctx context.Context, arg StageDelegationDeliveryParams) (AuraIngestionJobs, error)
-	// Ends the workers of one background job of a chat, or without a key of all of them, that are still
-	// at work or wait. The stop is this write alone: a running worker loses its lease with it, so nothing
-	// it says later is taken, whether or not its process hears of the stop. A worker whose report is
-	// already stored has ended, and is left to deliver it. The rows are locked in one order, so that two
-	// stops at once cannot hold each other.
+	// Ends the workers of one background job of a chat, or without a key of all of them, that have not
+	// ended: one whose report is stored has. A running worker loses its lease here, so nothing it says
+	// later is taken. The rows are locked in id order: two stops at once cannot hold each other.
 	StopDelegationWorkers(ctx context.Context, arg StopDelegationWorkersParams) ([]StopDelegationWorkersRow, error)
 	// Per-identity period spend (CRED-06): sums aura.cache_metrics.cost_usd, joined to
 	// aura.conversations for the identity scope none of the three queries above needs.
@@ -1072,9 +1073,9 @@ type Querier interface {
 	// 51-06b (Task 2): the resume observer's un-park, once the worker's pause has been
 	// answered. The conditional UPDATE (status must still be 'awaiting_input') IS the
 	// idempotency key -- RowsAffected==1 for exactly one caller; a second observer pass, or
-	// an observer racing a concurrent one, un-parks zero rows. payload is REPLACED wholesale
-	// with the caller's already-merged DelegationResumeState (History + the operator's
-	// AnswerContent), so the SHIPPED ClaimIngestionJobs loop that claims this row next reads
+	// an observer racing a concurrent one, un-parks zero rows. payload is the caller's
+	// already-merged DelegationResumeState (History + the operator's AnswerContent), with the
+	// row's own corrections as in the park above, so the SHIPPED ClaimIngestionJobs loop that claims this row next reads
 	// everything the resume rebuild needs with no second read of aura.paused_states.
 	// attempt_count stays untouched -- an answered question is not a retry.
 	UnparkIngestionJob(ctx context.Context, arg UnparkIngestionJobParams) (int64, error)

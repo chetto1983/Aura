@@ -87,7 +87,7 @@ func TestBackgroundDelegationUsesExactlyOneRuntimeSnapshot(t *testing.T) {
 	}}
 	rc.Runtime = runtime
 
-	loop := &DelegationClaimLoop{Worker: rc, LeaseDuration: time.Hour}
+	loop := &DelegationClaimLoop{Store: &fakeDelegationStore{}, Worker: rc, LeaseDuration: time.Hour}
 	job := documents.IngestionJob{
 		ID: "11111111-1111-7111-8111-111111111111", IdentityID: "22222222-2222-7222-8222-222222222222", LeaseGeneration: 1,
 	}

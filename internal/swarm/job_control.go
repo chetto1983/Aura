@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -14,12 +15,14 @@ import (
 	"github.com/chetto1983/aura/internal/steer"
 )
 
-// JobControls stops the background jobs of a chat for the person who sent them out. Every read and
+// JobControls stops and corrects the background jobs of a chat for the person who sent them out. Every read and
 // write is of that person's jobs in that chat alone.
 type JobControls struct {
 	Pool   *pgxpool.Pool
 	Jobs   *documents.PostgresIngestionJobStore
 	Pauses *askuser.Store
+	// Steer says how long a correction may be.
+	Steer *steer.PostgresStore
 }
 
 // ChatDelegationWorkers are the workers of one job of the chat, or without a key those of every job
@@ -62,6 +65,38 @@ func (c JobControls) StopJob(ctx context.Context, identityID, conversationID, fa
 		return nil, 0, fmt.Errorf("stop a background job: %w", err)
 	}
 	return workers, count, nil
+}
+
+// CorrectJob keeps a change of the person's with every worker of the job that has not ended: each one
+// begins with it, whenever it starts. It returns the job's workers as they are now, and the ones not
+// ended have the change. The caller also sends it to those that run, for their next step.
+func (c JobControls) CorrectJob(ctx context.Context, identityID, conversationID, fanoutKey, text string) ([]documents.DelegationWorker, error) {
+	if fanoutKey == "" {
+		return nil, errors.New("swarm: correct a job: which one is missing")
+	}
+	if err := c.Steer.CheckText(text); err != nil {
+		return nil, err
+	}
+	id, err := steer.CorrectionID(ctx, identityID)
+	if err != nil {
+		return nil, err
+	}
+	var workers []documents.DelegationWorker
+	err = db.WithIdentityTx(ctx, c.Pool, identityID, func(q *sqlc.Queries) error {
+		kept, err := c.Jobs.CorrectDelegationWorkersTx(ctx, q, identityID, conversationID, fanoutKey, id, text)
+		if err != nil {
+			return err
+		}
+		if slices.ContainsFunc(kept, func(n int32) bool { return n > steer.MaxCorrections }) {
+			return steer.ErrTooManyCorrections
+		}
+		workers, err = c.Jobs.ChatDelegationWorkersTx(ctx, q, identityID, conversationID, fanoutKey)
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("correct a background job: %w", err)
+	}
+	return workers, nil
 }
 
 // StopChat ends every job of a chat the person deleted. Nothing is left to tell, and what its

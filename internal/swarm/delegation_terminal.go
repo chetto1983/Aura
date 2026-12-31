@@ -34,13 +34,15 @@ const deliveryRetryAllowance = 12
 func terminalDeliveryKey(jobID string) string { return jobID + ":terminal" }
 
 type delegationPendingDelivery struct {
-	DeliveryKey  string      `json:"delivery_key"`
-	Report       ChildReport `json:"report"`
-	TargetStatus string      `json:"target_status"`
-	ErrorCode    string      `json:"error_code,omitempty"`
-	ErrorMessage string      `json:"error_message,omitempty"`
-	EventType    string      `json:"event_type"`
-	EventMessage string      `json:"event_message"`
+	DeliveryKey string      `json:"delivery_key"`
+	Report      ChildReport `json:"report"`
+	// Read are the corrections the worker read, by id: those of its row that are not here came too late.
+	Read         []string `json:"read_corrections,omitempty"`
+	TargetStatus string   `json:"target_status"`
+	ErrorCode    string   `json:"error_code,omitempty"`
+	ErrorMessage string   `json:"error_message,omitempty"`
+	EventType    string   `json:"event_type"`
+	EventMessage string   `json:"event_message"`
 }
 
 func pendingDeliveryFromJob(job documents.IngestionJob) (*delegationPendingDelivery, error) {
@@ -68,35 +70,37 @@ func pendingDeliveryFromJob(job documents.IngestionJob) (*delegationPendingDeliv
 	return &pending, nil
 }
 
-func (l *DelegationClaimLoop) stageTerminalDelivery(ctx context.Context, job documents.IngestionJob, payload DelegationPayload, report ChildReport, targetStatus, errorCode, errorMessage, eventType, eventMessage string) (*delegationPendingDelivery, error) {
+// stageTerminalDelivery returns the payload as it is stored: no correction is added to it any more.
+func (l *DelegationClaimLoop) stageTerminalDelivery(ctx context.Context, job documents.IngestionJob, payload DelegationPayload, report ChildReport, targetStatus, errorCode, errorMessage, eventType, eventMessage string) (*delegationPendingDelivery, DelegationPayload, error) {
 	pending := &delegationPendingDelivery{
-		DeliveryKey: terminalDeliveryKey(job.ID), Report: storable(report),
+		DeliveryKey: terminalDeliveryKey(job.ID), Report: storable(report), Read: report.read,
 		TargetStatus: targetStatus, ErrorCode: errorCode, ErrorMessage: db.PostgresTextSafe(errorMessage),
 		EventType: eventType, EventMessage: db.PostgresTextSafe(eventMessage),
 	}
-	if err := l.persistPendingDelivery(ctx, job, payload, pending); err != nil {
-		return nil, err
-	}
-	return pending, nil
-}
-
-func (l *DelegationClaimLoop) persistPendingDelivery(ctx context.Context, job documents.IngestionJob, payload DelegationPayload, pending *delegationPendingDelivery) error {
 	payloadMap, err := delegationPayloadMap(payload)
 	if err != nil {
-		return fmt.Errorf("delegation terminal payload: %w", err)
+		return nil, payload, fmt.Errorf("delegation terminal payload: %w", err)
 	}
 	payloadMap[pendingDeliveryPayloadKey] = pending
-	_, err = l.Store.StageDelegationDelivery(ctx, documents.StageDelegationDeliveryRequest{
+	row, err := l.Store.StageDelegationDelivery(ctx, documents.StageDelegationDeliveryRequest{
 		IdentityID: job.IdentityID, JobID: job.ID, WorkerID: l.workerID(),
 		LeaseGeneration: job.LeaseGeneration, Payload: payloadMap,
 	})
 	if err != nil {
-		return fmt.Errorf("stage delegation terminal delivery: %w", err)
+		return nil, payload, fmt.Errorf("stage delegation terminal delivery: %w", err)
 	}
-	return nil
+	stored, err := delegationPayloadFromMap(row.Payload)
+	if err != nil {
+		return nil, payload, err
+	}
+	payload.Corrections = stored.Corrections
+	return pending, payload, nil
 }
 
 func (l *DelegationClaimLoop) deliverPending(ctx context.Context, job documents.IngestionJob, payload DelegationPayload, pending *delegationPendingDelivery) error {
+	if pending.Report.Status == StatusOK {
+		pending.Report.Unread = payload.correctionsBeyond(pending.Read)
+	}
 	if err := l.Delivery.Queue(ctx, job.IdentityID, pending.DeliveryKey, payload, pending.Report); err != nil {
 		return l.retryPendingDelivery(ctx, job, pending, err)
 	}

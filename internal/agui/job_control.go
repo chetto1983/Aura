@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"slices"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -22,6 +23,7 @@ import (
 type jobControls interface {
 	ChatDelegationWorkers(ctx context.Context, identityID, conversationID, job string) ([]documents.DelegationWorker, error)
 	StopJob(ctx context.Context, identityID, conversationID, job string) (workers []documents.DelegationWorker, stopped int, err error)
+	CorrectJob(ctx context.Context, identityID, conversationID, job, text string) (workers []documents.DelegationWorker, err error)
 	StopChat(ctx context.Context, identityID, conversationID string) (childIDs []string, err error)
 }
 
@@ -32,8 +34,11 @@ type workerSteerStore interface {
 
 var errNoJobControls = errors.New("agui: background jobs are not available")
 
-// SetJobControls makes StopJob and CorrectJob, and the route of the first, work.
-func (s *Server) SetJobControls(jobs jobControls) { s.jobs = jobs }
+// SetJobControls makes StopJob and CorrectJob, and the route of the first, work. zone is a person's
+// own time zone.
+func (s *Server) SetJobControls(jobs jobControls, zone func(ctx context.Context, identityID string) *time.Location) {
+	s.jobs, s.jobZone = jobs, zone
+}
 
 // StopJob stops a background job of the person's chat, or without a job its only unfinished one. The
 // stop is stored before any worker is interrupted: an error means that nothing was stopped.
@@ -66,55 +71,46 @@ func (s *Server) StopJob(ctx context.Context, owner, conversationID, job string)
 	return result, nil
 }
 
-// CorrectJob sends a change to every running worker of a job of the person's chat, or without a job
-// of its only unfinished one. A worker reads it at its next step.
+// CorrectJob keeps a change with every part of a job of the person's chat that has not ended, or
+// without a job of its only unfinished one, and sends it to the workers that run. An error means that
+// nothing was kept.
 func (s *Server) CorrectJob(ctx context.Context, owner, conversationID, job, text string) (tools.JobControlResult, error) {
-	_, workers, result, err := s.findJob(ctx, owner, conversationID, job)
+	job, _, result, err := s.findJob(ctx, owner, conversationID, job)
 	if err != nil || result.Outcome != "" {
 		return result, err
 	}
 	ctx, text = identityctx.WithIdentityID(ctx, owner), db.PostgresTextSafe(text)
-	var reached, waiting, missed int
-	var failure error
+	workers, err := s.jobs.CorrectJob(ctx, owner, conversationID, job, text)
+	if errors.Is(err, steer.ErrTooManyCorrections) {
+		result.Outcome = tools.JobTooManyChanges
+		return result, nil
+	}
+	if err != nil {
+		return tools.JobControlResult{}, err
+	}
+	var done []string
+	outcome := tools.JobEnded
 	for _, worker := range workers {
 		switch {
-		case worker.Status == jobStopped:
-			result.Outcome = tools.JobAlreadyStopped
-		case !unfinished(worker):
-		case worker.Status == jobWaits:
-			waiting++
-		case worker.Status == jobQueued:
-			missed++
-		default:
-			switch err := s.correctWorker(ctx, owner, conversationID, worker.ChildID, text); {
-			case err == nil:
-				reached++
-			case errors.Is(err, steer.ErrTooLarge), errors.Is(err, steer.ErrEmpty):
-				return tools.JobControlResult{}, err
-			case errors.Is(err, steer.ErrClosed): // it ended a moment ago
-			case errors.Is(err, errWorkerNotReachable):
-				missed++
-			default:
-				missed++
-				failure = errors.Join(failure, err)
+		case unfinished(worker):
+			result.Outcome = tools.JobCorrected
+			if worker.Status == jobWaits {
+				result.PartsWaiting++
 			}
+			if worker.Status == jobRunning {
+				s.sendCorrection(ctx, owner, conversationID, worker.ChildID, text)
+			}
+		case worker.Status == jobStopped:
+			outcome = tools.JobAlreadyStopped
+		case worker.Worked:
+			done = append(done, worker.Goal)
 		}
 	}
-	switch {
-	case reached > 0:
-		if failure != nil {
-			slog.Warn("agui: a correction did not reach every part of a job", "conv", redact.Line(conversationID), "err", redact.Line(failure.Error()))
-		}
-		result.Outcome, result.PartsNotReached = tools.JobCorrected, waiting+missed
-	case failure != nil:
-		return tools.JobControlResult{}, failure
-	case missed > 0:
-		result.Outcome = tools.JobNotAtWork
-	case waiting > 0:
-		result.Outcome = tools.JobWaiting
-	case result.Outcome == "":
-		result.Outcome = tools.JobEnded
+	if result.Outcome == "" {
+		result.Outcome = outcome
+		return result, nil
 	}
+	result.PartsWithoutChange = done
 	return result, nil
 }
 
@@ -147,7 +143,7 @@ func (s *Server) findJob(ctx context.Context, owner, conversationID, job string)
 		return "", nil, result, err
 	}
 	if !named {
-		open := openJobs(workers)
+		open := s.openJobs(ctx, owner, workers)
 		switch len(open) {
 		case 0:
 			result.Outcome = tools.JobNoneOpen
@@ -169,27 +165,30 @@ func (s *Server) findJob(ctx context.Context, owner, conversationID, job string)
 }
 
 // openJobs are the jobs with a worker that has not ended, the first sent out first.
-func openJobs(workers []documents.DelegationWorker) []tools.OpenJob {
+func (s *Server) openJobs(ctx context.Context, owner string, workers []documents.DelegationWorker) []tools.OpenJob {
 	var open []tools.OpenJob
 	for _, worker := range workers {
 		if unfinished(worker) && !slices.ContainsFunc(open, func(job tools.OpenJob) bool { return job.Job == worker.FanoutKey }) {
-			open = append(open, tools.OpenJob{Job: worker.FanoutKey, Title: worker.Title, SentOut: worker.CreatedAt})
+			open = append(open, tools.OpenJob{Job: worker.FanoutKey, Title: worker.Title, SentOut: worker.CreatedAt.In(s.jobZone(ctx, owner)).Format("2006-01-02 15:04")})
 		}
 	}
 	return open
 }
 
-var errWorkerNotReachable = errors.New("agui: the worker takes no corrections now")
-
-func (s *Server) correctWorker(ctx context.Context, owner, conversationID, childID, text string) error {
+// sendCorrection gives a running worker its copy of a change its job keeps, for its next step. The
+// worker may be only starting, and its queue may be full or closed: it then begins with the change,
+// or its report says that it ended without it.
+func (s *Server) sendCorrection(ctx context.Context, owner, conversationID, childID, text string) {
 	session, live := s.runs.LiveForWorker(owner, conversationID, childID)
 	store, ok := s.steer.(workerSteerStore)
 	if !live || !ok || !session.steerEnabled {
-		return errWorkerNotReachable
+		return
 	}
-	return session.withWorkerControl(func() error {
+	if err := session.withWorkerControl(func() error {
 		return store.PushWorker(ctx, conversationID, childID, session.RunID, text)
-	})
+	}); err != nil {
+		slog.Warn("agui: a running worker did not get its copy of a correction", "conv", redact.Line(conversationID), "err", redact.Line(err.Error()))
+	}
 }
 
 // interruptWorker ends the run of a worker whose stop is stored. One that runs elsewhere, or is only

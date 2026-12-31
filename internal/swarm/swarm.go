@@ -61,8 +61,9 @@ type RunConfig struct {
 	Controls      agent.WorkerRuntime
 	Steer         *steer.PostgresStore
 	ParentChildID string
-	// ConfirmClaim says, once a stop can reach the worker, that its row was not stopped before that.
-	ConfirmClaim func(context.Context) error
+	// ConfirmClaim says, once a stop and a correction can reach the worker, that its row was not
+	// stopped before that, and gives the corrections the row holds.
+	ConfirmClaim func(context.Context) ([]Correction, error)
 	// Title is what the person reads of a background job; the synchronous path has none.
 	Title string
 	// Context is the SWARM-01 goal/context split (plan 51-03), framed with the goal
@@ -280,8 +281,9 @@ func runChild(ctx context.Context, rc RunConfig, budget *agent.Budget, idx int, 
 		}
 	}
 	defer finishControl()
+	var corrections []Correction
 	if rc.ConfirmClaim != nil {
-		if err := rc.ConfirmClaim(workerCtx); err != nil {
+		if corrections, err = rc.ConfirmClaim(workerCtx); err != nil {
 			report.Status, report.Error = StatusFailed, err.Error()
 			return report, nil
 		}
@@ -303,6 +305,7 @@ func runChild(ctx context.Context, rc RunConfig, budget *agent.Budget, idx int, 
 	if len(userTurns) == 0 {
 		userTurns = workerBriefTurns(goal, briefContext, childID, rc.ParentChildID)
 	}
+	userTurns = append(userTurns, correctionTurns(corrections)...)
 
 	rec := newHistoryRecorder()
 	client, cfg, err := resolveWorkerLLM(ctx, rc)
@@ -323,7 +326,7 @@ func runChild(ctx context.Context, rc RunConfig, budget *agent.Budget, idx int, 
 		OriginConversationID: rc.ConvID,
 		Gateway:              rc.Gateway,
 		UserTurns:            userTurns,
-		Steer:                inbox,
+		Steer:                steerInbox(inbox),
 		// FailOpen (not the Register/NewHookManager default FailClosed): a recorder bug
 		// must degrade to "resume state incomplete", never abort a live worker turn --
 		// this hook is a best-effort observer, not a security gate.
@@ -397,6 +400,7 @@ func runChild(ctx context.Context, rc RunConfig, budget *agent.Budget, idx int, 
 	}
 
 	finishControl()
+	report.read = append(correctionIDs(corrections), inbox.Read()...)
 	report = normalizeStaleReport(report, staleness.Stalled(), idleDur)
 	if errors.Is(context.Cause(workerCtx), agent.ErrWorkerStopped) {
 		report.Status, report.Error, report.Summary = StatusCanceled, "", "Stopped by the operator. Do not retry without a new operator request."

@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"strings"
 	"time"
 
 	"github.com/chetto1983/aura/internal/db"
@@ -68,14 +67,8 @@ func (s *PostgresStore) push(ctx context.Context, conv, source, text, deliveryKe
 	if s == nil {
 		return fmt.Errorf("steer: push: store is not configured")
 	}
-	if strings.TrimSpace(text) == "" {
-		return ErrEmpty
-	}
-	// Byte semantics, not runes: the cap bounds storage and wire size, and a rune cap
-	// would let a multi-byte body exceed the byte bound it exists to enforce.
-	// len(string) in Go already IS the encoded byte length.
-	if size := len([]byte(text)); size > s.cfg.MaxBytes {
-		return ErrTooLarge
+	if err := s.CheckText(text); err != nil {
+		return err
 	}
 	if s.pool == nil {
 		return fmt.Errorf("steer: push: store is not configured")
@@ -181,6 +174,8 @@ func (s *PostgresStore) drain(ctx context.Context, conv string, scope workerScop
 			Source:  r.Source,
 			Text:    r.Body,
 			Arrived: r.CreatedAt.Time,
+
+			deliveryKey: r.DeliveryKey.String,
 		})
 	}
 	return msgs

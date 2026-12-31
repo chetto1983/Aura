@@ -51,9 +51,18 @@ func TestSwarmControlActsOnTheJobsOfItsOwnChat(t *testing.T) {
 }
 
 func TestSwarmControlSaysWhatToTellOfEachOutcome(t *testing.T) {
-	for outcome := range jobNotes {
+	for outcome, want := range map[JobOutcome]string{
+		"not_found":        "nothing changed. Leave job out",
+		"none_running":     "No job of this conversation is running",
+		"which_one":        "naming the jobs by title",
+		"already_ended":    "already ended by itself",
+		"already_stopped":  "closed its question",
+		"stopped":          "The job is stopped.",
+		"corrected":        "The job has the change",
+		"too_many_changes": "takes no more changes",
+	} {
 		got, err := swarmControlCall(t, &fakeJobController{result: JobControlResult{Outcome: outcome, Title: "Prezzi"}}, `{"action":"stop"}`)
-		if err != nil || !strings.Contains(got, `"outcome":"`+string(outcome)+`"`) || !strings.Contains(got, `"title":"Prezzi"`) || !strings.Contains(got, `"note":"`) {
+		if err != nil || !strings.Contains(got, `"outcome":"`+string(outcome)+`"`) || !strings.Contains(got, `"title":"Prezzi"`) || !strings.Contains(got, want) {
 			t.Errorf("%s: %s, %v", outcome, got, err)
 		}
 	}
@@ -61,9 +70,10 @@ func TestSwarmControlSaysWhatToTellOfEachOutcome(t *testing.T) {
 		result JobControlResult
 		want   []string
 	}{
-		"parts done":  {JobControlResult{Outcome: JobStopped, PartsDone: 1}, []string{"arrives by itself", "do not give it now", "Do not do its work yourself"}},
-		"parts left":  {JobControlResult{Outcome: JobCorrected, PartsNotReached: 2}, []string{"go on without the change"}},
-		"two running": {JobControlResult{Outcome: JobAmbiguous, Jobs: []OpenJob{{Job: "f-a", Title: "Prezzi"}, {Job: "f-b", Title: "Voli"}}}, []string{"naming the jobs by title", "Never show a job value", "f-a", "Voli"}},
+		"parts done":       {JobControlResult{Outcome: JobStopped, PartsDone: 1}, []string{"arrives by itself", "do not give it now", "Do not do its work yourself"}},
+		"parts without it": {JobControlResult{Outcome: JobCorrected, PartsWithoutChange: []string{"prezzi di Rossi"}}, []string{`"parts_without_change":["prezzi di Rossi"]`, "do not have the change", "offer to do them again"}},
+		"parts that wait":  {JobControlResult{Outcome: JobCorrected, PartsWaiting: 1}, []string{`"parts_waiting":1`, "still waits for the user's answer"}},
+		"two running":      {JobControlResult{Outcome: JobAmbiguous, Jobs: []OpenJob{{Job: "f-a", Title: "Prezzi"}, {Job: "f-b", Title: "Voli"}}}, []string{"naming the jobs by title", "Never show a job value", "f-a", "Voli"}},
 	} {
 		got, err := swarmControlCall(t, &fakeJobController{result: c.result}, `{"action":"stop"}`)
 		for _, want := range c.want {
@@ -89,7 +99,7 @@ func TestSwarmControlNeverCallsAFailureDone(t *testing.T) {
 		"not bound":           {nil, `{"action":"stop"}`, "not available"},
 		"not an object":       {&fakeJobController{}, `[`, "args"},
 	} {
-		if got, err := swarmControlCall(t, c.jobs, c.args); err == nil || !strings.Contains(err.Error(), c.want) || got != "" {
+		if got, err := swarmControlCall(t, c.jobs, c.args); err == nil || !strings.Contains(err.Error(), c.want) || got != "" || strings.Contains(err.Error(), "database") {
 			t.Errorf("%s: %q, %v; want an error with %q", name, got, err, c.want)
 		}
 	}

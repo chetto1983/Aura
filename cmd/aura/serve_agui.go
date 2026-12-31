@@ -89,7 +89,7 @@ func wireAGUIServer(ctx context.Context, chat *chatEnv, store *cron.Store, sched
 	// optional like the graph/voice providers) — there is no "disabled" posture for
 	// this route the way there is for an unconfigured sidecar.
 	aguiServer.SetSwarmTranscripts(swarmTranscriptAdapter{runDir: chat.cfg.RunDir})
-	aguiServer.SetJobControls(swarmJobControls(chat))
+	aguiServer.SetJobControls(swarmJobControls(chat), chat.locale().Location)
 	if control := chat.toolHandles.SwarmControl; control != nil {
 		control.Jobs = aguiServer
 	}

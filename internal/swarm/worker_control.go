@@ -7,7 +7,7 @@ import (
 	"github.com/chetto1983/aura/internal/steer"
 )
 
-func openWorkerControl(ctx context.Context, rc RunConfig, childID string, cancel context.CancelCauseFunc) (agent.WorkerControlSession, agent.SteerInbox, error) {
+func openWorkerControl(ctx context.Context, rc RunConfig, childID string, cancel context.CancelCauseFunc) (agent.WorkerControlSession, *steer.WorkerInbox, error) {
 	if rc.Controls == nil {
 		return agent.WorkerControlSession{}, nil, nil
 	}

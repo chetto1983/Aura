@@ -207,7 +207,7 @@ func (p *statusPane) startTool(id, name string) {
 		return
 	}
 	if name == swarmControlToolName {
-		name = "Modifica a un lavoro in corso"
+		name = "Messaggio al lavoro in sottofondo"
 	}
 	activity := p.startActivity("tool:"+id, glyphRunning, name, "in corso")
 	ts := &toolState{name: name, glyph: glyphRunning, activity: activity}

@@ -15,7 +15,8 @@ type JobResults interface {
 	EndedJobs(ctx context.Context, identityID string, limit int) ([]steer.EndedJob, error)
 }
 
-// DelegationDelivery brings what workers did to the person: an ended worker's report is queued, and the job's answer is woken when every worker of it is done.
+// DelegationDelivery brings what workers did to the person: an ended worker's report is queued, and
+// the job's answer is woken when every worker of it is done.
 type DelegationDelivery struct {
 	Results JobResults
 	// Resume starts the answer to an ended job in its conversation. False means the conversation is

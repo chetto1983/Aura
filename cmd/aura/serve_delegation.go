@@ -53,7 +53,7 @@ func (p delegationWakeProcessor) ProcessOnce(ctx context.Context) (int, error) {
 
 // swarmJobControls stops the background jobs of a chat of anyone's, on the shared stores.
 func swarmJobControls(chat *chatEnv) swarm.JobControls {
-	return swarm.JobControls{Pool: chat.pool, Jobs: documents.NewPostgresIngestionJobStore(chat.pool), Pauses: chat.pause}
+	return swarm.JobControls{Pool: chat.pool, Jobs: documents.NewPostgresIngestionJobStore(chat.pool), Pauses: chat.pause, Steer: chat.steer}
 }
 
 // newDelegationDelivery is what brings the workers' reports to the person. Without a queue nothing is

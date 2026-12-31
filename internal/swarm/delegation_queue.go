@@ -79,6 +79,9 @@ type DelegationPayload struct {
 	Resume *DelegationResumeState `json:"resume,omitempty"`
 	// OperatorCancelled is a worker whose question the person cancelled: it ends without resuming.
 	OperatorCancelled bool `json:"operator_cancelled,omitempty"`
+	// Corrections are what the person changed after the job was sent out, the oldest first. The row
+	// holds them (JobControls.CorrectJob), and every start of the worker begins with them.
+	Corrections []Correction `json:"corrections,omitempty"`
 }
 
 // deliveredBefore are the files the worker delivered before it stopped to ask.
@@ -274,8 +277,8 @@ func (l *DelegationClaimLoop) processJob(ctx context.Context, job documents.Inge
 		return l.deliverPending(ctx, job, payload, pending)
 	}
 	if payload.OperatorCancelled {
-		return l.deliverWorkerReport(ctx, job, payload, ChildReport{ChildID: payload.ChildID, Status: StatusCanceled},
-			"canceled", "", "", "swarm_delegation.canceled", "its question was cancelled by the person")
+		return l.deliverWorkerReport(ctx, job, payload, ChildReport{ChildID: payload.ChildID, Status: StatusCanceled, QuestionClosed: true},
+			"canceled", "", "", "swarm_delegation.canceled", "its question was closed by the person")
 	}
 	// A delivery-only retry is intentionally claimable beyond max_attempts, but an
 	// expired worker lease is not a fresh execution budget. Claim increments the
@@ -355,7 +358,7 @@ func (l *DelegationClaimLoop) maintainLease(ctx context.Context, cancel context.
 		case <-ctx.Done():
 			return nil
 		case <-ticker.C:
-			err := l.renewLease(ctx, job)
+			_, err := l.renewLease(ctx, job)
 			if err == nil {
 				continue
 			}
@@ -368,13 +371,13 @@ func (l *DelegationClaimLoop) maintainLease(ctx context.Context, cancel context.
 	}
 }
 
-// renewLease fails when the row is no longer this worker's: reclaimed, or stopped by the person.
-func (l *DelegationClaimLoop) renewLease(ctx context.Context, job documents.IngestionJob) error {
-	_, err := l.Store.Heartbeat(ctx, documents.HeartbeatIngestionJobRequest{
+// renewLease returns the row as it is now. It fails when the row is no longer this worker's:
+// reclaimed, or stopped by the person.
+func (l *DelegationClaimLoop) renewLease(ctx context.Context, job documents.IngestionJob) (documents.IngestionJob, error) {
+	return l.Store.Heartbeat(ctx, documents.HeartbeatIngestionJobRequest{
 		IdentityID: job.IdentityID, JobID: job.ID, WorkerID: l.workerID(),
 		LeaseGeneration: job.LeaseGeneration, LeaseDuration: l.leaseDuration(),
 	})
-	return err
 }
 
 func (l *DelegationClaimLoop) deliverSuccess(ctx context.Context, job documents.IngestionJob, payload DelegationPayload, report ChildReport) error {
@@ -389,7 +392,7 @@ func (l *DelegationClaimLoop) deliverSuccess(ctx context.Context, job documents.
 func (l *DelegationClaimLoop) deliverWorkerReport(ctx context.Context, job documents.IngestionJob, payload DelegationPayload, report ChildReport, targetStatus, errorCode, errorMessage, eventType, eventMessage string) error {
 	report.Attempts = job.AttemptCount
 	report.Files = append(payload.deliveredBefore(), report.Files...)
-	pending, err := l.stageTerminalDelivery(ctx, job, payload, report, targetStatus, errorCode, errorMessage,
+	pending, payload, err := l.stageTerminalDelivery(ctx, job, payload, report, targetStatus, errorCode, errorMessage,
 		eventType, eventMessage)
 	if err != nil {
 		return err

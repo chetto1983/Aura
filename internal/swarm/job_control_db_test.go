@@ -45,7 +45,7 @@ func newJobRig(t *testing.T) *jobRig {
 			Store: store, IdentityID: owner, WorkerID: "w", LeaseDuration: time.Minute,
 			Delivery: &DelegationDelivery{Results: queue}, PauseParker: &testPauseAndPark{pool: pool, pause: pauses, jobs: store},
 		},
-		controls: JobControls{Pool: pool, Jobs: store, Pauses: pauses},
+		controls: JobControls{Pool: pool, Jobs: store, Pauses: pauses, Steer: queue},
 	}
 }
 

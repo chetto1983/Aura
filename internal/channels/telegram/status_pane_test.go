@@ -137,6 +137,7 @@ func TestStatusPaneMicrocompactPointerIsOK(t *testing.T) {
 	}
 }
 
+// The same words for a stop and for a change.
 func TestStatusPaneSaysAStoppedJobInWords(t *testing.T) {
 	t.Parallel()
 	bot := newFakeBot()
@@ -145,7 +146,7 @@ func TestStatusPaneSaysAStoppedJobInWords(t *testing.T) {
 		events.NewToolCallStartEvent("c1", "swarm_control"),
 		events.NewToolCallResultEvent("m", "c1", `{"outcome":"stopped"}`),
 	})
-	if got := lastText(bot); !strings.Contains(got, "Modifica a un lavoro in corso") || strings.Contains(got, "swarm") {
+	if got := lastText(bot); !strings.Contains(got, "Messaggio al lavoro in sottofondo") || strings.Contains(got, "swarm") {
 		t.Errorf("the pane reads %q", got)
 	}
 }

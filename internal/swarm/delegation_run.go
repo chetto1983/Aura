@@ -172,8 +172,13 @@ func (l *DelegationClaimLoop) runWithHeartbeat(ctx context.Context, job document
 	// two concurrently claimed jobs of one conversation write to two DIFFERENT
 	// transcript files instead of interleaving into the same one.
 	rc.ChildID = payload.ChildID
-	if rc.Controls != nil {
-		rc.ConfirmClaim = func(ctx context.Context) error { return l.renewLease(ctx, job) }
+	rc.ConfirmClaim = func(ctx context.Context) ([]Correction, error) {
+		row, err := l.renewLease(ctx, job)
+		if err != nil {
+			return nil, err
+		}
+		now, err := delegationPayloadFromMap(row.Payload)
+		return now.Corrections, err
 	}
 	if payload.Resume != nil {
 		// 51-06b Task 2: the ENTIRE tool-permission story. Seeding UserTurns (via

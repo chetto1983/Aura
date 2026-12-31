@@ -123,7 +123,7 @@ func (c *jobChat) boots(model llm.Client) {
 	c.server = agui.NewServer(c.run, c.homes.store, agui.ServerConfig{RunDetach: true})
 	c.server.SetRunRegistry(c.runs)
 	c.server.SetSteerInbox(c.queue)
-	c.server.SetJobControls(swarmJobControls(chat))
+	c.server.SetJobControls(swarmJobControls(chat), tidyLocale{zone: "Europe/Rome"}.Location)
 	control.Jobs = c.server
 	c.thread = &telegramThread{run: c.run}
 	others := channels.NewRegistry()

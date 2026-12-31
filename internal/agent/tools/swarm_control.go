@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
-	"time"
 
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/steer"
@@ -21,18 +21,18 @@ const (
 	JobNoneOpen       JobOutcome = "none_running"    // no job named, and none is unfinished
 	JobAmbiguous      JobOutcome = "which_one"       // no job named, and more than one is unfinished
 	JobEnded          JobOutcome = "already_ended"   // it had ended by itself: nothing changed
-	JobAlreadyStopped JobOutcome = "already_stopped" // it had been stopped before
+	JobAlreadyStopped JobOutcome = "already_stopped" // the person had ended it, or a part of it
 	JobStopped        JobOutcome = "stopped"
 	JobCorrected      JobOutcome = "corrected"
-	JobNotAtWork      JobOutcome = "cannot_be_corrected" // no worker of it is at work now
-	JobWaiting        JobOutcome = "waiting_for_an_answer"
+	JobTooManyChanges JobOutcome = "too_many_changes" // it keeps no more of them
 )
 
 // OpenJob is an unfinished job, for the person to say which one they mean.
 type OpenJob struct {
-	Job     string    `json:"job"`
-	Title   string    `json:"title"`
-	SentOut time.Time `json:"sent_out"`
+	Job   string `json:"job"`
+	Title string `json:"title"`
+	// SentOut is on the person's own clock.
+	SentOut string `json:"sent_out"`
 }
 
 // JobControlResult is what StopJob or CorrectJob did.
@@ -41,9 +41,11 @@ type JobControlResult struct {
 	Title   string     `json:"title,omitempty"`
 	// PartsDone are the parts of a stopped job that had finished: an answer still brings them.
 	PartsDone int `json:"parts_done,omitempty"`
-	// PartsNotReached are the unfinished parts a correction did not reach.
-	PartsNotReached int       `json:"parts_not_reached,omitempty"`
-	Jobs            []OpenJob `json:"jobs,omitempty"`
+	// PartsWithoutChange are the goals of the parts of a corrected job that had finished before.
+	PartsWithoutChange []string `json:"parts_without_change,omitempty"`
+	// PartsWaiting are the parts of a corrected job that wait for the person's answer.
+	PartsWaiting int       `json:"parts_waiting,omitempty"`
+	Jobs         []OpenJob `json:"jobs,omitempty"`
 }
 
 // JobController stops and corrects the background jobs of one person's chat. An empty job is the
@@ -94,17 +96,17 @@ var jobNotes = map[JobOutcome]string{
 	JobNoneOpen:       "No job of this conversation is running, and nothing changed. Tell the user so.",
 	JobAmbiguous:      "More than one job is running, and nothing changed. When it is clear which one the user means, call again with its job; otherwise ask, naming the jobs by title, and by when they were sent out if two have the same.",
 	JobEnded:          "The job had already ended by itself, and nothing changed. Tell the user so. For a change to what it did, send out a new one with swarm_spawn.",
-	JobAlreadyStopped: "The job had already been stopped, and nothing changed. For work with a change in it, send out a new one with swarm_spawn.",
+	JobAlreadyStopped: "The job is no longer running: the user had stopped it, or closed its question without an answer. Nothing changed. For work with a change in it, send out a new one with swarm_spawn.",
 	JobStopped:        "The job is stopped. Tell the user so in one short sentence. Do not do its work yourself or send it out again unless they ask.",
-	JobCorrected:      "The change reaches the job at its next step. Tell the user so in one short sentence.",
-	JobNotAtWork:      "The job cannot take a change now, and nothing changed: it has not started, or is between two attempts. Stop it, then send out a new one with swarm_spawn that has the change in it.",
-	JobWaiting:        "The job waits for the user's answer to its own question, and nothing changed. Tell them to answer it there, or offer to stop the job and send out a new one with the change.",
+	JobCorrected:      "The job has the change: a part at work reads it at its next step, and one that has not started begins with it. Tell the user so in one short sentence. Should a part end before it reads the change, the answer that brings it says so.",
+	JobTooManyChanges: "The job takes no more changes, and this one was not added. Tell the user so, and offer to stop the job and send out a new one with every change in it.",
 }
 
 const (
-	jobPartsDoneNote   = " What it had finished arrives by itself in a later answer: do not give it now."
-	jobPartsMissedNote = " Some parts of it could not be reached and go on without the change: say so."
-	jobValuesNote      = " Never show a job value to the user."
+	jobPartsDoneNote    = " What it had finished arrives by itself in a later answer: do not give it now."
+	jobPartsWithoutNote = " The parts in parts_without_change were already finished and do not have the change: say which, and offer to do them again with it."
+	jobPartsWaitingNote = " The job still waits for the user's answer to its own question: say so."
+	jobValuesNote       = " Never show a job value to the user."
 )
 
 // Execute stops or corrects a job of the conversation the call was made in.
@@ -126,7 +128,7 @@ func (t *SwarmControl) Execute(ctx context.Context, raw json.RawMessage) (ToolRe
 	switch args.Action {
 	case "stop":
 		if result, err = t.Jobs.StopJob(ctx, owner, conversationID, job); err != nil {
-			return ToolResult{}, fmt.Errorf("swarm_control: the job could not be stopped and may still be running; tell the user so: %w", err)
+			return ToolResult{}, notDone("the job could not be stopped and may still be running; tell the user so", err)
 		}
 	case "correct":
 		if strings.TrimSpace(args.Text) == "" {
@@ -137,7 +139,7 @@ func (t *SwarmControl) Execute(ctx context.Context, raw json.RawMessage) (ToolRe
 			return ToolResult{}, errors.New("swarm_control: the text is too long and nothing was changed; say the change in fewer words")
 		}
 		if err != nil {
-			return ToolResult{}, fmt.Errorf("swarm_control: the change could not be sent and the job goes on without it; tell the user so: %w", err)
+			return ToolResult{}, notDone("the change could not be sent and the job goes on without it; tell the user so", err)
 		}
 	default:
 		return ToolResult{}, fmt.Errorf("swarm_control: unknown action %q (want stop or correct)", args.Action)
@@ -152,13 +154,22 @@ func (t *SwarmControl) Execute(ctx context.Context, raw json.RawMessage) (ToolRe
 	return NewResult(ctx, string(body))
 }
 
+// notDone keeps the cause for the log: the model repeats what it reads.
+func notDone(sentence string, cause error) error {
+	slog.Error("swarm_control: "+sentence, "err", cause)
+	return errors.New("swarm_control: " + sentence)
+}
+
 func jobNote(result JobControlResult) string {
 	note := jobNotes[result.Outcome]
 	if result.PartsDone > 0 {
 		note += jobPartsDoneNote
 	}
-	if result.PartsNotReached > 0 {
-		note += jobPartsMissedNote
+	if len(result.PartsWithoutChange) > 0 {
+		note += jobPartsWithoutNote
+	}
+	if result.PartsWaiting > 0 {
+		note += jobPartsWaitingNote
 	}
 	if len(result.Jobs) > 0 {
 		note += jobValuesNote

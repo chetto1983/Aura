@@ -3,6 +3,7 @@ package agui
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -17,45 +18,46 @@ import (
 	"github.com/chetto1983/aura/internal/steer"
 )
 
-const otherOwner = "33333333-3333-3333-3333-333333333333"
+// jobControlCall is what the stored half was asked.
+type jobControlCall struct{ what, owner, conv, job, text string }
 
-// fakeJobControls holds the jobs of one person's chat, and stops them as the real one does.
+// fakeJobControls answers with what a test gives it, and records what it was asked. What the real one
+// does of it is tested on Postgres (internal/swarm).
 type fakeJobControls struct {
-	workers  []documents.DelegationWorker
-	err      error
-	chatGone []string
+	found   []documents.DelegationWorker
+	after   []documents.DelegationWorker // the workers as a stop or a correction leaves them
+	stopped int
+	err     error // of every call
+	failed  error // of a stop or a correction alone
+	calls   []jobControlCall
 }
 
 func (f *fakeJobControls) ChatDelegationWorkers(_ context.Context, owner, conv, job string) ([]documents.DelegationWorker, error) {
-	if f.err != nil || owner != controlOwner || conv != controlConversation {
-		return nil, f.err
-	}
-	var found []documents.DelegationWorker
-	for _, worker := range f.workers {
-		if job == worker.FanoutKey || job == "" && slices.ContainsFunc(f.workers, func(w documents.DelegationWorker) bool {
-			return w.FanoutKey == worker.FanoutKey && slices.Contains([]string{"queued", "running", "awaiting_input"}, w.Status)
-		}) {
-			found = append(found, worker)
-		}
-	}
-	return found, nil
+	f.calls = append(f.calls, jobControlCall{"find", owner, conv, job, ""})
+	return slices.Clone(f.found), f.err
 }
 
-func (f *fakeJobControls) StopJob(ctx context.Context, owner, conv, job string) ([]documents.DelegationWorker, int, error) {
-	stopped := 0
-	for i, worker := range f.workers {
-		if f.err == nil && worker.FanoutKey == job && unfinished(worker) {
-			f.workers[i].Status = "canceled"
-			stopped++
-		}
-	}
-	workers, err := f.ChatDelegationWorkers(ctx, owner, conv, job)
-	return workers, stopped, err
+func (f *fakeJobControls) StopJob(_ context.Context, owner, conv, job string) ([]documents.DelegationWorker, int, error) {
+	f.calls = append(f.calls, jobControlCall{"stop", owner, conv, job, ""})
+	return f.after, f.stopped, errors.Join(f.err, f.failed)
 }
 
-func (f *fakeJobControls) StopChat(_ context.Context, _, conv string) ([]string, error) {
-	f.chatGone = append(f.chatGone, conv)
+func (f *fakeJobControls) CorrectJob(ctx context.Context, owner, conv, job, text string) ([]documents.DelegationWorker, error) {
+	if identityctx.IdentityID(ctx) != owner {
+		return nil, errors.New("not under its owner")
+	}
+	f.calls = append(f.calls, jobControlCall{"correct", owner, conv, job, text})
+	return f.after, errors.Join(f.err, f.failed)
+}
+
+func (f *fakeJobControls) StopChat(_ context.Context, owner, conv string) ([]string, error) {
+	f.calls = append(f.calls, jobControlCall{"stop chat", owner, conv, "", ""})
 	return []string{"w1"}, f.err
+}
+
+// asked are the calls that change something.
+func (f *fakeJobControls) asked() []jobControlCall {
+	return slices.DeleteFunc(slices.Clone(f.calls), func(call jobControlCall) bool { return call.what == "find" })
 }
 
 // workerInboxes are the corrections each worker got.
@@ -76,8 +78,14 @@ func (w *workerInboxes) PushWorker(ctx context.Context, _, child, _, text string
 }
 
 func worker(job, child, status string) documents.DelegationWorker {
-	return documents.DelegationWorker{FanoutKey: job, Title: "Prezzi", ChildID: child, Status: status, Worked: status == "succeeded",
+	return documents.DelegationWorker{FanoutKey: job, Title: "Prezzi", ChildID: child, Status: status, Goal: "prezzi di " + child,
 		CreatedAt: time.Date(2026, 12, 31, 9, 0, 0, 0, time.UTC)}
+}
+
+func worked(job, child string) documents.DelegationWorker {
+	done := worker(job, child, "succeeded")
+	done.Worked = true
+	return done
 }
 
 type jobServer struct {
@@ -88,13 +96,18 @@ type jobServer struct {
 }
 
 // jobServerWith has a live run for every child in live.
-func jobServerWith(t *testing.T, workers []documents.DelegationWorker, live ...string) jobServer {
+func jobServerWith(t *testing.T, jobs *fakeJobControls, live ...string) jobServer {
 	t.Helper()
 	s := jobServer{
-		Server: NewServer(&scriptedRunner{}, nil, ServerConfig{}), jobs: &fakeJobControls{workers: workers},
+		Server: NewServer(&scriptedRunner{}, nil, ServerConfig{}), jobs: jobs,
 		inboxes: &workerInboxes{got: map[string][]string{}, errs: map[string]error{}}, stops: &atomic.Int32{},
 	}
-	s.SetJobControls(s.jobs)
+	s.SetJobControls(s.jobs, func(_ context.Context, identityID string) *time.Location {
+		if identityID != controlOwner {
+			t.Errorf("the zone of %q was read", identityID)
+		}
+		return time.FixedZone("CET", 3600)
+	})
 	s.steer = s.inboxes
 	s.runs = NewRunRegistry(ServerConfig{})
 	t.Cleanup(s.runs.Close)
@@ -128,12 +141,18 @@ func (s jobServer) correct(t *testing.T, job, text string) tools.JobControlResul
 	return result
 }
 
+type workers = []documents.DelegationWorker
+
 func TestStopJobInterruptsTheWorkersItStopped(t *testing.T) {
-	s := jobServerWith(t, []documents.DelegationWorker{worker("f-a", "w1", "succeeded"), worker("f-a", "w2", "running"), worker("f-a", "w3", "awaiting_input")}, "w2")
-	got := s.stop(t, "f-a")
-	if got.Outcome != tools.JobStopped || got.Title != "Prezzi" || got.PartsDone != 1 || s.stops.Load() != 1 {
+	left := workers{worked("f-a", "w1"), worker("f-a", "w2", "canceled"), worker("f-a", "w3", "canceled")}
+	s := jobServerWith(t, &fakeJobControls{found: workers{worker("f-a", "w2", "running")}, after: left, stopped: 2}, "w1", "w2")
+	if got := s.stop(t, "f-a"); got.Outcome != tools.JobStopped || got.Title != "Prezzi" || got.PartsDone != 1 || s.stops.Load() != 1 {
 		t.Fatalf("stop = %+v, %d workers interrupted", got, s.stops.Load())
 	}
+	if want := []jobControlCall{{"stop", controlOwner, controlConversation, "f-a", ""}}; !slices.Equal(s.jobs.asked(), want) {
+		t.Fatalf("asked %+v", s.jobs.asked())
+	}
+	s.jobs.stopped = 0
 	if got := s.stop(t, "f-a"); got.Outcome != tools.JobAlreadyStopped || got.PartsDone != 0 {
 		t.Fatalf("a second stop = %+v", got)
 	}
@@ -142,8 +161,8 @@ func TestStopJobInterruptsTheWorkersItStopped(t *testing.T) {
 func TestStopJobOfAnEndedJobSaysSo(t *testing.T) {
 	delivering := worker("f-a", "w1", "queued")
 	delivering.Reported = true
-	for name, w := range map[string]documents.DelegationWorker{"done": worker("f-a", "w1", "succeeded"), "failed": worker("f-a", "w1", "dead_letter"), "its report is on its way": delivering} {
-		s := jobServerWith(t, []documents.DelegationWorker{w}, "w1")
+	for name, w := range map[string]documents.DelegationWorker{"done": worked("f-a", "w1"), "failed": worker("f-a", "w1", "dead_letter"), "its report is on its way": delivering} {
+		s := jobServerWith(t, &fakeJobControls{found: workers{w}, after: workers{w}}, "w1")
 		if got := s.stop(t, "f-a"); got.Outcome != tools.JobEnded || s.stops.Load() != 0 {
 			t.Errorf("%s: %+v, %d interrupted", name, got, s.stops.Load())
 		}
@@ -153,30 +172,33 @@ func TestStopJobOfAnEndedJobSaysSo(t *testing.T) {
 func TestAJobLeftOutIsTheOnlyUnfinishedOne(t *testing.T) {
 	delivering := worker("f-d", "w9", "running")
 	delivering.Reported = true
-	one := []documents.DelegationWorker{worker("f-old", "w0", "succeeded"), worker("f-a", "w1", "succeeded"), worker("f-a", "w2", "running"), delivering}
-	if s := jobServerWith(t, slices.Clone(one)); s.stop(t, "").Outcome != tools.JobStopped || s.jobs.workers[2].Status != "canceled" || s.jobs.workers[3].Status != "running" {
-		t.Fatalf("the only unfinished job was not the one stopped: %+v", s.jobs.workers)
+	one := workers{worked("f-a", "w1"), worker("f-a", "w2", "running"), delivering}
+	s := jobServerWith(t, &fakeJobControls{found: one, after: one})
+	s.stop(t, "")
+	s.correct(t, "", "x")
+	want := []jobControlCall{{"stop", controlOwner, controlConversation, "f-a", ""}, {"correct", controlOwner, controlConversation, "f-a", "x"}}
+	if !slices.Equal(s.jobs.asked(), want) {
+		t.Fatalf("asked %+v, want the only unfinished job", s.jobs.asked())
 	}
-	none := jobServerWith(t, one[:1])
+	none := jobServerWith(t, &fakeJobControls{found: workers{delivering}})
 	if stop, correct := none.stop(t, ""), none.correct(t, "", "x"); stop.Outcome != tools.JobNoneOpen || correct.Outcome != tools.JobNoneOpen {
 		t.Fatalf("with none running: %+v, %+v", stop, correct)
 	}
-	two := jobServerWith(t, append(slices.Clone(one), worker("f-b", "w3", "queued")), "w2")
+	two := jobServerWith(t, &fakeJobControls{found: append(slices.Clone(one), worker("f-b", "w3", "queued"))}, "w2")
+	open := []tools.OpenJob{{Job: "f-a", Title: "Prezzi", SentOut: "2026-12-31 10:00"}, {Job: "f-b", Title: "Prezzi", SentOut: "2026-12-31 10:00"}}
 	for _, got := range []tools.JobControlResult{two.stop(t, ""), two.correct(t, "", "x")} {
-		if got.Outcome != tools.JobAmbiguous || len(got.Jobs) != 2 || got.Jobs[0].Job != "f-a" || got.Jobs[1].Job != "f-b" || got.Jobs[1].Title != "Prezzi" || got.Jobs[0].SentOut.IsZero() {
-			t.Fatalf("with two running: %+v", got)
+		if got.Outcome != tools.JobAmbiguous || !slices.Equal(got.Jobs, open) {
+			t.Fatalf("with two running: %+v, want them as the person's clock shows them", got)
 		}
 	}
-	if two.stops.Load() != 0 || len(two.inboxes.got) != 0 || two.jobs.workers[2].Status != "running" {
+	if two.stops.Load() != 0 || len(two.inboxes.got) != 0 || len(none.jobs.asked())+len(two.jobs.asked()) != 0 {
 		t.Fatal("a job was touched without knowing which one was meant")
 	}
 }
 
-func TestAJobOfSomebodyElseOrOfAnotherChatIsNotFound(t *testing.T) {
-	s := jobServerWith(t, []documents.DelegationWorker{worker("f-a", "w1", "running")}, "w1")
+func TestAJobThatIsNotThereIsNotFound(t *testing.T) {
+	s := jobServerWith(t, &fakeJobControls{}, "w1")
 	for name, at := range map[string][3]string{
-		"another person":  {otherOwner, controlConversation, "f-a"},
-		"another chat":    {controlOwner, otherOwner, "f-a"},
 		"no such job":     {controlOwner, controlConversation, "f-b"},
 		"a NUL in it":     {controlOwner, controlConversation, "f-a\x00"},
 		"not a chat's id": {controlOwner, controlConversation + "-swarm-w1", "f-a"},
@@ -188,79 +210,87 @@ func TestAJobOfSomebodyElseOrOfAnotherChatIsNotFound(t *testing.T) {
 			t.Errorf("%s: %+v, %+v, %v", name, stop, correct, err)
 		}
 	}
-	if s.stops.Load() != 0 || len(s.inboxes.got) != 0 {
+	if s.stops.Load() != 0 || len(s.inboxes.got) != 0 || len(s.jobs.asked()) != 0 {
 		t.Fatal("the job was touched")
 	}
-}
-
-func TestACorrectionReachesEveryRunningWorker(t *testing.T) {
-	const text = "solo sotto i 400 €, \"grazie\" 🙂 \x00fine"
-	s := jobServerWith(t, []documents.DelegationWorker{
-		worker("f-a", "w0", "succeeded"), worker("f-a", "w1", "running"), worker("f-a", "w2", "running"), worker("f-a", "w3", "awaiting_input"),
-	}, "w1", "w2", "w3")
-	got := s.correct(t, "f-a", text)
-	if got.Outcome != tools.JobCorrected || got.PartsNotReached != 1 {
-		t.Fatalf("correct = %+v, want the waiting part told of", got)
-	}
-	for _, child := range []string{"w1", "w2"} {
-		if inbox := s.inboxes.got[child]; len(inbox) != 1 || strings.Contains(inbox[0], "\x00") || !strings.HasPrefix(inbox[0], "solo sotto i 400 €, \"grazie\" 🙂 ") {
-			t.Errorf("%s reads %q", child, inbox)
+	for _, call := range s.jobs.calls {
+		if call.owner != controlOwner || strings.Contains(call.job, "\x00") {
+			t.Errorf("the store was asked %+v", call)
 		}
 	}
-	if len(s.inboxes.got) != 2 || slices.ContainsFunc(s.inboxes.as, func(id string) bool { return id != controlOwner }) {
-		t.Fatalf("corrections went to %v as %v", s.inboxes.got, s.inboxes.as)
+}
+
+// The change is stored with the job first, then sent to the workers that run. Who does not get it that
+// way reads it from the job: nothing about the sending is told.
+func TestACorrectionIsKeptThenSentToTheRunningWorkers(t *testing.T) {
+	const text, safe = "solo sotto i 400 €, \"grazie\" 🙂 \x00fine", "solo sotto i 400 €, \"grazie\" 🙂 [NUL]fine"
+	all := workers{worked("f-a", "w0"), worker("f-a", "w1", "running"), worker("f-a", "w2", "running"), worker("f-a", "w3", "awaiting_input"), worker("f-a", "w4", "queued"), worker("f-a", "w5", "dead_letter")}
+	s := jobServerWith(t, &fakeJobControls{found: all, after: all}, "w0", "w1", "w2", "w3")
+	got := s.correct(t, "f-a", text)
+	if got.Outcome != tools.JobCorrected || got.Title != "Prezzi" || got.PartsWaiting != 1 || !slices.Equal(got.PartsWithoutChange, []string{"prezzi di w0"}) {
+		t.Fatalf("correct = %+v", got)
+	}
+	if want := []jobControlCall{{"correct", controlOwner, controlConversation, "f-a", safe}}; !slices.Equal(s.jobs.asked(), want) {
+		t.Fatalf("asked %+v, want %+v", s.jobs.asked(), want)
+	}
+	if len(s.inboxes.got) != 2 || !slices.Equal(s.inboxes.got["w1"], []string{safe}) || !slices.Equal(s.inboxes.got["w2"], []string{safe}) {
+		t.Fatalf("corrections went to %q", s.inboxes.got)
+	}
+	if slices.ContainsFunc(s.inboxes.as, func(id string) bool { return id != controlOwner }) {
+		t.Fatalf("corrections went out as %v", s.inboxes.as)
 	}
 }
 
-func TestACorrectionThatReachesNobodySaysWhy(t *testing.T) {
+// A full queue, a run that ends, a store that fails: the job has the change, whatever becomes of its
+// copy, and is neither missed nor ended for it.
+func TestACorrectionIsNotLostWithItsCopy(t *testing.T) {
+	one := workers{worker("f-a", "w1", "running")}
+	for name, failure := range map[string]error{"full": steer.ErrQueueFull, "closed": steer.ErrClosed, "down": errors.New("no database")} {
+		s := jobServerWith(t, &fakeJobControls{found: one, after: one}, "w1")
+		s.inboxes.errs["w1"] = failure
+		if got := s.correct(t, "f-a", "x"); got.Outcome != tools.JobCorrected || got.PartsWaiting != 0 || got.PartsWithoutChange != nil {
+			t.Errorf("%s: %+v", name, got)
+		}
+	}
+	unreached := jobServerWith(t, &fakeJobControls{found: one, after: one})
+	if got := unreached.correct(t, "f-a", "x"); got.Outcome != tools.JobCorrected {
+		t.Errorf("a worker that is only starting: %+v", got)
+	}
+}
+
+func TestACorrectionOfAJobThatHasEndedSaysWhy(t *testing.T) {
+	stopped := worker("f-a", "w1", "canceled")
 	for name, c := range map[string]struct {
-		workers []documents.DelegationWorker
-		live    []string
-		push    error
+		after   workers
+		failure error
 		want    tools.JobOutcome
 	}{
-		"not started":            {workers: []documents.DelegationWorker{worker("f-a", "w1", "queued")}, want: tools.JobNotAtWork},
-		"only starting":          {workers: []documents.DelegationWorker{worker("f-a", "w1", "running")}, want: tools.JobNotAtWork},
-		"waits for an answer":    {workers: []documents.DelegationWorker{worker("f-a", "w1", "awaiting_input")}, want: tools.JobWaiting},
-		"ended":                  {workers: []documents.DelegationWorker{worker("f-a", "w1", "succeeded")}, want: tools.JobEnded},
-		"stopped":                {workers: []documents.DelegationWorker{worker("f-a", "w1", "canceled"), worker("f-a", "w2", "succeeded")}, want: tools.JobAlreadyStopped},
-		"ended a moment ago":     {workers: []documents.DelegationWorker{worker("f-a", "w1", "running")}, live: []string{"w1"}, push: steer.ErrClosed, want: tools.JobEnded},
-		"one ended, one to come": {workers: []documents.DelegationWorker{worker("f-a", "w1", "succeeded"), worker("f-a", "w2", "queued")}, want: tools.JobNotAtWork},
+		"ended":              {after: workers{worked("f-a", "w1")}, want: tools.JobEnded},
+		"failed":             {after: workers{worker("f-a", "w1", "failed")}, want: tools.JobEnded},
+		"stopped":            {after: workers{stopped, worked("f-a", "w2")}, want: tools.JobAlreadyStopped},
+		"has its eight ones": {failure: fmt.Errorf("correct: %w", steer.ErrTooManyCorrections), want: tools.JobTooManyChanges},
 	} {
 		t.Run(name, func(t *testing.T) {
-			s := jobServerWith(t, c.workers, c.live...)
-			s.inboxes.errs["w1"] = c.push
-			if got := s.correct(t, "f-a", "x"); got.Outcome != c.want {
-				t.Fatalf("correct = %+v, want %s", got, c.want)
+			s := jobServerWith(t, &fakeJobControls{found: workers{worker("f-a", "w1", "running")}, after: c.after, failed: c.failure}, "w1")
+			if got := s.correct(t, "f-a", "x"); got.Outcome != c.want || got.Title != "Prezzi" || got.PartsWithoutChange != nil || len(s.inboxes.got) != 0 {
+				t.Fatalf("correct = %+v with %v sent, want %s", got, s.inboxes.got, c.want)
 			}
 		})
 	}
 }
 
-func TestACorrectionThatFailedIsNeverCalledDone(t *testing.T) {
-	workers := []documents.DelegationWorker{worker("f-a", "w1", "running"), worker("f-a", "w2", "running")}
-	down := errors.New("no database")
-	t.Run("one of two", func(t *testing.T) {
-		s := jobServerWith(t, workers, "w1", "w2")
-		s.inboxes.errs["w1"] = steer.ErrQueueFull
-		if got := s.correct(t, "f-a", "x"); got.Outcome != tools.JobCorrected || got.PartsNotReached != 1 {
-			t.Fatalf("correct = %+v", got)
+func TestACorrectionThatWasNotKeptIsAnErrorAndGoesToNobody(t *testing.T) {
+	for _, failure := range []error{errors.New("no database"), steer.ErrTooLarge} {
+		s := jobServerWith(t, &fakeJobControls{found: workers{worker("f-a", "w1", "running")}, failed: failure}, "w1")
+		if got, err := s.CorrectJob(t.Context(), controlOwner, controlConversation, "f-a", "x"); !errors.Is(err, failure) || got.Outcome != "" || len(s.inboxes.got) != 0 {
+			t.Errorf("correct = %+v, %v with %v sent", got, err, s.inboxes.got)
 		}
-	})
-	for name, failure := range map[string]error{"both": down, "too long": steer.ErrTooLarge} {
-		t.Run(name, func(t *testing.T) {
-			s := jobServerWith(t, workers, "w1", "w2")
-			s.inboxes.errs["w1"], s.inboxes.errs["w2"] = failure, failure
-			if got, err := s.CorrectJob(t.Context(), controlOwner, controlConversation, "f-a", "x"); !errors.Is(err, failure) || got.Outcome != "" {
-				t.Fatalf("correct = %+v, %v", got, err)
-			}
-		})
 	}
 }
 
 func TestAStopThatWasNotStoredIsAnErrorAndInterruptsNobody(t *testing.T) {
-	s := jobServerWith(t, []documents.DelegationWorker{worker("f-a", "w1", "running")}, "w1")
-	s.jobs.err = errors.New("no database")
+	one := workers{worker("f-a", "w1", "running")}
+	s := jobServerWith(t, &fakeJobControls{found: one, after: one, failed: errors.New("no database")}, "w1")
 	for _, job := range []string{"", "f-a"} {
 		if got, err := s.StopJob(t.Context(), controlOwner, controlConversation, job); err == nil || got.Outcome != "" || s.stops.Load() != 0 {
 			t.Fatalf("stop = %+v, %v, %d interrupted", got, err, s.stops.Load())
@@ -273,32 +303,34 @@ func TestAStopThatWasNotStoredIsAnErrorAndInterruptsNobody(t *testing.T) {
 }
 
 func TestStopJobRoute(t *testing.T) {
-	s := jobServerWith(t, []documents.DelegationWorker{worker("f-a", "w1", "running")}, "w1")
-	post := func(owner, conv, job string) *httptest.ResponseRecorder {
-		req := httptest.NewRequestWithContext(identityctx.WithIdentityID(t.Context(), owner), http.MethodPost, "/api/conversations/"+conv+"/jobs/"+job+"/stop", nil)
+	jobs := &fakeJobControls{}
+	s := jobServerWith(t, jobs, "w1")
+	post := func(conv, job string) *httptest.ResponseRecorder {
+		req := httptest.NewRequestWithContext(identityctx.WithIdentityID(t.Context(), controlOwner), http.MethodPost, "/api/conversations/"+conv+"/jobs/"+job+"/stop", nil)
 		rec := httptest.NewRecorder()
 		s.Mux().ServeHTTP(rec, req)
 		return rec
 	}
-	if rec := post(otherOwner, controlConversation, "f-a"); rec.Code != http.StatusNotFound || s.stops.Load() != 0 {
-		t.Fatalf("another person's stop: %d %s", rec.Code, rec.Body)
+	if rec := post(controlConversation, "f-a"); rec.Code != http.StatusNotFound || s.stops.Load() != 0 {
+		t.Fatalf("a job that is not there: %d %s", rec.Code, rec.Body)
 	}
-	if rec := post(controlOwner, "not-a-chat", "f-a"); rec.Code != http.StatusNotFound {
+	if rec := post("not-a-chat", "f-a"); rec.Code != http.StatusNotFound {
 		t.Fatalf("a chat that is none: %d", rec.Code)
 	}
-	if rec := post(controlOwner, controlConversation, "f-a"); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"outcome":"stopped"`) || s.stops.Load() != 1 {
+	jobs.found, jobs.after, jobs.stopped = workers{worker("f-a", "w1", "running")}, workers{worker("f-a", "w1", "canceled")}, 1
+	if rec := post(controlConversation, "f-a"); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"outcome":"stopped"`) || s.stops.Load() != 1 {
 		t.Fatalf("stop: %d %s", rec.Code, rec.Body)
 	}
-	s.jobs.err = errors.New("dial tcp 10.0.0.1: refused")
-	if rec := post(controlOwner, controlConversation, "f-a"); rec.Code != http.StatusServiceUnavailable || strings.Contains(rec.Body.String(), "10.0.0.1") {
+	jobs.err = errors.New("dial tcp 10.0.0.1: refused")
+	if rec := post(controlConversation, "f-a"); rec.Code != http.StatusServiceUnavailable || strings.Contains(rec.Body.String(), "10.0.0.1") {
 		t.Fatalf("a stop that was not stored: %d %s", rec.Code, rec.Body)
 	}
 }
 
 func TestADeletedChatInterruptsItsWorkers(t *testing.T) {
-	s := jobServerWith(t, nil, "w1")
+	s := jobServerWith(t, &fakeJobControls{}, "w1")
 	s.stopChatJobs(t.Context(), controlOwner, controlConversation)
-	if s.stops.Load() != 1 || !slices.Equal(s.jobs.chatGone, []string{controlConversation}) {
-		t.Fatalf("%d interrupted, chats %v", s.stops.Load(), s.jobs.chatGone)
+	if want := []jobControlCall{{"stop chat", controlOwner, controlConversation, "", ""}}; s.stops.Load() != 1 || !slices.Equal(s.jobs.calls, want) {
+		t.Fatalf("%d interrupted, asked %+v", s.stops.Load(), s.jobs.calls)
 	}
 }

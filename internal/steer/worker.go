@@ -49,6 +49,47 @@ func newWorkerScope(ctx context.Context, conv, childID, runID string) (workerSco
 	}, nil
 }
 
+// MaxCorrections is how many changes one background job keeps.
+const MaxCorrections = 8
+
+// ErrTooManyCorrections refuses a change to a job that already keeps MaxCorrections.
+var ErrTooManyCorrections = errors.New("steer: the job takes no more corrections")
+
+// CorrectionID names the change that ctx's operation makes: the operation repeated after a crash is
+// the same change.
+func CorrectionID(ctx context.Context, owner string) (string, error) {
+	op, ok := idempotency.OperationFromContext(ctx)
+	if !ok || op.Key.IdentityID != owner {
+		return "", idempotency.ErrOperationContext
+	}
+	return string(op.Key.Scope) + ":" + op.Key.Key, nil
+}
+
+// CheckText refuses what Push would refuse of a text by itself.
+func (s *PostgresStore) CheckText(text string) error {
+	limit := defaultMaxBytes
+	if s != nil {
+		limit = s.cfg.MaxBytes
+	}
+	if strings.TrimSpace(text) == "" {
+		return ErrEmpty
+	}
+	// Byte semantics, not runes: the cap bounds storage and wire size.
+	if len(text) > limit {
+		return ErrTooLarge
+	}
+	return nil
+}
+
+// Read are the ids (CorrectionID) of the changes the worker drained, and so has read: every drain is
+// followed by a request to its model.
+func (i *WorkerInbox) Read() []string {
+	if i == nil {
+		return nil
+	}
+	return i.read
+}
+
 // PushWorker binds the queued correction to the host-resolved execution. The operation key covers a
 // call repeated after a crash; one call corrects every worker of a job, so the run is part of it.
 func (s *PostgresStore) PushWorker(ctx context.Context, conv, childID, runID, text string) error {
@@ -56,13 +97,15 @@ func (s *PostgresStore) PushWorker(ctx context.Context, conv, childID, runID, te
 	if err != nil {
 		return err
 	}
-	op, ok := idempotency.OperationFromContext(ctx)
-	if !ok || op.Key.IdentityID != scope.owner.String() {
-		return idempotency.ErrOperationContext
+	id, err := CorrectionID(ctx, scope.owner.String())
+	if err != nil {
+		return err
 	}
-	key := "worker-steer:" + string(op.Key.Scope) + ":" + op.Key.Key + ":" + runID
-	return s.push(ctx, conv, "cockpit", text, key, scope)
+	return s.push(ctx, conv, "cockpit", text, workerSteerPrefix+id+":"+runID, scope)
 }
+
+// workerSteerPrefix opens the delivery key of a correction: its CorrectionID and the run follow.
+const workerSteerPrefix = "worker-steer:"
 
 // WorkerInbox implements the existing agent drain contract without treating the
 // flat worker session as a conversation UUID or exposing its rows to the parent.
@@ -71,6 +114,7 @@ type WorkerInbox struct {
 	ctx            context.Context
 	conversationID string
 	scope          workerScope
+	read           []string
 }
 
 // ForWorker binds the existing drain interface to one host-resolved execution.
@@ -90,7 +134,11 @@ func (i *WorkerInbox) Drain(sessionID string) []Message {
 	if i == nil || sessionID != i.conversationID+"-swarm-"+i.scope.worker.String {
 		return nil
 	}
-	return i.store.drain(i.ctx, i.conversationID, i.scope)
+	msgs := i.store.drain(i.ctx, i.conversationID, i.scope)
+	for _, msg := range msgs {
+		i.read = append(i.read, strings.TrimSuffix(strings.TrimPrefix(msg.deliveryKey, workerSteerPrefix), ":"+i.scope.run.String))
+	}
+	return msgs
 }
 
 // Close rejects unapplied corrections after the registry has closed control admission.

@@ -55,9 +55,14 @@ type ChildReport struct {
 	Title string `json:"title,omitempty"`
 	// Files are what the worker delivered, the oldest first.
 	Files []ReportFile `json:"files,omitempty"`
+	// Unread are the changes the person asked for that a finished worker never read.
+	Unread []string `json:"unread_changes,omitempty"`
+	// QuestionClosed is a worker that ended because the person closed its question without an answer.
+	QuestionClosed bool `json:"question_closed,omitempty"`
 
-	askedForChange bool // a call that may change state was asked: the delegation is not retried
-	willRepeat     bool // a new run would fail the same way: the delegation is not retried
+	askedForChange bool     // a call that may change state was asked: the delegation is not retried
+	read           []string // the corrections the worker read, by id
+	willRepeat     bool     // a new run would fail the same way: the delegation is not retried
 }
 
 // ReportFile is a file a worker delivered: stored already, and shown to the person only when Aura

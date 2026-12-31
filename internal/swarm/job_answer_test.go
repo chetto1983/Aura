@@ -99,6 +99,56 @@ func TestAStoppedJobIsAnsweredOnlyForWhatWasDone(t *testing.T) {
 	})
 }
 
+// The person closed a part's question: that part was not stopped, and the job was not.
+func TestAClosedQuestionIsNotAStoppedJob(t *testing.T) {
+	const closed = "Asked: prezzi di Verdi\nOutcome: not done, because the person closed its question without an answer"
+	partClosed := partStopped
+	partClosed.QuestionClosed = true
+	t.Run("nothing else", func(t *testing.T) {
+		answer := answerOf(t, partClosed)
+		wants(t, "record", answer.Record, []string{closed}, []string{"stopped"})
+		if answer.Line != "" || answer.Said != "" {
+			t.Fatalf("the person closed it, and is told: %+v", answer)
+		}
+	})
+	t.Run("one part was done", func(t *testing.T) {
+		answer := answerOf(t, partDone, partClosed)
+		wants(t, "line", answer.Line, []string{"has ended", "closed its question", "do not offer"}, []string{"stopped", "did not work"})
+		wants(t, "said", answer.Said, []string{"Rossi: 12 €", "Una parte non è stata fatta: la sua domanda è stata chiusa senza risposta."}, []string{"fermato", "Vuoi"})
+	})
+	t.Run("one part had failed", func(t *testing.T) {
+		answer := answerOf(t, partFailed, partClosed)
+		wants(t, "line", answer.Line, []string{"1 of its 2 parts did not work", "closed its question", "ask whether to try again"}, []string{"stopped"})
+		wants(t, "said", answer.Said, []string{"Una parte non è riuscita: «prezzi di Bianchi». Vuoi che la riprovi?", "chiusa senza risposta"}, []string{"fermato"})
+	})
+	t.Run("the rest was stopped", func(t *testing.T) {
+		stopped := partStopped
+		stopped.GoalIndex, stopped.Goal = 3, "prezzi di Neri"
+		answer := answerOf(t, partDone, partClosed, stopped)
+		wants(t, "record", answer.Record, []string{closed, "Asked: prezzi di Neri\nOutcome: stopped by the person"}, nil)
+		wants(t, "line", answer.Line, []string{"stopped the background job"}, []string{"closed its question"})
+	})
+}
+
+// A change that no worker read is told once, with the offer to do the work again.
+func TestAChangeThatCameTooLateIsTold(t *testing.T) {
+	late := partDone
+	late.Unread = []string{"solo sotto i 400 €", `"grazie" 🙂`}
+	alsoLate := partDone
+	alsoLate.GoalIndex, alsoLate.Goal, alsoLate.Unread = 1, "prezzi di Neri", []string{"solo sotto i 400 €"}
+	answer := answerOf(t, late, alsoLate)
+	wants(t, "record", answer.Record, []string{"Outcome: done\nThis part was finished before this change reached it: solo sotto i 400 €\nThis part was finished before this change reached it: \"grazie\" 🙂\n"}, nil)
+	wants(t, "line", answer.Line, []string{"in one short sentence", "offer to do that part again with the change"}, []string{"did not work"})
+	const said = "Questo è arrivato a lavoro già fatto: «solo sotto i 400 €», «\"grazie\" 🙂». Vuoi che lo rifaccia così?"
+	if strings.Count(answer.Said, said) != 1 {
+		t.Errorf("said %q", answer.Said)
+	}
+	stopped := answerOf(t, late, partStopped)
+	wants(t, "the line of a stopped job", stopped.Line, []string{"do not offer to do it"}, []string{"offer to do that part again"})
+	wants(t, "said of a stopped job", stopped.Said, nil, []string{"Vuoi"})
+	wants(t, "the line of a job on time", answerOf(t, partDone).Line, nil, []string{"change"})
+}
+
 func TestTheRecordHoldsEveryPartOnceInOrder(t *testing.T) {
 	record := answerOf(t, partFailed, partDone).Record
 	if !strings.HasPrefix(record, "[Background job \"Prezzi\"]\n\n<tool_output source=\""+steer.SourceWorker+"\" trust=\"untrusted\"") {
@@ -175,11 +225,13 @@ func TestWhatIsSaidIsInThePersonsLanguage(t *testing.T) {
 	done := partDone
 	done.Summary = ""
 	for want, parts := range map[string][]ChildReport{
-		"In Documents: confronto.xlsx.":                                  {done},
-		"The job “Prezzi” is finished.":                                  {{Status: StatusOK}},
-		"The rest of the job was stopped.":                               {{Status: StatusOK}, {Status: StatusCanceled, Goal: "voli"}},
-		"The job “Prezzi” did not work. Do you want me to try again?":    {{Status: StatusFailed}},
-		"One part did not work: “voli”. Do you want me to try it again?": {{Status: StatusOK}, {Status: StatusFailed, Goal: "voli"}},
+		"In Documents: confronto.xlsx.":                                                                {done},
+		"The job “Prezzi” is finished.":                                                                {{Status: StatusOK}},
+		"The rest of the job was stopped.":                                                             {{Status: StatusOK}, {Status: StatusCanceled, Goal: "voli"}},
+		"The job “Prezzi” did not work. Do you want me to try again?":                                  {{Status: StatusFailed}},
+		"This came in after the work was done: “direct only”. Do you want me to do it again that way?": {{Status: StatusOK, Unread: []string{"direct only"}}},
+		"One part was not done: its question was closed without an answer.":                            {{Status: StatusOK, Files: nil, Summary: ""}, {Status: StatusCanceled, QuestionClosed: true}},
+		"One part did not work: “voli”. Do you want me to try it again?":                               {{Status: StatusOK}, {Status: StatusFailed, Goal: "voli"}},
 		"Some parts did not work: “a”, “b”. Do you want me to try them again?": {
 			{Status: StatusOK}, {Status: StatusFailed, Goal: "a"}, {Status: StatusFailed, Goal: "b"},
 		},

@@ -169,7 +169,8 @@ func jobLocation(ctx context.Context, tz jobTimezones, fallback *time.Location) 
 }
 
 // childRegistry is the agent_job's tool registry: the full parent registry MINUS
-// swarm_spawn (D-13) and swarm_control, which goes with it. ask_user STAYS (D-25 wants the model to see the rejection).
+// swarm_spawn (D-13) and swarm_control, which goes with it. ask_user STAYS (D-25 wants the model to
+// see the rejection).
 // Promoted tools.Without keeps internal/swarm out of the import graph (D-24).
 func childRegistry(parent *tools.Registry) *tools.Registry {
 	return tools.Without(parent, "swarm_spawn", "swarm_control")

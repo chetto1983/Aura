@@ -11,10 +11,69 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const correctDelegationWorkers = `-- name: CorrectDelegationWorkers :many
+WITH target AS (
+    SELECT job.id, COALESCE(job.payload->'corrections', '[]'::jsonb) AS corrections
+    FROM aura.ingestion_jobs job
+    WHERE job.identity_id = $1
+      AND job.job_type = 'swarm_delegation'
+      AND job.payload->>'conversation_id' = $2::text
+      AND job.payload->>'fanout_key' = $3::text
+      AND job.status IN ('queued', 'running', 'awaiting_input')
+      AND NOT job.payload ? 'pending_delivery'
+    ORDER BY job.id
+    FOR UPDATE
+)
+UPDATE aura.ingestion_jobs job
+SET payload = jsonb_set(job.payload, '{corrections}', target.corrections || CASE
+        WHEN target.corrections @> jsonb_build_array(jsonb_build_object('id', $4::text)) THEN '[]'::jsonb
+        ELSE jsonb_build_array(jsonb_build_object('id', $4::text, 'text', $5::text)) END),
+    updated_at = now()
+FROM target WHERE job.id = target.id
+RETURNING jsonb_array_length(job.payload->'corrections')::int AS kept
+`
+
+type CorrectDelegationWorkersParams struct {
+	IdentityID     pgtype.UUID `json:"identity_id"`
+	ConversationID string      `json:"conversation_id"`
+	FanoutKey      string      `json:"fanout_key"`
+	CorrectionID   string      `json:"correction_id"`
+	Body           string      `json:"body"`
+}
+
+// Keeps a change of the person's with every worker of one background job that has not ended, under
+// the stop's own fence and lock order. A worker that has the change by its id does not get it twice.
+func (q *Queries) CorrectDelegationWorkers(ctx context.Context, arg CorrectDelegationWorkersParams) ([]int32, error) {
+	rows, err := q.db.Query(ctx, correctDelegationWorkers,
+		arg.IdentityID,
+		arg.ConversationID,
+		arg.FanoutKey,
+		arg.CorrectionID,
+		arg.Body,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int32{}
+	for rows.Next() {
+		var kept int32
+		if err := rows.Scan(&kept); err != nil {
+			return nil, err
+		}
+		items = append(items, kept)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listChatDelegationWorkers = `-- name: ListChatDelegationWorkers :many
 SELECT job.id, (job.payload->>'fanout_key')::text AS fanout_key,
     left(COALESCE(NULLIF(btrim(job.payload->>'title'), ''), btrim(job.payload->>'goal'), ''), 60)::text AS title,
     COALESCE(NULLIF(job.payload->>'child_id', ''), job.id::text)::text AS child_id,
+    left(btrim(COALESCE(job.payload->>'goal', '')), 200)::text AS goal,
     job.status, job.created_at,
     (job.payload ? 'pending_delivery')::boolean AS reported,
     (job.status = 'succeeded'
@@ -45,6 +104,7 @@ type ListChatDelegationWorkersRow struct {
 	FanoutKey string             `json:"fanout_key"`
 	Title     string             `json:"title"`
 	ChildID   string             `json:"child_id"`
+	Goal      string             `json:"goal"`
 	Status    string             `json:"status"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 	Reported  bool               `json:"reported"`
@@ -52,8 +112,7 @@ type ListChatDelegationWorkersRow struct {
 }
 
 // The workers of one background job (one fan-out key) of a chat, or without a key those of every
-// job of the chat that has not ended. Named fields only: a payload can hold a parked worker's whole
-// history. worked is a worker that did its part, whose report may still be on its way.
+// job of it that has not ended. Named fields only: a payload can hold a whole history.
 func (q *Queries) ListChatDelegationWorkers(ctx context.Context, arg ListChatDelegationWorkersParams) ([]ListChatDelegationWorkersRow, error) {
 	rows, err := q.db.Query(ctx, listChatDelegationWorkers, arg.IdentityID, arg.ConversationID, arg.FanoutKey)
 	if err != nil {
@@ -68,6 +127,7 @@ func (q *Queries) ListChatDelegationWorkers(ctx context.Context, arg ListChatDel
 			&i.FanoutKey,
 			&i.Title,
 			&i.ChildID,
+			&i.Goal,
 			&i.Status,
 			&i.CreatedAt,
 			&i.Reported,
@@ -127,11 +187,9 @@ type StopDelegationWorkersRow struct {
 	Payload     []byte      `json:"payload"`
 }
 
-// Ends the workers of one background job of a chat, or without a key of all of them, that are still
-// at work or wait. The stop is this write alone: a running worker loses its lease with it, so nothing
-// it says later is taken, whether or not its process hears of the stop. A worker whose report is
-// already stored has ended, and is left to deliver it. The rows are locked in one order, so that two
-// stops at once cannot hold each other.
+// Ends the workers of one background job of a chat, or without a key of all of them, that have not
+// ended: one whose report is stored has. A running worker loses its lease here, so nothing it says
+// later is taken. The rows are locked in id order: two stops at once cannot hold each other.
 func (q *Queries) StopDelegationWorkers(ctx context.Context, arg StopDelegationWorkersParams) ([]StopDelegationWorkersRow, error) {
 	rows, err := q.db.Query(ctx, stopDelegationWorkers, arg.IdentityID, arg.ConversationID, arg.FanoutKey)
 	if err != nil {

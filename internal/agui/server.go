@@ -353,6 +353,7 @@ type Server struct {
 	// mirroring SetGraphView's best-effort posture.
 	swarmTranscripts swarmTranscriptReader
 	jobs             jobControls
+	jobZone          func(ctx context.Context, identityID string) *time.Location
 	swarmWorkerIdle  time.Duration
 
 	// browserRelay opens the in-box live-view relay (browser_live.go); nil answers 503.

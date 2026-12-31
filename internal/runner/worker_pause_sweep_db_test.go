@@ -317,3 +317,43 @@ func TestExpireWorkerPausesSkipsAPauseTheOperatorAnsweredFirst(t *testing.T) {
 		t.Fatalf("trace turns = %q, want none", traces)
 	}
 }
+
+// A stop takes the job's row and then its card. The sweep takes them in the same order: it waits for
+// the row with the card in nobody's hands, and then leaves the stopped job alone.
+func TestExpireWorkerPauseTakesTheRowBeforeTheCard(t *testing.T) {
+	pool := migratedRunnerPool(t)
+	_, convStore, pauseStore := newIntegrationRunner(t, pool, agenttest.NewFakeClient())
+	convID := newIntegrationConversation(t, pool, convStore)
+	store := documents.NewPostgresIngestionJobStore(pool)
+	due := parkWorkerPause(t, pool, store, pauseStore, convID, "sweep-order", "Which inbox?", time.Now().Add(-time.Hour))
+	expirer := NewPoolWorkerPauseExpirer(pool, pauseStore, testWorkerPauseQueue{store: store})
+	swept := make(chan error, 1)
+	if err := db.WithIdentityTxRaw(ownerCtx(), pool, localIdentityID, func(tx pgx.Tx) error {
+		if _, err := store.StopDelegationWorkersTx(ownerCtx(), sqlc.New(tx), localIdentityID, convID, "f-sweep-order"); err != nil {
+			return err
+		}
+		go func() {
+			swept <- expirer.ExpireWorkerPause(ownerCtx(), WorkerPauseExpiry{
+				Token: due.token, ExpectActionID: due.fence, JobID: due.jobID, IdentityID: localIdentityID,
+				Answer: askuser.ResumeAnswer{Action: askuser.ActionExpired, Content: "x"}, ErrorMessage: "x",
+			})
+		}()
+		for waits := 0; waits == 0; time.Sleep(5 * time.Millisecond) {
+			if err := pool.QueryRow(ownerCtx(), "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()").Scan(&waits); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.Exec(ownerCtx(), "SET LOCAL lock_timeout = '300ms'"); err != nil {
+			return err
+		}
+		return pauseStore.MarkResumedFencedTx(ownerCtx(), sqlc.New(tx), due.token, askuser.ResumeAnswer{Action: askuser.ActionCancel, Content: "stopped"}, due.fence)
+	}); err != nil {
+		t.Errorf("the stop could not close the card: %v", err)
+	}
+	if err := <-swept; !errors.Is(err, askuser.ErrPauseNotFound) {
+		t.Errorf("the sweep of a stopped job = %v, want it skipped", err)
+	}
+	if status, _ := workerJobState(t, pool, due.jobID); status != "canceled" {
+		t.Errorf("the row is %s, want canceled", status)
+	}
+}

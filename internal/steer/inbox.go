@@ -101,6 +101,8 @@ type Message struct {
 	Source  string
 	Text    string
 	Arrived time.Time
+
+	deliveryKey string
 }
 
 // Config bundles the caps PostgresStore is configured with — this package's mirror of

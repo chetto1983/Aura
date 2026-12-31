@@ -15,7 +15,7 @@ import (
 
 // JobAnswer is what the answer to an ended job is made of. Record is the turn the model reads the
 // result from, Line what the wake asks of it, and Said the turn that stands in for the answer when
-// the model gives none. A job the person stopped before any of it was done has only its Record.
+// the model gives none. A job the person ended before any of it was done has only its Record.
 type JobAnswer struct {
 	Record string
 	Line   string
@@ -37,13 +37,19 @@ const (
 		"They know that they stopped it: do not announce it, say at most in a few words that the rest was not done, and do not offer to do it."
 	jobStoppedFailedLine = " Of what was not stopped, %d part did not work: say in plain words which and why."
 
+	jobClosedLine = " %d part of it was not done because the person closed its question without an answer: " +
+		"they know, say so at most in a few words, and do not offer to do it."
+
+	jobLateLine = " A change the person asked for did not reach a part before it was finished, and the record says which. " +
+		"Say so in one short sentence, and offer to do that part again with the change."
+
 	jobFilesLine = " Deliver each file it lists that they should have with send_file and its asset_id."
 	jobNamesLine = " Call a file by its name: never show a path or an id."
 )
 
 // saidWords are the fixed words of the message that stands in for an answer.
 var saidWords = map[locale.Lang]struct {
-	files, done, failed, partFailed, retryPart, partsFailed, retryParts, stopped string
+	files, done, failed, partFailed, retryPart, partsFailed, retryParts, stopped, closed, late string
 }{
 	locale.LangIT: {
 		files:       "In Documenti: %s.",
@@ -54,6 +60,8 @@ var saidWords = map[locale.Lang]struct {
 		partsFailed: "Alcune parti non sono riuscite: %s.",
 		retryParts:  " Vuoi che le riprovi?",
 		stopped:     "Il resto del lavoro è stato fermato.",
+		closed:      "Una parte non è stata fatta: la sua domanda è stata chiusa senza risposta.",
+		late:        "Questo è arrivato a lavoro già fatto: %s. Vuoi che lo rifaccia così?",
 	},
 	locale.LangEN: {
 		files:       "In Documents: %s.",
@@ -64,10 +72,12 @@ var saidWords = map[locale.Lang]struct {
 		partsFailed: "Some parts did not work: %s.",
 		retryParts:  " Do you want me to try them again?",
 		stopped:     "The rest of the job was stopped.",
+		closed:      "One part was not done: its question was closed without an answer.",
+		late:        "This came in after the work was done: %s. Do you want me to do it again that way?",
 	},
 }
 
-// saidGoalRunes is how much of a part's goal the message that stands in for an answer names.
+// saidGoalRunes is how much of a part's goal, or of a change, the message that stands in for an answer names.
 const saidGoalRunes = 80
 
 // AnswerJob makes a job's answer out of its workers' reports as they were queued, with what the person
@@ -88,7 +98,8 @@ func AnswerJob(bodies []string, lang locale.Lang) (JobAnswer, error) {
 	slices.SortStableFunc(parts, func(a, b ChildReport) int { return a.GoalIndex - b.GoalIndex })
 	title := jobTitleOf(parts)
 	answer := JobAnswer{Record: agent.JobRecord(title, jobReport(parts))}
-	if len(partsThat(parts, StatusCanceled)) > 0 && len(partsThat(parts, StatusOK)) == 0 {
+	stopped, closed := endedByThePerson(parts)
+	if len(partsThat(parts, StatusOK)) == 0 && (stopped > 0 || closed == len(parts)) {
 		return answer, nil
 	}
 	answer.Line, answer.Said = jobLine(parts), jobSaid(title, parts, lang)
@@ -107,6 +118,32 @@ func jobTitleOf(parts []ChildReport) string {
 
 func partsThat(parts []ChildReport, status string) []ChildReport {
 	return slices.DeleteFunc(slices.Clone(parts), func(part ChildReport) bool { return part.Status != status })
+}
+
+// endedByThePerson counts the parts the person stopped, and those whose question they closed without
+// an answer: only the first are a stopped job.
+func endedByThePerson(parts []ChildReport) (stopped, closed int) {
+	for _, part := range partsThat(parts, StatusCanceled) {
+		if part.QuestionClosed {
+			closed++
+		} else {
+			stopped++
+		}
+	}
+	return stopped, closed
+}
+
+// lateChanges are the changes some finished part does not have, each once.
+func lateChanges(parts []ChildReport) []string {
+	var changes []string
+	for _, part := range parts {
+		for _, change := range part.Unread {
+			if !slices.Contains(changes, change) {
+				changes = append(changes, change)
+			}
+		}
+	}
+	return changes
 }
 
 func failedParts(parts []ChildReport) []ChildReport {
@@ -134,13 +171,18 @@ func jobReport(parts []ChildReport) string {
 		if part.Goal != "" {
 			fmt.Fprintf(&b, "Asked: %s\n", part.Goal)
 		}
-		switch part.Status {
-		case StatusOK:
+		switch {
+		case part.Status == StatusOK:
 			b.WriteString("Outcome: done\n")
-		case StatusCanceled:
+		case part.QuestionClosed:
+			b.WriteString("Outcome: not done, because the person closed its question without an answer\n")
+		case part.Status == StatusCanceled:
 			b.WriteString("Outcome: stopped by the person before it was done\n")
 		default:
 			b.WriteString("Outcome: did not work\n")
+		}
+		for _, change := range part.Unread {
+			fmt.Fprintf(&b, "This part was finished before this change reached it: %s\n", change)
 		}
 		if part.Error != "" {
 			fmt.Fprintf(&b, "Why: %s\n", part.Error)
@@ -163,8 +205,9 @@ func jobReport(parts []ChildReport) string {
 
 func jobLine(parts []ChildReport) string {
 	line := jobEndedLine
+	stopped, closed := endedByThePerson(parts)
 	switch failed := len(failedParts(parts)); {
-	case len(partsThat(parts, StatusCanceled)) > 0:
+	case stopped > 0:
 		line = jobStoppedLine
 		if failed > 0 {
 			line += fmt.Sprintf(jobStoppedFailedLine, failed)
@@ -173,6 +216,12 @@ func jobLine(parts []ChildReport) string {
 		line = jobFailedLine
 	case failed > 0:
 		line = fmt.Sprintf(jobPartlyFailedLine, failed, len(parts))
+	}
+	if stopped == 0 && closed > 0 {
+		line += fmt.Sprintf(jobClosedLine, closed)
+	}
+	if stopped == 0 && len(lateChanges(parts)) > 0 {
+		line += jobLateLine
 	}
 	if len(jobFiles(parts)) > 0 {
 		line += jobFilesLine
@@ -184,9 +233,17 @@ func jobLine(parts []ChildReport) string {
 // their envelope for the turns after it, then what did not work and the question. An error's text
 // stays in the record, because it is not in a person's words.
 func jobSaid(title string, parts []ChildReport, lang locale.Lang) string {
-	fixed, open, shut := saidWords[lang], "“", "”"
-	if lang == locale.LangIT {
-		open, shut = "«", "»"
+	fixed := saidWords[lang]
+	quoted := func(texts []string) string {
+		open, shut := "“", "”"
+		if lang == locale.LangIT {
+			open, shut = "«", "»"
+		}
+		cut := make([]string, len(texts))
+		for i, text := range texts {
+			cut[i] = open + utf8cut.EllipsizeRunes(strings.Join(strings.Fields(text), " "), saidGoalRunes) + shut
+		}
+		return strings.Join(cut, ", ")
 	}
 	var words, said []string
 	for _, part := range parts {
@@ -204,26 +261,35 @@ func jobSaid(title string, parts []ChildReport, lang locale.Lang) string {
 		}
 		said = append(said, fmt.Sprintf(fixed.files, strings.Join(names, ", ")))
 	}
-	failed, stopped := failedParts(parts), len(partsThat(parts, StatusCanceled)) > 0
-	if stopped {
+	failed := failedParts(parts)
+	stopped, closed := endedByThePerson(parts)
+	if stopped > 0 {
 		fixed.retryPart, fixed.retryParts = "", ""
 	}
 	goals := make([]string, len(failed))
 	for i, part := range failed {
-		goals[i] = open + utf8cut.EllipsizeRunes(strings.Join(strings.Fields(part.Goal), " "), saidGoalRunes) + shut
+		goals[i] = part.Goal
 	}
 	switch {
 	case len(failed) == len(parts):
 		said = append(said, fmt.Sprintf(fixed.failed, title))
 	case len(failed) == 1:
-		said = append(said, fmt.Sprintf(fixed.partFailed, goals[0])+fixed.retryPart)
+		said = append(said, fmt.Sprintf(fixed.partFailed, quoted(goals))+fixed.retryPart)
 	case len(failed) > 1:
-		said = append(said, fmt.Sprintf(fixed.partsFailed, strings.Join(goals, ", "))+fixed.retryParts)
-	case len(said) == 0 && !stopped:
+		said = append(said, fmt.Sprintf(fixed.partsFailed, quoted(goals))+fixed.retryParts)
+	case len(said) == 0 && stopped+closed+len(lateChanges(parts)) == 0:
 		said = append(said, fmt.Sprintf(fixed.done, title))
 	}
-	if stopped {
+	switch late := lateChanges(parts); {
+	case stopped > 0:
 		said = append(said, fixed.stopped)
+	default:
+		if closed > 0 {
+			said = append(said, fixed.closed)
+		}
+		if len(late) > 0 {
+			said = append(said, fmt.Sprintf(fixed.late, quoted(late)))
+		}
 	}
 	return strings.Join(said, "\n\n")
 }

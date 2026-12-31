@@ -81,7 +81,7 @@ func TestStopJobWithRealAuthulaCookies(t *testing.T) {
 	s.SetSteerInbox(inbox)
 	s.SetOperationRegistry(idempotency.New(pool, idempotency.Config{}))
 	jobs := documents.NewPostgresIngestionJobStore(pool)
-	s.SetJobControls(swarm.JobControls{Pool: pool, Jobs: jobs, Pauses: askuser.New(pool)})
+	s.SetJobControls(swarm.JobControls{Pool: pool, Jobs: jobs, Pauses: askuser.New(pool)}, func(context.Context, string) *time.Location { return time.UTC })
 	workerCtx, cancel := context.WithCancel(ctx)
 	t.Cleanup(cancel)
 	var stops atomic.Int32

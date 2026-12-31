@@ -213,16 +213,15 @@ ORDER BY job.created_at, COALESCE((job.payload->>'goal_index')::int, 0), job.id;
 -- atomicity gate the caller relies on: RowsAffected==0 means the lease was already lost
 -- (reclaimed/expired) between the claim and this call, and the caller MUST NOT also
 -- write a pause -- a pause with no parked row would be answered into nothing (Task 1's
--- own atomicity requirement). payload is REPLACED wholesale (not merged): the caller
--- computes the full updated map (the original DelegationPayload plus its new `resume`
--- sub-object) in Go and passes it whole, mirroring CreateIngestionJob's own plain
--- sqlc.arg(payload) rather than a jsonb `||` merge. attempt_count is untouched
+-- own atomicity requirement). payload is the caller's whole map (the
+-- original DelegationPayload plus its new `resume` sub-object), except for the corrections:
+-- those are the row's, because a change may have come after the caller read it. attempt_count is untouched
 -- deliberately -- a human being asked a question is not a failed attempt.
 UPDATE aura.ingestion_jobs
 SET status = 'awaiting_input',
     locked_by = NULL,
     locked_until = NULL,
-    payload = sqlc.arg(payload),
+    payload = sqlc.arg(payload)::jsonb || jsonb_strip_nulls(jsonb_build_object('corrections', payload->'corrections')),
     updated_at = now()
 WHERE id = sqlc.arg(id)
   AND identity_id = sqlc.arg(identity_id)
@@ -233,15 +232,15 @@ WHERE id = sqlc.arg(id)
 -- 51-06b (Task 2): the resume observer's un-park, once the worker's pause has been
 -- answered. The conditional UPDATE (status must still be 'awaiting_input') IS the
 -- idempotency key -- RowsAffected==1 for exactly one caller; a second observer pass, or
--- an observer racing a concurrent one, un-parks zero rows. payload is REPLACED wholesale
--- with the caller's already-merged DelegationResumeState (History + the operator's
--- AnswerContent), so the SHIPPED ClaimIngestionJobs loop that claims this row next reads
+-- an observer racing a concurrent one, un-parks zero rows. payload is the caller's
+-- already-merged DelegationResumeState (History + the operator's AnswerContent), with the
+-- row's own corrections as in the park above, so the SHIPPED ClaimIngestionJobs loop that claims this row next reads
 -- everything the resume rebuild needs with no second read of aura.paused_states.
 -- attempt_count stays untouched -- an answered question is not a retry.
 UPDATE aura.ingestion_jobs
 SET status = 'queued',
     next_attempt_at = now(),
-    payload = sqlc.arg(payload),
+    payload = sqlc.arg(payload)::jsonb || jsonb_strip_nulls(jsonb_build_object('corrections', payload->'corrections')),
     updated_at = now()
 WHERE id = sqlc.arg(id)
   AND identity_id = sqlc.arg(identity_id)

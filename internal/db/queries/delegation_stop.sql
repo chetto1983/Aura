@@ -1,10 +1,10 @@
 -- name: ListChatDelegationWorkers :many
 -- The workers of one background job (one fan-out key) of a chat, or without a key those of every
--- job of the chat that has not ended. Named fields only: a payload can hold a parked worker's whole
--- history. worked is a worker that did its part, whose report may still be on its way.
+-- job of it that has not ended. Named fields only: a payload can hold a whole history.
 SELECT job.id, (job.payload->>'fanout_key')::text AS fanout_key,
     left(COALESCE(NULLIF(btrim(job.payload->>'title'), ''), btrim(job.payload->>'goal'), ''), 60)::text AS title,
     COALESCE(NULLIF(job.payload->>'child_id', ''), job.id::text)::text AS child_id,
+    left(btrim(COALESCE(job.payload->>'goal', '')), 200)::text AS goal,
     job.status, job.created_at,
     (job.payload ? 'pending_delivery')::boolean AS reported,
     (job.status = 'succeeded'
@@ -24,11 +24,9 @@ WHERE job.identity_id = sqlc.arg(identity_id)
 ORDER BY job.created_at, COALESCE((job.payload->>'goal_index')::int, 0), job.id;
 
 -- name: StopDelegationWorkers :many
--- Ends the workers of one background job of a chat, or without a key of all of them, that are still
--- at work or wait. The stop is this write alone: a running worker loses its lease with it, so nothing
--- it says later is taken, whether or not its process hears of the stop. A worker whose report is
--- already stored has ended, and is left to deliver it. The rows are locked in one order, so that two
--- stops at once cannot hold each other.
+-- Ends the workers of one background job of a chat, or without a key of all of them, that have not
+-- ended: one whose report is stored has. A running worker loses its lease here, so nothing it says
+-- later is taken. The rows are locked in id order: two stops at once cannot hold each other.
 WITH target AS (
     SELECT job.id, job.status AS prior_status
     FROM aura.ingestion_jobs job
@@ -58,3 +56,26 @@ WITH target AS (
     RETURNING job_id
 )
 SELECT stopped.id, stopped.prior_status, stopped.payload FROM stopped JOIN events ON events.job_id = stopped.id;
+
+-- name: CorrectDelegationWorkers :many
+-- Keeps a change of the person's with every worker of one background job that has not ended, under
+-- the stop's own fence and lock order. A worker that has the change by its id does not get it twice.
+WITH target AS (
+    SELECT job.id, COALESCE(job.payload->'corrections', '[]'::jsonb) AS corrections
+    FROM aura.ingestion_jobs job
+    WHERE job.identity_id = sqlc.arg(identity_id)
+      AND job.job_type = 'swarm_delegation'
+      AND job.payload->>'conversation_id' = sqlc.arg(conversation_id)::text
+      AND job.payload->>'fanout_key' = sqlc.arg(fanout_key)::text
+      AND job.status IN ('queued', 'running', 'awaiting_input')
+      AND NOT job.payload ? 'pending_delivery'
+    ORDER BY job.id
+    FOR UPDATE
+)
+UPDATE aura.ingestion_jobs job
+SET payload = jsonb_set(job.payload, '{corrections}', target.corrections || CASE
+        WHEN target.corrections @> jsonb_build_array(jsonb_build_object('id', sqlc.arg(correction_id)::text)) THEN '[]'::jsonb
+        ELSE jsonb_build_array(jsonb_build_object('id', sqlc.arg(correction_id)::text, 'text', sqlc.arg(body)::text)) END),
+    updated_at = now()
+FROM target WHERE job.id = target.id
+RETURNING jsonb_array_length(job.payload->'corrections')::int AS kept;

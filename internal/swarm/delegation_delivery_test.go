@@ -74,7 +74,7 @@ func TestAWorkersReportIsQueuedForItsJob(t *testing.T) {
 }
 
 // A question its person cancelled ends its worker: the model does not run, and the part reaches its
-// job's answer as stopped.
+// job's answer as what it is, a question closed without an answer.
 func TestACancelledQuestionStopsItsWorker(t *testing.T) {
 	const owner = "11111111-1111-4111-8111-111111111111"
 	store, results := &fakeDelegationStore{}, &fakeJobResults{}
@@ -84,8 +84,8 @@ func TestACancelledQuestionStopsItsWorker(t *testing.T) {
 	}}); err != nil {
 		t.Fatal(err)
 	}
-	if len(results.results) != 1 || results.results[0].DeliveryKey != "j1:terminal" || !strings.Contains(results.results[0].Body, `"status":"canceled"`) {
-		t.Fatalf("queued %+v, want the part as stopped", results.results)
+	if len(results.results) != 1 || results.results[0].DeliveryKey != "j1:terminal" || !strings.Contains(results.results[0].Body, `"status":"canceled"`) || !strings.Contains(results.results[0].Body, `"question_closed":true`) {
+		t.Fatalf("queued %+v, want the part whose question was closed", results.results)
 	}
 	if tr := store.transitionsSnapshot(); len(tr) != 1 || tr[0].Status != "canceled" {
 		t.Fatalf("transitions = %+v, want one canceled", tr)

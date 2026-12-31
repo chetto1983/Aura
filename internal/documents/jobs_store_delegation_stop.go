@@ -13,7 +13,9 @@ import (
 // read it.
 type DelegationWorker struct {
 	JobID, FanoutKey, Title, ChildID, Status string
-	CreatedAt                                time.Time
+	// Goal is what the worker was sent out for, cut.
+	Goal      string
+	CreatedAt time.Time
 	// Reported is a worker whose report is stored: it has ended, whatever Status still says.
 	Reported bool
 	// Worked is a worker that did its part.
@@ -56,7 +58,7 @@ func (s *PostgresIngestionJobStore) ChatDelegationWorkersTx(ctx context.Context,
 	for i, row := range rows {
 		workers[i] = DelegationWorker{
 			JobID: row.ID.String(), FanoutKey: row.FanoutKey, Title: row.Title, ChildID: row.ChildID, Status: row.Status,
-			CreatedAt: timeValue(row.CreatedAt), Reported: row.Reported, Worked: row.Worked,
+			CreatedAt: timeValue(row.CreatedAt), Reported: row.Reported, Worked: row.Worked, Goal: row.Goal,
 		}
 	}
 	return workers, nil
@@ -84,4 +86,21 @@ func (s *PostgresIngestionJobStore) StopDelegationWorkersTx(ctx context.Context,
 		stopped[i] = StoppedDelegation{JobID: row.ID.String(), Waited: row.PriorStatus == "awaiting_input", Payload: payload}
 	}
 	return stopped, nil
+}
+
+// CorrectDelegationWorkersTx keeps, in the caller's identity transaction, a change of the person's
+// with every worker of one background job of a chat that has not ended. It returns how many changes
+// each of them now has.
+func (s *PostgresIngestionJobStore) CorrectDelegationWorkersTx(ctx context.Context, q *sqlc.Queries, identityID, conversationID, fanoutKey, correctionID, text string) ([]int32, error) {
+	owner, err := db.ParseUUID("ingestion job identity id", identityID)
+	if err != nil {
+		return nil, err
+	}
+	kept, err := q.CorrectDelegationWorkers(ctx, sqlc.CorrectDelegationWorkersParams{
+		IdentityID: owner, ConversationID: conversationID, FanoutKey: fanoutKey, CorrectionID: correctionID, Body: text,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("correct delegation workers: %w", err)
+	}
+	return kept, nil
 }

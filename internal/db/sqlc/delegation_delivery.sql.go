@@ -13,7 +13,7 @@ import (
 
 const stageDelegationDelivery = `-- name: StageDelegationDelivery :one
 UPDATE aura.ingestion_jobs
-SET payload = $1,
+SET payload = $1::jsonb || jsonb_strip_nulls(jsonb_build_object('corrections', payload->'corrections')),
     updated_at = now()
 WHERE id = $2
   AND identity_id = $3
@@ -33,6 +33,8 @@ type StageDelegationDeliveryParams struct {
 	LeaseGeneration int64       `json:"lease_generation"`
 }
 
+// The payload is the worker's own snapshot, but the corrections are the row's: a change may have come
+// after the snapshot (CorrectDelegationWorkers).
 func (q *Queries) StageDelegationDelivery(ctx context.Context, arg StageDelegationDeliveryParams) (AuraIngestionJobs, error) {
 	row := q.db.QueryRow(ctx, stageDelegationDelivery,
 		arg.Payload,

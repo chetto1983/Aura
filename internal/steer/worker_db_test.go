@@ -151,6 +151,35 @@ func TestWorkerInboxCloseSettlesUnappliedCorrections(t *testing.T) {
 	}
 }
 
+// The worker's end knows which changes its model was given, by the name the job keeps them under.
+func TestTheInboxKnowsWhichCorrectionsWereRead(t *testing.T) {
+	pool := steerDisposablePool(t)
+	owner, conv := seedIdentityAndConversation(t, pool)
+	store := NewPostgresStore(pool, Config{Max: 8, MaxBytes: 4096})
+	run := "run-" + uuid.NewString()
+	read, late := workerSteerContext(t, owner, "a:b"), workerSteerContext(t, owner, "late")
+	inbox, err := store.ForWorker(read, conv, "w1", run)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.PushWorker(read, conv, "w1", run, "in time"); err != nil {
+		t.Fatal(err)
+	}
+	if got := inbox.Drain(conv + "-swarm-w1"); len(got) != 1 {
+		t.Fatalf("drained %+v", got)
+	}
+	if err := store.PushWorker(late, conv, "w1", run, "too late"); err != nil {
+		t.Fatal(err)
+	}
+	if err := inbox.Close(); err != nil {
+		t.Fatal(err)
+	}
+	want, err := CorrectionID(read, owner)
+	if err != nil || want == "" || !slices.Equal(inbox.Read(), []string{want}) {
+		t.Fatalf("read %q, %v; want only %q", inbox.Read(), err, want)
+	}
+}
+
 func TestConcurrentSteerAdmissionCannotExceedConversationCap(t *testing.T) {
 	pool := steerDisposablePool(t)
 	owner, conv := seedIdentityAndConversation(t, pool)
