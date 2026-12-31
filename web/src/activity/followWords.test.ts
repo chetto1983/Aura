@@ -195,9 +195,7 @@ describe('the words of "Prepara il sollecito"', () => {
     expect(words(asked, { ...asked, id: 43, subject: 'Altro' })).toBe(
       'Manda un sollecito per la mail «Preventivo tetto».',
     );
-    expect(words({ ...asked, subject: '' })).toBe(
-      'Manda un sollecito per la mail senza oggetto.',
-    );
+    expect(words({ ...asked, subject: '' })).toBe('Manda un sollecito per la mail senza oggetto.');
     expect(reminderWords(asked, [asked], false, TODAY, i18n.t, 'it')).toBe(
       'Manda un messaggio per la mail «Preventivo tetto».',
     );
