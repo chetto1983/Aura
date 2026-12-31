@@ -153,6 +153,8 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
     To measure before any change: how many sites refuse it, Google's sign-in, and whether a login saved by one is read by
     the other. Likely shape: the light one to read, Chrome for a sign-in or when a site refuses. Lightpanda, which
     agent-browser also drives, draws no page: no pictures and no live view.
+    Muse, asked the same day and read on browserleaks.com by its own browser: the whole Chromium 159 on a Linux machine in
+    the cloud (6 cores, five PDF plugins, `webdriver` false), its sign-ins kept between tasks.
 
 Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the order the same day.
 
