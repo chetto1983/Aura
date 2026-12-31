@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"math"
 	"net/http"
 	"net/url"
@@ -24,8 +25,10 @@ const (
 	catalogMaxHits          = 20
 	catalogCacheTTL         = 60 * time.Second
 	catalogCacheMaxEntries  = 128
-	catalogHTTPTimeout      = 2 * time.Second
-	catalogFallbackTimeout  = 5 * time.Second
+	// skills.sh is at times several seconds slow, and the fallback needs a box: giving up early
+	// turns a late answer into none.
+	catalogHTTPTimeout     = 8 * time.Second
+	catalogFallbackTimeout = 5 * time.Second
 )
 
 // CatalogSearchFunc resolves one catalog query into ranked hits.
@@ -197,6 +200,7 @@ func (s *catalogSearchService) Search(
 		hits, primaryErr := s.primary(primaryCtx, query)
 		cancelPrimary()
 		if primaryErr != nil {
+			slog.Warn("skills catalog: skills.sh failed, trying the CLI", "err", primaryErr)
 			fallbackCtx, cancelFallback := context.WithTimeout(
 				context.WithoutCancel(ctx),
 				s.options.fallbackTimeout,
@@ -205,6 +209,7 @@ func (s *catalogSearchService) Search(
 			hits, fallbackErr = s.fallback(fallbackCtx, query)
 			cancelFallback()
 			if fallbackErr != nil {
+				slog.Warn("skills catalog: the CLI failed too", "err", fallbackErr)
 				return nil, fmt.Errorf(
 					"catalog primary: %v; catalog fallback: %w",
 					primaryErr,
