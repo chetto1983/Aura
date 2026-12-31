@@ -24,8 +24,8 @@
 #   new models, MoE cache, Llama Chat UI), and a move waits on the CPU/CUDA embedding measurement, so
 #   the pin stays v1.1.1.
 # gofer-upstream: the parent of chetto1983/gofer, whose `aura` branch the aura-gofer image is built
-#   from. The fork sits on edeb556b (2026-12-30, 0.30.0-aura.7); the row goes red again when
-#   upstream moves. Before it: fad5bfb2 (2026-12-29, 0.30.0-aura.1), a42a5f6a
+#   from. The fork sits on b3e26e41 (2026-12-31, 0.30.0-aura.8); the row goes red again when
+#   upstream moves. Before it: edeb556b (2026-12-30, 0.30.0-aura.7), fad5bfb2 (2026-12-29, 0.30.0-aura.1), a42a5f6a
 #   (2026-12-27, 0.29.0-aura.1), 9a019850 (2026-12-24, 0.28.0-aura.11), 36d7643f (2026-12-20, aura.2),
 #   47d8fea6 (2026-12-16, aura.13).
 #   Through acfc1b6 (2026-12-15, issue #374): v0.27.0 and its release-upload fix,
@@ -39,7 +39,7 @@
 whatsapp-upstream	lharries/whatsapp-mcp	commit	main	7d6a06dcdce1f01dfb24f60e1030d5efba9f3b88	-	-
 whatsmeow	tulir/whatsmeow	commit	main	a05cc9d48b9a3d75027eacd4715677ccc2ed9d1a	-	64f7de68a738bd9960b30bad8072fb460454f478
 llama.cpp	ggml-org/llama.cpp	release	-	v1.2.0	-	-
-gofer-upstream	cristianadrielbraun/gofer	commit	master	edeb556be44e4b24f0c914043ceceed0dea0561c	-	-
+gofer-upstream	cristianadrielbraun/gofer	commit	master	b3e26e41605d351580fcbfd6f14d6a86e8744d57	-	-
 autoheal	willfarrell/docker-autoheal	commit	main	f535158fbafcc34b2329249b5eaa1f3224cf9a32	-	-
 
 # Tools the images and the CI install by version (inventoried 2026-12-16, when the manual checklist
