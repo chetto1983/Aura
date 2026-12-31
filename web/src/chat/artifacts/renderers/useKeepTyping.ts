@@ -22,7 +22,13 @@ export function useKeepTyping(frame: RefObject<HTMLIFrameElement | null>): () =>
     // The one event the page gets when the focus enters a frame.
     const onBlur = () => {
       if (document.activeElement !== frame.current || going.current) return;
-      if (field?.isConnected) field.focus();
+      // Not during the event: the browser gives the frame the keyboard after it, and a field alone
+      // would only look focused, with the letters still going to the app.
+      setTimeout(() => {
+        if (!field?.isConnected || going.current) return;
+        window.focus();
+        field.focus();
+      });
     };
     document.addEventListener('focusin', onFocus);
     document.addEventListener('keydown', onKey, true);

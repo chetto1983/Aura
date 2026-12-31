@@ -1,6 +1,6 @@
 import { createEvent, fireEvent, render, screen } from '@testing-library/react';
 import { useRef } from 'react';
-import { expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useKeepTyping } from './useKeepTyping';
 
 function Page() {
@@ -28,15 +28,29 @@ function open() {
   const takeFocus = () => {
     frame.focus();
     fireEvent(window, createEvent('blur', window));
+    expect(document.activeElement).toBe(frame);
+    vi.runAllTimers();
   };
   return { frame, takeFocus, title: screen.getByLabelText('Titolo') };
 }
+
+const windowFocus = vi.fn();
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.stubGlobal('focus', windowFocus.mockClear());
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 it('gives the keyboard back to the field a person is typing in when the app takes it', () => {
   const { takeFocus, title } = open();
   typeIn(title);
   takeFocus();
   expect(document.activeElement).toBe(title);
+  // The page's own window first: without it the letters go on to the app.
+  expect(windowFocus).toHaveBeenCalledTimes(1);
   // An app takes it more than once while it starts.
   takeFocus();
   expect(document.activeElement).toBe(title);
@@ -74,5 +88,7 @@ it('does nothing when the person goes to another window', () => {
   const { title } = open();
   typeIn(title);
   fireEvent(window, createEvent('blur', window));
+  vi.runAllTimers();
+  expect(windowFocus).not.toHaveBeenCalled();
   expect(document.activeElement).toBe(title);
 });
