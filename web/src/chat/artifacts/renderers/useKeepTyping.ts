@@ -11,10 +11,13 @@ export function useKeepTyping(frame: RefObject<HTMLIFrameElement | null>): () =>
   // Whether the person's last act on the page leads into the app.
   const going = useRef(false);
   useEffect(() => {
-    let field: HTMLElement | null = null;
+    const typingIn = (target: EventTarget | null) =>
+      target instanceof HTMLElement && isTypingTarget(target) ? target : null;
+    // The page is there before the app's code: a person can already be in a field.
+    let field = typingIn(document.activeElement);
     const onFocus = ({ target }: FocusEvent) => {
       going.current = false;
-      field = target instanceof HTMLElement && isTypingTarget(target) ? target : null;
+      field = typingIn(target);
     };
     const onKey = ({ key }: KeyboardEvent) => {
       going.current = key === 'Tab';

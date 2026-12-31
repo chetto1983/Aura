@@ -24,7 +24,7 @@
 #   new models, MoE cache, Llama Chat UI), and a move waits on the CPU/CUDA embedding measurement, so
 #   the pin stays v1.1.1.
 # gofer-upstream: the parent of chetto1983/gofer, whose `aura` branch the aura-gofer image is built
-#   from. The fork sits on b3e26e41 (2026-12-31, 0.30.0-aura.8); the row goes red again when
+#   from. The fork sits on b3e26e41 (2026-12-31, 0.30.0-aura.9); the row goes red again when
 #   upstream moves. Before it: edeb556b (2026-12-30, 0.30.0-aura.7), fad5bfb2 (2026-12-29, 0.30.0-aura.1), a42a5f6a
 #   (2026-12-27, 0.29.0-aura.1), 9a019850 (2026-12-24, 0.28.0-aura.11), 36d7643f (2026-12-20, aura.2),
 #   47d8fea6 (2026-12-16, aura.13).

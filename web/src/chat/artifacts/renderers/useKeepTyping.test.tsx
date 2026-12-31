@@ -56,6 +56,16 @@ it('gives the keyboard back to the field a person is typing in when the app take
   expect(document.activeElement).toBe(title);
 });
 
+it('knows the field a person was already in when the app came on the page', () => {
+  const before = document.createElement('input');
+  document.body.append(before);
+  before.focus();
+  const { takeFocus } = open();
+  takeFocus();
+  expect(document.activeElement).toBe(before);
+  before.remove();
+});
+
 it('leaves the keyboard to the app a person has pressed in', () => {
   const { frame, takeFocus, title } = open();
   typeIn(title);
