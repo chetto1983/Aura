@@ -104,7 +104,7 @@ const hitlBusyMsg = busyCallbackToast + "."
 
 // hitlClosedMsg is the notice for a question that closed while the person wrote: the cockpit answered
 // it, its worker was stopped, or it expired. Another try would find it closed too.
-const hitlClosedMsg = "Questa domanda non è più aperta: ha già avuto una risposta o è scaduta."
+const hitlClosedMsg = "Questa domanda non è più aperta."
 
 // notifyHitlSubmitError tells the user their HITL answer did not register, and why when the
 // conversation was busy or the question is closed, with the words the caller has for that.

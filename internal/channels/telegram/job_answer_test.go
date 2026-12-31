@@ -263,6 +263,25 @@ func TestAWorkersQuestionIsWrittenOnce(t *testing.T) {
 }
 
 // The question could not be sent when the worker asked: the turn that ends shows it.
+func TestTwoWorkersQuestionsAreWrittenOnceEach(t *testing.T) {
+	resume := &fakeResume{}
+	tg, bot := jobChannel(nil, resume)
+	tg.deps.profileAccounts = profileAccountFake{acct: Account{TelegramUserID: jobChat, IdentityID: jobOwner}}
+	workerAsks(t, tg, resume)
+	other := askedByAWorker
+	other.Token, other.Question, other.OwningWorkerID = "hotel", "Quale hotel?", "w-2"
+	resume.pending = append(resume.pending, other)
+	if mine, err := tg.ShowPause(t.Context(), jobOwner, convID(jobChat), other.Token); !mine || err != nil {
+		t.Fatalf("show = %v, %v", mine, err)
+	}
+	tg.showTurn(t.Context(), bot, jobChat, saysThat("Ti faccio sapere."), false)
+	for _, question := range []string{"Quale zona?", "Quale hotel?"} {
+		if n := textsWith(bot, question); n != 1 {
+			t.Errorf("%q was written %d times: %+v", question, n, bot.recorded())
+		}
+	}
+}
+
 func TestAWorkersQuestionThatWasNotSentIsShownByTheTurn(t *testing.T) {
 	resume := &fakeResume{}
 	tg, bot := jobChannel(nil, resume)
