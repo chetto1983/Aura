@@ -89,7 +89,7 @@ No approval card was raised. **Left open:** with the memory frozen a turn waits 
 
 ## Task 3: "Fermalo", and a correction
 
-2026-12-31, `aura:lab-64925130b` (database 0209), Android phone at 360 px and Telegram. Every request is `[aura-misura]`.
+2026-12-31, `aura:lab-64925130b` (database 0208), Android phone at 360 px and Telegram. Every request is `[aura-misura]`.
 
 **A correction, 17:43.** Three workers compared moka pots, one had already ended. "Aggiungi anche il peso, e solo sotto i 40
 euro." The two at work took it at their next step. Aura sent the finished part out again with the change, and said all of
