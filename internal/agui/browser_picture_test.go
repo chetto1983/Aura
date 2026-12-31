@@ -174,7 +174,7 @@ func TestBrowserPictureLeavesAnOpenViewAlone(t *testing.T) {
 	wantPicture(t, srv, "alice", "portal", http.StatusOK, string(pictureBytes))
 	wantPost(t, srv, "control", `{"held":true}`, http.StatusNoContent, "")
 	wantPost(t, srv, "input", keyEvent, http.StatusNoContent, "")
-	waitFor(t, "the key to reach the view's relay", func() bool { return len(relay.received(0)) == 1 })
+	waitFor(t, "the hold and the key to reach the view's relay", func() bool { return len(relay.received(0)) == 2 })
 	relay.mu.Lock()
 	defer relay.mu.Unlock()
 	if len(relay.sessions) != 1 {
