@@ -151,7 +151,10 @@ test.describe('browser sidecar live acceptance', () => {
               call.args.url === fixture.url,
           ),
         ).toBe(true);
-        const live = page.getByRole('region', { name: 'Browser', exact: true });
+        // The chat's card is a region of the same name; the live view is the one with the page.
+        const live = page
+          .getByRole('region', { name: 'Browser', exact: true })
+          .filter({ has: page.getByLabel('Browser page') });
         await expect(live).toBeVisible({ timeout: 30_000 });
         await expect(live.getByAltText('The page open in the browser')).toBeVisible({
           timeout: 30_000,
