@@ -2,6 +2,7 @@ import { listen } from './callback-listener.mjs';
 import { execFile } from 'node:child_process';
 import { rm } from 'node:fs/promises';
 import readline from 'node:readline';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 const session = process.argv[2] ?? '';
 if (!/^chatgpt-[a-f0-9]{24}$/.test(session)) process.exit(2);
@@ -83,12 +84,23 @@ const disablePasskeyDialog = async () => {
 // Chrome has more tabs than agent-browser's: the live view shows the one agent-browser calls
 // active. Asking for it is also a command, and only commands and the viewer's input start the
 // daemon's idle time again, which a browser prepared some minutes ago has nearly used up.
+//
+// OpenAI at times leaves the request without an answer, on a line that answers every other one at
+// once: 2 starts of 6 on the lab VM (2026-12-31). So it is asked up to three times, and the last
+// one has whatever is left of the start's own limit. Chrome drops a navigation to the address it
+// is already waiting for, so the first is stopped; it then answers net::ERR_ABORTED to its own id.
+const TRY_MS = 5000;
 const openPage = async (url) => {
   const { data } = JSON.parse(await browser('tab', 'list', '--json'));
   const sessionId = tabs.get(data.tabs.find((tab) => tab.active)?.targetId);
   if (!sessionId) throw new Error('no_tab');
-  const { errorText } = await send('Page.navigate', { url }, sessionId);
-  if (errorText) throw new Error('navigation_failed');
+  for (let left = 2; ; left -= 1) {
+    const page = send('Page.navigate', { url }, sessionId);
+    const answer = await (left > 0 ? Promise.race([page, sleep(TRY_MS, undefined, { ref: false })]) : page);
+    if (answer && !answer.errorText) return;
+    if (left === 0) throw new Error('navigation_failed');
+    await send('Page.stopLoading', {}, sessionId);
+  }
 };
 
 const close = () => {

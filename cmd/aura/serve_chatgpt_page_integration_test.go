@@ -19,13 +19,16 @@ import (
 // signInPagesFixture stands in for auth.openai.com. What the start should meet is in `state`:
 // a page whose picture never comes, so its load event never does, as OpenAI's own page was
 // measured to do on 2026-12-31 (4.6 s, 11.1 s, over 25 s); an account that is sent straight to
-// the callback; a server that never answers.
+// the callback; a server that never answers, or only the second time. /asked says how often each was asked.
 const signInPagesFixture = `import https from 'node:https';
 import { readFileSync } from 'node:fs';
+const asked = {};
 https.createServer({ key: readFileSync('/tmp/passkey-fixture.key'), cert: readFileSync('/tmp/passkey-fixture.crt') }, (req, res) => {
   const url = new URL(req.url, 'https://auth.openai.com');
   const state = url.searchParams.get('state');
-  if (url.pathname === '/hanging.png' || state === 'silent') return;
+  if (url.pathname === '/asked') { res.end(String(asked[state] ?? 0)); return; }
+  if (state) asked[state] = (asked[state] ?? 0) + 1;
+  if (url.pathname === '/hanging.png' || state === 'silent' || (state === 'silent-once' && asked[state] === 1)) return;
   if (url.pathname === '/api/accounts/authorize' && state === 'returning')
     res.writeHead(302, { Location: url.searchParams.get('redirect_uri') + '?code=fixture-code&state=returning' }).end();
   else if (url.pathname === '/api/accounts/authorize') res.writeHead(302, { Location: '/log-in' }).end();
@@ -172,6 +175,61 @@ func TestChatGPTSignInCancelledWhileTheSiteIsSilentCleansUp(t *testing.T) {
 	defer cancel()
 	if err := login.Navigate(wait, authorizeURL(login, "silent")); err == nil {
 		t.Fatal("a silent site opened the sign-in")
+	}
+	if err := login.Close(); err != nil {
+		t.Fatalf("cleanup: %v", err)
+	}
+}
+
+func timesAsked(t *testing.T, ctx context.Context, router *usersandbox.SandboxRouter, h usersandbox.BoxHandle, state string) string {
+	t.Helper()
+	res, err := router.Exec(ctx, h, usersandbox.ExecRequest{Command: "curl -sk 'https://" + signInFixtureAuthority + "/asked?state=" + state + "'"})
+	if err != nil {
+		t.Fatalf("ask the fixture: %v", err)
+	}
+	return strings.TrimSpace(string(res.Stdout))
+}
+
+// OpenAI left an authorize request without an answer 2 times of 6 on the lab VM (2026-12-31), on a
+// line that answered every other request at once.
+func TestChatGPTSignInAsksAgainWhenTheSiteStaysSilent(t *testing.T) {
+	ctx, router, h, pin := signInBox(t)
+	startFixture(t, ctx, router, h)
+	login, session, agent := signInHelper(t, ctx, router, h, signInFixtureAuthority, pin)
+	began := time.Now()
+	if err := login.Navigate(ctx, authorizeURL(login, "silent-once")); err != nil {
+		t.Fatalf("navigate: %v", err)
+	}
+	took := time.Since(began)
+	t.Logf("navigated after %s", took)
+	if took > 7*time.Second {
+		t.Fatalf("the page took %s, want it from the second request", took)
+	}
+	if n := timesAsked(t, ctx, router, h, "silent-once"); n != "2" {
+		t.Fatalf("the site was asked %s times, want 2", n)
+	}
+	// The abandoned request must not take the page away from the one that answered.
+	time.Sleep(time.Second)
+	if at := signInPage(t, ctx, router, h, session, agent, "location.pathname"); at != `"/log-in"` {
+		t.Fatalf("the browser shows %s, want the sign-in page", at)
+	}
+	if err := login.Close(); err != nil {
+		t.Fatalf("cleanup: %v", err)
+	}
+}
+
+func TestChatGPTSignInGivesUpAfterThreeRequests(t *testing.T) {
+	ctx, router, h, pin := signInBox(t)
+	startFixture(t, ctx, router, h)
+	login, _, _ := signInHelper(t, ctx, router, h, signInFixtureAuthority, pin)
+	// Stands for the start limit of browserlogin, late enough for a fourth request to show.
+	limit, cancel := context.WithTimeout(ctx, 17*time.Second)
+	defer cancel()
+	if err := login.Navigate(limit, authorizeURL(login, "silent")); err != context.DeadlineExceeded {
+		t.Fatalf("navigate = %v, want the start limit to end it", err)
+	}
+	if n := timesAsked(t, ctx, router, h, "silent"); n != "3" {
+		t.Fatalf("the site was asked %s times, want 3", n)
 	}
 	if err := login.Close(); err != nil {
 		t.Fatalf("cleanup: %v", err)
