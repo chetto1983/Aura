@@ -141,6 +141,11 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
     way around both (2026-12-31): no program on the PC, an extension of Aura's own, started from their code, that
     connects to Aura's server, with the cockpit to switch it on and off and give it permission by site, and separate
     commands to read, click and type. First step: a minimal extension that opens and reads one page on Aura's word.
+    Aura always runs on a server: whatever stands on the PC calls Aura, never the other way. Read the same day,
+    `zavora-ai/computer-use-mcp` (MIT, 8.0, mostly one author) drives the whole desktop of a PC. It listens on
+    loopback only and needs a program always on, so it comes after the extension, and only for a named program that has no
+    site. Taken from it for the extension: the agent pauses when the person moves the mouse, and at a sign-in
+    leaves them the page until they press to resume.
 
 Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the order the same day.
 
