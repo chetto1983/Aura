@@ -2541,6 +2541,9 @@ jobs:
           AURA_E2E_AURA_CMD: ../aura
           AURA_E2E_INGEST_PAUSE_CMD: docker stop aura-ingest
           AURA_E2E_INGEST_RESUME_CMD: docker start aura-ingest
+          # Removing an identity stops its box, and the network card that goes with it would end
+          # the request that waits for the removal (web/e2e/https-proxy.mjs).
+          PROXY_HTTP1: "1"
           AURA_PROFILE: single_user_hardened
           AURA_MUSR_ISOLATION: "true"
           AURA_EMBED_MODEL_DIR: /tmp/aura-ci-cache/llama.cpp/llama.cpp
@@ -2584,6 +2587,7 @@ jobs:
         # Both are 15 minutes (operator, 2026-11-26).
         env:
           AURA_E2E_NATIVE_MEDIA: "1"
+          PROXY_HTTP1: "1" # a box may start or stop while the turn streams
           AURA_PROFILE: dev
           AURA_LLM_PROVIDER: llamacpp
           AURA_LLM_BASE_URL: http://127.0.0.1:8095/v1

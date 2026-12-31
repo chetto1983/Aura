@@ -10,7 +10,9 @@
 // reads the cookie value, never the TLS state).
 //
 // It speaks HTTP/2, as caddy does: over HTTP/1.1 a browser opens six connections to a host, and six
-// slow pictures of documents held a search back for as long as they took.
+// slow pictures of documents held a search back for as long as they took. PROXY_HTTP1=1 keeps it on
+// HTTP/1.1, for a job that starts and stops containers beside its browser: when a network card comes
+// or goes Chrome ends every HTTP/2 request in flight (ERR_NETWORK_CHANGED), and no HTTP/1.1 one.
 //
 // Not wired into CI: the mobile-safari project is only added when AURA_E2E_HTTPS_ORIGIN
 // is set (see playwright.config.ts). Env contract:
@@ -18,9 +20,11 @@
 //   PROXY_TLS_PFX                  — optional PFX path (Windows-friendly fallback)
 //   PROXY_TARGET_PORT (default 9091) — the http `aura serve` port
 //   PROXY_LISTEN_PORT (default 9443) — the https port the browser hits
+//   PROXY_HTTP1                    — "1" for HTTP/1.1 only
 
 import http from 'node:http';
 import http2 from 'node:http2';
+import https from 'node:https';
 import { readFileSync } from 'node:fs';
 
 const TARGET_HOST = '127.0.0.1';
@@ -43,8 +47,7 @@ const tlsOptions =
 // HTTP/2 has no per-connection headers, and Node refuses to send them.
 const CONNECTION_HEADERS = ['connection', 'keep-alive', 'transfer-encoding', 'upgrade'];
 
-// Playwright's own request client still speaks HTTP/1.1.
-const server = http2.createSecureServer({ ...tlsOptions, allowHTTP1: true }, (req, res) => {
+function forward(req, res) {
   // Rewrite Host/Origin/Referer to the target so any server-side same-origin check
   // sees a self-consistent http://127.0.0.1:<port> request. The browser keeps managing
   // cookies by the proxy origin (https://127.0.0.1:LISTEN_PORT) independently.
@@ -71,7 +74,13 @@ const server = http2.createSecureServer({ ...tlsOptions, allowHTTP1: true }, (re
     res.end(`proxy error: ${String(err)}`);
   });
   req.pipe(proxyReq);
-});
+}
+
+const server =
+  process.env.PROXY_HTTP1 === '1'
+    ? https.createServer(tlsOptions, forward)
+    : // Playwright's own request client still speaks HTTP/1.1.
+      http2.createSecureServer({ ...tlsOptions, allowHTTP1: true }, forward);
 
 server.listen(LISTEN_PORT, TARGET_HOST, () => {
   process.stdout.write(
