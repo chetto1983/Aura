@@ -98,7 +98,7 @@ var jobNotes = map[JobOutcome]string{
 	JobEnded:          "The job had already ended by itself, and nothing changed. Tell the user so. For a change to what it did, send out a new one with swarm_spawn.",
 	JobAlreadyStopped: "The job is no longer running: the user had stopped it, or closed its question without an answer. Nothing changed. For work with a change in it, send out a new one with swarm_spawn.",
 	JobStopped:        "The job is stopped. Tell the user so in one short sentence. Do not do its work yourself or send it out again unless they ask.",
-	JobCorrected:      "The job has the change: a part at work reads it at its next step, and one that has not started begins with it. Tell the user so in one short sentence. Should a part end before it reads the change, the answer that brings it says so.",
+	JobCorrected:      "The job has the change. A part that has not started begins with it. A part at work usually reads it at its next step; should it end first, the answer that brings it says so. Tell the user in one short sentence that the change was added.",
 	JobTooManyChanges: "The job takes no more changes, and this one was not added. Tell the user so, and offer to stop the job and send out a new one with every change in it.",
 }
 

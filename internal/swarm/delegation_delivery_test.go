@@ -14,6 +14,7 @@ import (
 
 	"github.com/chetto1983/aura/internal/documents"
 	"github.com/chetto1983/aura/internal/identityctx"
+	"github.com/chetto1983/aura/internal/locale"
 	"github.com/chetto1983/aura/internal/steer"
 )
 
@@ -89,6 +90,33 @@ func TestACancelledQuestionStopsItsWorker(t *testing.T) {
 	}
 	if tr := store.transitionsSnapshot(); len(tr) != 1 || tr[0].Status != "canceled" {
 		t.Fatalf("transitions = %+v, want one canceled", tr)
+	}
+}
+
+// A part that did not work is sent out again from its record: the changes go with it. One that was done
+// or that the person ended has none to redo.
+func TestAPartThatDidNotWorkKeepsItsChanges(t *testing.T) {
+	const asked = "Asked for after it was sent out: "
+	payload := DelegationPayload{Title: "Voli", Goal: "voli per Oslo", FanoutKey: "f-a", Corrections: []Correction{{ID: "a", Text: "solo diretti"}, {ID: "b", Text: `"grazie" 🙂`}}}
+	for status, kept := range map[string]bool{StatusDeadLetter: true, StatusFailed: true, StatusOK: false, StatusCanceled: false} {
+		result, err := WorkerResult("owner", "j1:terminal", payload, ChildReport{Status: status, Error: "x"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		answer, err := AnswerJob([]string{result.Body}, locale.LangIT)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(answer.Record, "Asked: voli per Oslo\n"+asked+"solo diretti\n"+asked+`"grazie" 🙂`+"\nOutcome: did not work"); got != kept || strings.Contains(answer.Record, asked) != kept {
+			t.Errorf("%s: the record is %s", status, answer.Record)
+		}
+	}
+	raw, err := delegationPayloadMap(payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if expired, err := ExpiredQuestion("owner", "j1", raw, "nobody answered"); err != nil || !strings.Contains(expired.Body, "solo diretti") {
+		t.Errorf("a question that expired: %s, %v", expired.Body, err)
 	}
 }
 

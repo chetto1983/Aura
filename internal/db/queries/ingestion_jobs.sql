@@ -213,10 +213,9 @@ ORDER BY job.created_at, COALESCE((job.payload->>'goal_index')::int, 0), job.id;
 -- atomicity gate the caller relies on: RowsAffected==0 means the lease was already lost
 -- (reclaimed/expired) between the claim and this call, and the caller MUST NOT also
 -- write a pause -- a pause with no parked row would be answered into nothing (Task 1's
--- own atomicity requirement). payload is the caller's whole map (the
--- original DelegationPayload plus its new `resume` sub-object), except for the corrections:
--- those are the row's, because a change may have come after the caller read it. attempt_count is untouched
--- deliberately -- a human being asked a question is not a failed attempt.
+-- own atomicity requirement). payload is the caller's whole map, but the corrections are the
+-- row's: a change may have come since. attempt_count is untouched deliberately -- a human
+-- being asked a question is not a failed attempt.
 UPDATE aura.ingestion_jobs
 SET status = 'awaiting_input',
     locked_by = NULL,
@@ -234,8 +233,8 @@ WHERE id = sqlc.arg(id)
 -- idempotency key -- RowsAffected==1 for exactly one caller; a second observer pass, or
 -- an observer racing a concurrent one, un-parks zero rows. payload is the caller's
 -- already-merged DelegationResumeState (History + the operator's AnswerContent), with the
--- row's own corrections as in the park above, so the SHIPPED ClaimIngestionJobs loop that claims this row next reads
--- everything the resume rebuild needs with no second read of aura.paused_states.
+-- row's own corrections as in the park above: the claim that follows reads everything the
+-- resume needs with no second read of aura.paused_states.
 -- attempt_count stays untouched -- an answered question is not a retry.
 UPDATE aura.ingestion_jobs
 SET status = 'queued',

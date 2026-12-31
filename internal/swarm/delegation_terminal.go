@@ -99,7 +99,7 @@ func (l *DelegationClaimLoop) stageTerminalDelivery(ctx context.Context, job doc
 
 func (l *DelegationClaimLoop) deliverPending(ctx context.Context, job documents.IngestionJob, payload DelegationPayload, pending *delegationPendingDelivery) error {
 	if pending.Report.Status == StatusOK {
-		pending.Report.Unread = payload.correctionsBeyond(pending.Read)
+		pending.Report.Unread = correctionTexts(payload.correctionsBeyond(pending.Read))
 	}
 	if err := l.Delivery.Queue(ctx, job.IdentityID, pending.DeliveryKey, payload, pending.Report); err != nil {
 		return l.retryPendingDelivery(ctx, job, pending, err)

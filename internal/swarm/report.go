@@ -57,6 +57,8 @@ type ChildReport struct {
 	Files []ReportFile `json:"files,omitempty"`
 	// Unread are the changes the person asked for that a finished worker never read.
 	Unread []string `json:"unread_changes,omitempty"`
+	// Changes are what the person asked for after a part that did not work was sent out.
+	Changes []string `json:"changes,omitempty"`
 	// QuestionClosed is a worker that ended because the person closed its question without an answer.
 	QuestionClosed bool `json:"question_closed,omitempty"`
 

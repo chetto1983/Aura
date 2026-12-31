@@ -37,21 +37,44 @@ func correctionIDs(corrections []Correction) []string {
 	return ids
 }
 
-// correctionsBeyond are the corrections of the job that are not among read, as the person wrote them.
-func (p DelegationPayload) correctionsBeyond(read []string) []string {
-	var unread []string
-	for _, correction := range p.Corrections {
-		if !slices.Contains(read, correction.ID) {
-			unread = append(unread, correction.Text)
-		}
+// correctionsBeyond are the corrections of the job that are not among read.
+func (p DelegationPayload) correctionsBeyond(read []string) []Correction {
+	return slices.DeleteFunc(slices.Clone(p.Corrections), func(c Correction) bool { return slices.Contains(read, c.ID) })
+}
+
+// readBefore are the corrections the worker had read when it stopped to ask: its history has them. A
+// worker parked by a version that did not note them has none, and reads them again.
+func (p DelegationPayload) readBefore() []string {
+	if p.Resume == nil {
+		return nil
 	}
-	return unread
+	return slices.Clone(p.Resume.Read)
+}
+
+func correctionTexts(corrections []Correction) []string {
+	texts := make([]string, len(corrections))
+	for i, correction := range corrections {
+		texts[i] = correction.Text
+	}
+	return texts
+}
+
+// recordedInbox notes in the worker's history what the agent drains, where the agent puts it.
+type recordedInbox struct {
+	*steer.WorkerInbox
+	history *historyRecorder
+}
+
+func (i recordedInbox) Drain(sessionID string) []steer.Message {
+	msgs := i.WorkerInbox.Drain(sessionID)
+	i.history.steered(msgs)
+	return msgs
 }
 
 // steerInbox keeps a worker without an inbox at a nil interface, which the agent asks nothing.
-func steerInbox(inbox *steer.WorkerInbox) agent.SteerInbox {
+func steerInbox(inbox *steer.WorkerInbox, history *historyRecorder) agent.SteerInbox {
 	if inbox == nil {
 		return nil
 	}
-	return inbox
+	return recordedInbox{WorkerInbox: inbox, history: history}
 }

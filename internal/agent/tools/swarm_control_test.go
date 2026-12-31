@@ -58,7 +58,7 @@ func TestSwarmControlSaysWhatToTellOfEachOutcome(t *testing.T) {
 		"already_ended":    "already ended by itself",
 		"already_stopped":  "closed its question",
 		"stopped":          "The job is stopped.",
-		"corrected":        "The job has the change",
+		"corrected":        "A part at work usually reads it at its next step; should it end first, the answer that brings it says so",
 		"too_many_changes": "takes no more changes",
 	} {
 		got, err := swarmControlCall(t, &fakeJobController{result: JobControlResult{Outcome: outcome, Title: "Prezzi"}}, `{"action":"stop"}`)

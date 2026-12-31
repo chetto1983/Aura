@@ -42,6 +42,9 @@ func (d *DelegationDelivery) Queue(ctx context.Context, identityID, deliveryKey 
 // WorkerResult is a worker's report as its job's answer finds it.
 func WorkerResult(identityID, deliveryKey string, payload DelegationPayload, report ChildReport) (steer.JobResult, error) {
 	report.Title, report.Goal, report.GoalIndex = payload.Title, payload.Goal, payload.GoalIndex
+	if report.didNotWork() {
+		report.Changes = correctionTexts(payload.Corrections)
+	}
 	body, err := marshalReports([]ChildReport{report})
 	if err != nil {
 		return steer.JobResult{}, fmt.Errorf("delegation report marshal: %w", err)

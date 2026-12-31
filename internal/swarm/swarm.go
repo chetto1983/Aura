@@ -251,9 +251,9 @@ func panicChildReport(idx int, recovered any) ChildReport {
 // nesting level.
 //
 // The second return value is the reconstructed accumulated history (51-06b Task 2):
-// the seeded UserTurns plus every tool-call/tool-result pair the worker actually ran,
-// in order, plus (on a fresh pause) the synthesized ask_user assistant message. It is
-// captured via historyRecorder, an agent.Hook -- the ONLY exported extension point
+// the seeded UserTurns plus every tool-call/tool-result pair the worker actually ran and
+// every correction it read, in order, plus (on a fresh pause) the synthesized ask_user
+// assistant message. It is captured via historyRecorder, an agent.Hook -- the ONLY exported extension point
 // LlmAgentConfig accepts -- so this file never reads internal/agent's private
 // a.history field and internal/agent stays untouched by this plan. The synchronous
 // swarm_spawn wave (runWave) discards it; the background delegation path
@@ -326,7 +326,7 @@ func runChild(ctx context.Context, rc RunConfig, budget *agent.Budget, idx int, 
 		OriginConversationID: rc.ConvID,
 		Gateway:              rc.Gateway,
 		UserTurns:            userTurns,
-		Steer:                steerInbox(inbox),
+		Steer:                steerInbox(inbox, rec),
 		// FailOpen (not the Register/NewHookManager default FailClosed): a recorder bug
 		// must degrade to "resume state incomplete", never abort a live worker turn --
 		// this hook is a best-effort observer, not a security gate.
@@ -540,6 +540,19 @@ func newHistoryRecorder() *historyRecorder { return &historyRecorder{} }
 // messages returns a defensive copy of everything recorded so far.
 func (r *historyRecorder) messages() []llm.Message {
 	return append([]llm.Message(nil), r.msgs...)
+}
+
+// steered puts the person's words where the agent does (drainSteer): at the end of the tool result
+// they followed, or in a message of their own.
+func (r *historyRecorder) steered(msgs []steer.Message) {
+	for _, msg := range msgs {
+		marked, _ := agent.MarkSteer(msg)
+		if n := len(r.msgs); n > 0 && r.msgs[n-1].Role == llm.RoleTool {
+			r.msgs[n-1].Content += marked
+			continue
+		}
+		r.msgs = append(r.msgs, llm.Message{Role: llm.RoleUser, Content: marked})
+	}
 }
 
 func (r *historyRecorder) OnTurnStart(context.Context, agent.HookTurn) error { return nil }

@@ -146,10 +146,10 @@ func lateChanges(parts []ChildReport) []string {
 	return changes
 }
 
+func (r ChildReport) didNotWork() bool { return r.Status != StatusOK && r.Status != StatusCanceled }
+
 func failedParts(parts []ChildReport) []ChildReport {
-	return slices.DeleteFunc(slices.Clone(parts), func(part ChildReport) bool {
-		return part.Status == StatusOK || part.Status == StatusCanceled
-	})
+	return slices.DeleteFunc(slices.Clone(parts), func(part ChildReport) bool { return !part.didNotWork() })
 }
 
 func jobFiles(parts []ChildReport) []ReportFile {
@@ -170,6 +170,9 @@ func jobReport(parts []ChildReport) string {
 		}
 		if part.Goal != "" {
 			fmt.Fprintf(&b, "Asked: %s\n", part.Goal)
+		}
+		for _, change := range part.Changes {
+			fmt.Fprintf(&b, "Asked for after it was sent out: %s\n", change)
 		}
 		switch {
 		case part.Status == StatusOK:

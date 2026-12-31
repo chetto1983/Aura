@@ -68,6 +68,8 @@ type DelegationResumeState struct {
 	History []llm.Message `json:"history"`
 	// Files are what the worker delivered before it stopped to ask.
 	Files []ReportFile `json:"files,omitempty"`
+	// Read are the corrections History holds, by id: the worker is not given them again.
+	Read []string `json:"read_corrections,omitempty"`
 	// AnswerContent is empty at park time; Task 2's observer fills it in from the
 	// answered pause's resumed_answer immediately before un-parking.
 	AnswerContent string `json:"answer_content,omitempty"`

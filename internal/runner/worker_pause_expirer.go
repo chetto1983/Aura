@@ -21,11 +21,8 @@ type WorkerPauseQueueResolver interface {
 	ResolveAwaitingInputTx(ctx context.Context, q *sqlc.Queries, identityID, jobID, errorMessage string) (bool, error)
 }
 
-// PoolWorkerPauseExpirer is the production WorkerPauseExpirer: ExpireWorkerPause runs the parked queue
-// row's resolution and the fenced pause claim (askuser.MarkResumedFencedTx, D-12) in ONE
-// db.WithIdentityTx, so if the resolution fails the pause is NOT marked expired (D-08). The identity
-// comes from the expiry, not the context: the sweep runs on a daemon loop with no caller identity of
-// its own.
+// PoolWorkerPauseExpirer is the production WorkerPauseExpirer. The identity comes from the expiry, not
+// the context: the sweep runs on a daemon loop with no caller identity of its own.
 type PoolWorkerPauseExpirer struct {
 	pool  *pgxpool.Pool
 	pause *askuser.Store
@@ -38,13 +35,10 @@ func NewPoolWorkerPauseExpirer(pool *pgxpool.Pool, pause *askuser.Store, queue W
 	return &PoolWorkerPauseExpirer{pool: pool, pause: pause, queue: queue}
 }
 
-// ExpireWorkerPause resolves the parked row and claims its pause (fenced), in one tx. The row comes
-// first, as in a stop (swarm.JobControls), or the two could hold each other. A failed claim (rows==0
-// -> askuser.ErrPauseNotFound: the operator answered or stopped it first, or the row vanished) rolls
-// the resolution back, and a failed resolution leaves the pause unclaimed, so the next pass retries.
-// A resolution matching no row while the claim succeeded is a hard
-// error (never silently skipped): a pause claimed exactly once whose row is no longer
-// parked is a state Task 1's one-transaction park makes impossible.
+// ExpireWorkerPause resolves the parked row and claims its pause (fenced) in one tx, both or neither
+// (D-08). The row comes first, as in a stop (swarm.JobControls), or the two could hold each other.
+// askuser.ErrPauseNotFound is a pause answered or stopped first. A claim without its row is an error:
+// a park writes both in one tx.
 func (p *PoolWorkerPauseExpirer) ExpireWorkerPause(ctx context.Context, e WorkerPauseExpiry) error {
 	if p == nil || p.pool == nil || p.pause == nil || p.queue == nil {
 		return fmt.Errorf("worker pause expirer is not configured")

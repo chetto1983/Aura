@@ -57,6 +57,7 @@ func (l *DelegationClaimLoop) openPauseAndPark(ctx context.Context, job document
 		AgentIdentity:     job.IdentityID,
 		History:           history,
 		Files:             append(payload.deliveredBefore(), storable(report).Files...),
+		Read:              report.read,
 	}
 	payloadMap, err := delegationPayloadMap(resumed)
 	if err != nil {
@@ -178,7 +179,7 @@ func (l *DelegationClaimLoop) runWithHeartbeat(ctx context.Context, job document
 			return nil, err
 		}
 		now, err := delegationPayloadFromMap(row.Payload)
-		return now.Corrections, err
+		return now.correctionsBeyond(payload.readBefore()), err
 	}
 	if payload.Resume != nil {
 		// 51-06b Task 2: the ENTIRE tool-permission story. Seeding UserTurns (via
@@ -217,6 +218,7 @@ func (l *DelegationClaimLoop) runWithHeartbeat(ctx context.Context, job document
 	if hbErr := <-heartbeatErr; hbErr != nil {
 		return ChildReport{}, nil, hbErr
 	}
+	report.read = append(payload.readBefore(), report.read...)
 	return report, history, nil
 }
 

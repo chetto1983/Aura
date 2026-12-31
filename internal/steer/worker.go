@@ -81,8 +81,9 @@ func (s *PostgresStore) CheckText(text string) error {
 	return nil
 }
 
-// Read are the ids (CorrectionID) of the changes the worker drained, and so has read: every drain is
-// followed by a request to its model.
+// Read are the ids (CorrectionID) of the changes the worker drained. A request to its model follows
+// every drain, so it has read them, except when that request fails: the run then fails too, or, out of
+// steps, closes with a digest of its own that no model wrote.
 func (i *WorkerInbox) Read() []string {
 	if i == nil {
 		return nil

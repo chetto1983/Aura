@@ -26,6 +26,8 @@ import (
 
 const change = `solo sotto i 400 €, "grazie" 🙂`
 
+var errNoPage = errors.New("no such page")
+
 func corrects(text string) agenttest.FakeTurn {
 	args, _ := json.Marshal(map[string]string{"action": "correct", "text": text})
 	return agenttest.ToolCallTurn(newCall("swarm_control", string(args)))
@@ -92,7 +94,7 @@ func TestACorrectionBetweenTwoAttemptsIsInTheNext(t *testing.T) {
 	var last llm.Request
 	c.loop.Worker.Client = saysFor(func(req llm.Request) agenttest.FakeTurn {
 		if last = req; failing {
-			return agenttest.TextThenErr(errors.New("no such page"))
+			return agenttest.TextThenErr(errNoPage)
 		}
 		return agenttest.TextChunks("stop", "Parti alle 7 con 380 €")
 	})

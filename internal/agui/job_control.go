@@ -43,7 +43,7 @@ func (s *Server) SetJobControls(jobs jobControls, zone func(ctx context.Context,
 // StopJob stops a background job of the person's chat, or without a job its only unfinished one. The
 // stop is stored before any worker is interrupted: an error means that nothing was stopped.
 func (s *Server) StopJob(ctx context.Context, owner, conversationID, job string) (tools.JobControlResult, error) {
-	job, _, result, err := s.findJob(ctx, owner, conversationID, job)
+	job, result, err := s.findJob(ctx, owner, conversationID, job)
 	if err != nil || result.Outcome != "" {
 		return result, err
 	}
@@ -75,7 +75,7 @@ func (s *Server) StopJob(ctx context.Context, owner, conversationID, job string)
 // without a job of its only unfinished one, and sends it to the workers that run. An error means that
 // nothing was kept.
 func (s *Server) CorrectJob(ctx context.Context, owner, conversationID, job, text string) (tools.JobControlResult, error) {
-	job, _, result, err := s.findJob(ctx, owner, conversationID, job)
+	job, result, err := s.findJob(ctx, owner, conversationID, job)
 	if err != nil || result.Outcome != "" {
 		return result, err
 	}
@@ -126,42 +126,41 @@ func unfinished(worker documents.DelegationWorker) bool {
 	return !worker.Reported && slices.Contains([]string{jobQueued, jobRunning, jobWaits}, worker.Status)
 }
 
-// findJob is the job a request is about, with its workers. An outcome in the result means there is
-// none to act on, and says why.
-func (s *Server) findJob(ctx context.Context, owner, conversationID, job string) (string, []documents.DelegationWorker, tools.JobControlResult, error) {
+// findJob is the job a request is about. An outcome in the result means there is none to act on, and
+// says why.
+func (s *Server) findJob(ctx context.Context, owner, conversationID, job string) (string, tools.JobControlResult, error) {
 	var result tools.JobControlResult
 	if s.jobs == nil {
-		return "", nil, result, errNoJobControls
+		return "", result, errNoJobControls
 	}
 	if uuid.Validate(owner) != nil || uuid.Validate(conversationID) != nil {
 		result.Outcome = tools.JobNotFound
-		return "", nil, result, nil
+		return "", result, nil
 	}
-	named := job != ""
 	workers, err := s.jobs.ChatDelegationWorkers(ctx, owner, conversationID, db.PostgresTextSafe(job))
 	if err != nil {
-		return "", nil, result, err
+		return "", result, err
 	}
-	if !named {
+	if job == "" {
 		open := s.openJobs(ctx, owner, workers)
 		switch len(open) {
 		case 0:
 			result.Outcome = tools.JobNoneOpen
-			return "", nil, result, nil
+			return "", result, nil
 		case 1:
-			job = open[0].Job
-			workers = slices.DeleteFunc(workers, func(w documents.DelegationWorker) bool { return w.FanoutKey != job })
+			result.Title = open[0].Title
+			return open[0].Job, result, nil
 		default:
 			result.Outcome, result.Jobs = tools.JobAmbiguous, open
-			return "", nil, result, nil
+			return "", result, nil
 		}
 	}
 	if len(workers) == 0 {
 		result.Outcome = tools.JobNotFound
-		return "", nil, result, nil
+		return "", result, nil
 	}
 	result.Title = workers[0].Title
-	return job, workers, result, nil
+	return job, result, nil
 }
 
 // openJobs are the jobs with a worker that has not ended, the first sent out first.
