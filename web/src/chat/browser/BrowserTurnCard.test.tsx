@@ -298,6 +298,18 @@ describe('BrowserTurnCard states', () => {
     expect(slot.autoOpenBrowser).not.toHaveBeenCalled();
   });
 
+  it('asks the browser about the page after a close that failed', async () => {
+    const closeFailed = turn({
+      session: null,
+      view: 'lavoro',
+      step: { verb: 'close', running: false, failed: true },
+    });
+    render(card(slotSpies(), closeFailed));
+    await settle();
+    expect(line('Aperto su it.wikipedia.org')).toBeTruthy();
+    expect(openButton()).not.toBeNull();
+  });
+
   it('words a page with no site without one', async () => {
     thread.isRunning = true;
     const view = render(card(slotSpies(), turn({ site: '' })));

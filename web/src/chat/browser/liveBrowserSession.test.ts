@@ -271,10 +271,17 @@ describe('turnBrowser with no page known open', () => {
     expect(only(click({ session: '../x' }, 'x', true))?.view).toBeNull();
   });
 
-  it('looks at nothing for a failed open, a new tab or a close', () => {
-    for (const verb of ['open', 'tab_new', 'close'])
+  it('looks at nothing for a failed open or new tab, or a close that did not fail', () => {
+    for (const verb of ['open', 'tab_new'])
       expect(only(call(`browser__agent_browser_${verb}`, {}, 'boom', true))?.view).toBeNull();
     expect(only(call('browser__agent_browser_close', {}, 'closed'))?.view).toBeNull();
+    expect(only(call('browser__agent_browser_close', {}))?.view).toBeNull();
+  });
+
+  it('looks at the session a failed close may have left open', () => {
+    const found = only(call('browser__agent_browser_close', { session: 'bank' }, 'boom', true));
+    expect(found?.session).toBeNull();
+    expect(found?.view).toBe('bank');
   });
 
   it('looks at the session it knows is open before any other', () => {
@@ -308,5 +315,20 @@ describe('callSite', () => {
     expect(callSite(messages, early.toolCallId)).toBe('one.example');
     expect(callSite(messages, late.toolCallId)).toBe('two.example');
     expect(callSite(messages, 'no-such-call')).toBe('');
+  });
+});
+
+describe('callSite of a call that opens a page', () => {
+  it.each(['open', 'tab_new'])('is the address %s tried, failed or not', (verb) => {
+    const tried = (url: unknown) =>
+      call(`browser__agent_browser_${verb}`, { url, session: 'a' }, 'boom', true);
+    const failed = tried('https://www.no.example/x');
+    const unreadable = tried('chrome-error://chromewebdata/');
+    const messages = [
+      user('go'),
+      assistant(open({ url: 'https://one.example/', session: 'a' }), failed, unreadable),
+    ];
+    expect(callSite(messages, failed.toolCallId)).toBe('no.example');
+    expect(callSite(messages, unreadable.toolCallId)).toBe('');
   });
 });

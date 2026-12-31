@@ -43,8 +43,8 @@ export interface TurnBrowser {
   readonly session: string | null;
   /**
    * The session the card looks at and links to. It is `session`, or with none known open the one
-   * the last call names, unless that call was to open a page or to close: a click can fail on a
-   * page that is still there.
+   * the last call names, unless that call was to open a page or is closing it: a click, or the
+   * close itself, can fail on a page that is still there.
    */
   readonly view: string | null;
   /** Index of the turn's first message after the user's. */
@@ -71,7 +71,9 @@ export function turnBrowser(messages: readonly TurnMessage[]): TurnBrowser | nul
   const last = lastBrowserCall(parts);
   if (last === null) return null;
   const session = lastBrowserSession(parts);
-  const mayBeOpen = !OPENS.has(last.toolName) && last.toolName !== CLOSE_TOOL;
+  // A close that failed may have closed nothing.
+  const closing = last.toolName === CLOSE_TOOL && last.isError !== true;
+  const mayBeOpen = !OPENS.has(last.toolName) && !closing;
   const view = session ?? (mayBeOpen ? sessionArg(last.argsText) : null);
   return {
     session,
@@ -105,13 +107,20 @@ export function browserWords(toolName: string): string | null {
   return WORDS.find(([, verbs]) => verbs.test(verb))?.[0] ?? 'using';
 }
 
-/** The site of the page a browser call was made on, as a person reads it; '' when not known. */
+/**
+ * The site of the page a browser call was made on, as a person reads it; '' when not known. A call
+ * that opens a page says the address it tried, whether it got there or not.
+ */
 export function callSite(messages: readonly TurnMessage[], callId: string): string {
   const parts = partsOf(messages);
   const at = parts.findIndex((part) => (part as ToolCallPart | null)?.toolCallId === callId);
   const call = parts[at] as ToolCallPart | undefined;
   if (call === undefined || browserWords(String(call.toolName)) === null) return '';
-  return plainSite(lastOpenSite(parts.slice(0, at + 1), sessionArg(call.argsText)));
+  return plainSite(
+    OPENS.has(call.toolName)
+      ? hostnameArg(call.argsText)
+      : lastOpenSite(parts.slice(0, at), sessionArg(call.argsText)),
+  );
 }
 
 const plainSite = (hostname: string) => hostname.replace(/^www\./, '');

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ThreadMessageLike } from '@assistant-ui/react';
 import { useTranslation } from 'react-i18next';
+import { browserWords, callSite } from '../chat/browser/liveBrowserSession';
 import { stepWords } from '../chat/stepWords';
 import { useServerLabel, useToolLabel } from '../chat/toolLabel';
 import { openWorkerStream, type WorkerStatus } from '../chat/workers/workerStream';
@@ -9,6 +10,7 @@ import { openWorkerStream, type WorkerStatus } from '../chat/workers/workerStrea
 // the sheet stays there as they arrive; one reading higher up is left where they are.
 
 interface StepPart {
+  readonly toolCallId?: string;
   readonly type: string;
   readonly toolName?: string;
   readonly argsText?: string;
@@ -146,15 +148,15 @@ function WorkerSteps({
   const serverLabel = useServerLabel();
   const { parts, failed } = useWorkerRead(conversationId, childId, status);
   // The thinking is shown only while it is the last thing done, and lines that repeat are one: a
-  // server's calls are told by its name alone.
+  // server's calls are told by its name alone, but a browser's say what they did and where.
   const lines = parts
     .filter((part, i) => part.type === 'tool-call' || (unfinished && i === parts.length - 1))
     .map((part) => {
       const call = part.type === 'tool-call' ? part : undefined;
-      return (
-        serverLabel(call?.toolName ?? '') ??
-        stepWords(call, t('chat.reasoning.label'), toolLabel, true)
-      );
+      const name = call?.toolName ?? '';
+      const server = browserWords(name) === null ? serverLabel(name) : undefined;
+      const site = callSite([{ role: 'assistant', content: parts }], call?.toolCallId ?? '');
+      return server ?? stepWords(call, t('chat.reasoning.label'), toolLabel, true, site);
     })
     .filter((line, i, all) => line !== all[i - 1]);
   return (

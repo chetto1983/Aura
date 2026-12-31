@@ -295,6 +295,34 @@ describe('a background job in the activity panel', () => {
     });
   });
 
+  it('says a browser’s steps as the chat’s work rows do, with no session or address', async () => {
+    const server = { it: 'Navigatore', en: 'Browser' };
+    const tools: PolicyTool[] = [
+      { name: 'browser__agent_browser_open', summary: '', title: 'Open page', server },
+    ];
+    serveJobs([JOB], tools);
+    renderJobs();
+    const sheet = await openSheet();
+    workerStatus('w1-feedbeef', 'running');
+    call('w1-feedbeef', 'c0', 'browser__agent_browser_snapshot', { session: 'lavoro' });
+    call('w1-feedbeef', 'c1', 'browser__agent_browser_open', {
+      url: 'https://it.wikipedia.org/wiki/Roma',
+      session: 'lavoro',
+    });
+    call('w1-feedbeef', 'c2', 'browser__agent_browser_snapshot', { session: 'lavoro' });
+    await waitFor(() => {
+      expect(
+        within(sheet)
+          .getAllByRole('listitem')
+          .map((item) => item.textContent),
+      ).toEqual([
+        'Lettura di una pagina',
+        'Apertura di una pagina: it.wikipedia.org',
+        'Lettura di una pagina: it.wikipedia.org',
+      ]);
+    });
+  });
+
   it('names a file in a step, never its path', async () => {
     serveJobs([JOB]);
     renderJobs();
