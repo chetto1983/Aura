@@ -2,7 +2,7 @@
 // loopback inside the box netns and exec is Aura's only channel in, so the cockpit reaches it
 // through this process: stream messages go out on stdout as NDJSON, input events come in on
 // stdin as NDJSON. Measured 2026-09-26 over `docker exec -i`: 14 fps, first frame 56 ms after a
-// click. Usage: node browser-relay.mjs <session>
+// click. Usage: node browser-relay.mjs <session> [--once]
 import { readFileSync } from "node:fs";
 import readline from "node:readline";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -27,6 +27,29 @@ try {
   fail("no_such_session");
 }
 if (!/^\d{1,5}$/.test(port)) fail("no_stream_port");
+
+// --once prints one frame and ends, for the chat card's picture: a second client of the stream,
+// which leaves an open view and its rate alone. With no view open, the stream first hands a new
+// client the last frame it ever had, of a page long gone, and only then starts casting the screen
+// (measured 2026-12-31: its status says screencasting false, the old frame, true, the page's). So
+// the frame taken is one that comes while the stream says it is casting.
+if (process.argv[3] === "--once") {
+  const one = new WebSocket(`ws://127.0.0.1:${port}`);
+  one.onerror = () => fail("stream_unreachable");
+  one.onclose = () => fail("stream_closed");
+  let casting = false;
+  one.onmessage = ({ data }) => {
+    const msg = JSON.parse(data);
+    if (msg.type === "status") casting = msg.screencasting === true;
+    if (msg.type !== "frame" || !casting) return;
+    // One line only: a page that repaints sends its next frame before this one is written.
+    one.onmessage = one.onerror = one.onclose = null;
+    process.stdout.write(data + "\n", () => process.exit(0));
+  };
+  await sleep(2500);
+  // The browser is there and gave no frame: not the exit that says it is closed.
+  process.exit(1);
+}
 
 // The rate of a viewer that asks for no size, from its first frame; `config` changes it.
 const ws = new WebSocket(`ws://127.0.0.1:${port}/?maxFps=30`);

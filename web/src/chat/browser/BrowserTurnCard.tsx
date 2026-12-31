@@ -3,7 +3,8 @@ import { useAuiState } from '@assistant-ui/react';
 import { Globe } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useSidePanelSlot } from '../../shell/sidePanelContext';
-import type { TurnBrowser } from './liveBrowserSession';
+import { stepWords, type TurnBrowser } from './liveBrowserSession';
+import { useBrowserPicture } from './useBrowserPicture';
 import { Button } from '@/components/ui/button';
 
 // What the latest turn shows of its browser. The live view itself belongs to the panel beside the
@@ -17,7 +18,7 @@ export function BrowserTurnCard({
 }) {
   const { t } = useTranslation();
   const slot = useSidePanelSlot();
-  const { session, turnStart, site, step } = browser;
+  const { session, turnStart, site, step, callId } = browser;
   const autoOpenBrowser = slot?.autoOpenBrowser;
   // Only a turn in progress opens the panel: a conversation loaded from history shows the card
   // and leaves the choice to the button.
@@ -27,48 +28,63 @@ export function BrowserTurnCard({
     if (running && session !== null)
       autoOpenBrowser?.(session, `${conversationId}:${String(turnStart)}:${session}`);
   }, [autoOpenBrowser, conversationId, running, session, turnStart]);
-  const stopped = session === null && !step.running;
+  const shown = session !== null && slot?.shownSession === session;
+  const moment = `${callId}/${String(step.running)}/${String(running)}`;
+  const picture = useBrowserPicture(session, conversationId, moment, shown);
+  // With no session, only a turn's first call still running is not over.
+  const closed =
+    session === null ? !(running && step.running) : !running && picture.state === 'gone';
+  const words = stepWords(step, site);
+
+  const line = () => {
+    if (session === null && step.failed) return t('browserLive.card.failed');
+    if (picture.state === 'held') return t('browserLive.card.paused');
+    if (closed) return t('browserLive.card.closed');
+    if (running) return t(words.key, { site: words.site });
+    return words.site === ''
+      ? t('browserLive.card.openOnNowhere')
+      : t('browserLive.card.openOn', { site: words.site });
+  };
 
   return (
     <section
       aria-label={t('browserLive.card.label')}
-      className="flex items-center gap-3 rounded-lg border border-border bg-surface px-3 py-2"
+      className="w-full max-w-sm overflow-hidden rounded-lg border border-border bg-surface"
     >
-      <Globe aria-hidden="true" className="size-4 shrink-0 text-text-muted" />
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-sm text-text">
-          {site || (session ?? t('browserLive.card.label'))}
-        </span>
-        {stopped ? null : (
-          <span className="truncate text-xs text-text-muted">
-            {step.summary === '' ? step.verb : `${step.verb} · ${step.summary}`}
-          </span>
-        )}
-      </span>
-      {stopped ? (
-        <span className="flex shrink-0 items-center gap-1.5 text-xs text-text-muted">
-          <span aria-hidden className="size-2 rounded-full bg-text-muted" />
-          {t(step.failed ? 'browserLive.card.failed' : 'browserLive.card.ended')}
-        </span>
-      ) : null}
-      {session === null ? null : slot === null ? (
-        <Button asChild variant="outline" size="sm">
-          <a href={`/browser/${encodeURIComponent(session)}`} target="_blank" rel="noopener">
-            {t('browserLive.card.open')}
-          </a>
-        </Button>
-      ) : (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            slot.openBrowser(session);
-          }}
-        >
-          {t(slot.shownSession === session ? 'browserLive.card.shown' : 'browserLive.card.open')}
-        </Button>
+      {picture.url === undefined ? null : (
+        <img
+          src={picture.url}
+          alt={t('browserLive.frameAlt')}
+          onError={picture.drop}
+          className="aspect-video w-full border-b border-border object-cover object-top"
+        />
       )}
+      <div className="flex items-center gap-3 px-3 py-2">
+        <Globe aria-hidden="true" className="size-4 shrink-0 text-text-muted" />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="text-sm font-medium text-text">{t('browserLive.title')}</span>
+          <span className="text-sm [overflow-wrap:anywhere] text-text-muted">{line()}</span>
+        </span>
+        {session === null || shown || closed ? null : slot === null ? (
+          <Button asChild variant="outline" size="sm" className="min-h-11">
+            <a href={`/browser/${encodeURIComponent(session)}`} target="_blank" rel="noopener">
+              {t('browserLive.card.open')}
+            </a>
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="min-h-11"
+            onClick={() => {
+              slot.openBrowser(session);
+            }}
+          >
+            {t('browserLive.card.open')}
+          </Button>
+        )}
+      </div>
     </section>
   );
 }

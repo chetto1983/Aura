@@ -362,6 +362,8 @@ type Server struct {
 	// browserControl records which viewer drives each session (browser_control.go); nil
 	// keeps the live view as it was and refuses nothing on the agent's side.
 	browserControl *browsercontrol.Registry
+	// browserPicture reads the chat card's picture (browser_picture.go); nil answers 503.
+	browserPicture BrowserPicture
 }
 
 // NewServer builds the gateway over the supplied driver + store + config. The

@@ -6,7 +6,10 @@ package main
 // by the AG-UI handler and need only the authenticated connection owner's session.
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 
@@ -19,8 +22,11 @@ const (
 	browserViewRoute    = "POST /api/browser/sessions/{session}/view"
 	browserInputRoute   = "POST /api/browser/sessions/{session}/input"
 	browserControlRoute = "POST /api/browser/sessions/{session}/control"
+	browserPictureRoute = "GET /api/browser/sessions/{session}/picture"
 	// browserRelayScript is baked into docker/aura-sandbox (browser-relay.mjs).
 	browserRelayScript = "/usr/local/lib/aura/browser-relay.mjs"
+	// browserRelayNoStream is the relay's exit code for every relay_error it says.
+	browserRelayNoStream = 2
 )
 
 func registerBrowserLiveRoutes(mux *http.ServeMux, aguiHandler http.Handler, auth agui.AuthDeps) {
@@ -36,6 +42,7 @@ func registerBrowserLiveRoutes(mux *http.ServeMux, aguiHandler http.Handler, aut
 	mux.Handle(browserViewRoute, handler)
 	mux.Handle(browserInputRoute, handler)
 	mux.Handle(browserControlRoute, handler)
+	mux.Handle(browserPictureRoute, handler)
 }
 
 // sandboxBrowserRelay opens the relay in the box of the identity ctx carries. The session name
@@ -57,4 +64,43 @@ func (r sandboxBrowserRelay) Open(ctx context.Context, session string, in io.Rea
 		return nil, err
 	}
 	return handle, nil
+}
+
+// Picture reads one frame of session's page from the caller's running box. It starts none, and
+// Exec ends the relay's process group when ctx ends.
+func (r sandboxBrowserRelay) Picture(ctx context.Context, session string) ([]byte, error) {
+	h, running, err := r.router.RunningBrowser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !running {
+		return nil, agui.ErrNoBrowser
+	}
+	res, err := r.router.Exec(ctx, h, usersandbox.ExecRequest{
+		Command: "node " + browserRelayScript + " " + session + " --once",
+		Dir:     "/workspace",
+	})
+	if err != nil {
+		return nil, err
+	}
+	// The relay ends so when it has no stream to read: the session's browser is closed.
+	if res.ExitCode == browserRelayNoStream {
+		return nil, agui.ErrNoBrowser
+	}
+	return browserFrame(res.Stdout)
+}
+
+// browserFrame is the JPEG of the stream's frame line, only when it arrived whole.
+func browserFrame(line []byte) ([]byte, error) {
+	var frame struct {
+		Type string `json:"type"`
+		Data []byte `json:"data"`
+	}
+	if err := json.Unmarshal(line, &frame); err != nil {
+		return nil, fmt.Errorf("browser picture: unreadable frame: %w", err)
+	}
+	if frame.Type != "frame" || !bytes.HasPrefix(frame.Data, []byte{0xff, 0xd8}) || !bytes.HasSuffix(frame.Data, []byte{0xff, 0xd9}) {
+		return nil, fmt.Errorf("browser picture: no whole JPEG in a %q message of %d bytes", frame.Type, len(line))
+	}
+	return frame.Data, nil
 }

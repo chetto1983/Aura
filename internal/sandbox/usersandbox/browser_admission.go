@@ -51,6 +51,28 @@ func (b *DockerBackend) RunningBrowserBoxes(ctx context.Context) ([]BoxHandle, e
 	return b.listBrowserBoxes(ctx)
 }
 
+// RunningBrowser is the caller's browser box when it is running, for a look that must not
+// start, resume or keep one up: it records and watches nothing.
+func (r *SandboxRouter) RunningBrowser(ctx context.Context) (BoxHandle, bool, error) {
+	inventory, ok := backendAs[interface {
+		RunningBrowserBoxes(context.Context) ([]BoxHandle, error)
+	}](r)
+	if !ok {
+		return BoxHandle{}, false, errBackendUnavailable
+	}
+	boxes, err := inventory.RunningBrowserBoxes(ctx)
+	if err != nil {
+		return BoxHandle{}, false, fmt.Errorf("list browser boxes: %w", err)
+	}
+	id := r.identityID(ctx)
+	for _, h := range boxes {
+		if h.IdentityID == id {
+			return h, true, nil
+		}
+	}
+	return BoxHandle{}, false, nil
+}
+
 // listBrowserBoxes reads the daemon, not a cache, so a box from a prior Aura lifetime counts.
 func (b *DockerBackend) listBrowserBoxes(ctx context.Context) ([]BoxHandle, error) {
 	result, err := b.cli.ContainerList(ctx, client.ContainerListOptions{Filters: make(client.Filters).Add("name", "^/aura-browser-")})

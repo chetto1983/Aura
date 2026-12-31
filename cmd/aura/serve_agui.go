@@ -98,6 +98,7 @@ func wireAGUIServer(ctx context.Context, chat *chatEnv, store *cron.Store, sched
 	aguiServer.SetOwnerExportDestination(ownerExports)
 	aguiServer.SetShareService(shareAPI)
 	aguiServer.SetBrowserRelay(sandboxBrowserRelay{router: chat.sandboxRouter})
+	aguiServer.SetBrowserPicture(sandboxBrowserRelay{router: chat.sandboxRouter})
 	// The same registry the browser recipe's mounts read, so the operator's hand in the
 	// live view is what the agent's calls see.
 	aguiServer.SetBrowserControl(chat.toolHandles.Browser)

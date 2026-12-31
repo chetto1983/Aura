@@ -91,7 +91,7 @@ describe('browser card in the thread', () => {
     renderChat(<ExternalStoreChat threadId="conv-1" />);
     await screen.findByText('Open. Sign in when you are ready.');
     const card = screen.getByRole('region', { name: 'Browser session' });
-    expect(within(card).getByText('www.youtube.com')).toBeTruthy();
+    expect(within(card).getByText('Open on youtube.com')).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Browser' })).toBeNull();
     expect(browserStreams()).toEqual([]);
   });
@@ -109,7 +109,7 @@ describe('browser card in the thread', () => {
     expect(slot.openBrowser).toHaveBeenCalledExactlyOnceWith('default');
   });
 
-  it('says the panel shows the session once it does', async () => {
+  it('has no button while the panel shows the session', async () => {
     stubThread(YOUTUBE_TURN);
     renderChat(
       <SidePanelContext.Provider value={slotSpies('default')}>
@@ -117,10 +117,8 @@ describe('browser card in the thread', () => {
       </SidePanelContext.Provider>,
     );
     await screen.findByText('Open. Sign in when you are ready.');
-    expect(
-      screen.getByRole('button', { name: 'Shown on the right' }).hasAttribute('disabled'),
-    ).toBe(false);
-    expect(screen.queryByRole('button', { name: 'Open' })).toBeNull();
+    const card = screen.getByRole('region', { name: 'Browser session' });
+    expect(within(card).queryByRole('button')).toBeNull();
   });
 
   it('links to the full page when no panel hosts the card', async () => {
@@ -147,7 +145,7 @@ describe('browser card in the thread', () => {
     expect(slot.openBrowser).toHaveBeenCalledExactlyOnceWith('default');
   });
 
-  it('shows the running step under the site', async () => {
+  it('says the running step in plain words, not by its tool', async () => {
     stubThread([
       { id: 'u-1', role: 'user', content: 'search aura' },
       openCall('c1', { url: 'https://www.youtube.com/' }),
@@ -170,7 +168,8 @@ describe('browser card in the thread', () => {
     ]);
     renderChat(<ExternalStoreChat threadId="conv-1" />);
     const card = await screen.findByRole('region', { name: 'Browser session' });
-    expect(within(card).getByText('fill · #q')).toBeTruthy();
+    expect(within(card).getByText('Open on youtube.com')).toBeTruthy();
+    expect(card.textContent).not.toMatch(/fill|#q/);
     expect(within(card).getByRole('link', { name: 'Open' })).toBeTruthy();
   });
 
@@ -200,7 +199,7 @@ describe('browser card in the thread', () => {
     );
     const card = await screen.findByRole('region', { name: 'Browser session' });
     await waitFor(() => {
-      expect(within(card).getByText('Browser closed')).toBeTruthy();
+      expect(within(card).getByText('Closed')).toBeTruthy();
     });
     expect(within(card).queryByRole('button')).toBeNull();
     expect(within(card).queryByRole('link')).toBeNull();
@@ -220,7 +219,7 @@ describe('browser card in the thread', () => {
     renderChat(<ExternalStoreChat threadId="conv-1" />);
     await screen.findByText('YouTube is open.');
     const card = screen.getByRole('region', { name: 'Browser session' });
-    expect(within(card).getByText('www.youtube.com')).toBeTruthy();
+    expect(within(card).getByText('Open on youtube.com')).toBeTruthy();
   });
 
   it('leaves an earlier turn closed once the user has answered it', async () => {

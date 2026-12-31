@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { turnBrowser } from './liveBrowserSession';
+import { stepWords, turnBrowser, type TurnBrowserStep } from './liveBrowserSession';
 
 function call(toolName: string, args: object | string, result?: string, isError?: boolean) {
   return {
@@ -92,7 +92,7 @@ describe('turnBrowser', () => {
       assistant(call('browser__agent_browser_close', '{}', 'closed')),
     ]);
     expect(result?.session).toBeNull();
-    expect(result?.step).toEqual({ verb: 'close', summary: '', running: false, failed: false });
+    expect(result?.step).toEqual({ verb: 'close', running: false, failed: false });
   });
 
   it('takes the step from the last call, running included', () => {
@@ -104,7 +104,7 @@ describe('turnBrowser', () => {
       ),
     ]);
     expect(result?.session).toBe('docs');
-    expect(result?.step).toEqual({ verb: 'fill', summary: '#q', running: true, failed: false });
+    expect(result?.step).toEqual({ verb: 'fill', running: true, failed: false });
   });
 
   it('has a step but no session while the first call still runs, or when it failed', () => {
@@ -119,12 +119,12 @@ describe('turnBrowser', () => {
     expect(failed?.step).toMatchObject({ running: false, failed: true });
   });
 
-  it('gives an empty summary for arguments that are not JSON', () => {
+  it('has a step for arguments that are not JSON', () => {
     const result = turnBrowser([
       user('go'),
       assistant(call('browser__agent_browser_click', 'not json', 'ok')),
     ]);
-    expect(result?.step).toEqual({ verb: 'click', summary: '', running: false, failed: false });
+    expect(result?.step).toEqual({ verb: 'click', running: false, failed: false });
   });
 
   it('shows nothing for a turn without browser calls', () => {
@@ -181,5 +181,74 @@ describe('turnBrowser', () => {
     expect(turn(open({ session: 'x'.repeat(49) }))).toBeNull();
     expect(turn(open({ session: 7 }))).toBeNull();
     expect(turn(open('{"session":'))).toBeNull();
+  });
+});
+
+describe('turnBrowser site and call', () => {
+  const site = (...parts: unknown[]) =>
+    turnBrowser([user('go'), assistant(...parts)])?.site ?? null;
+
+  it.each(['chrome-error://chromewebdata/', 'about:blank', 'data:text/html,x', 'file:///etc'])(
+    'has no site for %s',
+    (url) => {
+      expect(site(open({ url }))).toBe('');
+    },
+  );
+
+  it('reads an address written without its scheme, as the browser does', () => {
+    expect(site(open({ url: 'it.wikipedia.org/wiki/Roma' }))).toBe('it.wikipedia.org');
+    expect(site(open({ url: 'wikipedia' }))).toBe('');
+  });
+
+  it('takes the site of a new tab, and none from an open that failed', () => {
+    const tab = call('browser__agent_browser_tab_new', { url: 'https://b.example/' }, 'ok');
+    const failed = call('browser__agent_browser_open', { url: 'https://no.example/' }, 'x', true);
+    expect(site(open({ url: 'https://a.example/' }), tab, failed)).toBe('b.example');
+  });
+
+  it("takes the site of the shown session, not another's", () => {
+    expect(
+      site(
+        open({ url: 'https://a.example/', session: 'a' }),
+        open({ url: 'https://b.example/', session: 'b' }),
+        call('browser__agent_browser_snapshot', { session: 'a' }, 'page'),
+      ),
+    ).toBe('a.example');
+  });
+
+  it('tells one call of the same step from the next', () => {
+    const id = (...parts: unknown[]) => turnBrowser([user('go'), assistant(...parts)])?.callId;
+    const scroll = () => call('browser__agent_browser_scroll', {}, 'ok');
+    const first = scroll();
+    expect(id(first)).toBe(first.toolCallId);
+    expect(id(first, scroll())).not.toBe(first.toolCallId);
+  });
+});
+
+describe('stepWords', () => {
+  const step = (verb: string): TurnBrowserStep => ({
+    verb,
+    running: true,
+    failed: false,
+  });
+
+  it.each([
+    ['opening', ['open', 'tab_new', 'back', 'forward', 'reload']],
+    ['reading', ['read', 'snapshot', 'get_text', 'get_url', 'screenshot', 'scroll', 'wait_ms']],
+    ['filling', ['fill', 'type', 'select', 'check', 'uncheck', 'press']],
+    ['using', ['click', 'eval', 'close', 'tab_switch', 'flow_run', 'something_new']],
+  ])('words %s', (words, verbs) => {
+    for (const verb of verbs)
+      expect(stepWords(step(verb), 'www.example.it')).toEqual({
+        key: `browserLive.card.${words}`,
+        site: 'example.it',
+      });
+  });
+
+  it('asks for the words with no site when there is none', () => {
+    expect(stepWords(step('open'), '')).toEqual({
+      key: 'browserLive.card.openingNowhere',
+      site: '',
+    });
   });
 });

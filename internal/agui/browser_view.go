@@ -25,6 +25,7 @@ const (
 
 func (s *Server) registerBrowserViewRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/browser/sessions/{session}/view", s.handleBrowserView)
+	mux.HandleFunc("GET /api/browser/sessions/{session}/picture", s.handleBrowserPicture)
 }
 
 func (s *Server) handleBrowserView(w http.ResponseWriter, r *http.Request) {

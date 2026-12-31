@@ -3,11 +3,10 @@
 // write its link: measured 2026-09-27 on the lab VM, a model that never loaded the browser skill
 // opened a login page and told the user to sign in, with no link and no session name.
 
-import { summarizeArgs } from '../toolSummary';
-
 const BROWSER_TOOL_PREFIX = 'browser__agent_browser_';
 const CLOSE_TOOL = `${BROWSER_TOOL_PREFIX}close`;
 const OPEN_TOOL = `${BROWSER_TOOL_PREFIX}open`;
+const TAB_NEW_TOOL = `${BROWSER_TOOL_PREFIX}tab_new`;
 // It lists agent-browser's MCP profiles and touches no browser: a turn of only these shows none.
 const PROFILES_TOOL = `${BROWSER_TOOL_PREFIX}tools_profiles`;
 // agent-browser's own name for a call that names none (AGENT_BROWSER_SESSION).
@@ -17,6 +16,7 @@ const SESSION_NAME = /^[A-Za-z0-9_-]{1,48}$/;
 
 interface ToolCallPart {
   readonly type?: unknown;
+  readonly toolCallId?: unknown;
   readonly toolName?: unknown;
   readonly argsText?: unknown;
   readonly result?: unknown;
@@ -31,7 +31,6 @@ interface TurnMessage {
 export interface TurnBrowserStep {
   /** The tool name after `browser__agent_browser_`. */
   readonly verb: string;
-  readonly summary: string;
   /** No result yet: a card with no session is still waiting for this call, not ended. */
   readonly running: boolean;
   /** The call errored: a card with no session says so, rather than that the browser closed. */
@@ -43,10 +42,12 @@ export interface TurnBrowser {
   readonly session: string | null;
   /** Index of the turn's first message after the user's. */
   readonly turnStart: number;
-  /** Hostname of the last `open` call's url, else ''. */
+  /** Hostname of the page the shown session was last sent to, else ''. */
   readonly site: string;
   /** The turn's last browser call, running included. */
   readonly step: TurnBrowserStep;
+  /** That call's id: two calls of the same step are two changes of the page. */
+  readonly callId: string;
 }
 
 /**
@@ -64,12 +65,29 @@ export function turnBrowser(messages: readonly TurnMessage[]): TurnBrowser | nul
     .flatMap((message) => (Array.isArray(message.content) ? (message.content as unknown[]) : []));
   const last = lastBrowserCall(parts);
   if (last === null) return null;
+  const session = lastBrowserSession(parts);
   return {
-    session: lastBrowserSession(parts),
+    session,
     turnStart,
-    site: lastOpenSite(parts),
+    site: lastOpenSite(parts, session),
     step: stepOf(last),
+    callId: typeof last.toolCallId === 'string' ? last.toolCallId : '',
   };
+}
+
+// The first words of the card's line, by what the call does to the page. A call with none of its
+// own is "using" it.
+const WORDS: readonly (readonly [string, RegExp])[] = [
+  ['opening', /^(?:open|tab_new|back|forward|reload)$/],
+  ['reading', /^(?:read|snapshot|screenshot|scroll|get_.*|wait_.*)$/],
+  ['filling', /^(?:fill|type|select|check|uncheck|press)$/],
+];
+
+/** A step in words a person reads: the i18n key of the line and the site it names. */
+export function stepWords(step: TurnBrowserStep, site: string): { key: string; site: string } {
+  const words = WORDS.find(([, verbs]) => verbs.test(step.verb))?.[0] ?? 'using';
+  const name = site.replace(/^www\./, '');
+  return { key: `browserLive.card.${words}${name === '' ? 'Nowhere' : ''}`, site: name };
 }
 
 /** The turn's last browser tool call that `accept` takes, whatever its state. */
@@ -91,7 +109,6 @@ function stepOf(part: ToolCallPart): TurnBrowserStep {
   const settled = typeof part.result === 'string';
   return {
     verb: toolName.slice(BROWSER_TOOL_PREFIX.length),
-    summary: summarizeArgs(toolName, typeof part.argsText === 'string' ? part.argsText : ''),
     running: !settled,
     failed: settled && part.isError === true,
   };
@@ -117,22 +134,30 @@ function sessionArg(argsText: unknown): string | null {
   return typeof session === 'string' && SESSION_NAME.test(session) ? session : null;
 }
 
-function lastOpenSite(content: readonly unknown[]): string {
+/** A failed call reached no page, and another session's page is not the one shown. */
+function lastOpenSite(content: readonly unknown[], session: string | null): string {
   for (let i = content.length - 1; i >= 0; i -= 1) {
     const part = content[i] as ToolCallPart | null;
-    if (part?.type !== 'tool-call' || part.toolName !== OPEN_TOOL) continue;
+    if (part?.type !== 'tool-call' || part.isError === true) continue;
+    if (part.toolName !== OPEN_TOOL && part.toolName !== TAB_NEW_TOOL) continue;
+    if (session !== null && sessionArg(part.argsText) !== session) continue;
     const site = hostnameArg(part.argsText);
     if (site !== '') return site;
   }
   return '';
 }
 
+// Only a web page has a site: an error page's own address (chrome-error://chromewebdata/) is
+// nothing to a person. The browser takes an address without its scheme as https.
 function hostnameArg(argsText: unknown): string {
   try {
     const url = (
       JSON.parse(typeof argsText === 'string' ? argsText : '') as { url?: unknown } | null
     )?.url;
-    return typeof url === 'string' ? new URL(url).hostname : '';
+    if (typeof url !== 'string') return '';
+    const bare = !url.includes(':') && url.split('/')[0]?.includes('.') === true;
+    const { protocol, hostname } = new URL(bare ? `https://${url}` : url);
+    return protocol === 'http:' || protocol === 'https:' ? hostname : '';
   } catch {
     return '';
   }
