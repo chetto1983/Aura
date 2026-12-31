@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { openSignInWindow } from './signInWindow';
+import { openSignInWindow, raiseSignInWindow } from './signInWindow';
 import { useChatGPTPlanPreparation } from './useChatGPTPlanPreparation';
 import { catalogError } from './useModelCatalog';
 import {
@@ -14,6 +14,12 @@ import {
 
 const LOGIN_TIMEOUT_MS = 600_000;
 const POLL_INTERVAL_MS = 1500;
+type StartFailure = 'startFailed' | 'browserBusy' | 'startTimeout';
+const START_FAILURES: Readonly<Partial<Record<string, StartFailure>>> = {
+  open_failed: 'startFailed',
+  browser_busy: 'browserBusy',
+  start_timeout: 'startTimeout',
+};
 
 // Survives a Settings remount in this page. A cancelled startup must finish cleanup
 // before another POST: the server may deduplicate concurrent starts to one route.
@@ -245,7 +251,7 @@ export function useChatGPTPlanConnection(onConnectionChange?: (ready: boolean) =
   // closed after the page had come up.
   const resume = (flow: LoginAttempt): boolean => {
     if (flow.popup?.closed === false) {
-      flow.popup.focus();
+      raiseSignInWindow();
       return true;
     }
     if (flow.popup !== null && flow.authURL !== undefined) return false;
@@ -283,7 +289,10 @@ export function useChatGPTPlanConnection(onConnectionChange?: (ready: boolean) =
     try {
       await startup.before;
       if (stopped(flow, signal)) return;
-      const result = await startChatGPTPlanLogin();
+      const result = await startChatGPTPlanLogin().catch(() => {
+        // The status says why, when the server knows.
+        throw new Error(t('settings.chatgpt.startFailed'));
+      });
       if (result.status === 'approved' && result.auth_url === '') {
         // The VM may authorize a returning account before the POST response arrives.
         flow.completed = true;
@@ -374,6 +383,11 @@ export function useChatGPTPlanConnection(onConnectionChange?: (ready: boolean) =
     }
   };
 
+  // The server's own words are English, so a start that failed is said here, by its code.
+  const failure =
+    error !== undefined && error === connection?.error
+      ? START_FAILURES[connection.code ?? '']
+      : undefined;
   const retry = () => {
     setEnded(undefined);
     const signal = lifetime.current?.signal;
@@ -386,7 +400,7 @@ export function useChatGPTPlanConnection(onConnectionChange?: (ready: boolean) =
   return {
     connection,
     busy,
-    error,
+    error: failure === undefined ? error : t(`settings.chatgpt.${failure}`),
     authURL,
     ended,
     pending,

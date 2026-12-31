@@ -1,7 +1,7 @@
 import { vi } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 
-/** What the tests of the sign-in need from a popup: its document, and being closed or focused. */
+/** What the tests of the sign-in need from a popup: its document, and being closed. */
 export function signInPopup() {
   const events = new EventTarget();
   return {
@@ -11,7 +11,6 @@ export function signInPopup() {
     document: document.implementation.createHTMLDocument(''),
     location: { href: '' },
     opener: window as unknown,
-    focus: vi.fn(),
     close: vi.fn(),
   };
 }

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -163,7 +164,7 @@ func TestChatGPTBrowserReadAndWriteRespectCancellation(t *testing.T) {
 type fullBrowserHost struct{ fakePreflightBackend }
 
 func (*fullBrowserHost) AdmitBrowser(context.Context, string) error {
-	return errors.New("browser capacity: the 1 browsers this host admits are open for other members")
+	return fmt.Errorf("%w: the 1 browsers this host admits are open for other members", usersandbox.ErrBrowserCapacity)
 }
 
 // TestChatGPTLoginBrowserWaitsForRoomOnTheHost: the sign-in opens a Chrome in the browser box,
@@ -172,7 +173,7 @@ func TestChatGPTLoginBrowserWaitsForRoomOnTheHost(t *testing.T) {
 	host := &fullBrowserHost{}
 	browser := sandboxChatGPTBrowser{router: usersandbox.NewSandboxRouter(host, config.SandboxConfig{})}
 	_, err := browser.Open(identityctx.WithIdentityID(context.Background(), restartTestIdentity), "chatgpt-0123456789abcdef01234567", browserlogin.LaunchOptions{})
-	if err == nil || !strings.Contains(err.Error(), "browser capacity") {
+	if !errors.Is(err, browserlogin.ErrNoFreeBrowser) || !strings.Contains(err.Error(), "browser capacity") {
 		t.Fatalf("Open on a full host = %v, want the capacity refusal", err)
 	}
 	if len(host.resolved) != 0 {

@@ -12,6 +12,25 @@ type BrowserLogin struct {
 	authorizer browserAuthorizer
 }
 
+// What a sign-in that did not start leaves in the status, which names each with a code.
+const (
+	startTimedOut = "chatgpt plan: browser startup timed out; try signing in again"
+	startFailed   = "chatgpt plan: could not open the login browser; try signing in again"
+	startRefused  = "chatgpt plan: no browser is free on this host; try again in a few minutes"
+)
+
+func startCode(message string) string {
+	switch message {
+	case startTimedOut:
+		return "start_timeout"
+	case startFailed:
+		return "open_failed"
+	case startRefused:
+		return "browser_busy"
+	}
+	return ""
+}
+
 // NewBrowserLogin retains ChatGPT's private prefix and cancels its sessions with the root.
 func NewBrowserLogin(root context.Context, service *Service, launcher browserlogin.Launcher) *BrowserLogin {
 	login := browserlogin.New(root, launcher, browserlogin.Options{
@@ -19,10 +38,11 @@ func NewBrowserLogin(root context.Context, service *Service, launcher browserlog
 		Messages: browserlogin.Messages{
 			AttemptRequired:  "chatgpt plan: login attempt id is required",
 			ShuttingDown:     "chatgpt plan: browser login is shutting down",
-			StartupTimeout:   "chatgpt plan: browser startup timed out; try signing in again",
+			StartupTimeout:   startTimedOut,
 			CleanupFailed:    "chatgpt plan: could not close the login browser; try again",
 			CleanupLog:       "ChatGPT login browser cleanup failed",
-			OpenFailed:       "chatgpt plan: could not open the login browser; try signing in again",
+			OpenFailed:       startFailed,
+			NoFreeBrowser:    startRefused,
 			BrowserStopped:   "chatgpt plan: the login browser stopped; try signing in again",
 			CallbackRejected: "chatgpt plan: the sign-in callback was rejected; try signing in again",
 			Expired:          "chatgpt plan: sign-in expired; try signing in again",

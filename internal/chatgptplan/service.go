@@ -59,6 +59,8 @@ type Status struct {
 	PlanEnabled bool   `json:"plan_enabled"`
 	Status      string `json:"status"`
 	Error       string `json:"error,omitempty"`
+	// Code names why the sign-in did not start, for a page that says it in the person's language.
+	Code string `json:"code,omitempty"`
 }
 
 type pending struct {
@@ -203,7 +205,7 @@ func (s *Service) Status(ctx context.Context, owner string) (Status, error) {
 		}
 	}
 	if p := s.flows[owner]; p != nil {
-		status.Status, status.Error = p.flow.Status, p.err
+		status.Status, status.Error, status.Code = p.flow.Status, p.err, startCode(p.err)
 	}
 	return status, nil
 }

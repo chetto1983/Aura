@@ -52,8 +52,8 @@ func ChatGPTPlanRoutes() []string {
 func (s *Server) registerChatGPTPlanRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/settings/chatgpt/login", s.handleChatGPTLogin)
 	mux.HandleFunc("DELETE /api/settings/chatgpt/login", s.handleChatGPTCancel)
-	mux.HandleFunc("POST /api/settings/chatgpt/login/prepare", s.handleChatGPTSpare(ChatGPTBrowserLogin.Prepare))
-	mux.HandleFunc("DELETE /api/settings/chatgpt/login/prepare", s.handleChatGPTSpare(ChatGPTBrowserLogin.Leave))
+	mux.HandleFunc("POST /api/settings/chatgpt/login/prepare", s.handleChatGPTSpare(ChatGPTBrowserLogin.Prepare, "Unable to prepare ChatGPT sign-in"))
+	mux.HandleFunc("DELETE /api/settings/chatgpt/login/prepare", s.handleChatGPTSpare(ChatGPTBrowserLogin.Leave, "Unable to close the prepared ChatGPT browser"))
 	mux.HandleFunc("GET /api/settings/chatgpt/status", s.handleChatGPTStatus)
 	mux.HandleFunc("DELETE /api/settings/chatgpt", s.handleChatGPTDisconnect)
 }
@@ -105,7 +105,7 @@ func (s *Server) handleChatGPTCancel(w http.ResponseWriter, r *http.Request) {
 // handleChatGPTSpare serves the page that shows the sign-in button: it prepares the browser of a
 // sign-in nobody has asked for yet, and closes it when the page leaves. Whether that browser opened
 // is not an answer the page needs: the press says what went wrong, if anything did.
-func (s *Server) handleChatGPTSpare(act func(ChatGPTBrowserLogin, context.Context, string) error) http.HandlerFunc {
+func (s *Server) handleChatGPTSpare(act func(ChatGPTBrowserLogin, context.Context, string) error, failure string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !s.chatGPTAvailable(w) {
 			return
@@ -115,7 +115,7 @@ func (s *Server) handleChatGPTSpare(act func(ChatGPTBrowserLogin, context.Contex
 			return
 		}
 		if act(s.chatGPTBrowser, scopedCtx(r.Context()), scopedIdentityID(r.Context())) != nil {
-			writeJSONStatus(w, http.StatusBadGateway, map[string]string{"error": "Unable to prepare ChatGPT sign-in"})
+			writeJSONStatus(w, http.StatusBadGateway, map[string]string{"error": failure})
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)

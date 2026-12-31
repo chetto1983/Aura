@@ -72,13 +72,15 @@ func TestChatGPTPrepareAndLeaveActForTheSignedInOwner(t *testing.T) {
 	server.SetChatGPTPlan(fixture)
 	mux := http.NewServeMux()
 	server.registerChatGPTPlanRoutes(mux)
-	for _, test := range []struct{ method, want string }{
-		{http.MethodPost, "prepared for alice"}, {http.MethodDelete, "left by alice"},
+	var last *httptest.ResponseRecorder
+	for _, test := range []struct{ method, want, failure string }{
+		{http.MethodPost, "prepared for alice", "Unable to prepare"}, {http.MethodDelete, "left by alice", "Unable to close"},
 	} {
+		fixture.err = nil
 		send := func() int {
-			got := httptest.NewRecorder()
-			mux.ServeHTTP(got, withPrincipal(httptest.NewRequest(test.method, "/api/settings/chatgpt/login/prepare", nil), "alice"))
-			return got.Code
+			last = httptest.NewRecorder()
+			mux.ServeHTTP(last, withPrincipal(httptest.NewRequest(test.method, "/api/settings/chatgpt/login/prepare", nil), "alice"))
+			return last.Code
 		}
 		server.SetChatGPTBrowserLogin(nil)
 		if code := send(); code != http.StatusServiceUnavailable {
@@ -90,6 +92,10 @@ func TestChatGPTPrepareAndLeaveActForTheSignedInOwner(t *testing.T) {
 		}
 		if httpMutationRoutes[test.method+" /api/settings/chatgpt/login/prepare"].Normalize == "" {
 			t.Fatalf("%s has no idempotency entry", test.method)
+		}
+		fixture.err = errors.New("secret-access-token")
+		if code := send(); code != http.StatusBadGateway || !strings.Contains(last.Body.String(), test.failure) {
+			t.Fatalf("failed %s = %d %s", test.method, code, last.Body)
 		}
 	}
 }

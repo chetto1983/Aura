@@ -6,6 +6,8 @@ export interface ChatGPTPlanStatus {
   readonly plan_enabled: boolean;
   readonly status: string;
   readonly error?: string;
+  /** Why the sign-in did not start, when that is the error. */
+  readonly code?: string;
 }
 
 function requestSignal(signal: AbortSignal): AbortSignal {

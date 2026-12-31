@@ -2,6 +2,7 @@ package usersandbox
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -26,6 +27,9 @@ const chromeProbe = `grep -qs -- '--remote-debugging-por[t]' /proc/[0-9]*/cmdlin
 // drawn at twice the pixels (verification/2026-12-31-browser-view.md). Admission counts it, not the box's
 // memory cap, which only stops a runaway browser. Webmail and office suites were not measured.
 const browserPeakMemory = 700 << 20
+
+// ErrBrowserCapacity is a host with no room for one more Chrome.
+var ErrBrowserCapacity = errors.New("browser capacity")
 
 // browserCapacity takes perBox from browserResources, which never leaves it unset.
 func browserCapacity(totalMemory, perBox int64) int {
@@ -125,7 +129,7 @@ func (b *DockerBackend) AdmitBrowser(ctx context.Context, identityID string) err
 			return err
 		}
 		if len(open) >= limit {
-			return fmt.Errorf("browser capacity: the %d browsers this host admits are open for other members; one closes 3 minutes after its last call (AURA_SANDBOX_BROWSER_MAX_ACTIVE)", limit)
+			return fmt.Errorf("%w: the %d browsers this host admits are open for other members; one closes 3 minutes after its last call (AURA_SANDBOX_BROWSER_MAX_ACTIVE)", ErrBrowserCapacity, limit)
 		}
 	}
 	b.browserCalls[identityID] = now

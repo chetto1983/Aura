@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -53,60 +54,65 @@ func assertLine(t *testing.T, line map[string]any, message string, want map[stri
 	}
 }
 
-func TestAStartWritesHowLongEachStepTook(t *testing.T) {
-	const slow = 30 * time.Millisecond
-	f := newAuthorizerFixture(t)
-	l := newBrowserLauncher()
-	l.open = func(_ context.Context, browser *browserFixture) error {
-		time.Sleep(slow)
-		browser.launch = func(context.Context) error { time.Sleep(slow); return nil }
-		browser.navigate = func(context.Context) error { time.Sleep(slow); return nil }
-		return nil
-	}
-	b := testBrowserLogin(t, f, l)
-	lines := loginLines(b)
-	if _, err := b.Start(ownerContext("alice"), "alice", "attempt"); err != nil {
-		t.Fatal(err)
-	}
-	opened := receiveBrowser(t, lines)
-	assertLine(t, opened, "browser sign-in start", map[string]any{"kind": "chatgpt", "identity_id": "alice", "prepared": false, "outcome": "opened"})
-	for _, key := range []string{"box_ms", "chrome_ms", "page_ms"} {
-		if took, _ := opened[key].(float64); took < 30 || took > 2000 {
-			t.Fatalf("%s = %v, want the time of its own step", key, opened[key])
+func assertTook(t *testing.T, line map[string]any, want map[string]time.Duration) {
+	t.Helper()
+	for key, took := range want {
+		if line[key] != float64(took.Milliseconds()) {
+			t.Fatalf("%s = %v, want %d in %v", key, line[key], took.Milliseconds(), line)
 		}
 	}
-	if total, _ := opened["total_ms"].(float64); total < 90 {
-		t.Fatalf("total_ms = %v, want what the person waited", total)
-	}
-	browser := receiveBrowser(t, l.opened).browser
-	browser.callback <- f.callback(t, browserAuthorization(t, browser), "oaiapp_alice")
-	assertLine(t, receiveBrowser(t, lines), "browser sign-in end", map[string]any{"kind": "chatgpt", "identity_id": "alice", "outcome": "approved"})
+}
+
+// The clock of a synctest bubble moves only while everybody waits, so the times are exact.
+func TestAStartWritesHowLongEachStepTook(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := newAuthorizerFixture(t)
+		l := newBrowserLauncher()
+		l.open = func(_ context.Context, browser *browserFixture) error {
+			time.Sleep(700 * time.Millisecond)
+			browser.launch = func(context.Context) error { time.Sleep(1600 * time.Millisecond); return nil }
+			browser.navigate = func(context.Context) error { time.Sleep(500 * time.Millisecond); return nil }
+			return nil
+		}
+		b := testBrowserLogin(t, f, l)
+		lines := loginLines(b)
+		if _, err := b.Start(ownerContext("alice"), "alice", "attempt"); err != nil {
+			t.Fatal(err)
+		}
+		line := receiveBrowser(t, lines)
+		assertLine(t, line, "browser sign-in start", map[string]any{"kind": "chatgpt", "identity_id": "alice", "prepared": false, "outcome": "opened"})
+		assertTook(t, line, map[string]time.Duration{"box_ms": 700 * time.Millisecond, "chrome_ms": 1600 * time.Millisecond, "page_ms": 500 * time.Millisecond, "total_ms": 2800 * time.Millisecond})
+		browser := receiveBrowser(t, l.opened).browser
+		browser.callback <- f.callback(t, browserAuthorization(t, browser), "oaiapp_alice")
+		assertLine(t, receiveBrowser(t, lines), "browser sign-in end", map[string]any{"kind": "chatgpt", "identity_id": "alice", "outcome": "approved"})
+	})
 }
 
 func TestAStartInAPreparedBrowserSaysSo(t *testing.T) {
-	const slow = 300 * time.Millisecond
-	l := newBrowserLauncher()
-	l.open = func(context.Context, *browserFixture) error { time.Sleep(slow); return nil }
-	b := testBrowserLogin(t, newAuthorizerFixture(t), l)
-	lines := loginLines(b)
-	prepare(t, b, "alice")
-	receiveBrowser(t, receiveBrowser(t, l.opened).browser.launched)
-	flow, err := b.Start(ownerContext("alice"), "alice", "attempt")
-	if err != nil {
-		t.Fatal(err)
-	}
-	line := receiveBrowser(t, lines)
-	assertLine(t, line, "browser sign-in start", map[string]any{"prepared": true, "outcome": "opened"})
-	if box, _ := line["box_ms"].(float64); box < 300 {
-		t.Fatalf("box_ms = %v, want the spare's own", line["box_ms"])
-	}
-	if total, _ := line["total_ms"].(float64); total >= 300 {
-		t.Fatalf("total_ms = %v: the person did not wait for the box", total)
-	}
-	if err = b.Cancel(ownerContext("alice"), "alice", flow.Route); err != nil {
-		t.Fatal(err)
-	}
-	assertLine(t, receiveBrowser(t, lines), "browser sign-in end", map[string]any{"outcome": "cancelled"})
+	synctest.Test(t, func(t *testing.T) {
+		l := newBrowserLauncher()
+		l.open = func(_ context.Context, browser *browserFixture) error {
+			time.Sleep(700 * time.Millisecond)
+			browser.navigate = func(context.Context) error { time.Sleep(500 * time.Millisecond); return nil }
+			return nil
+		}
+		b := testBrowserLogin(t, newAuthorizerFixture(t), l)
+		lines := loginLines(b)
+		prepare(t, b, "alice")
+		receiveBrowser(t, receiveBrowser(t, l.opened).browser.launched)
+		flow, err := b.Start(ownerContext("alice"), "alice", "attempt")
+		if err != nil {
+			t.Fatal(err)
+		}
+		line := receiveBrowser(t, lines)
+		assertLine(t, line, "browser sign-in start", map[string]any{"prepared": true, "outcome": "opened"})
+		// The box is the spare's, opened before the press: the person waited for the page alone.
+		assertTook(t, line, map[string]time.Duration{"box_ms": 700 * time.Millisecond, "page_ms": 500 * time.Millisecond, "total_ms": 500 * time.Millisecond})
+		if err = b.Cancel(ownerContext("alice"), "alice", flow.Route); err != nil {
+			t.Fatal(err)
+		}
+		assertLine(t, receiveBrowser(t, lines), "browser sign-in end", map[string]any{"outcome": "cancelled"})
+	})
 }
 
 func TestAStartThatFailsWritesItsStep(t *testing.T) {

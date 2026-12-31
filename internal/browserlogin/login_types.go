@@ -11,6 +11,9 @@ import (
 	"github.com/chetto1983/aura/internal/identityctx"
 )
 
+// ErrNoFreeBrowser is what a Launcher's error wraps when the host has no room for one more browser.
+var ErrNoFreeBrowser = errors.New("browser login: no browser is free")
+
 // Session keeps navigation and its loopback callback in the same sandbox.
 type Session interface {
 	RedirectURI() string
@@ -18,7 +21,7 @@ type Session interface {
 	// to do here.
 	Launch(context.Context) error
 	Navigate(context.Context, string) error
-	// Callback also returns when the browser stops, before any page is opened included.
+	// Callback also returns when the browser stops, even if it never opened a page.
 	Callback(context.Context) (url.Values, error)
 	Close() error
 }
@@ -45,7 +48,7 @@ type Flow struct{ Route, Status string }
 // Messages lets adapters retain their existing actionable errors without exposing helper output.
 type Messages struct {
 	AttemptRequired, ShuttingDown, StartupTimeout, CleanupFailed, CleanupLog string
-	OpenFailed, BrowserStopped, CallbackRejected, Expired                    string
+	OpenFailed, NoFreeBrowser, BrowserStopped, CallbackRejected, Expired     string
 }
 
 // Options separates the identities of independent login managers and their provider policy.
@@ -75,6 +78,7 @@ func defaultOptions(o Options) Options {
 		CleanupFailed:    cmp.Or(m.CleanupFailed, "browser login: could not close the login browser; try again"),
 		CleanupLog:       cmp.Or(m.CleanupLog, "Login browser cleanup failed"),
 		OpenFailed:       cmp.Or(m.OpenFailed, "browser login: could not open the login browser; try signing in again"),
+		NoFreeBrowser:    cmp.Or(m.NoFreeBrowser, "browser login: no browser is free on this host; try again in a few minutes"),
 		BrowserStopped:   cmp.Or(m.BrowserStopped, "browser login: the login browser stopped; try signing in again"),
 		CallbackRejected: cmp.Or(m.CallbackRejected, "browser login: the sign-in callback was rejected; try signing in again"),
 		Expired:          cmp.Or(m.Expired, "browser login: sign-in expired; try signing in again"),

@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/url"
 	"regexp"
@@ -35,6 +36,9 @@ func (b sandboxChatGPTBrowser) Open(ctx context.Context, session string, _ brows
 	}
 	// The sign-in opens a Chrome, so it needs a slot on the host like a browser call.
 	if err := b.router.AdmitBrowser(ctx); err != nil {
+		if errors.Is(err, usersandbox.ErrBrowserCapacity) {
+			err = fmt.Errorf("%w: %w", browserlogin.ErrNoFreeBrowser, err)
+		}
 		return nil, err
 	}
 	h, err := b.router.RouteBrowser(ctx)

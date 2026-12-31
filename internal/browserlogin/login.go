@@ -307,7 +307,11 @@ func (b *Login) run(request context.Context, owner string, p *browserPending, ex
 	}
 	if err != nil || p.ctx.Err() != nil {
 		b.started(owner, b.failure(p.ctx), prepared, began, t)
-		p.err = b.failed(owner, authorizationURL, p, b.options.Messages.OpenFailed)
+		message := b.options.Messages.OpenFailed
+		if errors.Is(err, ErrNoFreeBrowser) {
+			message = b.options.Messages.NoFreeBrowser
+		}
+		p.err = b.failed(owner, authorizationURL, p, message)
 		return
 	}
 	stopRequest()

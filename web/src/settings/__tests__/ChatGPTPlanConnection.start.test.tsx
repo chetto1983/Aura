@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, render, screen, waitFor } from '@testing-library/react';
-import '../../i18n/i18n';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import i18n from '../../i18n/i18n';
 import { ChatGPTPlanConnection } from '../ChatGPTPlanConnection';
 import { json, pressLogin, showTab, signInPopup } from './chatgptSignInFixture';
 
@@ -8,7 +8,7 @@ const firstURL = '/browser/chatgpt-0123456789abcdef01234567';
 const secondURL = '/browser/chatgpt-abcdef0123456789abcdef01';
 
 /** A server whose start answers when the test says so. */
-function server() {
+function server(status: Record<string, string> = {}) {
   const starts: ((response: Response) => void)[] = [];
   const cancelled: unknown[] = [];
   vi.stubGlobal(
@@ -23,7 +23,13 @@ function server() {
         return Promise.resolve(json({ cancelled: true }));
       }
       return Promise.resolve(
-        json({ connected: false, plan_enabled: false, email: '', status: 'disconnected' }),
+        json({
+          connected: false,
+          plan_enabled: false,
+          email: '',
+          status: 'disconnected',
+          ...status,
+        }),
       );
     }),
   );
@@ -103,7 +109,7 @@ describe('the ChatGPT sign-in window', () => {
     await answer(0, json({ error: 'Unable to start ChatGPT sign-in' }, 502));
     expect(await screen.findByRole('alert')).toHaveProperty(
       'textContent',
-      'Unable to start ChatGPT sign-in',
+      "I couldn't open ChatGPT. Try again.",
     );
     expect(popup.close).toHaveBeenCalled();
     const retried = signInPopup();
@@ -114,18 +120,71 @@ describe('the ChatGPT sign-in window', () => {
     expect(starts).toHaveLength(2);
   });
 
+  it.each([
+    [
+      'open_failed',
+      "I couldn't open ChatGPT. Try again.",
+      'Non sono riuscita ad aprire ChatGPT. Riprova.',
+    ],
+    [
+      'browser_busy',
+      'I have no free browser right now. Try again in a few minutes.',
+      'In questo momento non ho un navigatore libero. Riprova tra qualche minuto.',
+    ],
+    [
+      'start_timeout',
+      'ChatGPT is taking too long to open. Try again.',
+      'ChatGPT ci mette troppo ad aprirsi. Riprova.',
+    ],
+  ])('says a failed start (%s) in the words of the page, and keeps them', async (code, en, ita) => {
+    popups(signInPopup());
+    const status = { status: 'disconnected' };
+    const { answer } = server(status);
+    render(<ChatGPTPlanConnection />);
+    await pressLogin();
+    Object.assign(status, { status: 'error', code, error: 'chatgpt plan: server words' });
+    await answer(0, json({ error: 'Unable to start ChatGPT sign-in' }, 502));
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toBe(en);
+    });
+    fireEvent(window, new Event('focus'));
+    await pause(50);
+    expect(screen.getByRole('alert').textContent).toBe(en);
+    await act(() => i18n.changeLanguage('it'));
+    expect(screen.getByRole('alert').textContent).toBe(ita);
+    await act(() => i18n.changeLanguage('en'));
+  });
+
+  it('replaces a window left over from before the page was reloaded', async () => {
+    const leftover = signInPopup();
+    leftover.document.body.append(leftover.document.createElement('p'));
+    const fresh = signInPopup();
+    popups(leftover, fresh);
+    const { opens } = server();
+    render(<ChatGPTPlanConnection />);
+    await pressLogin();
+    expect(leftover.close).toHaveBeenCalled();
+    expect(fresh.document.body.textContent).toBe('Opening ChatGPT…');
+    await opens(0, firstURL);
+    expect(fresh.location.href).toBe(`${window.location.origin}${firstURL}`);
+    expect(leftover.location.href).toBe('');
+  });
+
   it('comes to the front when the button is pressed again, before and after its page', async () => {
     const popup = signInPopup();
-    const open = popups(popup);
+    const open = popups(popup, popup, popup);
     const { starts, cancelled, opens } = server();
     render(<ChatGPTPlanConnection />);
     await pressLogin();
     await pressLogin();
-    expect(popup.focus).toHaveBeenCalledTimes(1);
+    // By name: Chromium ignores focus() from a page that is not the window's opener.
+    expect(open.mock.calls.slice(1)).toEqual([['', 'aura-chatgpt-login']]);
     await opens(0, firstURL);
+    popup.opener = window;
     await pressLogin();
-    expect(popup.focus).toHaveBeenCalledTimes(2);
-    expect(open).toHaveBeenCalledTimes(1);
+    expect(open.mock.calls.slice(2)).toEqual([['', 'aura-chatgpt-login']]);
+    expect(popup.opener).toBeNull();
+    expect(popup.location.href).toBe(`${window.location.origin}${firstURL}`);
     expect(starts).toHaveLength(1);
     expect(cancelled).toHaveLength(0);
   });

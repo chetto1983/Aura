@@ -2,6 +2,7 @@ package usersandbox
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -27,7 +28,7 @@ func TestBrowserAdmissionCountsBrowsersCalledRecently(t *testing.T) {
 	if err := backend.AdmitBrowser(ctx, "a"); err != nil {
 		t.Fatalf("a's next call: %v", err)
 	}
-	if err := backend.AdmitBrowser(ctx, "b"); err == nil || !strings.Contains(err.Error(), "browser capacity") {
+	if err := backend.AdmitBrowser(ctx, "b"); !errors.Is(err, ErrBrowserCapacity) {
 		t.Fatalf("b while a's browser is open = %v, want the capacity refusal", err)
 	}
 	backend.browserCalls["a"] = time.Now().Add(-browserIdleClose)
