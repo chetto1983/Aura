@@ -8681,6 +8681,11 @@ of 3. Rendering Wikipedia, BBC News, GitHub, la Repubblica and the Guardian, a b
 average and 553 at most (RSS and shared memory). Aura's Postgres pool of 10 waited for nothing at 25
 people (12 to 22 connections, at most one active), so its size stays. Not proven: webmail, office
 suites or several tabs, a host where the rest of the stack holds more memory.
+**Amended 2026-12-31** (`verification/2026-12-31-browser-view.md`): the live view draws the page at
+twice the pixels, which adds 70 to 105 MiB to a box, so the count is half the host's memory over
+700 MiB: 11 browsers on the same host. One browser that opens the five sites in turn in one tab and
+scrolls each to the bottom reaches 830 to 930 MiB, with the scale factor or without it: the count is
+for the usual browser, and the 2 GiB cap holds the heavy one.
 
 **At 25 people, with the CPU embedder, the host's CPU is the limit, not Aura, measured 2026-12-26** (same file). Under 1 CPU
 and 768 MiB, 25 people active had no failed turn, no 503 and no restart, but a turn's p95 was 12.6 s

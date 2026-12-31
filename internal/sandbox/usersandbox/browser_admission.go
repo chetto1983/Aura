@@ -22,9 +22,10 @@ const chromeProbe = `grep -qs -- '--remote-debugging-por[t]' /proc/[0-9]*/cmdlin
 
 // browserPeakMemory is about the most an agent browser's box was measured to hold: 553 MiB of
 // RSS and shared memory, 452 on average, rendering Wikipedia, BBC, GitHub, la Repubblica and the
-// Guardian (verification/2026-12-26-host-sized-limits.md). Admission counts it, not the box's
+// Guardian (verification/2026-12-26-host-sized-limits.md), and 70 to 105 more since its pages are
+// drawn at twice the pixels (verification/2026-12-31-browser-view.md). Admission counts it, not the box's
 // memory cap, which only stops a runaway browser. Webmail and office suites were not measured.
-const browserPeakMemory = 600 << 20
+const browserPeakMemory = 700 << 20
 
 // browserCapacity takes perBox from browserResources, which never leaves it unset.
 func browserCapacity(totalMemory, perBox int64) int {
