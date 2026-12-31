@@ -140,22 +140,60 @@ export function messageField(name: string, t: TFunction): string {
     : name;
 }
 
-/** A message's argument as a person reads it: its name in words, and a yes or a no. Any other call's
- * is as the call has it. */
-export function shownPair(approval: Approval, { name, value }: ArgPair, t: TFunction): ArgPair {
-  if (approval.message === undefined) return { name, value };
-  return {
-    name: messageField(name, t),
-    value:
-      value === 'true' || value === 'false'
-        ? t(value === 'true' ? 'approval.message.yes' : 'approval.message.no')
-        : value,
-  };
+const YES_NO = ['true', 'false'];
+
+// The arguments that hold one of a few values, which are said in words. Any other is text: a mail that
+// says "true" is not a yes.
+const WORDED: Readonly<Record<string, readonly string[]>> = {
+  without_attachments: YES_NO,
+  reply_all: YES_NO,
+  no_quote: YES_NO,
+  all_day: YES_NO,
+  series: YES_NO,
+  draft_only: YES_NO,
+  response: ['accepted', 'tentative', 'declined'],
+};
+
+/** An approval's values as a person reads them: a message's have their names in words, and two that
+ * would read the same keep their own names beside the word. Any other call's are as the call has them. */
+export function shownPairs(
+  approval: Approval,
+  pairs: readonly ArgPair[],
+  t: TFunction,
+): readonly ArgPair[] {
+  if (approval.message === undefined) return pairs;
+  const words = pairs.map(({ name }) => messageField(name, t));
+  return pairs.map(({ name, value }, i) => {
+    const word = words[i] ?? name;
+    const alone = words.filter((other) => other === word).length === 1;
+    return {
+      name: alone || word === '' ? word : `${word} (${name})`,
+      value:
+        Object.hasOwn(WORDED, name) && WORDED[name]?.includes(value) === true
+          ? t(`approval.message.values.${value}`)
+          : value,
+    };
+  });
+}
+
+// What kind of message its server says it is, when the cockpit has words for it.
+function messageKind(approval: Approval): string | undefined {
+  const kind = approval.presentation?.params.kind;
+  return kind !== undefined && Object.hasOwn(approvalEn.approval.message.kinds, kind)
+    ? kind
+    : undefined;
+}
+
+/** A message's title: a forward sends the whole original, and must not read as a reply. */
+export function messageTitle(approval: Approval, t: TFunction): string {
+  const kind = messageKind(approval);
+  return t(kind === undefined ? 'approval.message.title' : `approval.message.kinds.${kind}`);
 }
 
 /** The title the tool's server declares, with that server's name under it (`serverOf`) to say whose
  * title it is; without one, a built-in's own name in words and any other code name; a plain "approval"
- * when the request names no tool. A message that leaves has Aura's own title. */
+ * when the request names no tool. A message that leaves has Aura's own title, and keeps the server's
+ * beside its name when its kind is not known. */
 export function approvalHeading(
   approval: Approval,
   t: TFunction,
@@ -165,13 +203,16 @@ export function approvalHeading(
     return { title: t('approval.frame.shell'), caption: 'shell_exec' };
   }
   const tool = approval.presentation?.params.tool ?? '';
-  const title =
-    approval.message === undefined ? (approval.title ?? '') : t('approval.message.title');
+  const title = approval.message === undefined ? (approval.title ?? '') : messageTitle(approval, t);
   if (title === '' || title === tool) {
     return { title: tool === '' ? t('approval.frame.approval') : toolLabel(tool, t, []) };
   }
-  const server = serverOf(tool);
-  return server === undefined ? { title } : { title, caption: server };
+  const own =
+    approval.message !== undefined && messageKind(approval) === undefined
+      ? approval.title
+      : undefined;
+  const caption = [serverOf(tool), own].filter(Boolean).join(' · ');
+  return caption === '' ? { title } : { title, caption };
 }
 
 /** Says that an approval went while the person was still on it. */

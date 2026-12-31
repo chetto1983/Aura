@@ -36,11 +36,12 @@ func buttonTexts(rows [][]tele.InlineButton) string {
 	return strings.Join(texts, "|")
 }
 
-// A message is sent or not sent; the longer scopes keep their words. The same card without the
+// A message is sent or not sent, and a longer yes says how far it reaches. The same card without the
 // mark, as one stored before the mark existed, keeps today's.
 func TestAMessageIsAnsweredWithInviaAndNonInviare(t *testing.T) {
 	t.Parallel()
 	const longer = "Approva mail__send_message per questa conversazione|Approva sempre, anche nei task: mail__send_message"
+	const reach = "Invia sempre questo tipo di messaggi, a chiunque, in questa conversazione|Invia sempre questo tipo di messaggi, a chiunque, anche nei task"
 	short := messageCard("to: a@example.net")
 	unmarked := short
 	unmarked.Message = false
@@ -49,7 +50,7 @@ func TestAMessageIsAnsweredWithInviaAndNonInviare(t *testing.T) {
 		options json.RawMessage
 		want    string
 	}{
-		"with scopes":            {short, mailScopeOptions(t), "Invia|" + longer + "|Non inviare"},
+		"with scopes":            {short, mailScopeOptions(t), "Invia|" + reach + "|Non inviare"},
 		"with once alone":        {short, optsJSON(t, [2]string{"Approve once", "gateway_scope:once:mail__send_message"}), "Invia|Non inviare"},
 		"too long for Telegram":  {messageCard("to: a@example.net\nbody: " + strings.Repeat("riga ", 1500)), mailScopeOptions(t), "Non inviare"},
 		"not a message":          {unmarked, mailScopeOptions(t), "Approva una volta|" + longer + "|Rifiuta"},

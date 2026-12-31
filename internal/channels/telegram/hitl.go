@@ -143,7 +143,7 @@ func (h *hitl) show(ctx context.Context, bot botSender, chatID int64, convID str
 			// content, which the gateway resolves to the narrowest scope — correct, but it
 			// silently withheld a choice the operator had been offered. A bare approval keeps
 			// the fixed keyboard.
-			markup = approvalScopeMarkup(p.Token, p.Options)
+			markup = approvalScopeMarkup(p.Token, p.Options, isMessage(p))
 		}
 		if isMessage(p) {
 			sayMessageWords(markup)
@@ -338,14 +338,14 @@ func approvalMarkup(token string) *tele.ReplyMarkup {
 // away. It deliberately does NOT reuse approvalDecisionRow: that row's generic "Approva" would
 // be a FOURTH accept beside three that each say how long they last, and the one that says
 // least would be the easiest to press.
-func approvalScopeMarkup(token string, raw json.RawMessage) *tele.ReplyMarkup {
+func approvalScopeMarkup(token string, raw json.RawMessage, message bool) *tele.ReplyMarkup {
 	opts := decodeOptions(raw)
 	mk := &tele.ReplyMarkup{}
 	rows := make([][]tele.InlineButton, 0, len(opts)+1)
 	for i, o := range opts {
 		rows = append(rows, []tele.InlineButton{{
 			Unique: callbackUnique,
-			Text:   scopeButtonText(o),
+			Text:   scopeButtonText(o, message),
 			Data:   callbackData(token, askuser.ActionAccept, strconv.Itoa(i)),
 		}})
 	}
@@ -368,12 +368,10 @@ var messageToasts = map[string]string{
 	askuser.ActionDecline: "Invio rifiutato",
 }
 
-// messageWords are the buttons of a message that leaves, by the words any other approval has. The
-// longer scopes keep theirs: they are about the tool, not about this message.
+// messageWords are the buttons of a message that leaves, by the words any other approval has.
 var messageWords = map[string]string{
-	"Approva":            "Invia",
-	scopeGrammar["once"]: "Invia",
-	"Rifiuta":            "Non inviare",
+	"Approva": "Invia",
+	"Rifiuta": "Non inviare",
 }
 
 // sayMessageWords rewords an approval keyboard for a message; what each button answers is the same.
@@ -397,10 +395,18 @@ var scopeGrammar = map[string]string{
 	"always":  "Approva sempre, anche nei task: %s",
 }
 
+// messageScopeGrammar is scopeGrammar for a message that leaves. A longer yes holds for every message
+// its tool sends, whoever it goes to, and says so. The cockpit has the same words.
+var messageScopeGrammar = map[string]string{
+	"once":    "Invia",
+	"session": "Invia sempre questo tipo di messaggi, a chiunque, in questa conversazione",
+	"always":  "Invia sempre questo tipo di messaggi, a chiunque, anche nei task",
+}
+
 // scopeButtonText renders one option's button. An option that is not a gateway scope, or a
 // scope this build does not know, falls back to the label the server sent — never to a raw
 // code on a button the operator has to press.
-func scopeButtonText(o pauseOption) string {
+func scopeButtonText(o pauseOption, message bool) string {
 	rest, ok := strings.CutPrefix(o.Value, "gateway_scope:")
 	if !ok {
 		return o.Label
@@ -409,7 +415,11 @@ func scopeButtonText(o pauseOption) string {
 	if !ok {
 		return o.Label
 	}
-	text, known := scopeGrammar[scope]
+	grammar := scopeGrammar
+	if message {
+		grammar = messageScopeGrammar
+	}
+	text, known := grammar[scope]
 	if !known {
 		return o.Label
 	}

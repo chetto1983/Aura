@@ -301,7 +301,7 @@ describe('"Prepara il sollecito" in the chat', () => {
     await screen.findByText('Fatto.');
     expect(messages()).toHaveLength(1);
     expect(JSON.stringify(messages()[0]?.body)).toContain(
-      'Prepara il sollecito per la mail «Preventivo tetto».',
+      'Manda un sollecito per la mail «Preventivo tetto».',
     );
     expect(buttons()).toHaveLength(3);
   });
@@ -338,7 +338,7 @@ describe('"Prepara il sollecito" in the chat', () => {
     press(/^Prepara il messaggio/);
     await screen.findByText('Fatto.');
     expect(JSON.stringify(messages()[0]?.body)).toContain(
-      'Prepara il messaggio per la mail «Preventivo tetto».',
+      'Manda un messaggio per la mail «Preventivo tetto».',
     );
   });
 
@@ -370,7 +370,7 @@ describe('"Prepara il sollecito" in the chat', () => {
     await settle();
     expect(messages()).toHaveLength(0);
     // As any text that did not go: in the box of the chat it was for.
-    expect(readUnsent(MAIN)).toBe('Prepara il sollecito per la mail «Preventivo tetto».');
+    expect(readUnsent(MAIN)).toBe('Manda un sollecito per la mail «Preventivo tetto».');
     expect(screen.getByRole('textbox')).toHaveValue('');
   });
 

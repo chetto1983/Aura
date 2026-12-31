@@ -19,6 +19,7 @@ const (
 	recipientFieldsMetaKey = "recipient_fields"
 	messageFieldsMetaKey   = "message_fields"
 	messageUnlessMetaKey   = "message_unless"
+	messageKindMetaKey     = "message_kind"
 	namedByMetaKey         = "named_by"
 )
 
@@ -26,11 +27,12 @@ const (
 func declareArguments(spec *tools.Spec, t *sdkmcp.Tool) {
 	spec.RecipientFields = nil
 	spec.DeclaresMessage, spec.MessageFields, spec.MessageUnless = false, nil, nil
-	spec.NamedBy = nil
+	spec.MessageKind, spec.NamedBy = "", nil
 	if spec.Destructive {
 		spec.NamedBy = namedBy(t)
 		spec.RecipientFields = recipientFields(t)
 		spec.DeclaresMessage, spec.MessageFields, spec.MessageUnless = messageFields(t)
+		spec.MessageKind = messageKind(t)
 	}
 }
 
@@ -70,9 +72,28 @@ func messageFields(t *sdkmcp.Tool) (message bool, fields, unless []string) {
 	return true, fields, unless
 }
 
+// maxMessageKindBytes bounds a declared kind: a word, never a text.
+const maxMessageKindBytes = 64
+
+// messageKind is what kind of message a tool declares, in _meta.message_kind, that it sends. One that
+// is not a short word declares nothing: the card then shows the tool's own title.
+func messageKind(t *sdkmcp.Tool) string {
+	value, declared := t.Meta[messageKindMetaKey]
+	kind, _ := value.(string)
+	if declared && (kind == "" || len(kind) > maxMessageKindBytes || strings.ContainsFunc(kind, notInAKind)) {
+		slog.Warn("mcp tool "+messageKindMetaKey+" is not a word; its cards show the tool's title",
+			"tool", t.Name, messageKindMetaKey, utf8cut.ValidPrefix(fmt.Sprint(value), maxMCPArgDescBytes))
+		return ""
+	}
+	return kind
+}
+
+func notInAKind(r rune) bool { return r != '_' && (r < 'a' || r > 'z') }
+
 // namedBy is the arguments a tool declares, in _meta.named_by, as the names of what its ids stand for:
 // {"message_id": "original_subject"}. A pair holds for the call's arguments and for the items of a list
-// in them. A value that is not an object of names declares nothing: the card then shows the ids.
+// in them. A value that is not an object of names declares nothing, and neither does one where a name is
+// an id too, which would hide the name: the card then shows the ids.
 func namedBy(t *sdkmcp.Tool) map[string]string {
 	value, declared := t.Meta[namedByMetaKey]
 	if !declared {
@@ -87,6 +108,11 @@ func namedBy(t *sdkmcp.Tool) map[string]string {
 			break
 		}
 		names[id] = name
+	}
+	for _, name := range names {
+		if _, hidden := names[name]; hidden {
+			ok = false
+		}
 	}
 	if !ok {
 		slog.Warn("mcp tool "+namedByMetaKey+" is not an object of argument names; its cards show the ids",
@@ -132,12 +158,14 @@ func warnDeclarationsChanged(old, spec tools.Spec) {
 		slog.Warn("mcp tool named ids changed on reconnect",
 			"tool", spec.Name, "old_named_by", fmt.Sprint(old.NamedBy), "new_named_by", fmt.Sprint(spec.NamedBy))
 	}
-	if old.DeclaresMessage != spec.DeclaresMessage ||
+	if old.DeclaresMessage != spec.DeclaresMessage || old.MessageKind != spec.MessageKind ||
 		!slices.Equal(old.MessageFields, spec.MessageFields) || !slices.Equal(old.MessageUnless, spec.MessageUnless) {
 		slog.Warn("mcp tool message declaration changed on reconnect",
 			"tool", spec.Name,
 			"old_message", old.DeclaresMessage,
 			"new_message", spec.DeclaresMessage,
+			"old_message_kind", old.MessageKind,
+			"new_message_kind", spec.MessageKind,
 			"old_message_fields", strings.Join(old.MessageFields, ","),
 			"new_message_fields", strings.Join(spec.MessageFields, ","),
 			"old_message_unless", strings.Join(old.MessageUnless, ","),

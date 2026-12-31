@@ -193,7 +193,12 @@ func (g *Gateway) Review(ctx context.Context, spec tools.Spec, raw json.RawMessa
 	card := approvaltext.Presentation{Key: approvaltext.GatewayKey, Params: map[string]string{
 		"tool": n.spec.Name, "risk": string(n.tier), "args": args.Text,
 	}}
-	card.Message = fields != nil
+	if fields != nil {
+		card.Message = true
+		if n.spec.MessageKind != "" {
+			card.Params["kind"] = n.spec.MessageKind
+		}
+	}
 	if args.OmittedChars > 0 {
 		card.Params["omitted"] = strconv.Itoa(args.OmittedChars)
 	}

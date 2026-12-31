@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import i18n from '../../i18n/i18n';
 import { approvalTitle } from '../../activity/activityWords';
-import { approvalHeading, approvalPairs, approvalQuestion } from '../approvalQuestion';
+import { approvalHeading, approvalPairs, approvalQuestion, shownPairs } from '../approvalQuestion';
 import type { Approval } from '../useApprovals';
 
 function approval(overrides: Partial<Approval> = {}): Approval {
@@ -356,4 +356,51 @@ it('names a built-in tool in words, wherever its approval is listed', async () =
     { name: 'action', value: 'delete' },
     { name: 'name', value: 'fatture' },
   ]);
+});
+
+describe('a message on its card', () => {
+  const message = (kind?: string) =>
+    approval({
+      title: 'Forward',
+      message: { fields: [], subject: '' },
+      presentation: {
+        key: 'approval.gateway.mutation',
+        params: {
+          tool: 'mail__x',
+          risk: 'destructive',
+          args: 'body: Ciao',
+          ...(kind === undefined ? {} : { kind }),
+        },
+      },
+    });
+
+  it('is titled by its kind, so a forward does not read as a reply', async () => {
+    await i18n.changeLanguage('it');
+    const heading = (kind?: string) => approvalHeading(message(kind), i18n.t, () => 'Posta');
+    expect(heading('reply')).toEqual({ title: 'Risposta da inviare', caption: 'Posta' });
+    expect(heading('forward')).toEqual({ title: 'Messaggio da inoltrare', caption: 'Posta' });
+    expect(heading('invitation_answer').title).toBe('Risposta a un invito');
+    const unknown = { title: 'Messaggio da inviare', caption: 'Posta · Forward' };
+    expect(heading()).toEqual(unknown);
+    expect(heading('toString')).toEqual(unknown);
+  });
+
+  it('keeps its values tellable: a text is never a yes, and two alike keep their names', async () => {
+    await i18n.changeLanguage('it');
+    const pairs = [
+      { name: 'to', value: 'a@x.test' },
+      { name: 'recipient', value: 'b@x.test' },
+      { name: 'body', value: 'true' },
+      { name: 'reply_all', value: 'false' },
+      { name: 'response', value: 'tentative' },
+    ];
+    expect(shownPairs(message(), pairs, i18n.t)).toEqual([
+      { name: 'A (to)', value: 'a@x.test' },
+      { name: 'A (recipient)', value: 'b@x.test' },
+      { name: 'Testo', value: 'true' },
+      { name: 'Rispondi a tutti', value: 'no' },
+      { name: 'Risposta', value: 'forse' },
+    ]);
+    expect(shownPairs(approval(), pairs, i18n.t)).toEqual(pairs);
+  });
 });

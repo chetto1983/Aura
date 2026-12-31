@@ -41,7 +41,7 @@ const (
 // Presentation is persisted inside resume_context beside the canonical question. Key is stable
 // API; Params contain data only, never prose or instructions. Message says the call is a message
 // that leaves (gateway.MessageFields): Telegram, which reads the pause and not the record, then
-// answers it with "Invia". A card stored before the field existed is not one.
+// answers it with "Invia"; its "kind" param is the server's (tools.Spec.MessageKind). A card stored before the field existed is not one.
 type Presentation struct {
 	Key     string            `json:"key"`
 	Params  map[string]string `json:"params"`
@@ -104,6 +104,7 @@ func Valid(p Presentation) bool {
 		limits = map[string]int{
 			"tool": maxShortParamBytes, "risk": maxShortParamBytes, "args": MaxGatewayArgsBytes,
 			"omitted": maxShortParamBytes, "omitted_args": maxShortParamBytes, "target": maxTargetBytes,
+			"kind": maxShortParamBytes,
 		}
 	case ShellKey:
 		limits = map[string]int{

@@ -83,7 +83,8 @@ func (t *Telegram) prepareReminder(ctx context.Context, chatID, id int64) (strin
 }
 
 // prepareReminderText is what the button says in the person's name. It names the follow-up by number
-// alone: the mail's subject and sender are someone else's text, which only a tool result may carry.
+// alone: the mail's subject and sender are someone else's text, which only a tool result may carry. It
+// says to send: asked to prepare a mail, the model saves a draft, and no card asks to send it.
 func prepareReminderText(id int64) string {
-	return fmt.Sprintf("Prepara il sollecito per la conversazione seguita n. %d.", id)
+	return fmt.Sprintf("Manda un sollecito per la conversazione seguita n. %d.", id)
 }

@@ -24,7 +24,7 @@ func TestApprovalScopeMarkupOffersTheScopesAndOneRefusal(t *testing.T) {
 		`{"label":"Always approve calendar delete_event","value":"gateway_scope:always:calendar delete_event"},` +
 		`{"label":"Some other choice","value":"not-a-scope"}]`)
 
-	rows := approvalScopeMarkup(token, raw).InlineKeyboard
+	rows := approvalScopeMarkup(token, raw, false).InlineKeyboard
 	if len(rows) != 5 {
 		t.Fatalf("rows = %d, want 3 scopes + 1 unknown option + 1 refusal", len(rows))
 	}

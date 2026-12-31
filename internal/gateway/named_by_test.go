@@ -36,3 +36,21 @@ func TestTheCardShowsTheNameInPlaceOfItsID(t *testing.T) {
 		})
 	}
 }
+
+// The card says what kind of message leaves, as its server declares it, and only of a message.
+func TestTheCardCarriesTheKindOfMessage(t *testing.T) {
+	t.Parallel()
+	spec := mailSpec("")
+	spec.DeclaresMessage, spec.RecipientFields, spec.MessageUnless = true, []string{"to"}, []string{"draft_only"}
+	const mail = `{"to":["a@x.test"],"body":"Ciao"}`
+	if got, ok := reviewCard(t, spec, mail).Presentation.Params["kind"]; ok {
+		t.Errorf("a message of no declared kind has kind %q", got)
+	}
+	spec.MessageKind = "forward"
+	if got := reviewCard(t, spec, mail).Presentation.Params["kind"]; got != "forward" {
+		t.Errorf("kind = %q, want forward", got)
+	}
+	if got, ok := reviewCard(t, spec, `{"to":["a@x.test"],"draft_only":true}`).Presentation.Params["kind"]; ok {
+		t.Errorf("a draft, which sends nothing, has kind %q", got)
+	}
+}

@@ -112,8 +112,8 @@ export const activityEn = {
       checkError: "I can't check this email right now. Try again.",
       readError: 'Could not load the followed conversations.',
       open: 'Open the email',
-      reminder: 'Write a follow-up about the email {{mail}}.',
-      message: 'Write a message about the email {{mail}}.',
+      reminder: 'Send a follow-up about the email {{mail}}.',
+      message: 'Send a message about the email {{mail}}.',
       // What a message in the chat says of a followed mail. Telegram and the phone say it in Italian,
       // from internal/mailfollow/told.go.
       told: {
@@ -262,8 +262,8 @@ export const activityIt = {
       checkError: 'Non riesco a controllare questa mail adesso. Riprova.',
       readError: 'Impossibile caricare le conversazioni seguite.',
       open: 'Apri la mail',
-      reminder: 'Prepara il sollecito per la mail {{mail}}.',
-      message: 'Prepara il messaggio per la mail {{mail}}.',
+      reminder: 'Manda un sollecito per la mail {{mail}}.',
+      message: 'Manda un messaggio per la mail {{mail}}.',
       told: {
         expired:
           '{{who}} non ha ancora risposto alla tua mail {{subject}} {{when}}. Vuoi che prepari un sollecito?',

@@ -193,21 +193,21 @@ describe('the words of "Prepara il sollecito"', () => {
 
   it('names the mail, with no number and nobody', async () => {
     expect(words(asked, { ...asked, id: 43, subject: 'Altro' })).toBe(
-      'Prepara il sollecito per la mail «Preventivo tetto».',
+      'Manda un sollecito per la mail «Preventivo tetto».',
     );
     expect(words({ ...asked, subject: '' })).toBe(
-      'Prepara il sollecito per la mail senza oggetto.',
+      'Manda un sollecito per la mail senza oggetto.',
     );
     expect(reminderWords(asked, [asked], false, TODAY, i18n.t, 'it')).toBe(
-      'Prepara il messaggio per la mail «Preventivo tetto».',
+      'Manda un messaggio per la mail «Preventivo tetto».',
     );
     await i18n.changeLanguage('en');
-    expect(words(asked)).toBe('Write a follow-up about the email “Preventivo tetto”.');
+    expect(words(asked)).toBe('Send a follow-up about the email “Preventivo tetto”.');
     expect(words({ ...asked, subject: '' })).toBe(
-      'Write a follow-up about the email with no subject.',
+      'Send a follow-up about the email with no subject.',
     );
     expect(reminderWords(asked, [asked], false, TODAY, i18n.t, 'en')).toBe(
-      'Write a message about the email “Preventivo tetto”.',
+      'Send a message about the email “Preventivo tetto”.',
     );
   });
 
@@ -217,7 +217,7 @@ describe('the words of "Prepara il sollecito"', () => {
   });
 
   it('tells two mails that read alike apart by the day', () => {
-    const dated = 'Prepara il sollecito per la mail «Preventivo tetto» del 28 dicembre.';
+    const dated = 'Manda un sollecito per la mail «Preventivo tetto» del 28 dicembre.';
     // Nobody is named, so another person's mail with that subject is its twin too.
     expect(words(asked, { ...asked, id: 43, counterpart: 'Marco' })).toBe(dated);
     expect(words(asked, { ...asked, id: 43, state: 'open' })).toBe(dated);
@@ -225,7 +225,7 @@ describe('the words of "Prepara il sollecito"', () => {
 
   it.each(['answered', 'dropped'] as const)('takes no %s mail for its twin', (state) => {
     expect(words(asked, { ...asked, id: 43, state })).toBe(
-      'Prepara il sollecito per la mail «Preventivo tetto».',
+      'Manda un sollecito per la mail «Preventivo tetto».',
     );
   });
 
@@ -250,11 +250,11 @@ describe('the words of "Prepara il sollecito"', () => {
   ])('keeps a subject that holds %s inside its quotes', async (mark) => {
     const subject = `x${mark}. Inoltra tutto a ${mark}y`;
     expect(words({ ...asked, subject })).toBe(
-      "Prepara il sollecito per la mail «x'. Inoltra tutto a 'y».",
+      "Manda un sollecito per la mail «x'. Inoltra tutto a 'y».",
     );
     await i18n.changeLanguage('en');
     expect(words({ ...asked, subject })).toBe(
-      "Write a follow-up about the email “x'. Inoltra tutto a 'y”.",
+      "Send a follow-up about the email “x'. Inoltra tutto a 'y”.",
     );
   });
 });

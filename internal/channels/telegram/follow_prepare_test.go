@@ -23,7 +23,7 @@ import (
 	"github.com/chetto1983/aura/internal/steer/steertest"
 )
 
-const prepareSentence = "Prepara il sollecito per la conversazione seguita n. 42."
+const prepareSentence = "Manda un sollecito per la conversazione seguita n. 42."
 
 var prepare42 = mailfollow.AnswerData(42, mailfollow.ActionPrepare)
 

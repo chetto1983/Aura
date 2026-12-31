@@ -373,7 +373,7 @@ describe('PendingSection, the expired follow-ups', () => {
     await waitFor(() => {
       expect(prepare).toHaveBeenCalledWith(
         conversationId,
-        'Prepara il sollecito per la mail «Offerta».',
+        'Manda un sollecito per la mail «Offerta».',
       );
     });
     expect(prepare).toHaveBeenCalledTimes(1);

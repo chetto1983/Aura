@@ -102,6 +102,9 @@ type Spec struct {
 	DeclaresMessage bool     `json:"-"`
 	MessageFields   []string `json:"-"`
 	MessageUnless   []string `json:"-"`
+	// MessageKind is what the message is, as its server says (_meta.message_kind): "reply" or
+	// "forward", say. "" when it does not. An approval card says it in words. Runtime-only.
+	MessageKind string `json:"-"`
 	// NamedBy pairs a Destructive MCP tool's id arguments with the arguments that name the same
 	// thing in words (_meta.named_by, set by the bridge). Its server refuses a call whose name is
 	// not that of the id, so an approval card shows the name alone. Runtime-only.

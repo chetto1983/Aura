@@ -80,7 +80,7 @@ function renderShell(isDesktop: boolean, address = '/c/conv-1') {
   );
 }
 
-const SENTENCE = 'Prepara il sollecito per la mail «Offerta».';
+const SENTENCE = 'Manda un sollecito per la mail «Offerta».';
 
 async function pressPrepare(panel: HTMLElement) {
   fireEvent.mouseDown(within(panel).getByRole('tab', { name: /Approvazioni/ }));

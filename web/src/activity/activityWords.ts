@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
 import { toolLabel } from '../chat/toolLabel';
-import { approvalQuestion } from '../approvals/approvalQuestion';
+import { approvalQuestion, messageTitle } from '../approvals/approvalQuestion';
 import type { ApprovalGrant } from '../approvals/useApprovalGrants';
 import type { Approval } from '../approvals/useApprovals';
 import { taskName } from '../governance/taskName';
@@ -160,7 +160,7 @@ export function approvalTitle(
 /** An approval that waits, by its title or, without one, by what it asks. */
 export function waitingTitle(approval: Approval, t: TFunction): string {
   if (approval.message !== undefined) {
-    return approvalTitle({ ...approval, title: t('approval.message.title') }, t);
+    return approvalTitle({ ...approval, title: messageTitle(approval, t) }, t);
   }
   return present(approval.title) ? approvalTitle(approval, t) : approvalQuestion(approval, t);
 }

@@ -100,12 +100,12 @@ describe('an approval that is a message', () => {
     ]);
   });
 
-  it('the longer durations keep their words, and one of them sends too', async () => {
+  it('the longer durations say whom they reach, and one of them sends too', async () => {
     renderCard({ approval: mail('m1', 'Offerta') });
     fireEvent.keyDown(button('Other durations'), { key: 'Enter' });
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
-      "Don't ask again for messages like this, in this conversation",
-      "Don't ask again for messages like this, tasks included",
+      'Always send this kind of message, to anyone, in this conversation',
+      'Always send this kind of message, to anyone, tasks included',
     ]);
     fireEvent.click(screen.getByRole('menuitem', { name: /in this conversation/ }));
     expect((await screen.findAllByText('Sent')).length).toBeGreaterThan(0);
@@ -281,10 +281,10 @@ describe('an approval that is a message', () => {
       ...mail('m1', 'Ciao'),
       presentation: {
         key: 'approval.gateway.mutation',
-        params: { tool: 'mail__send_message', risk: 'destructive', args },
+        params: { tool: 'mail__send_message', risk: 'destructive', args, kind: 'reply' },
       },
     });
-    expect(screen.getByRole('heading').textContent).toBe('Messaggio da inviare');
+    expect(screen.getByRole('heading').textContent).toBe('Risposta da inviare');
     expect(screen.getByText('Posta')).toBeTruthy();
     const shown = screen.getByTestId('approval-args');
     expect([...shown.querySelectorAll('dt')].map((dt) => dt.textContent)).toEqual([
@@ -297,5 +297,12 @@ describe('an approval that is a message', () => {
     ]);
     expect(within(shown).getByText('sì')).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/mail__|original_subject|Send a message/);
+  });
+
+  it('keeps the title of its server when the kind is not one Aura knows', async () => {
+    await i18n.changeLanguage('it');
+    await show(mail('m1', 'Ciao'));
+    expect(screen.getByRole('heading').textContent).toBe('Messaggio da inviare');
+    expect(screen.getByText('Posta · Send a message')).toBeTruthy();
   });
 });

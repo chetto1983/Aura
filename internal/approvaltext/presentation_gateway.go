@@ -142,7 +142,7 @@ func renderGatewayItalian(p Presentation) (string, bool) {
 	tail := b.String()
 	args := params["args"]
 	if p.Message {
-		head, args = messageHead(params["tool"]), messageArgs(args)
+		head, args = messageHead(params["kind"], params["tool"]), messageArgs(args)
 	} else if args != "" {
 		head += "\nargomenti: "
 	}
