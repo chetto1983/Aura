@@ -30,21 +30,121 @@
         }
       })();
     </script>
-    <script type="module" crossorigin src="/assets/index-BHiF5s2s.js"></script>
+    <script id="start-again">
+      // One of the first files did not arrive (the network, or Aura restarting after an update):
+      // nothing of the page runs yet to say so, and it would stay white. staleChunk.ts does the
+      // same for what is loaded later.
+      (function () {
+        var TRIES = 'aura.start.tries';
+        function first(script) {
+          return script && script.tagName === 'SCRIPT' && script.type === 'module';
+        }
+        // The page started: the next update gets its three tries. A script's load event never
+        // reaches the window.
+        document.addEventListener(
+          'load',
+          function (e) {
+            if (!first(e.target)) return;
+            try {
+              sessionStorage.removeItem(TRIES);
+            } catch (_) {}
+          },
+          true,
+        );
+        addEventListener(
+          'error',
+          function (e) {
+            if (!first(e.target)) return;
+            var tries = 0;
+            try {
+              tries = (Number(sessionStorage.getItem(TRIES)) || 0) + 1;
+              sessionStorage.setItem(TRIES, tries);
+            } catch (_) {
+              tries = 0;
+            }
+            // Without a place to count, a reload could go on for ever.
+            if (tries && tries <= 3) {
+              say('Sto riaprendo Aura…', 'Opening Aura again…');
+              setTimeout(reloadWhenThere, tries * 1000, 20);
+            } else giveUp();
+          },
+          true,
+        );
+
+        // A reload that meets Aura still restarting leaves the browser's error page, and no script.
+        function reloadWhenThere(asks) {
+          var settled = false;
+          // A request can stay unanswered for ever.
+          var silent = setTimeout(settle, 10000, false);
+          function settle(there) {
+            if (settled) return;
+            settled = true;
+            clearTimeout(silent);
+            if (there) location.reload();
+            else if (asks > 1) setTimeout(reloadWhenThere, 3000, asks - 1);
+            else giveUp();
+          }
+          // Asked as a page is, so that signed out it answers with the sign-in page.
+          fetch('/', { cache: 'no-store', headers: { Accept: 'text/html' } }).then(
+            function (answer) {
+              settle(answer.ok);
+            },
+            function () {
+              // Offline the service worker still opens the page; without one, nothing would.
+              settle(Boolean(navigator.serviceWorker && navigator.serviceWorker.controller));
+            },
+          );
+        }
+
+        function giveUp() {
+          say(
+            'Aura non si è aperta. Controlla la connessione.',
+            'Aura did not open. Check your connection.',
+          );
+        }
+
+        // One box: its words change inside it, so that a screen reader says each.
+        var words;
+        function say(inItalian, inEnglish) {
+          var italian = true;
+          try {
+            italian =
+              (localStorage.getItem('aura.language') || navigator.language).indexOf('it') === 0;
+          } catch (_) {}
+          if (!words) {
+            words = document.createElement('p');
+            var again = document.createElement('button');
+            again.textContent = italian ? 'Riprova' : 'Try again';
+            again.style.cssText =
+              'min-height:44px;margin-top:1rem;padding:0 1.5rem;font:inherit;color:inherit;background:none;border:1px solid;border-radius:22px';
+            again.onclick = function () {
+              location.reload();
+            };
+            var box = document.createElement('div');
+            box.setAttribute('role', 'alert');
+            box.style.cssText = 'padding:20vh 1.5rem 0;text-align:center;font:1.0625rem system-ui';
+            box.append(words, again);
+            document.getElementById('root').replaceChildren(box);
+          }
+          words.textContent = italian ? inItalian : inEnglish;
+        }
+      })();
+    </script>
+    <script type="module" crossorigin src="/assets/index-C_cTq8JB.js"></script>
     <link rel="modulepreload" crossorigin href="/assets/rolldown-runtime-EGe-iR-J.js">
     <link rel="modulepreload" crossorigin href="/assets/assistant-stream-BGxa0sDo.js">
-    <link rel="modulepreload" crossorigin href="/assets/assistant-rendering-fw2HP2uJ.js">
-    <link rel="modulepreload" crossorigin href="/assets/query-D-fzAHhw.js">
-    <link rel="modulepreload" crossorigin href="/assets/hooks-CIlMVfNs.js">
-    <link rel="modulepreload" crossorigin href="/assets/useTranslation-d71dCbrc.js">
-    <link rel="modulepreload" crossorigin href="/assets/useWideView-BC8QCCuk.js">
-    <link rel="modulepreload" crossorigin href="/assets/resources.approval-CBZb6e_p.js">
-    <link rel="modulepreload" crossorigin href="/assets/i18n-DUimHwem.js">
+    <link rel="modulepreload" crossorigin href="/assets/assistant-rendering-B7s7z278.js">
+    <link rel="modulepreload" crossorigin href="/assets/query-12YHyFWD.js">
+    <link rel="modulepreload" crossorigin href="/assets/hooks-Dx3v4FY_.js">
+    <link rel="modulepreload" crossorigin href="/assets/useTranslation-8DIVm-yn.js">
+    <link rel="modulepreload" crossorigin href="/assets/useWideView-ENuVFD7F.js">
+    <link rel="modulepreload" crossorigin href="/assets/resources.approval-AyQIWBAb.js">
+    <link rel="modulepreload" crossorigin href="/assets/i18n-Cqb4f2RH.js">
     <link rel="modulepreload" crossorigin href="/assets/sessionValue-DsIkAAT0.js">
     <link rel="modulepreload" crossorigin href="/assets/utils-CKBJmLGy.js">
     <link rel="modulepreload" crossorigin href="/assets/dist-EzlRTt4x.js">
-    <link rel="modulepreload" crossorigin href="/assets/web-B1BZORR4.js">
-    <link rel="stylesheet" crossorigin href="/assets/web-Ve6EHqrp.css">
+    <link rel="modulepreload" crossorigin href="/assets/web-BITMS3wz.js">
+    <link rel="stylesheet" crossorigin href="/assets/web-CuUzo_iN.css">
     <link rel="manifest" href="/manifest.webmanifest">
     <script id="aura-pwa:register-sw" src="/registerSW.js"></script>
   </head>

@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-EGe-iR-J.js";import{n as e,t}from"./createLucideIcon-Gx8n1t4A.js";var r,i;function a(){return(a=n((()=>{e(),(r={name:`plus`,size:24,node:[[`path`,{d:`M5 12h14`,key:`1ays0h`}],[`path`,{d:`M12 5v14`,key:`s699le`}]]}).node,i=t(r)})))()}export{a as n,i as t};
