@@ -95,6 +95,9 @@ type signInBrowserSession struct {
 
 func (s *signInBrowserSession) RedirectURI() string { return s.opts.Redirect }
 
+// Launch does nothing: this desktop's browser starts with the consent page.
+func (s *signInBrowserSession) Launch(context.Context) error { return nil }
+
 func (s *signInBrowserSession) Navigate(ctx context.Context, authURL string) error {
 	u, err := url.Parse(authURL)
 	if err != nil || u.Query().Get("state") == "" || len(u.Query()["state"]) != 1 {

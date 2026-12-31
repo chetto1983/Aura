@@ -23,6 +23,8 @@ export function ChatGPTPlanConnection({ onConnectionChange }: ChatGPTPlanConnect
     retry,
     cancel,
   } = useChatGPTPlanConnection(onConnectionChange);
+  // While a sign-in is under way the button brings its window back.
+  const pressable = !busy || activeLogin;
   return (
     <div className="flex flex-col gap-3 rounded-md border border-border bg-surface p-4">
       <div role="status" className="text-[0.9rem] text-text-muted">
@@ -56,7 +58,7 @@ export function ChatGPTPlanConnection({ onConnectionChange }: ChatGPTPlanConnect
           <Button
             type="button"
             variant="outline"
-            disabled={busy || (connection === undefined && error === undefined)}
+            disabled={!pressable || (connection === undefined && error === undefined)}
             aria-busy={busy}
             onClick={() => void login()}
             className="border-black/20 bg-white text-black hover:bg-neutral-100 dark:border-white/30 dark:bg-black dark:text-white dark:hover:bg-neutral-900"
@@ -74,7 +76,7 @@ export function ChatGPTPlanConnection({ onConnectionChange }: ChatGPTPlanConnect
           <Button
             type="button"
             variant="outline"
-            disabled={busy}
+            disabled={!pressable}
             aria-busy={busy}
             onClick={() => void login()}
           >

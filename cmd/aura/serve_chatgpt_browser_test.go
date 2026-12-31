@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/chetto1983/aura/internal/browserlogin"
 	"github.com/chetto1983/aura/internal/config"
@@ -98,6 +99,40 @@ func TestChatGPTBrowserRejectsMalformedCallbackAndReportsCleanup(t *testing.T) {
 	}
 	if s.Close() == nil {
 		t.Fatal("cleanup failure was hidden")
+	}
+}
+
+// TestChatGPTBrowserThatDiesIsNoticedAtOnce: a helper that lost its Chrome says so and then cleans
+// up for seconds. A browser prepared for the next press must not be handed over meanwhile.
+func TestChatGPTBrowserThatDiesIsNoticedAtOnce(t *testing.T) {
+	for _, test := range []struct{ name, events, code string }{
+		{"with no page", `{"type":"ready"}` + "\n" + `{"type":"error"}` + "\n", ""},
+		{"after its callback", `{"type":"ready"}` + "\n" + `{"type":"callback","query":"code=delivered"}` + "\n" + `{"type":"error"}` + "\n", "delivered"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			in, commands := io.Pipe()
+			out, output := io.Pipe()
+			handle := &loginBrowserHandle{done: make(chan struct{}), stop: func() { _ = in.Close() }}
+			s := newChatGPTBrowserSession(handle, commands, out, output)
+			t.Cleanup(func() { _ = s.Close() })
+			go func() {
+				defer close(handle.done)
+				_, _ = io.WriteString(output, test.events)
+				_, _ = io.Copy(io.Discard, in) // the cleanup, over when the session closes
+			}()
+			if err := s.Launch(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+			defer cancel()
+			query, err := s.Callback(ctx)
+			if errors.Is(err, context.DeadlineExceeded) {
+				t.Fatal("the browser's death waited for the helper's cleanup")
+			}
+			if query.Get("code") != test.code || (err == nil) != (test.code != "") {
+				t.Fatalf("callback = %v, %v", query, err)
+			}
+		})
 	}
 }
 

@@ -20,6 +20,8 @@ type ChatGPTPlanService interface {
 type ChatGPTBrowserLogin interface {
 	Start(context.Context, string, string) (chatgptplan.Flow, error)
 	Cancel(context.Context, string, string) error
+	Prepare(context.Context, string) error
+	Leave(context.Context, string) error
 	Owns(context.Context, string, string) bool
 }
 
@@ -40,6 +42,8 @@ func ChatGPTPlanRoutes() []string {
 	return []string{
 		"POST /api/settings/chatgpt/login",
 		"DELETE /api/settings/chatgpt/login",
+		"POST /api/settings/chatgpt/login/prepare",
+		"DELETE /api/settings/chatgpt/login/prepare",
 		"GET /api/settings/chatgpt/status",
 		"DELETE /api/settings/chatgpt",
 	}
@@ -48,6 +52,8 @@ func ChatGPTPlanRoutes() []string {
 func (s *Server) registerChatGPTPlanRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/settings/chatgpt/login", s.handleChatGPTLogin)
 	mux.HandleFunc("DELETE /api/settings/chatgpt/login", s.handleChatGPTCancel)
+	mux.HandleFunc("POST /api/settings/chatgpt/login/prepare", s.handleChatGPTSpare(ChatGPTBrowserLogin.Prepare))
+	mux.HandleFunc("DELETE /api/settings/chatgpt/login/prepare", s.handleChatGPTSpare(ChatGPTBrowserLogin.Leave))
 	mux.HandleFunc("GET /api/settings/chatgpt/status", s.handleChatGPTStatus)
 	mux.HandleFunc("DELETE /api/settings/chatgpt", s.handleChatGPTDisconnect)
 }
@@ -94,6 +100,26 @@ func (s *Server) handleChatGPTCancel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, map[string]bool{"cancelled": true})
+}
+
+// handleChatGPTSpare serves the page that shows the sign-in button: it prepares the browser of a
+// sign-in nobody has asked for yet, and closes it when the page leaves. Whether that browser opened
+// is not an answer the page needs: the press says what went wrong, if anything did.
+func (s *Server) handleChatGPTSpare(act func(ChatGPTBrowserLogin, context.Context, string) error) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !s.chatGPTAvailable(w) {
+			return
+		}
+		if s.chatGPTBrowser == nil {
+			writeJSONStatus(w, http.StatusServiceUnavailable, map[string]string{"error": "ChatGPT sign-in browser unavailable"})
+			return
+		}
+		if act(s.chatGPTBrowser, scopedCtx(r.Context()), scopedIdentityID(r.Context())) != nil {
+			writeJSONStatus(w, http.StatusBadGateway, map[string]string{"error": "Unable to prepare ChatGPT sign-in"})
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
 }
 
 func (s *Server) handleChatGPTStatus(w http.ResponseWriter, r *http.Request) {

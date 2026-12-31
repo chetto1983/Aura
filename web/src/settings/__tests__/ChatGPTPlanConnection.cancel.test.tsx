@@ -1,7 +1,8 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '../../i18n/i18n';
 import { ChatGPTPlanConnection } from '../ChatGPTPlanConnection';
+import { showTab, signInPopup } from './chatgptSignInFixture';
 
 const firstURL = '/browser/chatgpt-0123456789abcdef01234567';
 const secondURL = '/browser/chatgpt-abcdef0123456789abcdef01';
@@ -13,7 +14,7 @@ function json(body: unknown) {
 function fixture() {
   let status = 'disconnected';
   let planEnabled = true;
-  const popup = { closed: false, location: { href: '' }, opener: window, close: vi.fn() };
+  const popup = signInPopup();
   vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
   const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     if (init?.method === 'POST') {
@@ -58,6 +59,11 @@ async function login() {
 function deletes(fetchMock: ReturnType<typeof fixture>['fetchMock']) {
   return fetchMock.mock.calls.filter(([, init]) => init?.method === 'DELETE');
 }
+
+// A hidden tab prepares no browser: these tests count the requests of the sign-in itself.
+beforeEach(() => {
+  showTab('hidden');
+});
 
 afterEach(() => {
   vi.useRealTimers();

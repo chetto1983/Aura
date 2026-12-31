@@ -170,6 +170,8 @@ var httpMutationRoutes = map[string]mutationRouteMeta{
 	"POST /api/settings/telegram/link":                       httpMutationMeta("settings_telegram_link"),
 	"POST /api/settings/chatgpt/login":                       httpMutationMeta("chatgpt_login"),
 	"DELETE /api/settings/chatgpt/login":                     httpMutationMeta("chatgpt_login_cancel"),
+	"POST /api/settings/chatgpt/login/prepare":               httpMutationMeta("chatgpt_login_prepare"),
+	"DELETE /api/settings/chatgpt/login/prepare":             httpMutationMeta("chatgpt_login_leave"),
 	"DELETE /api/settings/chatgpt":                           httpMutationMeta("chatgpt_disconnect"),
 	"PUT /api/settings/{key}":                                httpMutationMeta("setting_put"),
 	"POST /api/settings/embedding-route":                     httpMutationMeta("embedding_route_apply"),

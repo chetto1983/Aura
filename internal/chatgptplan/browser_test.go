@@ -53,7 +53,8 @@ type browserFixture struct {
 	closeErr      error
 }
 
-func (b *browserFixture) RedirectURI() string { return b.redirect }
+func (b *browserFixture) RedirectURI() string          { return b.redirect }
+func (b *browserFixture) Launch(context.Context) error { return nil }
 func (b *browserFixture) Navigate(_ context.Context, auth string) error {
 	b.authorization <- auth
 	return b.navigateErr
@@ -281,5 +282,38 @@ func TestDisconnectDuringExchangeCannotResurrectCredentials(t *testing.T) {
 	}
 	if _, err := s.AccessToken(ownerContext("alice")); !errors.Is(err, ErrAuthorizationRequired) {
 		t.Fatal("disconnect was undone by the delayed exchange")
+	}
+}
+
+func TestAPreparedBrowserAuthorizesNothingUntilTheStart(t *testing.T) {
+	s := newOIDC(t).service(t, t.TempDir())
+	l := newBrowserLauncher()
+	b := testBrowserLogin(t, s, l)
+	for range 2 {
+		if err := b.Prepare(ownerContext("alice"), "alice"); err != nil {
+			t.Fatal(err)
+		}
+		spare := receiveBrowser(t, l.opened)
+		if b.Owns(ownerContext("alice"), "alice", spare.session) {
+			t.Fatal("a browser nobody asked for could be viewed")
+		}
+		if status, err := s.Status(ownerContext("alice"), "alice"); err != nil || status.Status != "disconnected" {
+			t.Fatalf("preparing left a pending flow: %+v %v", status, err)
+		}
+		if err := b.Leave(ownerContext("alice"), "alice"); err != nil {
+			t.Fatal(err)
+		}
+		receiveBrowser(t, spare.browser.closed)
+	}
+	if err := b.Prepare(ownerContext("alice"), "alice"); err != nil {
+		t.Fatal(err)
+	}
+	spare := receiveBrowser(t, l.opened)
+	flow, err := b.Start(ownerContext("alice"), "alice", "attempt-alice")
+	if err != nil || flow.AuthURL != "/browser/"+spare.session {
+		t.Fatalf("the start did not use the prepared browser: %+v %v", flow, err)
+	}
+	if q := browserAuthorization(t, spare.browser); q.Get("redirect_uri") != spare.browser.redirect {
+		t.Fatal("the authorization does not come back to the prepared browser")
 	}
 }

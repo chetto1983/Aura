@@ -37,6 +37,16 @@ func (b *BrowserLogin) Start(ctx context.Context, owner, attempt string) (Flow, 
 	return Flow{AuthURL: flow.Route, Status: flow.Status}, err
 }
 
+// Prepare opens the browser of the owner's next sign-in without visiting OpenAI.
+func (b *BrowserLogin) Prepare(ctx context.Context, owner string) error {
+	return b.login.Prepare(ctx, owner)
+}
+
+// Leave closes a prepared browser nobody signed in with.
+func (b *BrowserLogin) Leave(ctx context.Context, owner string) error {
+	return b.login.Leave(ctx, owner)
+}
+
 // Owns protects the private session before a trusted relay reaches the browser.
 func (b *BrowserLogin) Owns(ctx context.Context, owner, session string) bool {
 	return b.login.Owns(ctx, owner, session)

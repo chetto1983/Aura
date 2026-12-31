@@ -12,6 +12,9 @@ let expectedState;
 let server;
 let redirectURI;
 let devtools;
+let send;
+// The browser's tabs by target id, each with the DevTools session attached to it.
+const tabs = new Map();
 const children = new Set();
 
 const browser = (...args) => new Promise((resolve, reject) => {
@@ -46,15 +49,20 @@ const disablePasskeyDialog = async () => {
     socket.onopen = resolve;
     socket.onerror = () => reject(new Error('devtools_unreachable'));
   });
-  socket.onclose = () => { if (!closing) { emit({ type: 'error' }); void close(); } };
   const replies = new Map();
+  socket.onclose = () => {
+    // Nobody will answer what is still asked, and a page may be: Page.navigate has no time limit.
+    for (const reply of replies.values()) reply({ error: true });
+    if (!closing) { emit({ type: 'error' }); void close(); }
+  };
   let id = 0;
   socket.onmessage = (event) => {
     const message = JSON.parse(event.data);
     replies.get(message.id)?.(message);
     replies.delete(message.id);
   };
-  const send = (method, params, sessionId) => new Promise((resolve, reject) => {
+  send = (method, params, sessionId) => new Promise((resolve, reject) => {
+    if (closing) { reject(new Error('closed')); return; }
     id += 1;
     replies.set(id, (message) => (message.error ? reject(new Error('devtools_refused')) : resolve(message.result)));
     socket.send(JSON.stringify({ id, method, params, sessionId }));
@@ -65,7 +73,22 @@ const disablePasskeyDialog = async () => {
   for (const page of pages) {
     const { sessionId } = await send('Target.attachToTarget', { targetId: page.targetId, flatten: true });
     await send('WebAuthn.enable', { enableUI: false }, sessionId);
+    tabs.set(page.targetId, sessionId);
   }
+};
+
+// agent-browser's `open` answers at the page's load event, which OpenAI's page reached after 4.6 s,
+// 11.1 s and not within 25 s while its picture was already there (2026-12-31). Page.navigate
+// answers when the page commits, or says why it did not in errorText (the protocol's Page domain).
+// Chrome has more tabs than agent-browser's: the live view shows the one agent-browser calls
+// active. Asking for it is also a command, and only commands and the viewer's input start the
+// daemon's idle time again, which a browser prepared some minutes ago has nearly used up.
+const openPage = async (url) => {
+  const { data } = JSON.parse(await browser('tab', 'list', '--json'));
+  const sessionId = tabs.get(data.tabs.find((tab) => tab.active)?.targetId);
+  if (!sessionId) throw new Error('no_tab');
+  const { errorText } = await send('Page.navigate', { url }, sessionId);
+  if (errorText) throw new Error('navigation_failed');
 };
 
 const close = () => {
@@ -90,6 +113,11 @@ const input = readline.createInterface({ input: process.stdin, crlfDelay: Infini
 input.on('close', () => { void close(); });
 const deadline = setTimeout(() => { input.close(); void close(); }, 600000);
 try {
+  // A bare `open` relaunches the browser it has just started: 2.3-3.2 s instead of 0.8 s.
+  await browser('open', 'about:blank');
+  await disablePasskeyDialog();
+  if (closing) throw new Error('closed');
+  emit({ type: 'ready' });
   for await (const line of input) {
     if (closing) break;
     const command = JSON.parse(line);
@@ -101,10 +129,9 @@ try {
       throw new Error('invalid_authorization');
     }
     expectedState = url.searchParams.get('state');
-    // A bare `open` relaunches the browser it has just started: 2.3-3.2 s instead of 0.8 s.
-    await browser('open', 'about:blank');
-    await disablePasskeyDialog();
-    await browser('open', url.href);
+    // The sign-in has its ten minutes from here, not from when its browser was prepared.
+    deadline.refresh();
+    await openPage(url.href);
     if (!closing) emit({ type: 'navigated' });
   }
 } catch { emit({ type: 'error' }); }

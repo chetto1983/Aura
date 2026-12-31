@@ -14,7 +14,11 @@ import (
 // Session keeps navigation and its loopback callback in the same sandbox.
 type Session interface {
 	RedirectURI() string
+	// Launch starts the browser on an empty page. A browser that starts with its page has nothing
+	// to do here.
+	Launch(context.Context) error
 	Navigate(context.Context, string) error
+	// Callback also returns when the browser stops, before any page is opened included.
 	Callback(context.Context) (url.Values, error)
 	Close() error
 }

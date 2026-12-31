@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { openSignInWindow } from './signInWindow';
+import { useChatGPTPlanPreparation } from './useChatGPTPlanPreparation';
 import { catalogError } from './useModelCatalog';
 import {
   cancelChatGPTPlanLogin,
@@ -51,6 +53,11 @@ function closePopup(flow: LoginAttempt) {
   flow.popup = null;
 }
 
+function showLogin(flow: LoginAttempt) {
+  if (flow.popup !== null && flow.authURL !== undefined)
+    flow.popup.location.href = `${window.location.origin}${flow.authURL}`;
+}
+
 /** Account status belongs to this view; cleanup requests belong to one exact server flow. */
 export function useChatGPTPlanConnection(onConnectionChange?: (ready: boolean) => void) {
   const { t } = useTranslation();
@@ -75,6 +82,9 @@ export function useChatGPTPlanConnection(onConnectionChange?: (ready: boolean) =
     connection.plan_enabled &&
     connection.status === 'approved' &&
     !pending;
+  const takePrepared = useChatGPTPlanPreparation(
+    connection?.connected === false && !pending && !busy,
+  );
 
   const completeLogin = useCallback(() => {
     const flow = currentLogin.current;
@@ -209,6 +219,9 @@ export function useChatGPTPlanConnection(onConnectionChange?: (ready: boolean) =
     if (activeLogin === undefined) return;
     let checking = false;
     const monitor = setInterval(() => {
+      // Closed while still starting: the button opens it again on this attempt, and login()
+      // ends the attempt if it is still closed when the page comes up.
+      if (activeLogin.authURL === undefined) return;
       if (activeLogin.popup?.closed !== true || checking) return;
       checking = true;
       const observeClose = async () => {
@@ -228,20 +241,36 @@ export function useChatGPTPlanConnection(onConnectionChange?: (ready: boolean) =
     };
   }, [activeLogin, cancelAttempt, refresh]);
 
+  // Pressing again belongs to the attempt under way, not to a new one, unless its window was
+  // closed after the page had come up.
+  const resume = (flow: LoginAttempt): boolean => {
+    if (flow.popup?.closed === false) {
+      flow.popup.focus();
+      return true;
+    }
+    if (flow.popup !== null && flow.authURL !== undefined) return false;
+    flow.popup = openSignInWindow(t('settings.chatgpt.window'));
+    showLogin(flow);
+    return true;
+  };
+
   const login = async () => {
     const signal = lifetime.current?.signal;
-    if (signal === undefined || actionInFlight.current) return;
+    if (signal === undefined) return;
+    const current = currentLogin.current;
+    if (current !== null && !current.cancelRequested && resume(current)) return;
+    if (actionInFlight.current) return;
     const previous = currentLogin.current;
     if (previous !== null) void cancelAttempt(previous);
     const flow: LoginAttempt = {
       id: ++attemptCounter.current,
       // Preserve user activation while the VM prepares its browser asynchronously.
-      popup: window.open('about:blank', 'aura-chatgpt-login', 'popup,width=1000,height=800'),
+      popup: openSignInWindow(t('settings.chatgpt.window')),
       cancelRequested: false,
       cancelStarted: false,
       completed: false,
     };
-    if (flow.popup !== null) flow.popup.opener = null;
+    takePrepared();
     currentLogin.current = flow;
     actionInFlight.current = true;
     sequence.current += 1;
@@ -284,8 +313,7 @@ export function useChatGPTPlanConnection(onConnectionChange?: (ready: boolean) =
       }
       setAuthURL(result.auth_url);
       setConnection({ connected: false, plan_enabled: false, email: '', status: result.status });
-      if (flow.popup !== null)
-        flow.popup.location.href = `${window.location.origin}${result.auth_url}`;
+      showLogin(flow);
     } catch (err) {
       if (!signal.aborted && currentLogin.current === flow) {
         const loginError = catalogError(err);

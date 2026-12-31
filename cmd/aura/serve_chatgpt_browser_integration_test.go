@@ -87,6 +87,9 @@ func TestChatGPTLoginSurvivesPasskeyChallenge(t *testing.T) {
 	if err != nil {
 		t.Fatalf("login helper did not listen: %v", err)
 	}
+	if err = login.Launch(ctx); err != nil {
+		t.Fatalf("launch: %v", err)
+	}
 	authorize := url.URL{Scheme: "https", Host: "auth.openai.com", Path: "/api/accounts/authorize",
 		RawQuery: url.Values{"redirect_uri": {ready.RedirectURI}, "state": {"fixture-state"}}.Encode()}
 	if err = login.Navigate(ctx, authorize.String()); err != nil {

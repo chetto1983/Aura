@@ -29,7 +29,7 @@ func TestBrowserLoginSuccessfulCallbackReportsCleanupFailureImmediately(t *testi
 	}
 	b := testBrowserLogin(t, s, l)
 	warnings := make(browserLogWriter, 1)
-	b.logger = slog.New(slog.NewJSONHandler(warnings, nil))
+	b.logger = slog.New(slog.NewJSONHandler(warnings, &slog.HandlerOptions{Level: slog.LevelWarn}))
 	if _, err := b.Start(ownerContext("alice"), "alice", "attempt-alice"); err != nil {
 		t.Fatal(err)
 	}

@@ -1,7 +1,8 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '../../i18n/i18n';
 import { ChatGPTPlanConnection } from '../ChatGPTPlanConnection';
+import { showTab, signInPopup } from './chatgptSignInFixture';
 
 const authURL = '/browser/chatgpt-0123456789abcdef01234567';
 
@@ -23,6 +24,11 @@ async function startLogin() {
   fireEvent.click(button);
 }
 
+// A hidden tab prepares no browser: these tests count the requests of the sign-in itself.
+beforeEach(() => {
+  showTab('hidden');
+});
+
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -31,7 +37,7 @@ afterEach(() => {
 
 describe('ChatGPT plan connection', () => {
   it('opens authorization on click, polls and notifies when the account is ready', async () => {
-    const popup = { location: { href: '' }, opener: window, close: vi.fn() };
+    const popup = signInPopup();
     const open = vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
     let connected = false;
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -176,7 +182,7 @@ describe('ChatGPT plan connection', () => {
   });
 
   it('keeps the authorization popup open while a retained credential awaits replacement', async () => {
-    const popup = { location: { href: '' }, opener: window, close: vi.fn() };
+    const popup = signInPopup();
     vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
     let status = 'disconnected';
     vi.stubGlobal(
@@ -247,7 +253,7 @@ describe('ChatGPT plan connection', () => {
   });
 
   it('offers reconnect when stored credentials appear connected but require renewed consent', async () => {
-    const popup = { location: { href: '' }, opener: window, close: vi.fn() };
+    const popup = signInPopup();
     vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
     vi.stubGlobal(
       'fetch',

@@ -90,6 +90,7 @@ type chatGPTBrowserSession struct {
 	output      *io.PipeReader
 	events      chan chatGPTBrowserEvent
 	callbacks   chan string
+	broken      chan struct{} // closed when the helper reports that its browser is gone
 	ended       chan struct{}
 	readDone    chan struct{}
 	closing     chan struct{}
@@ -102,7 +103,7 @@ type chatGPTBrowserSession struct {
 
 func newChatGPTBrowserSession(handle agui.BrowserRelayHandle, commands io.WriteCloser, out *io.PipeReader, output *io.PipeWriter) *chatGPTBrowserSession {
 	s := &chatGPTBrowserSession{handle: handle, commands: commands, output: out,
-		events: make(chan chatGPTBrowserEvent, 4), callbacks: make(chan string, 1),
+		events: make(chan chatGPTBrowserEvent, 4), callbacks: make(chan string, 1), broken: make(chan struct{}),
 		ended: make(chan struct{}), readDone: make(chan struct{}), closing: make(chan struct{})}
 	go func() {
 		code, err := handle.Wait()
@@ -120,6 +121,7 @@ func (s *chatGPTBrowserSession) read() {
 	defer close(s.readDone)
 	defer close(s.events)
 	defer close(s.callbacks)
+	breaks := sync.OnceFunc(func() { close(s.broken) })
 	scanner := bufio.NewScanner(s.output)
 	scanner.Buffer(make([]byte, 4096), 32<<10)
 	for scanner.Scan() {
@@ -129,6 +131,9 @@ func (s *chatGPTBrowserSession) read() {
 		}
 		if event.Type == "cleanup_error" {
 			s.cleanupErr = true
+		}
+		if event.Type == "error" {
+			breaks()
 		}
 		if event.Type == "callback" {
 			select {
@@ -159,6 +164,12 @@ func (s *chatGPTBrowserSession) next(ctx context.Context, kind string) (chatGPTB
 
 func (s *chatGPTBrowserSession) RedirectURI() string { return s.redirectURI }
 
+// Launch waits for the browser the helper starts by itself, on an empty page.
+func (s *chatGPTBrowserSession) Launch(ctx context.Context) error {
+	_, err := s.next(ctx, "ready")
+	return err
+}
+
 func (s *chatGPTBrowserSession) Navigate(ctx context.Context, authURL string) error {
 	data, err := json.Marshal(map[string]string{"type": "navigate", "url": authURL})
 	if err != nil {
@@ -178,6 +189,16 @@ func (s *chatGPTBrowserSession) Callback(ctx context.Context) (url.Values, error
 	case raw, ok := <-s.callbacks:
 		if ok {
 			return url.ParseQuery(raw)
+		}
+	case <-s.broken:
+		// The helper still has seconds of cleanup before it ends. A callback it had already
+		// delivered counts.
+		select {
+		case raw, ok := <-s.callbacks:
+			if ok {
+				return url.ParseQuery(raw)
+			}
+		default:
 		}
 	case <-ctx.Done():
 		return nil, ctx.Err()

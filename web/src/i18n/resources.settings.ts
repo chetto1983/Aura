@@ -134,6 +134,7 @@ export const settingsEn = {
       login: 'Continue with ChatGPT',
       loading: 'Checking your ChatGPT connection…',
       opening: 'Opening ChatGPT in your Aura browser…',
+      window: 'Opening ChatGPT…',
       pending: 'Complete sign-in in the Aura browser window. This page updates automatically.',
       cancel: 'Cancel sign-in',
       cancelling: 'Cancelling sign-in…',
@@ -372,6 +373,7 @@ export const settingsIt = {
       login: 'Continua con ChatGPT',
       loading: 'Verifica del collegamento ChatGPT…',
       opening: 'Apertura di ChatGPT nel browser di Aura…',
+      window: 'Sto aprendo ChatGPT…',
       pending:
         'Completa l’accesso nella finestra del browser di Aura. Questa pagina si aggiorna automaticamente.',
       cancel: 'Annulla accesso',

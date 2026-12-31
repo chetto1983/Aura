@@ -27,7 +27,7 @@ func newBrowserLauncher() *browserLauncherFixture {
 }
 
 func (l *browserLauncherFixture) Open(ctx context.Context, session string, opts LaunchOptions) (Session, error) {
-	b := &browserFixture{redirect: testRedirect, authorization: make(chan string, 1), callback: make(chan url.Values, 1), failed: make(chan error, 1), closed: make(chan struct{})}
+	b := &browserFixture{redirect: testRedirect, authorization: make(chan string, 1), callback: make(chan url.Values, 1), failed: make(chan error, 1), closed: make(chan struct{}), launched: make(chan struct{})}
 	l.opened <- browserOpening{owner: identityctx.IdentityID(ctx), session: session, opts: opts, browser: b}
 	if l.open != nil {
 		if err := l.open(ctx, b); err != nil {
@@ -49,12 +49,25 @@ type browserFixture struct {
 	callbackReady chan struct{}
 	callbackGate  <-chan struct{}
 	navigateErr   error
+	launched      chan struct{}
+	launch        func(context.Context) error
+	navigate      func(context.Context) error
 	closeErr      error
 }
 
 func (b *browserFixture) RedirectURI() string { return b.redirect }
-func (b *browserFixture) Navigate(_ context.Context, auth string) error {
+func (b *browserFixture) Launch(ctx context.Context) error {
+	defer close(b.launched)
+	if b.launch != nil {
+		return b.launch(ctx)
+	}
+	return nil
+}
+func (b *browserFixture) Navigate(ctx context.Context, auth string) error {
 	b.authorization <- auth
+	if b.navigate != nil {
+		return b.navigate(ctx)
+	}
 	return b.navigateErr
 }
 func (b *browserFixture) Callback(ctx context.Context) (url.Values, error) {

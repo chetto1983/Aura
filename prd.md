@@ -1452,6 +1452,23 @@ keys and so cannot sign in through any remote browser; tabs or popups opened aft
 navigation, which the helper does not cover; and agent sessions opened through the MCP
 bridge, whose live views keep the freeze.
 
+**Amended 2026-12-31 — the ChatGPT sign-in opens at the page's commit, in a browser prepared
+before the press.** Measured on the lab VM in boxes with no account, `agent-browser open` of
+OpenAI's sign-in page took 4.6 s, 11.1 s and more than 25 s: it answers at the load event, while
+the live stream already had pictures of the page. On the box image (agent-browser 0.45.1, 2 CPUs),
+`Page.navigate` on the helper's own DevTools connection answered in 0.5-0.6 s for the same page,
+and the first frame came 0.6-0.8 s later. Three findings shape the helper: Chrome holds a tab of
+its own beside agent-browser's, and the live view shows only the one `tab list` calls active;
+DevTools traffic does not count for agent-browser's three idle minutes, only its commands and the
+viewer's input do; and a connection that closes must fail the navigation it was asked, which has
+no time limit. While the sign-in button is on a visible page of an account that is not connected,
+the cockpit has the server open that browser on an empty page (`internal/browserlogin/spare.go`):
+one for each owner, no authorization, no visit, closed when the page leaves or after three minutes.
+Each start writes one log line with the time of each step, and one when it ends. Not shown: a
+whole sign-in with an account, the times on the lab VM and on a phone, and a host whose only
+browser slot the prepared browser takes: another member is refused meanwhile, and for up to three
+minutes after it closes.
+
 ## 7. Conversations, compaction and steering
 
 Conversation writes and aggregates are atomic and owner-scoped. Branch history,

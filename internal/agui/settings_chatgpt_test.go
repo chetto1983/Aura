@@ -16,6 +16,7 @@ import (
 
 type chatGPTPlanFixture struct {
 	owner, cancelled string
+	spare            string
 	err              error
 }
 
@@ -31,6 +32,16 @@ func (f *chatGPTPlanFixture) Status(ctx context.Context, owner string) (chatgptp
 
 func (f *chatGPTPlanFixture) Cancel(ctx context.Context, owner, authURL string) error {
 	f.owner, f.cancelled = identityctx.IdentityID(ctx), authURL
+	return f.err
+}
+
+func (f *chatGPTPlanFixture) Prepare(ctx context.Context, owner string) error {
+	f.owner, f.spare = identityctx.IdentityID(ctx), "prepared for "+owner
+	return f.err
+}
+
+func (f *chatGPTPlanFixture) Leave(ctx context.Context, owner string) error {
+	f.owner, f.spare = identityctx.IdentityID(ctx), "left by "+owner
 	return f.err
 }
 
@@ -51,6 +62,34 @@ func TestChatGPTCancelRequiresExactBrowserRoute(t *testing.T) {
 		mux.ServeHTTP(got, request)
 		if got.Code != http.StatusBadRequest || fixture.cancelled != "" {
 			t.Fatal("invalid cancellation reached flow manager")
+		}
+	}
+}
+
+func TestChatGPTPrepareAndLeaveActForTheSignedInOwner(t *testing.T) {
+	fixture := &chatGPTPlanFixture{}
+	server := &Server{}
+	server.SetChatGPTPlan(fixture)
+	mux := http.NewServeMux()
+	server.registerChatGPTPlanRoutes(mux)
+	for _, test := range []struct{ method, want string }{
+		{http.MethodPost, "prepared for alice"}, {http.MethodDelete, "left by alice"},
+	} {
+		send := func() int {
+			got := httptest.NewRecorder()
+			mux.ServeHTTP(got, withPrincipal(httptest.NewRequest(test.method, "/api/settings/chatgpt/login/prepare", nil), "alice"))
+			return got.Code
+		}
+		server.SetChatGPTBrowserLogin(nil)
+		if code := send(); code != http.StatusServiceUnavailable {
+			t.Fatalf("%s without a browser = %d", test.method, code)
+		}
+		server.SetChatGPTBrowserLogin(fixture)
+		if code := send(); code != http.StatusNoContent || fixture.spare != test.want || fixture.owner != "alice" {
+			t.Fatalf("%s = %d, %q for %q", test.method, code, fixture.spare, fixture.owner)
+		}
+		if httpMutationRoutes[test.method+" /api/settings/chatgpt/login/prepare"].Normalize == "" {
+			t.Fatalf("%s has no idempotency entry", test.method)
 		}
 	}
 }
@@ -106,7 +145,11 @@ func TestChatGPTSettingsRoutesScopeOwnersAndSanitizeFailures(t *testing.T) {
 				if recorder.Header().Get("Cache-Control") != "no-store" {
 					t.Fatal("connection response may cache account credentials")
 				}
-				if mode == "ready" && recorder.Code != http.StatusOK {
+				want := http.StatusOK
+				if strings.HasSuffix(route, "/prepare") {
+					want = http.StatusNoContent
+				}
+				if mode == "ready" && recorder.Code != want {
 					t.Fatalf("status=%d body=%s", recorder.Code, recorder.Body.String())
 				}
 				if mode != "ready" && recorder.Code < 400 {

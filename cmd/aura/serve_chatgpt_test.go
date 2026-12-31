@@ -101,6 +101,8 @@ func TestChatGPTSettingsRemainProtected(t *testing.T) {
 		{http.MethodGet, "/api/settings/chatgpt/status", http.StatusUnauthorized},
 		{http.MethodPost, "/api/settings/chatgpt/login", http.StatusUnauthorized},
 		{http.MethodDelete, "/api/settings/chatgpt/login", http.StatusUnauthorized},
+		{http.MethodPost, "/api/settings/chatgpt/login/prepare", http.StatusUnauthorized},
+		{http.MethodDelete, "/api/settings/chatgpt/login/prepare", http.StatusUnauthorized},
 		{http.MethodDelete, "/api/settings/chatgpt", http.StatusUnauthorized},
 	} {
 		rr := httptest.NewRecorder()

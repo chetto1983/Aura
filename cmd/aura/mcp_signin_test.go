@@ -32,6 +32,7 @@ func (l *mcpSignInTestLauncher) Open(_ context.Context, _ string, opts browserlo
 type mcpSignInTestSession struct{ redirect string }
 
 func (s mcpSignInTestSession) RedirectURI() string                  { return s.redirect }
+func (mcpSignInTestSession) Launch(context.Context) error           { return nil }
 func (mcpSignInTestSession) Navigate(context.Context, string) error { return nil }
 func (mcpSignInTestSession) Callback(ctx context.Context) (url.Values, error) {
 	<-ctx.Done()
