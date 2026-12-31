@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Check, ChevronDown, Clock, Minus, X, type LucideIcon } from 'lucide-react';
 import { CARD_FOCUS_ATTRIBUTE } from '../chat/useApprovalFocus';
 import { LEAD_CARD_ATTRIBUTE, showTop } from '../chat/useHeldCard';
+import { useServerLabel } from '../chat/toolLabel';
 import { FailedAnswer } from './ApprovalAnswers';
 import { AnswerReceipt, ApprovalFrame, CancelRun } from './ApprovalFrame';
 import {
@@ -114,6 +115,7 @@ function GroupCard({
     isStopping,
   };
 
+  const serverOf = useServerLabel();
   const grouped = lines.length > 1;
   const asked = lines.some(waits) ? lines.filter(waits) : lines;
   const panelId = (index: number) => `${baseId}-${String(index)}-question`;
@@ -130,7 +132,7 @@ function GroupCard({
         }),
       }
     : {
-        ...approvalHeading(first.approval, t),
+        ...approvalHeading(first.approval, t, serverOf),
         descriptionId: panelId(0),
         dataAttributes: marks(first.approval.token),
       };
@@ -224,7 +226,7 @@ function GroupLine({
   const state = line.state === 'gone' && answer.busy ? 'waiting' : line.state;
   const waiting = state === 'waiting';
   const approval = waiting ? given.corrected : line.approval;
-  const { title, caption } = approvalHeading(approval, t);
+  const { title, caption } = approvalHeading(approval, t, useServerLabel());
   return (
     <div {...(grouped ? { role: 'listitem' } : {})} {...marks}>
       {grouped ? (

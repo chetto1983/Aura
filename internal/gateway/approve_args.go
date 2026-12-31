@@ -10,6 +10,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/approvaltext"
 	"github.com/chetto1983/aura/internal/utf8cut"
 )
@@ -31,8 +32,9 @@ type member struct {
 // show as one value: the agent refuses to park them with its own reason (unparkableReason).
 // Arguments that are not JSON have nothing the card can show. named says the card names the call's
 // target, which then stands for its id (withoutNamedID); when that was the only argument the text is
-// empty, not "(none)", since the call has one.
-func renderCardArgs(schema, raw json.RawMessage, named bool) (approvaltext.FittedArgs, error) {
+// empty, not "(none)", since the call has one. An id its server has the call name in words is left out
+// too (withoutNamedBy).
+func renderCardArgs(spec tools.Spec, raw json.RawMessage, named bool) (approvaltext.FittedArgs, error) {
 	raw = bytes.TrimSpace(raw)
 	if len(raw) == 0 || bytes.Equal(raw, []byte("null")) {
 		return approvaltext.FittedArgs{Text: "(none)"}, nil
@@ -40,9 +42,9 @@ func renderCardArgs(schema, raw json.RawMessage, named bool) (approvaltext.Fitte
 	if !json.Valid(raw) {
 		return approvaltext.FittedArgs{}, errArgsNotJSON
 	}
-	root := parseSecretSchema(schema)
+	root := parseSecretSchema(spec.Parameters)
 	if raw[0] != '{' {
-		value, err := cardValue(raw, root)
+		value, err := cardValue(raw, root, nil)
 		return fitCardArgs([]approvaltext.GatewayArg{{Value: approvaltext.VisibleText(value)}}), err
 	}
 	members, err := objectMembers(raw)
@@ -55,9 +57,10 @@ func renderCardArgs(schema, raw json.RawMessage, named bool) (approvaltext.Fitte
 	if named {
 		members = withoutNamedID(members)
 	}
+	members = withoutNamedBy(members, spec.NamedBy, root)
 	args := make([]approvaltext.GatewayArg, 0, len(members))
 	for _, m := range members {
-		value, err := cardValue(m.value, root.property(m.key))
+		value, err := cardValue(m.value, root.property(m.key), spec.NamedBy)
 		if err != nil {
 			return approvaltext.FittedArgs{}, err
 		}
@@ -71,20 +74,42 @@ func renderCardArgs(schema, raw json.RawMessage, named bool) (approvaltext.Fitte
 // another key reads as "id" on the card or to a server that matches keys in any case, only one of
 // them runs, and a value that is not a string can say more than which record.
 func withoutNamedID(members []member) []member {
-	at := -1
-	for i, m := range members {
-		if !strings.EqualFold(cardName(m.key), "id") {
+	if at := onlyText(members, "id"); at >= 0 {
+		return slices.Delete(members, at, at+1)
+	}
+	return members
+}
+
+// withoutNamedBy drops the ids whose server has the call name the same thing in words
+// (tools.Spec.NamedBy), when the name is there to be read beside it. As in withoutNamedID, an id it
+// cannot tell the name stands for stays.
+func withoutNamedBy(members []member, namedBy map[string]string, s secretSchema) []member {
+	named := map[string]bool{}
+	for id, name := range namedBy {
+		by := onlyText(members, name)
+		if by < 0 || onlyText(members, id) < 0 || s.property(name).secret {
 			continue
 		}
-		if at >= 0 || m.key != "id" || m.value[0] != '"' {
-			return members
+		var text string
+		named[id] = json.Unmarshal(members[by].value, &text) == nil && approvaltext.LineText(text) != ""
+	}
+	return slices.DeleteFunc(members, func(m member) bool { return named[m.key] })
+}
+
+// onlyText is where the text argument key is, -1 when it is not there, is not a text, or another key
+// reads the same on the card or to a server that matches keys in any case.
+func onlyText(members []member, key string) int {
+	at := -1
+	for i, m := range members {
+		if !strings.EqualFold(cardName(m.key), key) {
+			continue
+		}
+		if at >= 0 || m.key != key || m.value[0] != '"' {
+			return -1
 		}
 		at = i
 	}
-	if at < 0 {
-		return members
-	}
-	return slices.Delete(members, at, at+1)
+	return at
 }
 
 func fitCardArgs(args []approvaltext.GatewayArg) approvaltext.FittedArgs {
@@ -104,7 +129,8 @@ func cardName(key string) string {
 
 // cardValue prints one value: a string as it is, an array of strings as joinedStrings does, one of
 // objects as listedObjects does, any other value as compact JSON with its writeOnly members masked.
-func cardValue(raw json.RawMessage, s secretSchema) (string, error) {
+// namedBy is the tool's own, for the objects of a list.
+func cardValue(raw json.RawMessage, s secretSchema, namedBy map[string]string) (string, error) {
 	if s.secret {
 		return hiddenValue, nil
 	}
@@ -117,7 +143,7 @@ func cardValue(raw json.RawMessage, s secretSchema) (string, error) {
 		if joined, ok := joinedStrings(raw, s); ok {
 			return joined, nil
 		}
-		if listed, ok, err := listedObjects(raw, s); ok || err != nil {
+		if listed, ok, err := listedObjects(raw, s, namedBy); ok || err != nil {
 			return listed, err
 		}
 	}
@@ -163,7 +189,7 @@ func joinedStrings(raw json.RawMessage, s secretSchema) (string, bool) {
 // listedObjects is a non-empty array of non-empty objects, one member to a line under the number of
 // its item, which the only item of a list goes without. Each value is one line, so no text in it
 // reads as another member or another item.
-func listedObjects(raw json.RawMessage, s secretSchema) (string, bool, error) {
+func listedObjects(raw json.RawMessage, s secretSchema, namedBy map[string]string) (string, bool, error) {
 	items, err := arrayItems(raw)
 	if err != nil || len(items) == 0 {
 		return "", false, err
@@ -177,6 +203,7 @@ func listedObjects(raw json.RawMessage, s secretSchema) (string, bool, error) {
 		if err != nil || len(members) == 0 {
 			return "", false, err
 		}
+		members = withoutNamedBy(members, namedBy, s.item())
 		lead := ""
 		if len(items) > 1 {
 			lead = strconv.Itoa(i+1) + ". "

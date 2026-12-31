@@ -106,8 +106,8 @@ describe('ApprovalGroupCard', () => {
     expect(lineOf('bruno@x.test').getAttribute('aria-expanded')).toBe('false');
     expect(screen.getByText('for anna')).toBeTruthy();
     expect(screen.queryByText('for bruno')).toBeNull();
-    // Two servers' "Send a message" are told apart by the code name.
-    expect(screen.getByText(TOOL)).toBeTruthy();
+    // Two servers' "Send a message" are told apart by the server's name.
+    expect(screen.getByText('Mail')).toBeTruthy();
   });
 
   it('the open line, and it alone, is the one focus and the scroll look for', () => {

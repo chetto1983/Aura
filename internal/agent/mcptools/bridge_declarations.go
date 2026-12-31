@@ -3,6 +3,7 @@ package mcptools
 import (
 	"fmt"
 	"log/slog"
+	"maps"
 	"slices"
 	"strings"
 
@@ -18,13 +19,16 @@ const (
 	recipientFieldsMetaKey = "recipient_fields"
 	messageFieldsMetaKey   = "message_fields"
 	messageUnlessMetaKey   = "message_unless"
+	namedByMetaKey         = "named_by"
 )
 
-// declareArguments reads both declarations into the spec, whose Destructive is already set.
+// declareArguments reads the declarations into the spec, whose Destructive is already set.
 func declareArguments(spec *tools.Spec, t *sdkmcp.Tool) {
 	spec.RecipientFields = nil
 	spec.DeclaresMessage, spec.MessageFields, spec.MessageUnless = false, nil, nil
+	spec.NamedBy = nil
 	if spec.Destructive {
+		spec.NamedBy = namedBy(t)
 		spec.RecipientFields = recipientFields(t)
 		spec.DeclaresMessage, spec.MessageFields, spec.MessageUnless = messageFields(t)
 	}
@@ -66,6 +70,32 @@ func messageFields(t *sdkmcp.Tool) (message bool, fields, unless []string) {
 	return true, fields, unless
 }
 
+// namedBy is the arguments a tool declares, in _meta.named_by, as the names of what its ids stand for:
+// {"message_id": "original_subject"}. A pair holds for the call's arguments and for the items of a list
+// in them. A value that is not an object of names declares nothing: the card then shows the ids.
+func namedBy(t *sdkmcp.Tool) map[string]string {
+	value, declared := t.Meta[namedByMetaKey]
+	if !declared {
+		return nil
+	}
+	pairs, ok := value.(map[string]any)
+	names := make(map[string]string, len(pairs))
+	for id, item := range pairs {
+		name, _ := item.(string)
+		if strings.TrimSpace(id) == "" || strings.TrimSpace(name) == "" || id == name {
+			ok = false
+			break
+		}
+		names[id] = name
+	}
+	if !ok {
+		slog.Warn("mcp tool "+namedByMetaKey+" is not an object of argument names; its cards show the ids",
+			"tool", t.Name, namedByMetaKey, utf8cut.ValidPrefix(fmt.Sprint(value), maxMCPArgDescBytes))
+		return nil
+	}
+	return names
+}
+
 // declaredNames reads one key of _meta as a list of non-blank names, all or nothing.
 func declaredNames(t *sdkmcp.Tool, key string) (names []string, declared, ok bool) {
 	value, declared := t.Meta[key]
@@ -97,6 +127,10 @@ func warnDeclarationsChanged(old, spec tools.Spec) {
 			"old_recipient_fields", strings.Join(old.RecipientFields, ","),
 			"new_recipient_fields", strings.Join(spec.RecipientFields, ","),
 		)
+	}
+	if !maps.Equal(old.NamedBy, spec.NamedBy) {
+		slog.Warn("mcp tool named ids changed on reconnect",
+			"tool", spec.Name, "old_named_by", fmt.Sprint(old.NamedBy), "new_named_by", fmt.Sprint(spec.NamedBy))
 	}
 	if old.DeclaresMessage != spec.DeclaresMessage ||
 		!slices.Equal(old.MessageFields, spec.MessageFields) || !slices.Equal(old.MessageUnless, spec.MessageUnless) {

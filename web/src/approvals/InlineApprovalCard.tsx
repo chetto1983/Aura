@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MessageSquareText } from 'lucide-react';
+import { useServerLabel } from '../chat/toolLabel';
 import { QuestionCard } from '../questions/QuestionCard';
 import { ApprovalReply } from './ApprovalAnswers';
 import { AnswerReceipt, ApprovalFrame, CancelRun, ExpiredReceipt } from './ApprovalFrame';
@@ -23,6 +24,7 @@ export function InlineApprovalCard({ isStreaming, ...props }: InlineApprovalCard
   const { t } = useTranslation();
   const { approval } = props;
   const answer = useApprovalAnswer(props);
+  const serverOf = useServerLabel();
   const baseId = useId();
   const titleId = `${baseId}-title`;
   const descriptionId = `${baseId}-question`;
@@ -36,7 +38,7 @@ export function InlineApprovalCard({ isStreaming, ...props }: InlineApprovalCard
     return (
       <ApprovalFrame
         {...frame}
-        {...approvalHeading(approval, t)}
+        {...approvalHeading(approval, t, serverOf)}
         destructive={isDestructiveApproval(approval)}
         messages={approval.message !== undefined}
       >

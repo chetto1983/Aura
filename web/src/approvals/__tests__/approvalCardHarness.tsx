@@ -3,6 +3,7 @@ import type { ComponentProps, ReactElement } from 'react';
 import { act, render } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { OPENING_PAUSE_MS } from '../openingPause';
+import { POLICY_TOOLS_KEY } from '../useApprovalPolicies';
 import type { Approval } from '../useApprovals';
 import { RequestCard } from './ThreadCards';
 
@@ -75,10 +76,21 @@ export function stubResolve(calls: ResolveCall[], fail = false, outcome = 'conti
   });
 }
 
-export function withClient(ui: ReactElement): ReactElement {
+/** A client that knows the agent's tools, as the chat's does before a card arrives: the mail server
+ * has its name on the connectors' page. */
+export function cardClient(): QueryClient {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
+  client.setQueryData(
+    [POLICY_TOOLS_KEY],
+    [{ name: MAIL_TOOL, title: 'Send a message', server: { en: 'Mail', it: 'Posta' } }],
+  );
+  return client;
+}
+
+export function withClient(ui: ReactElement): ReactElement {
+  const client = cardClient();
   return <QueryClientProvider client={client}>{ui}</QueryClientProvider>;
 }
 

@@ -102,6 +102,10 @@ type Spec struct {
 	DeclaresMessage bool     `json:"-"`
 	MessageFields   []string `json:"-"`
 	MessageUnless   []string `json:"-"`
+	// NamedBy pairs a Destructive MCP tool's id arguments with the arguments that name the same
+	// thing in words (_meta.named_by, set by the bridge). Its server refuses a call whose name is
+	// not that of the id, so an approval card shows the name alone. Runtime-only.
+	NamedBy map[string]string `json:"-"`
 	// Title is the human title an MCP server declares for the tool (Tool.Title, else
 	// Annotations.Title), in the server's own language; "" for a tool that declares none,
 	// built-ins included. An approval card's record keeps it. Runtime-only.

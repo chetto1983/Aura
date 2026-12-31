@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next';
 import { toolLabel } from '../chat/toolLabel';
+import { approvalEn } from '../i18n/resources.approval';
 import { argPairs, type ArgPair } from './approvalArgs';
 import {
   parseScheduledConsent,
@@ -132,27 +133,54 @@ function shellPairs(
   };
 }
 
-/** The title the tool's server declares, with the tool's code name under it to say whose title it
- * is; without one, a built-in's own name in words and any other code name; a plain "approval" when
- * the request names no tool. */
+/** The name of a message's argument in words; one the cockpit has no word for keeps its own. */
+export function messageField(name: string, t: TFunction): string {
+  return Object.hasOwn(approvalEn.approval.message.fields, name)
+    ? t(`approval.message.fields.${name}`)
+    : name;
+}
+
+/** A message's argument as a person reads it: its name in words, and a yes or a no. Any other call's
+ * is as the call has it. */
+export function shownPair(approval: Approval, { name, value }: ArgPair, t: TFunction): ArgPair {
+  if (approval.message === undefined) return { name, value };
+  return {
+    name: messageField(name, t),
+    value:
+      value === 'true' || value === 'false'
+        ? t(value === 'true' ? 'approval.message.yes' : 'approval.message.no')
+        : value,
+  };
+}
+
+/** The title the tool's server declares, with that server's name under it (`serverOf`) to say whose
+ * title it is; without one, a built-in's own name in words and any other code name; a plain "approval"
+ * when the request names no tool. A message that leaves has Aura's own title. */
 export function approvalHeading(
   approval: Approval,
   t: TFunction,
+  serverOf: (toolName: string) => string | undefined,
 ): { title: string; caption?: string } {
   if (approval.presentation?.key === SHELL_KEY) {
     return { title: t('approval.frame.shell'), caption: 'shell_exec' };
   }
   const tool = approval.presentation?.params.tool ?? '';
-  const title = approval.title ?? '';
+  const title =
+    approval.message === undefined ? (approval.title ?? '') : t('approval.message.title');
   if (title === '' || title === tool) {
     return { title: tool === '' ? t('approval.frame.approval') : toolLabel(tool, t, []) };
   }
-  return tool === '' ? { title } : { title, caption: tool };
+  const server = serverOf(tool);
+  return server === undefined ? { title } : { title, caption: server };
 }
 
 /** Says that an approval went while the person was still on it. */
 export function goneWords(approval: Approval, t: TFunction): string {
-  return [approvalHeading(approval, t).title, approval.recipients, t('approval.group.gone')]
+  return [
+    approvalHeading(approval, t, () => undefined).title,
+    approval.recipients,
+    t('approval.group.gone'),
+  ]
     .filter(Boolean)
     .join(' · ');
 }

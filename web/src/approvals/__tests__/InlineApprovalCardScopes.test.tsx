@@ -97,12 +97,12 @@ describe('InlineApprovalCard with gateway scopes', () => {
     expect(button('Answer').disabled).toBe(true);
   });
 
-  it('shows the title, the code name under it, and none of the machine words', () => {
+  it('shows the title, its server under it, and none of the machine words', () => {
     renderCard({ approval: mailApproval() });
     const card = screen.getByRole('form', { name: 'Send a message' });
     expect(screen.getByRole('heading', { name: 'Send a message' })).toBeTruthy();
-    expect(screen.getByText('mail__send_message')).toBeTruthy();
-    expect(card.textContent).not.toMatch(/WITHHELD|risk=|Review the scope|args:/);
+    expect(screen.getByText('Mail')).toBeTruthy();
+    expect(card.textContent).not.toMatch(/mail__|WITHHELD|risk=|Review the scope|args:/);
   });
 
   it.each(['', 'mail__send_message'])('with the title %j the code name alone heads it', (title) => {

@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useState, type ReactNode } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import '../../i18n/i18n';
 import { LEAD_CARD_ATTRIBUTE } from '../../chat/useHeldCard';
 import type { Approval } from '../useApprovals';
 import type { ApprovalResolution } from '../useThreadApprovals';
 import type { MessageDraft, ThreadMessageDrafts } from '../useThreadMessageDrafts';
+import { cardClient as client } from './approvalCardHarness';
 import { ThreadCards } from './ThreadCards';
 
 function approval(over: Partial<Approval> & Pick<Approval, 'token' | 'conversation_id'>): Approval {
@@ -35,12 +36,6 @@ function directiveResponse(outcome: string, remaining = 0): Response {
   return new Response(JSON.stringify({ outcome, remaining }), {
     status: 200,
     headers: { 'Content-Type': 'application/json' },
-  });
-}
-
-function client() {
-  return new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
 }
 

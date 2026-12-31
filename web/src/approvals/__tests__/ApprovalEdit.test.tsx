@@ -115,10 +115,12 @@ const lineAt = (index: number): HTMLElement => {
   return line;
 };
 const toggleOf = (index: number) =>
-  within(lineAt(index)).getByRole('button', { name: /^Send a message/ });
+  within(lineAt(index)).getByRole('button', { name: /^Message to send/ });
 const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name });
 const maybe = (name: string) => screen.queryByRole<HTMLButtonElement>('button', { name });
-const field = (name: string) => screen.getByLabelText<HTMLInputElement>(name);
+/** What the card calls the arguments these messages have. */
+const LABELS: Readonly<Record<string, string>> = { subject: 'Subject', body: 'Text' };
+const field = (name: string) => screen.getByLabelText<HTMLInputElement>(LABELS[name] ?? name);
 const values = () => screen.getByTestId('approval-args');
 async function press(name: string, ms = 10) {
   act(() => {
@@ -183,7 +185,7 @@ describe('a message corrected in its card', () => {
     const view = await show([mail('m1')]);
     await correct();
     fireEvent.keyDown(button('Other durations'), { key: 'Enter' });
-    fireEvent.click(screen.getByRole('menuitem', { name: /for this conversation/ }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /in this conversation/ }));
     await pass(10);
     expect(posts[0]?.body).toMatchObject({
       content: `gateway_scope:session:${MAIL_TOOL}`,
@@ -323,7 +325,7 @@ describe('a message corrected in its card', () => {
       await press('Edit');
       await press(name, 2000);
       expect(screen.getByText('Conversation busy: try again in a moment.')).toBeTruthy();
-      expect(screen.queryByLabelText('subject')).toBeNull();
+      expect(screen.queryByLabelText('Subject')).toBeNull();
       expect(button('Send').disabled).toBe(false);
       expect(button('Edit').getAttribute('aria-busy')).toBe('false');
     },
@@ -378,16 +380,16 @@ describe('a message corrected in its card', () => {
 
   it.each([
     ['busy', BUSY, 'Conversation busy: try again in a moment.'],
-    ['a refused empty text', refused('empty', 'body'), 'body: This field cannot be empty.'],
+    ['a refused empty text', refused('empty', 'body'), 'Text: This field cannot be empty.'],
     [
       'a refused long text',
       refused('too_long', 'body'),
-      'body: The text is too long. Shorten it and try again.',
+      'Text: The text is too long. Shorten it and try again.',
     ],
     [
       'any other refusal',
       refused('not_editable', 'subject'),
-      'subject: Your changes were not accepted and nothing was sent. Correct the text and try again.',
+      'Subject: Your changes were not accepted and nothing was sent. Correct the text and try again.',
     ],
     [
       'a refusal of no field',
@@ -473,7 +475,7 @@ describe('a message corrected in a shared card', () => {
     field('subject').focus();
     await pass(3000);
     expect(lineAt(0).textContent).toContain(i18n.t('approval.message.held'));
-    expect(within(lineAt(1)).getByLabelText<HTMLInputElement>('subject').value).toBe('Scritto');
+    expect(within(lineAt(1)).getByLabelText<HTMLInputElement>('Subject').value).toBe('Scritto');
     expect(document.activeElement).toBe(field('subject'));
     expect(toggleOf(2).getAttribute('aria-expanded')).toBe('false');
   });
@@ -487,7 +489,7 @@ describe('a message corrected in a shared card', () => {
     expect(field('subject')).toBe(typed);
     fireEvent.click(toggleOf(1));
     await pass(600);
-    expect(screen.queryByLabelText('subject')).toBeNull();
+    expect(screen.queryByLabelText('Subject')).toBeNull();
     fireEvent.click(toggleOf(0));
     await pass(600);
     expect(field('subject').value).toBe('Scritto');
@@ -505,7 +507,7 @@ describe('a message corrected in a shared card', () => {
     keepEdits(new Set(['m2']));
     await list(mail('m2', 'Ordine'));
     expect(lineAt(0).textContent).toContain('No longer waiting');
-    expect(screen.queryByLabelText('subject')).toBeNull();
+    expect(screen.queryByLabelText('Subject')).toBeNull();
     expect(within(lineAt(0)).queryByText('Scritto')).toBeNull();
     expect(posts).toEqual([]);
   });

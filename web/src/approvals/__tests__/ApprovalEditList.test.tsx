@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import i18n from '../../i18n/i18n';
 import { keepEdits } from '../messageEdits';
 import { APPROVALS_KEY, useApprovals, type Approval } from '../useApprovals';
-import { mail, MAIL_TOOL } from './approvalCardHarness';
+import { cardClient, mail, MAIL_TOOL } from './approvalCardHarness';
 import { ThreadCards } from './ThreadCards';
 
 // A message corrected while the page keeps reading which approvals still wait: the reads are
@@ -27,7 +27,7 @@ function listRead() {
 beforeEach(async () => {
   await i18n.changeLanguage('en');
   vi.useFakeTimers();
-  client = new QueryClient();
+  client = cardClient();
   lists = [];
   posts = [];
   vi.stubGlobal(
@@ -102,7 +102,7 @@ describe('a message corrected while the list is read', () => {
     await open(mail('m1'));
     await askAgain();
     await press('Edit');
-    fireEvent.change(screen.getByLabelText('subject'), { target: { value: 'Nuova' } });
+    fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 'Nuova' } });
     await press('Save', 600);
     await askAgain();
     expect(lists).toHaveLength(3);
@@ -123,14 +123,14 @@ describe('a message corrected while the list is read', () => {
 });
 
 describe('a card whose message was answered elsewhere', () => {
-  const GONE = 'Send a message · anna@x.test · No longer waiting';
+  const GONE = 'Message to send · anna@x.test · No longer waiting';
   const spoken = () => screen.getByRole('status');
 
   it('says so, in the thread and to a reader, when it goes with the text being written', async () => {
     await open(mail('m1'));
     expect(spoken().textContent).toBe('');
     await press('Edit');
-    fireEvent.change(screen.getByLabelText('subject'), { target: { value: 'Mai inviata' } });
+    fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 'Mai inviata' } });
     await askAgain();
     await answer(1);
     expect(screen.queryByTestId('approval-args')).toBeNull();
@@ -151,7 +151,7 @@ describe('a card whose message was answered elsewhere', () => {
     await open(mail('m1'), mail('m2'));
     await press('Edit');
     act(() => {
-      screen.getAllByRole('button', { name: /^Send a message/ })[1]?.click();
+      screen.getAllByRole('button', { name: /^Message to send/ })[1]?.click();
     });
     await pass(600);
     await askAgain();

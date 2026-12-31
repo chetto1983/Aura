@@ -131,8 +131,8 @@ afterEach(() => {
 describe('PendingRow', () => {
   it('opens in place on its card, one at a time and none by itself', async () => {
     show([anna, gita, event]);
-    const first = await row(/^Send a message.*Offerta/);
-    const second = await row(/^Send a message.*Gita/);
+    const first = await row(/^Messaggio da inviare.*Offerta/);
+    const second = await row(/^Messaggio da inviare.*Gita/);
     for (const toggle of [first, second]) expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(panel().queryByTestId('approval-args')).toBeNull();
 
@@ -242,7 +242,7 @@ describe('PendingRow', () => {
     const busy = i18n.t('approval.card.busy');
     expect(await panel().findByText(busy)).toBeInTheDocument();
     // Closed, the row still says it.
-    fireEvent.click(await row(/^Send a message/));
+    fireEvent.click(await row(/^Messaggio da inviare/));
     expect(panel().getByText(busy)).toBeInTheDocument();
     server.status = 200;
     await openRow(/Offerta/);
@@ -257,33 +257,33 @@ describe('PendingRow', () => {
     const reread = show([anna]);
     await openRow(/Offerta/);
     fireEvent.click(button('Modifica'));
-    fireEvent.change(await panel().findByLabelText('subject'), { target: { value: 'Nuova' } });
+    fireEvent.change(await panel().findByLabelText('Oggetto'), { target: { value: 'Nuova' } });
     server.waiting = [];
     await reread();
-    const said = await panel().findByText('Send a message · anna@x.test · Non più in attesa');
+    const said = await panel().findByText('Messaggio da inviare · anna@x.test · Non più in attesa');
     expect(said).not.toHaveClass('sr-only');
-    expect(panel().queryByLabelText('subject')).toBeNull();
+    expect(panel().queryByLabelText('Oggetto')).toBeNull();
   });
 
   it('says so too when the row was closed over that text', async () => {
     const reread = show([anna, gita]);
     await openRow(/Offerta/);
     fireEvent.click(button('Modifica'));
-    fireEvent.change(await panel().findByLabelText('subject'), { target: { value: 'Nuova' } });
+    fireEvent.change(await panel().findByLabelText('Oggetto'), { target: { value: 'Nuova' } });
     fireEvent.click(await row(/Gita/));
     server.waiting = [gita];
     await reread();
     expect(
-      await panel().findByText('Send a message · anna@x.test · Non più in attesa'),
+      await panel().findByText('Messaggio da inviare · anna@x.test · Non più in attesa'),
     ).not.toHaveClass('sr-only');
-    expect(await row(/^Send a message/)).toHaveAttribute('aria-expanded', 'true');
+    expect(await row(/^Messaggio da inviare/)).toHaveAttribute('aria-expanded', 'true');
   });
 
   it('shows the text that left, until the list is read again', async () => {
     show([anna]);
     await openRow(/Offerta/);
     fireEvent.click(button('Modifica'));
-    fireEvent.change(await panel().findByLabelText('subject'), { target: { value: 'Nuova' } });
+    fireEvent.change(await panel().findByLabelText('Oggetto'), { target: { value: 'Nuova' } });
     fireEvent.click(button('Salva'));
     await waitFor(() => {
       expect(button('Invia').disabled).toBe(false);
@@ -349,14 +349,14 @@ describe('one approval, in the thread and in the panel', () => {
     show([anna], <Thread />);
     await openRow(/Offerta/);
     fireEvent.click(thread().getByRole('button', { name: 'Modifica' }));
-    fireEvent.change(await thread().findByLabelText('subject'), { target: { value: 'Prima' } });
-    expect(panel().getByLabelText('subject')).toHaveValue('Prima');
+    fireEvent.change(await thread().findByLabelText('Oggetto'), { target: { value: 'Prima' } });
+    expect(panel().getByLabelText('Oggetto')).toHaveValue('Prima');
     expect(button('Invia').disabled).toBe(true);
     fireEvent.click(thread().getByRole('button', { name: 'Salva' }));
     expect(panel().getByTestId('approval-args')).toHaveTextContent('Prima');
 
     fireEvent.click(button('Modifica'));
-    fireEvent.change(panel().getByLabelText('subject'), { target: { value: 'Seconda' } });
+    fireEvent.change(panel().getByLabelText('Oggetto'), { target: { value: 'Seconda' } });
     fireEvent.click(button('Salva'));
     expect(thread().getByTestId('approval-args')).toHaveTextContent('Seconda');
 

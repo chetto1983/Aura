@@ -45,7 +45,7 @@ func CardRecipients(spec tools.Spec, raw json.RawMessage) string {
 // masksOnTheCard is whether the card shows any part of the value as the mask: the field itself,
 // an array's items, or a member, as the card's own rendering decides.
 func masksOnTheCard(value json.RawMessage, s secretSchema) bool {
-	shown, err := cardValue(bytes.TrimSpace(value), s)
+	shown, err := cardValue(bytes.TrimSpace(value), s, nil)
 	return err != nil || strings.Contains(shown, hiddenValue)
 }
 

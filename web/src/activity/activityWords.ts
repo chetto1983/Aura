@@ -159,6 +159,9 @@ export function approvalTitle(
 
 /** An approval that waits, by its title or, without one, by what it asks. */
 export function waitingTitle(approval: Approval, t: TFunction): string {
+  if (approval.message !== undefined) {
+    return approvalTitle({ ...approval, title: t('approval.message.title') }, t);
+  }
   return present(approval.title) ? approvalTitle(approval, t) : approvalQuestion(approval, t);
 }
 

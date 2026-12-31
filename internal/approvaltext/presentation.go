@@ -152,7 +152,7 @@ func RenderItalian(p Presentation, fallback string) (string, bool) {
 	}
 	switch p.Key {
 	case GatewayKey:
-		return renderGatewayItalian(p.Params)
+		return renderGatewayItalian(p)
 	case ShellKey:
 		//nolint:misspell // "comando" is the correct Italian noun, not English "commando".
 		return fmt.Sprintf("Approva il comando shell_exec?\ndirectory: %s\ncomando:\n%s\nsha256: %s", p.Params["cwd"], p.Params["command"], p.Params["digest"]) +

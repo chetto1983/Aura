@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { approvalPairs, approvalQuestion } from './approvalQuestion';
+import { approvalPairs, approvalQuestion, shownPair } from './approvalQuestion';
 import { ScheduledConsentCard } from './ScheduledConsentCard';
 import { parseScheduledConsent } from './scheduledConsent';
 import type { Approval } from './useApprovals';
@@ -36,7 +36,7 @@ export function ApprovalValues({ approval, field }: ApprovalValuesProps) {
   }
   const { tail } = parts;
   const pairs = parts.pairs.map((pair) => ({
-    ...pair,
+    ...shownPair(approval, pair, t),
     field: field?.(pair.name),
     // While they are written in, the fields themselves say which values change.
     edited: field === undefined && approval.message?.edited?.includes(pair.name) === true,

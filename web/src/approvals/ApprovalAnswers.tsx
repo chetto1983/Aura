@@ -4,6 +4,7 @@ import { ChevronDown } from 'lucide-react';
 import { ariaInvalid } from '../a11y/aria';
 import { QuestionFooter } from '../questions/QuestionCard';
 import { QuestionOptions } from '../questions/QuestionOptions';
+import { messageField } from './approvalQuestion';
 import {
   failureOf,
   isDestructiveApproval,
@@ -31,11 +32,14 @@ import { cn } from '@/lib/utils';
  * gateway ships a stable code plus an English fallback label; a scope it does not
  * recognise falls back to that label rather than rendering a raw code.
  */
-function useScopeLabel(): (option: ApprovalOption) => string {
+function useScopeLabel(approval: Approval): (option: ApprovalOption) => string {
   const { t } = useTranslation();
   return (option) => {
     const choice = parseScopeChoice(option.value);
     if (choice === null) return option.label;
+    if (approval.message !== undefined && choice.scope !== 'once') {
+      return t(`approval.message.${choice.scope}`);
+    }
     return t(`approval.scope.${choice.scope}`, { subject: choice.subject });
   };
 }
@@ -58,7 +62,7 @@ interface ApprovalAnswersProps extends AnswersProps {
  */
 export function ApprovalAnswers({ approval, answer, armed = true, edit }: ApprovalAnswersProps) {
   const { t } = useTranslation();
-  const scopeLabel = useScopeLabel();
+  const scopeLabel = useScopeLabel(approval);
   const labelId = useId();
   const options = parseOptions(approval.options);
   const once = offersOnlyScopes(options)
@@ -162,7 +166,7 @@ export function ApprovalReply({
   cancel,
 }: ApprovalReplyProps) {
   const { t } = useTranslation();
-  const scopeLabel = useScopeLabel();
+  const scopeLabel = useScopeLabel(approval);
   const fieldId = useId();
   const [freeText, setFreeText] = useState('');
   // An index, not a value: nothing makes two options' values distinct.
@@ -262,7 +266,9 @@ export function FailedAnswer({ error }: { readonly error: Error | null }) {
   const { t } = useTranslation();
   if (error === null) return null;
   const { words, field } = failureOf(error);
-  return <CardAlert>{field === '' ? t(words) : `${field}: ${t(words)}`}</CardAlert>;
+  return (
+    <CardAlert>{field === '' ? t(words) : `${messageField(field, t)}: ${t(words)}`}</CardAlert>
+  );
 }
 
 /** What went wrong at a card that still waits. */

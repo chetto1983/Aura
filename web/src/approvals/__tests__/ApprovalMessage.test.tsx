@@ -104,10 +104,10 @@ describe('an approval that is a message', () => {
     renderCard({ approval: mail('m1', 'Offerta') });
     fireEvent.keyDown(button('Other durations'), { key: 'Enter' });
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
-      'Approve mail__send_message for this conversation',
-      'Always approve mail__send_message, tasks included',
+      "Don't ask again for messages like this, in this conversation",
+      "Don't ask again for messages like this, tasks included",
     ]);
-    fireEvent.click(screen.getByRole('menuitem', { name: /for this conversation/ }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /in this conversation/ }));
     expect((await screen.findAllByText('Sent')).length).toBeGreaterThan(0);
   });
 
@@ -117,9 +117,9 @@ describe('an approval that is a message', () => {
     expect(first.textContent).not.toContain('Offerta quadri');
     expect(within(first).getByText('for m1')).toBeTruthy();
     expect(within(second).getByRole('button').textContent).toBe(
-      'Send a messageanna@x.testOrdine 42',
+      'Message to sendanna@x.testOrdine 42',
     );
-    expect(within(third).getByRole('button').textContent).toBe('Send a messageanna@x.test');
+    expect(within(third).getByRole('button').textContent).toBe('Message to sendanna@x.test');
   });
 
   it('a message and a deletion in one card each keep their own words', async () => {
@@ -128,7 +128,7 @@ describe('an approval that is a message', () => {
     vi.stubGlobal('fetch', stubResolve(calls, false, 'pending'));
     await press('Send');
     // Nothing has left yet: the turn waits for the other two.
-    expect(items()[0]?.textContent).toBe(`Send a messageanna@x.testOfferta quadri${held()}`);
+    expect(items()[0]?.textContent).toBe(`Message to sendanna@x.testOfferta quadri${held()}`);
 
     expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
     expect(screen.queryByRole('button', { name: "Don't send" })).toBeNull();
@@ -139,8 +139,8 @@ describe('an approval that is a message', () => {
     vi.stubGlobal('fetch', stubResolve(calls));
     await press("Don't send");
     // The last one stays open, on the values that were not sent.
-    expect(items()[2]?.textContent).toMatch(/^Send a messageanna@x\.testNot sent.*for m2$/);
-    expect(items()[0]?.textContent).toBe('Send a messageanna@x.testOfferta quadriSent');
+    expect(items()[2]?.textContent).toMatch(/^Message to sendanna@x\.testNot sent.*for m2$/);
+    expect(items()[0]?.textContent).toBe('Message to sendanna@x.testOfferta quadriSent');
     expect(calls.map(({ url, body }) => `${body.action} ${url.split('/').at(-2) ?? ''}`)).toEqual([
       'accept m1',
       'decline deletion',
@@ -271,5 +271,31 @@ describe('an approval that is a message', () => {
     expect(spoken()).toBe('Answered.');
     await press("Don't send");
     expect(spoken()).toBe('Not sent');
+  });
+
+  it('has a person’s words: the service, its parts, a yes; a part with no word keeps its name', async () => {
+    await i18n.changeLanguage('it');
+    const args =
+      'original_subject: Preventivo\nfrom: io@x.test\nrecipients: anna@x.test\nbody: Ciao\nno_quote: true\nsurprise: 7';
+    await show({
+      ...mail('m1', 'Ciao'),
+      presentation: {
+        key: 'approval.gateway.mutation',
+        params: { tool: 'mail__send_message', risk: 'destructive', args },
+      },
+    });
+    expect(screen.getByRole('heading').textContent).toBe('Messaggio da inviare');
+    expect(screen.getByText('Posta')).toBeTruthy();
+    const shown = screen.getByTestId('approval-args');
+    expect([...shown.querySelectorAll('dt')].map((dt) => dt.textContent)).toEqual([
+      'Mail originale',
+      'Da',
+      'A',
+      'Testo',
+      'Senza il testo originale',
+      'surprise',
+    ]);
+    expect(within(shown).getByText('sì')).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/mail__|original_subject|Send a message/);
   });
 });

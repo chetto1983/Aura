@@ -344,7 +344,9 @@ it('names a built-in tool in words, wherever its approval is listed', async () =
       params: { tool: 'skill_manage', risk: 'destructive', args: 'action: delete\nname: fatture' },
     },
   });
-  expect(approvalHeading(row, i18n.t)).toEqual({ title: 'Gestione delle competenze' });
+  expect(approvalHeading(row, i18n.t, () => undefined)).toEqual({
+    title: 'Gestione delle competenze',
+  });
   expect(approvalTitle(row, i18n.t)).toBe('Gestione delle competenze');
   expect(approvalTitle({ toolName: 'skill_manage', recipients: 'x@example.net' }, i18n.t)).toBe(
     'Gestione delle competenze · a x@example.net',

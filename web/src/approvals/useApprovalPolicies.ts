@@ -38,7 +38,7 @@ export interface PolicyTool {
 }
 
 export const APPROVAL_POLICIES_KEY = 'approval-policies';
-const POLICY_TOOLS_KEY = 'approval-policy-tools';
+export const POLICY_TOOLS_KEY = 'approval-policy-tools';
 
 const POLICIES_PATH = '/api/approvals/policies';
 
