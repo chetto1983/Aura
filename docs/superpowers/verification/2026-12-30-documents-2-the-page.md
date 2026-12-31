@@ -147,5 +147,9 @@ account, one after the other as online.
 - **A paper deleted, brought back and deleted again at once:** one time in 12 the page answers "What you were using is no longer there. Reload the page.", while the ingest takes the first delete in. The
   spec now loads the page again, as a person would.
 - **Repeated after the fixes:** shortcuts 16 of 16, the trash without its search and its timed purge 8 of 8, saved views 20 of 20, the 390 px parts of the workflow and of the search 6 of 6.
+- **The online run of `473062dc1`** was red on the shortcuts alone: after the search the list stayed empty for 5 s. The searches were not slow: 25 ms each on the VM, and 191 searches typed and corrected at many
+  speeds all ended well. The browser held them back. The job's own TLS proxy spoke HTTP/1.1, where a browser opens six connections to a host. The job has no box to draw pictures with, and its log
+  shows drawings failing late, right after the two tries: pictures waiting for their turn most likely held all six. With every picture held for 9 s on the VM the same line failed 3 times of 3 over HTTP/1.1 and passed 3 of 3 over HTTP/2, which is what caddy and Cloudflare
+  speak to a person's browser (both asked). The proxy speaks HTTP/2 now, and a failed job keeps what the page showed.
 - **Not explained:** once online, at 390 px, a saved view's "More options" was found twice. It did not come back in 54 slow openings. The spec now looks in the drawer, which is what a phone shows.
 - **Not proven here:** the specs that need the `aura` command or a second identity (trash, survival, filters, first import, isolation) and the native media one. They run online.
