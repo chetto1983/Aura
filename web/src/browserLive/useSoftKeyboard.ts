@@ -118,10 +118,8 @@ export function useSoftKeyboard({
   // It goes with the focus of the page.
   const over =
     raised && focused ? { ...raised, field: focused, free: focused.kind === 'frame' } : raised;
-  const asked = useRef<Raised | null>(null);
   const kind = useRef<FieldKind>('frame');
   const typed = useRef(FILLER);
-  const raisedAt = useRef(0);
   const sawFocus = useRef(false);
   const lastTap = useRef<LastTap | null>(null);
   const shown = space !== null && space.visible < space.height;
@@ -133,7 +131,6 @@ export function useSoftKeyboard({
   };
 
   const raise = (next: Raised) => {
-    asked.current = next;
     kind.current = next.field?.kind ?? 'frame';
     const input = kind.current === 'password' ? password.current : text.current;
     if (input === null) return;
@@ -143,7 +140,7 @@ export function useSoftKeyboard({
     input.disabled = false;
     startAfresh(input);
     input.focus({ preventScroll: true });
-    raisedAt.current = performance.now();
+    setRaised(next);
     sawFocus.current = false;
   };
 
@@ -159,7 +156,6 @@ export function useSoftKeyboard({
       // The focus is there with no keyboard in sight: only a new one asks for it again.
       if (!shown) lower();
       raise({ field, tap: point, free: false });
-      setRaised(asked.current);
       sawFocus.current = field === focused;
     } else if (over?.free) setRaised({ ...over, tap: point });
     else lower();
@@ -171,8 +167,8 @@ export function useSoftKeyboard({
   };
 
   const hear = useEffectEvent(() => {
-    const settling = (at = -Infinity) => performance.now() - at < SETTLE_MS;
-    const tapped = settling(lastTap.current?.at) ? lastTap.current : null;
+    const last = lastTap.current;
+    const tapped = last !== null && performance.now() - last.at < SETTLE_MS ? last : null;
     if (raised === null) {
       // The tap opened a field that nobody could know of, as a search box is. Chrome on Android
       // still opens the keyboard now; elsewhere the next tap on the field does.
@@ -184,11 +180,21 @@ export function useSoftKeyboard({
       if (old) return;
       if (focused.kind !== kind.current) raise({ ...raised, field: focused });
       sawFocus.current = true;
-    } else if (fields && !raised.free && (sawFocus.current || !settling(raisedAt.current))) lower();
+    } else if (fields && !raised.free && (sawFocus.current || tapped === null)) lower();
   });
   useEffect(() => {
     hear();
   }, [fields]);
+  useEffect(() => {
+    if (raised === null) return undefined;
+    // A page whose focus the tap did not change says nothing more.
+    const settled = setTimeout(() => {
+      hear();
+    }, SETTLE_MS);
+    return () => {
+      clearTimeout(settled);
+    };
+  }, [raised]);
 
   const putAway = useEffectEvent(lower);
   useLayoutEffect(() => {
@@ -228,9 +234,6 @@ export function useSoftKeyboard({
       typed.current = input.value;
       const long = input.value.length > LONGEST && !e.nativeEvent.isComposing;
       if (input === password.current || long || !input.value.startsWith(FILLER)) startAfresh(input);
-    },
-    onFocus: () => {
-      setRaised(asked.current);
     },
     onBlur: (e: FocusEvent<HTMLInputElement>) => {
       e.currentTarget.value = '';

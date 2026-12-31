@@ -43,6 +43,18 @@ describe('typedSince', () => {
     expect(typedSince(`${FILLER}abc`, 'Segreta1')).toEqual({ deleted: 3, inserted: 'Segreta1' });
   });
 
+  it('begins with a space, as no password does, and ends with one', () => {
+    expect(FILLER.startsWith(' ')).toBe(true);
+    // After any other sign Gboard takes the word for begun, and suggests nothing (seen 2026-12-31).
+    expect(FILLER.endsWith('_ ')).toBe(true);
+    expect(typedSince(FILLER, `${FILLER} `)).toEqual({ deleted: 0, inserted: ' ' });
+  });
+
+  it('is deleted a word at a time by a keyboard that deletes so', () => {
+    expect(typedSince(FILLER, FILLER.slice(0, -2))).toEqual({ deleted: 2, inserted: '' });
+    expect(typedSince(`${FILLER}torino`, FILLER)).toEqual({ deleted: 6, inserted: '' });
+  });
+
   it('has something for Backspace to delete when nothing was typed', () => {
     expect(typedSince(FILLER, FILLER.slice(0, -1))).toEqual({ deleted: 1, inserted: '' });
     expect(typedSince(FILLER, '')).toEqual({ deleted: FILLER.length, inserted: '' });

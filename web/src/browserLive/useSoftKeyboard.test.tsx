@@ -10,7 +10,15 @@ import {
   picture,
   stage,
 } from '../test/browserLiveView';
-import { finger, frame, layOut, line, resizeSpace, settlePosts } from '../test/liveBrowser';
+import {
+  finger,
+  frame,
+  layOut,
+  line,
+  refused,
+  resizeSpace,
+  settlePosts,
+} from '../test/liveBrowser';
 import { FILLER } from './softKeyboard';
 
 const SEARCH = { x: 20, y: 60, width: 300, height: 40, kind: 'search' };
@@ -92,7 +100,7 @@ describe('a tap', () => {
   it('on a password takes the field that shows and keeps nothing', () => {
     tapOn(PASSWORD);
     expect(document.activeElement).toBe(password());
-    expect(password().getAttribute('autocomplete')).toBe('current-password');
+    expect(password().getAttribute('autocomplete')).toBe('one-time-code');
     expect(text().getAttribute('autocomplete')).toBeNull();
   });
 
@@ -209,6 +217,17 @@ describe('the page’s focus', () => {
 });
 
 describe('the keyboard button', () => {
+  it('is back with every new control, until the fields are told again', async () => {
+    const view = await openViewInControl();
+    fields(null, SEARCH);
+    view.live.reply.mockImplementationOnce(() => refused('not_in_control'));
+    tap(180, 300);
+    await screen.findByText('Lavora Aura');
+    fireEvent.click(button('Prendi il controllo'));
+    await screen.findByRole('button', { name: 'Riconsegna' });
+    expect(keyboardButton()).not.toBeNull();
+  });
+
   it('is there only with no word of the fields, or with the focus in another site’s frame', async () => {
     await openViewInControl();
     expect(keyboardButton()).not.toBeNull();
@@ -399,6 +418,30 @@ describe('the page above the keyboard', () => {
     tap(100, 500);
     resizeSpace(360, 340);
     expect(moved()).toBe('translateY(-184px)');
+  });
+
+  it('goes away by itself when it was opened on nothing', () => {
+    const wait = (ms: number) => {
+      act(() => {
+        vi.advanceTimersByTime(ms);
+      });
+    };
+    tapOn(EMAIL);
+    wait(1499);
+    expect(document.activeElement).toBe(text());
+    wait(1);
+    expect(document.activeElement).toBe(stage());
+
+    tapOn(EMAIL);
+    fields(EMAIL, EMAIL);
+    wait(5000);
+    expect(document.activeElement).toBe(text());
+
+    line({ type: 'fields' });
+    tap(180, 300);
+    fireEvent.click(button('Mostra tastiera'));
+    wait(5000);
+    expect(document.activeElement).toBe(text());
   });
 
   it('gives the keyboard up when the phone puts it away with a key of its own', () => {

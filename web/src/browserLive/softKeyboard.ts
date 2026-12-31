@@ -86,9 +86,11 @@ export function fieldAt({ focused, editable }: PageFields, point: PagePoint): Pa
 /**
  * What the hidden field holds before anything is typed: something for Backspace to delete, since a
  * phone's keyboard says nothing about a deletion in an empty field. It is made of short words, for a
- * held Backspace that comes to delete word by word, and no password begins with its space.
+ * held Backspace that comes to delete word by word. No password begins with a space, as it does, and
+ * it ends with one because Gboard, tried on a phone on 2026-12-31, suggests nothing for a word that
+ * begins right after another sign.
  */
-export const FILLER = ' _'.repeat(16);
+export const FILLER = ` ${'_ '.repeat(16)}`;
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 const EMOJI = /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20E3/u;
@@ -103,7 +105,7 @@ function backspaceSteps(text: string): string[] {
 /**
  * What the page must receive for the hidden field to have gone from `before` to `after`: that many
  * Backspaces, then the text. A value without the filler's beginning was put in whole by the phone,
- * as a saved password is: it takes the place of what was typed, and the page never had the filler.
+ * not typed: it takes the place of what was typed, and the page never had the filler.
  */
 export function typedSince(before: string, after: string): { deleted: number; inserted: string } {
   const whole = after !== '' && !after.startsWith(FILLER.charAt(0));

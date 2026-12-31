@@ -60,11 +60,23 @@ let closing = false;
 let opened = false;
 ws.onerror = () => closing || fail(opened ? "stream_closed" : "stream_unreachable");
 ws.onclose = () => (closing ? process.exit(0) : fail("stream_closed"));
-// The daemon tells every stream each command it runs, and its result. Those of the readings of the
-// fields, below, are this process's own business: they carry its id.
+// The daemon tells every stream each command it runs, its result, and the tabs again, changed or not.
+// Those of the readings of the fields, below, are this process's own business: they carry its id.
 const FIELDS_ID = "aura-fields";
-ws.onmessage = (ev) => {
-  if (!ev.data.includes(FIELDS_ID)) process.stdout.write(ev.data + "\n");
+let lastTabs = "";
+let navigated = () => {};
+ws.onmessage = ({ data }) => {
+  if (data.includes(FIELDS_ID)) return;
+  if (!data.includes('"type":"frame"')) {
+    const msg = JSON.parse(data);
+    if (msg.type === "url") navigated();
+    if (msg.type === "tabs") {
+      const tabs = JSON.stringify(msg.tabs);
+      if (tabs === lastTabs) return;
+      lastTabs = tabs;
+    }
+  }
+  process.stdout.write(data + "\n");
 };
 await new Promise((resolve) => {
   ws.onopen = () => {
@@ -240,22 +252,37 @@ const AFTER_INPUT_MS = 100;
 const IN_USE_MS = 500;
 const UNTOUCHED_MS = 2500;
 const LEFT_ALONE_MS = 5000;
+// agent-browser replaces a tab with a blank one when two commands in a row have waited 30 s for it
+// (browser.rs, handle_command_timeout). So a page that kept a reading waiting this long is read again
+// only once the person or the page has moved.
+const STALLED_MS = 10_000;
+// A reading also keeps the browser alive. For a phone left in control there are no more of them, and
+// three minutes later the browser closes (agent-browser.sh), with this view and its control.
+const FORGOTTEN_MS = 10 * 60_000;
 let touchedAt = 0;
 let wake = () => {};
 const touched = () => {
   touchedAt = performance.now();
   wake();
 };
-const pause = (readAt) =>
+const pause = (readAt, stalled) =>
   new Promise((resolve) => {
     const now = performance.now();
-    const due = now + (now - touchedAt < LEFT_ALONE_MS ? IN_USE_MS : UNTOUCHED_MS);
-    let timer = setTimeout(resolve, due - now);
-    wake = () => {
+    const untouched = now - touchedAt;
+    const forgotten = untouched > FORGOTTEN_MS;
+    let due = now + (untouched < LEFT_ALONE_MS ? IN_USE_MS : UNTOUCHED_MS);
+    if (stalled || forgotten) due = Infinity;
+    let timer;
+    const rest = (ms) => {
       clearTimeout(timer);
-      timer = setTimeout(resolve, Math.min(AFTER_INPUT_MS, due - performance.now()));
+      timer = setTimeout(resolve, Math.min(ms, due - performance.now()));
     };
-    if (touchedAt > readAt) wake();
+    wake = () => {
+      if (due === Infinity) due = performance.now() + IN_USE_MS;
+      rest(AFTER_INPUT_MS);
+    };
+    if (due !== Infinity) rest(touchedAt > readAt ? AFTER_INPUT_MS : due);
+    navigated = stalled && !forgotten ? wake : () => {};
   });
 
 // One reading at a time, beside everything else: while the page is stuck it waits, and what a person
@@ -268,13 +295,14 @@ const watchFields = async (mine) => {
   while (watch === mine) {
     const readAt = performance.now();
     const fields = await readFields();
+    const stalled = performance.now() - readAt > STALLED_MS;
     const line = JSON.stringify({ type: "fields", ...fields });
-    if (watch === mine && line !== last && (fields !== null || missed)) {
+    if (watch === mine && line !== last && (fields !== null || missed || stalled)) {
       process.stdout.write(line + "\n");
       last = line;
     }
     missed = fields === null;
-    await pause(readAt);
+    await pause(readAt, stalled);
   }
 };
 const hold = (msg) => {

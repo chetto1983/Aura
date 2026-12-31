@@ -3,11 +3,15 @@
 package main
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"os"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/chetto1983/aura/internal/sandbox/usersandbox"
 )
 
 // Where a page takes text, as a phone's view hears it, on the real image and through the server's
@@ -221,4 +225,36 @@ func TestBrowserFieldsWaitBehindADialog(t *testing.T) {
 		t.Fatalf("the view of a stuck page took %s to close", took)
 	}
 	v.run("dialog accept")
+}
+
+// A reading is a command, and a command keeps the browser alive and can cost it its tab. After one
+// that found the page stuck there is no other until the person or the page moves, and none for a
+// phone that nobody has touched for ten minutes.
+func TestBrowserFieldsAreLeftAlone(t *testing.T) {
+	ctx, router, h := liveBox(t)
+	script, err := os.ReadFile("testdata/browser_relay_rest.mjs")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := router.Exec(ctx, h, usersandbox.ExecRequest{Command: "agent-browser --session rest open 'data:text/html,<input>' >&2 && echo " +
+		base64.StdEncoding.EncodeToString(script) + " | base64 -d > /tmp/rest.mjs && node /tmp/rest.mjs rest"})
+	if err != nil || res.ExitCode != 0 {
+		t.Fatalf("err=%v code=%d out=%s err=%s", err, res.ExitCode, res.Stdout, res.Stderr)
+	}
+	var seen struct {
+		Held, Stalled, StalledThenKey, StalledThenPage, Forgotten, ForgottenThenPage, ForgottenThenKey int
+		Tabs, TabsTold, TabsTwice                                                                      int
+	}
+	if err := json.Unmarshal(res.Stdout, &seen); err != nil {
+		t.Fatalf("%v: %s", err, res.Stdout)
+	}
+	if seen.Held == 0 || seen.StalledThenKey == 0 || seen.StalledThenPage == 0 || seen.ForgottenThenKey == 0 {
+		t.Errorf("the readings did not begin again: %+v", seen)
+	}
+	if seen.Stalled != 0 || seen.Forgotten != 0 || seen.ForgottenThenPage != 0 {
+		t.Errorf("the page was read when it was to be left alone: %+v", seen)
+	}
+	if seen.Tabs == 0 || seen.TabsTwice != 0 || seen.TabsTold <= seen.Tabs {
+		t.Errorf("the tabs were told again unchanged, or never: %+v", seen)
+	}
 }

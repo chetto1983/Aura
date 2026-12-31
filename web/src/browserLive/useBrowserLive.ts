@@ -49,8 +49,13 @@ const initial: LiveState = {
   fields: null,
 };
 
+/** The page is no longer this person's, and nothing more is told of its fields. */
+function letGo(state: LiveState): LiveState {
+  return { ...state, driving: false, fields: null };
+}
+
 function ended(state: LiveState, reason: string): LiveState {
-  return state.phase === 'ended' ? state : { ...state, phase: 'ended', reason, driving: false };
+  return state.phase === 'ended' ? state : { ...letGo(state), phase: 'ended', reason };
 }
 
 function sessionPath(session: string): string {
@@ -149,17 +154,16 @@ export function useBrowserLive(session: string): {
         let res = await ask();
         if (lost(route, res)) res = await ask();
         const accepted = res?.ok === true;
-        if (accepted && route === 'control') {
-          const driving = body.held === true;
-          // The fields of a page just taken may be here before this answer.
-          setState((s) =>
-            s.phase === 'ended' ? s : { ...s, driving, fields: driving ? s.fields : null },
-          );
-        }
+        if (accepted && route === 'control')
+          setState((s) => {
+            if (s.phase === 'ended') return s;
+            // The fields of a page just taken may be here before this answer.
+            return body.held === true ? { ...s, driving: true } : letGo(s);
+          });
         // A size that is refused leaves the page as it is, and nothing is said.
         if (res?.status === 409 && route !== 'view') {
           const handedBack = (await refusal(res)) === 'not_in_control';
-          setState((s) => (handedBack ? { ...s, driving: false } : ended(s, 'taken_over')));
+          setState((s) => (handedBack ? letGo(s) : ended(s, 'taken_over')));
         }
         done?.(accepted);
       };
