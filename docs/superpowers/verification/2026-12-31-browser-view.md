@@ -111,3 +111,9 @@ in the code a picture that could freeze in silence there; it did not happen on t
 | ten letters typed at once | 0.9 s | 0.09 s |
 | a suggestion of ten letters | 3.1 s | 0.13 s |
 | Backspace held for 1.5 s | 1.9 s | 0.2 s |
+
+## Published
+
+`336435dc0` on 2026-12-31 at 21:30, with two corrections of tests after it (`aba0fbee2`, `3442c79e6`: the back arrow's route had no entry in the gate on unsafe
+routes, and the ChatGPT page test's fixture did not speak the stream's new first line). Measured by CI on `aba0fbee2`: owned coverage 89.3 %, the box tests on a
+real image green. The lab VM restarted on the published images at 21:47, healthy, and the phone opened Aura on them.
