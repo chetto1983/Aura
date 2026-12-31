@@ -16,7 +16,7 @@ import (
 // restore/launch flags and filesystem destinations would bypass the browser boundary.
 var browserArgumentFields = map[string]string{
 	"tools_profiles": "", "get_url": "", "get_title": "", "back": "", "forward": "", "reload": "", "tab_list": "",
-	"open": "url headed", "read": "url filter llms outline raw readTimeoutMs requireMd",
+	"open": "url", "read": "url filter llms outline raw readTimeoutMs requireMd",
 	"snapshot": "compact delta full includeUrls interactive depth selector",
 	"click":    "human newTab selector", "fill": "selector text", "type": "clear delayMs selector text",
 	"press": "key", "check": "selector", "uncheck": "selector", "select": "selector values",

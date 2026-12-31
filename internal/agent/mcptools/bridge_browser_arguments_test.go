@@ -42,6 +42,14 @@ func TestBrowserArgumentsAreAnAllowlist(t *testing.T) {
 	}
 }
 
+// A browser with a window never closes when idle, and its window under Xvfb gives the page 620x197
+// at the live view's sharpness (prd.md §12).
+func TestABrowserIsNeverOpenedWithAWindow(t *testing.T) {
+	if err := validateBrowserArguments("agent_browser_open", map[string]any{"url": "https://example.com/", "headed": true}); err == nil {
+		t.Fatal("open was admitted with headed")
+	}
+}
+
 func TestBrowserEvalRequiresDestructiveApproval(t *testing.T) {
 	if browserRecipeActions["agent_browser_eval"] != mcpActionDestructive {
 		t.Fatal("eval must require destructive approval")
