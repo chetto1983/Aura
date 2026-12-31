@@ -262,7 +262,6 @@ func TestAWorkersQuestionIsWrittenOnce(t *testing.T) {
 	}
 }
 
-// The question could not be sent when the worker asked: the turn that ends shows it.
 func TestTwoWorkersQuestionsAreWrittenOnceEach(t *testing.T) {
 	resume := &fakeResume{}
 	tg, bot := jobChannel(nil, resume)
@@ -282,6 +281,37 @@ func TestTwoWorkersQuestionsAreWrittenOnceEach(t *testing.T) {
 	}
 }
 
+// Two workers ask at the same moment, and the second one's reading of the open questions is from before
+// the first one's: it does not make the first question new again.
+func TestAQuestionStaysShownWhateverAnotherReadingSays(t *testing.T) {
+	resume := &fakeResume{}
+	tg, bot := jobChannel(nil, resume)
+	workerAsks(t, tg, resume)
+	other := askedByAWorker
+	other.Token, other.Question, other.OwningWorkerID = "hotel", "Quale hotel?", "w-2"
+	resume.pending = []askuser.Pending{other}
+	if mine, err := tg.ShowPause(t.Context(), jobOwner, convID(jobChat), other.Token); !mine || err != nil {
+		t.Fatalf("show = %v, %v", mine, err)
+	}
+	resume.pending = []askuser.Pending{askedByAWorker, other}
+	tg.showTurn(t.Context(), bot, jobChat, saysThat("Ti faccio sapere."), false)
+	if n := textsWith(bot, "Quale zona?"); n != 1 {
+		t.Fatalf("the first question was written %d times: %+v", n, bot.recorded())
+	}
+}
+
+// An answer brings up the next question, a worker's: the turns that end after it do not repeat it.
+func TestTheNextQuestionIsWrittenOnce(t *testing.T) {
+	resume := &fakeResume{pending: []askuser.Pending{askedByAWorker}}
+	tg, bot := jobChannel(nil, resume)
+	tg.promptPendingPause(t.Context(), bot, jobChat)
+	tg.showTurn(t.Context(), bot, jobChat, saysThat("Altro."), false)
+	if n := textsWith(bot, "Quale zona?"); n != 1 {
+		t.Fatalf("the question was written %d times: %+v", n, bot.recorded())
+	}
+}
+
+// The question could not be sent when the worker asked: the turn that ends shows it.
 func TestAWorkersQuestionThatWasNotSentIsShownByTheTurn(t *testing.T) {
 	resume := &fakeResume{}
 	tg, bot := jobChannel(nil, resume)

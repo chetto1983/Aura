@@ -244,9 +244,9 @@ type Telegram struct {
 	// consumed (and cleared) when the pause resolves. Guarded by mu.
 	pausePrompts map[int64]*tele.Message
 
-	// workerAsks holds, by chat and pause token, the open questions of background workers that the chat
-	// was shown: the worker itself shows one, and so does a turn that ends. Guarded by mu.
-	workerAsks map[int64]map[string]struct{}
+	// workerAsks holds the pause tokens of the background workers' questions that a chat was shown: the
+	// worker itself shows one, and so does a turn that ends. Guarded by mu.
+	workerAsks map[string]struct{}
 
 	// deliverBot / deliverResolver are unexported test seams for Deliver (Phase 20
 	// R3): a recording botSender + a stubbed identity→account resolver so the deliver

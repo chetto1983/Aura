@@ -125,36 +125,44 @@ func (t *Telegram) notifyHitlSubmitError(c tele.Context, chatID int64, submitErr
 // promptPendingPause renders the FIRST unresolved pause for the chat (if any) as an
 // inline keyboard / ForceReply — the channel-side RENDER half of HITL, counterpart to
 // the resolve half (onCallback/onText). The answer legs call it to surface the NEXT FIFO
-// pause when one answer still leaves others pending. A nil Resume seam or a cancelled ctx
-// makes it inert, and with no pending pause hitl.prompt is a no-op.
+// pause when one answer still leaves others pending, shown before or not. A nil Resume seam
+// or a cancelled ctx makes it inert.
 func (t *Telegram) promptPendingPause(ctx context.Context, bot botSender, chatID int64) {
-	if t.deps.Resume == nil || ctx.Err() != nil {
-		return
+	if pending := t.pendingPauses(ctx, chatID); len(pending) > 0 {
+		t.claimWorkerAsk(pending[0])
+		t.showClaimed(ctx, bot, chatID, pending[0])
 	}
-	prompt := newHitl(t.deps.Resume, nil).prompt(ctx, bot, chatID, convID(chatID))
-	t.trackPausePrompt(chatID, prompt)
 }
 
 // promptAfterTurn is promptPendingPause for a turn that ended: it shows the pause that suspended the
 // loop, and stays silent when all that waits is a worker's question the chat was already shown.
 func (t *Telegram) promptAfterTurn(ctx context.Context, bot botSender, chatID int64) {
-	if t.deps.Resume == nil || ctx.Err() != nil {
+	pending := t.pendingPauses(ctx, chatID)
+	if len(pending) == 0 {
 		return
+	}
+	first := pending[0]
+	if !t.claimWorkerAsk(first) && !slices.ContainsFunc(pending, func(p askuser.Pending) bool { return p.OwningWorkerID == "" }) {
+		return
+	}
+	t.showClaimed(ctx, bot, chatID, first)
+}
+
+// pendingPauses reads the chat's open pauses, first asked first. With none, the last prompt is no
+// longer one that a /cancel could disarm.
+func (t *Telegram) pendingPauses(ctx context.Context, chatID int64) []askuser.Pending {
+	if t.deps.Resume == nil || ctx.Err() != nil {
+		return nil
 	}
 	pending, err := t.deps.Resume.PendingFor(ctx, convID(chatID))
 	if err != nil {
 		slog.Warn("telegram hitl: pending lookup failed", "chat", chatID, "err", err)
-		return
+		return nil
 	}
 	if len(pending) == 0 {
 		t.trackPausePrompt(chatID, nil)
-		return
 	}
-	first := pending[0]
-	if !t.claimWorkerAsk(chatID, first, pending) && !slices.ContainsFunc(pending, func(p askuser.Pending) bool { return p.OwningWorkerID == "" }) {
-		return
-	}
-	t.showClaimed(ctx, bot, chatID, first)
+	return pending
 }
 
 // showClaimed shows a pause whose showing claimWorkerAsk gave to the caller, and gives it back when it
@@ -163,7 +171,7 @@ func (t *Telegram) showClaimed(ctx context.Context, bot botSender, chatID int64,
 	prompt := newHitl(t.deps.Resume, nil).show(ctx, bot, chatID, convID(chatID), p)
 	if prompt == nil {
 		t.mu.Lock()
-		delete(t.workerAsks[chatID], p.Token)
+		delete(t.workerAsks, p.Token)
 		t.mu.Unlock()
 		return
 	}
@@ -171,28 +179,21 @@ func (t *Telegram) showClaimed(ctx context.Context, bot botSender, chatID int64,
 }
 
 // claimWorkerAsk takes the showing of p, and reports false when a worker's question was already shown
-// or is being shown. A pause of Aura's own is never claimed. The chat's other questions are kept only
-// while they are pending.
-func (t *Telegram) claimWorkerAsk(chatID int64, p askuser.Pending, pending []askuser.Pending) bool {
+// or is being shown. A pause of Aura's own is never claimed. A token is kept until the process ends:
+// dropping the answered ones needs a reading of the open ones, which another question can overtake.
+func (t *Telegram) claimWorkerAsk(p askuser.Pending) bool {
 	if p.OwningWorkerID == "" {
 		return true
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	shown := t.workerAsks[chatID]
-	if _, ok := shown[p.Token]; ok {
+	if _, shown := t.workerAsks[p.Token]; shown {
 		return false
 	}
-	kept := map[string]struct{}{p.Token: {}}
-	for _, other := range pending {
-		if _, ok := shown[other.Token]; ok {
-			kept[other.Token] = struct{}{}
-		}
-	}
 	if t.workerAsks == nil {
-		t.workerAsks = make(map[int64]map[string]struct{})
+		t.workerAsks = make(map[string]struct{})
 	}
-	t.workerAsks[chatID] = kept
+	t.workerAsks[p.Token] = struct{}{}
 	return true
 }
 

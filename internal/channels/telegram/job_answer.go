@@ -108,7 +108,7 @@ func (t *Telegram) ShowPause(ctx context.Context, identityID, conversationID, pa
 		return true, fmt.Errorf("telegram: read the question to show: %w", err)
 	}
 	i := slices.IndexFunc(pending, func(p askuser.Pending) bool { return p.Token == pauseToken })
-	if i < 0 || !t.claimWorkerAsk(account.TelegramUserID, pending[i], pending) {
+	if i < 0 || !t.claimWorkerAsk(pending[i]) {
 		return true, nil
 	}
 	t.showClaimed(ctx, sender, account.TelegramUserID, pending[i])
