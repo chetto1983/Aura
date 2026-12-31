@@ -394,13 +394,27 @@ describe('a message on its card', () => {
       { name: 'reply_all', value: 'false' },
       { name: 'response', value: 'tentative' },
     ];
-    expect(shownPairs(message(), pairs, i18n.t)).toEqual([
+    expect(shownPairs(message(), pairs, i18n.t, 'it')).toEqual([
       { name: 'A (to)', value: 'a@x.test' },
       { name: 'A (recipient)', value: 'b@x.test' },
       { name: 'Testo', value: 'true' },
       { name: 'Rispondi a tutti', value: 'no' },
       { name: 'Risposta', value: 'forse' },
     ]);
-    expect(shownPairs(approval(), pairs, i18n.t)).toEqual(pairs);
+    expect(shownPairs(approval(), pairs, i18n.t, 'it')).toEqual(pairs);
+  });
+
+  it('writes a day and an hour in words, and leaves what it cannot read', () => {
+    const said = (name: string, value: string, language = 'it') =>
+      shownPairs(message(), [{ name, value }], i18n.t, language)[0]?.value;
+    expect(said('start', '2027-01-07T10:00')).toBe('7 gen 2027, 10:00');
+    expect(said('start', '2027-01-07T10:00', 'en')).toBe('Jan 7, 2027, 10:00');
+    expect(said('end', '2027-02-01')).toBe('1 feb 2027');
+    expect(said('send_at', '2027-01-07T10:05:00+01:00')).toBe('7 gen 2027, 10:05 (+01:00)');
+    expect(said('send_at', '2027-01-07T10:05:00Z')).toBe('7 gen 2027, 10:05 (UTC)');
+    for (const kept of ['2027-13-01T10:00', 'domani', '']) {
+      expect(said('start', kept)).toBe(kept);
+    }
+    expect(said('body', '2027-01-07')).toBe('2027-01-07');
   });
 });

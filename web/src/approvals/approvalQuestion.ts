@@ -8,6 +8,7 @@ import {
   type ScheduledConsent,
 } from './scheduledConsent';
 import type { Approval, ApprovalPresentation } from './useApprovals';
+import { formatDay, isDay } from '@/lib/day';
 
 const GATEWAY_KEY = 'approval.gateway.mutation';
 const SHELL_KEY = 'approval.shell.command';
@@ -150,9 +151,32 @@ const WORDED: Readonly<Record<string, readonly string[]>> = {
   no_quote: YES_NO,
   all_day: YES_NO,
   series: YES_NO,
+  private: YES_NO,
+  no_reminder: YES_NO,
   draft_only: YES_NO,
   response: ['accepted', 'tentative', 'declined'],
 };
+
+// The arguments that hold a day, or a day and an hour, written for a machine.
+const TIMES: ReadonlySet<string> = new Set(['start', 'end', 'send_at']);
+const TIME = /^(\d{4}-\d\d-\d\d)(?:T(\d\d:\d\d)(?::\d\d(?:\.\d+)?(Z|[+-]\d\d:\d\d)?)?)?$/;
+
+/** "7 gen 2027, 10:00", with an offset as written, since the card does not know the person's zone; a
+ * value that is no day or instant stays as it is. */
+function timeInWords(value: string, language: string): string {
+  const [, day = '', time, zone] = TIME.exec(value) ?? [];
+  if (!isDay(day)) return value;
+  const hour = time === undefined ? '' : `, ${time}`;
+  const offset = zone === undefined ? '' : ` (${zone === 'Z' ? 'UTC' : zone})`;
+  return `${formatDay(day, language)}${hour}${offset}`;
+}
+
+function messageValue(name: string, value: string, t: TFunction, language: string): string {
+  if (Object.hasOwn(WORDED, name) && WORDED[name]?.includes(value) === true) {
+    return t(`approval.message.values.${value}`);
+  }
+  return TIMES.has(name) ? timeInWords(value, language) : value;
+}
 
 /** An approval's values as a person reads them: a message's have their names in words, and two that
  * would read the same keep their own names beside the word. Any other call's are as the call has them. */
@@ -160,6 +184,7 @@ export function shownPairs(
   approval: Approval,
   pairs: readonly ArgPair[],
   t: TFunction,
+  language: string,
 ): readonly ArgPair[] {
   if (approval.message === undefined) return pairs;
   const words = pairs.map(({ name }) => messageField(name, t));
@@ -168,10 +193,7 @@ export function shownPairs(
     const alone = words.filter((other) => other === word).length === 1;
     return {
       name: alone || word === '' ? word : `${word} (${name})`,
-      value:
-        Object.hasOwn(WORDED, name) && WORDED[name]?.includes(value) === true
-          ? t(`approval.message.values.${value}`)
-          : value,
+      value: messageValue(name, value, t, language),
     };
   });
 }

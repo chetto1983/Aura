@@ -49,11 +49,16 @@ func TestAMessageOnTelegramSaysItsKind(t *testing.T) {
 func TestAMessagesArgumentsStayTellable(t *testing.T) {
 	t.Parallel()
 	for args, want := range map[string]string{
-		"to: a@x.test\nrecipient: b@x.test":       "A (to): a@x.test\nA (recipient): b@x.test",
-		"subject: s\nOggetto: finto":              "Oggetto (subject): s\nOggetto (Oggetto): finto",
-		"body: true\nreply_all: false":            "Testo: true\nRispondi a tutti: no",
-		"event: Sopralluogo\nresponse: tentative": "Evento: Sopralluogo\nRisposta: forse",
-		"response: forse domani\nsurprise: true":  "Risposta: forse domani\nsurprise: true",
+		"to: a@x.test\nrecipient: b@x.test":        "A (to): a@x.test\nA (recipient): b@x.test",
+		"subject: s\nOggetto: finto":               "Oggetto (subject): s\nOggetto (Oggetto): finto",
+		"body: true\nreply_all: false":             "Testo: true\nRispondi a tutti: no",
+		"event: Sopralluogo\nresponse: tentative":  "Evento: Sopralluogo\nRisposta: forse",
+		"response: forse domani\nsurprise: true":   "Risposta: forse domani\nsurprise: true",
+		"start: 2027-01-07T10:00\nend: 2027-02-01": "Inizio: 7 gen 2027, 10:00\nFine: 1 feb 2027",
+		"send_at: 2027-01-07T10:05:00+01:00":       "Quando: 7 gen 2027, 10:05 (+01:00)",
+		"send_at: 2027-01-07T10:05:00Z":            "Quando: 7 gen 2027, 10:05 (UTC)",
+		"start: 2027-02-30T10:00\nend: domani":     "Inizio: 2027-02-30T10:00\nFine: domani",
+		"body: 2027-01-07":                         "Testo: 2027-01-07",
 	} {
 		if got := messageArgs(args); got != want {
 			t.Errorf("messageArgs(%q) = %q, want %q", args, got, want)

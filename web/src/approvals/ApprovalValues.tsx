@@ -23,7 +23,7 @@ interface ApprovalValuesProps {
  * parse, is its text.
  */
 export function ApprovalValues({ approval, field }: ApprovalValuesProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const consent = parseScheduledConsent(approval.presentation);
   if (consent !== null) return <ScheduledConsentCard consent={consent} />;
   const parts = approvalPairs(approval, t);
@@ -35,7 +35,7 @@ export function ApprovalValues({ approval, field }: ApprovalValuesProps) {
     );
   }
   const { tail } = parts;
-  const shown = shownPairs(approval, parts.pairs, t);
+  const shown = shownPairs(approval, parts.pairs, t, i18n.language);
   const pairs = parts.pairs.map((pair, i) => ({
     ...(shown[i] ?? pair),
     field: field?.(pair.name),

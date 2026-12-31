@@ -2,7 +2,10 @@ package approvaltext
 
 import (
 	"strings"
+	"time"
 	"unicode/utf8"
+
+	"github.com/go-playground/locales/it"
 )
 
 // messageFields names a message's arguments in words, by the argument's own name whichever server
@@ -41,6 +44,13 @@ var messageFields = map[string]string{
 	"response":            "Risposta",
 	"from_name":           "Nome di chi scrive",
 	"draft_only":          "Solo bozza",
+	"time_zone":           "Fuso orario",
+	"private":             "Privato",
+	"show_as":             "Mostra come",
+	"reminder_minutes":    "Avviso, minuti prima",
+	"no_reminder":         "Senza avviso",
+	"repeat":              "Si ripete",
+	"through":             "Spedito da",
 }
 
 // messageValues says in words the values of the arguments that hold one of a few: any other argument
@@ -51,11 +61,31 @@ var messageValues = map[string]map[string]string{
 	"no_quote":            yesNo,
 	"all_day":             yesNo,
 	"series":              yesNo,
+	"private":             yesNo,
+	"no_reminder":         yesNo,
 	"draft_only":          yesNo,
 	"response":            {"accepted": "accettato", "tentative": "forse", "declined": "rifiutato"},
 }
 
 var yesNo = map[string]string{"true": "sì", "false": "no"}
+
+// messageTimes are the arguments that hold a day, or a day and an hour, written for a machine.
+var messageTimes = map[string]bool{"start": true, "end": true, "send_at": true}
+
+var italian = it.New()
+
+// timeInWords is "7 gen 2027, 10:00", with an offset as written, since the card does not know the
+// person's zone; a value that is no day or instant stays as it is.
+func timeInWords(value string) string {
+	for layout, rest := range map[string]string{
+		time.DateOnly: "", "2006-01-02T15:04": ", 15:04", "2006-01-02T15:04:05": ", 15:04", time.RFC3339: ", 15:04 (Z07:00)",
+	} {
+		if at, err := time.Parse(layout, value); err == nil {
+			return italian.FmtDateMedium(at) + strings.Replace(at.Format(rest), "(Z)", "(UTC)", 1)
+		}
+	}
+	return value
+}
 
 // messageHeads titles a message by its kind (tools.Spec.MessageKind): a forward sends the whole
 // original, and must not read as the reply it looks like.
@@ -98,6 +128,8 @@ func messageArgs(args string) string {
 		uses[words[i]]++
 		if value, ok := messageValues[a.Name][a.Value]; ok {
 			parsed[i].Value = value
+		} else if messageTimes[a.Name] {
+			parsed[i].Value = timeInWords(a.Value)
 		}
 	}
 	for i, word := range words {
