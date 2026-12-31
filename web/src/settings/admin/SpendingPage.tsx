@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { SPENDING_SCOPE, settingsIn, type SettingDef } from '../modelSettingsDefs';
@@ -24,10 +24,11 @@ export function SpendingPage() {
   const settings = useModelSettings(SPENDING_SCOPE);
   const { loaded, saveError, dirtyKeys } = settings;
 
-  // The server's refusal names no row: a limit edited in the closed card is shown with it.
+  // The server's refusal names no row: a limit edited in the closed card is shown with it, and in the
+  // same paint.
   const technical = useRef<HTMLDivElement>(null);
   const rareRefused = saveError !== undefined && RARE.some((def) => dirtyKeys.includes(def.key));
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (rareRefused) technical.current?.querySelector('details')?.setAttribute('open', '');
   }, [rareRefused]);
 
