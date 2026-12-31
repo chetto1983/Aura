@@ -40,6 +40,12 @@ async function installFixture(context: BrowserContext, immediateApproval = false
             painter.fillText('OpenAI consent fixture', 50, 100);
             painter.fillText('Approve', 50, 200);
           }
+          // The stream's first line names its viewer; without it the page may send nothing.
+          this.dispatchEvent(
+            new MessageEvent('message', {
+              data: JSON.stringify({ type: 'control', held: false, viewer: 'fixture' }),
+            }),
+          );
           this.dispatchEvent(
             new MessageEvent('message', {
               data: JSON.stringify({ type: 'url', url: 'https://auth.openai.com/oauth/authorize' }),
@@ -152,8 +158,14 @@ async function installFixture(context: BrowserContext, immediateApproval = false
         }
       }
       if (/^\/api\/browser\/sessions\/chatgpt-[a-f0-9]{24}\/input$/.test(path)) {
-        const event = request.postDataJSON() as { eventType: string };
-        if (event.eventType === 'mouseReleased') {
+        // What waited goes out together; an event alone goes as it is.
+        interface Input {
+          eventType?: string;
+          events?: { eventType: string }[];
+        }
+        const body = request.postDataJSON() as Input;
+        const events = body.events ?? [body];
+        if (events.some((event) => event.eventType === 'mouseReleased')) {
           connected = true;
           pending = false;
         }
@@ -199,8 +211,9 @@ async function openLogin(page: Page) {
   await expect(popup).toHaveURL(/\/browser\/chatgpt-[a-f0-9]{24}$/);
   expect(new URL(popup.url()).origin).toBe(new URL(page.url()).origin);
   await expect(popup.getByRole('img', { name: 'The page open in the browser' })).toBeVisible();
-  // The sign-in opens in the person's hands: a click before that reaches nothing.
-  await expect(popup.getByText("You're in control")).toBeAttached();
+  // The sign-in opens in the person's hands: a click before that reaches nothing. The words are
+  // there from the start, the way back only once the page is really theirs.
+  await expect(popup.getByRole('button', { name: 'Previous page' })).toBeVisible();
   return popup;
 }
 
