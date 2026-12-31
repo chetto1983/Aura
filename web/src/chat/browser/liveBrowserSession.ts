@@ -94,10 +94,18 @@ const WORDS: readonly (readonly [string, RegExp])[] = [
   ['filling', /^(?:fill|type|select|check|uncheck|press)$/],
 ];
 
-function partsOf(messages: readonly TurnMessage[]): unknown[] {
-  return messages.flatMap((message) =>
-    Array.isArray(message.content) ? (message.content as unknown[]) : [],
-  );
+// Every browser row asks about the same thread at each update: it is walked once per thread.
+const walked = new WeakMap<readonly TurnMessage[], readonly unknown[]>();
+
+function partsOf(messages: readonly TurnMessage[]): readonly unknown[] {
+  let parts = walked.get(messages);
+  if (parts === undefined) {
+    parts = messages.flatMap((message) =>
+      Array.isArray(message.content) ? (message.content as unknown[]) : [],
+    );
+    walked.set(messages, parts);
+  }
+  return parts;
 }
 
 /** What a browser tool's call does, in the key of its words; null for any other tool. */
