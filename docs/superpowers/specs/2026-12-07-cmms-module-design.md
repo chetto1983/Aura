@@ -345,7 +345,7 @@ to the goals. Codes are stable English identifiers; the cockpit and the agent tr
   - the actor: a user, with "via Aura" when the agent acted, or the system's planner when the
     ticker opened the order (section 5). `created_by` is empty in that case (Claude's call);
   - its kind: created, a field changed (with old and new values), a status change, an assignment,
-    or a comment;
+    a comment, or a plan date skipped because this order was still open (section 5);
   - the comment text.
 
   An asset's history is the events of its work orders.
@@ -353,6 +353,7 @@ to the goals. Codes are stable English identifiers; the cockpit and the agent tr
   - id, name and asset;
   - instructions;
   - interval: a number and a unit `day | week | month`;
+  - optional weekdays (operator, 2026-12-31), for "every Monday and Thursday" (section 5);
   - basis `scheduled | completed` (Atlas's `RecurrenceBasedOn`);
   - start date, optional end date;
   - lead time in days;
@@ -393,21 +394,39 @@ The tool set grows with the plans; each plan adds its tools to the table.
 **The sidecar owns the plans' clock.** A ticker inside `aura-cmms` (interval from
 `AURA_CMMS_PM_TICK`, default 15 minutes, in the zone `AURA_SCHEDULER_TZ`) creates the work order of
 each active plan whose next due date minus its lead time has arrived, and only if that plan has no
-open order for that due date.
+open order at all (operator, 2026-12-31; it read "for that due date" before).
 - **Idempotent by construction.** A unique key on `(pm_plan, due_on)` among work orders not
   deleted means a restart in the middle of a tick, or two ticks overlapping, cannot open two. The
   ticker and the date's advance commit in one transaction.
 - **Advancing the date** (Claude's calls, after the builder check):
   - **`scheduled` basis.** When the order is created, the next due date moves to the first date of
-    the plan's grid (start date plus whole intervals) that is after today. A plan missed for a
-    long time therefore opens one order, for the oldest missed date, and the grid stays where it
-    was.
+    the plan's grid (start date plus whole intervals) that is after both today and the due date
+    just used, so an order opened early by the lead time does not get the same date twice. A plan
+    missed for a long time therefore opens one order, for the oldest missed date, and the grid
+    stays where it was.
   - **`completed` basis.** The next due date is the plan's latest completion date plus the
     interval. It is recomputed whenever one of the plan's orders becomes `done`, a reopened order
     included. If a newer order of the plan already exists, nothing changes. A cancelled order
     counts its cancellation date as a completion.
   - **A deleted generated order skips that occurrence on both bases.** It advances the date as a
     cancellation would, so the ticker never recreates it.
+- **Weekdays** (operator, 2026-12-31). A plan with unit `week` may name one or more weekdays.
+  - Its grid is then those weekdays in every n-th week, counted from the week of the start date,
+    Monday first. The first due date is the first of them on or after the start date.
+  - They need the `scheduled` basis. With another unit, or with `completed`, they are refused with a
+    message that says why.
+  - Without weekdays a weekly plan falls on the start date's weekday, as before.
+- **One open order per plan** (operator, 2026-12-31). A daily plan nobody follows would otherwise
+  open about 30 orders a month.
+  - While an order of the plan is `open`, `in_progress` or `on_hold`, the ticker opens no other. If
+    it closes before the next due date has passed, the next tick opens the next order.
+  - Once that due date has passed with the older order still open, the date is **skipped**: the
+    older order's history records it, and the next due date moves to the first grid date from today
+    on. Both commit in one transaction, so a restart cannot record a date twice.
+  - `get_pm_plan` and `list_due` show the plan as behind, with the dates skipped since that order was
+    opened. The plan never pauses itself, and the morning summary says it is behind.
+  - Reopening a `done` order can leave a plan with two open orders. That is accepted: nothing more
+    opens until both are closed.
 - **The planner is the actor** of an order the ticker opens. The event log records the system's
   planner and the plan; `created_by` stays empty.
 
@@ -527,7 +546,9 @@ VM and an update to the verification file, and then a stop with the operator.
    - **Task 3: locations, asset details and hierarchy, and `search`.** Duplicates are measured
      over the slice scenarios.
    - **Task 4: preventive plans and the ticker, with `list_due`.** It is checked with a plan of a
-     one-day interval on the VM.
+     one-day interval on the VM. Its order is left open past the next due date: no second order
+     opens and the plan shows as behind; once it is closed, the next one opens. A plan for two
+     weekdays shows the right next dates.
    - **Task 5: the skill, the morning summary and the backup.** The skill `cmms-aura`, the morning
      summary scheduled from chat and run once with "Run now" to Telegram (its model cost
      recorded), and the `aura_cmms` backup. It closes with the PRD amendments that record what was
@@ -553,13 +574,18 @@ time stay out (Non-goals).
 ### 11.1 Checklists
 
 - **A plan's checklist.** A plan carries an ordered list of items (text, up to 50).
-- **The order's copy.** The work order it generates copies the items. Each copy records whether it
-  is done, by whom and when, plus an optional note.
+- **What an item asks for** (operator, 2026-12-31). Each item has a kind:
+  - `check`: done or not, the default;
+  - `number`: a measured value, with an optional unit such as `bar`;
+  - `verdict`: `ok | attention | fault`, shown as "ok / attenzione / guasto".
+- **The order's copy.** The work order it generates copies the items, with kind and unit. Each copy
+  records its answer, by whom and when, plus an optional note.
 - **Corrective orders** may get items too, added by hand.
-- **Tools.** `set_checklist_item` (mutate) checks an item or unchecks it.
-- **Closing with open items.** An order still holding unchecked items moves to `done` only with a
+- **Tools.** `set_checklist_item` (mutate) sets an item's answer or clears it. An answer that does not
+  fit the item's kind is refused with a message that says what is expected. Zero is an answer.
+- **Closing with open items.** An order still holding unanswered items moves to `done` only with a
   closing note that says why. The open items are recorded in its history (Claude's call; Atlas's
-  tasks are the reference).
+  tasks are the reference). An `attention` or `fault` is an answer and does not block closing.
 
 ### 11.2 Importing assets and locations from a spreadsheet
 
@@ -616,7 +642,8 @@ time stay out (Non-goals).
     the period, per asset;
   - **open and overdue orders;**
   - **preventive compliance:** the preventive orders done by their due date, as a share of those
-    that fell due in the period.
+    that fell due in the period. A skipped date (section 5) counts as fallen due and not done, so
+    a neglected plan cannot look good.
 - **Where it shows.** A panel on the cockpit's overview. The agent answers "come sta andando la
   pressa 3?" from the same tool.
 - **The formulas are written in the tool's description,** so the numbers can be checked by hand on
