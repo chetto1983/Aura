@@ -4,6 +4,7 @@ import type { TFunction } from 'i18next';
 import { Maximize2, Minimize2 } from 'lucide-react';
 import { useAssetSource } from './assetSourceContext';
 import { useAssetContent } from './useAssetContent';
+import { useKeepTyping } from './useKeepTyping';
 import { PreviewError, PreviewErrorWithDownload, type RendererProps } from './PreviewStatus';
 import { PreviewAction } from './PreviewAction';
 import { previewActionClass } from './previewActionsContext';
@@ -92,6 +93,7 @@ export default function CraftFrame({ app, assetId, fileName }: CraftFrameProps) 
   const { t } = useTranslation();
   const root = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
+  const hearPresses = useKeepTyping(frame);
   const { data, error } = useAssetContent(assetId, 'arrayBuffer');
   const [ready, setReady] = useState(false);
   const [late, setLate] = useState(false);
@@ -213,6 +215,7 @@ export default function CraftFrame({ app, assetId, fileName }: CraftFrameProps) 
         ref={frame}
         src={`/apps/${app}/?host=parent`}
         title={fileName}
+        onLoad={hearPresses}
         allow="clipboard-read; clipboard-write; fullscreen"
         className="h-full w-full border-0 bg-white"
       />
