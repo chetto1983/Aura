@@ -71,20 +71,25 @@
 
         // A reload that meets Aura still restarting leaves the browser's error page, and no script.
         function reloadWhenThere(asks) {
-          function later() {
-            if (asks > 1) setTimeout(reloadWhenThere, 3000, asks - 1);
+          var settled = false;
+          // A request can stay unanswered for ever.
+          var silent = setTimeout(settle, 10000, false);
+          function settle(there) {
+            if (settled) return;
+            settled = true;
+            clearTimeout(silent);
+            if (there) location.reload();
+            else if (asks > 1) setTimeout(reloadWhenThere, 3000, asks - 1);
             else say();
           }
           // Asked as a page is, so that signed out it answers with the sign-in page.
           fetch('/', { cache: 'no-store', headers: { Accept: 'text/html' } }).then(
             function (answer) {
-              if (answer.ok) location.reload();
-              else later();
+              settle(answer.ok);
             },
             function () {
               // Offline the service worker still opens the page; without one, nothing would.
-              if (navigator.serviceWorker && navigator.serviceWorker.controller) location.reload();
-              else later();
+              settle(Boolean(navigator.serviceWorker && navigator.serviceWorker.controller));
             },
           );
         }

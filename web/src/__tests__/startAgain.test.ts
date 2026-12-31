@@ -129,6 +129,16 @@ it('stops asking after a while, and says so', async () => {
   expect(words()).toBe(SAID);
 });
 
+it('does not wait for ever on a request that never answers', async () => {
+  ask.mockReturnValue(new Promise(() => undefined));
+  start();
+  fire('error');
+  await pass(600);
+  expect(ask).toHaveBeenCalledTimes(20);
+  expect(reload).not.toHaveBeenCalled();
+  expect(words()).toBe(SAID);
+});
+
 it('offline reloads where the service worker holds the page', async () => {
   ask.mockRejectedValue(new TypeError('Failed to fetch'));
   start({ worker: true });
