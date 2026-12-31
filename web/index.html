@@ -63,8 +63,10 @@
               tries = 0;
             }
             // Without a place to count, a reload could go on for ever.
-            if (tries && tries <= 3) setTimeout(reloadWhenThere, tries * 1000, 20);
-            else say();
+            if (tries && tries <= 3) {
+              say('Sto riaprendo Aura…', 'Opening Aura again…');
+              setTimeout(reloadWhenThere, tries * 1000, 20);
+            } else giveUp();
           },
           true,
         );
@@ -80,7 +82,7 @@
             clearTimeout(silent);
             if (there) location.reload();
             else if (asks > 1) setTimeout(reloadWhenThere, 3000, asks - 1);
-            else say();
+            else giveUp();
           }
           // Asked as a page is, so that signed out it answers with the sign-in page.
           fetch('/', { cache: 'no-store', headers: { Accept: 'text/html' } }).then(
@@ -94,28 +96,37 @@
           );
         }
 
-        function say() {
+        function giveUp() {
+          say(
+            'Aura non si è aperta. Controlla la connessione.',
+            'Aura did not open. Check your connection.',
+          );
+        }
+
+        // One box: its words change inside it, so that a screen reader says each.
+        var words;
+        function say(inItalian, inEnglish) {
           var italian = true;
           try {
             italian =
               (localStorage.getItem('aura.language') || navigator.language).indexOf('it') === 0;
           } catch (_) {}
-          var words = document.createElement('p');
-          words.textContent = italian
-            ? 'Aura non si è aperta. Controlla la connessione.'
-            : 'Aura did not open. Check your connection.';
-          var again = document.createElement('button');
-          again.textContent = italian ? 'Riprova' : 'Try again';
-          again.style.cssText =
-            'min-height:44px;margin-top:1rem;padding:0 1.5rem;font:inherit;color:inherit;background:none;border:1px solid;border-radius:22px';
-          again.onclick = function () {
-            location.reload();
-          };
-          var box = document.createElement('div');
-          box.setAttribute('role', 'alert');
-          box.style.cssText = 'padding:20vh 1.5rem 0;text-align:center;font:1.0625rem system-ui';
-          box.append(words, again);
-          document.getElementById('root').replaceChildren(box);
+          if (!words) {
+            words = document.createElement('p');
+            var again = document.createElement('button');
+            again.textContent = italian ? 'Riprova' : 'Try again';
+            again.style.cssText =
+              'min-height:44px;margin-top:1rem;padding:0 1.5rem;font:inherit;color:inherit;background:none;border:1px solid;border-radius:22px';
+            again.onclick = function () {
+              location.reload();
+            };
+            var box = document.createElement('div');
+            box.setAttribute('role', 'alert');
+            box.style.cssText = 'padding:20vh 1.5rem 0;text-align:center;font:1.0625rem system-ui';
+            box.append(words, again);
+            document.getElementById('root').replaceChildren(box);
+          }
+          words.textContent = italian ? inItalian : inEnglish;
         }
       })();
     </script>

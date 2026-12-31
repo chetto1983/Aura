@@ -47,6 +47,7 @@ function fire(event: 'error' | 'load', type = 'module') {
 
 const pass = (seconds: number) => vi.advanceTimersByTimeAsync(seconds * 1000);
 const words = () => document.querySelector('[role=alert]')?.textContent;
+const OPENING = 'Sto riaprendo Aura…Riprova';
 const SAID = 'Aura non si è aperta. Controlla la connessione.Riprova';
 
 beforeEach(() => {
@@ -74,7 +75,7 @@ it('opens the page again when a first file did not arrive, a little later each t
     await vi.advanceTimersByTimeAsync(1);
     expect(reload).toHaveBeenCalledTimes(seconds);
   }
-  expect(document.body.textContent).toBe('');
+  expect(words()).toBe(OPENING);
 });
 
 it('says so with a button after three times, however long each took to fail', async () => {
@@ -87,6 +88,27 @@ it('says so with a button after three times, however long each took to fail', as
   expect(words()).toBe(SAID);
   document.querySelector('button')?.click();
   expect(reload).toHaveBeenCalledTimes(4);
+});
+
+it('says it is opening again at once, with the button, before Aura answers', () => {
+  ask.mockReturnValue(new Promise(() => undefined));
+  start();
+  fire('error');
+  expect(ask).not.toHaveBeenCalled();
+  expect(words()).toBe(OPENING);
+  document.querySelector('button')?.click();
+  expect(reload).toHaveBeenCalledTimes(1);
+});
+
+it('changes the words in the same box when it gives up', async () => {
+  ask.mockResolvedValue({ ok: false });
+  start();
+  fire('error');
+  const box = document.querySelector('[role=alert]');
+  await pass(600);
+  expect([...document.querySelectorAll('[role=alert]')]).toEqual([box]);
+  expect(document.querySelectorAll('button')).toHaveLength(1);
+  expect(words()).toBe(SAID);
 });
 
 it('gives a page that did start its three tries again', async () => {
@@ -103,7 +125,7 @@ it('gives a page that did start its three tries again', async () => {
     await pass(5);
   }
   expect(reload).toHaveBeenCalledTimes(6);
-  expect(document.body.textContent).toBe('');
+  expect(words()).toBe(OPENING);
 });
 
 it('waits for Aura to answer before it reloads, asking as a page does', async () => {
