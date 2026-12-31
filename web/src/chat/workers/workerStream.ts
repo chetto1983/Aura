@@ -20,12 +20,6 @@ function isSwarmStatus(value: string): value is SwarmStatus {
   return (SWARM_STATUSES as readonly string[]).includes(value);
 }
 
-export function isTerminalSwarmStatus(status: SwarmStatus): boolean {
-  return (
-    status === 'ok' || status === 'failed' || status === 'dead_letter' || status === 'canceled'
-  );
-}
-
 export interface WorkerStreamHandlers {
   readonly onMessages: (messages: readonly ThreadMessageLike[]) => void;
   readonly onError: () => void;
@@ -39,7 +33,6 @@ export interface WorkerStatus {
   readonly child_id: string;
   readonly status: SwarmStatus;
   readonly run_id?: string;
-  readonly can_cancel?: boolean;
 }
 
 export interface WorkerStatusStreamHandlers {
@@ -151,7 +144,6 @@ function decodeWorkerStatus(value: unknown): WorkerStatus | null {
     child_id: candidate.child_id,
     status: candidate.status,
     ...(typeof candidate.run_id === 'string' ? { run_id: candidate.run_id } : {}),
-    ...(candidate.can_cancel === true ? { can_cancel: true } : {}),
   };
 }
 

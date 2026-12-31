@@ -14,16 +14,8 @@ func openWorkerControl(ctx context.Context, rc RunConfig, childID string, cancel
 	var inbox *steer.WorkerInbox
 	control, err := rc.Controls.StartWorker(ctx, agent.WorkerControlParams{
 		ConversationID: rc.ConvID, ChildID: childID, SteerEnabled: rc.Steer != nil,
-		Cancel: func() { cancel(context.Canceled) },
-		Stop: func(controlCtx context.Context) error {
-			if rc.RecordCancellation != nil {
-				if err := rc.RecordCancellation(controlCtx, childID); err != nil {
-					return err
-				}
-			}
-			cancel(agent.ErrWorkerStopped)
-			return nil
-		},
+		Cancel:  func() { cancel(context.Canceled) },
+		Stop:    func() { cancel(agent.ErrWorkerStopped) },
 		OnClose: func() error { return inbox.Close() },
 	})
 	if err != nil {

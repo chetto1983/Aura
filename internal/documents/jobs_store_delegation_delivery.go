@@ -8,8 +8,8 @@ import (
 	"github.com/chetto1983/aura/internal/db/sqlc"
 )
 
-// StageDelegationDeliveryRequest merges a claimed worker's delivery snapshot,
-// retaining concurrent control intent and the report for delivery-only retries.
+// StageDelegationDeliveryRequest stores a claimed worker's report beside its brief, for
+// delivery-only retries.
 type StageDelegationDeliveryRequest struct {
 	IdentityID      string
 	JobID           string

@@ -45,6 +45,14 @@ func (j jobInbox) Job(ctx context.Context, identityID, convID, fanoutKey string)
 	if err != nil || len(bodies) == 0 {
 		return runner.JobResult{}, false, err
 	}
+	answer, err := swarm.AnswerJob(bodies, locale.Report(ctx, j.words))
+	if err != nil {
+		return runner.JobResult{}, false, err
+	}
+	// Nobody is told of a stopped job: what the chat says after its record is no answer to it.
+	if answer.Line == "" {
+		return runner.JobResult(answer), true, nil
+	}
 	answered, err := j.conv.RecordIsAnswered(ctx, convID, fanoutKey)
 	if err != nil {
 		return runner.JobResult{}, false, err
@@ -52,8 +60,7 @@ func (j jobInbox) Job(ctx context.Context, identityID, convID, fanoutKey string)
 	if answered {
 		return runner.JobResult{}, false, j.Settle(ctx, identityID, convID, fanoutKey, true)
 	}
-	answer, err := swarm.AnswerJob(bodies, locale.Report(ctx, j.words))
-	return runner.JobResult(answer), err == nil, err
+	return runner.JobResult(answer), true, nil
 }
 
 // Settle takes the job's results off the queue and, in the same transaction, has the phone told: only

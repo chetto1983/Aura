@@ -313,9 +313,13 @@ func TestAgentJobTaskUsesOriginConversation(t *testing.T) {
 
 func TestChildRegistryDropsSwarmKeepsAskUser(t *testing.T) {
 	t.Parallel()
-	child := childRegistry(jobRegistry())
-	if _, ok := child.Get("swarm_spawn"); ok {
-		t.Fatal("agent_job child registry must DROP swarm_spawn (D-13)")
+	parent := jobRegistry()
+	parent.Register(&tools.SwarmControl{})
+	child := childRegistry(parent)
+	for _, name := range []string{"swarm_spawn", "swarm_control"} {
+		if _, ok := child.Get(name); ok {
+			t.Fatalf("agent_job child registry must DROP %s (D-13)", name)
+		}
 	}
 	if _, ok := child.Get("ask_user"); !ok {
 		t.Fatal("agent_job child registry must KEEP ask_user (D-25 — the model sees the rejection)")

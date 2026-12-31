@@ -76,8 +76,9 @@ type DelegationPayload struct {
 	// observer immediately before un-parking. Its presence, not a separate status flag,
 	// is what tells processJob to rebuild through runChild with ResumeTurns instead of
 	// a fresh brief.
-	Resume            *DelegationResumeState `json:"resume,omitempty"`
-	OperatorCancelled bool                   `json:"operator_cancelled,omitempty"`
+	Resume *DelegationResumeState `json:"resume,omitempty"`
+	// OperatorCancelled is a worker whose question the person cancelled: it ends without resuming.
+	OperatorCancelled bool `json:"operator_cancelled,omitempty"`
 }
 
 // deliveredBefore are the files the worker delivered before it stopped to ask.
@@ -248,9 +249,7 @@ func (l *DelegationClaimLoop) processJob(ctx context.Context, job documents.Inge
 	// The ONE place a claimed row's identity is bound onto ctx. The claim loop's own
 	// ctx (ProcessOnce's daemon background loop, never a per-request context) carries
 	// no identityctx, and every per-identity write downstream reads it: the worker's
-	// own identity-scoped tools (delegationOperationContext) and the stopped worker's
-	// ConversationRecorder (conversations.Store.AppendTurn sets the RLS carrier from
-	// identityctx.IdentityID). Measured live
+	// own identity-scoped tools (delegationOperationContext). Measured live
 	// 2026-08-29 (live-check/d03/RESULTS.md defect A) when only the worker had the bind:
 	// every report failed "conversation not found", the queue re-ran the WHOLE worker
 	// per attempt and dead-lettered. Binding per call site fixed it and was then
@@ -275,7 +274,8 @@ func (l *DelegationClaimLoop) processJob(ctx context.Context, job documents.Inge
 		return l.deliverPending(ctx, job, payload, pending)
 	}
 	if payload.OperatorCancelled {
-		return l.deliverCanceled(ctx, job, payload)
+		return l.deliverWorkerReport(ctx, job, payload, ChildReport{ChildID: payload.ChildID, Status: StatusCanceled},
+			"canceled", "", "", "swarm_delegation.canceled", "its question was cancelled by the person")
 	}
 	// A delivery-only retry is intentionally claimable beyond max_attempts, but an
 	// expired worker lease is not a fresh execution budget. Claim increments the
@@ -313,7 +313,9 @@ func (l *DelegationClaimLoop) processJob(ctx context.Context, job documents.Inge
 		// parks its row instead of failing -- the resumable path this phase closes.
 		return l.openPauseAndPark(ctx, job, payload, report, history)
 	case StatusCanceled:
-		return l.deliverCanceled(ctx, job, payload)
+		// JobControls.StopJob ended the row, and queued what is left to say of it, before it
+		// interrupted the worker.
+		return nil
 	default:
 		msg := report.Error
 		if msg == "" {
@@ -353,10 +355,7 @@ func (l *DelegationClaimLoop) maintainLease(ctx context.Context, cancel context.
 		case <-ctx.Done():
 			return nil
 		case <-ticker.C:
-			_, err := l.Store.Heartbeat(ctx, documents.HeartbeatIngestionJobRequest{
-				IdentityID: job.IdentityID, JobID: job.ID, WorkerID: l.workerID(),
-				LeaseGeneration: job.LeaseGeneration, LeaseDuration: l.leaseDuration(),
-			})
+			err := l.renewLease(ctx, job)
 			if err == nil {
 				continue
 			}
@@ -367,6 +366,15 @@ func (l *DelegationClaimLoop) maintainLease(ctx context.Context, cancel context.
 			return err
 		}
 	}
+}
+
+// renewLease fails when the row is no longer this worker's: reclaimed, or stopped by the person.
+func (l *DelegationClaimLoop) renewLease(ctx context.Context, job documents.IngestionJob) error {
+	_, err := l.Store.Heartbeat(ctx, documents.HeartbeatIngestionJobRequest{
+		IdentityID: job.IdentityID, JobID: job.ID, WorkerID: l.workerID(),
+		LeaseGeneration: job.LeaseGeneration, LeaseDuration: l.leaseDuration(),
+	})
+	return err
 }
 
 func (l *DelegationClaimLoop) deliverSuccess(ctx context.Context, job documents.IngestionJob, payload DelegationPayload, report ChildReport) error {

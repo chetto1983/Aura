@@ -555,6 +555,10 @@ type Querier interface {
 	ListBoardViews(ctx context.Context, identityID pgtype.UUID) ([]AuraBoardViews, error)
 	ListCacheMetricsSince(ctx context.Context, since pgtype.Timestamptz) ([]AuraCacheMetrics, error)
 	ListCapabilities(ctx context.Context, identityID pgtype.UUID) ([]AuraCapabilityGrants, error)
+	// The workers of one background job (one fan-out key) of a chat, or without a key those of every
+	// job of the chat that has not ended. Named fields only: a payload can hold a parked worker's whole
+	// history. worked is a worker that did its part, whose report may still be on its way.
+	ListChatDelegationWorkers(ctx context.Context, arg ListChatDelegationWorkersParams) ([]ListChatDelegationWorkersRow, error)
 	// The parked calls of one conversation that ended without completing: declined (the operator's
 	// rejection is a refusal, spec 2026-10-12), expired, not_run, cancelled or unknown. Each is keyed
 	// by its pause token and read through the record as (assistant_seq, tool_call_id), because call
@@ -750,7 +754,6 @@ type Querier interface {
 	// Sparse: a long conversation with one attachment costs one row, which the snapshot puts on
 	// the message of the same seq.
 	ListUserTurnAttachments(ctx context.Context, arg ListUserTurnAttachmentsParams) ([]ListUserTurnAttachmentsRow, error)
-	ListWorkerSteers(ctx context.Context, arg ListWorkerSteersParams) ([]AuraSteerQueue, error)
 	LockConversationForTurnAppend(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error)
 	// The person's notices held by quiet hours, locked in one order so two saves of the window take
 	// turns and never deadlock. A held notice is a pending row not yet due: only the quiet-hours
@@ -943,8 +946,6 @@ type Querier interface {
 	ReplaceIdentityProfile(ctx context.Context, arg ReplaceIdentityProfileParams) (AuraIdentityProfiles, error)
 	// ReplacePushKeys names the pair it replaces, so of two that find it unreadable only one wins.
 	ReplacePushKeys(ctx context.Context, arg ReplacePushKeysParams) error
-	RequestQueuedWorkerCancellation(ctx context.Context, arg RequestQueuedWorkerCancellationParams) (pgtype.UUID, error)
-	RequestWorkerCancellation(ctx context.Context, arg RequestWorkerCancellationParams) (pgtype.UUID, error)
 	// Cross-process export-delete fence. This must commit before any runtime teardown.
 	// Reusing the same deterministic reservation is idempotent after a process retry.
 	ReserveConversationDeleteForIdentityIfVersion(ctx context.Context, arg ReserveConversationDeleteForIdentityIfVersionParams) (int64, error)
@@ -1033,8 +1034,13 @@ type Querier interface {
 	// read and every status write, so a job finishing on it later cannot bring it back;
 	// FinalizeAsset or MarkAssetDeleted then ends it once its object is gone.
 	SoftDeleteAsset(ctx context.Context, arg SoftDeleteAssetParams) (AuraAssets, error)
-	// Preserve control intent committed while the worker held its original snapshot.
 	StageDelegationDelivery(ctx context.Context, arg StageDelegationDeliveryParams) (AuraIngestionJobs, error)
+	// Ends the workers of one background job of a chat, or without a key of all of them, that are still
+	// at work or wait. The stop is this write alone: a running worker loses its lease with it, so nothing
+	// it says later is taken, whether or not its process hears of the stop. A worker whose report is
+	// already stored has ended, and is left to deliver it. The rows are locked in one order, so that two
+	// stops at once cannot hold each other.
+	StopDelegationWorkers(ctx context.Context, arg StopDelegationWorkersParams) ([]StopDelegationWorkersRow, error)
 	// Per-identity period spend (CRED-06): sums aura.cache_metrics.cost_usd, joined to
 	// aura.conversations for the identity scope none of the three queries above needs.
 	// Callers MUST run this through internal/db.WithIdentityTx(ctx, pool, identityID, ...)

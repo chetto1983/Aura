@@ -14,8 +14,9 @@ type WorkerControlParams struct {
 	ChildID        string
 	SteerEnabled   bool
 	Cancel         context.CancelFunc
-	Stop           func(context.Context) error
-	OnClose        func() error
+	// Stop interrupts a worker whose stop is already stored.
+	Stop    func()
+	OnClose func() error
 }
 
 // WorkerControlSession identifies one incarnation and settles its pending controls.

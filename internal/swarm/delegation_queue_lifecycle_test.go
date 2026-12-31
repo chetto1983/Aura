@@ -261,10 +261,10 @@ func TestProcessJobRunsTheWorkerAndRoutesEveryOutcome(t *testing.T) {
 				Payload:     map[string]any{"goal": goal, "conversation_id": "conv-7", "fanout_key": "f-test"},
 				MaxAttempts: 3,
 			}}}
-			results, recorder := &fakeJobResults{}, &fakeConversationRecorder{}
+			results := &fakeJobResults{}
 			parker := newFakePauseAndPark()
 			l := &DelegationClaimLoop{
-				Store: store, Delivery: &DelegationDelivery{Recorder: recorder, Results: results}, IdentityID: identityID,
+				Store: store, Delivery: delivering(results), IdentityID: identityID,
 				Worker: rc, LeaseDuration: time.Minute, PauseParker: parker,
 			}
 
@@ -276,8 +276,8 @@ func TestProcessJobRunsTheWorkerAndRoutesEveryOutcome(t *testing.T) {
 			if n != 1 {
 				t.Fatalf("processed = %d, want 1", n)
 			}
-			if len(results.results) != tc.wantPushes || len(recorder.appended) != 0 {
-				t.Fatalf("queued %d results and wrote %d turns, want %d and none", len(results.results), len(recorder.appended), tc.wantPushes)
+			if len(results.results) != tc.wantPushes {
+				t.Fatalf("queued %d results, want %d", len(results.results), tc.wantPushes)
 			}
 			if tc.wantStatus != "" {
 				if tr := store.transitionsSnapshot(); len(tr) != 1 || tr[0].Status != tc.wantStatus {

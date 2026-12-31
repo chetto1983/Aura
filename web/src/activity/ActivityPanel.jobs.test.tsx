@@ -4,6 +4,7 @@ import i18n from '../i18n/i18n';
 import { FakeEventSource } from '../test/fakeEventSource';
 import { JOB, renderJobs, serveJobs } from '../test/jobServer';
 import type { PolicyTool } from '../approvals/useApprovalPolicies';
+import { APPROVALS_KEY } from '../approvals/useApprovals';
 import type { ActivityRow } from './activityApi';
 
 vi.mock('../admin/useAdmin', () => ({
@@ -95,7 +96,7 @@ describe('a background job in the activity panel', () => {
     expect(sheet).toHaveTextContent('09:30');
     expect(sheet).toHaveTextContent('Non è ancora partito');
 
-    workerStatus('w1-feedbeef', 'running', { run_id: 'run-cafe', can_cancel: true });
+    workerStatus('w1-feedbeef', 'running', { run_id: 'run-cafe' });
     call('w1-feedbeef', 'c1', 'web_search', { query: 'mini PC sotto 400 euro' });
     await waitFor(() => {
       expect(sheet).toHaveTextContent('mini PC sotto 400 euro');
@@ -159,45 +160,47 @@ describe('a background job in the activity panel', () => {
     expect(within(sheet).queryByRole('button', { name: 'Ferma' })).toBeNull();
   });
 
-  it('stops every worker: the running one by its run, the queued one by its queue row', async () => {
-    const server = serveJobs([{ ...JOB, children: ['w1-feedbeef', 'w2-feedbeef'] }]);
-    server.queued.set('w2-feedbeef', { job_id: 'job-cafe', attempt_count: 0 });
+  it.each<NonNullable<ActivityRow['status']>>(['running', 'waiting'])(
+    'stops a %s job whole, with one request for however many workers',
+    async (status) => {
+      const server = serveJobs([{ ...JOB, status, children: ['w1-feedbeef', 'w2-feedbeef'] }]);
+      renderJobs();
+      const sheet = await openSheet();
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Ferma' }));
+      await waitFor(() => {
+        expect(server.posts).toEqual(['/api/conversations/conv-job/jobs/f-0123456789abcdef/stop']);
+      });
+      expect(within(sheet).queryByRole('alert')).toBeNull();
+    },
+  );
+
+  it('says so when the stop fails, and can be pressed again', async () => {
+    const server = serveJobs([JOB]);
+    server.refuse(503);
     renderJobs();
     const sheet = await openSheet();
-    workerStatus('w1-feedbeef', 'running', { run_id: 'run-cafe', can_cancel: true });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Ferma' }));
-    await waitFor(() => {
-      expect(server.posts).toHaveLength(2);
-    });
-    expect(server.posts).toEqual(
-      expect.arrayContaining([
-        {
-          url: '/api/conversations/conv-job/swarm/w1-feedbeef/cancel',
-          body: { run_id: 'run-cafe' },
-        },
-        {
-          url: '/api/conversations/conv-job/swarm/w2-feedbeef/cancel',
-          body: { job_id: 'job-cafe', attempt_count: 0 },
-        },
-      ]),
-    );
+    const alert = await within(sheet).findByRole('alert');
+    expect(alert).toHaveTextContent('Non è riuscito. Riprova.');
+    expect(sheet).toHaveTextContent('In corso');
+    expect(within(sheet).getByRole('button', { name: 'Ferma' })).toBeEnabled();
   });
 
-  it('says so when a press reaches no worker', async () => {
-    const server = serveJobs([JOB]);
-    renderJobs();
+  it('reads the open cards again after a stop: a stopped worker’s question is closed', async () => {
+    serveJobs([{ ...JOB, status: 'waiting' }]);
+    const client = renderJobs();
     const sheet = await openSheet();
+    const read = vi.spyOn(client, 'invalidateQueries');
     fireEvent.click(within(sheet).getByRole('button', { name: 'Ferma' }));
-    expect(await within(sheet).findByRole('alert')).toHaveTextContent('Non è riuscito. Riprova.');
-    expect(server.posts).toHaveLength(0);
-    expect(within(sheet).getByRole('button', { name: 'Ferma' })).toBeEnabled();
+    await waitFor(() => {
+      expect(read).toHaveBeenCalledWith({ queryKey: [APPROVALS_KEY] });
+    });
   });
 
   it('keeps the button down after a stop until the row’s state changes', async () => {
     const server = serveJobs([JOB]);
     const client = renderJobs();
     const sheet = await openSheet();
-    workerStatus('w1-feedbeef', 'running', { run_id: 'run-cafe', can_cancel: true });
     const stop = within(sheet).getByRole('button', { name: 'Ferma' });
     fireEvent.click(stop);
     await waitFor(() => {
@@ -304,15 +307,6 @@ describe('a background job in the activity panel', () => {
       expect(sheet).toHaveTextContent('offerta.pdf');
     });
     expect(sheet).not.toHaveTextContent('/');
-  });
-
-  it('offers no stop for a job that only waits for an answer', async () => {
-    serveJobs([{ ...JOB, status: 'waiting' }]);
-    renderJobs();
-    const sheet = await openSheet();
-    expect(within(sheet).queryByRole('button', { name: 'Ferma' })).toBeNull();
-    workerStatus('w1-feedbeef', 'needs_user_input');
-    expect(within(sheet).queryByRole('button', { name: 'Ferma' })).toBeNull();
   });
 });
 

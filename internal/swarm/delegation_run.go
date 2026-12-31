@@ -173,15 +173,7 @@ func (l *DelegationClaimLoop) runWithHeartbeat(ctx context.Context, job document
 	// transcript files instead of interleaving into the same one.
 	rc.ChildID = payload.ChildID
 	if rc.Controls != nil {
-		cancelStore, ok := l.Store.(workerCancellationStore)
-		if !ok {
-			return abort(fmt.Errorf("worker controls require durable cancellation support"))
-		}
-		rc.RecordCancellation = func(controlCtx context.Context, childID string) error {
-			return cancelStore.RequestWorkerCancellation(controlCtx, documents.WorkerCancellationRequest{
-				IdentityID: job.IdentityID, JobID: job.ID, WorkerID: l.workerID(), LeaseGeneration: job.LeaseGeneration, ChildID: childID,
-			})
-		}
+		rc.ConfirmClaim = func(ctx context.Context) error { return l.renewLease(ctx, job) }
 	}
 	if payload.Resume != nil {
 		// 51-06b Task 2: the ENTIRE tool-permission story. Seeding UserTurns (via

@@ -21,12 +21,11 @@ import (
 // 09-02 engine, whose runChild derives each worker registry via
 // Without(parentRegistry, "swarm_spawn") (D-08/D-10 flat — no nested swarm).
 type RunnerAdapter struct {
-	Cfg                config.Config
-	Depth              int
-	Controls           agent.WorkerRuntime
-	Steer              *steer.PostgresStore
-	ParentChildID      string
-	RecordCancellation func(context.Context, string) error
+	Cfg           config.Config
+	Depth         int
+	Controls      agent.WorkerRuntime
+	Steer         *steer.PostgresStore
+	ParentChildID string
 	// Enqueuer is the SWARM-03/09 background-delegation seam (delegation_queue.go).
 	// nil (the zero value) means "no durable queue configured" -- Run then falls
 	// through to the synchronous waves byte-for-byte unchanged, so a boot with no
@@ -70,7 +69,7 @@ func (a *RunnerAdapter) Run(ctx context.Context, title string, goals []string, c
 		Title:          title,
 		Context:        context,
 		Gateway:        sc.Gateway, // relay the parent's PEP to each worker (Open Q1 full enforcement)
-		Controls:       a.Controls, Steer: a.Steer, ParentChildID: a.ParentChildID, RecordCancellation: a.RecordCancellation,
+		Controls:       a.Controls, Steer: a.Steer, ParentChildID: a.ParentChildID,
 		// SWARM-03/09: identityctx is the SAME ambient host-derived actor context
 		// every other identity-scoped tool reads (document_search.go, skill_manage.go,
 		// send_file_ingest.go) -- internal/runner sets it once per turn

@@ -25,6 +25,7 @@ import (
 
 	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/conversations"
+	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/runner"
 )
 
@@ -173,6 +174,10 @@ func chatDelete(args []string) {
 	if affected == 0 {
 		fmt.Fprintf(os.Stderr, "conversation not found: %s\n", args[0])
 		os.Exit(1)
+	}
+	// The daemon that runs the workers finds their rows gone at their next heartbeat.
+	if _, err := swarmJobControls(env).StopChat(ctx, identityctx.IdentityID(ctx), args[0]); err != nil {
+		fmt.Fprintln(os.Stderr, "the conversation is deleted, but its background jobs were not stopped:", err)
 	}
 	fmt.Printf("ok: deleted %s\n", args[0])
 }

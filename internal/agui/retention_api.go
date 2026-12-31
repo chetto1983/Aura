@@ -181,6 +181,7 @@ func (s *Server) handleOwnerExportMode(w http.ResponseWriter, r *http.Request, d
 		return
 	}
 	if deleteAfter {
+		s.stopChatJobs(r.Context(), ownerID, conversationID)
 		downloadURL := "/api/owner-exports/" + url.PathEscape(result.ExportID) + "?expires=" + strconv.FormatInt(result.ExpiresAt.Unix(), 10)
 		writeJSONStatus(w, http.StatusCreated, map[string]any{
 			"export_id": result.ExportID, "download_url": downloadURL,

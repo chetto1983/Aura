@@ -100,7 +100,7 @@ func appendNestingClosedNotice(context string) string {
 // deployment that never wired swarm_spawn at all never grants it to a worker
 // either, regardless of the configured depth cap.
 func workerRegistry(rc RunConfig) (*tools.Registry, bool) {
-	out := tools.Without(rc.ParentRegistry, swarmSpawnTool)
+	out := tools.Without(rc.ParentRegistry, swarmSpawnTool, swarmControlTool)
 	if _, hadSpawn := rc.ParentRegistry.Get(swarmSpawnTool); !hadSpawn {
 		return out, false
 	}
@@ -108,7 +108,7 @@ func workerRegistry(rc RunConfig) (*tools.Registry, bool) {
 		return out, true
 	}
 	out.Register(&tools.SwarmSpawn{
-		Runner: &RunnerAdapter{Cfg: rc.Cfg, Depth: rc.Depth + 1, Controls: rc.Controls, Steer: rc.Steer, ParentChildID: rc.ChildID, RecordCancellation: rc.RecordCancellation},
+		Runner: &RunnerAdapter{Cfg: rc.Cfg, Depth: rc.Depth + 1, Controls: rc.Controls, Steer: rc.Steer, ParentChildID: rc.ChildID},
 		Caps: tools.SwarmCaps{
 			MaxGoals:      rc.Cfg.MaxSwarmGoals,
 			MaxConcurrent: rc.Cfg.MaxSwarmConcurrent,

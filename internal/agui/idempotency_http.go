@@ -59,8 +59,7 @@ var httpMutationRoutes = map[string]mutationRouteMeta{
 	"POST /agent/runs/{runID}/steer": httpMutationMeta("agent_run_steer"),
 	// Only the response is retained; it carries no operator answer values.
 	"POST /agent/runs/{runID}/elicitations/{id}":                  httpMutationMeta("agent_run_elicitation_answer"),
-	"POST /api/conversations/{conv}/swarm/{child}/steer":          httpMutationMeta("worker_steer"),
-	"POST /api/conversations/{conv}/swarm/{child}/cancel":         httpMutationMeta("worker_cancel"),
+	"POST /api/conversations/{conv}/jobs/{job}/stop":              httpMutationMeta("job_stop"),
 	"POST /api/admin/identities/{id}/capabilities":                httpMutationMeta("capability_grant"),
 	"DELETE /api/admin/identities/{id}/capabilities/{capability}": httpMutationMeta("capability_revoke"),
 	// Phase 2 plan 07 (RBAC-05/CRED-03, 02-RESEARCH.md Q5's explicit callout): both

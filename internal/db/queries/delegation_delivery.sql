@@ -1,7 +1,6 @@
 -- name: StageDelegationDelivery :one
 UPDATE aura.ingestion_jobs
--- Preserve control intent committed while the worker held its original snapshot.
-SET payload = payload || sqlc.arg(payload)::jsonb,
+SET payload = sqlc.arg(payload),
     updated_at = now()
 WHERE id = sqlc.arg(id)
   AND identity_id = sqlc.arg(identity_id)

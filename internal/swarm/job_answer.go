@@ -15,7 +15,7 @@ import (
 
 // JobAnswer is what the answer to an ended job is made of. Record is the turn the model reads the
 // result from, Line what the wake asks of it, and Said the turn that stands in for the answer when
-// the model gives none.
+// the model gives none. A job the person stopped before any of it was done has only its Record.
 type JobAnswer struct {
 	Record string
 	Line   string
@@ -33,25 +33,37 @@ const (
 		"say in plain words which part did not work and why, and ask whether to try again, that part only. " +
 		"Do not do that part yourself now. If they say yes, send it out again with swarm_spawn."
 
+	jobStoppedLine = "The person stopped the background job above before all of it was done. Give the person what arrived. " +
+		"They know that they stopped it: do not announce it, say at most in a few words that the rest was not done, and do not offer to do it."
+	jobStoppedFailedLine = " Of what was not stopped, %d part did not work: say in plain words which and why."
+
 	jobFilesLine = " Deliver each file it lists that they should have with send_file and its asset_id."
 	jobNamesLine = " Call a file by its name: never show a path or an id."
 )
 
 // saidWords are the fixed words of the message that stands in for an answer.
-var saidWords = map[locale.Lang]struct{ files, done, failed, partFailed, partsFailed string }{
+var saidWords = map[locale.Lang]struct {
+	files, done, failed, partFailed, retryPart, partsFailed, retryParts, stopped string
+}{
 	locale.LangIT: {
 		files:       "In Documenti: %s.",
 		done:        "Il lavoro «%s» è finito.",
 		failed:      "Il lavoro «%s» non è riuscito. Vuoi che riprovi?",
-		partFailed:  "Una parte non è riuscita: %s. Vuoi che la riprovi?",
-		partsFailed: "Alcune parti non sono riuscite: %s. Vuoi che le riprovi?",
+		partFailed:  "Una parte non è riuscita: %s.",
+		retryPart:   " Vuoi che la riprovi?",
+		partsFailed: "Alcune parti non sono riuscite: %s.",
+		retryParts:  " Vuoi che le riprovi?",
+		stopped:     "Il resto del lavoro è stato fermato.",
 	},
 	locale.LangEN: {
 		files:       "In Documents: %s.",
 		done:        "The job “%s” is finished.",
 		failed:      "The job “%s” did not work. Do you want me to try again?",
-		partFailed:  "One part did not work: %s. Do you want me to try it again?",
-		partsFailed: "Some parts did not work: %s. Do you want me to try them again?",
+		partFailed:  "One part did not work: %s.",
+		retryPart:   " Do you want me to try it again?",
+		partsFailed: "Some parts did not work: %s.",
+		retryParts:  " Do you want me to try them again?",
+		stopped:     "The rest of the job was stopped.",
 	},
 }
 
@@ -75,11 +87,12 @@ func AnswerJob(bodies []string, lang locale.Lang) (JobAnswer, error) {
 	}
 	slices.SortStableFunc(parts, func(a, b ChildReport) int { return a.GoalIndex - b.GoalIndex })
 	title := jobTitleOf(parts)
-	return JobAnswer{
-		Record: agent.JobRecord(title, jobReport(parts)),
-		Line:   jobLine(parts),
-		Said:   jobSaid(title, parts, lang),
-	}, nil
+	answer := JobAnswer{Record: agent.JobRecord(title, jobReport(parts))}
+	if len(partsThat(parts, StatusCanceled)) > 0 && len(partsThat(parts, StatusOK)) == 0 {
+		return answer, nil
+	}
+	answer.Line, answer.Said = jobLine(parts), jobSaid(title, parts, lang)
+	return answer, nil
 }
 
 // jobTitleOf is the job's title; a report queued by an older version carries only its goal.
@@ -92,8 +105,14 @@ func jobTitleOf(parts []ChildReport) string {
 	return jobTitle("", parts[0].Goal)
 }
 
+func partsThat(parts []ChildReport, status string) []ChildReport {
+	return slices.DeleteFunc(slices.Clone(parts), func(part ChildReport) bool { return part.Status != status })
+}
+
 func failedParts(parts []ChildReport) []ChildReport {
-	return slices.DeleteFunc(slices.Clone(parts), func(part ChildReport) bool { return part.Status == StatusOK })
+	return slices.DeleteFunc(slices.Clone(parts), func(part ChildReport) bool {
+		return part.Status == StatusOK || part.Status == StatusCanceled
+	})
 }
 
 func jobFiles(parts []ChildReport) []ReportFile {
@@ -115,9 +134,12 @@ func jobReport(parts []ChildReport) string {
 		if part.Goal != "" {
 			fmt.Fprintf(&b, "Asked: %s\n", part.Goal)
 		}
-		if part.Status == StatusOK {
+		switch part.Status {
+		case StatusOK:
 			b.WriteString("Outcome: done\n")
-		} else {
+		case StatusCanceled:
+			b.WriteString("Outcome: stopped by the person before it was done\n")
+		default:
 			b.WriteString("Outcome: did not work\n")
 		}
 		if part.Error != "" {
@@ -142,6 +164,11 @@ func jobReport(parts []ChildReport) string {
 func jobLine(parts []ChildReport) string {
 	line := jobEndedLine
 	switch failed := len(failedParts(parts)); {
+	case len(partsThat(parts, StatusCanceled)) > 0:
+		line = jobStoppedLine
+		if failed > 0 {
+			line += fmt.Sprintf(jobStoppedFailedLine, failed)
+		}
 	case failed == len(parts):
 		line = jobFailedLine
 	case failed > 0:
@@ -177,7 +204,10 @@ func jobSaid(title string, parts []ChildReport, lang locale.Lang) string {
 		}
 		said = append(said, fmt.Sprintf(fixed.files, strings.Join(names, ", ")))
 	}
-	failed := failedParts(parts)
+	failed, stopped := failedParts(parts), len(partsThat(parts, StatusCanceled)) > 0
+	if stopped {
+		fixed.retryPart, fixed.retryParts = "", ""
+	}
 	goals := make([]string, len(failed))
 	for i, part := range failed {
 		goals[i] = open + utf8cut.EllipsizeRunes(strings.Join(strings.Fields(part.Goal), " "), saidGoalRunes) + shut
@@ -186,11 +216,14 @@ func jobSaid(title string, parts []ChildReport, lang locale.Lang) string {
 	case len(failed) == len(parts):
 		said = append(said, fmt.Sprintf(fixed.failed, title))
 	case len(failed) == 1:
-		said = append(said, fmt.Sprintf(fixed.partFailed, goals[0]))
+		said = append(said, fmt.Sprintf(fixed.partFailed, goals[0])+fixed.retryPart)
 	case len(failed) > 1:
-		said = append(said, fmt.Sprintf(fixed.partsFailed, strings.Join(goals, ", ")))
-	case len(said) == 0:
+		said = append(said, fmt.Sprintf(fixed.partsFailed, strings.Join(goals, ", "))+fixed.retryParts)
+	case len(said) == 0 && !stopped:
 		said = append(said, fmt.Sprintf(fixed.done, title))
+	}
+	if stopped {
+		said = append(said, fixed.stopped)
 	}
 	return strings.Join(said, "\n\n")
 }

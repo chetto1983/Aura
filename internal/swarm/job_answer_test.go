@@ -50,8 +50,9 @@ func wants(t *testing.T, what, got string, in, out []string) {
 }
 
 var (
-	partDone   = ChildReport{ChildID: "w1-aa", Status: StatusOK, Goal: "prezzi di Rossi", Summary: "Rossi: 12 €", Files: []ReportFile{{AssetID: jobAssetID, FileName: "confronto.xlsx"}}}
-	partFailed = ChildReport{ChildID: "w2-bb", GoalIndex: 1, Status: StatusDeadLetter, Goal: "prezzi di Bianchi", Error: "the page asked for a login", Summary: "solo il listino 2025"}
+	partDone    = ChildReport{ChildID: "w1-aa", Status: StatusOK, Goal: "prezzi di Rossi", Summary: "Rossi: 12 €", Files: []ReportFile{{AssetID: jobAssetID, FileName: "confronto.xlsx"}}}
+	partStopped = ChildReport{ChildID: "w3-cc", GoalIndex: 2, Status: StatusCanceled, Goal: "prezzi di Verdi"}
+	partFailed  = ChildReport{ChildID: "w2-bb", GoalIndex: 1, Status: StatusDeadLetter, Goal: "prezzi di Bianchi", Error: "the page asked for a login", Summary: "solo il listino 2025"}
 )
 
 // The operator, 2026-12-30: a failed job is told, and Aura asks whether to try again; she does not
@@ -66,6 +67,35 @@ func TestTheWakesLineSaysWhatToDoOfAFailure(t *testing.T) {
 	})
 	t.Run("some failed", func(t *testing.T) {
 		wants(t, "line", answerOf(t, partDone, partFailed).Line, append([]string{"1 of its 2 parts", "Give the person what arrived", "that part only", "send_file"}, redo...), nil)
+	})
+}
+
+// The person stopped it: with nothing done there is nothing to say, and what was done is given
+// without the stop as news or the offer to go on.
+func TestAStoppedJobIsAnsweredOnlyForWhatWasDone(t *testing.T) {
+	const stopped = "Asked: prezzi di Verdi\nOutcome: stopped by the person before it was done"
+	for name, parts := range map[string][]ChildReport{
+		"all of it": {partStopped}, "one part had failed": {partFailed, partStopped},
+	} {
+		t.Run(name, func(t *testing.T) {
+			answer := answerOf(t, parts...)
+			if answer.Line != "" || answer.Said != "" {
+				t.Fatalf("a job stopped with nothing done is answered: %+v", answer)
+			}
+			wants(t, "record", answer.Record, []string{"[Background job \"Prezzi\"]", stopped}, []string{"wrote nothing"})
+		})
+	}
+	t.Run("one part was done", func(t *testing.T) {
+		answer := answerOf(t, partDone, partStopped)
+		wants(t, "record", answer.Record, []string{"Rossi: 12 €", stopped}, []string{"did not work"})
+		wants(t, "line", answer.Line, []string{"Give the person what arrived", "do not announce", "send_file"},
+			[]string{"ask whether to try again", "swarm_spawn", "did not work"})
+		wants(t, "said", answer.Said, []string{"Rossi: 12 €", "Il resto del lavoro è stato fermato."}, []string{"Vuoi", "Verdi"})
+	})
+	t.Run("one done, one failed", func(t *testing.T) {
+		answer := answerOf(t, partDone, partFailed, partStopped)
+		wants(t, "line", answer.Line, []string{"Give the person what arrived", "do not announce", "1 part did not work"}, []string{"ask whether to try again"})
+		wants(t, "said", answer.Said, []string{"Una parte non è riuscita: «prezzi di Bianchi».", "Il resto del lavoro è stato fermato."}, []string{"Verdi", "Vuoi"})
 	})
 }
 
@@ -147,6 +177,7 @@ func TestWhatIsSaidIsInThePersonsLanguage(t *testing.T) {
 	for want, parts := range map[string][]ChildReport{
 		"In Documents: confronto.xlsx.":                                  {done},
 		"The job “Prezzi” is finished.":                                  {{Status: StatusOK}},
+		"The rest of the job was stopped.":                               {{Status: StatusOK}, {Status: StatusCanceled, Goal: "voli"}},
 		"The job “Prezzi” did not work. Do you want me to try again?":    {{Status: StatusFailed}},
 		"One part did not work: “voli”. Do you want me to try it again?": {{Status: StatusOK}, {Status: StatusFailed, Goal: "voli"}},
 		"Some parts did not work: “a”, “b”. Do you want me to try them again?": {

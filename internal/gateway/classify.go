@@ -29,13 +29,14 @@ import (
 // skillFixedTiers already pinned those three actions to. The authoring half kept the
 // name-keyed entry, because it kept the Mutating+Multiplexed pair the boot-guard checks.
 var multiplexedClassifiers = map[string]func(json.RawMessage) scoring.RiskTier{
-	"skill_manage": classifySkill,
-	"task":         classifyTask,
-	"swarm_spawn":  classifySwarmSpawn,
-	"board":        classifyBoard,
-	"plugin_pack":  classifyPluginPack,
-	"mcp_server":   classifyMCPServer,
-	"mail_follow":  classifyMailFollow,
+	"skill_manage":  classifySkill,
+	"task":          classifyTask,
+	"swarm_spawn":   classifySwarmSpawn,
+	"swarm_control": classifySwarmControl,
+	"board":         classifyBoard,
+	"plugin_pack":   classifyPluginPack,
+	"mcp_server":    classifyMCPServer,
+	"mail_follow":   classifyMailFollow,
 }
 
 // classify is the monotone saturate-upward de-escalator (D-02). An action-multiplexed
@@ -257,3 +258,11 @@ func classifyTask(raw json.RawMessage) scoring.RiskTier {
 // workspace concurrently can interleave in ways a serial parent cannot. That is a concurrency
 // property to bound in the swarm, not a permission to request.
 func classifySwarmSpawn(json.RawMessage) scoring.RiskTier { return scoring.Normal }
+
+// swarmControlFixedTiers: both actions touch only a job the model sent out, and what a stopped job
+// had finished is kept.
+var swarmControlFixedTiers = map[string]scoring.RiskTier{"stop": scoring.Normal, "correct": scoring.Normal}
+
+func classifySwarmControl(raw json.RawMessage) scoring.RiskTier {
+	return fixedTier(raw, swarmControlFixedTiers)
+}

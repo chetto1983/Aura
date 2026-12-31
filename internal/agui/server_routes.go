@@ -178,7 +178,7 @@ func (s *Server) Mux() http.Handler {
 	// RequireAuth from the parent-mux mount and owner-scope via s.conv.GetForIdentity before
 	// touching disk.
 	s.registerSwarmWorkerEventRoutes(mux)
-	s.registerWorkerControlRoutes(mux)
+	mux.HandleFunc("POST /api/conversations/{conv}/jobs/{job}/stop", s.handleStopJob)
 	if s.operations == nil {
 		return mux
 	}

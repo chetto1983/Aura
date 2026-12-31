@@ -15,11 +15,6 @@ import {
 } from './sseAdapter';
 import { elicitationSignalValue, type ElicitationSignal } from './sseAdapter_elicitation';
 import { errorDetail } from './sseAdapter_frames';
-import {
-  runControlURL,
-  type WorkerControlTarget,
-  type QueuedWorkerTarget,
-} from './runControlTarget';
 import { fetchThreadHistory } from './threadHistory';
 
 // sseResume — the fix-plan 1.3 Tier B (RS-07) resilience wrapper around the
@@ -434,26 +429,10 @@ export async function attachRun(opts: AttachRunOptions): Promise<void> {
  * (the route is in the gateway's mutation inventory); the 202 response is
  * idempotent, also on an already-terminal run.
  */
-export async function cancelRun(
-  runId: string,
-  options?: {
-    readonly target: WorkerControlTarget;
-    readonly idempotencyKey: string;
-    readonly queuedTarget?: QueuedWorkerTarget;
-  },
-): Promise<void> {
-  const res = await fetch(runControlURL(runId, 'cancel', options?.target), {
+export async function cancelRun(runId: string): Promise<void> {
+  const res = await fetch(`/agent/runs/${encodeURIComponent(runId)}/cancel`, {
     method: 'POST',
     credentials: 'same-origin',
-    ...(options === undefined
-      ? {}
-      : {
-          headers: {
-            'Content-Type': 'application/json',
-            'Idempotency-Key': options.idempotencyKey,
-          },
-          body: JSON.stringify(options.queuedTarget ?? { run_id: runId }),
-        }),
   });
   if (!res.ok) throw new HttpError(res.status, await errorDetail(res));
 }

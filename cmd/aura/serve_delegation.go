@@ -51,11 +51,16 @@ func (p delegationWakeProcessor) ProcessOnce(ctx context.Context) (int, error) {
 	return p.delivery.WakeEndedJobs(identityctx.WithIdentityID(ctx, p.identityID), p.identityID, runtimeDelegationBatchSize)
 }
 
+// swarmJobControls stops the background jobs of a chat of anyone's, on the shared stores.
+func swarmJobControls(chat *chatEnv) swarm.JobControls {
+	return swarm.JobControls{Pool: chat.pool, Jobs: documents.NewPostgresIngestionJobStore(chat.pool), Pauses: chat.pause}
+}
+
 // newDelegationDelivery is what brings the workers' reports to the person. Without a queue nothing is
 // sent out (buildRegistry), and the delivery stays empty.
 func newDelegationDelivery(chat *chatEnv, reg *channels.Registry, cockpit func(ctx context.Context, identityID, conversationID, fanoutKey string) (bool, error)) *swarm.DelegationDelivery {
 	chats := conversationRecorder{store: chat.conv, runner: chat.run, telegram: telegram.New(chat.pool)}
-	delivery := &swarm.DelegationDelivery{Recorder: chats}
+	delivery := &swarm.DelegationDelivery{}
 	inbox := jobInboxOrNil(chat.pool, chat.steer, chat.conv, chat.locale())
 	if inbox == nil || cockpit == nil {
 		return delivery

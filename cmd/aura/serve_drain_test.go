@@ -167,7 +167,7 @@ func TestDrainShutdownCancelsDetachedRunsBeforeJoiningChannels(t *testing.T) {
 		ConversationID: uuid.NewString(),
 		ChildID:        "detached-turn",
 		Cancel:         func() { order = append(order, "detached runs") },
-		Stop:           func(context.Context) error { return nil },
+		Stop:           func() {},
 	}); err != nil {
 		t.Fatalf("start a detached run: %v", err)
 	}

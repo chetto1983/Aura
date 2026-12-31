@@ -2,11 +2,9 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Square } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { cancelRun } from '../chat/sseResume';
+import { APPROVALS_KEY } from '../approvals/useApprovals';
 import { useWorkerStatuses } from '../chat/workers/useWorkerStatuses';
-import { queuedWorkerTarget } from '../chat/workers/workerControlApi';
-import { isTerminalSwarmStatus, type WorkerStatus } from '../chat/workers/workerStream';
-import { ACTIVITY_KEY, type ActivityRow } from './activityApi';
+import { ACTIVITY_KEY, stopJob, type ActivityRow } from './activityApi';
 import { dayOf, timeOf } from './activityWords';
 import { JobSteps } from './JobSteps';
 import { isUnfinished, jobState } from './jobWords';
@@ -15,21 +13,6 @@ import { useActivity } from './useActivity';
 import { Button } from '@/components/ui/button';
 
 // The sheet of one background job: its state, since when, its workers' steps, and Stop.
-
-/** A live worker is stopped by its run, a queued one by its queue row; an ended one has neither.
- *  Returns whether a cancel was sent. */
-async function stopWorker(conversationId: string, childId: string, status?: WorkerStatus) {
-  const target = { conversationId, childId };
-  const idempotencyKey = crypto.randomUUID();
-  if (status?.run_id !== undefined && status.can_cancel === true) {
-    await cancelRun(status.run_id, { target, idempotencyKey });
-    return true;
-  }
-  const queuedTarget = await queuedWorkerTarget(conversationId, childId);
-  if (queuedTarget === undefined) return false;
-  await cancelRun('', { target, queuedTarget, idempotencyKey });
-  return true;
-}
 
 export function JobSheet({
   opened,
@@ -48,30 +31,22 @@ export function JobSheet({
   const children = row.children ?? [];
   const { statuses } = useWorkerStatuses(conversationId);
   const [stop, setStop] = useState<'idle' | 'sending' | 'failed'>('idle');
-  /** The row's state when a cancel was accepted: the button stays down until it changes. */
+  /** The row's state when a stop was accepted: the button stays down until it changes. */
   const [stoppedAt, setStoppedAt] = useState<string>();
   const pressed = stop === 'sending' || (stoppedAt !== undefined && stoppedAt === row.status);
-  // A worker that waits for an answer cannot be stopped yet: its card is what ends it.
-  const stoppable =
-    isUnfinished(row) &&
-    (row.status === 'running' ||
-      children.some((child) => {
-        const status = statuses.get(child)?.status;
-        return (
-          status !== undefined && status !== 'needs_user_input' && !isTerminalSwarmStatus(status)
-        );
-      }));
-  const stopAll = () => {
+  const stopAll = async () => {
     setStop('sending');
-    void Promise.allSettled(
-      children.map((child) => stopWorker(conversationId, child, statuses.get(child))),
-    ).then((results) => {
-      const sent = results.some((result) => result.status === 'fulfilled' && result.value);
-      const refused = results.some((result) => result.status === 'rejected');
-      setStop(sent && !refused ? 'idle' : 'failed');
-      if (sent && !refused) setStoppedAt(row.status);
-      void client.invalidateQueries({ queryKey: [ACTIVITY_KEY] });
-    });
+    try {
+      await stopJob(conversationId, row.id);
+      setStop('idle');
+      setStoppedAt(row.status);
+    } catch {
+      setStop('failed');
+    }
+    // A stopped worker's question is closed with it.
+    for (const key of [ACTIVITY_KEY, APPROVALS_KEY]) {
+      void client.invalidateQueries({ queryKey: [key] });
+    }
   };
   const timeZone = data?.timeZone ?? 'UTC';
 
@@ -97,12 +72,12 @@ export function JobSheet({
           {t('chat.clear.failed')}
         </p>
       ) : null}
-      {stoppable ? (
+      {isUnfinished(row) ? (
         <Button
           type="button"
           variant="outline"
           disabled={pressed}
-          onClick={stopAll}
+          onClick={() => void stopAll()}
           className="min-h-11 gap-2 text-danger"
         >
           <Square className="size-4" aria-hidden="true" />

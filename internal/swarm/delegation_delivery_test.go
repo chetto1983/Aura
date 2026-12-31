@@ -17,57 +17,22 @@ import (
 	"github.com/chetto1983/aura/internal/steer"
 )
 
-// recordedDeliveryTurn is one AppendAssistantTurn call fakeConversationRecorder captured.
-// identityID is identityctx.IdentityID(ctx) AT CALL TIME, the RLS carrier the real
-// conversations.Store.AppendTurn reads.
-type recordedDeliveryTurn struct {
-	conversationID string
-	text           string
-	identityID     string
-	deliveryKey    string
-}
-
-type fakeConversationRecorder struct {
-	mu       sync.Mutex // ProcessOnce runs a claimed batch concurrently (finding F)
-	appended []recordedDeliveryTurn
-	err      error
-	keys     map[string]bool
-}
-
-func (f *fakeConversationRecorder) AppendAssistantTurn(ctx context.Context, conversationID, deliveryKey, text string) error {
-	if f.err != nil {
-		return f.err
-	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if f.keys == nil {
-		f.keys = make(map[string]bool)
-	}
-	key := conversationID + "\x00" + deliveryKey
-	if f.keys[key] {
-		return nil
-	}
-	f.keys[key] = true
-	f.appended = append(f.appended, recordedDeliveryTurn{
-		conversationID: conversationID, text: text, identityID: identityctx.IdentityID(ctx), deliveryKey: deliveryKey,
-	})
-	return nil
-}
-
 // fakeJobResults is the queue of a job's results, idempotent on the delivery key as the real one.
 type fakeJobResults struct {
 	mu      sync.Mutex // ProcessOnce runs a claimed batch concurrently (finding F)
 	results []steer.JobResult
 	ended   []steer.EndedJob
 	err     error
+	actors  []string // the identity each push ran as
 }
 
-func (f *fakeJobResults) PushJobResult(_ context.Context, result steer.JobResult) error {
+func (f *fakeJobResults) PushJobResult(ctx context.Context, result steer.JobResult) error {
 	if f.err != nil {
 		return f.err
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.actors = append(f.actors, identityctx.IdentityID(ctx))
 	if !slices.ContainsFunc(f.results, func(r steer.JobResult) bool { return r.DeliveryKey == result.DeliveryKey }) {
 		f.results = append(f.results, result)
 	}
@@ -79,20 +44,20 @@ func (f *fakeJobResults) EndedJobs(context.Context, string, int) ([]steer.EndedJ
 }
 
 func delivering(results *fakeJobResults) *DelegationDelivery {
-	return &DelegationDelivery{Results: results, Recorder: &fakeConversationRecorder{}}
+	return &DelegationDelivery{Results: results}
 }
 
-func TestAWorkersReportIsQueuedForItsJobAndWrittenNowhere(t *testing.T) {
-	store, results, recorder := &fakeDelegationStore{}, &fakeJobResults{}, &fakeConversationRecorder{}
-	l := &DelegationClaimLoop{Store: store, Delivery: &DelegationDelivery{Results: results, Recorder: recorder}}
+func TestAWorkersReportIsQueuedForItsJob(t *testing.T) {
+	store, results := &fakeDelegationStore{}, &fakeJobResults{}
+	l := &DelegationClaimLoop{Store: store, Delivery: delivering(results)}
 	job := documents.IngestionJob{ID: "j1", IdentityID: "owner"}
 	payload := DelegationPayload{Title: "Prezzi", Goal: "compare", ConversationID: "conv-7", ChildID: "w2", GoalIndex: 1, FanoutKey: "f-a"}
 	sheet := ReportFile{AssetID: "a-1", FileName: "confronto.xlsx"}
 	if err := l.deliverSuccess(t.Context(), job, payload, ChildReport{ChildID: "w2", Status: StatusOK, Summary: "done", Files: []ReportFile{sheet}}); err != nil {
 		t.Fatal(err)
 	}
-	if len(results.results) != 1 || len(recorder.appended) != 0 {
-		t.Fatalf("queued %d results and wrote %d turns, want one and none", len(results.results), len(recorder.appended))
+	if len(results.results) != 1 {
+		t.Fatalf("queued %d results, want one", len(results.results))
 	}
 	got := results.results[0]
 	if got.IdentityID != "owner" || got.ConversationID != "conv-7" || got.FanoutKey != "f-a" || got.DeliveryKey != "j1:terminal" {
@@ -108,22 +73,19 @@ func TestAWorkersReportIsQueuedForItsJobAndWrittenNowhere(t *testing.T) {
 	}
 }
 
-// A stopped job is not told: its record is there for the model, and no answer is woken.
-func TestAStoppedWorkerLeavesARecordAndNoResult(t *testing.T) {
-	store, results, recorder := &fakeDelegationStore{}, &fakeJobResults{}, &fakeConversationRecorder{}
-	l := &DelegationClaimLoop{Store: store, Delivery: &DelegationDelivery{Results: results, Recorder: recorder}}
-	ctx := identityctx.WithIdentityID(t.Context(), "owner")
-	job := documents.IngestionJob{ID: "j1", IdentityID: "owner"}
-	if err := l.deliverCanceled(ctx, job, DelegationPayload{Title: "Prezzi", Goal: "compare\nthree", ConversationID: "conv-7", ChildID: "w1", FanoutKey: "f-a"}); err != nil {
+// A question its person cancelled ends its worker: the model does not run, and the part reaches its
+// job's answer as stopped.
+func TestACancelledQuestionStopsItsWorker(t *testing.T) {
+	const owner = "11111111-1111-4111-8111-111111111111"
+	store, results := &fakeDelegationStore{}, &fakeJobResults{}
+	l := &DelegationClaimLoop{Store: store, Delivery: delivering(results)}
+	if err := l.processJob(t.Context(), documents.IngestionJob{ID: "j1", IdentityID: owner, Payload: map[string]any{
+		"title": "Prezzi", "goal": "compare", "conversation_id": "conv-7", "child_id": "w1", "fanout_key": "f-a", "operator_cancelled": true,
+	}}); err != nil {
 		t.Fatal(err)
 	}
-	if len(results.results) != 0 || len(recorder.appended) != 1 {
-		t.Fatalf("queued %d results and wrote %d turns, want none and one", len(results.results), len(recorder.appended))
-	}
-	turn := recorder.appended[0]
-	if turn.deliveryKey != "j1:terminal" || turn.identityID != "owner" || strings.Contains(turn.text, "w1") ||
-		!strings.Contains(turn.text, `"Prezzi"`) || !strings.Contains(turn.text, `"compare\nthree"`) {
-		t.Fatalf("recorded %+v, want the job and the part by their names", turn)
+	if len(results.results) != 1 || results.results[0].DeliveryKey != "j1:terminal" || !strings.Contains(results.results[0].Body, `"status":"canceled"`) {
+		t.Fatalf("queued %+v, want the part as stopped", results.results)
 	}
 	if tr := store.transitionsSnapshot(); len(tr) != 1 || tr[0].Status != "canceled" {
 		t.Fatalf("transitions = %+v, want one canceled", tr)
@@ -135,9 +97,6 @@ func TestDeliveryWithoutItsStoresIsAWiringError(t *testing.T) {
 	for _, d := range []*DelegationDelivery{none, {}} {
 		if err := d.Queue(t.Context(), "owner", "k", DelegationPayload{}, ChildReport{}); err == nil {
 			t.Error("Queue without a queue = nil")
-		}
-		if err := d.RecordStopped(t.Context(), "k", DelegationPayload{}); err == nil {
-			t.Error("RecordStopped without a recorder = nil")
 		}
 	}
 }

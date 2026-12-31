@@ -28,6 +28,7 @@ const EXPECTED = [
   'board',
   'mail_follow',
   'swarm_spawn',
+  'swarm_control',
   'swarm_status',
   'image_generate',
   'video_generate',

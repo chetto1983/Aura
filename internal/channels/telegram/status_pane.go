@@ -36,6 +36,10 @@ const (
 // model self-corrects on the next round. Mirrors tools.AskUser{}.Spec().Name.
 const hitlPauseToolName = "ask_user"
 
+// swarmControlToolName is what stops or corrects a background job. The person sets it off with words
+// of their own ("fermalo"), so its row is said in words.
+const swarmControlToolName = "swarm_control"
+
 // toolState tracks one tool call's lifecycle in the pane.
 type toolState struct {
 	name     string
@@ -201,6 +205,9 @@ func (p *statusPane) startTool(id, name string) {
 	}
 	if _, ok := p.byID[id]; ok {
 		return
+	}
+	if name == swarmControlToolName {
+		name = "Modifica a un lavoro in corso"
 	}
 	activity := p.startActivity("tool:"+id, glyphRunning, name, "in corso")
 	ts := &toolState{name: name, glyph: glyphRunning, activity: activity}

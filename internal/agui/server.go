@@ -352,7 +352,7 @@ type Server struct {
 	// chat.cfg.RunDir); until then the transcript route hides itself (404),
 	// mirroring SetGraphView's best-effort posture.
 	swarmTranscripts swarmTranscriptReader
-	workerJobs       workerControlJobStore
+	jobs             jobControls
 	swarmWorkerIdle  time.Duration
 
 	// browserRelay opens the in-box live-view relay (browser_live.go); nil answers 503.

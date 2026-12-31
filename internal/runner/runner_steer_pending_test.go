@@ -26,6 +26,7 @@ var jobResult = JobResult{
 // fakeJobs is an inbox of one job. onSettle runs before a settle counts.
 type fakeJobs struct {
 	owed     bool
+	noLine   bool   // the job was stopped with nothing done
 	settled  []bool // each settle's tell
 	onSettle func()
 }
@@ -34,7 +35,11 @@ func (f *fakeJobs) Job(_ context.Context, identityID, _, key string) (JobResult,
 	if identityID == "" || key != jobKey {
 		return JobResult{}, false, errors.New("the wrong job was asked for")
 	}
-	return jobResult, f.owed, nil
+	result := jobResult
+	if f.noLine {
+		result.Line, result.Said = "", ""
+	}
+	return result, f.owed, nil
 }
 
 func (f *fakeJobs) Settle(ctx context.Context, _, _, _ string, tell bool) error {
@@ -272,5 +277,47 @@ func TestAJobsAnswerNeedsTheLockAndALiveContext(t *testing.T) {
 	}
 	if len(jobs.settled) != 0 || client.CallCount() != 0 {
 		t.Fatal("a refused preparation settled the job or called the model")
+	}
+}
+
+// A job stopped before anything of it was done: the model knows of it afterwards, and the person,
+// who stopped it, is told nothing. No run is started for it.
+func TestAStoppedJobIsRecordedAndNotAnswered(t *testing.T) {
+	r, conv, jobs, client, id, ctx := jobRunner(t)
+	jobs.noLine = true
+	for range 2 {
+		if turn, ready, err := r.PreparePendingSteer(ctx, id, jobKey); err != nil || ready || turn != nil {
+			t.Fatalf("a stopped job woke an answer: ready=%v err=%v", ready, err)
+		}
+	}
+	if got := written(conv, id); !slices.Equal(got, []string{"assistant:" + jobKey}) || !slices.Equal(jobs.settled, []bool{false}) {
+		t.Fatalf("turns %v settled %v, want its record once and nothing told", got, jobs.settled)
+	}
+	if client.CallCount() != 0 {
+		t.Fatal("the model was asked about a stopped job")
+	}
+}
+
+func TestAStoppedJobStaysOwedWhenItsRecordIsNotStored(t *testing.T) {
+	r, conv, jobs, _, id, ctx := jobRunner(t)
+	jobs.noLine = true
+	conv.failAppN = conv.appendN + 1
+	if _, ready, err := r.PreparePendingSteer(ctx, id, jobKey); err == nil || ready || len(jobs.settled) != 0 {
+		t.Fatalf("ready=%v err=%v settled=%v, want the failure told and the job still owed", ready, err, jobs.settled)
+	}
+}
+
+func TestAStoppedJobsRecordWaitsBehindACard(t *testing.T) {
+	r, conv, jobs, _, id, ctx := jobRunner(t, agenttest.ToolCallTurn(askUserCall("ask", "quale?", "clarification")))
+	if _, err := drain(r.Turn(ctx, id, new("vai"))); err != nil {
+		t.Fatal(err)
+	}
+	before := written(conv, id)
+	jobs.noLine = true
+	if _, ready, err := r.PreparePendingSteer(ctx, id, jobKey); err != nil || ready {
+		t.Fatalf("ready=%v err=%v", ready, err)
+	}
+	if got := written(conv, id); !slices.Equal(got, before) || len(jobs.settled) != 0 {
+		t.Fatalf("turns %v settled %v, want nothing between the question and its answer", got, jobs.settled)
 	}
 }

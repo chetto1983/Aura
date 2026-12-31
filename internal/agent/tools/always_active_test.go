@@ -95,13 +95,17 @@ import (
 // 2026-12-18: swarm_spawn joins, now that its description is down to 403 tokens (the condition its
 // Spec set). Deferred, the model saw only the word "delegation" and never loaded it: on the lab VM
 // a library question ran 29 searches in its own context, 317k of a 400k window, $1.18.
+//
+// 2026-12-31: swarm_control joins. "Fermalo" is said while a job runs and cannot wait for a search:
+// the model would answer that it stopped the job, or look for shell_kill. Measured with
+// TestMeasureToolWeight: 124 tokens against a 7,484-token default manifest of 16 tools.
 func TestOnlyTheWorkingSetIsAlwaysActive(t *testing.T) {
 	t.Parallel()
 	want := []string{
 		"ask_user", "document_open", "document_search", "patch", "read_file",
 		"read_tool_output", "search_files", "send_file", "shell_exec",
 		"shell_kill", "shell_poll",
-		"skill", "swarm_spawn",
+		"skill", "swarm_control", "swarm_spawn",
 		"text_response", "tool_poll", "tool_search", "write_file",
 	}
 
@@ -111,7 +115,7 @@ func TestOnlyTheWorkingSetIsAlwaysActive(t *testing.T) {
 		&AskUser{}, &CurrentTime{}, &DocumentOpen{}, &DocumentSearch{}, &ImageGenerate{}, &MCPServerTool{}, &PackTool{}, &Patch{},
 		&SearchFiles{}, &ReadFile{}, &WriteFile{}, &ReadToolOutput{}, &SendFile{},
 		&ShellExec{}, &ShellPoll{}, &ShellKill{},
-		&SkillTool{}, &SkillManageTool{}, &SwarmSpawn{}, &SwarmStatus{}, &TaskTool{},
+		&SkillTool{}, &SkillManageTool{}, &SwarmSpawn{}, &SwarmControl{}, &SwarmStatus{}, &TaskTool{},
 		&TextResponse{}, &TodoTool{}, &ToolPoll{}, &ToolSearch{}, &VideoGenerate{}, &WebFetch{}, &WebSearch{},
 	}
 

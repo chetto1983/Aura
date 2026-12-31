@@ -8,11 +8,6 @@ import (
 	"github.com/chetto1983/aura/internal/steer"
 )
 
-// ConversationRecorder appends a turn to a job's conversation, once per delivery key.
-type ConversationRecorder interface {
-	AppendAssistantTurn(ctx context.Context, conversationID, deliveryKey, text string) error
-}
-
 // JobResults is the queue a worker's report waits in for its job's answer. *steer.PostgresStore
 // satisfies it.
 type JobResults interface {
@@ -20,12 +15,9 @@ type JobResults interface {
 	EndedJobs(ctx context.Context, identityID string, limit int) ([]steer.EndedJob, error)
 }
 
-// DelegationDelivery brings what workers did to the person: a finished or failed worker's report is
-// queued, and the job's answer is woken when every worker of it is done.
+// DelegationDelivery brings what workers did to the person: an ended worker's report is queued, and the job's answer is woken when every worker of it is done.
 type DelegationDelivery struct {
 	Results JobResults
-	// Recorder keeps a stopped worker's record, which wakes no answer.
-	Recorder ConversationRecorder
 	// Resume starts the answer to an ended job in its conversation. False means the conversation is
 	// busy or waits for the person: the job is tried again.
 	Resume func(ctx context.Context, identityID, conversationID, fanoutKey string) (bool, error)
@@ -67,15 +59,6 @@ func ExpiredQuestion(identityID, jobID string, payload map[string]any, cause str
 		return steer.JobResult{}, err
 	}
 	return WorkerResult(identityID, terminalDeliveryKey(jobID), p, ChildReport{Status: StatusFailed, Error: cause, Files: p.deliveredBefore()})
-}
-
-// RecordStopped writes that a worker was stopped where the model reads it.
-func (d *DelegationDelivery) RecordStopped(ctx context.Context, deliveryKey string, payload DelegationPayload) error {
-	if d == nil || d.Recorder == nil {
-		return errors.New("swarm: delegation delivery has no conversation recorder configured")
-	}
-	return d.Recorder.AppendAssistantTurn(ctx, payload.ConversationID, deliveryKey,
-		fmt.Sprintf("[Background job %q, stopped by the person: %q. Do not send it out again unless they ask.]", payload.Title, payload.Goal))
 }
 
 // WakeEndedJobs starts the answer of each of the person's ended jobs. It returns how many are

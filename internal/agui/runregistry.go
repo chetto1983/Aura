@@ -123,7 +123,7 @@ type runParams struct {
 	unlock       func()
 	workerID     string
 	steerEnabled bool
-	operatorStop func(context.Context) error
+	operatorStop func()
 }
 
 // Start registers a new session, refusing past the live cap (errRunRegistryFull →

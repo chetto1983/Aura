@@ -37,9 +37,6 @@ func TestWorkerScopeRejectsUntrustedOrMalformedCoordinates(t *testing.T) {
 	if _, err := missing.ForWorker(ctx, conv, "w1", run); err == nil {
 		t.Fatal("missing store was accepted")
 	}
-	if _, err := missing.WorkerHistory(ctx, conv, "w1"); err == nil {
-		t.Fatal("missing store was accepted")
-	}
 	var inbox *WorkerInbox
 	if len(inbox.Drain("anything")) != 0 {
 		t.Fatal("nil inbox returned messages")

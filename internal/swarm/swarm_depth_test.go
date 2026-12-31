@@ -160,8 +160,13 @@ func TestWorkerRegistryDepthBoundary(t *testing.T) {
 	t.Setenv("AURA_SWARM_MAX_DEPTH", "3")
 	rc := testRunConfig(t, newRouter(), 25) // ParentRegistry carries the stub swarm_spawn
 
+	rc.ParentRegistry.Register(&tools.SwarmControl{})
+
 	rc.Depth = 1 // this worker's OWN nested call would land at depth 2 == cap-1
 	reg, closed := workerRegistry(rc)
+	if _, ok := reg.Get(swarmControlTool); ok {
+		t.Error("a worker should not be granted swarm_control: the jobs are the chat's")
+	}
 	if _, ok := reg.Get(swarmSpawnTool); !ok {
 		t.Error("depth-1 worker (child would land at cap-1) should be granted swarm_spawn")
 	}

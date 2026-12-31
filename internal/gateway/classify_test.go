@@ -115,6 +115,11 @@ func TestClassifyTable(t *testing.T) {
 		{"swarm/empty", swarm, json.RawMessage(`{}`), scoring.Normal},
 		{"swarm/parsefail", swarm, json.RawMessage(`nope`), scoring.Normal},
 
+		// swarm_control → Normal: a stop or a correction said by the person runs without asking.
+		{"swarm_control/stop", tools.Spec{Name: "swarm_control", Mutating: true, Multiplexed: true}, json.RawMessage(`{"action":"stop"}`), scoring.Normal},
+		{"swarm_control/correct", tools.Spec{Name: "swarm_control", Mutating: true, Multiplexed: true}, json.RawMessage(`{"action":"correct","text":"x"}`), scoring.Normal},
+		{"swarm_control/unknown", tools.Spec{Name: "swarm_control", Mutating: true, Multiplexed: true}, json.RawMessage(`{"action":"purge"}`), scoring.Risky},
+
 		// Non-multiplexed fallback: Mutating→Normal, read→Safe.
 		//
 		// Normal, not Risky, and the difference is the whole point: GateRecommended fires

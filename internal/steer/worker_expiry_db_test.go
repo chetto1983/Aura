@@ -34,8 +34,7 @@ func TestExpiredWorkerCorrectionDoesNotEnterParentHistory(t *testing.T) {
 	if parentTurns != 0 {
 		t.Fatalf("expired child instruction leaked into %d parent history turns", parentTurns)
 	}
-	history, err := store.WorkerHistory(ctx, conv, "w1")
-	if err != nil || len(history) != 1 || history[0].Status != "rejected" {
-		t.Fatalf("worker receipt must retain the rejection: %+v %v", history, err)
+	if got := workerSteerEnds(t, pool, owner, conv, "w1"); len(got) != 1 || got[0] == "applied" || got[0] == "waits" {
+		t.Fatalf("the correction ended %v, want it expired", got)
 	}
 }

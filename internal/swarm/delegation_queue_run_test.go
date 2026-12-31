@@ -2,6 +2,7 @@ package swarm
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -98,23 +99,22 @@ func TestProcessOnceRunsAClaimedBatchConcurrently(t *testing.T) {
 // TestProcessJobBindsTheJobIdentityOnce is the boundary proof for defect A
 // (live-check/d03/RESULTS.md): the claim loop's ctx carries NO identityctx, and
 // processJob is the ONE place that binds the claimed row's identity before the
-// worker and a stopped worker's record read it.
+// worker and its delivery read it.
 func TestProcessJobBindsTheJobIdentityOnce(t *testing.T) {
 	const identityID = "11111111-1111-4111-8111-111111111111"
-	recorder := &fakeConversationRecorder{}
+	results := &fakeJobResults{}
 	l := &DelegationClaimLoop{
 		Store: &fakeDelegationStore{claimJobs: []documents.IngestionJob{{
 			ID: "j1", IdentityID: identityID, JobType: JobTypeSwarmDelegation, MaxAttempts: 3,
 			Payload: map[string]any{"goal": "g", "conversation_id": "conv-7", "fanout_key": "f-test", "operator_cancelled": true},
 		}}},
-		Delivery: &DelegationDelivery{Recorder: recorder}, IdentityID: identityID, LeaseDuration: time.Minute,
+		Delivery: delivering(results), IdentityID: identityID, LeaseDuration: time.Minute,
 	}
 	if _, err := l.ProcessOnce(context.Background()); err != nil {
 		t.Fatalf("ProcessOnce = %v", err)
 	}
 	l.Wait()
-	if len(recorder.appended) != 1 || recorder.appended[0].identityID != identityID {
-		t.Fatalf("appended = %+v, want one turn written as the claimed job's identity: a real "+
-			"conversations.Store would have it hidden by RLS", recorder.appended)
+	if !slices.Equal(results.actors, []string{identityID}) {
+		t.Fatalf("the report was queued as %q, want the claimed job's identity: row security hides anything else", results.actors)
 	}
 }

@@ -23,7 +23,6 @@ import (
 	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/cron"
 	"github.com/chetto1983/aura/internal/db/sqlc"
-	"github.com/chetto1983/aura/internal/documents"
 	"github.com/chetto1983/aura/internal/gateway"
 	"github.com/chetto1983/aura/internal/identity"
 	mcpmanager "github.com/chetto1983/aura/internal/mcp/manager"
@@ -90,7 +89,10 @@ func wireAGUIServer(ctx context.Context, chat *chatEnv, store *cron.Store, sched
 	// optional like the graph/voice providers) — there is no "disabled" posture for
 	// this route the way there is for an unconfigured sidecar.
 	aguiServer.SetSwarmTranscripts(swarmTranscriptAdapter{runDir: chat.cfg.RunDir})
-	aguiServer.SetWorkerControlJobs(documents.NewPostgresIngestionJobStore(chat.pool))
+	aguiServer.SetJobControls(swarmJobControls(chat))
+	if control := chat.toolHandles.SwarmControl; control != nil {
+		control.Jobs = aguiServer
+	}
 	aguiServer.SetSwarmWorkerIdle(time.Duration(chat.cfg.SwarmChildIdleSec) * time.Second)
 	aguiServer.SetAssetService(chat.assets)
 	aguiServer.SetOwnerExportDestination(ownerExports)

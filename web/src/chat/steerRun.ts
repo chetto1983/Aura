@@ -1,5 +1,4 @@
 import { errorDetail } from './http';
-import { runControlURL } from './runControlTarget';
 
 // steerRun — the cockpit's client for POST /agent/runs/{runID}/steer (amendment #132,
 // D-01/D-02, contract read from internal/agui/server_run_steer.go as 52-04/52-05 left it,
@@ -44,7 +43,7 @@ export interface SteerSend {
 export function steerRun(runId: string, text: string): SteerSend {
   const idempotencyKey = crypto.randomUUID();
   const send = async (signal?: AbortSignal): Promise<void> => {
-    const res = await fetch(runControlURL(runId, 'steer'), {
+    const res = await fetch(`/agent/runs/${encodeURIComponent(runId)}/steer`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
       credentials: 'same-origin',

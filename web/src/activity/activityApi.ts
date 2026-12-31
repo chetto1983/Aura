@@ -1,4 +1,4 @@
-import { getJSON } from '../api/json';
+import { getJSON, postJSON } from '../api/json';
 import type { SentEdit } from '../approvals/sentEdits';
 import type { SchedulerTask } from '../governance/schedulerApi';
 
@@ -65,4 +65,12 @@ export interface ActivitySnapshot {
 export async function fetchActivity(): Promise<ActivitySnapshot> {
   const wire = await getJSON<Partial<ActivitySnapshot>>(ACTIVITY_PATH);
   return { timeZone: wire.timeZone ?? 'UTC', upcoming: wire.upcoming ?? [], days: wire.days ?? [] };
+}
+
+/** Stops a background job whole, whatever its workers are doing. */
+export async function stopJob(conversationId: string, job: string): Promise<void> {
+  await postJSON(
+    `/api/conversations/${encodeURIComponent(conversationId)}/jobs/${encodeURIComponent(job)}/stop`,
+    undefined,
+  );
 }

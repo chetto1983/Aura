@@ -137,6 +137,19 @@ func TestStatusPaneMicrocompactPointerIsOK(t *testing.T) {
 	}
 }
 
+func TestStatusPaneSaysAStoppedJobInWords(t *testing.T) {
+	t.Parallel()
+	bot := newFakeBot()
+	drivePane(bot, []events.Event{
+		events.NewRunStartedEvent("t", "r"),
+		events.NewToolCallStartEvent("c1", "swarm_control"),
+		events.NewToolCallResultEvent("m", "c1", `{"outcome":"stopped"}`),
+	})
+	if got := lastText(bot); !strings.Contains(got, "Modifica a un lavoro in corso") || strings.Contains(got, "swarm") {
+		t.Errorf("the pane reads %q", got)
+	}
+}
+
 func TestStatusPaneCancelButtonLifecycle(t *testing.T) {
 	t.Parallel()
 	bot := newFakeBot()

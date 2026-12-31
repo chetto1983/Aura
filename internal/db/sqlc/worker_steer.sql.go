@@ -34,58 +34,6 @@ func (q *Queries) ExpireWorkerRunSteers(ctx context.Context, arg ExpireWorkerRun
 	return result.RowsAffected(), nil
 }
 
-const listWorkerSteers = `-- name: ListWorkerSteers :many
-SELECT id, identity_id, conversation_id, kind, source, body, created_at, expires_at, drained_at, expired_at, expiry_reason, nudged_at, fanout_key, delivery_key, target_worker_id, target_run_id FROM aura.steer_queue
-WHERE identity_id = $1::uuid
-  AND conversation_id = $2
-  AND target_worker_id = $3
-ORDER BY created_at DESC, id DESC
-LIMIT 100
-`
-
-type ListWorkerSteersParams struct {
-	IdentityID     pgtype.UUID `json:"identity_id"`
-	ConversationID string      `json:"conversation_id"`
-	TargetWorkerID pgtype.Text `json:"target_worker_id"`
-}
-
-func (q *Queries) ListWorkerSteers(ctx context.Context, arg ListWorkerSteersParams) ([]AuraSteerQueue, error) {
-	rows, err := q.db.Query(ctx, listWorkerSteers, arg.IdentityID, arg.ConversationID, arg.TargetWorkerID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []AuraSteerQueue{}
-	for rows.Next() {
-		var i AuraSteerQueue
-		if err := rows.Scan(
-			&i.ID,
-			&i.IdentityID,
-			&i.ConversationID,
-			&i.Kind,
-			&i.Source,
-			&i.Body,
-			&i.CreatedAt,
-			&i.ExpiresAt,
-			&i.DrainedAt,
-			&i.ExpiredAt,
-			&i.ExpiryReason,
-			&i.NudgedAt,
-			&i.FanoutKey,
-			&i.DeliveryKey,
-			&i.TargetWorkerID,
-			&i.TargetRunID,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const lockSteerConversation = `-- name: LockSteerConversation :exec
 SELECT pg_advisory_xact_lock(hashtextextended('aura.steer:' || $1::text, 0))
 `

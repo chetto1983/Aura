@@ -79,11 +79,11 @@ func TestMintFreshUUIDProducesDistinctValidUUIDs(t *testing.T) {
 // only when told is told of this one. What the worker had delivered goes on with it.
 func TestAWorkersQuestionIsItsCardAlone(t *testing.T) {
 	parker := newFakePauseAndPark()
-	results, recorder := &fakeJobResults{}, &fakeConversationRecorder{}
+	results := &fakeJobResults{}
 	var asked []string
 	l := &DelegationClaimLoop{
 		PauseParker: parker,
-		Delivery: &DelegationDelivery{Results: results, Recorder: recorder, Asked: func(_ context.Context, owner, conv, token string) {
+		Delivery: &DelegationDelivery{Results: results, Asked: func(_ context.Context, owner, conv, token string) {
 			asked = append(asked, owner+" "+conv+" "+token)
 		}},
 	}
@@ -93,8 +93,8 @@ func TestAWorkersQuestionIsItsCardAlone(t *testing.T) {
 	if err := l.openPauseAndPark(t.Context(), job, payload, ChildReport{Question: "which inbox?", ToolCallID: "call-1", Files: []ReportFile{now}}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if len(results.results) != 0 || len(recorder.appended) != 0 {
-		t.Fatalf("the question queued %d results and wrote %d turns, want none", len(results.results), len(recorder.appended))
+	if len(results.results) != 0 {
+		t.Fatalf("the question queued %d results, want none", len(results.results))
 	}
 	calls := parker.callsSnapshot()
 	if len(calls) != 1 || len(asked) != 1 || asked[0] != "identity-1 conv-7 "+calls[0].pause.Token {

@@ -293,18 +293,16 @@ func (s *PostgresIngestionJobStore) CountByStatus(ctx context.Context, identityI
 
 // DelegationJobRow is the durable worker state exposed to swarm_status.
 type DelegationJobRow struct {
-	Report            json.RawMessage
-	ID                string
-	Goal              string
-	ChildID           string
-	Status            string
-	AttemptCount      int
-	MaxAttempts       int
-	CreatedAt         time.Time
-	CompletedAt       time.Time
-	ErrorMessage      string
-	OperatorCancelled bool
-	PendingDelivery   bool
+	Report       json.RawMessage
+	ID           string
+	Goal         string
+	ChildID      string
+	Status       string
+	AttemptCount int
+	MaxAttempts  int
+	CreatedAt    time.Time
+	CompletedAt  time.Time
+	ErrorMessage string
 }
 
 // DelegationJobOutcome is the chat of the background job one worker is part of, empty when the worker
@@ -400,9 +398,7 @@ func delegationJobRowFromSQL(r sqlc.ListDelegationJobsForConversationRow) (Deleg
 		ID:     r.ID.String(), Goal: goal, ChildID: childID, Status: r.Status,
 		AttemptCount: int(r.AttemptCount), MaxAttempts: int(r.MaxAttempts),
 		CreatedAt: timeValue(r.CreatedAt), CompletedAt: timeValue(r.CompletedAt),
-		ErrorMessage:      r.ErrorMessage,
-		OperatorCancelled: payload["operator_cancelled"] == true,
-		PendingDelivery:   payload["pending_delivery"] != nil,
+		ErrorMessage: r.ErrorMessage,
 	}, nil
 }
 

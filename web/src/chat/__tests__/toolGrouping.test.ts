@@ -70,10 +70,12 @@ describe('workStep', () => {
   const spawn = (over: Partial<WorkPart> = {}) => tool('s', { toolName: 'swarm_spawn', ...over });
 
   it.each<[string, Partial<WorkPart>]>([
-    ['answered', {}],
-    ['running', { result: undefined }],
-    ['refused', { isError: true }],
-  ])('a swarm_spawn call %s is not drawn: no row, no line, no break', (_, over) => {
+    ['swarm_spawn call answered', {}],
+    ['swarm_spawn call running', { result: undefined }],
+    ['swarm_spawn call refused', { isError: true }],
+    ['swarm_control call answered', { toolName: 'swarm_control' }],
+    ['swarm_control call refused', { toolName: 'swarm_control', isError: true }],
+  ])('a %s is not drawn: no row, no line, no break', (_, over) => {
     const status = { type: over.result === undefined && 'result' in over ? 'running' : 'complete' };
     const alone = [user, assistant([spawn(over)], { status })];
     expect(drawn(alone)).toEqual([[], []]);

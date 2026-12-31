@@ -56,7 +56,7 @@ type RunSession struct {
 	IdentityID   string // owner captured at start (scopedIdentityID) — resume gate, §3.2
 	WorkerID     string // Empty for a primary conversation run.
 	steerEnabled bool
-	operatorStop func(context.Context) error
+	operatorStop func()
 	controlMu    sync.Mutex
 
 	mu         sync.Mutex

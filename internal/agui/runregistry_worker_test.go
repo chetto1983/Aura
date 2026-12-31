@@ -22,7 +22,7 @@ func controlContext() context.Context {
 }
 
 func registryWorkerParams(child string) agent.WorkerControlParams {
-	return agent.WorkerControlParams{ConversationID: controlConversation, ChildID: child, SteerEnabled: true, Cancel: func() {}, Stop: func(context.Context) error { return nil }}
+	return agent.WorkerControlParams{ConversationID: controlConversation, ChildID: child, SteerEnabled: true, Cancel: func() {}, Stop: func() {}}
 }
 
 func TestWorkerRegistryPreservesParentDiscoveryAndAdmission(t *testing.T) {

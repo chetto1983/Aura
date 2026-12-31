@@ -27,7 +27,9 @@ type runtimeToolHandles struct {
 	// provider once the live mount exists.
 	MCPServer *tools.MCPServerTool
 	// MailFollow is mail_follow, retained so serve boot can bind it to the database and the mail mount.
-	MailFollow    *tools.MailFollowTool
+	MailFollow *tools.MailFollowTool
+	// SwarmControl is swarm_control, retained so serve boot can bind it to the cockpit's server.
+	SwarmControl  *tools.SwarmControl
 	Memory        *mcptools.MountedServer
 	MemoryContext *mountedMemoryContext
 	// ShellPoll / ShellKill are retained so serve boot can wire their .Caps to the live

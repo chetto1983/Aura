@@ -30,6 +30,9 @@ const budgetReserve = 3
 // for the depth-conditional grant that replaced flat v1's blanket strip.
 const swarmSpawnTool = "swarm_spawn"
 
+// swarmControlTool acts on the jobs of a person's chat, and a worker has none.
+const swarmControlTool = "swarm_control"
+
 type runtimeSnapshotter interface {
 	Snapshot() llm.RuntimeSnapshot
 }
@@ -51,14 +54,15 @@ type RunConfig struct {
 	// resolveWorkerLLM (swarm_llm_resolve.go) is the single place this and
 	// Runtime/Client are read; see that file for the full priority and the
 	// fail-closed case (T-02-08b).
-	Resolver           identityLLMResolver
-	Cfg                config.Config
-	ConvID             string
-	Depth              int
-	Controls           agent.WorkerRuntime
-	Steer              *steer.PostgresStore
-	ParentChildID      string
-	RecordCancellation func(context.Context, string) error
+	Resolver      identityLLMResolver
+	Cfg           config.Config
+	ConvID        string
+	Depth         int
+	Controls      agent.WorkerRuntime
+	Steer         *steer.PostgresStore
+	ParentChildID string
+	// ConfirmClaim says, once a stop can reach the worker, that its row was not stopped before that.
+	ConfirmClaim func(context.Context) error
 	// Title is what the person reads of a background job; the synchronous path has none.
 	Title string
 	// Context is the SWARM-01 goal/context split (plan 51-03), framed with the goal
@@ -276,6 +280,12 @@ func runChild(ctx context.Context, rc RunConfig, budget *agent.Budget, idx int, 
 		}
 	}
 	defer finishControl()
+	if rc.ConfirmClaim != nil {
+		if err := rc.ConfirmClaim(workerCtx); err != nil {
+			report.Status, report.Error = StatusFailed, err.Error()
+			return report, nil
+		}
+	}
 	rc.ChildID = childID
 
 	registry, nestingClosed := workerRegistry(rc)

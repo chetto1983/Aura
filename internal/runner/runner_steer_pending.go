@@ -19,7 +19,7 @@ import (
 
 // JobResult is an ended background job as its answer needs it. Record is the turn the model reads
 // the result from, Line what the wake asks of it, and Said the turn that stands in for the answer
-// when the model gives none.
+// when the model gives none. Without a Line there is nothing to answer: the record alone is kept.
 type JobResult struct {
 	Record string
 	Line   string
@@ -67,6 +67,13 @@ func (r *Runner) PreparePendingSteer(ctx context.Context, convID, fanoutKey stri
 	job, owed, err := r.jobs.Job(ctx, identityctx.IdentityID(ctx), convID, fanoutKey)
 	if err != nil || !owed {
 		return nil, false, err
+	}
+	if job.Line == "" {
+		if err := r.recordJob(ctx, convID, fanoutKey, job); err != nil {
+			return nil, false, err
+		}
+		r.settleJob(ctx, convID, fanoutKey, false)
+		return nil, false, nil
 	}
 	return func(yield func(*agent.Event, error) bool) {
 		// What the person wrote meanwhile has its own answer, before the job's.
@@ -121,10 +128,8 @@ func (r *Runner) jobMustWait(ctx context.Context, convID string) (bool, error) {
 // is stopping settles nothing and writes nothing more: the next one answers.
 func (r *Runner) answerJob(ctx context.Context, convID, fanoutKey string, job JobResult) iter.Seq2[*agent.Event, error] {
 	return func(yield func(*agent.Event, error) bool) {
-		if err := r.Conv.AppendTurn(ctx, conversations.AppendTurnParams{
-			ConversationID: convID, Role: llm.RoleAssistant, Content: job.Record, DeliveryKey: fanoutKey,
-		}); err != nil {
-			yield(nil, fmt.Errorf("record the ended job: %w", err))
+		if err := r.recordJob(ctx, convID, fanoutKey, job); err != nil {
+			yield(nil, err)
 			return
 		}
 		var end turnEnd
@@ -171,6 +176,16 @@ func (r *Runner) answerJob(ctx context.Context, convID, fanoutKey string, job Jo
 			yield(nil, failure)
 		}
 	}
+}
+
+// recordJob writes the turn the model reads a job's result from, which the person is not shown.
+func (r *Runner) recordJob(ctx context.Context, convID, fanoutKey string, job JobResult) error {
+	if err := r.Conv.AppendTurn(ctx, conversations.AppendTurnParams{
+		ConversationID: convID, Role: llm.RoleAssistant, Content: job.Record, DeliveryKey: fanoutKey,
+	}); err != nil {
+		return fmt.Errorf("record the ended job: %w", err)
+	}
+	return nil
 }
 
 // sayJob stores the message that stands in for a job's answer, and returns it as an answer reads

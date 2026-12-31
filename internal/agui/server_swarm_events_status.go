@@ -24,8 +24,6 @@ type swarmWorkerStatusPayload struct {
 	Goal          string `json:"goal,omitempty"`
 	ParentChildID string `json:"parent_child_id,omitempty"`
 	RunID         string `json:"run_id,omitempty"`
-	CanSteer      bool   `json:"can_steer,omitempty"`
-	CanCancel     bool   `json:"can_cancel,omitempty"`
 }
 
 type swarmWorkerStatusState struct {
@@ -92,8 +90,6 @@ func (s *Server) swarmWorkerStatusSequence(ctx context.Context, conv string, ini
 				payload.Goal, payload.ParentChildID = state.goal, state.parentChildID
 				if session, ok := s.runs.LiveForWorker(scopedIdentityID(ctx), conv, childID); ok {
 					payload.RunID = session.RunID
-					payload.CanSteer = session.steerEnabled
-					payload.CanCancel = session.operatorStop != nil
 				}
 				if swarmWorkerStatusChanged(state.lastPayload, payload, state.emitted) {
 					if !yield(events.NewCustomEvent(SwarmWorkerEventName, events.WithValue(payload)), nil) {

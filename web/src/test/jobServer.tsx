@@ -10,7 +10,7 @@ import { FakeEventSource } from './fakeEventSource';
 import { snapshot, urlOf } from './activityServer';
 
 // The panel with its job sheet, at the fetch and EventSource boundaries: the snapshot, the
-// worker controls and cancel, and the two swarm event streams the sheet reads.
+// stop, and the two swarm event streams the sheet reads.
 
 export const JOB: ActivityRow = {
   at: '2026-12-20T08:30:00Z',
@@ -24,18 +24,14 @@ export const JOB: ActivityRow = {
 
 export function serveJobs(rows: ActivityRow[], tools: readonly PolicyTool[] = []) {
   let current = rows;
-  const posts: { url: string; body: unknown }[] = [];
-  const queued = new Map<string, { job_id: string; attempt_count: number }>();
+  const posts: string[] = [];
+  let answer = 200;
   const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = urlOf(input);
     let body: unknown = [];
-    if (url.includes('/controls')) {
-      const child = decodeURIComponent(url.split('/swarm/')[1]?.split('/')[0] ?? '');
-      const target = queued.get(child);
-      body = { receipts: [], ...(target === undefined ? {} : { queued_target: target }) };
-    } else if (init?.method === 'POST') {
-      posts.push({ url, body: JSON.parse(typeof init.body === 'string' ? init.body : 'null') });
-      body = { status: 'cancelling' };
+    if (init?.method === 'POST') {
+      posts.push(url);
+      return Promise.resolve(new Response('{"outcome":"stopped"}', { status: answer }));
     } else if (url === '/api/approvals/policies/tools') {
       body = tools;
     } else if (url.startsWith('/api/activity')) {
@@ -48,7 +44,10 @@ export function serveJobs(rows: ActivityRow[], tools: readonly PolicyTool[] = []
   vi.stubGlobal('EventSource', FakeEventSource);
   return {
     posts,
-    queued,
+    /** Has the next requests to change something answered with `status`. */
+    refuse: (status: number) => {
+      answer = status;
+    },
     setRows: (next: ActivityRow[]) => {
       current = next;
     },

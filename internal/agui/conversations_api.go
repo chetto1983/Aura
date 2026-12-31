@@ -398,7 +398,8 @@ func (s *Server) handleDeleteConversation(w http.ResponseWriter, r *http.Request
 		http.Error(w, "conversation deleter unavailable", http.StatusServiceUnavailable)
 		return
 	}
-	affected, err := s.run.DeleteConversationLifecycle(r.Context(), scopedIdentityID(r.Context()), id)
+	owner := scopedIdentityID(r.Context())
+	affected, err := s.run.DeleteConversationLifecycle(r.Context(), owner, id)
 	if err != nil {
 		writeStoreErr(w, err)
 		return
@@ -407,5 +408,6 @@ func (s *Server) handleDeleteConversation(w http.ResponseWriter, r *http.Request
 		s.writeForeignMutateStatus(w, r, id)
 		return
 	}
+	s.stopChatJobs(r.Context(), owner, id)
 	w.WriteHeader(http.StatusNoContent)
 }

@@ -299,6 +299,9 @@ func buildBaseRegistryWithHandles(
 		// of the Tier A/B knob registry).
 		MaxDepth: swarm.MaxDepth(),
 	}})
+	// swarm_control is bound at serve boot to the cockpit's server, which holds the running workers.
+	handles.SwarmControl = &tools.SwarmControl{}
+	reg.Register(handles.SwarmControl)
 	// swarm_status is SWARM-10's missing leg (51-11 Task 4, 51-UX-ENVELOPE-RESEARCH.md
 	// §G3): reads the durable job row plus the transcript tail, so it needs the SAME
 	// pool DocumentOpen/the delegation enqueuer above already gate on -- a pool-less

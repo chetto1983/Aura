@@ -72,6 +72,7 @@ type jobChat struct {
 	delivery *swarm.DelegationDelivery
 	loop     *swarm.DelegationClaimLoop
 	runs     *agui.RunRegistry
+	server   *agui.Server
 	thread   *telegramThread
 }
 
@@ -88,7 +89,7 @@ func newJobChat(t *testing.T) *jobChat {
 	return &jobChat{
 		t: t, ctx: ctx, homes: homes, pool: pool, owner: owner, convID: convID, runDir: t.TempDir(),
 		jobs: documents.NewPostgresIngestionJobStore(pool), pauses: askuser.New(pool),
-		queue: steer.NewPostgresStore(pool, steer.Config{SteerTTL: time.Minute}),
+		queue: steer.NewPostgresStore(pool, steer.Config{Max: 8, MaxBytes: 4096, SteerTTL: time.Minute}),
 		files: sendFileAssetAdapter{svc: &assets.Service{Store: assets.NewStore(pool), Objects: objectstore.NewFake()}},
 	}
 }
@@ -102,6 +103,8 @@ func (c *jobChat) boots(model llm.Client) {
 	reg.Register(&tools.SendFile{Library: c.files, Assets: c.files})
 	reg.Register(meanwhile(func() { c.during() }))
 	reg.Register(makesFile{c.files})
+	control := &tools.SwarmControl{}
+	reg.Register(control)
 	inbox := jobInboxOrNil(c.pool, c.queue, c.homes.store, tidyLocale{lang: locale.LangIT})
 	if c.inbox != nil {
 		inbox = c.inbox(inbox)
@@ -110,25 +113,28 @@ func (c *jobChat) boots(model llm.Client) {
 	c.run = runner.New(runner.Deps{
 		Conv: c.homes.store, Pause: c.pauses, ResumeCommitter: runner.NewPoolResumeCommitter(c.pool, c.homes.store, c.pauses),
 		Steer: c.queue, SteerHold: c.queue, Jobs: inbox, Registry: reg, RunDir: c.runDir,
-		Paths: c.homes.store, Identity: identity.New(c.pool), CacheMetrics: memCacheMetricStore{}, ToolInvocations: memToolInvocationStore{},
+		Paths: c.homes.store, Identity: identity.New(c.pool), CacheMetrics: memCacheMetricStore{}, ToolInvocations: memToolInvocationStore{}, PreviewCap: 4096,
 		Client: model, LLM: settings,
 	})
 	c.homes.runner = c.run
 	c.runs = agui.NewRunRegistry(agui.ServerConfig{RunDetach: true})
 	c.t.Cleanup(c.runs.Close)
-	server := agui.NewServer(c.run, c.homes.store, agui.ServerConfig{RunDetach: true})
-	server.SetRunRegistry(c.runs)
+	chat := &chatEnv{pool: c.pool, conv: c.homes.store, run: c.run, steer: c.queue, pause: c.pauses}
+	c.server = agui.NewServer(c.run, c.homes.store, agui.ServerConfig{RunDetach: true})
+	c.server.SetRunRegistry(c.runs)
+	c.server.SetSteerInbox(c.queue)
+	c.server.SetJobControls(swarmJobControls(chat))
+	control.Jobs = c.server
 	c.thread = &telegramThread{run: c.run}
 	others := channels.NewRegistry()
 	others.Register(c.thread)
 	if err := others.StartAll(c.ctx); err != nil {
 		c.t.Fatal(err)
 	}
-	chat := &chatEnv{pool: c.pool, conv: c.homes.store, run: c.run, steer: c.queue}
-	c.delivery = newDelegationDelivery(chat, others, server.ResumePendingSteer)
+	c.delivery = newDelegationDelivery(chat, others, c.server.ResumePendingSteer)
 	c.loop = swarm.NewDelegationClaimLoop(c.jobs, c.delivery, newDelegationPauseCommitter(c.pool, c.pauses, c.jobs), c.owner,
 		swarm.RunConfig{
-			Client: c.workers, LLM: settings, ParentRegistry: reg,
+			Client: c.workers, LLM: settings, ParentRegistry: reg, Controls: c.runs, Steer: c.queue,
 			Cfg: config.Config{RunDir: c.runDir, ToolPreviewCap: 2048, SwarmChildIdleSec: 30},
 		}, time.Minute)
 	c.loop.RetryBackoff = time.Millisecond
@@ -193,9 +199,14 @@ func (c *jobChat) answered() {
 	c.t.Fatal("a job is still owed")
 }
 
+// write is a message of the person's, an operation of its own as every channel makes it.
 func (c *jobChat) write(message string) {
 	c.t.Helper()
-	if _, err := drainForPause(c.run.Turn(c.ctx, c.convID, &message)); err != nil {
+	ctx, err := idempotency.WithWake(c.ctx, c.owner, c.convID, "test", message)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	if _, err := drainForPause(c.run.Turn(ctx, c.convID, &message)); err != nil {
 		c.t.Error(err)
 	}
 }
@@ -240,6 +251,9 @@ func (c *jobChat) linksTelegram(account int64, thread string) {
 	c.exec(`INSERT INTO aura.telegram_accounts (telegram_user_id, identity_id) VALUES ($1, $2)`, account, c.owner)
 	c.convID = thread
 	if err := c.homes.runner.EnsureConversation(c.ctx, thread); err != nil {
+		c.t.Fatal(err)
+	}
+	if err := c.homes.store.SetTitleIfNull(c.ctx, thread, "Telegram"); err != nil {
 		c.t.Fatal(err)
 	}
 }

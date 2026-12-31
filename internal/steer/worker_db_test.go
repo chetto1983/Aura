@@ -5,13 +5,17 @@ package steer
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
 
+	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/idempotency"
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func workerSteerContext(t *testing.T, owner, operation string) context.Context {
@@ -80,21 +84,37 @@ func TestWorkerSteersStayInTheirExecutionAndPreserveLogicalRetry(t *testing.T) {
 	if got := sibling.Drain(conv + "-swarm-w2"); len(got) != 1 || got[0].Text != "sibling correction" {
 		t.Fatalf("sibling lost its correction: %+v", got)
 	}
-	history, err := store.WorkerHistory(first, conv, "w1")
-	if err != nil || len(history) != 2 {
-		t.Fatalf("history: %+v %v", history, err)
-	}
-	for _, receipt := range history {
-		if receipt.Status != "applied" || receipt.AppliedAt == nil {
-			t.Fatalf("receipt does not prove application: %+v", receipt)
-		}
+	if got := workerSteerEnds(t, pool, owner, conv, "w1"); !slices.Equal(got, []string{"applied", "applied"}) {
+		t.Fatalf("the worker's corrections ended %v, want both applied", got)
 	}
 	foreign := workerSteerContext(t, uuid.NewString(), "foreign")
 	if err := store.PushWorker(foreign, conv, "w1", runA, "foreign correction"); err == nil {
 		t.Fatal("foreign owner inserted a correction")
 	}
-	if got, err := store.WorkerHistory(foreign, conv, "w1"); err != nil || len(got) != 0 {
-		t.Fatalf("foreign history leaked: %+v %v", got, err)
+}
+
+// One correction of a job goes to each of its workers, under the one operation that sent it.
+func TestACorrectionReachesEachWorkerOfItsOperation(t *testing.T) {
+	pool := steerDisposablePool(t)
+	owner, conv := seedIdentityAndConversation(t, pool)
+	store := NewPostgresStore(pool, Config{Max: 8, MaxBytes: 4096})
+	ctx := workerSteerContext(t, owner, "one")
+	runs := map[string]string{"w1": "run-" + uuid.NewString(), "w2": "run-" + uuid.NewString()}
+	for range 2 { // the call repeated: each worker still reads it once
+		for child, run := range runs {
+			if err := store.PushWorker(ctx, conv, child, run, "solo sotto i 400 €"); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	for child, run := range runs {
+		inbox, err := store.ForWorker(ctx, conv, child, run)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := inbox.Drain(conv + "-swarm-" + child); len(got) != 1 || got[0].Text != "solo sotto i 400 €" {
+			t.Errorf("%s reads %+v, want the correction once", child, got)
+		}
 	}
 }
 
@@ -123,12 +143,8 @@ func TestWorkerInboxCloseSettlesUnappliedCorrections(t *testing.T) {
 	if err := inbox.Close(); err != nil {
 		t.Fatal(err)
 	}
-	history, err := store.WorkerHistory(ctx, conv, "w1")
-	if err != nil || len(history) != 2 {
-		t.Fatalf("history: %+v %v", history, err)
-	}
-	if history[0].Status != "applied" || history[1].Status != "rejected" || history[1].Reason != "worker_run_ended" {
-		t.Fatalf("incorrect settlement: %+v", history)
+	if got := workerSteerEnds(t, pool, owner, conv, "w1"); !slices.Equal(got, []string{"applied", "worker_run_ended"}) {
+		t.Fatalf("the worker's corrections ended %v", got)
 	}
 	if len(inbox.Drain(conv+"-swarm-w1")) != 0 {
 		t.Fatal("closed execution consumed a late correction")
@@ -163,4 +179,23 @@ func TestConcurrentSteerAdmissionCannotExceedConversationCap(t *testing.T) {
 	if accepted.Load() != 3 {
 		t.Fatalf("accepted %d, want exactly cap=3", accepted.Load())
 	}
+}
+
+// workerSteerEnds says how each of a worker's corrections ended, the first sent first.
+func workerSteerEnds(t *testing.T, pool *pgxpool.Pool, owner, conv, child string) []string {
+	t.Helper()
+	var ends []string
+	if err := db.WithIdentityTxRaw(t.Context(), pool, owner, func(tx pgx.Tx) error {
+		rows, err := tx.Query(t.Context(), `SELECT CASE WHEN drained_at IS NOT NULL THEN 'applied'
+			ELSE COALESCE(expiry_reason, 'waits') END FROM aura.steer_queue
+			WHERE conversation_id = $1 AND target_worker_id = $2 ORDER BY created_at, id`, conv, child)
+		if err != nil {
+			return err
+		}
+		ends, err = pgx.CollectRows(rows, pgx.RowTo[string])
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return ends
 }

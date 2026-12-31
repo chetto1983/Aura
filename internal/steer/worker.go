@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
@@ -50,8 +49,8 @@ func newWorkerScope(ctx context.Context, conv, childID, runID string) (workerSco
 	}, nil
 }
 
-// PushWorker binds the queued correction to the host-resolved execution. The
-// operation key also covers a crash after insertion but before the HTTP receipt.
+// PushWorker binds the queued correction to the host-resolved execution. The operation key covers a
+// call repeated after a crash; one call corrects every worker of a job, so the run is part of it.
 func (s *PostgresStore) PushWorker(ctx context.Context, conv, childID, runID, text string) error {
 	scope, err := newWorkerScope(ctx, conv, childID, runID)
 	if err != nil {
@@ -61,7 +60,7 @@ func (s *PostgresStore) PushWorker(ctx context.Context, conv, childID, runID, te
 	if !ok || op.Key.IdentityID != scope.owner.String() {
 		return idempotency.ErrOperationContext
 	}
-	key := "worker-steer:" + string(op.Key.Scope) + ":" + op.Key.Key
+	key := "worker-steer:" + string(op.Key.Scope) + ":" + op.Key.Key + ":" + runID
 	return s.push(ctx, conv, "cockpit", text, key, scope)
 }
 
@@ -110,53 +109,4 @@ func (i *WorkerInbox) Close() error {
 		})
 		return err
 	})
-}
-
-// WorkerReceipt separates queue acceptance from actual delivery into worker context.
-type WorkerReceipt struct {
-	ID        string     `json:"id"`
-	RunID     string     `json:"run_id"`
-	Text      string     `json:"text"`
-	Status    string     `json:"status"`
-	Reason    string     `json:"reason,omitempty"`
-	CreatedAt time.Time  `json:"created_at"`
-	AppliedAt *time.Time `json:"applied_at,omitempty"`
-}
-
-// WorkerHistory returns at most the latest hundred receipts in chronological order.
-func (s *PostgresStore) WorkerHistory(ctx context.Context, conv, childID string) ([]WorkerReceipt, error) {
-	if s == nil || s.pool == nil {
-		return nil, fmt.Errorf("steer: worker store is not configured")
-	}
-	if ctx == nil || childID == "" {
-		return nil, ErrWorkerScope
-	}
-	owner, err := uuid.Parse(identityctx.IdentityID(ctx))
-	if err != nil {
-		return nil, ErrWorkerScope
-	}
-	rows, err := sqlc.New(s.pool).ListWorkerSteers(ctx, sqlc.ListWorkerSteersParams{
-		IdentityID: pgtype.UUID{Bytes: owner, Valid: true}, ConversationID: conv,
-		TargetWorkerID: pgtype.Text{String: childID, Valid: true},
-	})
-	if err != nil {
-		return nil, err
-	}
-	result := make([]WorkerReceipt, 0, len(rows))
-	for _, row := range slices.Backward(rows) {
-		receipt := WorkerReceipt{ID: row.ID.String(), RunID: row.TargetRunID.String, Text: row.Body, Status: "accepted", CreatedAt: row.CreatedAt.Time}
-		switch {
-		case row.DrainedAt.Valid:
-			receipt.Status = "applied"
-			receipt.AppliedAt = &row.DrainedAt.Time
-		case row.ExpiredAt.Valid:
-			receipt.Status = "rejected"
-			receipt.Reason = row.ExpiryReason.String
-		case row.ExpiresAt.Valid && !row.ExpiresAt.Time.After(s.now()):
-			receipt.Status = "rejected"
-			receipt.Reason = "expired"
-		}
-		result = append(result, receipt)
-	}
-	return result, nil
 }

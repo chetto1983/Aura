@@ -97,14 +97,7 @@ func (l *DelegationClaimLoop) persistPendingDelivery(ctx context.Context, job do
 }
 
 func (l *DelegationClaimLoop) deliverPending(ctx context.Context, job documents.IngestionJob, payload DelegationPayload, pending *delegationPendingDelivery) error {
-	// A stopped job has no answer to wake: its record is all there is of it.
-	deliver := func() error {
-		return l.Delivery.Queue(ctx, job.IdentityID, pending.DeliveryKey, payload, pending.Report)
-	}
-	if pending.TargetStatus == "canceled" {
-		deliver = func() error { return l.Delivery.RecordStopped(ctx, pending.DeliveryKey, payload) }
-	}
-	if err := deliver(); err != nil {
+	if err := l.Delivery.Queue(ctx, job.IdentityID, pending.DeliveryKey, payload, pending.Report); err != nil {
 		return l.retryPendingDelivery(ctx, job, pending, err)
 	}
 	if _, err := l.Store.UpdateStatus(ctx, documents.TransitionIngestionJobRequest{
