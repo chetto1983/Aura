@@ -44,7 +44,10 @@ for (const width of [1440, 390]) {
       });
       await page.goto(`/documents/library?file_type=all&q=${token}&display=cards`);
       if (width < 1024) await page.getByRole('button', { name: 'Sections', exact: true }).click();
-      const nav = page.getByRole('navigation', { name: 'Sections', exact: true });
+      // On a phone the column is the one in the drawer, not the page's own, which stands hidden.
+      const column =
+        width < 1024 ? page.getByRole('dialog', { name: 'Documents', exact: true }) : page;
+      const nav = column.getByRole('navigation', { name: 'Sections', exact: true });
       const action = nav.getByRole('button', { name: `More options: ${target.name}`, exact: true });
       const askDelete = async () => {
         await action.click();

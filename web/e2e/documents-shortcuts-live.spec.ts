@@ -29,6 +29,11 @@ test.describe('keyboard shortcuts, live', () => {
       await page.screenshot({ path, animations: 'disabled' });
       await testInfo.attach(label, { path, contentType: 'image/png' });
     };
+    // Listened for from the start: a wait begun with the key press can miss the chooser it opens.
+    let choosers = 0;
+    page.on('filechooser', () => {
+      choosers += 1;
+    });
     await openPaperless(page);
     try {
       await page.locator('input[type=file]').setInputFiles(
@@ -55,6 +60,8 @@ test.describe('keyboard shortcuts, live', () => {
       await page.keyboard.press('Backspace');
       const first = paper(page, nameA);
       const second = paper(page, nameB);
+      // The search has answered: until then the list is the one before it, and a key moves there.
+      await expect(page.locator('[data-document-open]')).toHaveCount(names.length);
       await expect(second).toBeVisible();
       await search.blur();
 
@@ -75,9 +82,8 @@ test.describe('keyboard shortcuts, live', () => {
       await page.keyboard.press('k');
       await expect(first).toBeFocused();
 
-      const chooser = page.waitForEvent('filechooser');
       await page.keyboard.press('u');
-      await chooser;
+      await expect.poll(() => choosers).toBe(1);
 
       await page.keyboard.press('Enter');
       await expect(openedPaper(page, nameA)).toBeVisible();

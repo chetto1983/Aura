@@ -123,11 +123,13 @@ test.describe('the trash, live', () => {
       expect(back.id).toBe(doc.id);
 
       // 2. Delete again: out of the agent's search, into the trash.
-      await page.goto(`/documents/document/${encodeURIComponent(doc.id)}`);
-      await page.getByRole('button', { name: 'Move to trash' }).click();
-      await expect(
-        page.getByRole('status').filter({ hasText: 'moved to the trash' }),
-      ).toBeVisible();
+      // The ingest may still be taking the first delete in, and the restore after it: for a moment
+      // the document is not there, and the page says to load it again.
+      await expect(async () => {
+        await page.goto(`/documents/document/${encodeURIComponent(doc.id)}`);
+        await page.getByRole('button', { name: 'Move to trash' }).click({ timeout: 5_000 });
+        await expect(toast).toBeVisible();
+      }).toPass({ timeout: indexingTimeout });
       await expect
         .poll(() => searchTitles(mcp, token), { timeout: indexingTimeout, intervals: [2_000] })
         .not.toContain(name);
