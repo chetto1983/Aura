@@ -283,7 +283,7 @@ func TestHandleTurnTTSSkippedOnCancelledCtx(t *testing.T) {
 // TestHandleTurnRendersPendingPauseAsKeyboard proves the RENDER half of HITL is wired:
 // a turn that called ask_user (an AwaitingInput Event → the translator's
 // RUN_FINISHED-interrupt) leaves a pending pause, and handleTurn renders it as an
-// inline keyboard via hitl.prompt. This is the fix for the bug where the pause
+// inline keyboard via promptAfterTurn. This is the fix for the bug where the pause
 // persisted but no buttons ever appeared. Drain consumers isolate the render so the
 // only bot Send is the keyboard.
 func TestHandleTurnRendersPendingPauseAsKeyboard(t *testing.T) {
@@ -312,6 +312,6 @@ func TestHandleTurnRendersPendingPauseAsKeyboard(t *testing.T) {
 		}
 	}
 	if keyboards != 1 {
-		t.Fatalf("a paused turn must render exactly 1 inline keyboard (hitl.prompt), got %d of %d sends", keyboards, len(bot.recorded()))
+		t.Fatalf("a paused turn must render exactly 1 inline keyboard, got %d of %d sends", keyboards, len(bot.recorded()))
 	}
 }

@@ -99,23 +99,6 @@ func newHitl(r resumeRunner, resume resumeFunc) *hitl {
 	return &hitl{runner: r, resume: resume}
 }
 
-// prompt renders the FIRST unresolved pause for a conversation (FIFO — the
-// Runner's PendingFor order is authoritative) as an InlineKeyboard or a
-// ForceReply. A conversation with no pending pause is a no-op. It returns the sent
-// prompt message (nil on no-pause/send-fail) so the caller can later disarm its
-// keyboard when a /cancel resolves the pause (M-e).
-func (h *hitl) prompt(ctx context.Context, bot botSender, chatID int64, convID string) *tele.Message {
-	pending, err := h.runner.PendingFor(ctx, convID)
-	if err != nil {
-		slog.Warn("telegram hitl: pending lookup failed", "conv", convID, "err", err)
-		return nil
-	}
-	if len(pending) == 0 {
-		return nil
-	}
-	return h.show(ctx, bot, chatID, convID, pending[0])
-}
-
 // show renders one pause, whichever it is of those that wait.
 func (h *hitl) show(ctx context.Context, bot botSender, chatID int64, convID string, p askuser.Pending) *tele.Message {
 	to := tele.ChatID(chatID)
@@ -330,7 +313,7 @@ func approvalDecisionRow(token string) []tele.InlineButton {
 }
 
 // approvalMarkup is the keyboard for the in-turn relay, whose text already shows the full
-// question (hitl.prompt renders p.Question).
+// question (hitl.show renders p.Question).
 func approvalMarkup(token string) *tele.ReplyMarkup {
 	mk := &tele.ReplyMarkup{}
 	mk.InlineKeyboard = [][]tele.InlineButton{approvalDecisionRow(token)}

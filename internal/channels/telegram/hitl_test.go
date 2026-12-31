@@ -168,6 +168,15 @@ func (b *hitlBot) recorded() []hitlSend {
 	return out
 }
 
+// prompt shows the first question that waits, as the channel does.
+func (h *hitl) prompt(ctx context.Context, bot botSender, chatID int64, convID string) *tele.Message {
+	pending, err := h.runner.PendingFor(ctx, convID)
+	if err != nil || len(pending) == 0 {
+		return nil
+	}
+	return h.show(ctx, bot, chatID, convID, pending[0])
+}
+
 // TestApprovalMarkupIsTheDecisionRow: the relay prompt already renders the full question, so its
 // keyboard is the decision row alone. Every button stays within the 64-byte on-wire budget
 // (framing included) for a real 36-char UUID token.
