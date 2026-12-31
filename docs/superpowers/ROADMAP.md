@@ -146,6 +146,15 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
     loopback only and needs a program always on, so it comes after the extension, and only for a named program that has no
     site. Taken from it for the extension: the agent pauses when the person moves the mouse, and at a sign-in
     leaves them the page until they press to resume.
+    Read too, at 1.35.1 (`66a36d7`): `agent360dev/browser-mcp` (MIT, sent by the operator), the closest to the need. It works in
+    tabs of the signed-in Chrome and asks the person for a code or a choice on their own screen. Its extension calls 127.0.0.1
+    only, so it needs a program on the PC. Taken: the card that asks in the page, and its checks on actions that seem
+    done and are not. Left: the CAPTCHA command, the cookies permission, 47 tools.
+    **First run, same evening:** a throwaway extension (five permissions, no cookies, no debugger) that calls a bridge by
+    WebSocket, the bridge an ordinary MCP server with `open_page`, `read_page` and `close_page`. In a test Chromium it read a page behind a
+    sign-in cookie: open 60 ms on a local page and about 1 s on Wikipedia, read 15 ms, still there after a minute idle.
+    Switched off it refused everything; on, it refused a tab it had not opened, `file:` and `chrome:`. Not proven: the operator's own
+    Chrome, a real sign-in, Aura at the other end.
 13. **A lighter browser for Aura's own reading** (operator, 2026-12-31: "non ci sono browser meno esosi di memoria?").
     **Not now** (operator, same day: "lasciamo chrome com'è poi vedremo come farlo scalare"): Aura keeps the whole Chrome, and
     this is one of the ways to weigh when more people share a host (item 11).

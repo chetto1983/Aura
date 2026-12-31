@@ -37,3 +37,33 @@ the 2026-12-26 run saw, with or without the change.
 
 **The line of the lab VM lost packets that evening.** From the host, outside every container, 1 request of 6 to the same page
 timed out. One open failed with `ERR_CONNECTION_RESET`, and four of the nine in the memory run timed out, two on each image.
+
+## Task 2: the phone's keyboard
+
+`aura:lab-cd5ea1cf3`, 19:44-19:50, with the phone's own keyboard (Gboard), on Wikipedia's search and on a sign-in form.
+- Tapping a field of the page opens the keyboard, with its suggestions: "perché" was taken from the strip and arrived whole.
+- A tap on the search lens opens the keyboard too, because the page moves the cursor to its field.
+- Backspace held down deletes on; the keyboard's own search key searches.
+- A password field gets the password keyboard and dots, and Chrome does not offer Aura's saved password.
+- The page moves up so the field stays above the keyboard.
+
+**Typing falls behind the fingers.** Each key was two posts of 85-105 ms, one at a time: ten letters typed at once were complete
+0.9 s after the last one, a suggestion 3.1 s, a Backspace held for 1.5 s ended after 3.4 s. Task 3 sends what is waiting in one post.
+
+## Task 4: the card in the chat
+
+Same build. The answer shows a small card with the page's picture, "Sta aprendo it.wikipedia.org", then "Aperto su
+it.wikipedia.org" and "Apri". The words of the other steps were read in the tests, not live.
+
+## Found beside the plan: a white page after an update
+
+A phone holding an older page asks for start files the new image no longer has, and stayed white. Now the page starts again by
+itself. On the phone, with the start file blocked: once, Aura was open 1.6 s later; always, it tried at 1.8, 4.2 and 7.6 s and
+then showed a sentence and "Riprova".
+
+## Found beside the plan: the ChatGPT sign-in took from 11 s to more than 25 s to show
+
+The window stayed empty until OpenAI's page had loaded all of itself, which some evenings it does in 25 s or never. On
+`aura:lab-05f1ac3b6`, 19:54, the operator chose ChatGPT in Modelli, pressed the button a moment later: the page was up 2.8 s after
+the press (box 0.7 s, Chrome 1.7 s, page 1.6 s, the first two partly before the press). The operator's words: "perfetto funziona".
+One run, on a desktop. Not proven: the phone, and a sign-in carried to its end (the log had no end line when this was written).
