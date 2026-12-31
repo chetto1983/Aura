@@ -86,3 +86,34 @@ in one chat with the files panel open all the time.
   answer, with its file, came at 00:07:56.
 
 No approval card was raised. **Left open:** with the memory frozen a turn waits half a minute before it goes on without it.
+
+## Task 3: "Fermalo", and a correction
+
+2026-12-31, `aura:lab-64925130b` (database 0209), Android phone at 360 px and Telegram. Every request is `[aura-misura]`.
+
+**A correction, 17:43.** Three workers compared moka pots, one had already ended. "Aggiungi anche il peso, e solo sotto i 40
+euro." The two at work took it at their next step. Aura sent the finished part out again with the change, and said all of
+it in one message. The results have the weight and nothing above 40 euros.
+
+**A stop from the chat, 17:44.** "Fermalo" with one of three parts done: one sentence at once, the row in "Attività" says
+"Fermato", and one answer later with the finished part, which names what is missing. A finished part is kept because
+throwing it away loses work the person asked for.
+
+**A stop from the sheet, 17:46.** "Ferma" on the phone with nothing done yet: "Fermato", no answer.
+
+**A stop on Telegram, 17:48.** The worker had a question open, so "fermalo" was its answer: the worker ended by itself without
+a search, and Aura said so in one sentence.
+
+**Two faults of Telegram found there, older than this task.** An answer sent as a reply to a question was taken but answered
+"Non sono riuscito a registrare la tua risposta", and a worker's question was written twice. Corrected, and seen again at 18:34 on
+`aura:lab-87c994173`: one question, one reply, no error, two ice-cream shops with their sources.
+
+**Also corrected.** While Aura thinks, the chat no longer shows the model's own words, English and with tool names.
+
+No approval card was raised.
+
+**Not proved.** Live: a correction, then a worker's question, then an answer that loosens the correction (proved on Postgres).
+Two unfinished jobs and a "fermalo" that does not say which (tests only). Any Apple device.
+
+**Left open.** On Telegram a typed text answers the first question that waits, even when it is a reply to another one.
+Telegram's progress message shows tool names (`swarm_spawn`).
