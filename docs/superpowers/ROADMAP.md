@@ -153,8 +153,13 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
     **First run, same evening:** a throwaway extension (five permissions, no cookies, no debugger) that calls a bridge by
     WebSocket, the bridge an ordinary MCP server with `open_page`, `read_page` and `close_page`. In a test Chromium it read a page behind a
     sign-in cookie: open 60 ms on a local page and about 1 s on Wikipedia, read 15 ms, still there after a minute idle.
-    Switched off it refused everything; on, it refused a tab it had not opened, `file:` and `chrome:`. Not proven: the operator's own
-    Chrome, a real sign-in, Aura at the other end.
+    Switched off it refused everything; on, it refused a tab it had not opened, `file:` and `chrome:`.
+    **With Aura, on the lab VM (20:09):** asked in the chat which invoice was still to pay in a customer area that only that Chrome could
+    open, she chose the tools herself and answered right in 5.5 s (page 52 ms, reading 6 ms). Learned: the bridge must be a part
+    of Aura, because her guard refuses any other tool server on an inner address (rightly; the trial used a lab-only build); opening a page
+    is declared as reading, or every page raises a card; the extension reconnected by itself 16 s after the bridge restarted, but
+    its first connection fell after 38 s for a reason not found. Not proven: the operator's own Chrome, a real sign-in, the way through
+    the edge with a certificate. Next: the drawing, for the operator.
 13. **A lighter browser for Aura's own reading** (operator, 2026-12-31: "non ci sono browser meno esosi di memoria?").
     **Not now** (operator, same day: "lasciamo chrome com'è poi vedremo come farlo scalare"): Aura keeps the whole Chrome, and
     this is one of the ways to weigh when more people share a host (item 11).

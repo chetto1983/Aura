@@ -54,13 +54,17 @@ such thing to show.
 - The updater repoints Aura's own `:edge` names in `.env` to `:release`, once, and only when all eight new images are already on the
   host: never half of them. A name written by hand is left alone.
 - **It never goes back.** The image says which database it knows (the number of its last migration, in a label). If the host's
-  database is newer, the update is not offered and the log says why.
+  database is newer, the update is not offered and the log says why. Measured on 2026-12-19: otherwise the migration stops with an error and
+  the cockpit answers 502, with no way back but the database's copy.
 - The status the cockpit reads gains the version and the CHANGELOG's text for it.
 
 ### `edge` after the move
 
-- Order: first the release, with `release` moved; then one last `edge`, whose updater makes the move. A host switched off for weeks
-  finds that last `edge` and moves over when it comes back.
+- Order: one last `edge` carries the updater that makes the move, and waits until all eight `release` images are on the host. Then
+  `edge` is frozen. Then the release is cut **at that commit or after it**. The other way round, the last `edge` would be newer than
+  the release and moving over would be a step back, which the database's number does not show when no migration is new.
+- The frozen `edge` stays published: a host switched off for weeks finds it and moves over, and so does an installer already in
+  people's hands.
 - After that `publish-aura-edge.yml` no longer runs on a push. Its build cache, which the checks and the release read, needs another
   writer: to settle in the plan by measuring what a cold build costs.
 - The weekly vulnerability scan reads `release`, what people run. Today the Monday rebuild also carries the system's fixes to
@@ -69,7 +73,7 @@ such thing to show.
 ### The lab VM
 
 It follows `release` like any other. `scripts/lab_vm_deploy.sh` puts the work in progress there, as it does now, and nothing
-replaces it until the next release. It is also the host where each release is taken first.
+replaces it until the next release, except a restart of the machine, which can wipe a lab image as it does today. It is also the host where each release is taken first.
 
 ## The operator's to decide
 
