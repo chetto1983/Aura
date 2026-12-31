@@ -151,5 +151,8 @@ account, one after the other as online.
   speeds all ended well. The browser held them back. The job's own TLS proxy spoke HTTP/1.1, where a browser opens six connections to a host. The job has no box to draw pictures with, and its log
   shows drawings failing late, right after the two tries: pictures waiting for their turn most likely held all six. With every picture held for 9 s on the VM the same line failed 3 times of 3 over HTTP/1.1 and passed 3 of 3 over HTTP/2, which is what caddy and Cloudflare
   speak to a person's browser (both asked). The proxy speaks HTTP/2 now, and a failed job keeps what the page showed.
+- **The online run of `89c8ee984`:** the 17 document specs green, at the first try. Red in its place: the two specs that remove a person, whose request died without an answer. In a private network, with
+  a request waiting, a network card that came or went ended it over HTTP/2 (`net::ERR_NETWORK_CHANGED`) and left it alone over HTTP/1.1. Removing a person stops their box, whose card most likely goes
+  with it. The proxy stays on HTTP/1.1 in that job (`PROXY_HTTP1`). A person whose browser is on another computer does not see the cards of the server.
 - **Not explained:** once online, at 390 px, a saved view's "More options" was found twice. It did not come back in 54 slow openings. The spec now looks in the drawer, which is what a phone shows.
 - **Not proven here:** the specs that need the `aura` command or a second identity (trash, survival, filters, first import, isolation) and the native media one. They run online.
