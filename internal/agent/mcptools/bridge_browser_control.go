@@ -46,7 +46,7 @@ func browserGuard(ctrl BrowserControl, identityID, tool string, args map[string]
 	session, _ := args["session"].(string)
 	if ctrl.Held(identityID, session) && browserRecipeActions[tool] != mcpActionRead {
 		return fmt.Errorf("browser session %q is held by the operator in the live view: "+
-			"wait for them to let go and tell you, then take a snapshot", session)
+			"wait until they hand it back, then take a snapshot", session)
 	}
 	if selector, _ := args["selector"].(string); elementRef.MatchString(selector) && ctrl.Stale(identityID, session) {
 		return fmt.Errorf("references of browser session %q are stale, the operator drove it: "+
