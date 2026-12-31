@@ -30,6 +30,56 @@
         }
       })();
     </script>
+    <script id="start-again">
+      // One of the first files did not arrive (the network, or Aura restarting after an update):
+      // nothing of the page runs yet to say so, and it would stay white. staleChunk.ts does the
+      // same for what is loaded later.
+      addEventListener(
+        'error',
+        function (e) {
+          if (!e.target || e.target.tagName !== 'SCRIPT' || e.target.type !== 'module') return;
+          var KEY = 'aura.start.failedAt';
+          var failed = null;
+          try {
+            failed = JSON.parse(sessionStorage.getItem(KEY) || '[]').filter(function (at) {
+              return Date.now() - at < 60000;
+            });
+            failed.push(Date.now());
+            sessionStorage.setItem(KEY, JSON.stringify(failed));
+          } catch (_) {
+            failed = null;
+          }
+          // Without a place to count, a reload could go on for ever.
+          if (failed && failed.length <= 3) {
+            setTimeout(function () {
+              location.reload();
+            }, failed.length * 1000);
+            return;
+          }
+          var italian = true;
+          try {
+            italian =
+              (localStorage.getItem('aura.language') || navigator.language).indexOf('it') === 0;
+          } catch (_) {}
+          var words = document.createElement('p');
+          words.textContent = italian
+            ? 'Aura non si è aperta. Controlla la connessione.'
+            : 'Aura did not open. Check your connection.';
+          var again = document.createElement('button');
+          again.textContent = italian ? 'Riprova' : 'Try again';
+          again.style.cssText = 'min-height:44px;padding:0 1.5rem;font:inherit';
+          again.onclick = function () {
+            location.reload();
+          };
+          var box = document.createElement('div');
+          box.setAttribute('role', 'alert');
+          box.style.cssText = 'padding:20vh 1.5rem 0;text-align:center;font:1.0625rem system-ui';
+          box.append(words, again);
+          document.getElementById('root').replaceChildren(box);
+        },
+        true,
+      );
+    </script>
   </head>
   <body>
     <noscript>Aura requires JavaScript.</noscript>
