@@ -63,6 +63,8 @@ picture and no button, and the browser's box stayed off.
 A phone holding an older page asks for start files the new image no longer has, and stayed white. Now the page starts again by
 itself. On the phone, with the start file blocked: once, Aura was open 1.6 s later; always, it tried at 1.8, 4.2 and 7.6 s and
 then showed a sentence and "Riprova".
+On `aura:lab-4fc66dc55` it says "Sto riaprendo Aura…" at once instead of staying white, tries again only when Aura answers, and gives up as before
+(three tries, 7.8 s). Blocked once, it was open after 1.6 s.
 
 ## Found beside the plan: the ChatGPT sign-in took from 11 s to more than 25 s to show
 
@@ -97,6 +99,10 @@ Not proven: the phone, and a sign-in carried to its end on these builds.
 - Aura asked to be told in words ("scrivimi «fatto»"). Now she does not.
 - On a desktop a new turn of Aura's would have mounted the view again and taken the page from who was typing in it (found by the review).
   Now, with the page in hand, a question in the chat was answered and the page stayed in hand.
+
+**A page that never stops moving** (an aquarium in WebGL, `aura:lab-4fc66dc55`, 21:28-21:32), in control. After 75 s in another app the picture was moving
+and the page still in hand. After 50 s with no network: "Collegamento interrotto.", and "Riprova" gave it back moving. The re-review had read
+in the code a picture that could freeze in silence there; it did not happen on this phone, which was on its charger.
 
 **Typing keeps up with the fingers,** same phone and same gestures as Task 2's measure:
 

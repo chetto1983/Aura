@@ -212,6 +212,8 @@ Free for whoever ends first: mcp-elicitation-question-card, context-breakdown, O
     they control (6); control is lost when the window crosses the phone's width (10); the note about where sign-ins are kept is shown once per browser, not per person (13);
   - the browser prepared for the ChatGPT sign-in is a fourth Chrome in a box where three heavy sites are already open: not measured (final server review, 9);
   - a line that breaks again before the view has come back can say "Aperto in un'altra finestra" with no other window: "Riportalo qui" cures it (re-review, R2);
+  - a phone that stops reading for more than 30 s without closing its line could find a still picture until X and "Apri" (re-review, R4; tried twice on the phone, not seen); on a
+    desktop the keyboard's focus falls to the page when the view opens again (R5);
   - never seen: Apple devices, a phone on a mobile network, a sign-in typed by a person in the view, the ChatGPT sign-in on a phone.
 - **Documents 2, the page** (2026-12-30, [run](verification/2026-12-30-documents-2-the-page.md)). Left, to be done if the week of use shows them:
   - a drawing cut by a stop is not waited for, and its copy of the document stays in the person's scratch (task 2b M2);
