@@ -4,6 +4,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../i18n/i18n';
 import { FakeEventSource } from '../test/fakeEventSource';
 import {
+  button,
+  DESKTOP,
+  NOTICE,
+  openView,
+  openViewInControl,
+  PHONE,
+  picture,
+  stage,
+} from '../test/browserLiveView';
+import {
   dropStream,
   finger,
   frame,
@@ -16,32 +26,19 @@ import {
 } from '../test/liveBrowser';
 import { BrowserLiveView } from './BrowserLiveView';
 
-const PHONE = { desktop: false, touch: true };
-const DESKTOP = { desktop: true, touch: false };
-const NOTICE = 'aura.browser.control-notice';
-
 let live: ReturnType<typeof stubLiveBrowser>;
 
 function open(kind = PHONE, session = 'portal') {
-  live = stubLiveBrowser(kind);
-  const onClose = vi.fn();
-  const view = render(<BrowserLiveView session={session} onClose={onClose} />);
-  return { ...view, onClose };
+  const view = openView(kind, session);
+  live = view.live;
+  return view;
 }
 
-const stage = () => screen.getByRole('application');
-const picture = () => screen.getByRole('img');
-const button = (name: string) => screen.getByRole('button', { name });
 const events = () => live.sent('input').map((body) => body.eventType);
 
-/** Opens the view on a device that knows the notice and takes control. */
 async function openInControl(kind = PHONE) {
-  localStorage.setItem(NOTICE, 'seen');
-  const view = open(kind);
-  frame(360);
-  layOut(picture(), 360, 676);
-  fireEvent.click(button('Prendi il controllo'));
-  await screen.findByRole('button', { name: /^Riconsegna/ });
+  const view = await openViewInControl(kind);
+  live = view.live;
   return view;
 }
 
@@ -233,16 +230,11 @@ describe('the person in control', () => {
     await settlePosts();
     finger(picture(), 'pointerUp', 360, 1000);
     await settlePosts();
-    const drag = live.sent('input');
-    expect(drag).toMatchObject([
+    expect(live.sent('input')).toMatchObject([
       { type: 'input_touch', eventType: 'touchStart', touchPoints: [{ x: 180, y: 600, id: 0 }] },
       { type: 'input_touch', eventType: 'touchMove', touchPoints: [{ x: 180, y: 500, id: 0 }] },
       { type: 'input_touch', eventType: 'touchEnd', touchPoints: [] },
     ]);
-    // The finger's own clock, which the relay plays the drag by.
-    const times = drag.map((event) => event.at as number);
-    expect(times.every(Number.isInteger)).toBe(true);
-    expect(times).toEqual([...times].sort((a, b) => a - b));
   });
 
   it('replaces a move still waiting, and the end never overtakes it', async () => {
@@ -512,7 +504,7 @@ describe('leaving', () => {
     ['stream_closed', 'Aura ha chiuso il navigatore.'],
     ['no_such_session', 'Aura ha chiuso il navigatore.'],
     ['stream_unreachable', 'Aura ha chiuso il navigatore.'],
-    ['taken_over', 'Aperto in un’altra finestra.'],
+    ['taken_over', "Aperto in un'altra finestra."],
     ['invalid_session', 'Collegamento interrotto.'],
   ])('says in words why it ended: %s', async (reason, words) => {
     await openInControl();
@@ -536,7 +528,7 @@ describe('leaving', () => {
     live.reply.mockImplementation(() => refused('no_live_view'));
     finger(picture(), 'pointerDown', 10, 10);
     await waitFor(() => {
-      expect(screen.getByRole('status').textContent).toBe('Aperto in un’altra finestra.');
+      expect(screen.getByRole('status').textContent).toBe("Aperto in un'altra finestra.");
     });
   });
 });

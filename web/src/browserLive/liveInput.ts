@@ -13,6 +13,7 @@ export interface FrameMeta {
 
 export type RelayMessage =
   | { kind: 'frame'; src: string; meta: FrameMeta }
+  | { kind: 'size'; pageWidth: number }
   | { kind: 'url'; url: string }
   | { kind: 'error'; reason: string }
   | { kind: 'other' };
@@ -33,6 +34,10 @@ export function parseRelayLine(line: string): RelayMessage {
     if (!(deviceWidth > 0)) return { kind: 'other' };
     return { kind: 'frame', src: `data:image/jpeg;base64,${m.data}`, meta: { deviceWidth } };
   }
+  if (m.type === 'status') {
+    const pageWidth = Number(m.viewportWidth);
+    return pageWidth > 0 ? { kind: 'size', pageWidth } : { kind: 'other' };
+  }
   if (m.type === 'url' && typeof m.url === 'string') return { kind: 'url', url: m.url };
   // A `url` message comes only when the page navigates. A viewer that joins an open page learns
   // its address from the tab list the stream sends on connect (measured 2026-09-27).
@@ -49,6 +54,20 @@ export function parseRelayLine(line: string): RelayMessage {
   if (m.type === 'relay_error' && typeof m.reason === 'string')
     return { kind: 'error', reason: m.reason };
   return { kind: 'other' };
+}
+
+/** The least width of Chrome's window when the browser was opened with one. */
+const WINDOW_MIN_WIDTH = 500;
+
+/**
+ * How much of a frame's width is the page. A browser that has a window takes the frames of a
+ * narrower page at the window's least width, with the page at their left (measured 2026-12-31: the
+ * height has no such least). `pageWidth` is what the stream's last status said: it says it at each
+ * resize, before the first frame of the new size.
+ */
+export function pageShare(deviceWidth: number, pageWidth: number | null): number {
+  const beside = deviceWidth === WINDOW_MIN_WIDTH && pageWidth !== null && pageWidth < deviceWidth;
+  return beside ? pageWidth / deviceWidth : 1;
 }
 
 export interface Rect {
@@ -209,19 +228,19 @@ export interface TouchPoint extends Point {
  * Encodes a touch: every finger down, two at most, which is a pinch. An end or a cancel names no
  * finger and lifts them all, because Chrome refuses one that carries points
  * (https://chromedevtools.github.io/devtools-protocol/tot/Input/#method-dispatchTouchEvent).
- * `at` is when the finger did it, in milliseconds: the relay plays the touch at the finger's pace
- * and not the network's, which is what keeps a scroll's momentum.
+ * `took` is how long the finger took for it, in milliseconds: the relay plays the touch at the
+ * finger's pace and not the network's, which is what keeps a scroll's momentum.
  */
 export function touchEvent(
   eventType: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel',
   points: readonly TouchPoint[],
-  at: number,
+  took: number,
 ) {
   const down = eventType === 'touchStart' || eventType === 'touchMove';
   return {
     type: 'input_touch' as const,
     eventType,
     touchPoints: down ? points.slice(0, 2) : [],
-    at: Math.round(at),
+    took: Math.round(took),
   };
 }

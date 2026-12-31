@@ -45,45 +45,60 @@ await new Promise((resolve) => {
   };
 });
 
-// The daemon takes commands only from its own origin (its docs, streaming.mdx, "HTTP endpoints").
-// One at a time, so the last size asked for is the one the page keeps. A failure is dropped: the
-// page keeps the size it has.
+// The daemon takes commands only from its own origin (its docs, streaming.mdx, "HTTP endpoints") and
+// runs them one at a time, in the order they arrive. Its reply comes once the command has run, which
+// is after whatever Aura is waiting for on the page: a size only leaves room for the one before it to
+// arrive, so that a view that closes meanwhile still leaves the page its own size. A failure is
+// dropped: the page keeps the size it has.
+const ARRIVAL_MS = 100;
 const origin = `http://127.0.0.1:${port}`;
-let sizing = Promise.resolve();
-const resize = ({ width, height }) => {
-  sizing = sizing.then(() =>
-    fetch(`${origin}/api/command`, {
-      method: "POST",
-      headers: { "content-type": "application/json", origin },
-      body: JSON.stringify({ action: "viewport", width, height, deviceScaleFactor: 1 }),
-      signal: AbortSignal.timeout(5000),
-    })
-      .then((res) => res.arrayBuffer())
-      .catch(() => undefined),
-  );
+const setViewport = ({ width, height }) =>
+  fetch(`${origin}/api/command`, {
+    method: "POST",
+    headers: { "content-type": "application/json", origin },
+    body: JSON.stringify({ action: "viewport", width, height, deviceScaleFactor: 1 }),
+  })
+    .then((res) => res.arrayBuffer())
+    .catch(() => undefined);
+let wanted = null;
+let sizing = null;
+const sendSizes = async () => {
+  while (wanted !== null) {
+    const size = wanted;
+    wanted = null;
+    await Promise.race([setViewport(size), sleep(ARRIVAL_MS)]);
+  }
+  sizing = null;
+};
+const resize = (size) => {
+  wanted = size;
+  sizing ??= sendSizes();
 };
 
-// A finger's moves arrive one per round trip of its phone, each with the time it was made (`at`,
-// the phone's clock). Sent on as they come, Chrome sees a finger that jumps and stands still, and
-// the page stops dead when it lifts: with a round trip of 60 ms no scroll kept its momentum
-// (measured 2026-12-31). So a move is played over the time the finger took for it, and an end comes
-// as long after the last move as it did on the phone.
+// A finger's moves arrive one per round trip of its phone, each with the time the finger took for it
+// (`took`). Sent on as they come, Chrome sees a finger that jumps and stands still, and the page
+// stops dead when it lifts: with a round trip of 60 ms no scroll kept its momentum (measured
+// 2026-12-31). So a move is played over the time it took, and an end comes as long after the last
+// move as it did on the phone. A move that finds the one before it still playing makes up for half of
+// the delay, so that a drag comes back under its finger.
 const STEP_MS = 16;
 const LONGEST_MS = 200;
-let finger = { points: [], at: 0, played: 0 };
+let finger = { points: [], due: 0 };
 const until = (time) => sleep(Math.max(0, time - performance.now()));
-const touch = async ({ at = 0, ...msg }) => {
-  const points = msg.touchPoints ?? [];
-  const now = performance.now();
-  const took = Math.min(Math.max(0, at - finger.at), LONGEST_MS);
-  let played = now;
+const isPoint = (point) => Number.isFinite(point?.x) && Number.isFinite(point?.y);
+const touch = async ({ took, ...msg }, came) => {
+  const points = msg.touchPoints;
+  if (!Array.isArray(points) || !points.every(isPoint)) return;
+  if (points.length === 0 && finger.points.length === 0) return;
+  const pace = Math.min(Math.max(0, Number(took) || 0), LONGEST_MS);
+  const from = Math.max(finger.due, came);
+  let due = from;
   if (msg.eventType === "touchMove" && points.length === finger.points.length) {
-    const from = Math.max(finger.played, now);
-    played = from + took;
-    const steps = Math.ceil(took / STEP_MS);
+    due = Math.max(from, came + pace + (from - came) / 2);
+    const steps = Math.ceil((due - from) / STEP_MS);
     for (let step = 1; step < steps; step += 1) {
       const part = (start, end) => start + ((end - start) * step) / steps;
-      await until(part(from, played));
+      await until(part(from, due));
       const touchPoints = points.map((to, i) => ({
         ...to,
         x: part(finger.points[i].x, to.x),
@@ -91,10 +106,17 @@ const touch = async ({ at = 0, ...msg }) => {
       }));
       ws.send(JSON.stringify({ ...msg, touchPoints }));
     }
-  } else if (points.length === 0) played = Math.max(finger.played + took, now);
-  await until(played);
+  } else if (points.length === 0) due = Math.max(finger.due + pace, came);
+  await until(due);
   ws.send(JSON.stringify(msg));
-  finger = { points, at, played };
+  finger = { points, due };
+};
+
+// Everything a person does reaches the page in the order it was done.
+let played = Promise.resolve();
+const play = (msg) => {
+  const came = performance.now();
+  played = played.then(() => (msg.type === "input_touch" ? touch(msg, came) : ws.send(JSON.stringify(msg))));
 };
 
 for await (const line of readline.createInterface({ input: process.stdin })) {
@@ -106,11 +128,12 @@ for await (const line of readline.createInterface({ input: process.stdin })) {
   }
   if (msg?.type === "view") resize(msg);
   else if (msg?.type === "view_reset") resize(OWN_SIZE);
-  else if (msg?.type === "input_touch") await touch(msg);
-  else if (INPUT_TYPES.has(msg?.type) || msg?.type === "config") ws.send(JSON.stringify(msg));
+  else if (msg?.type === "config") ws.send(JSON.stringify(msg));
+  else if (INPUT_TYPES.has(msg?.type)) play(msg);
 }
+await played;
 // A viewer cut off with a finger down would leave it pressed on the page.
-if (finger.points.length > 0) await touch({ type: "input_touch", eventType: "touchCancel", touchPoints: [] });
+await touch({ type: "input_touch", eventType: "touchCancel", touchPoints: [] }, performance.now());
 await sizing;
 closing = true;
 ws.close();

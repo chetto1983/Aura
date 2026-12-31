@@ -56,7 +56,7 @@ export function useViewSize({
   readonly live: boolean;
   readonly wanted: boolean;
   readonly touch: boolean;
-  readonly resize: (size: ViewSize | null) => void;
+  readonly resize: (size: ViewSize | null, done?: (accepted: boolean) => void) => void;
 }): { readonly space: RefCallback<HTMLElement>; readonly height: number | undefined } {
   const [box, setBox] = useState<Box | null>(null);
   const space = useCallback(
@@ -82,6 +82,9 @@ export function useViewSize({
   );
 
   const asked = useRef<Box | null>(null);
+  // A size nobody confirmed may have arrived all the same: it is asked for again when the space
+  // next changes, and it is still one to give back.
+  const unsure = useRef(false);
   useEffect(() => {
     if (!live) {
       asked.current = null;
@@ -94,9 +97,13 @@ export function useViewSize({
     }
     if (box === null) return;
     const size = pageSize(box);
-    if (asked.current?.width === size.width && asked.current.height === size.height) return;
+    const same = asked.current?.width === size.width && asked.current.height === size.height;
+    if (same && !unsure.current) return;
     asked.current = size;
-    resize({ ...size, touch });
+    unsure.current = false;
+    resize({ ...size, touch }, (accepted) => {
+      if (asked.current === size) unsure.current = !accepted;
+    });
   }, [box, live, resize, touch, wanted]);
 
   return { space, height: box?.height };

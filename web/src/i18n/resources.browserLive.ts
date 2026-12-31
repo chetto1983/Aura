@@ -62,7 +62,7 @@ export const browserLiveIt = {
     },
     ended: {
       closed: 'Aura ha chiuso il navigatore.',
-      takenOver: 'Aperto in un’altra finestra.',
+      takenOver: "Aperto in un'altra finestra.",
       disconnected: 'Collegamento interrotto.',
     },
   },

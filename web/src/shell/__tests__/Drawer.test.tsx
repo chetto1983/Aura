@@ -206,3 +206,17 @@ describe('a drawer over a drawer', () => {
     expect(under).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('Drawer — its edge', () => {
+  it.each([
+    ['left', 'border-r'],
+    ['right', 'border-l'],
+  ] as const)('has a line on the %s only while some of the page shows beside it', (side, line) => {
+    const { rerender } = render(
+      <Drawer open side={side} title="Aura" onClose={vi.fn()} children="x" />,
+    );
+    expect(screen.getByRole('dialog').className).toContain(line);
+    rerender(<Drawer open wide side={side} title="Aura" onClose={vi.fn()} children="x" />);
+    expect(screen.getByRole('dialog').className).not.toContain(line);
+  });
+});

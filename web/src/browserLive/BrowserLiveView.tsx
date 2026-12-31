@@ -7,6 +7,7 @@ import { BrowserStage } from './BrowserStage';
 import { controlNoticeSeen } from './controlNotice';
 import { FirstControlNotice } from './FirstControlNotice';
 import { siteName } from './liveInput';
+import { showKeyboard } from './softKeyboard';
 import { useBrowserLive } from './useBrowserLive';
 import { useViewSize } from './useViewSize';
 import { Dot } from '@/components/Dot';
@@ -138,6 +139,7 @@ export function BrowserLiveView({ session, onClose }: BrowserLiveViewProps) {
         <BrowserStage
           frame={state.frame}
           meta={state.meta}
+          share={state.share}
           driving={driving}
           dimmed={!live}
           height={height}
@@ -170,7 +172,7 @@ export function BrowserLiveView({ session, onClose }: BrowserLiveViewProps) {
             size="icon"
             aria-label={t('browserLive.keyboard')}
             onClick={() => {
-              softKeys.current?.focus({ preventScroll: true });
+              showKeyboard(softKeys.current);
             }}
             className="absolute right-3 bottom-3 rounded-full shadow-[var(--shadow-drawer)]"
           >

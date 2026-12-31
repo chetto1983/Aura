@@ -1,4 +1,4 @@
-import { act, fireEvent } from '@testing-library/react';
+import { act, createEvent, fireEvent } from '@testing-library/react';
 import { vi } from 'vitest';
 import { DESKTOP_QUERY, TOUCH_QUERY } from '../shell/mediaQueries';
 import { FakeEventSource } from './fakeEventSource';
@@ -111,6 +111,24 @@ export function finger(
   pointerId = 7,
 ): boolean {
   return fireEvent[event](target, { pointerId, pointerType: 'touch', clientX, clientY });
+}
+
+/** The same at a time of the finger's own clock, in milliseconds. */
+export function fingerAt(
+  time: number,
+  target: HTMLElement,
+  event: FingerEvent,
+  clientX: number,
+  clientY: number,
+): void {
+  const touch = createEvent[event](target, {
+    pointerId: 7,
+    pointerType: 'touch',
+    clientX,
+    clientY,
+  });
+  Object.defineProperty(touch, 'timeStamp', { value: time });
+  fireEvent(target, touch);
 }
 
 /** Lets the posts already queued go out one after the other. */

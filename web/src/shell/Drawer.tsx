@@ -153,8 +153,8 @@ export function Drawer({
             ? `inset-x-0 bottom-0 ${
                 area ? `max-h-full ${tall ? 'h-full' : ''}` : tall ? 'h-[85dvh]' : 'max-h-[85dvh]'
               } rounded-t-xl border-t pb-[env(safe-area-inset-bottom)]`
-            : `top-0 h-[100dvh] ${wide ? 'w-full' : 'w-[min(22rem,88vw)]'} ${
-                side === 'left' ? 'left-0 border-r' : 'right-0 border-l'
+            : `top-0 h-[100dvh] ${side === 'left' ? 'left-0' : 'right-0'} ${
+                wide ? 'w-full' : `w-[min(22rem,88vw)] ${side === 'left' ? 'border-r' : 'border-l'}`
               }`
         }`}
       >

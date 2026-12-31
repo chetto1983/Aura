@@ -1,0 +1,261 @@
+import { act, fireEvent, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import i18n from '../i18n/i18n';
+import {
+  button,
+  DESKTOP,
+  NOTICE,
+  openView,
+  openViewInControl,
+  picture,
+  stage,
+} from '../test/browserLiveView';
+import {
+  finger,
+  fingerAt,
+  frame,
+  layOut,
+  line,
+  refused,
+  resizeSpace,
+  settlePosts,
+} from '../test/liveBrowser';
+
+const accepted = () => new Response(null, { status: 204 });
+const cutOff = () => Promise.reject(new TypeError('Failed to fetch'));
+const page = (viewportWidth: number) => {
+  line({ type: 'status', viewportWidth, viewportHeight: 676 });
+};
+const settleSize = async () => {
+  act(() => {
+    vi.advanceTimersByTime(150);
+  });
+  await settlePosts();
+};
+
+beforeEach(async () => {
+  localStorage.clear();
+  await i18n.changeLanguage('it');
+});
+
+afterEach(async () => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  await i18n.changeLanguage('en');
+});
+
+describe('a page narrower than its browser’s window', () => {
+  it('fills the stage, and the window beside it is cut', async () => {
+    const { live } = await openViewInControl();
+    page(360);
+    frame(500);
+    expect(parseFloat(picture().style.width)).toBeCloseTo((500 / 360) * 100, 3);
+    expect(stage().className).toContain('overflow-hidden');
+
+    // 720 pixels of stage show the 360 of the page; the picture goes on to 1000.
+    layOut(picture(), 1000, 1352);
+    finger(picture(), 'pointerDown', 360, 1200);
+    await settlePosts();
+    finger(stage(), 'pointerMove', 900, 1000);
+    await settlePosts();
+    finger(stage(), 'pointerUp', 900, 1000);
+    await settlePosts();
+    finger(picture(), 'pointerDown', 900, 1000);
+    finger(picture(), 'pointerUp', 900, 1000);
+    await settlePosts();
+    expect(live.sent('input')).toMatchObject([
+      { eventType: 'touchStart', touchPoints: [{ x: 180, y: 600, id: 0 }] },
+      { eventType: 'touchMove', touchPoints: [{ x: 360, y: 500, id: 0 }] },
+      { eventType: 'touchEnd' },
+    ]);
+  });
+
+  it('is drawn whole for a frame of any other width, and until a frame shows the new size', () => {
+    openView();
+    page(360);
+    frame(1280);
+    expect(picture().style.width).toBe('100%');
+    frame(500);
+    page(640);
+    expect(parseFloat(picture().style.width)).toBeGreaterThan(130);
+    frame(640);
+    expect(picture().style.width).toBe('100%');
+    page(500);
+    frame(500);
+    expect(picture().style.width).toBe('100%');
+  });
+});
+
+describe('the keyboard field', () => {
+  const field = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Mostra tastiera' });
+
+  it('is no place for the focus when the notice closes, or for anything but its button', async () => {
+    openView();
+    frame(360);
+    fireEvent.click(button('Prendi il controllo'));
+    fireEvent.click(button('Ho capito'));
+    await screen.findByRole('button', { name: 'Riconsegna' });
+    expect(document.activeElement).not.toBe(field());
+    field().focus();
+    expect(document.activeElement).not.toBe(field());
+
+    fireEvent.click(button('Mostra tastiera'));
+    expect(document.activeElement).toBe(field());
+    act(() => {
+      stage().focus();
+    });
+    field().focus();
+    expect(document.activeElement).toBe(stage());
+  });
+
+  it('gives the keyboard back with the page', async () => {
+    await openViewInControl();
+    fireEvent.click(button('Mostra tastiera'));
+    fireEvent.click(button('Riconsegna'));
+    await screen.findByText('Lavora Aura');
+    expect(document.activeElement).not.toBe(field());
+  });
+});
+
+describe('the finger’s pace', () => {
+  it('is the time each move took, and a rest before one is not part of it', async () => {
+    const { live } = await openViewInControl();
+    fingerAt(1000, picture(), 'pointerDown', 100, 600);
+    await settlePosts();
+    fingerAt(1900, picture(), 'pointerMove', 100, 590);
+    await settlePosts();
+    fingerAt(1916.4, picture(), 'pointerMove', 100, 580);
+    await settlePosts();
+    fingerAt(2036, picture(), 'pointerUp', 100, 580);
+    await settlePosts();
+    expect(live.sent('input').map((body) => [body.eventType, body.took])).toEqual([
+      ['touchStart', 0],
+      ['touchMove', 50],
+      ['touchMove', 16],
+      ['touchEnd', 120],
+    ]);
+  });
+
+  it('adds up in a move that takes the place of others', async () => {
+    const { live } = await openViewInControl();
+    fingerAt(1000, picture(), 'pointerDown', 100, 600);
+    for (let i = 1; i <= 7; i += 1)
+      fingerAt(1000 + i * 16, picture(), 'pointerMove', 100, 600 - i * 10);
+    await settlePosts();
+    expect(live.sent('input')).toMatchObject([
+      { eventType: 'touchStart' },
+      { eventType: 'touchMove', touchPoints: [{ x: 100, y: 530 }], took: 112 },
+    ]);
+  });
+});
+
+describe('a post the network lost', () => {
+  it('leaves the finger to be lifted when the page is handed back', async () => {
+    const { live } = await openViewInControl();
+    finger(picture(), 'pointerDown', 100, 600);
+    await settlePosts();
+    live.reply.mockImplementationOnce(cutOff);
+    finger(picture(), 'pointerUp', 100, 600);
+    await settlePosts();
+    fireEvent.click(button('Riconsegna'));
+    await screen.findByText('Lavora Aura');
+    expect(live.sent('input').map((body) => body.eventType)).toEqual([
+      'touchStart',
+      'touchEnd',
+      'touchCancel',
+    ]);
+  });
+
+  it('lifts nothing at the end of a touch that arrived', async () => {
+    const { live } = await openViewInControl();
+    finger(picture(), 'pointerDown', 100, 600);
+    finger(picture(), 'pointerUp', 100, 600);
+    await settlePosts();
+    fireEvent.click(button('Riconsegna'));
+    await screen.findByText('Lavora Aura');
+    expect(live.sent('input').map((body) => body.eventType)).toEqual(['touchStart', 'touchEnd']);
+  });
+
+  it('knows a new finger from the one whose end has just arrived', async () => {
+    const { live } = await openViewInControl();
+    finger(picture(), 'pointerDown', 100, 600);
+    finger(picture(), 'pointerUp', 100, 600);
+    finger(picture(), 'pointerDown', 100, 300);
+    await settlePosts();
+    fireEvent.click(button('Riconsegna'));
+    await screen.findByText('Lavora Aura');
+    expect(live.sent('input').at(-1)?.eventType).toBe('touchCancel');
+  });
+
+  it('asks for control once more, so that the view says who has it', async () => {
+    localStorage.setItem(NOTICE, 'seen');
+    const { live } = openView();
+    frame(360);
+    live.reply.mockImplementationOnce(cutOff);
+    fireEvent.click(button('Prendi il controllo'));
+    expect(await screen.findByRole('button', { name: 'Riconsegna' })).toBeTruthy();
+    expect(live.sent('control')).toEqual([{ held: true }, { held: true }]);
+
+    live.reply.mockImplementation(cutOff);
+    fireEvent.click(button('Riconsegna'));
+    await settlePosts();
+    expect(live.sent('control').slice(2)).toEqual([{ held: false }, { held: false }]);
+    expect(button('Riconsegna')).toBeTruthy();
+  });
+
+  it('types nothing twice', async () => {
+    const { live } = await openViewInControl();
+    live.reply.mockImplementationOnce(cutOff);
+    fireEvent.keyDown(stage(), { key: 'a', code: 'KeyA', keyCode: 65 });
+    await settlePosts();
+    expect(live.sent('input')).toHaveLength(1);
+  });
+
+  it('asks for the page’s size once more, and again when the space next changes', async () => {
+    vi.useFakeTimers();
+    const { live } = openView();
+    frame(1280);
+    live.reply.mockImplementationOnce(cutOff);
+    resizeSpace(360, 676);
+    await settleSize();
+    expect(live.sent('view')).toHaveLength(2);
+    resizeSpace(360, 676);
+    await settleSize();
+    expect(live.sent('view')).toHaveLength(2);
+
+    live.reply.mockImplementation(() => new Response(null, { status: 502 }));
+    resizeSpace(400, 676);
+    await settleSize();
+    expect(live.sent('view').slice(2)).toMatchObject([{ width: 400 }, { width: 400 }]);
+    live.reply.mockImplementation(accepted);
+    resizeSpace(400, 676);
+    await settleSize();
+    expect(live.sent('view').slice(4)).toMatchObject([{ width: 400 }]);
+  });
+
+  it('gives the page its size back when the one it asked for may have arrived', async () => {
+    vi.useFakeTimers();
+    localStorage.setItem(NOTICE, 'seen');
+    const { live } = openView(DESKTOP);
+    resizeSpace(700, 900);
+    await settleSize();
+    frame(1280);
+    live.reply.mockImplementation((post) => (post.route === 'view' ? cutOff() : accepted()));
+    fireEvent.click(button('Prendi il controllo'));
+    await settlePosts();
+    live.reply.mockImplementation(accepted);
+    fireEvent.click(button('Riconsegna ad Aura'));
+    await settlePosts();
+    expect(live.sent('view').at(-1)).toEqual({ reset: true });
+  });
+
+  it('asks once for a size that is refused', async () => {
+    vi.useFakeTimers();
+    const { live } = openView();
+    live.reply.mockImplementation(() => refused('no_live_view'));
+    frame(1280);
+    resizeSpace(360, 676);
+    await settleSize();
+    expect(live.sent('view')).toHaveLength(1);
+  });
+});

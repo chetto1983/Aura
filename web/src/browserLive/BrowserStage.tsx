@@ -24,6 +24,8 @@ import { cn } from '@/lib/utils';
 interface BrowserStageProps {
   readonly frame: string | null;
   readonly meta: FrameMeta | null;
+  /** How much of the picture's width is the page: the rest is cut. */
+  readonly share: number;
   /** The person holds the page: only then does a finger, a mouse or a key reach it. */
   readonly driving: boolean;
   readonly dimmed: boolean;
@@ -41,6 +43,7 @@ interface BrowserStageProps {
 export function BrowserStage({
   frame,
   meta,
+  share,
   driving,
   dimmed,
   height,
@@ -50,20 +53,24 @@ export function BrowserStage({
   const { t } = useTranslation();
   const stage = useRef<HTMLDivElement>(null);
   const picture = useRef<HTMLImageElement>(null);
-  const finger = useFingers(driving, send, (e, inside) => {
+  const pointAt = (e: MouseEvent, map: typeof toViewport) => {
     const box = picture.current?.getBoundingClientRect();
-    if (!box || !meta) return null;
-    return (inside ? toViewport : toViewportEdge)(e.clientX, e.clientY, box, meta);
-  });
+    if (!driving || !box || !meta) return null;
+    const shown = { left: box.left, top: box.top, width: box.width * share, height: box.height };
+    return map(e.clientX, e.clientY, shown, { deviceWidth: meta.deviceWidth * share });
+  };
+  const locate = (e: MouseEvent) => pointAt(e, toViewport);
+  const finger = useFingers(driving, send, (e, inside) =>
+    pointAt(e, inside ? toViewport : toViewportEdge),
+  );
 
   useEffect(() => {
-    if (driving) stage.current?.focus({ preventScroll: true });
-  }, [driving]);
+    if (!driving) return undefined;
+    const keys = softKeys.current;
+    stage.current?.focus({ preventScroll: true });
+    return () => keys?.blur();
+  }, [driving, softKeys]);
 
-  const locate = (e: MouseEvent) => {
-    const box = picture.current?.getBoundingClientRect();
-    return driving && box && meta ? toViewport(e.clientX, e.clientY, box, meta) : null;
-  };
   const onMouse = (eventType: 'mousePressed' | 'mouseReleased') => (e: MouseEvent<HTMLElement>) => {
     const point = locate(e);
     if (!point) return;
@@ -122,11 +129,16 @@ export function BrowserStage({
           src={frame}
           alt={t('browserLive.frameAlt')}
           draggable={false}
-          className={cn('block h-auto w-full select-none', dimmed && 'opacity-60')}
+          style={{ width: `${String(100 / share)}%` }}
+          className={cn('block h-auto max-w-none select-none', dimmed && 'opacity-60')}
         />
       )}
       <input
         ref={softKeys}
+        disabled
+        onBlur={(e) => {
+          e.currentTarget.disabled = true;
+        }}
         aria-label={t('browserLive.keyboard')}
         tabIndex={-1}
         autoCapitalize="off"
@@ -154,6 +166,9 @@ export function BrowserStage({
   );
 }
 
+/** A finger that moves is heard at every frame of the screen: any longer, and it was resting. */
+const MOVE_MS = 50;
+
 /**
  * Turns the fingers on the stage into the page's touch, two at most so that a pinch goes through.
  * The browser captures a finger to where it went down, so its end is heard wherever it lifts.
@@ -168,6 +183,7 @@ function useFingers(
   const down = useRef(new Set<number>());
   const points = useRef(new Map<number, TouchPoint>());
   const spent = useRef(false);
+  const last = useRef(0);
 
   useEffect(() => {
     // What was down is no longer this person's touch: whoever hands the page back lifts it.
@@ -177,11 +193,16 @@ function useFingers(
   }, [driving]);
 
   const all = () => [...points.current.values()];
+  const since = (e: PointerEvent) => {
+    const took = e.timeStamp - last.current;
+    last.current = e.timeStamp;
+    return took;
+  };
   const lift = (eventType: 'touchEnd' | 'touchCancel') => (e: PointerEvent) => {
     if (!down.current.delete(e.pointerId)) return;
     if (points.current.has(e.pointerId)) {
       points.current.clear();
-      send(touchEvent(eventType, [], e.timeStamp));
+      send(touchEvent(eventType, [], since(e)));
       spent.current = true;
     }
     if (down.current.size === 0) spent.current = false;
@@ -195,14 +216,15 @@ function useFingers(
       const point = locate(e, true);
       if (point === null || spent.current || points.current.size === 2) return;
       points.current.set(e.pointerId, { ...point, id: points.current.size });
-      send(touchEvent('touchStart', all(), e.timeStamp));
+      last.current = e.timeStamp;
+      send(touchEvent('touchStart', all(), 0));
     },
     move: (e: PointerEvent) => {
       const from = points.current.get(e.pointerId);
       const to = from && locate(e, false);
       if (!to || (to.x === from.x && to.y === from.y)) return;
       points.current.set(e.pointerId, { ...to, id: from.id });
-      send(touchEvent('touchMove', all(), e.timeStamp));
+      send(touchEvent('touchMove', all(), Math.min(since(e), MOVE_MS)));
     },
     up: lift('touchEnd'),
     cancel: lift('touchCancel'),
