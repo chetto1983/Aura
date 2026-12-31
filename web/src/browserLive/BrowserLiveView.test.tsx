@@ -1,8 +1,7 @@
 import { StrictMode } from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../i18n/i18n';
-import { FakeEventSource } from '../test/fakeEventSource';
 import {
   button,
   DESKTOP,
@@ -14,11 +13,11 @@ import {
   stage,
 } from '../test/browserLiveView';
 import {
-  dropStream,
   finger,
   frame,
   layOut,
   line,
+  meet,
   refused,
   resizeSpace,
   settlePosts,
@@ -48,6 +47,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   vi.useRealTimers();
   vi.unstubAllGlobals();
   await i18n.changeLanguage('en');
@@ -187,15 +187,69 @@ describe('taking control', () => {
 });
 
 describe('the person in control', () => {
-  it('has the site, a place for the way back, and "Riconsegna"', async () => {
+  it('has the site, the way back, and "Riconsegna"', async () => {
     await openInControl();
     line({ type: 'url', url: 'https://www.it.wikipedia.org/' });
     expect(screen.getByRole('heading', { name: 'it.wikipedia.org' })).toBeTruthy();
-    expect(document.querySelector('[data-slot="browser-back"]')).not.toBeNull();
+    fireEvent.click(button('Pagina precedente'));
+    await settlePosts();
+    expect(live.sent('back')).toEqual([{}]);
     expect(screen.queryByText('Lavora Aura')).toBeNull();
     fireEvent.click(button('Riconsegna'));
     expect(await screen.findByText('Lavora Aura')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Pagina precedente' })).toBeNull();
+    await settlePosts();
     expect(live.sent('control')).toEqual([{ held: true }, { held: false }]);
+  });
+
+  it('shows a press at once, whatever the network takes for it', async () => {
+    await openInControl();
+    live.reply.mockImplementation(() => new Promise<Response>(() => undefined));
+    fireEvent.click(button('Pagina precedente'));
+    expect(button('Pagina precedente').hasAttribute('disabled')).toBe(true);
+    fireEvent.click(button('Riconsegna'));
+    expect(screen.getByText('Lavora Aura')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Riconsegna' })).toBeNull();
+    // Not to be taken again before Aura has it.
+    expect(button('Prendi il controllo').hasAttribute('disabled')).toBe(true);
+    finger(picture(), 'pointerDown', 10, 10);
+    await settlePosts();
+    expect(live.sent('input')).toEqual([]);
+  });
+
+  it('says that the way back did not get there, and does not go back twice', async () => {
+    await openInControl();
+    live.reply.mockImplementationOnce(() => Promise.reject(new TypeError('Failed to fetch')));
+    fireEvent.click(button('Pagina precedente'));
+    await settlePosts();
+    expect(live.sent('back')).toHaveLength(1);
+    expect(screen.getByRole('status').textContent).toBe('Non è arrivato. Riprova.');
+    expect(button('Pagina precedente').hasAttribute('disabled')).toBe(false);
+  });
+
+  it('is one press for a double click, whose second half finds the other button', async () => {
+    await openInControl(DESKTOP);
+    fireEvent.click(button('Riconsegna ad Aura'), { detail: 1 });
+    await settlePosts();
+    fireEvent.click(button('Prendi il controllo'), { detail: 2 });
+    await settlePosts();
+    expect(live.sent('control')).toEqual([{ held: true }, { held: false }]);
+    fireEvent.click(button('Prendi il controllo'), { detail: 1 });
+    await settlePosts();
+    fireEvent.click(button('Riconsegna ad Aura'), { detail: 2 });
+    await settlePosts();
+    expect(live.sent('control')).toHaveLength(3);
+  });
+
+  it('loses it, and its fields, when the server says so', async () => {
+    await openInControl();
+    line({ type: 'fields', focused: null, editable: [] });
+    expect(screen.queryByRole('button', { name: 'Mostra tastiera' })).toBeNull();
+    meet(false);
+    expect(screen.getByText('Lavora Aura')).toBeTruthy();
+    fireEvent.click(button('Prendi il controllo'));
+    // Nobody has said yet where this page takes text.
+    expect(await screen.findByRole('button', { name: 'Mostra tastiera' })).toBeTruthy();
   });
 
   it('reads "Riconsegna ad Aura" on a desktop, under its own title', async () => {
@@ -316,6 +370,7 @@ describe('the person in control', () => {
     finger(picture(), 'pointerDown', 100, 600);
     fireEvent.click(button('Riconsegna'));
     await screen.findByText('Lavora Aura');
+    await settlePosts();
     expect(live.posts.slice(-3)).toEqual([
       { route: 'input', body: expect.objectContaining({ eventType: 'touchStart' }) as unknown },
       {
@@ -394,13 +449,14 @@ describe('the page’s size', () => {
     frame();
     resizeSpace(720, 900);
     await settle();
-    expect(live.posts).toEqual([]);
+    // A phone's view may have left the page at its size.
+    expect(live.posts).toEqual([{ route: 'view', body: { reset: true } }]);
 
     fireEvent.click(button('Prendi il controllo'));
     await settlePosts();
     resizeSpace(1600, 900);
     await settle();
-    expect(live.sent('view')).toEqual([
+    expect(live.sent('view').slice(1)).toEqual([
       { width: 720, height: 900, touch: false },
       { width: 1280, height: 720, touch: false },
     ]);
@@ -410,7 +466,7 @@ describe('the page’s size', () => {
     expect(live.sent('view').at(-1)).toEqual({ reset: true });
     resizeSpace(900, 900);
     await settle();
-    expect(live.sent('view')).toHaveLength(3);
+    expect(live.sent('view')).toHaveLength(4);
   });
 
   it('stays the phone’s when the page is handed back and the view stays open', async () => {
@@ -481,63 +537,5 @@ describe('the page’s size', () => {
     answer(new Response(null, { status: 204 }));
     await settlePosts();
     expect(live.sent('view').map((body) => body.width)).toEqual([400, 600]);
-  });
-});
-
-describe('leaving', () => {
-  it('X gives the page its size back and releases control before the stream closes', async () => {
-    const { onClose } = await openInControl();
-    onClose.mockImplementation(() => {
-      expect(FakeEventSource.instances.at(-1)?.closed).toBe(false);
-    });
-    fireEvent.click(button('Chiudi il navigatore'));
-    expect(onClose).toHaveBeenCalledOnce();
-    await settlePosts();
-    expect(live.posts.slice(-2)).toEqual([
-      { route: 'view', body: { reset: true } },
-      { route: 'control', body: { held: false } },
-    ]);
-  });
-
-  it('X on a view that has ended only closes it', async () => {
-    const { onClose } = open();
-    frame();
-    dropStream();
-    fireEvent.click(button('Chiudi il navigatore'));
-    await settlePosts();
-    expect(onClose).toHaveBeenCalledOnce();
-    expect(live.posts).toEqual([]);
-  });
-
-  it.each([
-    ['stream_closed', 'Aura ha chiuso il navigatore.'],
-    ['no_such_session', 'Aura ha chiuso il navigatore.'],
-    ['stream_unreachable', 'Aura ha chiuso il navigatore.'],
-    ['taken_over', "Aperto in un'altra finestra."],
-    ['invalid_session', 'Collegamento interrotto.'],
-  ])('says in words why it ended: %s', async (reason, words) => {
-    await openInControl();
-    line({ type: 'relay_error', reason });
-    expect(FakeEventSource.instances.at(-1)?.closed).toBe(true);
-    expect(screen.getByRole('status').textContent).toBe(words);
-    expect(screen.queryByRole('button', { name: /Riconsegna|Prendi/ })).toBeNull();
-  });
-
-  it('says that the connection dropped', () => {
-    open();
-    expect(screen.getByRole('status').textContent).toBe('Mi collego al navigatore…');
-    frame();
-    expect(screen.queryByRole('status')).toBeNull();
-    dropStream();
-    expect(screen.getByRole('status').textContent).toBe('Collegamento interrotto.');
-  });
-
-  it('ends when input finds another window in its place', async () => {
-    await openInControl();
-    live.reply.mockImplementation(() => refused('no_live_view'));
-    finger(picture(), 'pointerDown', 10, 10);
-    await waitFor(() => {
-      expect(screen.getByRole('status').textContent).toBe("Aperto in un'altra finestra.");
-    });
   });
 });

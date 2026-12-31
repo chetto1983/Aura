@@ -59,7 +59,20 @@ seen.stalledThenKey = await readsIn(1200);
 await stall();
 await agent("open", "data:text/html,<input>next");
 seen.stalledThenPage = await readsIn(1200);
-await sleep(6000);
+// Handed back and taken again, twice, behind a page that is stuck.
+key();
+const stuck = agent("wait", "1800");
+await sleep(700);
+for (const on of [false, true, false, true]) {
+  say({ type: "hold", on, touch: true });
+  await sleep(50);
+}
+const before = reads;
+await stuck;
+await sleep(300);
+seen.retaken = reads - before;
+key();
+await sleep(10_000);
 seen.forgotten = await readsIn(3000);
 await agent("open", "data:text/html,<input>again");
 seen.forgottenThenPage = await readsIn(3000);

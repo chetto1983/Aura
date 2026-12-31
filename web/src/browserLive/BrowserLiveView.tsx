@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Keyboard, X } from 'lucide-react';
+import { ArrowLeft, Keyboard, X } from 'lucide-react';
 import { useIsDesktop } from '../shell/breakpoints';
 import { TOUCH_QUERY } from '../shell/mediaQueries';
+import { useSidePanelSlot } from '../shell/sidePanelContext';
 import { BrowserStage } from './BrowserStage';
 import { controlNoticeSeen } from './controlNotice';
 import { FirstControlNotice } from './FirstControlNotice';
@@ -17,7 +18,7 @@ import { cn } from '@/lib/utils';
 
 interface BrowserLiveViewProps {
   readonly session: string;
-  /** Takes the view off the screen; the page has already been given back. */
+  /** Takes the view off the screen; the page is on its way back. */
   readonly onClose: () => void;
 }
 
@@ -29,18 +30,23 @@ const PRIVATE_SIGN_IN = 'chatgpt-';
  * chat, over it on a phone, and on a page of its own. A person watches Aura work on a site and
  * takes the page over with a press, for what only they can do; the user signs in here, so the box
  * keeps a session and never a reusable password. Nothing typed here passes through the model.
+ * "Riconsegna" tells the chat beside it, which lets Aura go on (HandBack.tsx); closing the view
+ * gives the page back and tells her nothing.
  * Mount it under key={session}.
  */
 export function BrowserLiveView({ session, onClose }: BrowserLiveViewProps) {
   const { t } = useTranslation();
-  const { state, send, take, release, resize } = useBrowserLive(session);
+  const { state, send, take, release, back, resize, reopen, leave } = useBrowserLive(session);
+  const slot = useSidePanelSlot();
   const desktop = useIsDesktop();
   const [touch] = useState(() => window.matchMedia(TOUCH_QUERY).matches);
   const live = state.phase === 'live';
-  const driving = live && state.driving;
+  // A page on its way back is no longer this person's, whatever the network makes of it.
+  const driving = live && state.driving && state.pending !== 'handBack';
+  const alone = session.startsWith(PRIVATE_SIGN_IN);
   const { space, seen, height } = useViewSize({
     live,
-    wanted: driving || !desktop,
+    wanted: driving || alone || !desktop,
     touch,
     resize,
   });
@@ -54,59 +60,62 @@ export function BrowserLiveView({ session, onClose }: BrowserLiveViewProps) {
             width: seen.width,
             visible: seen.height,
             height,
-            pageWidth: state.meta.deviceWidth * state.share,
+            pageWidth: state.meta.deviceWidth,
           }
         : null,
     stage,
     send,
   });
 
-  const alone = session.startsWith(PRIVATE_SIGN_IN);
-  const [taking, setTaking] = useState(alone);
-  const [notice, setNotice] = useState(false);
-  const takeControl = useCallback(() => {
-    void take().then(() => {
-      setTaking(false);
-    });
-  }, [take]);
-  const press = () => {
-    setTaking(true);
-    takeControl();
-  };
-  const opened = useRef(false);
+  // Nobody else drives the private sign-in: its person has the page whenever the stream is there,
+  // without asking, unless the server said no.
+  const theirs = alone && !state.missed;
+  const toTake = theirs && live && !state.driving && state.pending === null;
   useEffect(() => {
-    if (!alone || !live || opened.current) return;
-    opened.current = true;
-    takeControl();
-  }, [alone, live, takeControl]);
+    if (toTake) take();
+  }, [take, toTake]);
+  const [notice, setNotice] = useState(false);
 
+  const browserDriven = slot?.browserDriven;
+  useEffect(() => {
+    browserDriven?.(session, state.driving);
+  }, [browserDriven, session, state.driving]);
+  // However the view goes, the page goes back, once. The card looks at it when it has.
+  const browserLeft = slot?.browserLeft;
+  const goAway = useCallback(() => {
+    void leave()?.then(() => {
+      browserLeft?.(session);
+    });
+  }, [browserLeft, leave, session]);
+  useEffect(() => goAway, [goAway]);
   const close = () => {
-    if (live) {
-      resize(null);
-      release();
-    }
+    goAway();
     onClose();
+  };
+  const giveBack = () => {
+    void release().then((given) => {
+      if (given) slot?.handBack(session);
+    });
   };
 
   const site = siteName(state.url);
-  const who =
-    driving || (alone && taking) ? t('browserLive.control.yours') : t('browserLive.control.aura');
+  const who = driving || theirs ? t('browserLive.control.yours') : t('browserLive.control.aura');
   const handBack =
     driving && !alone ? (
-      <Button type="button" className="rounded-full max-lg:px-3" onClick={release}>
+      <Button type="button" className="rounded-full max-lg:px-3" onClick={once(giveBack)}>
         {t(desktop ? 'browserLive.control.releaseToAura' : 'browserLive.control.release')}
       </Button>
     ) : null;
   const takeOver =
-    live && !driving && !(alone && taking) ? (
+    live && !driving && !theirs ? (
       <Button
         type="button"
         className="rounded-full"
-        disabled={taking}
-        onClick={() => {
-          if (controlNoticeSeen()) press();
+        disabled={state.pending !== null}
+        onClick={once(() => {
+          if (controlNoticeSeen()) take();
           else setNotice(true);
-        }}
+        })}
       >
         {t('browserLive.control.take')}
       </Button>
@@ -123,6 +132,16 @@ export function BrowserLiveView({ session, onClose }: BrowserLiveViewProps) {
       <X data-icon="icon" aria-hidden="true" focusable="false" />
     </Button>
   );
+  const end = state.phase === 'ended' ? endedKey(state.reason) : null;
+  const says =
+    end !== null
+      ? `browserLive.ended.${end}`
+      : live
+        ? state.missed
+          ? 'browserLive.missed'
+          : null
+        : 'browserLive.connecting';
+  const again = end === null || end === 'closed' ? null : `browserLive.again.${end}`;
   // Beside X, the way back and the button, a phone's bar has room for the site alone.
   const siteAlone = driving && !desktop && site !== '';
   const title = siteAlone ? site : desktop && live ? who : t('browserLive.title');
@@ -134,9 +153,18 @@ export function BrowserLiveView({ session, onClose }: BrowserLiveViewProps) {
     >
       <header className="flex min-h-[calc(3.375rem+env(safe-area-inset-top))] shrink-0 items-center gap-1 border-b border-border bg-surface px-1 pt-[env(safe-area-inset-top)] lg:gap-2 lg:px-2">
         {desktop ? null : closeButton}
-        {/* The page's way back stands here in control. */}
         {driving ? (
-          <span data-slot="browser-back" aria-hidden="true" className="size-[44px] shrink-0" />
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={t('browserLive.back')}
+            disabled={state.pending === 'back'}
+            onClick={back}
+            className="text-text-muted hover:bg-surface-2 hover:text-text"
+          >
+            <ArrowLeft data-icon="icon" aria-hidden="true" focusable="false" />
+          </Button>
         ) : null}
         <div className={cn('flex min-w-0 flex-1 flex-col leading-tight', !siteAlone && 'px-1')}>
           <h2
@@ -161,7 +189,6 @@ export function BrowserLiveView({ session, onClose }: BrowserLiveViewProps) {
         <BrowserStage
           frame={state.frame}
           meta={state.meta}
-          share={state.share}
           driving={driving}
           dimmed={!live}
           height={height}
@@ -172,17 +199,22 @@ export function BrowserLiveView({ session, onClose }: BrowserLiveViewProps) {
         >
           <KeyboardFields {...keyboard.fields} />
         </BrowserStage>
-        {live ? null : (
-          <p
-            role="status"
-            className="absolute inset-x-3 bottom-6 mx-auto w-fit rounded-full border border-border bg-surface px-4 py-2 text-[0.9375rem] shadow-[var(--shadow-drawer)]"
-          >
-            {t(
-              state.phase === 'connecting'
-                ? 'browserLive.connecting'
-                : `browserLive.ended.${endedKey(state.reason)}`,
+        {says === null ? null : (
+          <div
+            className={cn(
+              'absolute inset-x-3 mx-auto flex w-fit max-w-full items-center gap-3 rounded-full border border-border bg-surface px-4 text-[0.9375rem] shadow-[var(--shadow-drawer)]',
+              // Over a phone's strip, which has the button to press again.
+              live && !desktop ? 'bottom-20' : 'bottom-6',
+              again === null ? 'py-2' : 'py-1.5 pr-1.5',
             )}
-          </p>
+          >
+            <p role="status">{t(says)}</p>
+            {again === null ? null : (
+              <Button type="button" className="rounded-full" onClick={reopen}>
+                {t(again)}
+              </Button>
+            )}
+          </div>
         )}
         {!desktop && takeOver ? (
           <div className="absolute inset-x-3 bottom-3 mx-auto flex max-w-md items-center gap-3 rounded-full border border-border bg-surface py-1.5 pr-1.5 pl-5 shadow-[var(--shadow-drawer)]">
@@ -215,7 +247,7 @@ export function BrowserLiveView({ session, onClose }: BrowserLiveViewProps) {
           {driving && !desktop ? who : ''}
         </p>
       </div>
-      <FirstControlNotice open={notice} onOpenChange={setNotice} onUnderstood={press} />
+      <FirstControlNotice open={notice} onOpenChange={setNotice} onUnderstood={take} />
     </section>
   );
 }
@@ -225,4 +257,11 @@ const CLOSED_BY_AURA = new Set(['no_such_session', 'stream_closed', 'stream_unre
 function endedKey(reason: string): 'closed' | 'takenOver' | 'disconnected' {
   if (CLOSED_BY_AURA.has(reason)) return 'closed';
   return reason === 'taken_over' ? 'takenOver' : 'disconnected';
+}
+
+/** One press for a double click: hand back and take stand in the same place, one after the other. */
+function once(act: () => void) {
+  return (event: MouseEvent) => {
+    if (event.detail < 2) act();
+  };
 }

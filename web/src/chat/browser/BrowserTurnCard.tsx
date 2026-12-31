@@ -29,8 +29,11 @@ export function BrowserTurnCard({
       autoOpenBrowser?.(session, `${conversationId}:${String(turnStart)}:${session}`);
   }, [autoOpenBrowser, conversationId, running, session, turnStart]);
   const shown = view !== null && slot?.shownSession === view;
-  const moment = `${callId}/${String(step.running)}/${String(running)}`;
-  const picture = useBrowserPicture(view, conversationId, moment, shown);
+  // The page also changes when a view lets it go: it has its own size back, and the picture is Aura's.
+  const freed = String(slot?.browserFreed ?? 0);
+  const moment = `${callId}/${String(step.running)}/${String(running)}/${freed}`;
+  const held = view !== null && slot?.drivenSession === view;
+  const picture = useBrowserPicture(view, conversationId, moment, held);
   // With nothing to look at, only a turn's first call still running is not over.
   const closed = view === null ? !(running && step.running) : !running && picture.state === 'gone';
   // Only a call that was to open a page leaves no view after failing.

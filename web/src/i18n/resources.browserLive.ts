@@ -32,6 +32,10 @@ export const browserLiveEn = {
     stageLabel: 'Browser page',
     frameAlt: 'The page open in the browser',
     connecting: 'Connecting to the browser…',
+    back: 'Previous page',
+    missed: "That didn't get through. Try again.",
+    /** What the chat says for a person who has handed the page back. */
+    handedBack: "I'm done in the browser, go on.",
     control: {
       aura: 'Aura is working',
       yours: "You're in control",
@@ -48,6 +52,7 @@ export const browserLiveEn = {
       takenOver: 'Open in another window.',
       disconnected: 'Connection lost.',
     },
+    again: { takenOver: 'Bring it here', disconnected: 'Try again' },
   },
 };
 
@@ -82,6 +87,9 @@ export const browserLiveIt = {
     stageLabel: 'Pagina del navigatore',
     frameAlt: 'La pagina aperta nel navigatore',
     connecting: 'Mi collego al navigatore…',
+    back: 'Pagina precedente',
+    missed: 'Non è arrivato. Riprova.',
+    handedBack: 'Ho finito nel navigatore, continua.',
     control: {
       aura: 'Lavora Aura',
       yours: 'Il controllo è tuo',
@@ -98,5 +106,6 @@ export const browserLiveIt = {
       takenOver: "Aperto in un'altra finestra.",
       disconnected: 'Collegamento interrotto.',
     },
+    again: { takenOver: 'Riportalo qui', disconnected: 'Riprova' },
   },
 };

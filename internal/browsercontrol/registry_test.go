@@ -110,3 +110,28 @@ func TestRegistryIsSafeForConcurrentUse(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+func TestTransferMovesTheHoldAndLeavesNothingStale(t *testing.T) {
+	var r Registry
+	old, next, other := new(int), new(int), new(int)
+	r.Hold("alice", "portal", old)
+	if !r.Transfer("alice", "portal", old, next) {
+		t.Fatal("the holder's hold did not move")
+	}
+	if !r.HeldBy("alice", "portal", next) || r.Stale("alice", "portal") {
+		t.Fatal("a transfer must move the hold and mark nothing stale")
+	}
+	if r.Release("alice", "portal", old) || !r.Held("alice", "portal") {
+		t.Fatal("the old holder still released the hold")
+	}
+
+	if r.Transfer("alice", "portal", old, other) || !r.HeldBy("alice", "portal", next) {
+		t.Fatal("a viewer that holds nothing moved another's hold")
+	}
+	if r.Transfer("alice", "free", old, next) || r.Held("alice", "free") {
+		t.Fatal("a session nobody holds became held")
+	}
+	if r.Transfer("mallory", "portal", next, other) || !r.HeldBy("alice", "portal", next) {
+		t.Fatal("another identity moved alice's hold")
+	}
+}

@@ -22,6 +22,7 @@ const (
 	browserViewRoute    = "POST /api/browser/sessions/{session}/view"
 	browserInputRoute   = "POST /api/browser/sessions/{session}/input"
 	browserControlRoute = "POST /api/browser/sessions/{session}/control"
+	browserBackRoute    = "POST /api/browser/sessions/{session}/back"
 	browserPictureRoute = "GET /api/browser/sessions/{session}/picture"
 	// browserRelayScript is baked into docker/aura-sandbox (browser-relay.mjs).
 	browserRelayScript = "/usr/local/lib/aura/browser-relay.mjs"
@@ -42,6 +43,7 @@ func registerBrowserLiveRoutes(mux *http.ServeMux, aguiHandler http.Handler, aut
 	mux.Handle(browserViewRoute, handler)
 	mux.Handle(browserInputRoute, handler)
 	mux.Handle(browserControlRoute, handler)
+	mux.Handle(browserBackRoute, handler)
 	mux.Handle(browserPictureRoute, handler)
 }
 

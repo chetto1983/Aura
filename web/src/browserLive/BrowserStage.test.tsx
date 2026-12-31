@@ -10,22 +10,10 @@ import {
   picture,
   stage,
 } from '../test/browserLiveView';
-import {
-  finger,
-  fingerAt,
-  frame,
-  layOut,
-  line,
-  refused,
-  resizeSpace,
-  settlePosts,
-} from '../test/liveBrowser';
+import { finger, fingerAt, frame, refused, resizeSpace, settlePosts } from '../test/liveBrowser';
 
 const accepted = () => new Response(null, { status: 204 });
 const cutOff = () => Promise.reject(new TypeError('Failed to fetch'));
-const page = (viewportWidth: number) => {
-  line({ type: 'status', viewportWidth, viewportHeight: 676 });
-};
 const settleSize = async () => {
   act(() => {
     vi.advanceTimersByTime(150);
@@ -42,48 +30,6 @@ afterEach(async () => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   await i18n.changeLanguage('en');
-});
-
-describe('a page narrower than its browser’s window', () => {
-  it('fills the stage, and the window beside it is cut', async () => {
-    const { live } = await openViewInControl();
-    page(360);
-    frame(500);
-    expect(parseFloat(picture().style.width)).toBeCloseTo((500 / 360) * 100, 3);
-    expect(stage().className).toContain('overflow-clip');
-
-    // 720 pixels of stage show the 360 of the page; the picture goes on to 1000.
-    layOut(picture(), 1000, 1352);
-    finger(picture(), 'pointerDown', 360, 1200);
-    await settlePosts();
-    finger(stage(), 'pointerMove', 900, 1000);
-    await settlePosts();
-    finger(stage(), 'pointerUp', 900, 1000);
-    await settlePosts();
-    finger(picture(), 'pointerDown', 900, 1000);
-    finger(picture(), 'pointerUp', 900, 1000);
-    await settlePosts();
-    expect(live.sent('input')).toMatchObject([
-      { eventType: 'touchStart', touchPoints: [{ x: 180, y: 600, id: 0 }] },
-      { eventType: 'touchMove', touchPoints: [{ x: 360, y: 500, id: 0 }] },
-      { eventType: 'touchEnd' },
-    ]);
-  });
-
-  it('is drawn whole for a frame of any other width, and until a frame shows the new size', () => {
-    openView();
-    page(360);
-    frame(1280);
-    expect(picture().style.width).toBe('100%');
-    frame(500);
-    page(640);
-    expect(parseFloat(picture().style.width)).toBeGreaterThan(130);
-    frame(640);
-    expect(picture().style.width).toBe('100%');
-    page(500);
-    frame(500);
-    expect(picture().style.width).toBe('100%');
-  });
 });
 
 describe('the keyboard field', () => {
@@ -151,20 +97,47 @@ describe('the finger’s pace', () => {
 });
 
 describe('a post the network lost', () => {
-  it('leaves the finger to be lifted when the page is handed back', async () => {
+  const kinds = (live: { sent: (route: string) => Record<string, unknown>[] }) =>
+    live.sent('input').map((body) => body.eventType);
+
+  it.each(['pointerUp', 'pointerCancel'] as const)(
+    'says once more that the finger is up, and only that: %s',
+    async (up) => {
+      const { live } = await openViewInControl();
+      finger(picture(), 'pointerDown', 100, 600);
+      await settlePosts();
+      live.reply.mockImplementationOnce(cutOff);
+      finger(picture(), up, 100, 600);
+      await settlePosts();
+      const end = up === 'pointerUp' ? 'touchEnd' : 'touchCancel';
+      expect(kinds(live)).toEqual(['touchStart', end, end]);
+      fireEvent.click(button('Riconsegna'));
+      await screen.findByText('Lavora Aura');
+      expect(kinds(live)).toHaveLength(3);
+    },
+  );
+
+  it('sends the end of a touch again without the keys it was lost with', async () => {
+    const { live } = await openViewInControl();
+    finger(picture(), 'pointerDown', 100, 600);
+    fireEvent.keyDown(stage(), { key: 'a', code: 'KeyA', keyCode: 65 });
+    finger(picture(), 'pointerUp', 100, 600);
+    fireEvent.keyUp(stage(), { key: 'a', code: 'KeyA', keyCode: 65 });
+    live.reply.mockImplementationOnce(cutOff);
+    await settlePosts();
+    expect(kinds(live)).toEqual(['touchStart', 'keyDown', 'touchEnd', 'keyUp', 'touchEnd']);
+  });
+
+  it('leaves a finger that could not be lifted to the hand-back', async () => {
     const { live } = await openViewInControl();
     finger(picture(), 'pointerDown', 100, 600);
     await settlePosts();
-    live.reply.mockImplementationOnce(cutOff);
+    live.reply.mockImplementationOnce(cutOff).mockImplementationOnce(cutOff);
     finger(picture(), 'pointerUp', 100, 600);
     await settlePosts();
     fireEvent.click(button('Riconsegna'));
     await screen.findByText('Lavora Aura');
-    expect(live.sent('input').map((body) => body.eventType)).toEqual([
-      'touchStart',
-      'touchEnd',
-      'touchCancel',
-    ]);
+    expect(kinds(live)).toEqual(['touchStart', 'touchEnd', 'touchEnd', 'touchCancel']);
   });
 
   it('lifts nothing at the end of a touch that arrived', async () => {
@@ -202,14 +175,25 @@ describe('a post the network lost', () => {
     await settlePosts();
     expect(live.sent('control').slice(2)).toEqual([{ held: false }, { held: false }]);
     expect(button('Riconsegna')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('Non è arrivato. Riprova.');
+    live.reply.mockImplementation(accepted);
+    fireEvent.click(button('Riconsegna'));
+    expect(screen.queryByRole('status')).toBeNull();
+    await settlePosts();
+    expect(button('Prendi il controllo')).toBeTruthy();
   });
 
-  it('types nothing twice', async () => {
+  it('types nothing twice, in one post or in many', async () => {
     const { live } = await openViewInControl();
     live.reply.mockImplementationOnce(cutOff);
     fireEvent.keyDown(stage(), { key: 'a', code: 'KeyA', keyCode: 65 });
     await settlePosts();
     expect(live.sent('input')).toHaveLength(1);
+    fireEvent.keyUp(stage(), { key: 'a', code: 'KeyA', keyCode: 65 });
+    fireEvent.paste(stage(), { clipboardData: { getData: () => 'bcd' } });
+    live.reply.mockImplementationOnce(cutOff);
+    await settlePosts();
+    expect(live.sent('input')).toHaveLength(8);
   });
 
   it('asks for the page’s size once more, and again when the space next changes', async () => {

@@ -27,9 +27,17 @@ const (
 // postBrowser posts body to one of a session's routes and returns the status and the error code.
 func postBrowser(t *testing.T, srv *httptest.Server, identity, session, route, body string) (int, string) {
 	t.Helper()
-	req, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/browser/sessions/"+session+"/"+route, strings.NewReader(body))
+	viewer, _ := lastViewers.Load(viewerKey(srv, identity, session))
+	name, _ := viewer.(string)
+	return postBrowserAs(t, srv, name, identity, session, route, "application/json", body)
+}
+
+// postBrowserAs posts in the name of one viewer.
+func postBrowserAs(t *testing.T, srv *httptest.Server, viewer, identity, session, route, contentType, body string) (int, string) {
+	t.Helper()
+	req, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/browser/sessions/"+session+"/"+route+"?viewer="+viewer, strings.NewReader(body))
 	req.Header.Set("X-Test-Identity", identity)
-	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Content-Type", contentType)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatalf("post %s: %v", route, err)
@@ -206,7 +214,7 @@ func (e *echoRelay) ended(i int) func() bool {
 }
 
 func TestBrowserStreamEndResetsTheSize(t *testing.T) {
-	t.Run("the last viewer's end gives the page its size back before the relay goes", func(t *testing.T) {
+	t.Run("a view that leaves gives the page its size back before the relay goes", func(t *testing.T) {
 		// The relay needs a moment for the reset after its input closes: a Kill in it would cut
 		// the reset short.
 		relay := &echoRelay{endDelay: 100 * time.Millisecond}
@@ -215,15 +223,16 @@ func TestBrowserStreamEndResetsTheSize(t *testing.T) {
 		stream.next(t)
 		wantPost(t, srv, "view", postPhone, http.StatusNoContent, "")
 		wantPost(t, srv, "control", `{"held":true}`, http.StatusNoContent, "")
-		stream.close()
-		waitFor(t, "the relay to end", relay.ended(0))
+		wantPost(t, srv, "view", `{"leave":true}`, http.StatusNoContent, "")
 		if got := relay.received(0); !slices.Equal(got, []string{touchFrameRate, viewPhone, heldByFinger, viewReset}) {
 			t.Fatalf("the relay received %q, want the reset last", got)
 		}
 		if relay.handle(0).killedRunning.Load() {
 			t.Fatal("the relay was killed before it could give the size back")
 		}
-		waitFor(t, "control to be released", func() bool { return !registry.Held("alice", "portal") })
+		if registry.Held("alice", "portal") {
+			t.Fatal("the view left and the session is still held")
+		}
 		wantPost(t, srv, "view", postPhone, http.StatusConflict, "no_live_view")
 	})
 	t.Run("a view that asked for no size, or gave it back, resets nothing", func(t *testing.T) {
@@ -280,7 +289,7 @@ func TestBrowserStreamEndResetsTheSize(t *testing.T) {
 }
 
 // Two windows open one session at once, each asking for its size and for control. One of them is
-// left, and once both have gone nothing is held and the page has its own size.
+// left, and once both have left nothing is held and the page has its own size.
 func TestBrowserTwoViewersRacingLeaveOneOwner(t *testing.T) {
 	relay := &echoRelay{}
 	srv, registry := viewedBrowserServer(t, relay)
@@ -290,15 +299,17 @@ func TestBrowserTwoViewersRacingLeaveOneOwner(t *testing.T) {
 		wg.Go(func() {
 			streams[i] = openBrowserStream(t, srv, "alice", "portal")
 			for _, post := range [][2]string{{"view", postPhone}, {"control", `{"held":true}`}, {"input", keyEvent}} {
-				if status, code := postBrowser(t, srv, "alice", "portal", post[0], post[1]); status != http.StatusNoContent && status != http.StatusConflict {
+				if status, code := postBrowserAs(t, srv, streams[i].viewer, "alice", "portal", post[0], "application/json", post[1]); status != http.StatusNoContent && status != http.StatusConflict {
 					t.Errorf("%s = %d %q", post[0], status, code)
 				}
 			}
 		})
 	}
 	wg.Wait()
-	for i := range streams {
-		streams[i].close()
+	for _, stream := range streams {
+		if status, code := postBrowserAs(t, srv, stream.viewer, "alice", "portal", "view", "application/json", `{"leave":true}`); status != http.StatusNoContent && status != http.StatusConflict {
+			t.Errorf("leave = %d %q", status, code)
+		}
 	}
 	waitFor(t, "both relays to end", func() bool { return relay.ended(0)() && relay.ended(1)() })
 	waitFor(t, "control to be released", func() bool { return !registry.Held("alice", "portal") })

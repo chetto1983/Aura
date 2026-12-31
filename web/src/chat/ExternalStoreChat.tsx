@@ -63,6 +63,7 @@ import { NotifyOffer } from './NotifyOffer';
 import { clearAnchorId, compactionAnchorId } from './messageSeq';
 import type { ExternalStoreChatProps } from './ExternalStoreChat_props';
 export type { ExternalStoreChatProps } from './ExternalStoreChat_props';
+import { HandBack } from './browser/HandBack';
 import { AutoSpeak } from './voice/AutoSpeak';
 import { VoiceOverlay } from './voice/VoiceOverlay';
 import { useVoiceRuntime } from './voice/useVoiceRuntime';
@@ -563,6 +564,7 @@ export function ExternalStoreChat({
                   effortLevels={reasoningCaps.levels}
                   onEffortChange={setEffort}
                 />
+                <HandBack running={isRunning} messages={messages} />
               </div>
             </ThreadPrimitive.Root>
           </ToolCallReceiptsProvider>

@@ -3,7 +3,6 @@ import {
   keyEvent,
   modifiers,
   mouseEvent,
-  pageShare,
   parseRelayLine,
   siteName,
   textEvents,
@@ -92,12 +91,14 @@ describe('parseRelayLine', () => {
     expect(parseRelayLine('{"type":"tabs","tabs":"t1"}')).toEqual({ kind: 'other' });
   });
 
-  it('reads the page’s width from a status, and from nothing else in it', () => {
-    expect(parseRelayLine('{"type":"status","viewportWidth":360,"viewportHeight":676}')).toEqual({
-      kind: 'size',
-      pageWidth: 360,
+  it('reads who the viewer is and whether the page is in its hands', () => {
+    expect(parseRelayLine('{"type":"control","held":true,"viewer":"ABC"}')).toEqual({
+      kind: 'control',
+      held: true,
+      viewer: 'ABC',
     });
-    expect(parseRelayLine('{"type":"status","viewportWidth":0}')).toEqual({ kind: 'other' });
+    expect(parseRelayLine('{"type":"control","held":"yes","viewer":"ABC"}').kind).toBe('other');
+    expect(parseRelayLine('{"type":"control","held":true}').kind).toBe('other');
   });
 
   it('reads the type, not just the fields a message happens to carry', () => {
@@ -175,17 +176,6 @@ describe('toViewport on a frame of twice the pixels', () => {
     expect(toViewportEdge(-30, 0, rect, meta)).toEqual({ x: 0, y: 0 });
     expect(toViewportEdge(900, 2000, rect, meta)).toEqual({ x: 360, y: 676 });
     expect(toViewportEdge(0, 0, { ...rect, width: 0 }, meta)).toBeNull();
-  });
-});
-
-describe('pageShare', () => {
-  it('is less than all of a frame only for the least window around a narrower page', () => {
-    expect(pageShare(500, 360)).toBe(0.72);
-    expect(pageShare(500, 500)).toBe(1);
-    expect(pageShare(500, 640)).toBe(1);
-    expect(pageShare(1280, 360)).toBe(1);
-    expect(pageShare(360, 360)).toBe(1);
-    expect(pageShare(500, null)).toBe(1);
   });
 });
 

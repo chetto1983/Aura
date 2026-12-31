@@ -21,14 +21,12 @@ import {
   type TouchPoint,
 } from './liveInput';
 import type { PagePoint } from './softKeyboard';
-import type { LiveEvent } from './useBrowserLive';
+import type { LiveEvent } from './livePosts';
 import { cn } from '@/lib/utils';
 
 interface BrowserStageProps {
   readonly frame: string | null;
   readonly meta: FrameMeta | null;
-  /** How much of the picture's width is the page: the rest is cut. */
-  readonly share: number;
   /** The person holds the page: only then does a finger, a mouse or a key reach it. */
   readonly driving: boolean;
   readonly dimmed: boolean;
@@ -50,7 +48,6 @@ interface BrowserStageProps {
 export function BrowserStage({
   frame,
   meta,
-  share,
   driving,
   dimmed,
   height,
@@ -65,8 +62,7 @@ export function BrowserStage({
   const pointAt = (e: MouseEvent, map: typeof toViewport) => {
     const box = picture.current?.getBoundingClientRect();
     if (!driving || !box || !meta) return null;
-    const shown = { left: box.left, top: box.top, width: box.width * share, height: box.height };
-    return map(e.clientX, e.clientY, shown, { deviceWidth: meta.deviceWidth * share });
+    return map(e.clientX, e.clientY, box, meta);
   };
   const locate = (e: MouseEvent) => pointAt(e, toViewport);
   const finger = useFingers(driving, send, (e, inside) =>
@@ -148,8 +144,7 @@ export function BrowserStage({
           src={frame}
           alt={t('browserLive.frameAlt')}
           draggable={false}
-          style={{ width: `${String(100 / share)}%` }}
-          className={cn('block h-auto max-w-none select-none', dimmed && 'opacity-60')}
+          className={cn('block h-auto w-full select-none', dimmed && 'opacity-60')}
         />
       )}
       {children}

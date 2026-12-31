@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { sendToChat } from '../chat/composer/chatSender';
 import { useIsDesktop } from './breakpoints';
 import type { SidePanelSlot } from './sidePanelContext';
+import { useBrowserHands } from './useBrowserHands';
 import { usePinsInSight } from './usePinsInSight';
 import type { CloseIntent, SurfaceRestore } from './useSurfaceRestore';
 
@@ -281,6 +282,7 @@ export function useSidePanel(
   }, [close]);
 
   const browserSession = tenant?.kind === 'browser' && active ? tenant.session : null;
+  const hands = useBrowserHands(conversationId);
   const coverKey = `${conversationId}/${String(overlayOpen)}/${String(asked)}`;
   const slotApi = useMemo<SidePanelSlot>(
     () => ({
@@ -307,8 +309,9 @@ export function useSidePanel(
         return true;
       },
       holdPreview,
+      ...hands,
     }),
-    [autoOpen, browserSession, close, coverKey, holdPreview, isDesktop, open, showChat],
+    [autoOpen, browserSession, close, coverKey, hands, holdPreview, isDesktop, open, showChat],
   );
 
   const panelMounted = isDesktop && tenant !== null;

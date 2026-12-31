@@ -8,7 +8,7 @@ import readline from "node:readline";
 import { setTimeout as sleep } from "node:timers/promises";
 
 // What the cockpit's page may send, which Aura's server checks first, goes to the stream as it
-// is. `config`, `view`, `view_reset` and `hold` are the server's own. Anything else is dropped.
+// is. `config`, `view`, `view_reset`, `back` and `hold` are the server's own. Anything else is dropped.
 const INPUT_TYPES = new Set(["input_mouse", "input_keyboard", "input_touch"]);
 // The page's size when no view asks for another: agent-browser's own at launch, whose frames
 // measured 1280x577 (2026-09-26).
@@ -285,24 +285,33 @@ const pause = (readAt, stalled) =>
     navigated = stalled && !forgotten ? wake : () => {};
   });
 
-// One reading at a time, beside everything else: while the page is stuck it waits, and what a person
-// does goes on. A page that cannot be read says so with no boxes, unless it was only between two
+// One reading at a time, whoever waits for it: a page handed back and taken again while it is stuck
+// would have a second one behind the first, and lose its tab.
+let reading = null;
+const readOnce = () => {
+  const at = performance.now();
+  reading ??= readFields().then((fields) => {
+    reading = null;
+    return { fields, at, stalled: performance.now() - at > STALLED_MS };
+  });
+  return reading;
+};
+
+// Beside everything else: while the page is stuck the reading waits, and what a person does goes on. A page that cannot be read says so with no boxes, unless it was only between two
 // documents.
 let watch = null;
 const watchFields = async (mine) => {
   let last = "";
   let missed = false;
   while (watch === mine) {
-    const readAt = performance.now();
-    const fields = await readFields();
-    const stalled = performance.now() - readAt > STALLED_MS;
+    const { fields, at, stalled } = await readOnce();
     const line = JSON.stringify({ type: "fields", ...fields });
     if (watch === mine && line !== last && (fields !== null || missed || stalled)) {
       process.stdout.write(line + "\n");
       last = line;
     }
     missed = fields === null;
-    await pause(readAt, stalled);
+    await pause(at, stalled);
   }
 };
 const hold = (msg) => {
@@ -313,13 +322,17 @@ const hold = (msg) => {
   if (wanted) void watchFields(watch);
 };
 
+// The page's own way back is a command and not an input: what comes after it leaves it time to arrive.
+const act = (msg, came) => {
+  if (msg.type === "input_touch") return touch(msg, came);
+  if (msg.type === "back") return Promise.race([command({ action: "back" }), sleep(ARRIVAL_MS)]);
+  return ws.send(JSON.stringify(msg));
+};
 // Everything a person does reaches the page in the order it was done.
 let played = Promise.resolve();
 const play = (msg) => {
   const came = performance.now();
-  played = played
-    .then(() => (msg.type === "input_touch" ? touch(msg, came) : ws.send(JSON.stringify(msg))))
-    .then(touched);
+  played = played.then(() => act(msg, came)).then(touched);
 };
 
 for await (const line of readline.createInterface({ input: process.stdin })) {
@@ -333,7 +346,7 @@ for await (const line of readline.createInterface({ input: process.stdin })) {
   else if (msg?.type === "view_reset") resize(OWN_SIZE);
   else if (msg?.type === "hold") hold(msg);
   else if (msg?.type === "config") ws.send(JSON.stringify(msg));
-  else if (INPUT_TYPES.has(msg?.type)) play(msg);
+  else if (msg?.type === "back" || INPUT_TYPES.has(msg?.type)) play(msg);
 }
 watch = null;
 await played;

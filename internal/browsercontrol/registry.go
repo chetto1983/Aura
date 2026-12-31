@@ -55,6 +55,19 @@ func (r *Registry) Release(identityID, session string, h Holder) bool {
 	return true
 }
 
+// Transfer moves the hold from one viewer of the same person to another, and reports whether from
+// had it. The session is not stale: the agent drove nothing in between.
+func (r *Registry) Transfer(identityID, session string, from, to Holder) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	k := key{identityID, session}
+	if current, ok := r.held[k]; !ok || current != from {
+		return false
+	}
+	r.held[k] = to
+	return true
+}
+
 // Held reports whether an operator holds the session now.
 func (r *Registry) Held(identityID, session string) bool {
 	r.mu.Lock()

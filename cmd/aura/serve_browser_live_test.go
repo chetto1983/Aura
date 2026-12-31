@@ -19,7 +19,9 @@ func TestBrowserLiveRoutesAreMountedBehindAgentRun(t *testing.T) {
 	requests := []struct{ method, path string }{
 		{http.MethodGet, "/api/browser/sessions/login/stream"},
 		{http.MethodPost, "/api/browser/sessions/login/input"},
+		{http.MethodPost, "/api/browser/sessions/login/view"},
 		{http.MethodPost, "/api/browser/sessions/login/control"},
+		{http.MethodPost, "/api/browser/sessions/login/back"},
 		{http.MethodGet, "/api/browser/sessions/login/picture"},
 	}
 	for _, tc := range []struct {

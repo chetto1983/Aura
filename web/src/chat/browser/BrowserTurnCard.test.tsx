@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../i18n/i18n';
 import { SidePanelContext, type SidePanelSlot } from '../../shell/sidePanelContext';
+import { idleHands } from '../../test/idleHands';
 import { BrowserTurnCard } from './BrowserTurnCard';
 import type { TurnBrowser, TurnBrowserStep } from './liveBrowserSession';
 
@@ -36,6 +37,7 @@ function slotSpies(shownSession: string | null = null): SidePanelSlot {
     autoOpenBrowser: vi.fn(),
     openArtifact: vi.fn(),
     sendToChat: vi.fn(() => true),
+    ...idleHands(),
   };
 }
 
@@ -195,17 +197,49 @@ describe('BrowserTurnCard states', () => {
     expect(openButton()).not.toBeNull();
   });
 
-  it('asks once more when a view that is closing still held the page', async () => {
-    vi.useFakeTimers();
-    answer = inControl;
-    render(card(slotSpies(), turn()));
-    await act(() => vi.advanceTimersByTimeAsync(0));
-    answer = jpeg;
-    await act(() => vi.advanceTimersByTimeAsync(2000));
+  it('says so from the view in this window, and asks for no picture', async () => {
+    thread.isRunning = true;
+    const slot = { ...slotSpies('lavoro'), drivenSession: 'lavoro' };
+    const view = render(card(slot, turn()));
+    await settle();
+    expect(line('In pausa: il controllo è tuo')).toBeTruthy();
+    expect(noButton()).toBe(true);
+    expect(asked).toEqual([]);
+
+    // Handed back: the page is another, and the card looks at it once.
+    view.rerender(card({ ...slot, drivenSession: null, browserFreed: 1 }, turn()));
+    await settle();
+    expect(line('Sta leggendo it.wikipedia.org')).toBeTruthy();
+    expect(asked).toHaveLength(1);
+  });
+
+  it('is not paused by a page of another session', async () => {
+    render(card({ ...slotSpies(), drivenSession: 'altro' }, turn()));
+    await settle();
     expect(line('Aperto su it.wikipedia.org')).toBeTruthy();
+  });
+
+  it('looks again when a view that closed has given the page back, and not before', async () => {
+    vi.useFakeTimers();
+    const view = render(card(slotSpies('lavoro'), turn()));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    view.rerender(card(slotSpies(), turn()));
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(asked).toHaveLength(1);
+    view.rerender(card({ ...slotSpies(), browserFreed: 1 }, turn()));
+    await act(() => vi.advanceTimersByTimeAsync(0));
     expect(asked).toHaveLength(2);
     await act(() => vi.advanceTimersByTimeAsync(60_000));
     expect(asked).toHaveLength(2);
+  });
+
+  it('does not ask again by itself where the control is on another device', async () => {
+    vi.useFakeTimers();
+    answer = inControl;
+    render(card(slotSpies(), turn()));
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(line('In pausa: il controllo è tuo')).toBeTruthy();
+    expect(asked).toHaveLength(1);
   });
 
   it('says the page is open once the turn is over', async () => {

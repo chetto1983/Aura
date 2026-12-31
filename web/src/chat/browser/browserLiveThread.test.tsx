@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n/i18n';
 import { SidePanelContext, type SidePanelSlot } from '../../shell/sidePanelContext';
+import { idleHands } from '../../test/idleHands';
 import { ExternalStoreChat } from '../ExternalStoreChat';
 import { messagesSnapshotResponse, renderChat } from '../__tests__/chatTestHarness';
 
@@ -74,6 +75,7 @@ function slotSpies(shownSession: string | null = null) {
     autoOpenBrowser: vi.fn(),
     openArtifact: vi.fn(),
     sendToChat: vi.fn(() => true),
+    ...idleHands(),
   } satisfies SidePanelSlot;
 }
 

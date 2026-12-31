@@ -35,6 +35,8 @@ export function stubLiveBrowser(screen: { readonly desktop: boolean; readonly to
   const answers = (query: string) =>
     (query === DESKTOP_QUERY && kind.desktop) || (query === TOUCH_QUERY && kind.touch);
   const posts: Posted[] = [];
+  const viewers: (string | null)[] = [];
+  const kept: string[] = [];
   const reply = vi.fn((_post: Posted): Promise<Response> | Response => {
     return new Response(null, { status: 204 });
   });
@@ -44,19 +46,29 @@ export function stubLiveBrowser(screen: { readonly desktop: boolean; readonly to
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string, init: RequestInit) => {
+      const { pathname, searchParams } = new URL(url, 'https://aura.test');
       const post = {
-        route: url.slice(url.lastIndexOf('/') + 1),
+        route: pathname.slice(pathname.lastIndexOf('/') + 1),
         body: JSON.parse(init.body as string) as Record<string, unknown>,
       };
       posts.push(post);
+      viewers.push(searchParams.get('viewer'));
+      if (init.keepalive === true) kept.push(post.route);
       return Promise.resolve(reply(post));
     }),
   );
   return {
     posts,
+    /** The viewer each post was made for. */
+    viewers,
+    /** The routes of the posts that outlive the page. */
+    kept,
     reply,
-    /** The bodies posted to one route, oldest first. */
-    sent: (route: string) => posts.filter((post) => post.route === route).map((p) => p.body),
+    /** The bodies posted to one route, oldest first; events that went out together one by one. */
+    sent: (route: string) =>
+      posts
+        .filter((post) => post.route === route)
+        .flatMap(({ body }) => (body.events as Record<string, unknown>[] | undefined) ?? [body]),
   };
 }
 
@@ -77,8 +89,26 @@ export function line(data: Record<string, unknown>): void {
   });
 }
 
+const met = new WeakSet<FakeEventSource>();
+
+/** The stream's first line: the viewer's name, and whether the page is already in its hands. */
+export function meet(held = false, viewer = `viewer-${String(FakeEventSource.instances.length)}`) {
+  met.add(stream());
+  line({ type: 'control', held, viewer });
+}
+
+/** A frame, after the line every stream begins with. */
 export function frame(deviceWidth = 1280): void {
+  if (!met.has(stream())) meet();
   line({ type: 'frame', data: 'AAAA', metadata: { deviceWidth, deviceHeight: 720 } });
+}
+
+/** The page goes out of sight, as when the phone shows another app, or comes back. */
+export function show(state: DocumentVisibilityState): void {
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
+  act(() => {
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
 }
 
 export function dropStream(): void {

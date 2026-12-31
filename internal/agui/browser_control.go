@@ -3,6 +3,7 @@ package agui
 import (
 	"context"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 
@@ -11,8 +12,9 @@ import (
 
 // browser_control.go records which viewer drives each box browser session (prd.md §12, "The
 // operator takes the browser over", 2026-10-09). Control is a press: the control route takes it
-// and gives it back, and input without it is refused, so a stray tap cannot stop Aura. The end of
-// the viewer's stream releases it too. While a session is held the MCP bridge refuses the agent's
+// and gives it back, and input without it is refused, so a stray tap cannot stop Aura. It belongs to
+// the person and not to the stream: a newer viewer of theirs inherits it, and a stream that drops
+// keeps it for browserStreamGrace. While a session is held the MCP bridge refuses the agent's
 // writes on it, and after release the agent's first element action by reference waits for a fresh
 // snapshot.
 
@@ -33,6 +35,15 @@ func (s *Server) holdBrowserControl(ctx context.Context, session string, viewer 
 		s.browserControl.Hold(scopedIdentityID(ctx), session, viewer)
 		slog.Info("browser session taken over by the operator", "session", session)
 	}
+}
+
+// claimBrowser makes pw the input of the session's viewer, which has the control the one before had.
+func (s *Server) claimBrowser(ctx context.Context, session string, pw *io.PipeWriter) *browserViewer {
+	return s.browserViewers.claim(browserViewerKey(ctx, session), pw, func(from, to *browserViewer) {
+		if s.browserControl != nil {
+			s.browserControl.Transfer(scopedIdentityID(ctx), session, from, to)
+		}
+	})
 }
 
 func (s *Server) releaseBrowserControl(ctx context.Context, session string, viewer *browserViewer) {
@@ -77,14 +88,19 @@ func (s *Server) handleBrowserControl(w http.ResponseWriter, r *http.Request) {
 	// never end. The relay is told outside: it may be slow to listen, and every other viewer would
 	// wait.
 	var viewer *browserViewer
-	if !s.browserViewers.withCurrent(browserViewerKey(r.Context(), session), func(current *browserViewer) {
+	over := false
+	if !s.browserViewers.withPosting(r, session, func(current *browserViewer) {
 		viewer = current
 		if *body.Held {
 			s.holdBrowserControl(r.Context(), session, viewer)
 		} else {
 			s.releaseBrowserControl(r.Context(), session, viewer)
+			// Its stream had dropped: the page was all it was kept for.
+			if over = viewer.dropped.Load(); over {
+				viewer.leaveNow()
+			}
 		}
-	}) || s.tellBrowserHold(r.Context(), session, viewer) != nil {
+	}) || !over && s.tellBrowserHold(r.Context(), session, viewer) != nil {
 		writeJSONStatus(w, http.StatusConflict, map[string]string{"error": "no_live_view"})
 		return
 	}

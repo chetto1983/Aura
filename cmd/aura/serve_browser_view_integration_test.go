@@ -40,6 +40,7 @@ type phoneView struct {
 	router *usersandbox.SandboxRouter
 	box    usersandbox.BoxHandle
 	url    string
+	viewer string
 	stream io.Closer
 	frames <-chan viewFrame
 	// said is every line of the stream but its frames.
@@ -63,11 +64,11 @@ func (s *saidLines) all() []string {
 	return slices.Clone(s.lines)
 }
 
-func openPhoneView(t *testing.T, openFlags, page string) *phoneView {
+func openPhoneView(t *testing.T, page string) *phoneView {
 	t.Helper()
 	ctx, router, h := liveBox(t)
 	v := &phoneView{t: t, ctx: ctx, router: router, box: h, said: &saidLines{}}
-	v.run(openFlags + ` open "` + page + `"`)
+	v.run(`open "` + page + `"`)
 
 	server := agui.NewServer(nil, nil, agui.ServerConfig{})
 	server.SetBrowserRelay(sandboxBrowserRelay{router: router})
@@ -77,16 +78,34 @@ func openPhoneView(t *testing.T, openFlags, page string) *phoneView {
 		mux.ServeHTTP(w, r.WithContext(identityctx.WithIdentityID(r.Context(), h.IdentityID)))
 	}))
 	t.Cleanup(web.Close)
+	// Before web.Close, which waits for the streams: one that dropped may still keep its page.
+	t.Cleanup(server.BeginShutdown)
 	v.url = web.URL + "/api/browser/sessions/phone/"
+	v.show()
+	return v
+}
+
+// show opens the view's stream, the first time or after it dropped, and waits for the page. It
+// returns whether the view has the page in hand from the start.
+func (v *phoneView) show() (held bool) {
+	v.t.Helper()
 	stream, err := http.Get(v.url + "stream")
 	if err != nil {
-		t.Fatalf("open stream: %v", err)
+		v.t.Fatalf("open stream: %v", err)
 	}
-	// Before web.Close, which waits for every open request.
-	t.Cleanup(func() { _ = stream.Body.Close() })
-	v.stream, v.frames = stream.Body, readFrames(stream.Body, v.said)
+	v.t.Cleanup(func() { _ = stream.Body.Close() })
+	body := bufio.NewReader(stream.Body)
+	line, _ := body.ReadString('\n')
+	var first struct {
+		Viewer string
+		Held   bool
+	}
+	if json.Unmarshal([]byte(strings.TrimPrefix(line, "data: ")), &first) != nil || first.Viewer == "" {
+		v.t.Fatalf("the stream begins with %q, want its viewer's name", line)
+	}
+	v.viewer, v.stream, v.frames = first.Viewer, stream.Body, readFrames(body, v.said)
 	v.next("the page", func(viewFrame) bool { return true })
-	return v
+	return first.Held
 }
 
 // run is one agent-browser command on the session, as the agent's own calls are.
@@ -112,7 +131,7 @@ func (v *phoneView) becomes(js, want string) {
 
 func (v *phoneView) post(route, body string) {
 	v.t.Helper()
-	resp, err := http.Post(v.url+route, "application/json", strings.NewReader(body))
+	resp, err := http.Post(v.url+route+"?viewer="+v.viewer, "application/json", strings.NewReader(body))
 	if err != nil {
 		v.t.Fatalf("post %s: %v", route, err)
 	}
@@ -122,8 +141,15 @@ func (v *phoneView) post(route, body string) {
 	}
 }
 
-// leave closes the view and returns once its stream has ended.
+// leave closes the view as X does and returns once its stream has ended.
 func (v *phoneView) leave() {
+	v.t.Helper()
+	v.post("view", `{"leave":true}`)
+	v.drop()
+}
+
+// drop cuts the view's stream, as a phone that goes to another app does.
+func (v *phoneView) drop() {
 	_ = v.stream.Close()
 	for range v.frames {
 	}
@@ -137,7 +163,7 @@ const (
 // A phone's view: the page takes the phone's width and streams at twice its pixels, a finger
 // scrolls it, and once the stream has ended the page has its own size and no finger on it.
 func TestBrowserViewFitsThePageOnTheRealImage(t *testing.T) {
-	v := openPhoneView(t, "", touchPage)
+	v := openPhoneView(t, touchPage)
 	v.post("view", phoneSize)
 	if frame := v.next("a 360-wide page", func(f viewFrame) bool { return f.width == 360 }); frame.pixels < 700 {
 		t.Fatalf("a 360-wide page streams a picture %d wide, want at least 700", frame.pixels)
@@ -164,14 +190,17 @@ func TestBrowserViewFitsThePageOnTheRealImage(t *testing.T) {
 
 	touch("touchStart", at(300), 0)
 	v.leave()
-	v.becomes(pageSize, `"1280,577"`)
+	// At once: the card asks for its picture as soon as the leave is answered.
+	if size := v.run(`eval "` + pageSize + `"`); size != `"1280,577"` {
+		t.Fatalf("the page is %s when the leave is answered, want its own size", size)
+	}
 	v.becomes("touches.join()", `"touchstart,touchend,touchstart,touchcancel"`)
 }
 
 // agent-browser runs one command at a time. A view opened and closed while Aura's own is running
 // has its size and its reset wait behind it, and the page still ends at its own size.
 func TestBrowserViewResetOutlivesABusyBrowser(t *testing.T) {
-	v := openPhoneView(t, "", touchPage)
+	v := openPhoneView(t, touchPage)
 	waited := make(chan struct{})
 	go func() {
 		defer close(waited)
@@ -193,28 +222,62 @@ func TestBrowserViewResetOutlivesABusyBrowser(t *testing.T) {
 	}
 }
 
-// With a window, Chrome is at least 500 wide: a narrower page has its frames taken at 500, the
-// page at their left. The cockpit cuts them there (web/src/browserLive/liveInput.ts), by the page
-// width that the stream says again at each resize.
-func TestBrowserViewOfAWindowIsWiderThanThePage(t *testing.T) {
-	v := openPhoneView(t, "--headed", touchPage)
+// A finger's moves that waited in the cockpit come in one post with its start and its end. They are
+// still a finger's: the page scrolls while they last, and goes on by itself once the finger lifts.
+func TestBrowserViewKeepsTheMomentumOfABatch(t *testing.T) {
+	v := openPhoneView(t, touchPage)
 	v.post("view", phoneSize)
-	frame := v.next("a window around a 360-wide page", func(f viewFrame) bool { return f.width == 500 && f.pixels == 1000 })
-	if frame.page != 360 {
-		t.Fatalf("the stream says the page is %d wide, want 360", frame.page)
-	}
 	v.becomes(pageSize, `"360,676"`)
-	v.post("view", `{"width":640,"height":676}`)
-	if frame := v.next("a page wider than the least window", func(f viewFrame) bool { return f.width == 640 }); frame.page != 640 {
-		t.Fatalf("the stream says the page is %d wide, want 640", frame.page)
-	}
+	v.post("control", `{"held":true}`)
+	v.post("input", `{"events":[
+		{"type":"input_touch","eventType":"touchStart","touchPoints":[{"x":180,"y":600,"id":0}],"took":0},
+		{"type":"input_touch","eventType":"touchMove","touchPoints":[{"x":180,"y":250,"id":0}],"took":200},
+		{"type":"input_touch","eventType":"touchEnd","touchPoints":[],"took":0}]}`)
+	v.becomes("touches.join()", `"touchstart,touchend"`)
+	v.becomes("moves > 3", "true")
+	// The finger went 350 pixels up.
+	v.becomes("scrollY > 420", "true")
 	v.leave()
-	v.becomes(pageSize, `"1280,577"`)
 }
 
-// viewFrame is one frame of a view: the width it was taken at in CSS pixels, the picture's in its
-// own, and the page's, as the stream's last status gave it.
-type viewFrame struct{ width, pixels, page int }
+const twoPages = `data:text/html,<title>one</title><body style='margin:0'><input id=q style='position:absolute;left:20px;top:20px;width:300px;height:40px'>`
+
+// A person goes to another app in the middle of a page: the stream is cut, and the page is as they
+// left it when they come back, still in their hands. Then they go back a page, and close the view.
+func TestBrowserViewKeepsThePageThroughABreak(t *testing.T) {
+	v := openPhoneView(t, twoPages)
+	v.goTo(twoPages + "two")
+	v.post("view", phoneSize)
+	v.post("control", `{"held":true}`)
+	v.becomes(pageSize, `"360,676"`)
+	v.tap(100, 40)
+	v.waitFocus("text")
+	v.typeText("a", "b")
+	v.becomes("q.value", `"ab"`)
+	v.run(`eval "window.sizes = 0; addEventListener('resize', () => { sizes += 1 })"`)
+
+	v.drop()
+	time.Sleep(6 * time.Second)
+	v.becomes(pageSize, `"360,676"`)
+	if held := v.show(); !held {
+		t.Fatal("the person came back and the page is not in their hands")
+	}
+	// The new relay reads the fields without being told of the finger again.
+	v.waitFocus("text")
+	v.typeText("c")
+	v.becomes("[q.value, sizes].join()", `"abc,0"`)
+
+	v.post("back", `{}`)
+	v.becomes("document.body.textContent.includes('two')", "false")
+	v.leave()
+	if size := v.run(`eval "` + pageSize + `"`); size != `"1280,577"` {
+		t.Fatalf("the page is %s when the leave is answered, want its own size", size)
+	}
+}
+
+// viewFrame is one frame of a view: the width it was taken at in CSS pixels, and the picture's in its
+// own.
+type viewFrame struct{ width, pixels int }
 
 // readFrames reads the frames of a view's stream until it ends, keeping the newest, and every other
 // line in said.
@@ -222,22 +285,17 @@ func readFrames(stream io.Reader, said *saidLines) <-chan viewFrame {
 	frames := make(chan viewFrame, 1)
 	go func() {
 		defer close(frames)
-		page := 0
 		sc := bufio.NewScanner(stream)
 		sc.Buffer(make([]byte, 1<<20), 8<<20)
 		for sc.Scan() {
 			var msg struct {
-				Type          string
-				Data          []byte
-				ViewportWidth int
-				Metadata      struct{ DeviceWidth float64 }
+				Type     string
+				Data     []byte
+				Metadata struct{ DeviceWidth float64 }
 			}
 			data, ok := strings.CutPrefix(sc.Text(), "data: ")
 			if !ok || json.Unmarshal([]byte(data), &msg) != nil {
 				continue
-			}
-			if msg.Type == "status" {
-				page = msg.ViewportWidth
 			}
 			if msg.Type != "frame" {
 				said.add(data)
@@ -251,7 +309,7 @@ func readFrames(stream io.Reader, said *saidLines) <-chan viewFrame {
 			case <-frames:
 			default:
 			}
-			frames <- viewFrame{width: int(msg.Metadata.DeviceWidth), pixels: picture.Width, page: page}
+			frames <- viewFrame{width: int(msg.Metadata.DeviceWidth), pixels: picture.Width}
 		}
 	}()
 	return frames

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '../../i18n/i18n';
 import { SidePanelContext, type SidePanelSlot } from '../../shell/sidePanelContext';
+import { idleHands } from '../../test/idleHands';
 import InlineHtmlArtifact from './InlineHtmlArtifact';
 
 vi.mock('../displays/shiki', () => ({
@@ -27,6 +28,7 @@ describe('InlineHtmlArtifact', () => {
       autoOpenBrowser: vi.fn(),
       openArtifact: vi.fn(),
       sendToChat: vi.fn(() => true),
+      ...idleHands(),
     };
     render(
       <SidePanelContext.Provider value={slot}>

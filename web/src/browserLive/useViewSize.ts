@@ -87,7 +87,8 @@ export function useViewSize({
     [touch],
   );
 
-  const asked = useRef<Box | null>(null);
+  /** What the open stream was last asked for, 'own' being the page's own size. */
+  const asked = useRef<Box | 'own' | null>(null);
   // A size nobody confirmed may have arrived all the same: it is asked for again when the space
   // next changes, and it is still one to give back.
   const unsure = useRef(false);
@@ -97,13 +98,15 @@ export function useViewSize({
       return;
     }
     if (!wanted) {
-      if (asked.current !== null) resize(null);
-      asked.current = null;
+      // Also when it opens: a phone's view that this one replaced left the page at its size.
+      if (asked.current !== 'own') resize(null);
+      asked.current = 'own';
       return;
     }
     if (box === null) return;
     const size = pageSize(box);
-    const same = asked.current?.width === size.width && asked.current.height === size.height;
+    const last = asked.current === 'own' ? null : asked.current;
+    const same = last?.width === size.width && last.height === size.height;
     if (same && !unsure.current) return;
     asked.current = size;
     unsure.current = false;

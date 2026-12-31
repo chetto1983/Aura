@@ -1,6 +1,7 @@
 import type { AppendMessage, ThreadMessageLike } from '@assistant-ui/react';
 import type { ApprovalResolution } from '../approvals/useThreadApprovals';
 import type { Asset } from './attachments/types';
+import { messageInterruptedReason } from './interruptedRound';
 
 // Pure message/asset-fold helpers for the ExternalStoreChat lane (extracted so the component
 // file stays under the 600-LOC cap — refactor-on-touch). NO React, NO runtime coupling: every
@@ -220,6 +221,14 @@ export function endsInError(messages: readonly ThreadMessageLike[]): boolean {
     last.status?.type === 'incomplete' &&
     last.status.reason === 'error'
   );
+}
+
+/** Whether the person stopped the thread's last turn, as this tab or the server's history says it. */
+export function endsStopped(messages: readonly ThreadMessageLike[]): boolean {
+  const last = messages.at(-1);
+  if (last?.role !== 'assistant') return false;
+  const cut = last.status?.type === 'incomplete' && last.status.reason === ENDED.reason;
+  return cut || messageInterruptedReason(last) === 'stopped';
 }
 
 /** Whether the thread's last turn is an assistant turn parked on an interrupt (an approval or a

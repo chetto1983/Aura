@@ -21,7 +21,7 @@ import {
   type PageFields,
   type PagePoint,
 } from './softKeyboard';
-import type { LiveEvent } from './useBrowserLive';
+import type { LiveEvent } from './livePosts';
 
 /** For this long after a tap, what the page says of its focus may be about the time before it. */
 const SETTLE_MS = 1500;

@@ -3,12 +3,11 @@ package agui
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"mime"
 	"net/http"
 	"strings"
-	"sync"
-	"sync/atomic"
 	"time"
 
 	mcpmanager "github.com/chetto1983/aura/internal/mcp/manager"
@@ -17,7 +16,7 @@ import (
 // browser_live.go serves the cockpit's live view of one agent-browser session in the caller's
 // own box (prd.md §12, authenticated browsing). The viewport stream binds loopback inside the box
 // netns and exec is Aura's only channel in, so a GET opens the image's relay over a stdin-capable
-// exec and forwards its NDJSON lines as SSE, while a POST writes one viewer input event to that
+// exec and forwards its NDJSON lines as SSE, while a POST writes viewer input events to that
 // relay's stdin. The key is the caller's identity plus the session name, so a viewer can only
 // ever reach its own box. Input needs control (browser_control.go), the page's size does not
 // (browser_view.go).
@@ -38,25 +37,8 @@ type BrowserRelay interface {
 // only viewer input may reach the browser, and it is refused here before it reaches the box.
 var browserInputTypes = map[string]bool{"input_mouse": true, "input_keyboard": true, "input_touch": true}
 
-const browserInputMaxBytes = 16 << 10
-
-type browserViewers struct {
-	mu sync.Mutex
-	m  map[string]*browserViewer
-}
-
-type browserViewer struct {
-	mu sync.Mutex // one input line at a time, never interleaved
-	in *io.PipeWriter
-	// replaced closes when a newer viewer takes the session, so this one's stream can say why it
-	// ends instead of looking like a dropped connection.
-	replaced chan struct{}
-	// sized records that the page has a size this view asked for, which its end undoes. A viewer
-	// that takes the session inherits it with the page.
-	sized atomic.Bool
-	// touch records that a finger is on the view, as its last size said.
-	touch atomic.Bool
-}
+// browserInputMaxBytes holds browserInputMaxEvents of the longest events there are, which are keys.
+const browserInputMaxBytes = 64 << 10
 
 // browserTakenOver is the line a replaced viewer's stream ends with; the cockpit already maps
 // the reason to its "open in another window" message.
@@ -68,9 +50,18 @@ var browserTakenOver = []byte("data: {\"type\":\"relay_error\",\"reason\":\"take
 // of its stdin EOF.
 const browserRelayGrace = time.Second
 
+// browserStreamGrace is how long a page in a person's hands is kept for them after their stream
+// has dropped: going to another app for a code can cut it in the middle of a sign-in.
+const browserStreamGrace = 2 * time.Minute
+
+// browserInputMaxEvents is how many events one post may carry: what waited in the cockpit while the
+// post before was on its way.
+const browserInputMaxEvents = 200
+
 func (s *Server) registerBrowserLiveRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/browser/sessions/{session}/stream", s.handleBrowserStream)
 	mux.HandleFunc("POST /api/browser/sessions/{session}/input", s.handleBrowserInput)
+	mux.HandleFunc("POST /api/browser/sessions/{session}/back", s.handleBrowserBack)
 	s.registerBrowserViewRoutes(mux)
 	s.registerBrowserControlRoutes(mux)
 }
@@ -90,7 +81,8 @@ func (s *Server) handleBrowserStream(w http.ResponseWriter, r *http.Request) {
 		writeJSONStatus(w, http.StatusServiceUnavailable, map[string]string{"error": "browser_unavailable"})
 		return
 	}
-	ctx, endStream := s.untilShutdown(r.Context())
+	// The relay outlives the request: a stream that drops may keep its page for a while.
+	ctx, endStream := s.untilShutdown(context.WithoutCancel(r.Context()))
 	defer endStream()
 	key := browserViewerKey(ctx, session)
 	lines := newBrowserLines()
@@ -103,17 +95,18 @@ func (s *Server) handleBrowserStream(w http.ResponseWriter, r *http.Request) {
 	}
 	ended := make(chan struct{})
 	go func() { _, _ = h.Wait(); close(ended) }()
-	viewer := s.browserViewers.claim(key, pw)
+	viewer := s.claimBrowser(ctx, session, pw)
 	defer func() {
 		last := s.browserViewers.release(key, viewer)
 		s.releaseBrowserControl(ctx, session, viewer)
 		left := make(chan struct{})
-		go func() { viewer.leave(last); close(left) }()
+		go func() { viewer.endInput(last); close(left) }()
 		awaitRelayEnd(lines, ended, browserRelayGrace)
 		h.Kill()
 		lines.drain(ended, nil)
 		_ = pw.Close()
 		<-left
+		close(viewer.gone)
 	}()
 
 	w.Header().Set("Content-Type", "text/event-stream")
@@ -124,7 +117,19 @@ func (s *Server) handleBrowserStream(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 	flusher, _ := w.(http.Flusher)
 	out := sseOut{w: w, flusher: flusher}
-	out.flush()
+	held := s.hasBrowserControl(ctx, session, viewer)
+	out.send(fmt.Appendf(nil, "data: {\"type\":\"control\",\"held\":%t,\"viewer\":%q}\n\n", held, viewer.id))
+	if held {
+		_ = s.tellBrowserHold(ctx, session, viewer)
+	}
+	if !s.showBrowser(ctx, r.Context(), out, viewer, lines, ended) && !privateLogin {
+		s.awaitBrowserReturn(ctx, session, viewer, lines, ended)
+	}
+}
+
+// showBrowser writes what the relay says to the viewer's stream until one of them ends, and reports
+// whether that end was meant: false when the client is gone without a word.
+func (s *Server) showBrowser(ctx, client context.Context, out sseOut, viewer *browserViewer, lines browserLines, ended <-chan struct{}) bool {
 	var heartbeatC <-chan time.Time
 	if s.heartbeatInterval > 0 {
 		ticker := time.NewTicker(s.heartbeatInterval)
@@ -135,22 +140,61 @@ func (s *Server) handleBrowserStream(w http.ResponseWriter, r *http.Request) {
 		var frame []byte
 		select {
 		case <-ctx.Done():
-			return
+			return true
+		case <-client.Done():
+			return false
+		case <-viewer.left:
+			return true
 		case <-ended:
 			endBrowserStream(out, viewer, lines)
-			return
+			return true
 		case <-viewer.replaced:
 			endBrowserStream(out, viewer, lines)
-			return
+			return true
 		case <-heartbeatC:
 			frame = sseHeartbeatComment
 		case line := <-lines.rest:
 			frame = sseDataFrame(line)
 		case line := <-lines.frame:
+			// What came with it goes first: under a steady stream of frames it would wait its turn.
+			for len(lines.rest) > 0 {
+				if !out.send(sseDataFrame(<-lines.rest)) {
+					return false
+				}
+			}
 			frame = sseDataFrame(line)
 		}
 		if !out.send(frame) {
+			return false
+		}
+	}
+}
+
+// awaitBrowserReturn keeps a page that was in a person's hands when their stream dropped: held, at
+// its size and with its relay, until they come back (claim), say they will not, or browserStreamGrace
+// has passed. A page nobody had in control has nothing to be kept from.
+func (s *Server) awaitBrowserReturn(ctx context.Context, session string, viewer *browserViewer, lines browserLines, ended <-chan struct{}) {
+	// Before the registry is read: a hand-back that arrives now ends the wait itself.
+	viewer.dropped.Store(true)
+	if !s.hasBrowserControl(ctx, session, viewer) {
+		return
+	}
+	timer := time.NewTimer(browserStreamGrace)
+	defer timer.Stop()
+	for {
+		select {
+		case <-ctx.Done():
 			return
+		case <-timer.C:
+			return
+		case <-viewer.left:
+			return
+		case <-viewer.replaced:
+			return
+		case <-ended:
+			return
+		case <-lines.rest:
+		case <-lines.frame:
 		}
 	}
 }
@@ -210,30 +254,65 @@ func (o sseOut) flush() {
 }
 
 func (s *Server) handleBrowserInput(w http.ResponseWriter, r *http.Request) {
-	var event map[string]any
-	session, ok := s.browserPost(w, r, &event, "invalid_event")
+	var body map[string]any
+	session, ok := s.browserPost(w, r, &body, "invalid_event")
 	if !ok {
 		return
 	}
-	if kind, _ := event["type"].(string); !browserInputTypes[kind] {
-		writeJSONStatus(w, http.StatusBadRequest, map[string]string{"error": "input_type_not_allowed"})
+	lines, refusal := browserInputLines(body)
+	if refusal != "" {
+		writeJSONStatus(w, http.StatusBadRequest, map[string]string{"error": refusal})
 		return
 	}
-	line, err := json.Marshal(event)
-	if err != nil {
-		writeJSONStatus(w, http.StatusBadRequest, map[string]string{"error": "invalid_event"})
-		return
-	}
-	viewer := s.browserViewers.get(browserViewerKey(r.Context(), session))
+	s.sendBrowserInput(w, r, session, lines)
+}
+
+func (s *Server) sendBrowserInput(w http.ResponseWriter, r *http.Request, session string, lines []byte) {
+	viewer := s.browserViewers.posting(r, session)
 	if viewer != nil && !s.hasBrowserControl(r.Context(), session, viewer) {
 		writeJSONStatus(w, http.StatusConflict, map[string]string{"error": "not_in_control"})
 		return
 	}
-	if viewer == nil || viewer.send(append(line, '\n')) != nil {
+	if viewer == nil || viewer.send(lines) != nil {
 		writeJSONStatus(w, http.StatusConflict, map[string]string{"error": "no_live_view"})
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// browserInputLines is what the relay is told of one event, or of the `events` of a body in their
+// order. One that a page may not send refuses them all, and refusal says so without their content.
+func browserInputLines(body map[string]any) (lines []byte, refusal string) {
+	events := []any{body}
+	if batch, many := body["events"]; many {
+		events, _ = batch.([]any)
+		if len(events) == 0 || len(events) > browserInputMaxEvents {
+			return nil, "invalid_event"
+		}
+	}
+	for _, item := range events {
+		event, _ := item.(map[string]any)
+		if kind, _ := event["type"].(string); !browserInputTypes[kind] {
+			return nil, "input_type_not_allowed"
+		}
+		line, err := json.Marshal(event)
+		if err != nil {
+			return nil, "invalid_event"
+		}
+		lines = append(append(lines, line...), '\n')
+	}
+	return lines, ""
+}
+
+// handleBrowserBack takes the page back, as its own back button would. It asks for control, as any
+// other input does.
+func (s *Server) handleBrowserBack(w http.ResponseWriter, r *http.Request) {
+	var body struct{}
+	session, ok := s.browserPost(w, r, &body, "invalid_event")
+	if !ok {
+		return
+	}
+	s.sendBrowserInput(w, r, session, []byte("{\"type\":\"back\"}\n"))
 }
 
 // browserPost reads the JSON body of a post about one session. When the session is not the
@@ -255,10 +334,6 @@ func (s *Server) browserPost(w http.ResponseWriter, r *http.Request, body any, i
 	return session, true
 }
 
-func browserViewerKey(ctx context.Context, session string) string {
-	return scopedIdentityID(ctx) + "\x00" + session
-}
-
 func (s *Server) browserSessionAllowed(ctx context.Context, session string) bool {
 	if !mcpmanager.ValidBrowserSession(session) {
 		return false
@@ -267,59 +342,4 @@ func (s *Server) browserSessionAllowed(ctx context.Context, session string) bool
 		return s.chatGPTBrowser != nil && s.chatGPTBrowser.Owns(scopedCtx(ctx), scopedIdentityID(ctx), session)
 	}
 	return true
-}
-
-// claim makes pw the session's input target. A second viewer replaces the first: closing the
-// old pipe ends the old relay's input, so there is never more than one hand on the browser.
-func (v *browserViewers) claim(key string, pw *io.PipeWriter) *browserViewer {
-	v.mu.Lock()
-	defer v.mu.Unlock()
-	if v.m == nil {
-		v.m = map[string]*browserViewer{}
-	}
-	viewer := &browserViewer{in: pw, replaced: make(chan struct{})}
-	if old := v.m[key]; old != nil {
-		close(old.replaced)
-		_ = old.in.Close()
-		viewer.sized.Store(old.sized.Load())
-	}
-	v.m[key] = viewer
-	return viewer
-}
-
-// release forgets viewer and reports whether it was still the session's: false when a newer one
-// has taken it.
-func (v *browserViewers) release(key string, viewer *browserViewer) bool {
-	v.mu.Lock()
-	defer v.mu.Unlock()
-	if v.m[key] != viewer {
-		return false
-	}
-	delete(v.m, key)
-	return true
-}
-
-// withCurrent runs do on the session's viewer while none can take its place or leave, and
-// reports whether there is one.
-func (v *browserViewers) withCurrent(key string, do func(*browserViewer)) bool {
-	v.mu.Lock()
-	defer v.mu.Unlock()
-	viewer := v.m[key]
-	if viewer != nil {
-		do(viewer)
-	}
-	return viewer != nil
-}
-
-func (v *browserViewers) get(key string) *browserViewer {
-	v.mu.Lock()
-	defer v.mu.Unlock()
-	return v.m[key]
-}
-
-func (b *browserViewer) send(line []byte) error {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	_, err := b.in.Write(line)
-	return err
 }

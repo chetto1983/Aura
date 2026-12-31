@@ -15,7 +15,7 @@ export interface FrameMeta {
 
 export type RelayMessage =
   | { kind: 'frame'; src: string; meta: FrameMeta }
-  | { kind: 'size'; pageWidth: number }
+  | { kind: 'control'; held: boolean; viewer: string }
   | { kind: 'url'; url: string }
   | { kind: 'fields'; fields: PageFields | null }
   | { kind: 'error'; reason: string }
@@ -37,10 +37,8 @@ export function parseRelayLine(line: string): RelayMessage {
     if (!(deviceWidth > 0)) return { kind: 'other' };
     return { kind: 'frame', src: `data:image/jpeg;base64,${m.data}`, meta: { deviceWidth } };
   }
-  if (m.type === 'status') {
-    const pageWidth = Number(m.viewportWidth);
-    return pageWidth > 0 ? { kind: 'size', pageWidth } : { kind: 'other' };
-  }
+  if (m.type === 'control' && typeof m.held === 'boolean' && typeof m.viewer === 'string')
+    return { kind: 'control', held: m.held, viewer: m.viewer };
   if (m.type === 'fields') return { kind: 'fields', fields: readFields(m) };
   if (m.type === 'url' && typeof m.url === 'string') return { kind: 'url', url: m.url };
   // A `url` message comes only when the page navigates. A viewer that joins an open page learns
@@ -58,20 +56,6 @@ export function parseRelayLine(line: string): RelayMessage {
   if (m.type === 'relay_error' && typeof m.reason === 'string')
     return { kind: 'error', reason: m.reason };
   return { kind: 'other' };
-}
-
-/** The least width of Chrome's window when the browser was opened with one. */
-const WINDOW_MIN_WIDTH = 500;
-
-/**
- * How much of a frame's width is the page. A browser that has a window takes the frames of a
- * narrower page at the window's least width, with the page at their left (measured 2026-12-31: the
- * height has no such least). `pageWidth` is what the stream's last status said: it says it at each
- * resize, before the first frame of the new size.
- */
-export function pageShare(deviceWidth: number, pageWidth: number | null): number {
-  const beside = deviceWidth === WINDOW_MIN_WIDTH && pageWidth !== null && pageWidth < deviceWidth;
-  return beside ? pageWidth / deviceWidth : 1;
 }
 
 export interface Rect {

@@ -16,7 +16,7 @@ import (
 // The card's picture on the real image: one frame beside an open view, none once the browser is
 // closed, and no box started for it.
 func TestBrowserPictureOnTheRealImage(t *testing.T) {
-	v := openPhoneView(t, "")
+	v := openPhoneView(t, touchPage)
 	relay := sandboxBrowserRelay{router: v.router}
 	v.post("view", phoneSize)
 	v.next("a 360-wide page", func(f viewFrame) bool { return f.width == 360 })

@@ -68,6 +68,7 @@ func pictureServer(t *testing.T, picture BrowserPicture, relay BrowserRelay) (*h
 		mux.ServeHTTP(w, withPrincipal(r, r.Header.Get("X-Test-Identity")))
 	}))
 	t.Cleanup(srv.Close)
+	t.Cleanup(s.BeginShutdown)
 	return srv, registry
 }
 

@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 import { ArtifactPanelView } from '../chat/artifacts/ArtifactPanelView';
 import type { Asset } from '../chat/attachments/types';
 import { SidePanelContext, type SidePanelSlot } from '../shell/sidePanelContext';
+import { idleHands } from './idleHands';
 import { htmlVersion } from './htmlArtifactVersions';
 
 // One artifact in the side panel, over a slot the test reads. The suite mocks the viewer and the
@@ -37,6 +38,7 @@ export function setup(
     autoOpenBrowser: vi.fn(),
     openArtifact,
     sendToChat,
+    ...idleHands(),
   };
   const wrapper = ({ children }: { children: ReactNode }) => (
     <SidePanelContext.Provider value={slot}>

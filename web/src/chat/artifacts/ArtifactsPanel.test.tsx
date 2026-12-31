@@ -6,6 +6,7 @@ import '../../i18n/i18n'; // side-effect: initialise i18next so the panel's t() 
 import type { Asset } from '../attachments/types';
 import { listThreadAssets } from '../attachments/api';
 import { SidePanelContext, type SidePanelSlot } from '../../shell/sidePanelContext';
+import { idleHands } from '../../test/idleHands';
 import { downloadAll } from './downloadAll';
 import { ArtifactsPanel } from './ArtifactsPanel';
 import { emulateHomeScreen, leaveHomeScreen, sharedFiles } from '@/test/iosHomeScreen';
@@ -85,6 +86,7 @@ describe('ArtifactsPanel', () => {
     autoOpenBrowser: vi.fn(),
     openArtifact: vi.fn(),
     sendToChat: vi.fn(() => true),
+    ...idleHands(),
   });
 
   it('an HTML row opens the artifact tenant', async () => {

@@ -12,9 +12,6 @@ interface Answer {
   readonly state?: 'gone' | 'held' | undefined;
 }
 
-/** A view that closes hands the page back in posts that may arrive after the picture is asked. */
-const HAND_BACK_MS = 1500;
-
 function subscribe(changed: () => void): () => void {
   document.addEventListener('visibilitychange', changed);
   return () => {
@@ -40,34 +37,31 @@ async function ask(session: string, signal: AbortSignal) {
   }
 }
 
-/** `moment` changes when the page may have; `viewOpen` says this window shows the session. */
+/** `moment` changes when the page may have; `held` says that this window's view has the page in the
+ *  person's hands, when the server has no picture to give. */
 export function useBrowserPicture(
   session: string | null,
   conversationId: string,
   moment: string,
-  viewOpen: boolean,
+  held: boolean,
 ): { url?: string; state?: Answer['state']; drop: () => void } {
   const target = session === null ? '' : `${conversationId}/${session}`;
   const visible = useSyncExternalStore(subscribe, inSight);
   const [answer, setAnswer] = useState<Answer>({ target: '' });
 
   useEffect(() => {
-    if (!visible || session === null) return undefined;
+    if (!visible || session === null || held) return undefined;
     const abort = new AbortController();
-    let retry: number | undefined;
-    const look = async (again: boolean) => {
+    const look = async () => {
       const { picture, state } = await ask(session, abort.signal);
       if (abort.signal.aborted) return;
       setAnswer({ target, state, ...(picture ? { url: URL.createObjectURL(picture) } : {}) });
-      if (state === 'held' && again)
-        retry = window.setTimeout(() => void look(false), HAND_BACK_MS);
     };
-    void look(!viewOpen);
+    void look();
     return () => {
       abort.abort();
-      window.clearTimeout(retry);
     };
-  }, [visible, session, target, moment, viewOpen]);
+  }, [visible, session, target, moment, held]);
 
   const { url } = answer;
   useEffect(
@@ -80,5 +74,6 @@ export function useBrowserPicture(
     setAnswer(({ target: asked }) => ({ target: asked }));
   }, []);
 
+  if (held) return { state: 'held', drop };
   return answer.target === target ? { ...answer, drop } : { drop };
 }

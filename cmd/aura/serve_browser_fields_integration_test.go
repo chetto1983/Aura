@@ -89,7 +89,7 @@ const signInPage = `data:text/html,<body style='margin:0'><style>input,iframe{po
 <iframe style='top:200px;height:80px' sandbox=allow-scripts srcdoc='<body style=margin:0><input style=width:200px;height:40px><script>const say = () => parent.postMessage([innerWidth, document.querySelector(&quot;input&quot;).value].join(), &quot;*&quot;); oninput = onresize = say; say()</script>'></iframe>`
 
 func TestBrowserFieldsOfASignInPage(t *testing.T) {
-	v := openPhoneView(t, "", signInPage)
+	v := openPhoneView(t, signInPage)
 	v.post("view", phoneSize)
 	v.becomes(pageSize, `"360,676"`)
 	if _, ok := v.fields(); ok {
@@ -152,7 +152,7 @@ sealed.attachShadow({mode:'closed'}).innerHTML='<input style=width:290px;height:
 </script>`
 
 func TestBrowserFieldsOfOddPages(t *testing.T) {
-	v := openPhoneView(t, "", oddPage)
+	v := openPhoneView(t, oddPage)
 	v.post("view", phoneSize)
 	v.becomes(pageSize, `"360,676"`)
 	v.post("control", `{"held":true}`)
@@ -202,7 +202,7 @@ const stuckPage = `data:text/html,<body style='margin:0;height:4000px'><input id
 // While the page is stuck behind a dialog of its own the readings wait, and nothing else does: the
 // view hears of the dialog's end, types on, and closes at once.
 func TestBrowserFieldsWaitBehindADialog(t *testing.T) {
-	v := openPhoneView(t, "", stuckPage)
+	v := openPhoneView(t, stuckPage)
 	v.post("view", phoneSize)
 	v.becomes(pageSize, `"360,676"`)
 	v.post("control", `{"held":true}`)
@@ -243,7 +243,7 @@ func TestBrowserFieldsAreLeftAlone(t *testing.T) {
 	}
 	var seen struct {
 		Held, Stalled, StalledThenKey, StalledThenPage, Forgotten, ForgottenThenPage, ForgottenThenKey int
-		Tabs, TabsTold, TabsTwice                                                                      int
+		Retaken, Tabs, TabsTold, TabsTwice                                                             int
 	}
 	if err := json.Unmarshal(res.Stdout, &seen); err != nil {
 		t.Fatalf("%v: %s", err, res.Stdout)
@@ -253,6 +253,9 @@ func TestBrowserFieldsAreLeftAlone(t *testing.T) {
 	}
 	if seen.Stalled != 0 || seen.Forgotten != 0 || seen.ForgottenThenPage != 0 {
 		t.Errorf("the page was read when it was to be left alone: %+v", seen)
+	}
+	if seen.Retaken != 1 {
+		t.Errorf("a page taken again while it was stuck had %d readings behind it, want one", seen.Retaken)
 	}
 	if seen.Tabs == 0 || seen.TabsTwice != 0 || seen.TabsTold <= seen.Tabs {
 		t.Errorf("the tabs were told again unchanged, or never: %+v", seen)

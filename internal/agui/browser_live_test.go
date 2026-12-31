@@ -49,6 +49,8 @@ type echoHandle struct {
 	killedRunning atomic.Bool
 	mu            sync.Mutex
 	got           []string
+	// out is where the relay writes, for a test that writes there too.
+	out io.Writer
 }
 
 func (h *echoHandle) Kill() {
@@ -66,7 +68,7 @@ func (e *echoRelay) Open(ctx context.Context, session string, in io.ReadCloser, 
 	if e.openErr != nil {
 		return nil, e.openErr
 	}
-	h := &echoHandle{stop: make(chan struct{}), done: make(chan struct{})}
+	h := &echoHandle{stop: make(chan struct{}), done: make(chan struct{}), out: out}
 	e.mu.Lock()
 	e.sessions = append(e.sessions, scopedIdentityID(ctx)+"/"+session)
 	e.handles = append(e.handles, h)
@@ -148,12 +150,22 @@ func newBrowserTestServer(t *testing.T, relay BrowserRelay, registry *browsercon
 		mux.ServeHTTP(w, withPrincipal(r, r.Header.Get("X-Test-Identity")))
 	}))
 	t.Cleanup(srv.Close)
+	// Before Close, which waits for the streams: one that dropped may still keep its page.
+	t.Cleanup(s.BeginShutdown)
 	return srv
 }
 
 type sseReader struct {
-	resp  *http.Response
-	lines chan string
+	resp   *http.Response
+	lines  chan string
+	viewer string
+}
+
+// lastViewers has the name of the newest viewer of each session, which every post carries.
+var lastViewers sync.Map
+
+func viewerKey(srv *httptest.Server, identity, session string) string {
+	return srv.URL + "/" + identity + "/" + session
 }
 
 func openBrowserStream(t *testing.T, srv *httptest.Server, identity, session string) *sseReader {
@@ -179,6 +191,12 @@ func openBrowserStream(t *testing.T, srv *httptest.Server, identity, session str
 	}()
 	// A test that fails with the stream open would leave the server's own cleanup waiting for it.
 	t.Cleanup(r.close)
+	_, viewer, named := strings.Cut(r.next(t), `"viewer":"`)
+	if !named {
+		t.Fatal("the stream does not begin with its viewer's name")
+	}
+	r.viewer, _, _ = strings.Cut(viewer, `"`)
+	lastViewers.Store(viewerKey(srv, identity, session), r.viewer)
 	return r
 }
 
@@ -204,15 +222,10 @@ func (r *sseReader) close() {
 
 func postBrowserInput(t *testing.T, srv *httptest.Server, identity, session, contentType, body string) int {
 	t.Helper()
-	req, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/browser/sessions/"+session+"/input", strings.NewReader(body))
-	req.Header.Set("X-Test-Identity", identity)
-	req.Header.Set("Content-Type", contentType)
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatalf("post input: %v", err)
-	}
-	_ = resp.Body.Close()
-	return resp.StatusCode
+	viewer, _ := lastViewers.Load(viewerKey(srv, identity, session))
+	name, _ := viewer.(string)
+	status, _ := postBrowserAs(t, srv, name, identity, session, "input", contentType, body)
+	return status
 }
 
 const keyEvent = `{"type":"input_keyboard","eventType":"keyDown","key":"a","text":"a"}`
@@ -415,15 +428,8 @@ func TestBrowserLiveRefusesWhatItCannotServe(t *testing.T) {
 
 func postBrowserControl(t *testing.T, srv *httptest.Server, identity, session, body string) int {
 	t.Helper()
-	req, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/browser/sessions/"+session+"/control", strings.NewReader(body))
-	req.Header.Set("X-Test-Identity", identity)
-	req.Header.Set("Content-Type", "application/json")
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatalf("post control: %v", err)
-	}
-	_ = resp.Body.Close()
-	return resp.StatusCode
+	status, _ := postBrowser(t, srv, identity, session, "control", body)
+	return status
 }
 
 func takeBrowserControl(t *testing.T, srv *httptest.Server, identity, session string) {
@@ -451,8 +457,8 @@ func waitFor(t *testing.T, what string, cond func() bool) {
 	}
 }
 
-// The control route takes the session and hands it back, and the end of the viewer's stream
-// releases it; a release always leaves the session stale for the agent.
+// The control route takes the session and hands it back, and a view that leaves releases it; a
+// release always leaves the session stale for the agent.
 func TestBrowserControlFollowsTheViewer(t *testing.T) {
 	srv, registry := controlledBrowserServer(t)
 	stream := openBrowserStream(t, srv, "alice", "portal")
@@ -473,8 +479,10 @@ func TestBrowserControlFollowsTheViewer(t *testing.T) {
 	if code := postBrowserControl(t, srv, "alice", "portal", `{"held":true}`); code != http.StatusNoContent || !registry.Held("alice", "portal") {
 		t.Fatalf("take = %d, held=%v", code, registry.Held("alice", "portal"))
 	}
-	stream.close()
-	waitFor(t, "the stream's end to release the session", func() bool { return !registry.Held("alice", "portal") })
+	wantPost(t, srv, "view", `{"leave":true}`, http.StatusNoContent, "")
+	if registry.Held("alice", "portal") {
+		t.Fatal("the view left and the session is still held")
+	}
 }
 
 // A replaced viewer's stream ending late must not free the newer viewer's hold.
