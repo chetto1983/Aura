@@ -44,19 +44,23 @@ Use only typed tool arguments; extraArgs, restore, local file URLs and arbitrary
 
 ## Logins: the operator types, you never see the password
 
+The same steps hold for anything else they want to do on the page themselves.
+
 1. Open the login page in a named session.
 2. Tell the operator to sign in and stop. In the cockpit chat the live view of the session
    opens beside the chat by itself on a computer; on a phone they press Open on the card under
    your answer. In the view they press Take control, or the page takes nothing they do. On
    another channel, give them the page to open in the cockpit: `/browser/portal`, with your
    session's name.
-3. They sign in themselves — password, two-factor code, CAPTCHA — and tell you when they
-   are done. Do not poll the page while they type.
+3. They sign in themselves — password, two-factor code, CAPTCHA. In the cockpit chat they
+   then press Hand back, and that sends you on by itself: tell them so, and never ask them to
+   write when they are done. On another channel nothing tells you but their message, so ask
+   for it there. Do not poll the page while they type.
 4. Take a snapshot to confirm you are past the login, then carry on.
 
 While the operator's hand is on the page, the session is theirs: any click, fill, type or
 navigation you send on it fails with "browser session \"x\" is held by the operator in the
-live view". Do not retry it. Reads still work, but wait for them to say they are done. After
+live view". Do not retry it. Reads still work, but wait until they hand it back. After
 they let go, your old `@eN` references are refused with "references ... are stale, the
 operator drove it": take a snapshot, then use the new references.
 

@@ -97,7 +97,7 @@ export const browserLiveIt = {
     },
     handedBack: 'Ho finito nel navigatore, continua.',
     control: {
-      aura: 'Il controllo è di Aura',
+      aura: 'In mano ad Aura',
       yours: 'Il controllo è tuo',
       take: 'Prendi il controllo',
       release: 'Riconsegna',

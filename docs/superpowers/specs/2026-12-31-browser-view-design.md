@@ -55,7 +55,8 @@ A tool name is never shown. A step with no wording of its own reads "Sta usando 
 **On the phone, full screen.**
 
 - Aura in control: a bar with X, "Navigatore" and the site; the page, at the phone's width; at the
-  bottom a floating strip with "Lavora Aura" and **Prendi il controllo**. Touching the page does
+  bottom a floating strip with "In mano ad Aura" and **Prendi il controllo** (the drawing said "Lavora Aura", which
+  was still there after she had finished). Touching the page does
   nothing.
 - The person in control: X, a back arrow for the page, the site, **Riconsegna**. The strip is
   gone. A finger scrolls with its own momentum, a tap taps. A tap on a text field opens the
@@ -65,12 +66,12 @@ A tool name is never shown. A step with no wording of its own reads "Sta usando 
   fields Aura cannot see. It opens and closes the keyboard.
 - **Riconsegna** means "go on". It hands the page back and, once Aura's turn is over, sends "Ho
   finito nel navigatore, continua." in the chat as the person's message, so Aura picks up where the
-  sign-in stopped her. If her turn is still running and goes on by itself, nothing is sent. Today the page is released and nothing happens until the person writes.
+  sign-in stopped her. On a phone it also goes back to the chat, where her answer comes. If her turn is still running and goes on by itself, nothing is sent. Today the page is released and nothing happens until the person writes.
 - **X** closes the view and hands the page back, and sends nothing.
 
 **On the desktop.** While Aura works the page keeps its own size and is drawn to the panel's width. When
 the person takes control it takes the panel's size, up to 1280 wide, and follows it. The bar has the back arrow
-(only in control), the title ("Lavora Aura" or "Il controllo è tuo"), the site, one button that
+(only in control), the title ("In mano ad Aura" or "Il controllo è tuo"), the site, one button that
 changes name ("Prendi il controllo", "Riconsegna ad Aura") and X.
 
 **The notice, once.** The permanent security notice goes. The first time a person takes control
