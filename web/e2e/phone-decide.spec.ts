@@ -110,7 +110,7 @@ test.describe('deciding from the phone’s sheet', () => {
     const { server, panel, row, opener } = await openPanelOn(page, PHONE, 'Chat');
     await opener.click();
     await row.getByRole('button', { name: 'Edit', exact: true }).click();
-    const subject = row.getByLabel('subject', { exact: true });
+    const subject = row.getByLabel('Subject', { exact: true });
     await expect(subject).toBeVisible();
     await page.setViewportSize(KEYBOARD_OPEN);
     await subject.click();
@@ -158,7 +158,7 @@ test.describe('deciding from the phone’s sheet', () => {
     const { panel, row, opener } = await openPanelOn(page);
     await opener.click();
     await row.getByRole('button', { name: 'Edit', exact: true }).click();
-    const body = row.getByLabel('body', { exact: true });
+    const body = row.getByLabel('Text', { exact: true });
     await body.fill('Testo cambiato.');
     await panel.getByTestId('sheet-content').evaluate((el) => {
       el.scrollTop = 200;

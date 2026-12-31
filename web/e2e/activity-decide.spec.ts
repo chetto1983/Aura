@@ -133,8 +133,8 @@ for (const theme of ['dark', 'light'] as const) {
     await attach(page, testInfo, 'open');
 
     await answer(page, 'Modifica').click();
-    await expect(panel(page).getByLabel('subject', { exact: true })).toBeFocused();
-    await panel(page).getByLabel('subject', { exact: true }).fill('Offerta aggiornata');
+    await expect(panel(page).getByLabel('Oggetto', { exact: true })).toBeFocused();
+    await panel(page).getByLabel('Oggetto', { exact: true }).fill('Offerta aggiornata');
     await expect(answer(page, 'Salva')).toBeInViewport({ ratio: 1 });
     await expectFits(page);
     await attach(page, testInfo, 'fields');
@@ -144,7 +144,7 @@ for (const theme of ['dark', 'light'] as const) {
 
     await answer(page, 'Invia').dblclick();
     const next = row(page, 'Sopralluogo di giovedì');
-    await expect(panel(page).getByRole('button', { name: 'Send a message' })).toHaveCount(1);
+    await expect(panel(page).getByRole('button', { name: 'Messaggio da inviare' })).toHaveCount(1);
     await expect(next).toBeFocused();
     await expect(next).toHaveAttribute('aria-expanded', 'false');
     await next.click();
@@ -187,6 +187,6 @@ test('the longer permissions open inside the page', async ({ page, isMobile }) =
     expect(box.x + box.width).toBeLessThanOrEqual(width);
   }
   await items.first().click();
-  await expect(panel(page).getByRole('button', { name: 'Send a message' })).toHaveCount(1);
+  await expect(panel(page).getByRole('button', { name: 'Messaggio da inviare' })).toHaveCount(1);
   expect(posts).toMatchObject([{ content: `gateway_scope:session:${TOOL}` }]);
 });

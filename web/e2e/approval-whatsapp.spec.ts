@@ -97,8 +97,8 @@ for (const theme of ['dark', 'light'] as const) {
     await expect(page.getByTestId('approval-args')).toContainText(TEXT);
     await shot('waiting');
     await button(page, 'Modifica').click();
-    await expect(page.getByLabel('recipient', { exact: true })).toHaveCount(0);
-    await page.getByLabel('message', { exact: true }).fill('Ci vediamo giovedì alle 10?');
+    await expect(page.getByLabel('A', { exact: true })).toHaveCount(0);
+    await page.getByLabel('Testo', { exact: true }).fill('Ci vediamo giovedì alle 10?');
     await button(page, 'Salva').click();
     await expect(page.getByTestId('approval-args')).toContainText('alle 10?');
     await shot('corrected');

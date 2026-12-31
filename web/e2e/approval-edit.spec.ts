@@ -148,8 +148,8 @@ async function open(page: Page, server: MailServer, theme: CalmPrismTheme = 'dar
 // In the card: a message of the person's own has an Edit too.
 const button = (page: Page, name: string) =>
   page.getByTestId('thread-approvals').getByRole('button', { name, exact: true });
-const subject = (page: Page) => page.getByLabel('subject', { exact: true });
-const body = (page: Page) => page.getByLabel('body', { exact: true });
+const subject = (page: Page) => page.getByLabel('Oggetto', { exact: true });
+const body = (page: Page) => page.getByLabel('Testo', { exact: true });
 const values = (page: Page) => page.getByTestId('approval-args');
 
 async function attach(page: Page, testInfo: TestInfo, name: string) {
@@ -352,7 +352,9 @@ test('a mail sent from another page while it is corrected here', async ({ page }
   await button(other, 'Invia').click();
   await expect(other.getByText('Inviata ad Anna.')).toBeVisible();
 
-  const gone = page.getByText('Send a message · anna.bianchi@example.test · Non più in attesa');
+  const gone = page.getByText(
+    'Messaggio da inviare · anna.bianchi@example.test · Non più in attesa',
+  );
   await expect(gone).toBeVisible({ timeout: 15_000 });
   await expectReachable(gone);
   await expect(button(page, 'Salva')).toHaveCount(0);
