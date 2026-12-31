@@ -141,4 +141,11 @@ account, one after the other as online.
 - **Found:** the specs' clean-up left behind every upload that had been opened. It now asks the index too, and waits until the papers are gone. The 12 files left on the VM were removed: 46
   documents before and after.
 - **Found:** an Excel paper takes the keyboard from the fields when its app has opened. In the roadmap, first of the list.
+- **The online run of `c531cf093`** was green but for the shortcuts, red on both tries, and two tests that passed at the second. Slowed on purpose on the VM (processor up to 8 times slower, answers
+  up to 1.2 s late), the two faults of the shortcuts came back 17 times in 24. Neither is the page's: "j" was pressed on the list from before the search's answer, and the wait for the file window began
+  with the key that opens it. Listening from the start, 24 of 24.
+- **A paper deleted, brought back and deleted again at once:** one time in 12 the page answers "What you were using is no longer there. Reload the page.", while the ingest takes the first delete in. The
+  spec now loads the page again, as a person would.
+- **Repeated after the fixes:** shortcuts 16 of 16, the trash without its search and its timed purge 8 of 8, saved views 20 of 20, the 390 px parts of the workflow and of the search 6 of 6.
+- **Not explained:** once online, at 390 px, a saved view's "More options" was found twice. It did not come back in 54 slow openings. The spec now looks in the drawer, which is what a phone shows.
 - **Not proven here:** the specs that need the `aura` command or a second identity (trash, survival, filters, first import, isolation) and the native media one. They run online.
