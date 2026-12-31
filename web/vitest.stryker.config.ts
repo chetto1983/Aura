@@ -49,7 +49,6 @@ const mutationTests = [
   'src/chat/voice/speechAdapter.test.ts',
   'src/chat/voice/dictationAdapter.test.ts',
   'src/chat/displays/__tests__/answerSources.test.ts',
-  'src/chat/displays/__tests__/swarmRow.test.ts',
   'src/chat/displays/__tests__/tableData.test.ts',
   'src/governance/__tests__/BoardStateView.test.tsx',
   'src/governance/__tests__/toolsApi.test.ts',

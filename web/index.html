@@ -34,28 +34,62 @@
       // One of the first files did not arrive (the network, or Aura restarting after an update):
       // nothing of the page runs yet to say so, and it would stay white. staleChunk.ts does the
       // same for what is loaded later.
-      addEventListener(
-        'error',
-        function (e) {
-          if (!e.target || e.target.tagName !== 'SCRIPT' || e.target.type !== 'module') return;
-          var KEY = 'aura.start.failedAt';
-          var failed = null;
-          try {
-            failed = JSON.parse(sessionStorage.getItem(KEY) || '[]').filter(function (at) {
-              return Date.now() - at < 60000;
-            });
-            failed.push(Date.now());
-            sessionStorage.setItem(KEY, JSON.stringify(failed));
-          } catch (_) {
-            failed = null;
+      (function () {
+        var TRIES = 'aura.start.tries';
+        function first(script) {
+          return script && script.tagName === 'SCRIPT' && script.type === 'module';
+        }
+        // The page started: the next update gets its three tries. A script's load event never
+        // reaches the window.
+        document.addEventListener(
+          'load',
+          function (e) {
+            if (!first(e.target)) return;
+            try {
+              sessionStorage.removeItem(TRIES);
+            } catch (_) {}
+          },
+          true,
+        );
+        addEventListener(
+          'error',
+          function (e) {
+            if (!first(e.target)) return;
+            var tries = 0;
+            try {
+              tries = (Number(sessionStorage.getItem(TRIES)) || 0) + 1;
+              sessionStorage.setItem(TRIES, tries);
+            } catch (_) {
+              tries = 0;
+            }
+            // Without a place to count, a reload could go on for ever.
+            if (tries && tries <= 3) setTimeout(reloadWhenThere, tries * 1000, 20);
+            else say();
+          },
+          true,
+        );
+
+        // A reload that meets Aura still restarting leaves the browser's error page, and no script.
+        function reloadWhenThere(asks) {
+          function later() {
+            if (asks > 1) setTimeout(reloadWhenThere, 3000, asks - 1);
+            else say();
           }
-          // Without a place to count, a reload could go on for ever.
-          if (failed && failed.length <= 3) {
-            setTimeout(function () {
-              location.reload();
-            }, failed.length * 1000);
-            return;
-          }
+          // Asked as a page is, so that signed out it answers with the sign-in page.
+          fetch('/', { cache: 'no-store', headers: { Accept: 'text/html' } }).then(
+            function (answer) {
+              if (answer.ok) location.reload();
+              else later();
+            },
+            function () {
+              // Offline the service worker still opens the page; without one, nothing would.
+              if (navigator.serviceWorker && navigator.serviceWorker.controller) location.reload();
+              else later();
+            },
+          );
+        }
+
+        function say() {
           var italian = true;
           try {
             italian =
@@ -77,9 +111,8 @@
           box.style.cssText = 'padding:20vh 1.5rem 0;text-align:center;font:1.0625rem system-ui';
           box.append(words, again);
           document.getElementById('root').replaceChildren(box);
-        },
-        true,
-      );
+        }
+      })();
     </script>
   </head>
   <body>
