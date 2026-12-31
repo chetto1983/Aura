@@ -168,8 +168,8 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
     the cloud (6 cores, five PDF plugins, `webdriver` false), its sign-ins kept between tasks.
 14. **Updates only from releases** (operator, 2026-12-31: "poi facciamo la pubblicazione di Aura e gli aggiornamenti saranno solo
     più di release, non più edge"). After browser-view is published, an installation is offered a release, never the `edge`
-    images of each push. To spec: the channel the updater follows, how an installation on `edge` moves over, what the lab VM
-    follows, and what cuts a release.
+    images of each push. [Spec](specs/2026-12-31-releases-only-design.md) written the same day, waiting for the operator's approval. It
+    comes before the week of real use, which needs a version that stands still.
 15. **A decent UI for `create-aura-appliance`** (operator, same day): the next work after browser-view and the first trial of the
     Chrome extension (12).
 
