@@ -24,8 +24,6 @@ export interface WorkRowProps {
   readonly open: boolean;
   readonly onToggle: () => void;
   readonly testId: string;
-  /** Under the closed row: what arrives while it runs. */
-  readonly note?: ReactNode;
   readonly bodyTestId: string;
   readonly bodyLabel: string;
   readonly bodyClassName: string;
@@ -42,7 +40,6 @@ export function WorkRow({
   open,
   onToggle,
   testId,
-  note,
   bodyTestId,
   bodyLabel,
   bodyClassName,
@@ -76,7 +73,6 @@ export function WorkRow({
           </span>
         </span>
       </button>
-      {note}
       <div
         id={bodyId}
         ref={bodyRef}

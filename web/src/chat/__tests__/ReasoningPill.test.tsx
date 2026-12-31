@@ -8,7 +8,7 @@ import { createWorkOpenStore, WorkOpenContext } from '../workOpen';
 // ReasoningPill (compact-chat spec §2.2) — AC-1..AC-5:
 //   AC-1 collapsed by default, CoT hidden;
 //   AC-2 duration label from timestamps/durationMs, "Reasoning" fallback without;
-//   AC-3 streaming shimmer + aria-hidden last-line ticker;
+//   AC-3 streaming shimmer, the thought itself only in the body;
 //   AC-4 expand → aria-expanded, region body, max-h-80 scroll cap, focus stays;
 //   AC-5 zero localStorage traffic (the aura.chat.reasoning.shown pref is retired).
 
@@ -65,20 +65,18 @@ describe('ReasoningPill (compact-chat §2.2)', () => {
     expect(screen.getByRole('button').textContent).toBe('Ragionamento9,5 s');
   });
 
-  it('AC-3: streaming state shows the shimmer label and an aria-hidden last-line ticker', () => {
-    render(<ReasoningPill text={'first line\nnewest line'} isRunning />);
-    const label = screen.getByText('Thinking…');
-    expect(label.className).toContain('aura-thinking-shimmer');
-    const ticker = screen.getByTestId('reasoning-ticker');
-    expect(ticker.getAttribute('aria-hidden')).toBe('true');
-    expect(ticker.textContent).toBe('newest line');
+  it('AC-3: while it streams, the row says only that Aura is thinking, until it is opened', () => {
+    render(<ReasoningPill text={"first line\nI'll call text_response."} isRunning />);
+    expect(screen.getByText('Thinking…').className).toContain('aura-thinking-shimmer');
+    expect(screen.getByTestId('reasoning-body').hidden).toBe(true);
+    // The model's own words, tool names included, are on the page once: in the closed body.
+    expect(screen.getAllByText(/text_response/)).toEqual([screen.getByTestId('reasoning-body')]);
+    fireEvent.click(screen.getByRole('button'));
+    expect(screen.getByTestId('reasoning-body').hidden).toBe(false);
   });
 
-  it('AC-3: the ticker disappears the instant the span settles', () => {
-    const { rerender } = render(<ReasoningPill text="line" isRunning />);
-    expect(screen.getByTestId('reasoning-ticker')).toBeTruthy();
-    rerender(<ReasoningPill text="line" isRunning finishedAt={2000} startedAt={1000} />);
-    expect(screen.queryByTestId('reasoning-ticker')).toBeNull();
+  it('AC-3: the row says its time the instant the span settles', () => {
+    render(<ReasoningPill text="line" isRunning finishedAt={2000} startedAt={1000} />);
     expect(screen.getByRole('button').textContent).toBe('Reasoning1 s');
   });
 
@@ -125,11 +123,6 @@ describe('ReasoningPill (compact-chat §2.2)', () => {
     rerender(<ReasoningPill text="" isRunning />);
     fireEvent.click(screen.getByRole('button'));
     expect(screen.getByText('Thinking...')).toBeTruthy(); // pending body copy
-  });
-
-  it('skips blank trailing lines when picking the ticker line', () => {
-    render(<ReasoningPill text={'kept line\n\n   \n'} isRunning />);
-    expect(screen.getByTestId('reasoning-ticker').textContent).toBe('kept line');
   });
 
   it('follows the streaming tail only while the operator is at the bottom', () => {

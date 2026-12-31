@@ -6,7 +6,8 @@ import { WorkRow } from './WorkRow';
 
 // ReasoningPill — one reasoning span as a row of a turn's work (spec 2026-12-22 §A turn's work in
 // one line), COLLAPSED BY DEFAULT. States:
-//   streaming → shimmer "Thinking…" + aria-hidden last-line ticker
+//   streaming → shimmer "Thinking…", and nothing of the thought: it is the model's own English,
+//               tool names included, so a person reads it only by opening the row
 //   settled   → "Reasoning", with the duration when live timestamps OR the snapshot's durationMs
 //               give one (pre-migration rows have none)
 // Expanded body: muted sans prose, max-h-80 scroll container; while streaming it live-appends and
@@ -25,18 +26,6 @@ export interface ReasoningPillProps {
   readonly isRunning?: boolean | undefined;
   /** Where the thread keeps this row open. */
   readonly openKey?: string;
-}
-
-/** The last non-empty line of the streamed text — the §2.2 ticker content. */
-function lastLine(text: string): string {
-  for (let i = text.length - 1; i >= 0;) {
-    const start = text.lastIndexOf('\n', i);
-    const line = text.slice(start + 1, i + 1).trim();
-    if (line.length > 0) return line;
-    if (start < 0) break;
-    i = start - 1;
-  }
-  return '';
 }
 
 export function ReasoningPill({
@@ -76,8 +65,6 @@ export function ReasoningPill({
   // path never builds an empty part — this is the defensive live-path mirror).
   if (!streaming && text.length === 0) return null;
 
-  const ticker = streaming ? lastLine(text) : '';
-
   return (
     <WorkRow
       testId="reasoning-pill"
@@ -96,17 +83,6 @@ export function ReasoningPill({
       }
       open={expanded}
       onToggle={toggle}
-      note={
-        ticker.length > 0 && !expanded ? (
-          <p
-            aria-hidden="true"
-            data-testid="reasoning-ticker"
-            className="line-clamp-1 ps-6 text-xs text-text-faint"
-          >
-            {ticker}
-          </p>
-        ) : null
-      }
       bodyTestId="reasoning-body"
       bodyLabel={t('chat.reasoning.regionAria')}
       bodyClassName="aura-part-reveal ms-6 max-h-80 overflow-y-auto whitespace-pre-wrap py-1 text-xs leading-relaxed text-text-muted"
