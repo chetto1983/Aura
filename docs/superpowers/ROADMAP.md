@@ -157,6 +157,12 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
     agent-browser also drives, draws no page: no pictures and no live view.
     Muse, asked the same day and read on browserleaks.com by its own browser: the whole Chromium 159 on a Linux machine in
     the cloud (6 cores, five PDF plugins, `webdriver` false), its sign-ins kept between tasks.
+14. **Updates only from releases** (operator, 2026-12-31: "poi facciamo la pubblicazione di Aura e gli aggiornamenti saranno solo
+    più di release, non più edge"). After browser-view is published, an installation is offered a release, never the `edge`
+    images of each push. To spec: the channel the updater follows, how an installation on `edge` moves over, what the lab VM
+    follows, and what cuts a release.
+15. **A decent UI for `create-aura-appliance`** (operator, same day): the next work after browser-view and the first trial of the
+    Chrome extension (12).
 
 Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the order the same day.
 
