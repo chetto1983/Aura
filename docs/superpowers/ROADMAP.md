@@ -19,16 +19,17 @@ code to write waits only for a run or a measurement.
 ### In progress
 
 One permanent chat per person, the first of the three plans of its
-[spec](specs/2026-12-27-main-chat-and-call-design.md), closed on 2026-12-30 ([run](verification/2026-12-27-main-chat.md)). Tasks 1 and 2 of [background-work](plans/2026-12-30-background-work.md), the job
-outside the chat and its result once with its files, are done, checked live and published ([run](verification/2026-12-30-background-work.md)).
+[spec](specs/2026-12-27-main-chat-and-call-design.md), closed on 2026-12-30 ([run](verification/2026-12-27-main-chat.md)). Tasks 1, 2 and 3 of [background-work](plans/2026-12-30-background-work.md), the job
+outside the chat, its result once with its files, and stopping or correcting it by saying so, are done and checked live ([run](verification/2026-12-30-background-work.md)).
 
-**The week of real use is next.** All of it was published and green on 2026-12-31. Before the first day: the fixes found on 2026-12-31
-([run](verification/2026-12-31-before-the-week-of-use.md)) published, and the lab VM back on the published images.
+**The week of real use is next.** Before it, by the operator's word of 2026-12-31: updates from releases only (Next 14), because the week needs a
+version that stands still. The live browser on a phone, brought forward the same day, closed that night ([run](verification/2026-12-31-browser-view.md)), and
+so did the first trial of an extension for the person's own Chrome (Next 12).
 
 The operator agreed the order on 2026-12-27: Strumenti and the proposals, both closed that day, then one main chat
 (closed on 2026-12-30), its background work and its call (Next, 7), then a week of real use. On 2026-12-30 they brought
-the week forward ("non vedo più la fine"): it starts after background-work's Task 2, with the
-operator and one more person, no new page, and fixes only for what blocks them. background-work's Tasks 3 and 4 and the
+the week forward ("non vedo più la fine"): it starts after the release channel, with the
+operator and one more person, no new page, and fixes only for what blocks them. background-work's Task 4 and the
 call are done after the week, and only if they were missed in it. What nobody touched is removed, and a new version is cut. settings-redesign-2b and the rest of Next 4 come after that week.
 
 ### Security and continuity
@@ -51,7 +52,6 @@ No plan is open: the CRM in Go closed on 2026-12-30. The CMMS comes after the we
 | Plan | What is left |
 |---|---|
 | [settings-redesign-2b](plans/2026-12-24-settings-redesign-2b.md) | Not started, three tasks: Persone and Telegram, Accesso remoto, signing out with unsaved text. After the week of use |
-| [browser-view](plans/2026-12-31-browser-view.md) | Written on 2026-12-31, waiting for the operator's word to start. Five tasks: the live browser usable on a phone |
 | [daily-briefing](plans/2026-10-30-daily-briefing.md) (item 5) | Five working days against the no-model baseline. One run from chat passed on 2026-12-14 |
 | [documents-3-the-rest](plans/2026-12-30-documents-3-the-rest.md) | Cut by the operator on 2026-12-30. Task 1, why a file cannot be read, is done with the page. The other five (a second try soon after a service fails, electronic invoices, photographed papers, a link for one paper, the fields set from the chat) wait for the end of the week of use, and each is done only if somebody missed it |
 | [work-board](plans/2026-10-09-work-board.md) (item 3) | A run on a phone; a week of real use |
@@ -201,6 +201,18 @@ Free for whoever ends first: mcp-elicitation-question-card, context-breakdown, O
 
 ## Owed by closed plans
 
+- **The operator's word on `/clear` in Telegram** (2026-12-31): it does not stop jobs, by decision, but it deletes the question a waiting job needs, so that job stays
+  open for good and a later "fermalo" in that chat must ask which one. Proposed: `/clear` closes the jobs that wait for an answer and leaves those that run.
+- **The browser view on a phone** (2026-12-31, [run](verification/2026-12-31-browser-view.md)). Left, to be done if the week of use shows them:
+  - control held on the server ends by itself after ten minutes without a touch, on `/browser/{session}` a sentence sends back to the chat, and the
+    hand-back's message is sent again when the chat refused it (the operator's cut);
+  - a new box image kills the browser of a job that is running, when somebody opens a view or the ChatGPT settings: `reconcileBox` should leave an older
+    image alone while a Chrome runs in it (final server review, 4 and 5);
+  - a second tab opened on the same conversation during a turn takes the page from a phone (final web review, 3); a person with only a keyboard cannot leave the page
+    they control (6); control is lost when the window crosses the phone's width (10); the note about where sign-ins are kept is shown once per browser, not per person (13);
+  - the browser prepared for the ChatGPT sign-in is a fourth Chrome in a box where three heavy sites are already open: not measured (final server review, 9);
+  - a line that breaks again before the view has come back can say "Aperto in un'altra finestra" with no other window: "Riportalo qui" cures it (re-review, R2);
+  - never seen: Apple devices, a phone on a mobile network, a sign-in typed by a person in the view, the ChatGPT sign-in on a phone.
 - **Documents 2, the page** (2026-12-30, [run](verification/2026-12-30-documents-2-the-page.md)). Left, to be done if the week of use shows them:
   - a drawing cut by a stop is not waited for, and its copy of the document stays in the person's scratch (task 2b M2);
   - emptying the trash scans the library once for each document (task 2b M4);

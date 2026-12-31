@@ -55,6 +55,9 @@ timed out. One open failed with `ERR_CONNECTION_RESET`, and four of the nine in 
 Same build. The answer shows a small card with the page's picture, "Sta aprendo it.wikipedia.org", then "Aperto su
 it.wikipedia.org" and "Apri". The words of the other steps were read in the tests, not live.
 
+An old conversation (20:55, `aura:lab-a7ff405b1`), opened again after the browser had stopped by itself: the card says "Chiuso" with no
+picture and no button, and the browser's box stayed off.
+
 ## Found beside the plan: a white page after an update
 
 A phone holding an older page asks for start files the new image no longer has, and stayed white. Now the page starts again by
@@ -87,6 +90,13 @@ Not proven: the phone, and a sign-in carried to its end on these builds.
 - The back arrow goes back. The card opens the view again.
 - **The line really gone** (the app moved to another page and nobody came back): the page went back to Aura two minutes later, 20:45:28 to
   20:47:28 in the log.
+
+**Found there and corrected,** seen again on `aura:lab-25300430b` and `aura:lab-4fc66dc55`, 21:17-21:22:
+- On the phone the view stayed over the chat after "Riconsegna", still saying "Lavora Aura" when she had finished. Now it goes back to the chat,
+  where her answer comes (Udine, 4 s), and the strip says "In mano ad Aura".
+- Aura asked to be told in words ("scrivimi «fatto»"). Now she does not.
+- On a desktop a new turn of Aura's would have mounted the view again and taken the page from who was typing in it (found by the review).
+  Now, with the page in hand, a question in the chat was answered and the page stayed in hand.
 
 **Typing keeps up with the fingers,** same phone and same gestures as Task 2's measure:
 
