@@ -146,6 +146,13 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
     loopback only and needs a program always on, so it comes after the extension, and only for a named program that has no
     site. Taken from it for the extension: the agent pauses when the person moves the mouse, and at a sign-in
     leaves them the page until they press to resume.
+13. **A lighter browser for Aura's own reading** (operator, 2026-12-31: "non ci sono browser meno esosi di memoria?").
+    Playwright's `chrome-headless-shell`, already in the sandbox image, held 56 MiB with a blank page and 310 after
+    scrolling a Wikipedia page, where Chrome held 249 and 608 (lab VM, one run each, 2 CPUs); it started in 0.4 s against
+    0.9, and the live view got its frames. A site can tell it from a person's Chrome (no `window.chrome`, no plugins, no PDF viewer).
+    To measure before any change: how many sites refuse it, Google's sign-in, and whether a login saved by one is read by
+    the other. Likely shape: the light one to read, Chrome for a sign-in or when a site refuses. Lightpanda, which
+    agent-browser also drives, draws no page: no pictures and no live view.
 
 Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the order the same day.
 
