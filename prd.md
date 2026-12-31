@@ -1464,8 +1464,14 @@ viewer's input do; and a connection that closes must fail the navigation it was 
 no time limit. While the sign-in button is on a visible page of an account that is not connected,
 the cockpit has the server open that browser on an empty page (`internal/browserlogin/spare.go`):
 one for each owner, no authorization, no visit, closed when the page leaves or after three minutes.
-Each start writes one log line with the time of each step, and one when it ends. Not shown: a
-whole sign-in with an account, the times on the lab VM and on a phone, and a host whose only
+Each start writes one log line with the time of each step, and one when it ends. On the lab VM
+the same evening, eight prepared starts: the page came in 1.1-2.0 s six times, in 11.4 s once and
+once not at all, while Chrome in the same box had an answer from that address 34 times of 34 in
+under 0.4 s: OpenAI at times leaves the request itself unanswered. The helper now stops it after
+5 s and asks again, three times in all (Chrome drops a second navigation to the address it is
+already waiting for, so it must be stopped first). Ten more starts all opened, two of them on the
+second and the third request. Not shown: a
+whole sign-in with an account on that build, the times on a phone, and a host whose only
 browser slot the prepared browser takes: another member is refused meanwhile, and for up to three
 minutes after it closes.
 
@@ -4669,7 +4675,10 @@ a quarter, a finger did not scroll it, and a stray tap took control. Design:
   argument the model may pass.
 
 **This amends the 2026-10-09 paragraph above:** input no longer takes the hold. `POST …/input` answers 409 `not_in_control` until
-"Prendi il controllo" was pressed. It supersedes the element of 2026-09-26: the drawn window, the clicks and the coordinates are gone.
+"Prendi il controllo" was pressed, and names its viewer. The end of the viewer's stream no longer gives the page back at once: a stream that
+drops keeps the control and the size for two minutes, and a new stream of the same person inherits them; X and "Riconsegna" give it back at once.
+On the phone (20:34-20:47) a minute in another app, ten seconds with no network and a restart of the app all found the page still held.
+Everything waiting goes in one post, up to 200 events: with one post for each event a suggestion of ten letters arrived 3.1 s after the tap, now 0.13 s. It supersedes the element of 2026-09-26: the drawn window, the clicks and the coordinates are gone.
 A password field of the page is typed through a hidden field that is not offered to the phone's password manager, which would have
 offered the password of Aura's own address. Not proven: Apple devices, a sign-in made by a person in the view, a phone on a
 mobile network.

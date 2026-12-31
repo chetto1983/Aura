@@ -63,7 +63,35 @@ then showed a sentence and "Riprova".
 
 ## Found beside the plan: the ChatGPT sign-in took from 11 s to more than 25 s to show
 
-The window stayed empty until OpenAI's page had loaded all of itself, which some evenings it does in 25 s or never. On
-`aura:lab-05f1ac3b6`, 19:54, the operator chose ChatGPT in Modelli, pressed the button a moment later: the page was up 2.8 s after
-the press (box 0.7 s, Chrome 1.7 s, page 1.6 s, the first two partly before the press). The operator's words: "perfetto funziona".
-One run, on a desktop. Not proven: the phone, and a sign-in carried to its end (the log had no end line when this was written).
+The window stayed empty until OpenAI's page had loaded all of itself, which some evenings it does in 25 s or never. Now Chrome is
+ready before the press, the window says "Sto aprendo ChatGPT…" at once, and the page shows as it arrives. In the operator's Chrome:
+- On `aura:lab-05f1ac3b6`, 19:54, they pressed the button themselves: page up after 2.8 s. "perfetto funziona".
+- On `aura:lab-58b044fbb`, eight more starts: 1.1-2.0 s six times, 11.4 s once, once never (21 s, failed). It was not the line: Chrome in
+  the same box got an answer from that address 34 times of 34 in under 0.4 s. OpenAI at times leaves the request itself unanswered.
+- On `aura:lab-cec0fe27c`, which asks again after 5 s: ten starts, all opened. Eight within 3 s, the four read in the log 0.7-0.8 s; one after 6.2 s on the second request and one after
+  11.5 s on the third, starts that before would have hung.
+- Pressing again keeps the same window and the same sign-in.
+
+Not proven: the phone, and a sign-in carried to its end on these builds.
+
+## Task 3: hand the page back, and a line that drops
+
+`aura:lab-a7ff405b1` with its own sandbox image, 20:34-20:47, on the phone.
+- **Aura goes on by herself.** She opened Wikipedia and left the page; a city was searched on the phone, "Riconsegna" was pressed and
+  nothing was written. "Ho finito nel navigatore, continua." appeared in the chat and she answered right (Trieste, its inhabitants) in 7 s.
+- **A minute in another app:** same page, same place, still in control. After 2 min 45 s too, because the phone had kept the line open.
+  Starting the app again from scratch within two minutes kept the control as well.
+- **No network for ten seconds** (airplane mode): "Collegamento interrotto." with "Riprova", which gave back the page with the
+  half-typed word, still in control.
+- **X:** nothing is sent, the page goes back to the desktop size and the card's picture follows.
+- The back arrow goes back. The card opens the view again.
+- **The line really gone** (the app moved to another page and nobody came back): the page went back to Aura two minutes later, 20:45:28 to
+  20:47:28 in the log.
+
+**Typing keeps up with the fingers,** same phone and same gestures as Task 2's measure:
+
+| last letter arrived after the last touch | before | now |
+|---|---|---|
+| ten letters typed at once | 0.9 s | 0.09 s |
+| a suggestion of ten letters | 3.1 s | 0.13 s |
+| Backspace held for 1.5 s | 1.9 s | 0.2 s |

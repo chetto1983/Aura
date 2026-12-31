@@ -153,6 +153,9 @@ not yet through Aura's relay, the cockpit or a phone.
   at the same size. What can change: a full-page screenshot of a very long page passes the reader's
   pixel cap sooner, about 2,000 px of page height instead of 7,900, and is refused with the message
   it already has. That holds only for a session nobody has opened in the view.
+- **As built (2026-12-31):** each viewport is asked at scale 2, for every session: at 1 another site's frame is laid out twice as wide
+  as its box, and a captcha in it is cut. So a long full-page screenshot reaches the reader's pixel cap in every session, not only in
+  those nobody opened.
 - `browser-relay.mjs` learns four messages, sent by Aura's server and never by the browser page:
   - `view {width, height}`: resize the page.
   - `view_reset`: back to 1280 × 577.
@@ -160,7 +163,8 @@ not yet through Aura's relay, the cockpit or a phone.
   - `hold {on, touch}`: a person has taken control or given it back. While it is on, the relay
     keeps the browser alive, and with `touch` it reads the page's fields.
 - It also reports the page's fields, `fields {focused, editable}`: boxes and the kind of field,
-  **never a value**. It reads them after each input, and twice a second.
+  **never a value**. It reads them after each input, every 500 ms while the page is used and every 2.5 s when it is not: the engine saves the
+  sign-ins only after two seconds without a command. After ten minutes without input it stops.
 - `browser-relay.mjs <session> --once` prints one frame and exits. It is what the card's picture
   uses, so the card never takes the session from an open view.
 
@@ -189,7 +193,9 @@ not yet through Aura's relay, the cockpit or a phone.
   an authenticator or to the messages for a code can cut the stream in the middle of a sign-in; the
   page must not reflow, nor Aura start writing in it. Coming back within that time finds the page
   as it was, still in control. After two minutes it is handed back and reset.
-- **Control with no touch for ten minutes ends by itself**, the same way. Until then the server
+- **Not built, by the operator's cut of 2026-12-31; after the week of use, if somebody misses it:** the ten-minute end of control on the
+  server, the sentence on `/browser/{session}`, and sending the hand-back's message again when the chat refused it. What follows is the
+  design as written. **Control with no touch for ten minutes ends by itself**, the same way. Until then the server
   keeps the browser alive, on every kind of device: someone waiting for a code must not lose the
   page. After that the engine's own three minutes apply. A forgotten phone therefore holds a
   browser for about thirteen minutes at most.
