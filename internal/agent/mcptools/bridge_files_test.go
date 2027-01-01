@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"reflect"
 	"strings"
@@ -39,6 +40,10 @@ func (s *recordingSink) Materialize(_ context.Context, server string, parts []mc
 		}
 	}
 	return out
+}
+
+func (s *recordingSink) ReadFile(context.Context, string) (mcp.FilePart, error) {
+	return mcp.FilePart{}, errors.New("no call here names a file")
 }
 
 const fixtureFileTemplate = "fixture://files/{name}"

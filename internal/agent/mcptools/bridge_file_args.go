@@ -1,0 +1,274 @@
+package mcptools
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+
+	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/chetto1983/aura/internal/mcp"
+)
+
+// bridge_file_args.go gives a tool the bytes of a file the model only names. A server marks such an
+// argument with JSON Schema's contentEncoding "base64"; the model is shown a path in its place, and the
+// file's content goes in when the call runs.
+
+const (
+	filePathDescription = "Path of a file in /workspace; Aura sends its content."
+	maxFilePlaceDepth   = 16
+)
+
+// filePlaces is the part of a tool's schema that leads to the files it takes: a file, an object's
+// properties, or a list's items. nil leads to none.
+type filePlaces struct {
+	file       bool
+	properties map[string]*filePlaces
+	items      *filePlaces
+}
+
+// shownSchema is the schema of t the model reads, and where in it the files are. A schema too large to
+// be shown has none: the model was told of no path.
+func shownSchema(t *sdkmcp.Tool) (json.RawMessage, *filePlaces) {
+	return fileSchema(capSchemaDescriptions(schemaJSON(t)))
+}
+
+// fileSchema shows each marked text of a schema as a path, and returns raw itself when none is. The
+// places it returns are the ones it showed, so a call can never be read by another rule. Only
+// properties and items are followed: behind a $ref or an anyOf the schema stays as the server wrote it.
+func fileSchema(raw json.RawMessage) (json.RawMessage, *filePlaces) {
+	var schema any
+	if json.Unmarshal(raw, &schema) != nil {
+		return raw, nil
+	}
+	places := showPaths(schema, 0)
+	if places == nil {
+		return raw, nil
+	}
+	shown, err := json.Marshal(schema)
+	if err != nil {
+		return raw, nil
+	}
+	return shown, places
+}
+
+func showPaths(node any, depth int) *filePlaces {
+	schema, ok := node.(map[string]any)
+	if !ok || depth > maxFilePlaceDepth {
+		return nil
+	}
+	switch {
+	case takesOnly(schema, "string"):
+		if schema["contentEncoding"] != "base64" {
+			return nil
+		}
+		// What these say of the text holds for the content, not for the path.
+		for _, key := range []string{"contentEncoding", "minLength", "maxLength", "pattern"} {
+			delete(schema, key)
+		}
+		schema["description"] = filePathDescription
+		return &filePlaces{file: true}
+	case takesOnly(schema, "array"):
+		if items := showPaths(schema["items"], depth+1); items != nil {
+			return &filePlaces{items: items}
+		}
+	case takesOnly(schema, "object"):
+		properties, _ := schema["properties"].(map[string]any)
+		places := map[string]*filePlaces{}
+		for name, property := range properties {
+			if place := showPaths(property, depth+1); place != nil {
+				places[name] = place
+			}
+		}
+		if len(places) > 0 {
+			return &filePlaces{properties: places}
+		}
+	}
+	return nil
+}
+
+// takesOnly reports a schema that declares kind, alone or with null: ["null","array"] is how an
+// optional list is written.
+func takesOnly(schema map[string]any, kind string) bool {
+	kinds, list := schema["type"].([]any)
+	if !list {
+		return schema["type"] == kind
+	}
+	return slices.Contains(kinds, any(kind)) &&
+		!slices.ContainsFunc(kinds, func(k any) bool { return k != kind && k != "null" })
+}
+
+// callFile is one file a call names.
+type callFile struct {
+	// Place is where its path stands in the arguments: attachments[1].content_base64.
+	Place string
+	Path  string
+	Part  mcp.FilePart
+	// steps is Place as the keys and indexes that lead to it.
+	steps []any
+}
+
+// callFiles reads the files args names out of the caller's box, in the order of the arguments' names
+// and lists, without running the call. Any of them that cannot be read refuses them all.
+func (b *bridgedTool) callFiles(ctx context.Context, args map[string]any) ([]callFile, error) {
+	files, err := namedFiles(nil, b.files.Load(), args, nil)
+	if err != nil || len(files) == 0 {
+		return nil, err
+	}
+	if b.srv.files == nil {
+		return nil, errors.New(noFileSink + ", so a tool that takes a file cannot run here")
+	}
+	total := 0
+	for i := range files {
+		if files[i].Part, err = b.srv.files.ReadFile(ctx, files[i].Path); err != nil {
+			return nil, fmt.Errorf("%s: %w", files[i].Place, err)
+		}
+		if total += len(files[i].Part.Data); total > mcp.MaxCallFileBytes {
+			return nil, fmt.Errorf("the files of this call are over %d MB together: send them in more than one call", mcp.MaxCallFileBytes>>20)
+		}
+	}
+	return files, nil
+}
+
+// namedFiles appends the file each place of value names. null names none. A value of another shape than
+// its place is refused here: a server that forgave it would decode a path as if it were the content.
+func namedFiles(files []callFile, places *filePlaces, value any, steps []any) ([]callFile, error) {
+	if places == nil || value == nil {
+		return files, nil
+	}
+	var err error
+	switch {
+	case places.file:
+		// Text or not, ReadFile says what a path is.
+		path, _ := value.(string)
+		return append(files, callFile{Place: placeName(steps), Path: path, steps: slices.Clone(steps)}), nil
+	case places.items != nil:
+		list, ok := value.([]any)
+		if !ok {
+			return nil, fmt.Errorf("%s must be a list", placeName(steps))
+		}
+		for i, item := range list {
+			if files, err = namedFiles(files, places.items, item, append(steps, i)); err != nil {
+				return nil, err
+			}
+		}
+	default:
+		object, ok := value.(map[string]any)
+		if !ok {
+			return nil, fmt.Errorf("%s must be an object", placeName(steps))
+		}
+		for _, name := range slices.Sorted(maps.Keys(places.properties)) {
+			if files, err = namedFiles(files, places.properties[name], object[name], append(steps, name)); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return files, nil
+}
+
+func placeName(steps []any) string {
+	var name strings.Builder
+	for _, step := range steps {
+		if index, ok := step.(int); ok {
+			fmt.Fprintf(&name, "[%d]", index)
+			continue
+		}
+		if name.Len() > 0 {
+			name.WriteByte('.')
+		}
+		fmt.Fprint(&name, step)
+	}
+	return name.String()
+}
+
+// fillFiles is args with each file's content, in base64, where its path stood. It is a copy for the
+// call alone: args goes on to the transcript and the ledger, which keep the path.
+func fillFiles(args map[string]any, files []callFile) map[string]any {
+	if len(files) == 0 {
+		return args
+	}
+	filled := copyContainers(args).(map[string]any)
+	for _, file := range files {
+		var at any = filled
+		last := len(file.steps) - 1
+		for _, step := range file.steps[:last] {
+			at = child(at, step)
+		}
+		content := base64.StdEncoding.EncodeToString(file.Part.Data)
+		switch step := file.steps[last].(type) {
+		case int:
+			at.([]any)[step] = content
+		case string:
+			at.(map[string]any)[step] = content
+		}
+	}
+	return filled
+}
+
+func child(at, step any) any {
+	if index, ok := step.(int); ok {
+		return at.([]any)[index]
+	}
+	return at.(map[string]any)[step.(string)]
+}
+
+func copyContainers(value any) any {
+	switch value := value.(type) {
+	case map[string]any:
+		out := make(map[string]any, len(value))
+		for key, item := range value {
+			out[key] = copyContainers(item)
+		}
+		return out
+	case []any:
+		out := make([]any, len(value))
+		for i, item := range value {
+			out[i] = copyContainers(item)
+		}
+		return out
+	default:
+		return value
+	}
+}
+
+const base64Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/="
+
+// hideContent names each file where text repeats its content: a server may quote the argument it
+// refuses. The start of the content finds it, since a quote can be cut short.
+func hideContent(text string, files []callFile) string {
+	for _, file := range files {
+		start := base64.StdEncoding.EncodeToString(file.Part.Data[:min(len(file.Part.Data), 48)])
+		if len(start) < 16 {
+			continue // so short a text could be a word of the server's own
+		}
+		var out strings.Builder
+		for {
+			before, after, found := strings.Cut(text, start)
+			out.WriteString(before)
+			if !found {
+				break
+			}
+			out.WriteString("(the content of " + file.Path + ")")
+			text = strings.TrimLeft(after, base64Alphabet)
+		}
+		text = out.String()
+	}
+	return text
+}
+
+// hideErrorContent is hideContent for a failed call. The typed error's own message goes into the
+// ledger, so it is cleaned too.
+func hideErrorContent(err error, files []callFile) error {
+	if err == nil || len(files) == 0 {
+		return err
+	}
+	if refused, ok := errors.AsType[*mcp.ToolCallError](err); ok {
+		refused.Message = hideContent(refused.Message, files)
+	}
+	return &boundedBridgeError{cause: err, message: hideContent(err.Error(), files)}
+}

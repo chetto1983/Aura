@@ -47,12 +47,19 @@ type bridgedTool struct {
 	// the operator's rendering surface underneath them.
 	view mcp.ViewRef
 	spec atomic.Value
+	// files is where the schema now shown takes files (bridge_file_args.go), nil for none.
+	files atomic.Pointer[filePlaces]
 }
 
 func (b *bridgedTool) Spec() tools.Spec { return b.spec.Load().(tools.Spec) }
 
 func (b *bridgedTool) storeSpec(spec tools.Spec) {
 	b.spec.Store(spec)
+}
+
+func (b *bridgedTool) storeFilePlaces(t *sdkmcp.Tool) {
+	_, places := shownSchema(t)
+	b.files.Store(places)
 }
 
 // schemaJSON converts an SDK Tool's InputSchema (an `any` holding the client
@@ -112,6 +119,7 @@ func (b *bridgedTool) refreshSpec(t *sdkmcp.Tool) {
 		)
 	}
 	b.spec.Store(spec)
+	b.storeFilePlaces(t)
 }
 
 // bridgeFromAdvertisedWithPolicy adapts each PRE-LISTED advertised tool to a
@@ -153,6 +161,7 @@ func bridgeToolsWithPolicy(namespace string, srv *MountedServer, advertised []*s
 	for _, t := range advertised {
 		bt := &bridgedTool{srv: srv, name: t.Name, callTimeout: callTimeout, policy: policy, view: viewRefFor(policy, t)}
 		bt.storeSpec(specFromToolDefWithPolicy(namespace, t, policy))
+		bt.storeFilePlaces(t)
 		out = append(out, bt)
 	}
 	return out
@@ -202,7 +211,8 @@ func applyMCPOperationMetadata(spec *tools.Spec) {
 }
 
 func specFieldsFromToolDef(t *sdkmcp.Tool, policy bridgePolicy) (json.RawMessage, string, string) {
-	params := browserSchema(capSchemaDescriptions(schemaJSON(t)), policy, t.Name)
+	shown, _ := shownSchema(t)
+	params := browserSchema(shown, policy, t.Name)
 	summary := frameMCPSummary(t.Description, params)
 	description := frameMCPDescription(t.Description)
 	return params, summary, description

@@ -200,9 +200,14 @@ func overReadCap(tool, boxPath string, b []byte, readCap int64) error {
 		tool, boxPath, readCap, envFSMaxReadBytes)
 }
 
-// boxReadHead is the ONE bounded box read: a `head -c <limit+1>` exec, so the cap lands on the
+// headCommand is the ONE bounded box read: a `head -c <limit+1>`, so the cap lands on the
 // BYTES that come back rather than on a host stat, and a file over it is recognised — by a result
 // longer than limit — without ever materializing the whole thing.
+func headCommand(boxPath string, limit int64) string {
+	return fmt.Sprintf("head -c %d -- %s", limit+1, ShellQuoteArg(boxPath))
+}
+
+// boxReadHead runs headCommand on a path of the box.
 func boxReadHead(
 	ctx context.Context,
 	router *usersandbox.SandboxRouter,
@@ -210,8 +215,7 @@ func boxReadHead(
 	tool, boxPath string,
 	limit int64,
 ) (content []byte, deny *ToolResult, err error) {
-	cmd := fmt.Sprintf("head -c %d -- %s", limit+1, ShellQuoteArg(boxPath))
-	res, execErr := router.Exec(ctx, h, usersandbox.ExecRequest{Command: cmd})
+	res, execErr := router.Exec(ctx, h, usersandbox.ExecRequest{Command: headCommand(boxPath, limit)})
 	if execErr != nil {
 		d := sandboxUnavailableResult(tool, execErr)
 		return nil, &d, nil

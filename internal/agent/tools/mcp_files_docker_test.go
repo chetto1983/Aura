@@ -10,6 +10,7 @@ package tools
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -107,6 +108,49 @@ func TestMCPFileSink_SweepsACallDirectoryAnUncleanExitLeftBehind(t *testing.T) {
 	}
 	if got := boxRead(ctx, t, router, handle, out[0].Path); got != "%PDF-1.7 sweep" {
 		t.Errorf("the box holds %q at %s, want the file's bytes", got, out[0].Path)
+	}
+}
+
+// A file a tool call names is read whole out of a real box, whatever its name, and what is no file of
+// /workspace is refused by the box's own shell, links included.
+func TestMCPFileSink_ReadsAFileOutOfARealBox(t *testing.T) {
+	testenv.Dockerd(t)
+	router := newDockerRouter(t, nil)
+	ctx := ctxWith(t, "sess-dk-read", "call-dk-read")
+	handle, err := router.Route(ctx)
+	if err != nil {
+		t.Fatalf("Route: %v", err)
+	}
+	const dir = "/workspace/read-proof"
+	t.Cleanup(func() { _ = removeBoxDir(context.Background(), router, handle, dir) })
+	seed := "mkdir -p " + dir + "/folder && cd " + dir +
+		" && head -c 26214400 /dev/urandom > full.bin && head -c 26214401 /dev/zero > over.bin && : > empty" +
+		` && printf quoted > "it's \"mine\" è.txt" && printf dash > ./-n && printf 'lines' > "$(printf 'two\nlines')"` +
+		" && ln -s full.bin inside && ln -s /etc/passwd outside && ln -s nowhere dangling && mkfifo pipe && sha256sum < full.bin"
+	seeded, err := router.Exec(ctx, handle, usersandbox.ExecRequest{Command: seed})
+	if err != nil || seeded.ExitCode != 0 {
+		t.Fatalf("seeding: exit %d, stderr %q (err %v)", seeded.ExitCode, seeded.Stderr, err)
+	}
+	full := strings.Fields(string(seeded.Stdout))[0]
+
+	sink := &MCPFileSink{Router: router}
+	for name, want := range map[string]string{
+		"full.bin": full, "inside": full, "empty": hexSum(nil), `it's "mine" è.txt`: hexSum([]byte("quoted")),
+		"-n": hexSum([]byte("dash")), "two\nlines": hexSum([]byte("lines")),
+	} {
+		if part, err := sink.ReadFile(ctx, dir+"/"+name); err != nil || hexSum(part.Data) != want || part.Name != name {
+			t.Errorf("%q: %d bytes named %q (err %v), want the file whole", name, len(part.Data), part.Name, err)
+		}
+	}
+	for name, want := range map[string]error{
+		"outside": errOutsideWorkspace, "dangling": errNoSuchFile, "gone": errNoSuchFile, "folder": errNotARegularFile, "pipe": errNotARegularFile,
+	} {
+		if part, err := sink.ReadFile(ctx, dir+"/"+name); !errors.Is(err, want) || part.Data != nil {
+			t.Errorf("%q: %d bytes, err %v, want %v", name, len(part.Data), err, want)
+		}
+	}
+	if part, err := sink.ReadFile(ctx, dir+"/over.bin"); err == nil || !strings.Contains(err.Error(), "over 25 MB") || part.Data != nil {
+		t.Errorf("one byte over: %d bytes, err %v, want it refused", len(part.Data), err)
 	}
 }
 

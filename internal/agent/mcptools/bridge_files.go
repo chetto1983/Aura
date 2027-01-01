@@ -10,11 +10,12 @@ import (
 	"github.com/chetto1983/aura/internal/mcp"
 )
 
-// FileSink writes the files a tool result carried where the agent can open them.
-// tools.MCPFileSink is the implementation; it lives beside document_open, so this
-// package never imports the sandbox.
+// FileSink writes the files a tool result carried where the agent can open them, and reads
+// the ones a call names (bridge_file_args.go). tools.MCPFileSink is the implementation; it
+// lives beside document_open, so this package never imports the sandbox.
 type FileSink interface {
 	Materialize(ctx context.Context, server string, parts []mcp.FilePart) []mcp.FileOutcome
+	ReadFile(ctx context.Context, path string) (mcp.FilePart, error)
 }
 
 // filesNote tells the model what to do with the files; the turn deletes whatever it
