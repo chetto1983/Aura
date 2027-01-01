@@ -53,6 +53,7 @@ No plan is open: the CRM in Go closed on 2026-12-30. The CMMS comes after the we
 |---|---|
 | [settings-redesign-2b](plans/2026-12-24-settings-redesign-2b.md) | Not started, three tasks: Persone and Telegram, Accesso remoto, signing out with unsaved text. After the week of use |
 | [files-to-tools](plans/2027-01-01-files-to-tools.md) | Not started, three tasks: a file given to a tool by its path, the card that shows it, the changes upstream |
+| [releases-only](plans/2027-01-01-releases-only.md) (item 14) | Not started, five tasks: a release holds the eight images, a host follows it, the notice names the version, pushes stop reaching hosts, v1.3.0 |
 | [daily-briefing](plans/2026-10-30-daily-briefing.md) (item 5) | Five working days against the no-model baseline. One run from chat passed on 2026-12-14 |
 | [documents-3-the-rest](plans/2026-12-30-documents-3-the-rest.md) | Cut by the operator on 2026-12-30. Task 1, why a file cannot be read, is done with the page. The other five (a second try soon after a service fails, electronic invoices, photographed papers, a link for one paper, the fields set from the chat) wait for the end of the week of use, and each is done only if somebody missed it |
 | [work-board](plans/2026-10-09-work-board.md) (item 3) | A run on a phone; a week of real use |
@@ -174,7 +175,7 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
     the cloud (6 cores, five PDF plugins, `webdriver` false), its sign-ins kept between tasks.
 14. **Updates only from releases** (operator, 2026-12-31: "poi facciamo la pubblicazione di Aura e gli aggiornamenti saranno solo
     più di release, non più edge"). After browser-view is published, an installation is offered a release, never the `edge`
-    images of each push. [Spec](specs/2026-12-31-releases-only-design.md) written the same day, waiting for the operator's approval. It
+    images of each push. [Spec](specs/2026-12-31-releases-only-design.md) approved on 2027-01-01, plan in Daily use. It
     comes before the week of real use, which needs a version that stands still.
 15. **A decent UI for `create-aura-appliance`** (operator, same day): the next work after browser-view and the first trial of the
     Chrome extension (12).

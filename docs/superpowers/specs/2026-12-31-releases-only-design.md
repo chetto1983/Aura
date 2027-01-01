@@ -1,7 +1,7 @@
 # Installations update from releases only
 
 Operator, 2026-12-31: "gli aggiornamenti saranno solo più di release, non più edge", done before the week of real use, because
-that week needs a version that stands still. **Status: written, waiting for the operator's approval.** Nothing here is built.
+that week needs a version that stands still. **Status: approved by the operator on 2027-01-01.** Nothing here is built.
 
 Facts read in the repository on 2026-12-31 at `1949d4fba`; "to measure" marks what the first task must prove on a real host.
 
