@@ -9,9 +9,12 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"sync"
+	"time"
 
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/chetto1983/aura/internal/agent/panicobs"
 	"github.com/chetto1983/aura/internal/mcp"
 )
 
@@ -115,9 +118,32 @@ type callFile struct {
 	start string
 }
 
+// maxCallFiles caps the files one call names: each is a command in the box while the others wait.
+const maxCallFiles = 20
+
 // fileSlot lets one call with files run at a time in the whole process: a file of 25 MB is held several
 // times over while it is sent, and the container has 768 MB for everybody.
 var fileSlot = make(chan struct{}, 1)
+
+// fileSlotHold is the longest a call keeps the slot. The slot is there for the memory, which the send
+// takes at its start: a server that is slow to answer, or a form that waits for a person, must not stop
+// everybody's files for the half hour a call may last.
+var fileSlotHold = 3 * time.Minute
+
+// takeFileSlot waits for the slot. It comes back once: with release, or by itself after fileSlotHold.
+func takeFileSlot(ctx context.Context) (release func(), err error) {
+	select {
+	case fileSlot <- struct{}{}:
+	case <-ctx.Done():
+		return nil, fmt.Errorf("another call with files was still being sent, so this one was not: try again shortly (%w)", ctx.Err())
+	}
+	giveBack := sync.OnceFunc(func() { <-fileSlot })
+	timer := time.AfterFunc(fileSlotHold, giveBack)
+	return func() {
+		timer.Stop()
+		giveBack()
+	}, nil
+}
 
 // send makes the call, with the content of the files args names in place of their paths.
 func (b *bridgedTool) send(ctx context.Context, args map[string]any) (mcp.ToolPayload, error) {
@@ -125,33 +151,60 @@ func (b *bridgedTool) send(ctx context.Context, args map[string]any) (mcp.ToolPa
 	if err != nil {
 		return mcp.ToolPayload{}, mcp.NotSent(err)
 	}
+	if len(files) == 0 {
+		return b.srv.CallTool(ctx, b.name, args)
+	}
 	defer release()
-	payload, err := b.srv.CallTool(ctx, b.name, fillFiles(args, files))
+	filled := fillFiles(args, files)
+	// A stdio server that stops reading blocks the SDK's write, which no context ends. A call given up
+	// that way may have gone out, so its error is the context's and says nothing else.
+	payload, err := mcp.BoundedCall(ctx, func(ctx context.Context) (payload mcp.ToolPayload, err error) {
+		defer func() {
+			// Here nobody further up would catch it, and the process would end.
+			if value := recover(); value != nil {
+				panicobs.Record("mcp_file_send")
+				err = fmt.Errorf("panic: %v", value)
+			}
+		}()
+		return b.srv.CallTool(ctx, b.name, filled)
+	}, nil)
 	payload.Text = hideContent(payload.Text, files)
+	if structured := string(payload.Structured); hideContent(structured, files) != structured {
+		payload.Structured = nil // it would reach a view and stay with the message
+	}
 	return payload, hideErrorContent(err, files)
 }
 
 // callFiles reads the files args names out of the caller's box, in the order of the arguments' names
 // and lists, without running the call. Any of them that cannot be read refuses them all. It first waits
-// for fileSlot, which the caller gives back with release once it is done with the files.
-func (b *bridgedTool) callFiles(ctx context.Context, args map[string]any) (files []callFile, release func(), err error) {
-	files, err = namedFiles(nil, b.files.Load(), args, nil)
+// for the file slot, which the caller gives back with release once it is done with the files. release
+// is never nil, and after an error there is nothing left for it to do.
+func (b *bridgedTool) callFiles(ctx context.Context, args map[string]any) ([]callFile, func(), error) {
+	nothing := func() {}
+	files, err := namedFiles(nil, b.files.Load(), args, nil)
 	if err != nil || len(files) == 0 {
-		return nil, func() {}, err
+		return nil, nothing, err
+	}
+	if len(files) > maxCallFiles {
+		return nil, nothing, fmt.Errorf("a call takes %d files at most: send them in more than one call, or pack them into an archive", maxCallFiles)
 	}
 	if b.srv.files == nil {
-		return nil, nil, errors.New(noFileSink + ", so a tool that takes a file cannot run here")
+		return nil, nothing, errors.New(noFileSink + ", so a tool that takes a file cannot run here")
 	}
-	select {
-	case fileSlot <- struct{}{}:
-	case <-ctx.Done():
-		return nil, nil, fmt.Errorf("another call with files was still being sent, so this one was not: try again shortly (%w)", ctx.Err())
+	release, err := takeFileSlot(ctx)
+	if err != nil {
+		return nil, nothing, err
 	}
-	release = func() { <-fileSlot }
+	read := false
+	defer func() {
+		if !read { // refused, or a panic that somebody further up catches
+			release()
+		}
+	}()
 	if err := b.readFiles(ctx, files); err != nil {
-		release()
-		return nil, nil, err
+		return nil, nothing, err
 	}
+	read = true
 	return files, release, nil
 }
 
@@ -225,9 +278,6 @@ func placeName(steps []any) string {
 // call alone: args goes on to the transcript and the ledger, which keep the path. Each file's own bytes
 // are let go as soon as they are encoded.
 func fillFiles(args map[string]any, files []callFile) map[string]any {
-	if len(files) == 0 {
-		return args
-	}
 	filled := copyContainers(args).(map[string]any)
 	for i := range files {
 		file := &files[i]
@@ -311,14 +361,15 @@ func hideContent(text string, files []callFile) string {
 	return text
 }
 
-// hideErrorContent is hideContent for a failed call. The typed error's own message goes into the
-// ledger, so it is cleaned too.
+// hideErrorContent is hideContent for a failed call. What the typed error keeps of the server's text
+// goes into the ledger, so it is cleaned too. The cause under the new error is the SDK's own, with the
+// server's words as they came: it is there for errors.Is and errors.As, not to be printed.
 func hideErrorContent(err error, files []callFile) error {
-	if err == nil || len(files) == 0 {
+	if err == nil {
 		return err
 	}
 	if refused, ok := errors.AsType[*mcp.ToolCallError](err); ok {
-		refused.Message = hideContent(refused.Message, files)
+		refused.Message, refused.Code = hideContent(refused.Message, files), hideContent(refused.Code, files)
 	}
 	return &boundedBridgeError{cause: err, message: hideContent(err.Error(), files)}
 }

@@ -16,6 +16,7 @@ import (
 
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/elicit"
+	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/mcp"
 )
 
@@ -68,9 +69,12 @@ func TestACallTooLargeForItsServerWasNotSent(t *testing.T) {
 	for name, c := range map[string]struct {
 		refuses string
 		notSent bool
+		// pooled is a server with a session for each person: the call opens its own first.
+		pooled bool
 	}{
-		"at the first request":      {`"tools/call"`, true},
-		"after the form was filled": {`"inputResponses"`, false},
+		"at the first request":      {`"tools/call"`, true, false},
+		"at a person's first call":  {`"tools/call"`, true, true},
+		"after the form was filled": {`"inputResponses"`, false, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			tool := &sdkmcp.Tool{Name: "send_message", InputSchema: json.RawMessage(attachmentsSchema), Annotations: sendsAnnotation()}
@@ -95,8 +99,17 @@ func TestACallTooLargeForItsServerWasNotSent(t *testing.T) {
 			box, reg := newFileBox(t), tools.NewRegistry()
 			server := unprotectedHTTPFixtureServer(ts.URL)
 			server.Type = mcp.ServerTypeStreamableHTTP
-			closer, names, _, err := MountManagedServerWithOptions(t.Context(), t.Context(), reg, "mail", server,
-				MountOptions{Egress: mcp.RuntimeEgressPolicy(false, server), Files: box.sink(), Elicitation: newRecordingConsent(elicit.ActionDecline)})
+			opts := MountOptions{Egress: mcp.RuntimeEgressPolicy(false, server), Files: box.sink(), Elicitation: newRecordingConsent(elicit.ActionDecline)}
+			closer, names, _, err := MountManagedServerWithOptions(t.Context(), t.Context(), reg, "mail", server, opts)
+			if c.pooled {
+				_ = closer()
+				reg = tools.NewRegistry()
+				connect := func(_, hctx context.Context, o mcp.SessionOptions) (*sdkmcp.ClientSession, error) {
+					return mcp.OpenSDKSession(hctx, "mail", server, opts.Egress, o)
+				}
+				closer, names, _, err = openIdentityScopedMount(t.Context(), t.Context(), reg, "mail",
+					bridgePolicy{identityScoped: true}, opts, connect, 0, []*sdkmcp.Tool{tool})
+			}
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -104,7 +117,7 @@ func TestACallTooLargeForItsServerWasNotSent(t *testing.T) {
 			bridged, _ := reg.Get(names[0])
 			raw, _ := json.Marshal(attach(box.write(t, "a.txt", []byte("a"))))
 
-			_, err = bridged.Execute(runCtx(t, newFakeAsker(acceptName("Anna"), 0)), raw)
+			_, err = bridged.Execute(identityctx.WithIdentityID(runCtx(t, newFakeAsker(acceptName("Anna"), 0)), fileOwner), raw)
 			if err == nil || errors.Is(err, mcp.ErrNotSent) != c.notSent {
 				t.Fatalf("err %v, not sent %v, want %v", err, errors.Is(err, mcp.ErrNotSent), c.notSent)
 			}

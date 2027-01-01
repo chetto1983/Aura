@@ -181,23 +181,26 @@ func TestALaterAnswerClearsTheRefusal(t *testing.T) {
 }
 
 // A 413 is an answer to a request the server did not take. Only when nothing of the call went before it
-// does it say that the call did nothing: after an answer, or a request lost on its way, it cannot tell.
+// does it say that the call did nothing: with an answer before it, or a request lost before or after, it
+// cannot tell.
 func TestARequestTooLargeIsNotSentOnlyWhenItIsTheFirst(t *testing.T) {
 	const lost = 0
 	base := errors.New(`sending "tools/call": Request Entity Too Large`)
 	for name, c := range map[string]struct {
 		before []int
 		unread bool
+		after  []int
 	}{
-		"the first request":               {nil, true},
-		"after the sign-in it asked for":  {[]int{http.StatusUnauthorized}, true},
-		"the same one sent again":         {[]int{http.StatusRequestEntityTooLarge}, true},
-		"after an answer":                 {[]int{http.StatusOK}, false},
-		"after an answer and a sign-in":   {[]int{http.StatusAccepted, http.StatusUnauthorized}, false},
-		"after a fault of the server":     {[]int{http.StatusBadGateway}, false},
-		"after a request lost on its way": {[]int{lost}, false},
+		"the first request":                {nil, true, nil},
+		"after the sign-in it asked for":   {[]int{http.StatusUnauthorized}, true, nil},
+		"the same one sent again":          {[]int{http.StatusRequestEntityTooLarge}, true, nil},
+		"after an answer":                  {[]int{http.StatusOK}, false, nil},
+		"after an answer and a sign-in":    {[]int{http.StatusAccepted, http.StatusUnauthorized}, false, nil},
+		"after a fault of the server":      {[]int{http.StatusBadGateway}, false, nil},
+		"after a request lost on its way":  {[]int{lost}, false, nil},
+		"before a request lost on its way": {nil, false, []int{lost}},
 	} {
-		answers := append(slices.Clone(c.before), http.StatusRequestEntityTooLarge)
+		answers := slices.Concat(c.before, []int{http.StatusRequestEntityTooLarge}, c.after)
 		ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			status := answers[0]
 			answers = answers[1:]

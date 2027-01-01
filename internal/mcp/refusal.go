@@ -34,7 +34,7 @@ const refusalTextRunes = 300
 type Refusal struct {
 	Status int
 	Text   string
-	// Unread marks a 413 with nothing of the call taken before it.
+	// Unread marks a 413 in a call no request of which was taken.
 	Unread bool
 }
 
@@ -56,13 +56,16 @@ func WatchRefusals(ctx context.Context) (context.Context, func() (Refusal, bool)
 	return context.WithValue(ctx, refusalKey{}, slot), func() (Refusal, bool) {
 		slot.mu.Lock()
 		defer slot.mu.Unlock()
-		return slot.refusal, slot.seen
+		refusal := slot.refusal
+		refusal.Unread = refusal.Status == http.StatusRequestEntityTooLarge && !slot.taken
+		return refusal, slot.seen
 	}
 }
 
 // WithoutRefusalWatch keeps a session's own requests out of the slot of the call they happen
 // inside: a session opened there (the SDK detaches the context of Connect but keeps its values for
-// the standalone GET, its reconnects, the closing DELETE) and a redial's re-read of the tools.
+// the standalone GET, its reconnects, the closing DELETE) and the reading of its tools, there or
+// after a redial.
 // Their answers are no call's refusal, and a 200 among them would erase the one the call met.
 func WithoutRefusalWatch(ctx context.Context) context.Context {
 	return context.WithValue(ctx, refusalKey{}, (*refusalSlot)(nil))
@@ -117,7 +120,6 @@ func (rt *refusalRoundTripper) RoundTrip(req *http.Request) (*http.Response, err
 	}
 	slot.mu.Lock()
 	slot.taken = slot.taken || !seen
-	refusal.Unread = refusal.Status == http.StatusRequestEntityTooLarge && !slot.taken
 	slot.refusal, slot.seen = refusal, seen
 	slot.mu.Unlock()
 	return resp, nil

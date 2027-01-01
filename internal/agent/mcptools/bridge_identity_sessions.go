@@ -140,7 +140,8 @@ func (p *identitySessionPool) withFirstStart(ctx context.Context) (context.Conte
 
 func (p *identitySessionPool) open(ctx context.Context, owner string) (*MountedServer, *sdkmcp.ClientSession, []*sdkmcp.Tool, error) {
 	processCtx := identityctx.WithIdentityID(p.processCtx, owner)
-	handshakeCtx := identityctx.WithIdentityID(ctx, owner)
+	// A person's first call opens their session: its tools/list is not an answer to that call.
+	handshakeCtx := identityctx.WithIdentityID(mcp.WithoutRefusalWatch(ctx), owner)
 
 	var child *MountedServer
 	open := func(pctx, hctx context.Context, o mcp.SessionOptions) (*sdkmcp.ClientSession, error) {
