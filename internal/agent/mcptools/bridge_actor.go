@@ -49,6 +49,9 @@ func actorFromContext(ctx context.Context) mcpActor {
 	return mcpActor{RunID: tools.RequestIDFromContext(ctx), Role: role}
 }
 
+// actorKeySeparator stands between the identity and the run in a worker's session key.
+const actorKeySeparator = "|actor|"
+
 // actorSessionKey extends identitySessionPool's key from bare identity to
 // identity+actor, but ONLY for a delegated (worker) dispatch. The parent's own
 // session stays keyed by identity alone, unchanged in cost and lifecycle:
@@ -59,7 +62,7 @@ func actorSessionKey(owner string, actor mcpActor) string {
 	if actor.Role != actorRoleWorker || actor.RunID == "" {
 		return owner
 	}
-	return owner + "|actor|" + actor.RunID
+	return owner + actorKeySeparator + actor.RunID
 }
 
 // actorHeaders is what an outbound MCP request carries for its actor. Empty

@@ -21,6 +21,8 @@ and got 403 on adding.
 
 ## What does not work well
 
+1 to 4 were fixed the same day ([run](2027-01-01-two-accounts-one-server.md)).
+
 1. **A connector that fails is saved all the same.** The blocked, missing and refused ones all became rows, and were tried again in the background. Only programs are verified before the save.
 2. **A standing approval outlives its connector.** DeepWiki was removed and another server added under the name `deepwiki`: the "always" on `deepwiki__ask_wiki_question` was still there.
 3. **So does a sign-in, and it is not tied to the address.** Read in the code, not run: `RemoveServer` deletes no grant, and `restoreTokenSource`

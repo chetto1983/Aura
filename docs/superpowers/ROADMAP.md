@@ -183,7 +183,8 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
     the releases (14). Its part about files closed the same day ([run](verification/2027-01-01-files-to-tools.md)). Upstream:
     issues #1159 and #1160, a comment on #1090 and pull request #1162. Look for the answers before the plan.
 17. **A connector of one person's own** (operator, 2027-01-01): a member adds an MCP server that only they see
-    ([spec](specs/2027-01-01-personal-connectors-design.md), a draft the operator has to approve). Owed first, on the lab VM: a member scans the WhatsApp code and installs a
+    ([spec](specs/2027-01-01-personal-connectors-design.md), a draft the operator has to approve). One server with each person's own account
+    already works ([run](verification/2027-01-01-two-accounts-one-server.md)). Owed first, on the lab VM: a member scans the WhatsApp code and installs a
     skill (the rest was [seen on a real stack](verification/2027-01-01-tools-for-members.md)).
 
 Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the order the same day.

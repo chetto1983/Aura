@@ -4,11 +4,13 @@ import (
 	"context"
 	"fmt"
 	"os/exec"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/mcp"
+	mcpmanager "github.com/chetto1983/aura/internal/mcp/manager"
 	"github.com/chetto1983/aura/internal/mcp/mcpenv"
 )
 
@@ -72,13 +74,13 @@ var mcpInstallGuard = prepareAndVerify
 
 // prepareAndVerify resolves server into the one that should be stored. For a stdio server it
 // prepares the environment, rewrites the launch, and refuses to return unless the result
-// completes an MCP handshake; box runs a box-runtime server's handshake in the caller's box. An HTTP server has nothing to prepare and keeps the existing
-// post-save probe, so this narrows to the class that was actually broken.
+// completes an MCP handshake; box runs a box-runtime server's handshake in the caller's box. An HTTP
+// server has nothing to prepare and is only verified (verifyRemote).
 //
 // The verification's own ProbeResult is returned, not discarded: it already dialled, completed
 // initialize and counted tools/list, and a caller that then probed again spawned the server a
-// second time to recompute a number this one had (audit A5). It is nil for the transports this
-// does not verify, which is the caller's signal to probe for itself.
+// second time to recompute a number this one had (audit A5). It is nil for a server this does not
+// verify, which is the caller's signal to probe for itself.
 func prepareAndVerify(ctx context.Context, p *mcpenv.Preparer, name string, server mcp.ManagedServer, box mcp.BoxLauncher) (mcp.ManagedServer, mcpenv.Report, *mcp.ProbeResult, error) {
 	// Refused before the handshake, not at the save: a box server's handshake runs in a box
 	// the agent's shell can read, so the secret the save refuses would already be in it.
@@ -86,7 +88,11 @@ func prepareAndVerify(ctx context.Context, p *mcpenv.Preparer, name string, serv
 		return mcp.ManagedServer{}, mcpenv.Report{}, nil, err
 	}
 	if serverType, _, _ := mcp.Classify(server); serverType != mcp.ServerTypeStdio {
-		return server, mcpenv.Report{}, nil, nil
+		probe, err := verifyRemote(ctx, name, server)
+		if err != nil {
+			return mcp.ManagedServer{}, mcpenv.Report{}, nil, err
+		}
+		return server, mcpenv.Report{}, probe, nil
 	}
 	// A box server's environment is the box: it fetches itself into the installing identity's
 	// caches on its first start there, so nothing is prepared on this host, and the handshake
@@ -112,6 +118,43 @@ func prepareAndVerify(ctx context.Context, p *mcpenv.Preparer, name string, serv
 			"verify %q: the server did not complete an MCP handshake, so it was not installed: %s", name, probe.Err)
 	}
 	return server, report, &probe, nil
+}
+
+// verifyRemote connects to a remote server before it is stored, and refuses one that cannot work.
+// Until 2027-01-01 the save came first: an address Aura blocks, a host that does not exist and a
+// refused key all became connectors, tried again in the background for ever.
+//
+// Two answers that are not a success are stored all the same, because what is missing comes after
+// the save: a server that asks for a sign-in, and one whose key is declared but not typed yet, as
+// mcp_server adds it. One of Aura's own sidecars is not asked: it may still be starting, and the
+// late mount waits for it.
+func verifyRemote(ctx context.Context, name string, server mcp.ManagedServer) (*mcp.ProbeResult, error) {
+	if mcpmanager.FirstPartyRecipe(server) {
+		return nil, nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, mcpProbeTimeout)
+	defer cancel()
+	probe := probeManagedMCPServer(ctx, name, server, nil)
+	asksForSignIn := probe.AuthRequired && !hasBearer(server.Env)
+	if probe.OK || asksForSignIn || hasUntypedCredential(server.Env) {
+		return &probe, nil
+	}
+	return nil, fmt.Errorf("verify %q: the server did not answer as an MCP server, so it was not installed: %s", name, probe.Err)
+}
+
+func hasBearer(env []string) bool {
+	return slices.ContainsFunc(env, func(entry string) bool {
+		key, value, _ := strings.Cut(entry, "=")
+		return key == mcp.BearerTokenEnvKey && value != ""
+	})
+}
+
+// hasUntypedCredential reports an entry with no value yet: empty, or a recipe's "${KEY}".
+func hasUntypedCredential(env []string) bool {
+	return slices.ContainsFunc(env, func(entry string) bool {
+		key, value, _ := strings.Cut(entry, "=")
+		return value == "" || value == "${"+key+"}"
+	})
 }
 
 // removePreparedEnv drops the environment an install materialised for name. It is best-effort

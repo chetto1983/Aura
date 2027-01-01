@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"strings"
 	"sync"
 	"time"
 
@@ -152,6 +153,7 @@ func (p *identitySessionPool) open(ctx context.Context, owner string) (*MountedS
 		return p.connect(pctx, hctx, o)
 	}
 	child = NewMountedServer(p.parent.name, open)
+	child.toolsVary = p.parent.toolsVary
 	child.setProcessContext(processCtx)
 	p.syncChild(child)
 
@@ -214,6 +216,25 @@ func (p *identitySessionPool) syncChildren() {
 	p.mu.Unlock()
 	for _, child := range children {
 		p.syncChild(child)
+	}
+}
+
+// drop closes the sessions of one identity, its workers' included: the next call opens another.
+func (p *identitySessionPool) drop(owner string) {
+	p.mu.Lock()
+	var gone []*identitySessionEntry
+	for key, entry := range p.entries {
+		if key == owner || strings.HasPrefix(key, owner+actorKeySeparator) {
+			gone = append(gone, entry)
+			delete(p.entries, key)
+		}
+	}
+	p.mu.Unlock()
+	for _, entry := range gone {
+		<-entry.ready
+		if entry.server != nil {
+			_ = entry.server.Close()
+		}
 	}
 }
 

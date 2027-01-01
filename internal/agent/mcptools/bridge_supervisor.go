@@ -98,9 +98,13 @@ type MountedServer struct {
 	deadErr           error // mutex-guarded, written only by watch()
 	toolSetDriftErr   error // sticky: once set, never cleared
 	acceptedToolNames map[string]struct{}
-	bridged           map[string]*bridgedTool
-	refreshHook       func()
-	processCtx        context.Context
+	// toolsVary is set for a remote server whose sessions are people's own accounts there: what a
+	// plan or a role lets one of them use differs, and is no drift. The registry holds the tools of
+	// the account the server was mounted with, and the server refuses a call its account cannot make.
+	toolsVary   bool
+	bridged     map[string]*bridgedTool
+	refreshHook func()
+	processCtx  context.Context
 
 	redialing         bool
 	redialDone        chan struct{}
@@ -362,6 +366,14 @@ func (s *MountedServer) toolIsReadOnly(name string) bool {
 	return ok && !bt.Spec().Mutating
 }
 
+// DropIdentity closes the sessions of one person, whose next call opens another with the account
+// they have by then. Everybody else's stay.
+func (s *MountedServer) DropIdentity(owner string) {
+	if s.identityPool != nil {
+		s.identityPool.drop(owner)
+	}
+}
+
 // Close is idempotent: it stops nothing explicitly (watch exits on its own once
 // session.Close's Wait() unblocks) and closes the underlying session.
 func (s *MountedServer) Close() error {
@@ -424,7 +436,7 @@ func sdkToolNameSet(advertised []*sdkmcp.Tool) map[string]struct{} {
 // (internal/agent/tools/spec.go:183-213), so a changed tool set can never be
 // re-registered into a live run; it can only be reported.
 func (s *MountedServer) validateToolSetLocked(advertised []*sdkmcp.Tool) error {
-	if len(s.acceptedToolNames) == 0 {
+	if s.toolsVary || len(s.acceptedToolNames) == 0 {
 		return nil
 	}
 	next := sdkToolNameSet(advertised)

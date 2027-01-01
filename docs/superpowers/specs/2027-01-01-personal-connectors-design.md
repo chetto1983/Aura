@@ -26,6 +26,9 @@ Di tutti
 - **Nobody else sees it**: not in their list, not in their chats, not among the tools their Aura can find.
 - **An administrator** chooses, when adding, between "Per me" and "Per tutti". The installation's connectors stay as they are.
 
+**When this is not needed.** If the administrator adds the server, each person already links their own account on it, and the accounts are separate
+([run](../verification/2027-01-01-two-accounts-one-server.md)). A personal connector is for a server only one person wants, or one reached with a personal key.
+
 ## Non-goals
 
 - **Sharing a connector with one other person.** LibreChat has it, off by default. Here it is "mine" or "everyone's".
@@ -75,19 +78,17 @@ is kept in memory by server name (locks, hosts, retries, late mounts) is keyed b
 
 ## How it runs
 
-- **Adding checks first** (measured: today a remote server that is blocked, missing or refused is saved all the same). Aura connects before it saves. A server that answers, or that asks
-  for a sign-in, is saved; anything else is refused with the reason in the page, and nothing is stored. The same is done for the installation's servers.
+- **Adding checks first**, as for the installation's servers since 2027-01-01 (`verifyRemote`): what does not answer and does not ask for a sign-in is refused with the reason.
 - **Mounting.** `liveMCPMount` mounts a personal server as its owner, into the owner's layer, through the code the installation's servers use. At boot each active
   person's connectors mount in the background with the late-mount retry. A turn never waits for one.
-  Today the servers mount one after the other, and one that is off delays all those behind it by 10 s. They are to mount side by side, a few at a time, or one person's broken
-  connector would delay everybody's.
+  They mount side by side, a few at a time (`mountDeferred`, 2027-01-01).
 - **Sessions** are already one per identity (`identitySessionPool`). Nothing changes.
 - **Deferred, always.** `grantLoadedSlot` gives two always-loaded places to the first small servers that mount. A personal one never asks for a place.
 - **Permissions.** The gateway reads the tier from the server's annotations, as for any connector.
 - **Scheduled work** resolves tools through `For(the task's identity)`. A job whose connector was removed fails and says which one is missing.
-- **A sign-in belongs to an address.** A stored grant is used only if its `ResourceURL` is the connector's. Today it is found by name alone.
+- **A sign-in belongs to an address**: a stored grant is used only at the one it was given for (2027-01-01).
 - **Removal** closes the session and deletes, in one transaction, the row, the OAuth grant, and the person's policies and standing approvals on `my_<name>__*`.
-  Measured: today nothing of this is deleted, and an "always" passes to the next server with the same name. The installation's connectors get the same cleaning, for everyone.
+  The installation's connectors do the same since 2027-01-01 (`changedHands`, `ForgetConsents`).
 - **Deprovisioning** unmounts the person's layer. The rows go with the identity.
 - **The ledger.** Adding, editing and removing write `aura.mcp_audit` with the person as actor, in the same transaction. The administrator's Registro shows that it happened and the
   name, never the key or the address.
@@ -146,9 +147,8 @@ Read from search results, not tried.
 
 ## Delivery
 
-One plan of six tasks, each seen working on the lab VM with **two people signed in** before the next.
-
-0. **What is wrong today, for every remote connector:** check before the save, clean on removal, a sign-in tied to its address, mounting side by side. It stands on its own and can land first.
+One plan of five tasks, each seen working on the lab VM with **two people signed in** before the next. What was wrong with every remote connector was fixed first, on
+2027-01-01 ([run](../verification/2027-01-01-two-accounts-one-server.md)).
 
 1. **The layer and the table.** A member adds a remote server with a key through the route; their Aura uses it in chat; the other person's `tool_search` does not find it.
 2. **The page.** "I tuoi" and "Di tutti", Aggiungi, the switch, the key, "Togli", "Per me / Per tutti" for an administrator.

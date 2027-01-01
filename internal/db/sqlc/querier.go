@@ -280,6 +280,9 @@ type Querier interface {
 	// Find the first committed review or user input on this branch. For a live send
 	// the caller can continue past a verified legacy catalog-only user row.
 	FindMessageReviewBoundary(ctx context.Context, arg FindMessageReviewBoundaryParams) (FindMessageReviewBoundaryRow, error)
+	// What the current identity answered for one server: their sign-in, their standing approvals and
+	// their per-tool choices. starts_with, not LIKE: a tool name is full of underscores.
+	ForgetMCPServerGrants(ctx context.Context, arg ForgetMCPServerGrantsParams) error
 	GetActivePasswordResetChallenge(ctx context.Context, identityID pgtype.UUID) (AuraPasswordResetChallenges, error)
 	GetAssetByObjectKey(ctx context.Context, arg GetAssetByObjectKeyParams) (AuraAssets, error)
 	GetAssetForIdentity(ctx context.Context, arg GetAssetForIdentityParams) (AuraAssets, error)
@@ -1030,6 +1033,9 @@ type Querier interface {
 	// The scope that took effect for an accepted call: a session or always grant can record less
 	// than the operator chose (gateway.RecordGrant), and the call's reservation reports this one.
 	SetToolApprovalScope(ctx context.Context, arg SetToolApprovalScopeParams) (int64, error)
+	// The RLS carrier of db.SetTxIdentity, for a transaction that holds only its Queries and has to
+	// act as one person after another.
+	SetTxCurrentIdentity(ctx context.Context, identityID string) error
 	// The durable intent of a delete. Stamping deleted_at hides the row from every identity-scoped
 	// read and every status write, so a job finishing on it later cannot bring it back;
 	// FinalizeAsset or MarkAssetDeleted then ends it once its object is gone.

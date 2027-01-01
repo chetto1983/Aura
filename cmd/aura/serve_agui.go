@@ -227,7 +227,7 @@ func wireAGUIServer(ctx context.Context, chat *chatEnv, store *cron.Store, sched
 		// browser and no identity, so an OAuth server is always dropped there. Without
 		// this the consent screen completed, the grant was stored, and the agent still had
 		// none of that server's tools until a restart nothing had asked for.
-		authService.OnAuthorized(live.Mount)
+		authService.OnAuthorized(live.Authorized)
 		aguiServer.SetMCPAuthorizations(authService)
 		// The CRM's REST calls beside its MCP route (import, stages, fields), on the same grant.
 		crmURL, admins := sidecarurl.CRM(), crmAdmins(chat.identity)

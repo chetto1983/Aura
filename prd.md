@@ -6573,6 +6573,15 @@ No installation runs it yet.
 - **Not proved:** another model than `mistralai/mistral-5-flash`; requests nobody had read before the texts were written; a person's voice through the phone (five requests
   spoken by a computer: four right, one lost to a word misheard).
 
+**One remote server, each person's own account (operator, 2027-01-01).** The administrator adds a remote MCP server once and each person links
+their own account there; a call carries the caller's sign-in and nobody else's. Measured with two people on two accounts
+([run](docs/superpowers/verification/2027-01-01-two-accounts-one-server.md)): the sessions were already separate, but the server was unmounted for
+everybody at the first restart after the second person linked theirs, linking ended the calls others had under way, and two accounts with different tools shut
+one person out. All three are fixed. The same day, for every remote server: it is connected to before it is stored; what people answered for a name
+(sign-in, standing approvals, per-tool choices) is deleted when the server behind the name changes; a sign-in is used only at the address it was given for; and
+the deferred mounts run side by side, Aura's own sidecars first. Not measured: a real provider, the lab VM. A server reached with a key typed by the administrator
+still has one account for everybody, and the tool list is that of the account it was mounted with.
+
 ## 14. Skills and sharing
 
 Postgres owns catalog and grants; filesystem roots hold bodies. Names are owner-scoped.

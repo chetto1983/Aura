@@ -102,13 +102,15 @@ func TestMCPInstallRefusesAKeyARemoteRecipeIgnores(t *testing.T) {
 // The remote install the cockpit previews as `aura mcp add <name> --url <url>` runs and stores
 // the server the cockpit would.
 func TestMCPAddURLStoresARemoteServer(t *testing.T) {
+	withLoopbackMCPEgress(t)
 	withMemoryMCPRegistry(t)
+	address := newRemoteMCP(t, anyone).URL + "/mcp"
 	var out bytes.Buffer
-	if err := runMCPCommand(context.Background(), nil, []string{"add", "gh", "--url", "https://mcp.example.test/mcp"}, &out); err != nil {
+	if err := runMCPCommand(context.Background(), nil, []string{"add", "gh", "--url", address}, &out); err != nil {
 		t.Fatalf("mcp add --url: %v", err)
 	}
 	server, ok := readMCPRegistry(t).MCPServers["gh"]
-	if !ok || server.URL != "https://mcp.example.test/mcp" || server.Type != mcp.ServerTypeStreamableHTTP {
+	if !ok || server.URL != address || server.Type != mcp.ServerTypeStreamableHTTP {
 		t.Fatalf("stored %#v", server)
 	}
 	if kind, trust, _ := mcp.Classify(server); kind != mcp.ServerTypeStreamableHTTP || trust != mcp.TrustRemoteHTTP {

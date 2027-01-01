@@ -129,10 +129,10 @@ func restartedMount(t *testing.T, stored *fakeGrantStore, servers map[string]mcp
 	return live, clock
 }
 
-func storeGrant(t *testing.T, stored *fakeGrantStore, person, server, token string) {
+func storeGrant(t *testing.T, stored *fakeGrantStore, person, server, address, token string) {
 	t.Helper()
 	err := stored.Save(identityctx.WithIdentityID(t.Context(), person), mcpoauth.Grant{
-		ServerName: server, AccessToken: token, TokenType: "Bearer",
+		ServerName: server, ResourceURL: address, AccessToken: token, TokenType: "Bearer",
 		ClientInfo: []byte(`{"client_id":"aura","token_endpoint":"http://127.0.0.1:1/token"}`),
 	})
 	if err != nil {
@@ -254,7 +254,7 @@ func TestAMountWithNoGrantStillResolvesEachPersonsOwn(t *testing.T) {
 	if !ok {
 		t.Fatal("the server's tool is not registered")
 	}
-	storeGrant(t, stored, secondUserIdentity, "linear", "second-token")
+	storeGrant(t, stored, secondUserIdentity, "linear", remote.URL+"/mcp", "second-token")
 
 	for _, call := range []struct{ person, header string }{
 		{secondUserIdentity, "Bearer second-token"},
@@ -276,29 +276,13 @@ func TestARestartMountsWithTheOneStoredGrant(t *testing.T) {
 	remote := newRemoteMCP(t, func(r *http.Request) bool { return r.Header.Get("Authorization") == "Bearer second-token" })
 	servers := map[string]mcp.ManagedServer{"linear": remote.managed()}
 	stored := newFakeGrantStore()
-	storeGrant(t, stored, secondUserIdentity, "linear", "second-token")
+	storeGrant(t, stored, secondUserIdentity, "linear", remote.URL+"/mcp", "second-token")
 	live, _ := restartedMount(t, stored, servers)
 
 	live.mountDeferred(t.Context(), servers)
 
 	if _, owner := live.OwnedHost("linear"); !live.Mounted("linear") || owner != secondUserIdentity {
 		t.Fatalf("mounted %v as %q, want it as the person who authorized it", live.Mounted("linear"), owner)
-	}
-}
-
-// Two people's grants are nobody's to choose between, which is not the same as no grant.
-func TestARestartStillRefusesTwoOwners(t *testing.T) {
-	remote := newRemoteMCP(t, anyone)
-	servers := map[string]mcp.ManagedServer{"linear": remote.managed()}
-	stored := newFakeGrantStore()
-	storeGrant(t, stored, firstUserIdentity, "linear", "first-token")
-	storeGrant(t, stored, secondUserIdentity, "linear", "second-token")
-	live, _ := restartedMount(t, stored, servers)
-
-	live.mountDeferred(t.Context(), servers)
-
-	if got := remote.requests(); got != 0 || live.Mounted("linear") {
-		t.Fatalf("requests = %d, mounted %v; want the server left alone", got, live.Mounted("linear"))
 	}
 }
 
@@ -316,12 +300,8 @@ func TestMountOwnerBindsNobodyWhenItCannotTell(t *testing.T) {
 
 type unreadableOwners struct{ err error }
 
-func (u unreadableOwners) OwnersOf(context.Context, string, []string) ([]string, error) {
+func (u unreadableOwners) OwnersOf(context.Context, string, string, []string) ([]string, error) {
 	return nil, u.err
-}
-
-func (u unreadableOwners) OwnerOf(context.Context, string, []string) (string, error) {
-	return "", u.err
 }
 
 // A tool is registered under its server's name with the characters a model refuses replaced.

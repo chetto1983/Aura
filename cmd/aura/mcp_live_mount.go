@@ -4,11 +4,12 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"sort"
+	"slices"
 	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"golang.org/x/sync/errgroup"
 
 	"github.com/chetto1983/aura/internal/agent/mcptools"
 	"github.com/chetto1983/aura/internal/agent/tools"
@@ -135,34 +136,54 @@ func (m *liveMCPMount) StartReconnect(ctx context.Context, pool *pgxpool.Pool) {
 	}()
 }
 
+// mountsAtOnce bounds the deferred mounts under way at the same time.
+const mountsAtOnce = 4
+
+// mountDeferred mounts Aura's own sidecars, then everybody else's servers, each group side by side:
+// one after the other, a server that is off held back all those behind it for its whole timeout
+// (21 s for the third of three, 2027-01-01). Aura's own go first because the always-loaded places
+// are given in the order servers mount (grantLoadedSlot), and memory must find one.
 func (m *liveMCPMount) mountDeferred(ctx context.Context, policies map[string]mcp.ManagedServer) {
-	for _, name := range deferredOAuthMountNames(policies) {
-		ownerCtx, err := m.ownerContext(ctx, name, policies[name])
-		if err != nil {
-			slog.Warn("mcp oauth: could not resolve the grant owner", "server", redact.Line(name), "err", err)
-			ownerCtx = ctx
+	own, others := deferredOAuthMountNames(policies)
+	for _, names := range [][]string{own, others} {
+		var group errgroup.Group
+		group.SetLimit(mountsAtOnce)
+		for _, name := range names {
+			group.Go(func() error {
+				m.mountDeferredOne(ctx, name, policies[name])
+				return nil
+			})
 		}
-		if identityctx.IdentityID(ownerCtx) == "" {
-			// SAY SO. This skip used to be a bare `continue`, and resolveMCPOwner is silent
-			// about a missing grant too, so a server that never mounted produced no line at
-			// all -- not "mounted", not "mount failed", nothing. On 2026-08-31 that cost a
-			// live afternoon: memory was absent from the registry, the daemon sat unhealthy
-			// on "required memory capability is not mounted", and the only evidence of WHY
-			// was in the conversation rows, where the agent had asked tool_search for
-			// memory_recall three times and been told it is not a registered tool.
-			// A capability silently missing from the manifest is the one failure the
-			// model cannot route around, so it costs one WARN.
-			slog.Warn("mcp oauth: no grant owner resolved — server NOT mounted, its tools are absent from the agent registry",
-				"server", redact.Line(name))
-			continue
-		}
-		policy, timeout := mcpMountRetryPolicy(), mcpMountTimeout()
-		if mountsWithoutGrant(ownerCtx) {
-			policy, timeout = mcptools.MountRetryPolicy{Attempts: 1}, requestMountTimeout
-		}
-		if err := m.mountFresh(ownerCtx, name, policy, timeout); err != nil && !lateMountEnds(err) {
-			m.scheduleLateMount(ctx, name)
-		}
+		_ = group.Wait()
+	}
+}
+
+func (m *liveMCPMount) mountDeferredOne(ctx context.Context, name string, server mcp.ManagedServer) {
+	ownerCtx, err := m.ownerContext(ctx, name, server)
+	if err != nil {
+		slog.Warn("mcp oauth: could not resolve the grant owner", "server", redact.Line(name), "err", err)
+		ownerCtx = ctx
+	}
+	if identityctx.IdentityID(ownerCtx) == "" {
+		// SAY SO. This skip used to be a bare `continue`, and resolveMCPOwner is silent
+		// about a missing grant too, so a server that never mounted produced no line at
+		// all -- not "mounted", not "mount failed", nothing. On 2026-08-31 that cost a
+		// live afternoon: memory was absent from the registry, the daemon sat unhealthy
+		// on "required memory capability is not mounted", and the only evidence of WHY
+		// was in the conversation rows, where the agent had asked tool_search for
+		// memory_recall three times and been told it is not a registered tool.
+		// A capability silently missing from the manifest is the one failure the
+		// model cannot route around, so it costs one WARN.
+		slog.Warn("mcp oauth: no grant owner resolved — server NOT mounted, its tools are absent from the agent registry",
+			"server", redact.Line(name))
+		return
+	}
+	policy, timeout := mcpMountRetryPolicy(), mcpMountTimeout()
+	if mountsWithoutGrant(ownerCtx) {
+		policy, timeout = mcptools.MountRetryPolicy{Attempts: 1}, requestMountTimeout
+	}
+	if err := m.mountFresh(ownerCtx, name, policy, timeout); err != nil && !lateMountEnds(err) {
+		m.scheduleLateMount(ctx, name)
 	}
 }
 
@@ -183,22 +204,20 @@ func (m *liveMCPMount) mountFresh(ctx context.Context, name string, policy mcpto
 	return m.mountHeld(ctx, name, server, policy, timeout)
 }
 
-func deferredOAuthMountNames(policies map[string]mcp.ManagedServer) []string {
-	names := make([]string, 0, len(policies))
+// deferredOAuthMountNames lists the servers boot deferred: Aura's own sidecars, and the others.
+func deferredOAuthMountNames(policies map[string]mcp.ManagedServer) (own, others []string) {
 	for name, server := range policies {
-		if deferredOAuthMount(server) {
-			names = append(names, name)
+		switch {
+		case !deferredOAuthMount(server):
+		case mcpmanager.FirstPartyRecipe(server):
+			own = append(own, name)
+		default:
+			others = append(others, name)
 		}
 	}
-	sort.Slice(names, func(i, j int) bool {
-		firstI := mcpmanager.FirstPartyRecipe(policies[names[i]])
-		firstJ := mcpmanager.FirstPartyRecipe(policies[names[j]])
-		if firstI != firstJ {
-			return firstI
-		}
-		return names[i] < names[j]
-	})
-	return names
+	slices.Sort(own)
+	slices.Sort(others)
+	return own, others
 }
 
 // requestMountTimeout bounds MountNow's single handshake. Shotstack's hosted MCP needed more
@@ -252,6 +271,29 @@ func (m *liveMCPMount) renewFirstPartyGrant(ctx context.Context) {
 // transport is given. That is the same split boot makes between handshakeCtx and ctx.
 func (m *liveMCPMount) Mount(ctx context.Context, name string, server mcp.ManagedServer) {
 	_ = m.mount(ctx, name, server, mcpMountRetryPolicy(), mcpMountTimeout())
+}
+
+// Authorized gives the server the account the person on ctx has just linked. A server mounted with
+// somebody else's account stays mounted, and only the sessions of this person are opened again: a
+// fresh mount ended the calls the others had under way (2027-01-01). Any other is mounted, by this
+// account: one not up yet, one mounted with nobody's, whose tool list may have been the public one,
+// and one mounted with this person's own.
+func (m *liveMCPMount) Authorized(ctx context.Context, name string, server mcp.ManagedServer) {
+	if host, owner := m.OwnedHost(name); host != nil && owner != identityctx.IdentityID(ctx) && holdsGrant(ctx, owner, name, server) {
+		host.DropIdentity(identityctx.IdentityID(ctx))
+		return
+	}
+	m.Mount(ctx, name, server)
+}
+
+func holdsGrant(ctx context.Context, person, name string, server mcp.ManagedServer) bool {
+	ctx = identityctx.WithIdentityID(ctx, person)
+	store := runtimeMCPOAuth(ctx).Store
+	if store == nil {
+		return false
+	}
+	grant, err := store.Load(ctx, name)
+	return err == nil && grant.RefusedAt.IsZero() && grant.For(server.URL)
 }
 
 var errLiveMountClosed = errors.New("mcp live mount is closed")

@@ -205,6 +205,7 @@ func openIdentityScopedMount(processCtx, handshakeCtx context.Context, reg *tool
 	pool := newIdentitySessionPool(parent, connect, procCtx)
 	pool.firstStart = firstStart
 	parent.identityPool = pool
+	parent.toolsVary = policy.accounts
 	parent.files = opts.Files
 	parent.browser = opts.Browser
 	parent.browserBox = opts.BrowserBox

@@ -263,6 +263,9 @@ func (p *persistingTokenSource) reload() error {
 			"server", p.name, "error", err)
 		return nil
 	}
+	if !grant.For(p.resourceURL) {
+		return fmt.Errorf("%w: %s", ErrOAuthAuthorizationRequired, p.name)
+	}
 	if grant.AccessToken == p.last {
 		return nil
 	}
@@ -274,7 +277,6 @@ func (p *persistingTokenSource) reload() error {
 	}
 	p.inner = refreshingTokenSource(p.ctx, client.oauth2Config(), tokenFrom(grant))
 	p.client = client
-	p.resourceURL = grant.ResourceURL
 	p.last = grant.AccessToken
 	return nil
 }
@@ -306,9 +308,9 @@ func detachedForRefresh(ctx context.Context) context.Context {
 // restoreTokenSource turns a stored grant into the SDK's InitialTokenSource, which is
 // what stops a mount from opening a browser for an identity that already authorized.
 //
-// It returns (nil, nil) — meaning "let the SDK run the flow" — for the three cases that
-// are normal rather than broken: no grant, a grant with no token endpoint (nothing to
-// refresh against), and a grant whose client blob no longer parses. The last one is a
+// It returns (nil, nil) — meaning "let the SDK run the flow" — for the four cases that
+// are normal rather than broken: no grant, a grant given for another address, a grant with
+// no token endpoint (nothing to refresh against), and a grant whose client blob no longer parses. The last one is a
 // deliberate downgrade to re-authorization instead of an error: a corrupt blob is
 // recoverable by asking the human, and failing the mount instead would strand the
 // identity with no way back.
@@ -320,7 +322,7 @@ func detachedForRefresh(ctx context.Context) context.Context {
 // default path, and its failure mode here is a 401 that triggers a full, working
 // re-authorization. The indicator is stored anyway (Grant.ResourceURL) so closing that
 // gap later is code, not a migration.
-func restoreTokenSource(ctx context.Context, serverName string, store GrantStore, httpClient *http.Client, logger *slog.Logger) (oauth2.TokenSource, error) {
+func restoreTokenSource(ctx context.Context, serverName, resourceURL string, store GrantStore, httpClient *http.Client, logger *slog.Logger) (oauth2.TokenSource, error) {
 	grant, err := store.Load(ctx, serverName)
 	if errors.Is(err, mcpoauth.ErrNoGrant) {
 		return nil, nil
@@ -329,6 +331,11 @@ func restoreTokenSource(ctx context.Context, serverName string, store GrantStore
 		return nil, err
 	}
 	log := resolveLogger(logger)
+	if !grant.For(resourceURL) {
+		log.Warn("mcp oauth: the stored grant is for another address, re-authorization required",
+			"server", redact.Line(serverName))
+		return nil, nil
+	}
 	rc, err := decodeResolvedClient(grant.ClientInfo)
 	if err != nil {
 		log.Warn("mcp oauth: stored client is unreadable, re-authorization required",
@@ -353,14 +360,14 @@ func restoreTokenSource(ctx context.Context, serverName string, store GrantStore
 	source := refreshingTokenSource(detached, rc.oauth2Config(), tok)
 	// Seeded with the token just loaded so a mount that never refreshes does not write
 	// the row back unchanged on its first call.
-	return newPersistingTokenSource(detached, source, serverName, grant.ResourceURL, rc, store, log, grant.AccessToken, true), nil
+	return newPersistingTokenSource(detached, source, serverName, resourceURL, rc, store, log, grant.AccessToken, true), nil
 }
 
 // StoredOAuthAccessToken resolves the current bearer from the same identity-scoped
 // grant and refresh path used by an MCP session. It exists for adjacent HTTP surfaces
 // exposed by the same resource server, so they cannot grow a second credential model.
-func StoredOAuthAccessToken(ctx context.Context, serverName string, store GrantStore, egress EgressPolicy, logger *slog.Logger) (string, error) {
-	source, err := restoreTokenSource(ctx, serverName, store, oauthHTTPClient(egress), logger)
+func StoredOAuthAccessToken(ctx context.Context, serverName, resourceURL string, store GrantStore, egress EgressPolicy, logger *slog.Logger) (string, error) {
+	source, err := restoreTokenSource(ctx, serverName, resourceURL, store, oauthHTTPClient(egress), logger)
 	if err != nil {
 		return "", err
 	}

@@ -194,43 +194,25 @@ func TestDeferredOAuthMountsPrioritizeFirstPartyServers(t *testing.T) {
 		"a-remote": remote,
 	}
 
-	got := deferredOAuthMountNames(policies)
-	want := []string{"memory", "a-remote", "z-remote"}
-	if !slices.Equal(got, want) {
-		t.Fatalf("mount order = %v, want first-party servers before remote servers %v", got, want)
+	own, others := deferredOAuthMountNames(policies)
+	if !slices.Equal(own, []string{"memory"}) || !slices.Equal(others, []string{"a-remote", "z-remote"}) {
+		t.Fatalf("groups = %v then %v, want Aura's own sidecar before the remote servers", own, others)
 	}
 }
 
-type fakeOwnerStore struct {
-	owners     []string
-	ownerOfHit int
-}
+type fakeOwnerStore struct{ owners []string }
 
-func (f *fakeOwnerStore) OwnersOf(_ context.Context, serverName string, candidates []string) ([]string, error) {
-	out := make([]string, 0, len(f.owners))
+func (f *fakeOwnerStore) OwnersOf(_ context.Context, serverName, _ string, candidates []string) ([]string, error) {
+	var out []string
 	for _, candidate := range candidates {
-		for _, owner := range f.owners {
-			if candidate == owner {
-				out = append(out, candidate)
-			}
+		if slices.Contains(f.owners, candidate) {
+			out = append(out, candidate)
 		}
 	}
 	if len(out) == 0 {
 		return nil, fmt.Errorf("%w: %q", mcpoauth.ErrNoGrant, serverName)
 	}
 	return out, nil
-}
-
-func (f *fakeOwnerStore) OwnerOf(ctx context.Context, serverName string, candidates []string) (string, error) {
-	f.ownerOfHit++
-	owners, err := f.OwnersOf(ctx, serverName, candidates)
-	if err != nil {
-		return "", err
-	}
-	if len(owners) > 1 {
-		return "", fmt.Errorf("%w: %q", mcpoauth.ErrAmbiguousOwner, serverName)
-	}
-	return owners[0], nil
 }
 
 func firstPartyMemoryServer(t *testing.T) mcp.ManagedServer {
@@ -256,30 +238,8 @@ func TestFirstPartyMountSurvivesSeveralGrantOwners(t *testing.T) {
 	if owner != oldest {
 		t.Fatalf("owner = %q, want the oldest identity %q", owner, oldest)
 	}
-	if store.ownerOfHit != 0 {
-		t.Fatal("a first-party server must not go through the single-owner lookup")
-	}
 	if _, err := mcpGrantOwner(context.Background(), store, "memory", firstPartyMemoryServer(t), []string{"33333333-3333-4333-8333-333333333333"}); !errors.Is(err, mcpoauth.ErrNoGrant) {
 		t.Fatalf("err = %v, want ErrNoGrant when nobody holds one", err)
-	}
-}
-
-// The ambiguity refusal is what stops one person's remote tools running on another
-// person's token, and it must stay exactly as it was for everything Aura does not ship.
-func TestThirdPartyMountStillRefusesTwoGrantOwners(t *testing.T) {
-	const first, second = "b130c94d-a213-463a-a797-ec124104363a", "9f1c0f2e-1111-4b2a-9d3e-0f0a0b0c0d0e"
-	store := &fakeOwnerStore{owners: []string{first, second}}
-	remote := mcp.ManagedServer{
-		Type: mcp.ServerTypeStreamableHTTP, URL: "https://mcp.linear.app/mcp",
-		Source: "manual", Trust: mcp.ManagedTrust{Class: mcp.TrustRemoteHTTP},
-	}
-
-	if _, err := mcpGrantOwner(context.Background(), store, "linear", remote, []string{first, second}); !errors.Is(err, mcpoauth.ErrAmbiguousOwner) {
-		t.Fatalf("err = %v, want ErrAmbiguousOwner", err)
-	}
-	owner, err := mcpGrantOwner(context.Background(), store, "linear", remote, []string{first})
-	if err != nil || owner != first {
-		t.Fatalf("mcpGrantOwner = (%q, %v), want (%q, nil)", owner, err, first)
 	}
 }
 

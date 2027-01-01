@@ -146,7 +146,7 @@ func oauthHandlerFor(ctx context.Context, name string, server ManagedServer, set
 	// honours (a moved metadata document, a revoked refresh token) would then fail the very
 	// session meant to replace it.
 	if o.Store != nil && o.Fetcher == nil {
-		initial, err := restoreTokenSource(ctx, name, o.Store, build.client, build.log)
+		initial, err := restoreTokenSource(ctx, name, build.resourceURL, o.Store, build.client, build.log)
 		if err != nil {
 			return nil, err
 		}

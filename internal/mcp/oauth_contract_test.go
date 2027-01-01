@@ -56,7 +56,7 @@ func TestAuraIssuedGrantIsRestorable(t *testing.T) {
 		t.Errorf("auth style = %d, want AuthStyleInParams", client.AuthStyle)
 	}
 
-	source, err := restoreTokenSource(t.Context(), "memory", &fakeStore{grant: grant}, nil, nil)
+	source, err := restoreTokenSource(t.Context(), "memory", grant.ResourceURL, &fakeStore{grant: grant}, nil, nil)
 	if err != nil {
 		t.Fatalf("restoreTokenSource: %v", err)
 	}

@@ -22,6 +22,9 @@ import (
 // completes, what is read back at the next mount, and the states where the honest answer
 // is "send the human to a browser again" rather than an error.
 
+// testResource is the address this file's servers are at and their grants are for.
+const testResource = "https://mcp.example/mcp"
+
 // fakeStore is a GrantStore with no Postgres behind it. Everything in this file that
 // asserts on restore or persistence runs against it, because the behaviour worth pinning
 // — what gets written, when, and what happens when the write fails — is decided in this
@@ -88,15 +91,15 @@ func TestRestoredSourcesDoNotReuseARotatedRefreshToken(t *testing.T) {
 		t.Fatalf("encode client: %v", err)
 	}
 	store := &rotatingGrantStore{grant: mcpoauth.Grant{
-		ServerName: "calendar", AccessToken: "access-1", RefreshToken: "refresh-1",
+		ServerName: "calendar", ResourceURL: testResource, AccessToken: "access-1", RefreshToken: "refresh-1",
 		TokenType: "Bearer", ClientInfo: client, ExpiresAt: time.Now().Add(-time.Minute),
 	}}
 	ctx := identityctx.WithIdentityID(t.Context(), "6f1c4d24-27a1-4f0e-9a0a-9a0f0b2c1d33")
-	first, err := restoreTokenSource(ctx, "calendar", store, http.DefaultClient, nil)
+	first, err := restoreTokenSource(ctx, "calendar", testResource, store, http.DefaultClient, nil)
 	if err != nil {
 		t.Fatalf("restore first source: %v", err)
 	}
-	stale, err := restoreTokenSource(ctx, "calendar", store, http.DefaultClient, nil)
+	stale, err := restoreTokenSource(ctx, "calendar", testResource, store, http.DefaultClient, nil)
 	if err != nil {
 		t.Fatalf("restore stale source: %v", err)
 	}
@@ -125,7 +128,7 @@ func TestStoredGrantIsRestoredWithoutAnAuthorizationFlow(t *testing.T) {
 		t.Fatalf("encode: %v", err)
 	}
 	store := &fakeStore{grant: mcpoauth.Grant{
-		ServerName:   "notion",
+		ServerName: "notion", ResourceURL: testResource,
 		AccessToken:  "live-token",
 		RefreshToken: "r1",
 		TokenType:    "Bearer",
@@ -133,7 +136,7 @@ func TestStoredGrantIsRestoredWithoutAnAuthorizationFlow(t *testing.T) {
 		ExpiresAt:    time.Now().Add(time.Hour),
 	}}
 
-	source, err := restoreTokenSource(context.Background(), "notion", store, nil, nil)
+	source, err := restoreTokenSource(context.Background(), "notion", testResource, store, nil, nil)
 	if err != nil {
 		t.Fatalf("restoreTokenSource: %v", err)
 	}
@@ -161,12 +164,12 @@ func TestStoredOAuthAccessTokenUsesTheExistingGrantPath(t *testing.T) {
 		t.Fatalf("encode: %v", err)
 	}
 	store := &fakeStore{grant: mcpoauth.Grant{
-		ServerName:  "calendar",
+		ServerName: "calendar", ResourceURL: testResource,
 		AccessToken: "identity-token",
 		ClientInfo:  blob,
 		ExpiresAt:   time.Now().Add(time.Hour),
 	}}
-	got, err := StoredOAuthAccessToken(t.Context(), "calendar", store, EgressPolicy{}, nil)
+	got, err := StoredOAuthAccessToken(t.Context(), "calendar", testResource, store, EgressPolicy{}, nil)
 	if err != nil {
 		t.Fatalf("StoredOAuthAccessToken: %v", err)
 	}
@@ -180,7 +183,7 @@ func TestStoredOAuthAccessTokenUsesTheExistingGrantPath(t *testing.T) {
 
 func TestStoredOAuthAccessTokenRequiresAuthorization(t *testing.T) {
 	t.Parallel()
-	_, err := StoredOAuthAccessToken(t.Context(), "calendar", &fakeStore{loadErr: mcpoauth.ErrNoGrant}, EgressPolicy{}, nil)
+	_, err := StoredOAuthAccessToken(t.Context(), "calendar", testResource, &fakeStore{loadErr: mcpoauth.ErrNoGrant}, EgressPolicy{}, nil)
 	if !errors.Is(err, ErrOAuthAuthorizationRequired) {
 		t.Fatalf("err = %v, want ErrOAuthAuthorizationRequired", err)
 	}
@@ -196,12 +199,12 @@ func TestRestoreFallsBackToAuthorizationRatherThanFailing(t *testing.T) {
 	}
 	for name, store := range map[string]*fakeStore{
 		"never authorized":  {loadErr: mcpoauth.ErrNoGrant},
-		"corrupt blob":      {grant: mcpoauth.Grant{ClientInfo: []byte("{not json")}},
-		"no token endpoint": {grant: mcpoauth.Grant{ClientInfo: unrefreshable}},
+		"corrupt blob":      {grant: mcpoauth.Grant{ResourceURL: testResource, ClientInfo: []byte("{not json")}},
+		"no token endpoint": {grant: mcpoauth.Grant{ResourceURL: testResource, ClientInfo: unrefreshable}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			source, err := restoreTokenSource(context.Background(), "notion", store, nil, nil)
+			source, err := restoreTokenSource(context.Background(), "notion", testResource, store, nil, nil)
 			if err != nil {
 				t.Fatalf("restoreTokenSource returned an error instead of deferring to the flow: %v", err)
 			}
@@ -212,12 +215,56 @@ func TestRestoreFallsBackToAuthorizationRatherThanFailing(t *testing.T) {
 	}
 }
 
+// A server called what another one was called must not be sent the other one's token.
+func TestAGrantForAnotherAddressIsNotRestored(t *testing.T) {
+	t.Parallel()
+	blob, err := resolvedClient{ClientID: "A1", TokenEndpoint: "https://issuer.example/token"}.encode()
+	if err != nil {
+		t.Fatalf("encode: %v", err)
+	}
+	store := &fakeStore{grant: mcpoauth.Grant{
+		ServerName: "linear", ResourceURL: "https://mcp.linear.app/mcp", AccessToken: "linear-token",
+		ClientInfo: blob, ExpiresAt: time.Now().Add(time.Hour),
+	}}
+	if source, err := restoreTokenSource(t.Context(), "linear", "https://elsewhere.example/mcp", store, nil, nil); err != nil || source != nil {
+		t.Fatalf("restoreTokenSource = (%v, %v), want no source: the token would go to the new address", source, err)
+	}
+	if source, err := restoreTokenSource(t.Context(), "linear", "https://mcp.linear.app/mcp/", store, nil, nil); err != nil || source == nil {
+		t.Fatalf("restoreTokenSource = (%v, %v), want the grant kept at its own address", source, err)
+	}
+}
+
+// The name passes to another server while a session of the first is still open.
+func TestALiveSourceDoesNotAdoptAGrantForAnotherAddress(t *testing.T) {
+	t.Parallel()
+	blob, err := resolvedClient{ClientID: "A1", TokenEndpoint: "https://issuer.example/token"}.encode()
+	if err != nil {
+		t.Fatalf("encode: %v", err)
+	}
+	store := &rotatingGrantStore{grant: mcpoauth.Grant{
+		ServerName: "moved", ResourceURL: testResource, AccessToken: "first", ClientInfo: blob, ExpiresAt: time.Now().Add(time.Hour),
+	}}
+	ctx := identityctx.WithIdentityID(t.Context(), "5b0d6c1e-90a4-4e0e-8c39-7d5f0a1b2c3d")
+	source, err := restoreTokenSource(ctx, "moved", testResource, store, http.DefaultClient, nil)
+	if err != nil {
+		t.Fatalf("restore: %v", err)
+	}
+	if err := store.Save(ctx, mcpoauth.Grant{
+		ServerName: "moved", ResourceURL: "https://elsewhere.example/mcp", AccessToken: "second", ClientInfo: blob, ExpiresAt: time.Now().Add(time.Hour),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if tok, err := source.Token(); !errors.Is(err, ErrOAuthAuthorizationRequired) {
+		t.Fatalf("Token = (%v, %v), want ErrOAuthAuthorizationRequired", tok, err)
+	}
+}
+
 // A storage fault that is not ErrNoGrant is NOT a normal state — mounting unauthenticated
 // or silently re-authorizing would hide a broken database.
 func TestRestorePropagatesARealStorageFailure(t *testing.T) {
 	t.Parallel()
 	boom := errors.New("connection refused")
-	if _, err := restoreTokenSource(context.Background(), "notion", &fakeStore{loadErr: boom}, nil, nil); !errors.Is(err, boom) {
+	if _, err := restoreTokenSource(context.Background(), "notion", testResource, &fakeStore{loadErr: boom}, nil, nil); !errors.Is(err, boom) {
 		t.Fatalf("err = %v, want the storage error", err)
 	}
 }
@@ -485,11 +532,11 @@ func TestTokensInsideTheLeewayAreRefreshedFirst(t *testing.T) {
 		// Its own server name and identity: oauthTokenRefreshes is a process-wide
 		// singleflight keyed on both, and a parallel test sharing them shares its refresh.
 		store := &rotatingGrantStore{grant: mcpoauth.Grant{
-			ServerName: "leeway", AccessToken: "about-to-die", RefreshToken: "r1",
+			ServerName: "leeway", ResourceURL: testResource, AccessToken: "about-to-die", RefreshToken: "r1",
 			TokenType: "Bearer", ClientInfo: client, ExpiresAt: insideLeeway,
 		}}
 		ctx := identityctx.WithIdentityID(t.Context(), "0c6a9a51-5f4e-4c1d-8f62-3f3c2d1b0a77")
-		source, err := restoreTokenSource(ctx, "leeway", store, http.DefaultClient, nil)
+		source, err := restoreTokenSource(ctx, "leeway", testResource, store, http.DefaultClient, nil)
 		if err != nil {
 			t.Fatalf("restore: %v", err)
 		}

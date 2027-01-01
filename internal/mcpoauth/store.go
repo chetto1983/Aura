@@ -42,10 +42,6 @@ const keyDerivationInfo = "aura-mcp-oauth-identity-key-v1"
 // mounting the server unauthenticated.
 var ErrNoGrant = errors.New("mcpoauth: no grant for this identity and server")
 
-// ErrAmbiguousOwner reports that more than one identity has authorized the same server, so
-// a single process-wide mount cannot be attributed to either.
-var ErrAmbiguousOwner = errors.New("mcpoauth: more than one identity has authorized this server")
-
 // Grant is one decrypted OAuth grant, in memory only.
 //
 // ClientInfo carries the dynamic-client-registration result when the authorization server
@@ -77,6 +73,14 @@ func (g Grant) Expired(now time.Time, leeway time.Duration) bool {
 	}
 	return !now.Add(leeway).Before(g.ExpiresAt)
 }
+
+// For reports whether the grant was given for the server at resourceURL. The store finds a grant by
+// the server's name, and a name can pass to another server: its tokens must not go there.
+func (g Grant) For(resourceURL string) bool {
+	return sameResource(g.ResourceURL) == sameResource(resourceURL)
+}
+
+func sameResource(raw string) string { return strings.TrimRight(strings.TrimSpace(raw), "/") }
 
 // Store reads and writes grants for the identity carried on the request context.
 type Store struct {
@@ -331,61 +335,37 @@ func timestamptz(t time.Time) pgtype.Timestamptz {
 	return pgtype.Timestamptz{Time: t.UTC(), Valid: true}
 }
 
-// OwnerOf reports which of candidates holds a grant for serverName.
+// OwnersOf returns every candidate holding a grant for serverName at resourceURL, or ErrNoGrant
+// when none does: those whose grant still works first, each group in the order given.
 //
-// It exists because process boot has no identity and the grants are per-identity. LibreChat
-// never needs this: everything there happens inside a request, so getOAuthTokens() always
-// has a userId to load with (MCPConnectionFactory.discoverToolsInternal). Aura mounts at
-// boot as well, and a server the human already authorized must come back after a restart
-// rather than demand a second consent — so the identity is resolved from the grant instead
-// of from a request.
+// It exists because process boot has no identity and the grants are per-identity. Aura mounts at
+// boot, and a server the human already authorized must come back after a restart rather than
+// demand a second consent, so the identity is resolved from the grant instead of from a request.
 //
-// Each candidate is asked with its own identity bound, which is what keeps this inside RLS
-// rather than around it: migration 0100's RESTRICTIVE floor means a caller with no
-// app.current_identity sees nothing, and that floor stays intact here.
+// Several owners are normal: each person links their own account. The mount only needs one of them
+// to read the tool list with, and each caller's tools then run on that caller's own session
+// (mcptools' identitySessionPool). A refused grant is listed last, because it cannot open that
+// session and would keep the server from everybody.
 //
-// A server two identities have authorized returns ErrAmbiguousOwner. One process-wide tool
-// registry cannot serve both without handing one person's tools the other person's token,
-// and guessing which would be the worse answer. Aura's OWN sidecars are the documented
-// exception and use OwnersOf instead — see the comment there for why several owners are
-// normal for those and only for those.
-func (s *Store) OwnerOf(ctx context.Context, serverName string, candidates []string) (string, error) {
-	owners, err := s.OwnersOf(ctx, serverName, candidates)
-	if err != nil {
-		return "", err
-	}
-	if len(owners) > 1 {
-		return "", fmt.Errorf("%w: %q", ErrAmbiguousOwner, serverName)
-	}
-	return owners[0], nil
-}
-
-// OwnersOf returns EVERY candidate holding a grant for serverName, in the order given,
-// or ErrNoGrant when none does.
-//
-// It is OwnerOf without the uniqueness rule, and it exists for the one server class where
-// several owners are normal rather than a conflict: a sidecar Aura ships itself. Every
-// identity is meant to hold its own grant for those (the subject is the tenancy
-// boundary), while the process-wide boot mount only needs SOME authorized subject to
-// discover the tool schema with — the per-identity session pool then opens each caller's
-// own session, and IdentityBindingMiddleware refuses a call from anyone else. Making
-// OwnerOf refuse that case would leave Aura's own memory unmounted for everybody the
-// moment a second person was enrolled.
-//
-// For a third-party server the ambiguity refusal stands: OwnerOf is still what that path
-// calls, and one process-wide registry cannot serve two people's remote tokens.
-func (s *Store) OwnersOf(ctx context.Context, serverName string, candidates []string) ([]string, error) {
-	found := make([]string, 0, len(candidates))
+// Each candidate is asked with its own identity bound, which is what keeps this inside RLS rather
+// than around it: migration 0100's RESTRICTIVE floor means a caller with no app.current_identity
+// sees nothing, and that floor stays intact here.
+func (s *Store) OwnersOf(ctx context.Context, serverName, resourceURL string, candidates []string) ([]string, error) {
+	var working, refused []string
 	for _, candidate := range candidates {
-		scoped := identityctx.WithIdentityID(ctx, candidate)
-		if _, err := s.Load(scoped, serverName); err != nil {
-			if errors.Is(err, ErrNoGrant) {
-				continue
-			}
+		grant, err := s.Load(identityctx.WithIdentityID(ctx, candidate), serverName)
+		switch {
+		case errors.Is(err, ErrNoGrant):
+		case err != nil:
 			return nil, err
+		case !grant.For(resourceURL):
+		case grant.RefusedAt.IsZero():
+			working = append(working, candidate)
+		default:
+			refused = append(refused, candidate)
 		}
-		found = append(found, candidate)
 	}
+	found := append(working, refused...)
 	if len(found) == 0 {
 		return nil, fmt.Errorf("%w: %q", ErrNoGrant, serverName)
 	}

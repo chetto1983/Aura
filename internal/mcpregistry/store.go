@@ -204,6 +204,31 @@ func (s *Store) Upsert(ctx context.Context, entry Entry, createdBy string) error
 	return nil
 }
 
+// ForgetConsents deletes what every person answered for the server called name: their sign-in,
+// their standing approvals and their per-tool choices, the last two for the tools whose names start
+// with toolPrefix. All of it is kept by name, and a name can pass to another server.
+//
+// The three tables show a transaction one person's rows at a time (migrations 0099, 0100, 0140), so
+// it acts as each person in turn. It must run inside one (Tx): outside, set_config ends with its own
+// statement and nothing is deleted.
+func (s *Store) ForgetConsents(ctx context.Context, name, toolPrefix string) error {
+	people, err := s.q.ListIdentities(ctx)
+	if err != nil {
+		return fmt.Errorf("mcpregistry: forget consents for %q: %w", name, err)
+	}
+	for _, person := range people {
+		if err := s.q.SetTxCurrentIdentity(ctx, person.ID.String()); err != nil {
+			return fmt.Errorf("mcpregistry: forget consents for %q: %w", name, err)
+		}
+		if err := s.q.ForgetMCPServerGrants(ctx, sqlc.ForgetMCPServerGrantsParams{
+			IdentityID: person.ID, ServerName: name, ToolPrefix: toolPrefix,
+		}); err != nil {
+			return fmt.Errorf("mcpregistry: forget consents for %q: %w", name, err)
+		}
+	}
+	return s.q.SetTxCurrentIdentity(ctx, "")
+}
+
 // Remove deletes a server and, with it, its profile membership — the row carries both, so
 // there is no second place left holding a name that no longer resolves.
 func (s *Store) Remove(ctx context.Context, name string) error {

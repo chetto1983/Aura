@@ -115,6 +115,9 @@ func (m *mcpAuthService) AuthorizationState(ctx context.Context, name string) (a
 	if err != nil {
 		return agui.MCPAuthorization{}, err
 	}
+	if !grant.For(server.URL) {
+		return agui.MCPAuthorization{Supported: true}, nil
+	}
 	return agui.MCPAuthorization{Supported: true, Authorized: grant.RefusedAt.IsZero(), Expired: !grant.RefusedAt.IsZero(), ExpiresAt: grant.ExpiresAt}, nil
 }
 
@@ -184,5 +187,5 @@ func (m *mcpAuthService) AccessToken(ctx context.Context, name string) (string, 
 	if !mcp.UsesOAuth(server, settings) {
 		return "", fmt.Errorf("MCP server %q does not use OAuth", name)
 	}
-	return mcp.StoredOAuthAccessToken(ctx, name, m.store, runtimeMCPEgressPolicy(server), nil)
+	return mcp.StoredOAuthAccessToken(ctx, name, server.URL, m.store, runtimeMCPEgressPolicy(server), nil)
 }

@@ -102,33 +102,23 @@ func mcpMountOwner(ctx context.Context, store mcpGrantOwnerStore, name string, s
 	return identityctx.WithIdentityID(ctx, owner), nil
 }
 
-// mcpGrantOwnerStore is the grant store narrowed to the two owner lookups, so the
-// first-party branch below is provable without a live Postgres.
+// mcpGrantOwnerStore is the grant store narrowed to the owner lookup, so the pick below is
+// provable without a live Postgres.
 type mcpGrantOwnerStore interface {
-	OwnerOf(ctx context.Context, serverName string, candidates []string) (string, error)
-	OwnersOf(ctx context.Context, serverName string, candidates []string) ([]string, error)
+	OwnersOf(ctx context.Context, serverName, resourceURL string, candidates []string) ([]string, error)
 }
 
-// mcpGrantOwner picks the identity whose stored grant opens this server's process-wide
-// mount.
+// mcpGrantOwner picks the identity whose stored grant opens this server's process-wide mount.
 //
-// For anything Aura does not own, that identity must be unique: OwnerOf refuses two
-// owners rather than hand one person's tools the other person's token.
-//
-// For Aura's OWN sidecars every identity is meant to hold a grant — the token subject IS
-// the memory/mail/WhatsApp tenant — and the boot mount only reads the tool SCHEMA,
-// which is the same for all of them. Each caller's tools then run on that caller's own
-// session (identitySessionPool), and IdentityBindingMiddleware rejects a call arriving on
-// somebody else's. So the pick here is deliberately the FIRST candidate: ListIdentities
-// orders by created_at, so it is the deployment's oldest identity, and it is stable
-// across boots. Without this, enrolling a second person would silently unmount memory,
-// mail and WhatsApp for everyone — the same "not mounted" failure this whole path
-// exists to prevent.
+// Several people may hold one: everybody does for Aura's own sidecars, and two people link two
+// accounts of the same Linear. The mount only reads the tool list. Each caller's tools run on that
+// caller's own session, opened with that caller's own grant (identitySessionPool), and
+// IdentityBindingMiddleware rejects a call arriving on somebody else's. So the pick is the first
+// whose grant still works: ListIdentities orders by created_at, which makes it the oldest identity
+// and the same one at every boot. Refusing two owners, as this did for a third party's server until
+// 2027-01-01, unmounted it for everybody at the first restart after the second person linked theirs.
 func mcpGrantOwner(ctx context.Context, store mcpGrantOwnerStore, name string, server mcp.ManagedServer, candidates []string) (string, error) {
-	if !mcpmanager.FirstPartyRecipe(server) {
-		return store.OwnerOf(ctx, name, candidates)
-	}
-	owners, err := store.OwnersOf(ctx, name, candidates)
+	owners, err := store.OwnersOf(ctx, name, server.URL, candidates)
 	if err != nil {
 		return "", err
 	}

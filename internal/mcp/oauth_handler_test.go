@@ -20,6 +20,9 @@ func (f *fakeStore) Load(_ context.Context, _ string) (mcpoauth.Grant, error) {
 	if f.loadErr != nil {
 		return mcpoauth.Grant{}, f.loadErr
 	}
+	if n := len(f.saved); n > 0 {
+		return f.saved[n-1], nil
+	}
 	return f.grant, nil
 }
 
@@ -350,7 +353,7 @@ func TestMountWithAStoredGrantArrivesAlreadyAuthorized(t *testing.T) {
 		t.Fatalf("encode: %v", err)
 	}
 	store := &fakeStore{grant: mcpoauth.Grant{
-		ServerName: "notion", AccessToken: "live", TokenType: "Bearer",
+		ServerName: "notion", ResourceURL: remoteServer().URL, AccessToken: "live", TokenType: "Bearer",
 		ClientInfo: blob, ExpiresAt: time.Now().Add(time.Hour),
 	}}
 

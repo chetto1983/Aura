@@ -23,6 +23,31 @@ func (q *Queries) DeleteMCPServer(ctx context.Context, name string) (int64, erro
 	return result.RowsAffected(), nil
 }
 
+const forgetMCPServerGrants = `-- name: ForgetMCPServerGrants :exec
+WITH sign_in AS (
+    DELETE FROM aura.identity_mcp_oauth o
+    WHERE o.identity_id = $1 AND o.server_name = $2
+), approvals AS (
+    DELETE FROM aura.gateway_approval_grants g
+    WHERE g.identity_id = $1 AND starts_with(g.tool, $3::text)
+)
+DELETE FROM aura.gateway_tool_policies p
+WHERE p.identity_id = $1 AND starts_with(p.tool, $3::text)
+`
+
+type ForgetMCPServerGrantsParams struct {
+	IdentityID pgtype.UUID `json:"identity_id"`
+	ServerName string      `json:"server_name"`
+	ToolPrefix string      `json:"tool_prefix"`
+}
+
+// What the current identity answered for one server: their sign-in, their standing approvals and
+// their per-tool choices. starts_with, not LIKE: a tool name is full of underscores.
+func (q *Queries) ForgetMCPServerGrants(ctx context.Context, arg ForgetMCPServerGrantsParams) error {
+	_, err := q.db.Exec(ctx, forgetMCPServerGrants, arg.IdentityID, arg.ServerName, arg.ToolPrefix)
+	return err
+}
+
 const listMCPServers = `-- name: ListMCPServers :many
 SELECT name, source, enabled, config, env_enc, profiles, created_by, created_at, updated_at
 FROM aura.mcp_server
@@ -57,6 +82,17 @@ func (q *Queries) ListMCPServers(ctx context.Context) ([]AuraMcpServer, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const setTxCurrentIdentity = `-- name: SetTxCurrentIdentity :exec
+SELECT set_config('app.current_identity', $1::text, true)
+`
+
+// The RLS carrier of db.SetTxIdentity, for a transaction that holds only its Queries and has to
+// act as one person after another.
+func (q *Queries) SetTxCurrentIdentity(ctx context.Context, identityID string) error {
+	_, err := q.db.Exec(ctx, setTxCurrentIdentity, identityID)
+	return err
 }
 
 const upsertMCPServer = `-- name: UpsertMCPServer :one

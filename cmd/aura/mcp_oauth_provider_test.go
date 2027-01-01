@@ -26,7 +26,7 @@ func TestAuthorizationStateSaysARefusedGrantExpired(t *testing.T) {
 	seedMCPRegistry(t, mcp.ManagedConfig{MCPServers: map[string]mcp.ManagedServer{
 		"canva": {Type: mcp.ServerTypeStreamableHTTP, URL: "https://mcp.canva.com/mcp"},
 	}})
-	store := &authorizationStateStore{grant: mcpoauth.Grant{RefusedAt: time.Now(), ExpiresAt: time.Now().Add(time.Hour)}}
+	store := &authorizationStateStore{grant: mcpoauth.Grant{ResourceURL: "https://mcp.canva.com/mcp", RefusedAt: time.Now(), ExpiresAt: time.Now().Add(time.Hour)}}
 	state, err := (&mcpAuthService{store: store}).AuthorizationState(t.Context(), "canva")
 	if err != nil {
 		t.Fatal(err)

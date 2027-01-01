@@ -5,7 +5,9 @@ type bridgePolicy struct {
 	// its OAuth bearer, or a box-runtime server running in its box — and therefore must
 	// be selected from the per-identity session pool.
 	identityScoped bool
-	memorySurface  bool
+	// accounts means those sessions are people's own accounts on somebody else's server.
+	accounts      bool
+	memorySurface bool
 	// recipeSource is the shipped recipe a trusted mount is, "" for any other server. Its tools are
 	// tiered by a table where the recipe has one, and by the server's annotations where it has none.
 	recipeSource string

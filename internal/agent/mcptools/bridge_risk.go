@@ -79,6 +79,7 @@ func managedBridgePolicy(server mcp.ManagedServer) bridgePolicy {
 	settings, oauthErr := mcp.OAuthSettingsFromEnv(server.Env)
 	oauthScoped := serverType == mcp.ServerTypeStreamableHTTP && oauthErr == nil && mcp.UsesOAuth(server, settings)
 	policy.identityScoped = oauthScoped || mcp.IsBoxRuntime(server)
+	policy.accounts = oauthScoped && trust != mcp.TrustTrustedRecipe
 	// Rendering a server's own document is a larger grant than calling its tools,
 	// so it is gated on the trust class and on nothing else (mcp.TrustMayRenderViews).
 	policy.views = mcp.TrustMayRenderViews(trust)

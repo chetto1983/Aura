@@ -31,10 +31,10 @@ func withoutMCPInstallGuard(t *testing.T) {
 	t.Cleanup(func() { mcpInstallGuard = prev })
 }
 
-// An HTTP server has no environment to prepare and keeps the post-save probe it always had,
-// so the guard must leave it exactly as it found it — including not spawning anything.
-func TestPrepareAndVerifyLeavesHTTPServersAlone(t *testing.T) {
-	in := mcp.ManagedServer{Type: mcp.ServerTypeStreamableHTTP, URL: "https://mcp.example.test"}
+// An HTTP server has no environment to prepare: it is verified, and stored exactly as it was given.
+func TestPrepareAndVerifyOnlyVerifiesAnHTTPServer(t *testing.T) {
+	withLoopbackMCPEgress(t)
+	in := newRemoteMCP(t, anyone).managed()
 	out, rep, verified, err := prepareAndVerify(context.Background(), nil, "remote", in, nil)
 	if err != nil {
 		t.Fatalf("prepareAndVerify: %v", err)
@@ -42,12 +42,20 @@ func TestPrepareAndVerifyLeavesHTTPServersAlone(t *testing.T) {
 	if rep.Prepared {
 		t.Fatalf("report = %#v, want nothing prepared for an HTTP server", rep)
 	}
-	// A nil probe is how the caller learns it must probe for itself (audit A5).
-	if verified != nil {
-		t.Fatalf("probe = %#v, want nil for a transport this does not verify", verified)
+	if verified == nil || !verified.OK || verified.ToolCount != 1 {
+		t.Fatalf("probe = %#v, want the verification's own count, so nobody probes twice (audit A5)", verified)
 	}
 	if out.URL != in.URL || out.Command != "" {
 		t.Fatalf("server rewritten: %#v", out)
+	}
+}
+
+// One of Aura's own sidecars may still be starting: it is stored unasked, and the nil probe tells the
+// caller to probe for itself.
+func TestPrepareAndVerifyDoesNotAskAurasOwnSidecar(t *testing.T) {
+	_, _, verified, err := prepareAndVerify(t.Context(), nil, "memory", firstPartyMemoryServer(t), nil)
+	if err != nil || verified != nil {
+		t.Fatalf("prepareAndVerify = (%#v, %v), want it stored unasked", verified, err)
 	}
 }
 

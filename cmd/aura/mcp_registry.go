@@ -3,9 +3,11 @@ package main
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"sync"
 
+	"github.com/chetto1983/aura/internal/agent/mcptools"
 	"github.com/chetto1983/aura/internal/config"
 	"github.com/chetto1983/aura/internal/db"
 	"github.com/chetto1983/aura/internal/db/sqlc"
@@ -123,7 +125,8 @@ var saveManagedMCPConfig = func(ctx context.Context, pool *pgxpool.Pool, doc mcp
 }
 
 // applyManagedMCPConfig makes the registry match doc: every server in it is upserted, any
-// server no longer in it is removed, and its profiles and active profile are saved.
+// server no longer in it is removed with what people answered for it, and its profiles and active
+// profile are saved.
 //
 // The callers all follow the same shape — read the whole config, change one thing, save it
 // back — which is only safe because the whole document round-trips. actor is recorded on
@@ -156,7 +159,55 @@ func applyManagedMCPConfig(ctx context.Context, store *mcpregistry.Store, doc mc
 			return err
 		}
 	}
+	names, err := changedHands(current, doc)
+	if err != nil {
+		return err
+	}
+	for _, name := range names {
+		if err := store.ForgetConsents(ctx, name, mcptools.NamePrefix(name)); err != nil {
+			return err
+		}
+	}
 	return store.SaveProfiles(ctx, doc)
+}
+
+// changedHands names the servers that come or go between current and next: what people answered for
+// a name must not pass to the next server called that. A name that comes is cleaned too, for the
+// answers left by the removals that happened before removals cleaned up (2027-01-01).
+//
+// A recipe that is on by default is there without a row, and its row is only an override of it. So
+// a name whose row comes or goes, as at the first disable, is still the same server when the source
+// behind it is the same.
+func changedHands(current, next mcp.ManagedConfig) ([]string, error) {
+	_, before, err := mcpmanager.RuntimeSet(current)
+	if err != nil {
+		return nil, err
+	}
+	_, after, err := mcpmanager.RuntimeSet(next)
+	if err != nil {
+		return nil, err
+	}
+	before, after = withRows(before, current), withRows(after, next)
+	var names []string
+	for name := range before {
+		if _, stays := after[name]; !stays {
+			names = append(names, name)
+		}
+	}
+	for name, server := range after {
+		if old, was := before[name]; !was || old.Source != server.Source {
+			names = append(names, name)
+		}
+	}
+	slices.Sort(names)
+	return names, nil
+}
+
+func withRows(runnable map[string]mcp.ManagedServer, doc mcp.ManagedConfig) map[string]mcp.ManagedServer {
+	all := make(map[string]mcp.ManagedServer, len(runnable)+len(doc.MCPServers))
+	maps.Copy(all, runnable)
+	maps.Copy(all, doc.MCPServers)
+	return all
 }
 
 // profilesFor collects the profiles a server belongs to. Membership rides the server's own
