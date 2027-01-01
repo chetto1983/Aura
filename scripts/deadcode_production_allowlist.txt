@@ -29,4 +29,3 @@ github.com/chetto1983/aura/internal/sandbox/usersandbox.DockerBackend.EgressImag
 github.com/chetto1983/aura/internal/sandbox/usersandbox.DockerBackend.SpoolDir         cmd/aura tests assert the spool dir wiring without a daemon
 github.com/chetto1983/aura/internal/skills.Writer.Owner                                cmd/aura tests assert which identity a writer writes as
 github.com/chetto1983/aura/internal/swarm.DelegationClaimLoop.Wait                     tests join in-flight workers; the daemon never waits
-github.com/chetto1983/aura/internal/utf8cut.Ellipsize                                  only internal/agenteval truncates with it
