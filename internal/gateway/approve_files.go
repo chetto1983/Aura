@@ -17,8 +17,8 @@ type filePlace struct {
 }
 
 // WithFiles is r for a call that sends files: its card shows each by its name, kind and size, and the
-// path that stood for it in the arguments of raw is not shown, nor a text beside it that says the same.
-// Any other value is, and so is every text the operator may correct.
+// path that stood for it in the arguments of raw is not shown, nor a text beside it that says the same,
+// where that is all its argument holds. Any other value is, and so is every text the operator may correct.
 func (r Review) WithFiles(spec tools.Spec, raw json.RawMessage, files tools.CallFiles) (Review, error) {
 	if len(files.Files) == 0 {
 		return r, nil
@@ -49,9 +49,10 @@ func (r Review) WithFiles(spec tools.Spec, raw json.RawMessage, files tools.Call
 	return r, nil
 }
 
-// withoutFiles is a JSON value without the files that stand in it, nor the texts beside them that say
-// again what their lines say, and with the rest in its own order. No member called as in keep goes for
-// what it says. An object or a list the removal empties goes too; kept is false when nothing is left.
+// withoutFiles is a JSON value without the files that stand in it and with the rest in its own order. A
+// text beside a file that says again what its line says goes too, unless the member that holds them has
+// something else to show: then only the paths go, so that its items still say which file is which. No
+// member called as in keep goes for what it says. An object or a list the removal empties goes too; kept is false when nothing is left.
 func withoutFiles(raw json.RawMessage, places []filePlace, keep []string) (left json.RawMessage, kept bool, err error) {
 	if len(places) == 0 {
 		return raw, true, nil
@@ -68,7 +69,10 @@ func withoutFiles(raw json.RawMessage, places []filePlace, keep []string) (left 
 				under = append(under, filePlace{steps: place.steps[1:], said: place.said})
 			}
 		}
-		value, kept, err := withoutFiles(value, under, keep)
+		left, kept, err := withoutFiles(value, under, keep)
+		if _, member := step.(string); member && kept && len(under) > 0 {
+			left, kept, err = withoutFiles(value, pathsAlone(under), keep)
+		}
 		if err != nil || !kept {
 			return err
 		}
@@ -76,7 +80,7 @@ func withoutFiles(raw json.RawMessage, places []filePlace, keep []string) (left 
 			b.WriteByte(',')
 		}
 		b.WriteString(key)
-		b.Write(value)
+		b.Write(left)
 		return nil
 	}
 	shape := "[]"
@@ -108,6 +112,15 @@ func withoutFiles(raw json.RawMessage, places []filePlace, keep []string) (left 
 		}
 	}
 	return json.RawMessage(shape[:1] + b.String() + shape[1:]), b.Len() > 0, nil
+}
+
+// pathsAlone is places with nothing said by their lines: their paths go, and no text beside them.
+func pathsAlone(places []filePlace) []filePlace {
+	alone := make([]filePlace, len(places))
+	for i, place := range places {
+		alone[i] = filePlace{steps: place.steps}
+	}
+	return alone
 }
 
 // saidAgain is whether a member says what the line of a file beside it, in the same object, already does.

@@ -55,7 +55,7 @@ var messageFields = map[string]string{
 }
 
 // mailOrder is how a mail is read, by the names of its arguments.
-var mailOrder = []string{"from", "to", "recipient", "recipients", "cc", "bcc", "subject", "body", "html_body", "message", "text"}
+var mailOrder = []string{"from", "to", "recipient", "recipients", "cc", "bcc", "subject", "original_subject", "body", "html_body", "message", "text"}
 
 // InMailOrder sorts the arguments of a message as a mail is read: who it is from and to, its subject and
 // its text, then everything else in the order the call has it.

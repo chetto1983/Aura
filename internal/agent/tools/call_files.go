@@ -40,8 +40,8 @@ type ApprovedFilesError struct{ cause error }
 
 func (e *ApprovedFilesError) Error() string {
 	if e.cause == nil {
-		return "the file changed after it was approved; nothing was sent. Say so to the person in one plain sentence, with no digests or byte counts. " +
-			"If the file as it is now should still go, do not ask in words: make the call again, and its new card shows the file and asks"
+		return "the file changed after it was approved; nothing was sent. First write the person one plain sentence that says so, with no digests or byte counts. " +
+			"Then, if the file as it is now should still go, make the call again in the same turn: its new card shows the file and asks, so do not ask in words"
 	}
 	return "the file could not be checked against the approved one; nothing was sent: " + e.cause.Error()
 }

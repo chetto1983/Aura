@@ -86,7 +86,8 @@ func messageSpec() tools.Spec {
 }
 
 // A file's line says its name, so a text beside the file that repeats it, or that says its kind, is not
-// said again. Another name is what the recipient reads, and a message's own text is never left out.
+// said again. Where one of an argument's files is called something else, its items stay whole and in
+// order, or the card would not say which one that is. A message's own text is never left out.
 func TestTheCardSaysEachFileOnce(t *testing.T) {
 	t.Parallel()
 	photo := approvaltext.NewCardFile("attachments", "prova.png", []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"))
@@ -100,10 +101,12 @@ func TestTheCardSaysEachFileOnce(t *testing.T) {
 		want        string
 	}{
 		"its name and its kind":      {`[{"filename":"prova.png","content_type":"image/png","c":"/w/prova.png"}]`, one, first, ""},
-		"another name":               {`[{"filename":"cantiere.png","content_type":"image/png","c":"/w/prova.png"}]`, one, first, "\nattachments: filename: cantiere.png"},
-		"another kind":               {`[{"filename":"prova.png","content_type":"text/html","c":"/w/prova.png"}]`, one, first, "\nattachments: content_type: text/html"},
-		"the name of the other file": {`[{"filename":"nota.txt","c":"/w/prova.png"},{"filename":"nota.txt","c":"/w/nota.txt"}]`, two, both, "\nattachments: filename: nota.txt"},
-		"two names under one key":    {`[{"filename":"contratto.pdf","filename":"prova.png","c":"/w/prova.png"}]`, one, first, "\nattachments: filename: contratto.pdf"},
+		"another name":               {`[{"filename":"cantiere.png","content_type":"image/png","c":"/w/prova.png"}]`, one, first, "\nattachments: filename: cantiere.png\n  content_type: image/png"},
+		"another kind":               {`[{"filename":"prova.png","content_type":"text/html","c":"/w/prova.png"}]`, one, first, "\nattachments: filename: prova.png\n  content_type: text/html"},
+		"the name of the other file": {`[{"filename":"nota.txt","c":"/w/prova.png"},{"filename":"nota.txt","c":"/w/nota.txt"}]`, two, both, "\nattachments: 1. filename: nota.txt\n  2. filename: nota.txt"},
+		"the first of two renamed":   {`[{"filename":"Offerta.png","c":"/w/prova.png"},{"filename":"nota.txt","c":"/w/nota.txt"}]`, two, both, "\nattachments: 1. filename: Offerta.png\n  2. filename: nota.txt"},
+		"both repeated":              {`[{"filename":"prova.png","c":"/w/prova.png"},{"filename":"nota.txt","c":"/w/nota.txt"}]`, two, both, ""},
+		"two names under one key":    {`[{"filename":"contratto.pdf","filename":"prova.png","c":"/w/prova.png"}]`, one, first, "\nattachments: filename: contratto.pdf\n  filename: prova.png"},
 		"no text":                    {`[{"filename":["prova.png"],"c":"/w/prova.png"}]`, one, first, "\nattachments: filename: [\"prova.png\"]"},
 		"in an object of its own":    {`[{"about":{"filename":"prova.png"},"c":"/w/prova.png"}]`, one, first, "\nattachments: about: {\"filename\":\"prova.png\"}"},
 		"in a list with the file":    {`["/w/prova.png","prova.png"]`, one, [][]any{{"attachments", 0}}, "\nattachments: prova.png"},
@@ -132,13 +135,14 @@ func TestTheCardSaysEachFileOnce(t *testing.T) {
 // their values; the card of any other call keeps the call's order.
 func TestTheCardOfAMessageReadsInTheOrderOfAMail(t *testing.T) {
 	t.Parallel()
-	const raw = `{"z":"1","photo":"/w/prova.png","body":"Ciao,\necco","from":"b@example.net","Subject":"?","bcc":"d@example.net","subject":"Foto","a":"2","cc":"c@example.net","to":"a@example.net"}`
+	const raw = `{"z":"1","photo":"/w/prova.png","body":"Ciao,\necco","original_subject":"Cantiere","from":"b@example.net","Subject":"?","bcc":"d@example.net","subject":"Foto","a":"2","cc":"c@example.net","to":"a@example.net"}`
 	files := tools.CallFiles{Files: []approvaltext.CardFile{approvaltext.NewCardFile("photo", "prova.png", nil)}, Places: [][]any{{"photo"}}}
 	const ordered = `from: b@example.net
 to: a@example.net
 cc: c@example.net
 bcc: d@example.net
 subject: Foto
+original_subject: Cantiere
 body: Ciao,
   ecco
 z: 1
@@ -152,7 +156,7 @@ z: 1
 		t.Errorf("the card is (%v)\n%s", err, got)
 	}
 	edited, ok := approvaltext.WithGatewayArgs(r.Presentation, map[string]string{"body": "Ciao,\necco"}, map[string]string{"body": "Buongiorno"})
-	if got := edited.Params["args"]; !ok || !strings.Contains(got, "subject: Foto\nbody: Buongiorno\nz: 1") {
+	if got := edited.Params["args"]; !ok || !strings.Contains(got, "subject: Foto\noriginal_subject: Cantiere\nbody: Buongiorno\nz: 1") {
 		t.Errorf("corrected, the card is\n%s", got)
 	}
 	other := messageSpec()

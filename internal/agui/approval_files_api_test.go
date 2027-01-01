@@ -232,6 +232,49 @@ func TestApprovalFileWaitsItsTurn(t *testing.T) {
 	}
 }
 
+// The wait for a place lasts as long as the request does: the limit of a read is not spent on it.
+func TestAPictureWaitsLongerThanItsRead(t *testing.T) {
+	picture := encoded(t, func(b *bytes.Buffer, m image.Image) error { return png.Encode(b, m) })
+	s, _, token := filesServer(t, &binderTool{name: "mail__send_message", now: [][]byte{picture}}, picture)
+	before := pictureReadTimeout
+	pictureReadTimeout = 500 * time.Millisecond
+	t.Cleanup(func() { pictureReadTimeout = before })
+	for range cap(picturePlaces) {
+		picturePlaces <- struct{}{}
+	}
+	taken := cap(picturePlaces)
+	defer func() {
+		for range taken {
+			<-picturePlaces
+		}
+	}()
+	ask := func(ctx context.Context) chan int {
+		code := make(chan int, 1)
+		go func() {
+			rec := httptest.NewRecorder()
+			s.Mux().ServeHTTP(rec, httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/approvals/"+token+"/files/0", nil))
+			code <- rec.Code
+		}()
+		return code
+	}
+
+	ctx, leave := context.WithCancel(t.Context())
+	left, waiting := ask(ctx), ask(t.Context())
+	time.Sleep(2 * pictureReadTimeout)
+	if len(left) != 0 || len(waiting) != 0 {
+		t.Fatal("a request gave up its wait while its page was still there")
+	}
+	leave()
+	if code := <-left; code != http.StatusServiceUnavailable {
+		t.Errorf("%d for a page that left, want 503", code)
+	}
+	<-picturePlaces
+	taken--
+	if code := <-waiting; code != http.StatusOK {
+		t.Errorf("%d once a place was free, want it served", code)
+	}
+}
+
 func heavyPicture(t *testing.T) []byte {
 	t.Helper()
 	picture := encoded(t, func(b *bytes.Buffer, m image.Image) error { return png.Encode(b, m) })
@@ -252,7 +295,7 @@ func TestAPhoneThatStopsReadingGivesThePlaceBack(t *testing.T) {
 	heavy := heavyPicture(t)
 	s, _, token := filesServer(t, &binderTool{name: "mail__send_message", now: [][]byte{heavy}}, heavy)
 	before := pictureWriteTimeout
-	pictureWriteTimeout = 200 * time.Millisecond
+	pictureWriteTimeout = 2 * time.Second
 	t.Cleanup(func() { pictureWriteTimeout = before })
 	srv := httptest.NewServer(s.Mux())
 	t.Cleanup(srv.Close)

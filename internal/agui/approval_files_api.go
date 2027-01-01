@@ -33,8 +33,9 @@ var drawnTypes = []string{"image/png", "image/jpeg", "image/webp", "image/gif"}
 // shows the file's name and size. Its weight is what a call can send (mcp.MaxFileBytes).
 const maxPicturePixels = 64_000_000
 
-// pictureReadTimeout bounds a picture's wait for its place and its read from the box.
-const pictureReadTimeout = 30 * time.Second
+// pictureReadTimeout bounds a picture's read from the box. Its wait for a place has no limit of its own:
+// it lasts as long as the page asks.
+var pictureReadTimeout = 30 * time.Second
 
 // pictureWriteTimeout bounds its way to the page: a phone that stopped reading gives the place back.
 var pictureWriteTimeout = time.Minute
@@ -83,8 +84,7 @@ func (s *Server) handleApprovalFile(w http.ResponseWriter, r *http.Request) {
 
 // servePicture answers the picture read gives, if it is still the one the card showed.
 func servePicture(w http.ResponseWriter, r *http.Request, conversationID string, shown approvaltext.CardFile, read func(context.Context) ([]byte, error)) {
-	ctx, cancel := context.WithTimeout(scopedCtx(r.Context()), pictureReadTimeout)
-	defer cancel()
+	ctx := scopedCtx(r.Context())
 	select {
 	case picturePlaces <- struct{}{}:
 		defer func() { <-picturePlaces }()
@@ -92,6 +92,8 @@ func servePicture(w http.ResponseWriter, r *http.Request, conversationID string,
 		http.Error(w, "the file could not be read", http.StatusServiceUnavailable)
 		return
 	}
+	ctx, cancel := context.WithTimeout(ctx, pictureReadTimeout)
+	defer cancel()
 	data, err := read(ctx)
 	_, wrong := errors.AsType[tools.WrongFileError](err)
 	switch {
