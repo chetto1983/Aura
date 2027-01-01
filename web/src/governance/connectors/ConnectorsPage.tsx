@@ -85,7 +85,7 @@ export function ConnectorsPage({ gone = false, onOpen }: ConnectorsPageProps) {
       <BoardStateView
         status={status}
         emptyHeading={t('governance.mcp.emptyHeading')}
-        emptyBody={t('governance.mcp.emptyBody')}
+        emptyBody={t(`governance.mcp.${isAdmin ? 'emptyBody' : 'emptyBodyMember'}`)}
         onRetry={() => {
           void connectors.refetch();
         }}

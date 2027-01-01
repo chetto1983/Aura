@@ -35,6 +35,7 @@ export const governanceEn = {
     mcp: {
       emptyHeading: 'No connectors',
       emptyBody: 'Add one with Add.',
+      emptyBodyMember: 'The administrator adds them.',
       add: 'Add',
       search: 'Search connectors',
       active: 'Active',
@@ -242,6 +243,7 @@ export const governanceIt = {
     mcp: {
       emptyHeading: 'Nessun connettore',
       emptyBody: 'Aggiungine uno con Aggiungi.',
+      emptyBodyMember: 'Li aggiunge l’amministratore.',
       add: 'Aggiungi',
       search: 'Cerca un connettore',
       active: 'Attivi',

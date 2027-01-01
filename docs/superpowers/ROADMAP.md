@@ -184,7 +184,12 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
     issues #1159 and #1160, a comment on #1090 and pull request #1162. Look for the answers before the plan.
 17. **A connector of one person's own.** The operator wants a member to add MCP servers too (2027-01-01). Strumenti opened to members that day
     (prd.md §3), but the registry is one per deployment: what a member added would be mounted for everyone. To spec: an owner on the registry and
-    on the mounted tools. Owed first: a member links a WhatsApp number and installs a skill on the lab VM.
+    on the mounted tools. Owed first: a member scans the WhatsApp code and installs a skill on the lab VM
+    (the rest was [seen on a real stack](verification/2027-01-01-tools-for-members.md)).
+    LibreChat, read at `1587bdc`: two sources merged per person, `librechat.yaml` for everyone and a database row with its `author`
+    (`packages/data-schemas/src/schema/mcpServer.ts`); a person lists only what the ACL lets them see (`ServerConfigsDB.getAll`); USE and CREATE are on
+    by default, SHARE is off (`permissions.ts`); a person's server is remote only, never stdio (`MCPServerUserInputSchema`); connections are kept per
+    user and closed when idle (`UserConnectionManager.ts`). A name is unique across the installation. Aura's box can contain a stdio server, so that ban need not be copied.
 
 Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the order the same day.
 

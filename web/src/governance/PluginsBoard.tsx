@@ -135,7 +135,7 @@ export function PluginsBoard({ onOpenServer }: PluginsBoardProps) {
           <BoardStateView
             status={status}
             emptyHeading={t('governance.plugins.emptyHeading')}
-            emptyBody={t('governance.plugins.emptyBody')}
+            emptyBody={t(`governance.plugins.${isAdmin ? 'emptyBody' : 'emptyBodyMember'}`)}
             onRetry={() => {
               void plugins.refetch();
             }}

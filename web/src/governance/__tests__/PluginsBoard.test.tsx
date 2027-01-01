@@ -353,4 +353,10 @@ describe('PluginsBoard for a member', () => {
     expect(screen.queryByTestId('install-panel')).toBeNull();
     expect(screen.queryAllByRole('button')).toEqual([]);
   });
+
+  it('says who installs them when there are none', async () => {
+    fetchPlugins.mockResolvedValue([]);
+    renderBoard();
+    expect(await screen.findByText('The administrator installs them.')).toBeTruthy();
+  });
 });
