@@ -21,13 +21,16 @@ import (
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/chetto1983/aura/internal/agent/agenttest"
 	"github.com/chetto1983/aura/internal/agent/mcptools"
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/askuser"
+	"github.com/chetto1983/aura/internal/dbtest"
 	"github.com/chetto1983/aura/internal/identityctx"
 	"github.com/chetto1983/aura/internal/mcp"
+	"github.com/chetto1983/aura/internal/testenv"
 	"github.com/chetto1983/aura/internal/toolapprovals"
 )
 
@@ -87,6 +90,21 @@ func newMailServer(t *testing.T, root string) *mailServer {
 	return m
 }
 
+// dropOperations removes the operations of a conversation, as the database's owner: the app may not.
+// A real server's answer has line breaks, and a stored one makes 0078's rollback fail, as it should,
+// for the tests that take the whole schema down after this one.
+func dropOperations(t *testing.T, convID string) {
+	t.Helper()
+	conn, err := pgx.Connect(context.Background(), dbtest.MigrateURL(t, testenv.Require(t, "AURA_DB_MIGRATE_URL")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close(context.Background()) }()
+	if _, err := conn.Exec(context.Background(), `DELETE FROM aura.idempotency_operations WHERE audit_conversation_id = $1`, convID); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // The whole way of a file, over the real stores, a real MCP server and the cockpit's routes: the card
 // shows it, its picture is served to its owner while it waits, and the accept sends that file or nothing.
 func TestAFileIsShownOnItsCardAndOnlyItLeaves(t *testing.T) {
@@ -111,6 +129,7 @@ func TestAFileIsShownOnItsCardAndOnlyItLeaves(t *testing.T) {
 			before := len(server.calls())
 			h := newParkedHTTPWith(t, false, &parkedSkill{}, []tools.Tool{server.tool},
 				gatedRound(agenttest.MakeToolCall("M", server.tool.Spec().Name, args)), answerWith("F", "Fatto."))
+			t.Cleanup(func() { dropOperations(t, h.convID) })
 			h.run(h.userRun("manda la foto"))
 			token, seq := h.cards()["M"], h.parkedSeq()
 
