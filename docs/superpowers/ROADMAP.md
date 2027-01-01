@@ -52,7 +52,6 @@ No plan is open: the CRM in Go closed on 2026-12-30. The CMMS comes after the we
 | Plan | What is left |
 |---|---|
 | [settings-redesign-2b](plans/2026-12-24-settings-redesign-2b.md) | Not started, three tasks: Persone and Telegram, Accesso remoto, signing out with unsaved text. After the week of use |
-| [files-to-tools](plans/2027-01-01-files-to-tools.md) | Not started, three tasks: a file given to a tool by its path, the card that shows it, the changes upstream |
 | [releases-only](plans/2027-01-01-releases-only.md) (item 14) | Not started, five tasks: a release holds the eight images, a host follows it, the notice names the version, pushes stop reaching hosts, v1.3.0 |
 | [daily-briefing](plans/2026-10-30-daily-briefing.md) (item 5) | Five working days against the no-model baseline. One run from chat passed on 2026-12-14 |
 | [documents-3-the-rest](plans/2026-12-30-documents-3-the-rest.md) | Cut by the operator on 2026-12-30. Task 1, why a file cannot be read, is done with the page. The other five (a second try soon after a service fails, electronic invoices, photographed papers, a link for one paper, the fields set from the chat) wait for the end of the week of use, and each is done only if somebody missed it |
@@ -181,7 +180,8 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
     Chrome extension (12).
 16. **WhatsApp with several numbers, on GOWA** (operator, 2027-01-01, for a user who needs two): tried the same day on the lab VM
     ([trial](verification/2027-01-01-gowa-trial.md)), design approved the same day ([spec](specs/2027-01-01-whatsapp-gowa-design.md)). It comes after
-    files-to-tools (Daily use). Three texts posted upstream that day: look for the answers before the plan.
+    the releases (14). Its part about files closed the same day ([run](verification/2027-01-01-files-to-tools.md)). Upstream:
+    issues #1159 and #1160, a comment on #1090 and pull request #1162. Look for the answers before the plan.
 
 Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the order the same day.
 
@@ -206,6 +206,9 @@ Free for whoever ends first: mcp-elicitation-question-card, context-breakdown, O
 
 ## Owed by closed plans
 
+- **Files to tools** (2027-01-01, [run](verification/2027-01-01-files-to-tools.md)). Left: the answers to Gofer's pull requests #339 (size of a
+  request) and #340 (the mark). To be done if the week of use shows them: a file near 25 MB in the real container; a card that waits behind
+  another person's slow send, up to three minutes (`BindFiles` would take a place of its own).
 - **The operator's word on `/clear` in Telegram** (2026-12-31): it does not stop jobs, by decision, but it deletes the question a waiting job needs, so that job stays
   open for good and a later "fermalo" in that chat must ask which one. Proposed: `/clear` closes the jobs that wait for an answer and leaves those that run.
 - **The browser view on a phone** (2026-12-31, [run](verification/2026-12-31-browser-view.md)). Left, to be done if the week of use shows them:
@@ -506,7 +509,6 @@ Every numbered item of the [inventory](specs/2026-10-09-consolidation-best-of-de
 - [CMMS module](specs/2026-12-07-cmms-module-design.md).
 - [k3s](specs/2026-12-03-self-healing-stack-and-k3s-design.md): parked on 2026-12-03. The Compose half
   is done.
-- **WhatsApp on GOWA.** Waits for the upstream answer on read-only tools (GOWA issue #1090).
 
 ## Closed plans
 

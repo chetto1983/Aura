@@ -5078,6 +5078,20 @@ the box stands over the keyboard and the page scrolls to the part it is about.
 *Not proven:* an iPhone, a real loss of signal. Writing directly in the page is out: the page is built from a source in
 the agent's box, and the next build would drop it.
 
+**2027-01-01: the card shows the file that leaves, and only that file leaves.** Measured on the lab VM, in the
+cockpit, on the phone and on Telegram (`docs/superpowers/verification/2027-01-01-files-to-tools.md`):
+- **The picture, the name and the size.** Any other kind of file is its name, kind and size. The path, the digest
+  and the bytes are not shown.
+- **The approval is tied to the bytes.** Each file's place, path and SHA-256 are kept with the parked call. One byte
+  changed while the card waited, and the accepted call sent nothing, ended `not_run` and left its operation free.
+  The check is made before the operation is claimed, and again on the bytes that leave.
+- **A mail reads Da, A, Oggetto, Testo, then the rest and the files,** whatever order the model wrote. A value that
+  only repeats a file's name or type is left out; another name for the recipient stays.
+- **The picture goes to the owner of the pending approval only** (`GET /api/approvals/{token}/files/{n}`): PNG, JPEG,
+  WebP or GIF by content, `no-store`.
+
+*Not proven:* a server other than Gofer; pictures of 25 MB served during a send; an Apple device.
+
 **2026-12-31: a message's card is in a person's words, and says what kind of message leaves.** Measured on the lab
 VM in the cockpit and on Telegram (`docs/superpowers/verification/2026-12-31-before-the-week-of-use.md`):
 - **The server says the kind**, in `_meta.message_kind`: `new`, `reply`, `forward`, `invitation`, `invitation_update`,
@@ -6210,11 +6224,26 @@ token-endpoint auth style ElevenLabs accepted. The SDK
 leaves a document client on x/oauth2's auto-detection, which tries HTTP Basic first and
 the body on refusal; the exchange succeeded, but the retry is proven only in-process.
 
+**A file goes to a tool by its path, measured 2027-01-01**
+(`docs/superpowers/verification/2027-01-01-files-to-tools.md`). Until that day the model wrote a file's base64 in the
+call, and the approval card showed it. Now a text argument whose JSON Schema says `contentEncoding: "base64"` is
+presented to the model as the path of a file in `/workspace`, on any server. Aura reads the file from the caller's box
+and fills in the bytes when the call runs. The transcript, the approval, the ledger and the logs keep the path.
+- A picture of 4.4 MB and a PDF went through Gofer and came back from the inbox byte for byte: a file of the chat, one
+  Aura had made, and the attachments of received mails.
+- **Limits:** 20 files and 25 MB a call, one call with files at a time in the process, its place given back with the
+  answer or after three minutes. 50 MB a call took 397 to 559 MB of heap in a container of 768 MB; with 25 MB a card, a
+  check and a send in a row peak at 181 MB.
+- A mark reached through `$ref` or `anyOf` is left as the server wrote it. HTTP 413 to a call's first request counts as
+  not sent.
+- This does not prove: a file near 25 MB through the real container, or a server other than Gofer.
+
 A file an MCP result carries (an embedded blob, or a `resource_link` Aura reads back on the
 calling session) lands in the caller's box at `/workspace/mcp-files/<request-id>/<server>/<name>`
 for one turn. The model sees only a footer with path, type, size and sha256, and the turn's end
-removes the directory. A directory an unclean exit left behind is swept, once it is 24 h old, by
-the next call that writes a file into that box. Caps: 25 MiB per file, 50 MiB per call.
+removes the directory; a turn that pauses for the person keeps it. A directory left
+behind is swept, once it is 72 h old (24 h before 2027-01-01, less than the two days a card waits), by the next call that
+writes a file into that box. Caps: 25 MiB per file, 50 MiB per call.
 Measured 2026-09-24 on the LAN VM, driven through the cockpit API with the operator's own
 account and real mailbox and chat (read-only). The images were `aura` `dfdfd3b6c`, then
 `c08fd7789`, `aura-pim-mcp` `6734385` and `whatsapp-mcp` `7a0e479`, then `1ec0233`, all

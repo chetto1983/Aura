@@ -1,7 +1,8 @@
 # Aura hands a file to a tool
 
 Operator, 2027-01-01, on a card that showed a picture as a wall of letters: "bacone". **Status: approved by the operator on
-2027-01-01**, [planned](../plans/2027-01-01-files-to-tools.md).
+2027-01-01**, built and
+[checked live](../verification/2027-01-01-files-to-tools.md) the same day.
 
 ## What a person gets
 
@@ -46,9 +47,12 @@ since a name does not say what leaves.
   /workspace". Only the description and the marker change; the name stays.
 - **What is accepted.** A path inside the caller's own box, to a regular file. Anything else, bytes included, is refused before the
   card with a sentence that says what to do: save the file, then give its path.
-- **When it is read.** Twice, by the host, through the same box reader `read_file` uses. Once to draw the card: name, size, kind and
-  SHA-256. Once when the call runs: if the SHA-256 is no longer the approved one, nothing is sent. A call that needs no approval reads it once.
-- **How much.** `mcp.MaxFileBytes` (25 MB) for one file and `mcp.MaxCallFileBytes` (50 MB) for a call, the limits results already have.
+- **When it is read.** Three times for a call that is approved, by the host, through the same box reader `read_file` uses. Once to draw the card: name, size, kind and
+  SHA-256. Once before the operation is claimed and once for the bytes that leave:
+  if the SHA-256 is no longer the approved one, nothing is sent. A call that needs no approval reads it once.
+- **How much.** The files of one call: at most 20, and 25 MB together (`mcp.MaxFileBytes`). One call with files runs at a time in the whole process.
+  Corrected on 2027-01-01 from 50 MB a call: 50 MB of files took 397 to 559 MB of heap, in a container that has 768 MB. With 25 MB and one at a
+  time a card, a check and a send in a row peak at 181 MB. The place is given back with the answer, or after three minutes if a server stalls.
 - **Where the bytes never go.** The transcript, the approval's record, the idempotency ledger, the logs: all of them keep the path, the size
   and the SHA-256.
 - **The card.** In the cockpit a picture of the image, or the file's icon, with name and size. On Telegram name and size.
@@ -62,6 +66,8 @@ asked. What is missing is the tie between the card and the bytes, so that is the
 
 ## What it does not do
 
+- A marked property reached through `$ref` or `anyOf` is left as the server wrote it. No server Aura runs has one: Gofer and GOWA write theirs in
+  place.
 - It does not raise a server's own limit: GOWA takes 4 MB for a whole request, so about 3 MB of file
   ([design](2027-01-01-whatsapp-gowa-design.md), what we ask upstream).
 

@@ -61,7 +61,8 @@ button.
   only reads, and Aura asks nothing for them.
 - **`device_id` is the number's name.** One number: it may be left out. Several: GOWA is not called, and the answer lists the names.
 - **One tool of the gateway's own**, `whatsapp_numbers`: the person's names with their phone numbers and state.
-- It declares `recipient_fields` and `message_fields`, as today's sidecar does, and a new `sender_fields`.
+- It declares `recipient_fields` and `message_fields`, as today's sidecar does, and a new `sender_fields`. `message_fields` names `caption` too: a caption equal to the file's name
+  would otherwise be left off the card as a repetition (final review of files-to-tools, M6).
 
 ### One GOWA or one for each person
 
@@ -76,7 +77,7 @@ choice: whoever reads the server's disk reads one file instead of many, which Po
   above.
 - The card calls the declared sender "Da" and the declared recipient "A", for every server that declares them.
 - The reminder's route sends through `whatsapp_send`, from the chosen number to itself.
-- Files go through [the files' design](2027-01-01-files-to-tools-design.md), which is built first.
+- Files go through [the files' design](2027-01-01-files-to-tools-design.md), built on 2027-01-01.
 
 ### Moving over
 
