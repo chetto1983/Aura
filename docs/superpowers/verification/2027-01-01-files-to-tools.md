@@ -37,6 +37,12 @@ the picture, two in base64 and two in hexadecimal. The dump names its path, as d
 
 **Memory:** a card, a check and a send of 25 MB in a row peak at 181 MB of heap in a probe outside the container, which has 768 MB.
 
+## Published
+
+`30a348819` on 2027-01-01 at 20:54, every CI job green on it. The first push (`5b32f8383`) had two red tests, both corrected there: the sweep's test on a real box still planted a two-day-old
+directory as one to remove, and the new test over a real MCP server left a row in the shared test database that stopped a later rollback. The lab VM took the published images at
+21:26, healthy.
+
 ## Cards
 
 Approved by the agent, all `[aura-misura]`, operator to themselves: "foto", "pdf", "foto 2" (refused by Aura, the file had changed), "tutti e due", "dal telefono"
