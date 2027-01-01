@@ -201,6 +201,29 @@ This does not establish:
 - on the lab VM: a member acting on a task of their own, an admin's edit or run of the real
   backup, and an install that fetches a source. None of the three was made there.
 
+**Strumenti is everyone's; its activity log is the admin's (operator, 2027-01-01).** The cockpit
+hid the whole area from a member, and with it the only page that shows the WhatsApp pairing code,
+although the server already kept one WhatsApp account per identity (`X-Tenant-ID` from the
+principal, `internal/agui/connect_api.go`) and answered a member on those routes. A member could
+link no number. Now a member has the connectors, the skills, the packages and the scheduled tasks:
+
+- connectors: those in use, each with the person's own account (the WhatsApp code, the consent) and
+  their own choice on each tool. Adding, the switch, the keys and the removal stay the admin's,
+  because `aura.mcp_server` is one registry per deployment;
+- skills: a member installs as well as authors, from the page and from the chat. This supersedes
+  the `identity.create` gate on the install and the catalog of 2026-10-10: the fetch has run in
+  the person's own box since 2026-12-29, and the skill lands in their own root. The house library
+  stays the admin's;
+- packages: the list, to read;
+- scheduled tasks: their own, as the server already answered;
+- the activity log and the skills ledger (`GET /api/governance/skills/audit`, which
+  `governance.read` opened to every identity) take `identity.create`.
+
+Proven by route tests on the real parent mux with a principal holding `identity.UserSet()`, and by
+component tests. This does not establish a member pairing a phone or installing a skill on the lab
+VM, which is owed. A connector of one person's own does not exist: it needs an owner on the
+registry and on the mounted tools.
+
 **Signing out ends the session (2026-10-02).** Authula runs a plugin's capability hook
 only on the routes Aura lists in its route mappings, and `/sign-out` was not listed, so
 the session hook never read the cookie: on the lab VM on 2026-10-01, `POST /auth/sign-out`

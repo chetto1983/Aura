@@ -182,6 +182,9 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
     ([trial](verification/2027-01-01-gowa-trial.md)), design approved the same day ([spec](specs/2027-01-01-whatsapp-gowa-design.md)), with its store in Aura's Postgres and a search of our own. It comes after
     the releases (14). Its part about files closed the same day ([run](verification/2027-01-01-files-to-tools.md)). Upstream:
     issues #1159 and #1160, a comment on #1090 and pull request #1162. Look for the answers before the plan.
+17. **A connector of one person's own.** The operator wants a member to add MCP servers too (2027-01-01). Strumenti opened to members that day
+    (prd.md §3), but the registry is one per deployment: what a member added would be mounted for everyone. To spec: an owner on the registry and
+    on the mounted tools. Owed first: a member links a WhatsApp number and installs a skill on the lab VM.
 
 Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the order the same day.
 
