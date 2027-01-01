@@ -1,8 +1,9 @@
 # A connector of one person's own
 
 Asked by the operator on 2027-01-01: a person who is not an administrator must be able to add an MCP server too. Strumenti opened to
-everyone that day (prd.md §3), but what a member added would have been mounted for the whole installation. **Status: draft, to be approved by
-the operator.** Nothing here is built, and nothing here was measured unless it says so.
+everyone that day (prd.md §3), but what a member added would have been mounted for the whole installation. **Status: draft.** The operator
+chose remote servers only the same day; the other questions at the end are open. Nothing here is built. How remote servers work today was
+[measured](../verification/2027-01-01-remote-connectors-today.md), and changed this text where it says so.
 
 ## What a person gets
 
@@ -74,13 +75,19 @@ is kept in memory by server name (locks, hosts, retries, late mounts) is keyed b
 
 ## How it runs
 
+- **Adding checks first** (measured: today a remote server that is blocked, missing or refused is saved all the same). Aura connects before it saves. A server that answers, or that asks
+  for a sign-in, is saved; anything else is refused with the reason in the page, and nothing is stored. The same is done for the installation's servers.
 - **Mounting.** `liveMCPMount` mounts a personal server as its owner, into the owner's layer, through the code the installation's servers use. At boot each active
   person's connectors mount in the background with the late-mount retry. A turn never waits for one.
+  Today the servers mount one after the other, and one that is off delays all those behind it by 10 s. They are to mount side by side, a few at a time, or one person's broken
+  connector would delay everybody's.
 - **Sessions** are already one per identity (`identitySessionPool`). Nothing changes.
 - **Deferred, always.** `grantLoadedSlot` gives two always-loaded places to the first small servers that mount. A personal one never asks for a place.
 - **Permissions.** The gateway reads the tier from the server's annotations, as for any connector.
 - **Scheduled work** resolves tools through `For(the task's identity)`. A job whose connector was removed fails and says which one is missing.
+- **A sign-in belongs to an address.** A stored grant is used only if its `ResourceURL` is the connector's. Today it is found by name alone.
 - **Removal** closes the session and deletes, in one transaction, the row, the OAuth grant, and the person's policies and standing approvals on `my_<name>__*`.
+  Measured: today nothing of this is deleted, and an "always" passes to the next server with the same name. The installation's connectors get the same cleaning, for everyone.
 - **Deprovisioning** unmounts the person's layer. The rows go with the identity.
 - **The ledger.** Adding, editing and removing write `aura.mcp_audit` with the person as actor, in the same transaction. The administrator's Registro shows that it happened and the
   name, never the key or the address.
@@ -139,7 +146,9 @@ Read from search results, not tried.
 
 ## Delivery
 
-One plan of five tasks, each seen working on the lab VM with **two people signed in** before the next.
+One plan of six tasks, each seen working on the lab VM with **two people signed in** before the next.
+
+0. **What is wrong today, for every remote connector:** check before the save, clean on removal, a sign-in tied to its address, mounting side by side. It stands on its own and can land first.
 
 1. **The layer and the table.** A member adds a remote server with a key through the route; their Aura uses it in chat; the other person's `tool_search` does not find it.
 2. **The page.** "I tuoi" and "Di tutti", Aggiungi, the switch, the key, "Togli", "Per me / Per tutti" for an administrator.
@@ -164,7 +173,7 @@ With persons A and B, and an administrator:
 
 ## To be decided by the operator
 
-1. **Remote servers only, at first.** Recommended: it covers what LibreChat allows, and programs can follow.
+1. **Remote servers only, at first.** Yes (operator, 2027-01-01).
 2. **The administrator sees in the Registro that a person added a connector, and its name, but cannot open it or remove it.** Recommended: it is that person's account, like their mail.
 3. **No switch to forbid personal connectors.** Recommended ("Not a prison"). An installation that must forbid them would need one.
 4. **A personal connector's answers stay marked as trusted, like every connector's.** Recommended for the first version, for the reason in threat 4. The alternative is to wrap them as
