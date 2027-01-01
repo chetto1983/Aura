@@ -507,6 +507,8 @@ Every numbered item of the [inventory](specs/2026-10-09-consolidation-best-of-de
 
 ## Parked
 
+- **Gofer's data in the nightly copy, and Gofer on Postgres:** neither (operator, 2027-01-01). Its mail stays with Gmail and Outlook; a broken disk costs linking
+  the accounts again and the rules, labels and scheduled sends that live only in Gofer. It knows SQLite alone, about 72,000 lines of store.
 - [CMMS module](specs/2026-12-07-cmms-module-design.md).
 - [k3s](specs/2026-12-03-self-healing-stack-and-k3s-design.md): parked on 2026-12-03. The Compose half
   is done.

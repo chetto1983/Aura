@@ -58,8 +58,8 @@ button.
   digest, plus this one program: an update of GOWA is a changed digest, and Dependabot proposes it.
 - **One GOWA for everybody**, as in the trial.
 - **Its store is a database of its own in Aura's Postgres,** `aura_whatsapp`, owned by a role that reaches nothing else, as `aura_crm` is. One setting, `DB_URI`, puts
-  sessions, keys, chats and schedules there (GOWA's `docs/neon.md`, v10.11.1), and the nightly copy takes it with the rest. Downloaded media stay in a volume. The
-  trial ran on GOWA's own files: **Postgres is tried first, before anything is built on it.**
+  sessions, keys, chats and schedules there (GOWA's `docs/neon.md`, v10.11.1), and the nightly copy takes it with the rest. Downloaded media stay in a volume.
+  [Tried the same evening](../verification/2027-01-01-gowa-trial.md) with the operator's two numbers: it survives the database dying under it and loses no message.
 - **A key for each number**, with read, send and linking rights and nothing else. GOWA itself then refuses another number, a delete or a
   privacy change. The gateway makes the keys anew when it starts and never writes them down. Who owns which number, and its name, is a small
   table in Aura's Postgres.
@@ -72,7 +72,11 @@ button.
   person's numbers, or of one, in one call, newest first, each result with its number, chat, sender and time.
 - **The search reads GOWA's `chats` and `messages`, never writes them,** with a role that may only read. Every row names its number (`device_id`), and a row-level rule
   on that role lets through only the signed-in person's numbers: a mistake in our query finds nothing of another person. GOWA owns the tables and is not
-  touched by the rule. An index for words is added only if a search in 25,000 messages, the size of the trial, is felt as slow.
+  touched by the rule. In 25,644 messages a word takes 63 ms at most, so no index for words is added.
+- **A name is looked for before a word.** "Cosa mi ha scritto Marco della fattura?" finds Marco in the number's contacts, under either of his identities, and searches his
+  chats. A result shows the saved name.
+- **Removing a number removes its chats.** GOWA leaves them when it is unlinked first. The gateway removes the number in one step and then checks that no row
+  of it is left.
 - **Their tables can change with a version.** A test reads the columns the search needs from the pinned image, and a new image whose tables differ does not pass.
 - It declares `recipient_fields` and `message_fields`, as today's sidecar does, and a new `sender_fields`. `message_fields` names `caption` too: a caption equal to the file's name
   would otherwise be left off the card as a repetition (final review of files-to-tools, M6).

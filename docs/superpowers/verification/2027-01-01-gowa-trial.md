@@ -46,3 +46,36 @@ the cockpit, one with the picture.
 
 Two people with two sign-ins (the second person was a made-up identity), receiving a file, groups, voice messages, reminders,
 a connection of several days.
+
+# The same evening: GOWA with its store in Postgres
+
+On the operator's PC, 20:13-20:25, apart from Aura: GOWA v10.11.1 unmodified with `DB_URI`, and the Postgres image Aura runs (18.7). A database of its own, a role that
+owns it and nothing else, a second role that only reads. The operator linked the two numbers of the morning beside their present link. Only counts and
+times were looked at. Two hand-written pieces stood in for the gateway: the linking page and the searches below.
+
+## Measured
+
+- **Everything is in Postgres.** 34 tables, and no file written beside them. The history of the two numbers arrived within about a minute: 17,763 and 7,881
+  messages, as in the morning. The database takes 45 MB, GOWA 18 to 32 MB of memory.
+- **One word in all the chats of both numbers:** 8 to 63 ms for the newest 20, without an index for words. In the morning more than 300 calls did not end it.
+- **The wall.** With a row-level rule on the reading role: nobody named, no rows; the second number asking for the first one's, no rows; both named, both.
+  It cannot write, nor read the sessions.
+- **Contacts come too:** 1,052, of whom 960 with the name saved in the phone; 405 of 457 one-to-one chats get a name from them, counting the 546 known pairs of a
+  person's two identities.
+- **The database killed under GOWA:** a send is refused (`DEVICE_API_UNAVAILABLE`) and does not leave later; 6 s after the database is back both numbers are linked, GOWA not
+  restarted. GOWA killed and started: linked after 3 s.
+- **A message that arrived while the database was off** (written by the operator from a phone) was in the store of both numbers 5 s after it came back.
+- **A copy** of the whole store: 7 MB, made and restored beside it in 2 s with every message, both sessions and the rules.
+
+## Found
+
+- A message names its number by WhatsApp's own id, not by the name Aura gives (`device_id`): the gateway keeps the pair.
+- **Unlinking leaves the messages.** After a logout, contacts and sessions were gone and 25,646 messages stayed, also after the number was then removed: GOWA no longer knew
+  whose they were. Removing it in one step, while linked, cleans them by the code (`PurgeDevice`); not tried.
+
+Sent between the operator's own numbers, through the API and with no card: "[aura-misura] prova Postgres" 1, 3 and 4, taken back. Both numbers were unlinked, and the containers, volumes and
+keys deleted.
+
+## Not proven here
+
+The mini PC or the lab VM; Aura's own Postgres under its daily load; an upgrade of GOWA's tables from one version to the next; media; days of use.
