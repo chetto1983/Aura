@@ -43,6 +43,8 @@ type Row struct {
 	Failed                                 bool
 	// Edits is what the operator changed in the message of an approval before accepting it.
 	Edits []approvaltext.FieldValue
+	// Files are what the card of an approval showed of the files its call sent.
+	Files []approvaltext.CardFile
 	// Children are a job's worker ids, for reading their steps and stopping them.
 	Children []string
 }

@@ -238,6 +238,8 @@ func (a *LlmAgent) runTool(ctx context.Context, budget *Budget, call llm.ToolCal
 			run.Refused, run.RefusalCode = denied.Refusal, denied.RefusalCode
 		} else if _, ok := errors.AsType[*tools.OperatorRequiredError](err); ok {
 			run.Refused = true
+		} else if _, ok := errors.AsType[*tools.ApprovedFilesError](err); ok {
+			run.Refused = true
 		}
 		recordToolError(call.Function.Name)
 		slog.Error("agent tool error", "tool", call.Function.Name, "tool_call_id", call.ID, "err", err)

@@ -134,6 +134,12 @@ type parkedHTTP struct {
 
 func newParkedHTTP(t *testing.T, detach bool, skill *parkedSkill, rounds ...agenttest.FakeTurn) *parkedHTTP {
 	t.Helper()
+	return newParkedHTTPWith(t, detach, skill, nil, rounds...)
+}
+
+// newParkedHTTPWith is newParkedHTTP for an agent that has other tools too.
+func newParkedHTTPWith(t *testing.T, detach bool, skill *parkedSkill, more []tools.Tool, rounds ...agenttest.FakeTurn) *parkedHTTP {
+	t.Helper()
 	pool := migratedPool(t)
 	conv := conversations.New(pool, conversations.Config{RunDir: t.TempDir(), TurnCapBytes: 65536})
 	pauses := askuser.New(pool)
@@ -147,6 +153,9 @@ func newParkedHTTP(t *testing.T, detach bool, skill *parkedSkill, rounds ...agen
 	reg.Register(tools.AskUser{})
 	reg.Register(skill)
 	reg.Register(&oldSend{t: t, pool: pool})
+	for _, tool := range more {
+		reg.Register(tool)
+	}
 	client := agenttest.NewFakeClient(rounds...)
 	// As serve wires them: without the registry the gateway asks for no operation.
 	operations := idempotency.New(pool, idempotency.Config{})
@@ -168,6 +177,7 @@ func newParkedHTTP(t *testing.T, detach bool, skill *parkedSkill, rounds ...agen
 	s.SetOperationRegistry(operations)
 	s.SetApprovalStore(pauses)
 	s.SetToolApprovalCalls(records)
+	s.SetPolicyTools(reg)
 	if detach {
 		registry := NewRunRegistry(ServerConfig{})
 		t.Cleanup(registry.Close)

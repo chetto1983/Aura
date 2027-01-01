@@ -30,6 +30,7 @@ func TestApprovalRoutesReachTheHandler(t *testing.T) {
 		{http.MethodGet, "/api/approvals/policies/tools"},
 		{http.MethodPost, "/api/approvals/policies/allow"},
 		{http.MethodGet, "/api/approvals/11111111-1111-1111-1111-111111111111/message"},
+		{http.MethodGet, "/api/approvals/11111111-1111-1111-1111-111111111111/files/0"},
 	} {
 		hits = 0
 		req := httptest.NewRequest(route.method, route.path, nil)

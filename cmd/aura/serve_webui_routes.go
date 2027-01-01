@@ -130,6 +130,9 @@ const approvalsListRoute = "/api/approvals"
 // their own pending approval like approvalsListRoute, so it needs nothing beyond RequireAuth.
 const approvalMessageRoute = "GET /api/approvals/{token}/message"
 
+// approvalFileRoute is a picture of the caller's own pending approval, a read like the one above.
+const approvalFileRoute = "GET /api/approvals/{token}/files/{n}"
+
 // messageDraftsPendingRoute is the caller's drafts waiting for review in every conversation: a
 // read scoped to the authenticated identity, so it needs nothing beyond RequireAuth.
 const messageDraftsPendingRoute = "GET /api/message-drafts/pending"

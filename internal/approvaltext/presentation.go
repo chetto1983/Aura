@@ -104,7 +104,7 @@ func Valid(p Presentation) bool {
 		limits = map[string]int{
 			"tool": maxShortParamBytes, "risk": maxShortParamBytes, "args": MaxGatewayArgsBytes,
 			"omitted": maxShortParamBytes, "omitted_args": maxShortParamBytes, "target": maxTargetBytes,
-			"kind": maxShortParamBytes,
+			"kind": maxShortParamBytes, filesParam: maxFilesParamBytes,
 		}
 	case ShellKey:
 		limits = map[string]int{
@@ -127,7 +127,7 @@ func Valid(p Presentation) bool {
 			return false
 		}
 	}
-	return true
+	return validFiles(p)
 }
 
 func requiredParams(key string) []string {

@@ -54,6 +54,13 @@ type fakeApprovalStore struct {
 	// message is the texts of any waiting message, and messageErr fails their read.
 	message    []approvaltext.FieldValue
 	messageErr error
+	// records are the parked calls not yet settled, and recordsErr fails their read.
+	records    []toolapprovals.Record
+	recordsErr error
+}
+
+func (f *fakeApprovalStore) Open(context.Context, string, string) ([]toolapprovals.Record, error) {
+	return f.records, f.recordsErr
 }
 
 func (f *fakeApprovalStore) ListPendingAll(_ context.Context, _ int) ([]askuser.Pending, error) {

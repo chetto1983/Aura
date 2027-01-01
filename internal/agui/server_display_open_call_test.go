@@ -130,6 +130,10 @@ func (failingCalls) Titles(context.Context, string, []string) (map[string]toolap
 	return nil, errors.New("tool approval records unreachable")
 }
 
+func (failingCalls) Open(context.Context, string, string) ([]toolapprovals.Record, error) {
+	return nil, errors.New("tool approval records unreachable")
+}
+
 func (failingCalls) PendingMessage(context.Context, string, string) ([]approvaltext.FieldValue, error) {
 	return nil, errors.New("tool approval records unreachable")
 }

@@ -18,6 +18,9 @@ import (
 // hiddenValue is what the card shows for a value its tool's schema marks writeOnly.
 const hiddenValue = "••••"
 
+// noCardArgs is the card's arguments for a call that has none.
+const noCardArgs = "(none)"
+
 var errArgsNotJSON = errors.New("gateway: the call's arguments are not JSON")
 
 type member struct {
@@ -37,7 +40,7 @@ type member struct {
 func renderCardArgs(spec tools.Spec, raw json.RawMessage, named bool) (approvaltext.FittedArgs, error) {
 	raw = bytes.TrimSpace(raw)
 	if len(raw) == 0 || bytes.Equal(raw, []byte("null")) {
-		return approvaltext.FittedArgs{Text: "(none)"}, nil
+		return approvaltext.FittedArgs{Text: noCardArgs}, nil
 	}
 	if !json.Valid(raw) {
 		return approvaltext.FittedArgs{}, errArgsNotJSON
@@ -52,7 +55,7 @@ func renderCardArgs(spec tools.Spec, raw json.RawMessage, named bool) (approvalt
 		return approvaltext.FittedArgs{}, err
 	}
 	if len(members) == 0 {
-		return approvaltext.FittedArgs{Text: "(none)"}, nil
+		return approvaltext.FittedArgs{Text: noCardArgs}, nil
 	}
 	if named {
 		members = withoutNamedID(members)
@@ -110,6 +113,16 @@ func onlyText(members []member, key string) int {
 		at = i
 	}
 	return at
+}
+
+// setCardArgs puts the arguments on a card, with the counts of what did not fit.
+func setCardArgs(params map[string]string, args approvaltext.FittedArgs) {
+	params["args"] = args.Text
+	for name, count := range map[string]int{"omitted": args.OmittedChars, "omitted_args": args.OmittedArgs} {
+		if delete(params, name); count > 0 {
+			params[name] = strconv.Itoa(count)
+		}
+	}
 }
 
 func fitCardArgs(args []approvaltext.GatewayArg) approvaltext.FittedArgs {

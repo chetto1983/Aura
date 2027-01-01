@@ -1,6 +1,8 @@
 package agent
 
 import (
+	"context"
+	"encoding/json"
 	"strings"
 
 	"github.com/chetto1983/aura/internal/agent/tools"
@@ -30,6 +32,21 @@ func (a *LlmAgent) runApprovedCalls(ic InvocationContext, spanID [8]byte, reques
 	}
 	ic = ic.WithContext(tools.WithApprovedCalls(ic.Ctx, a.approvedCalls))
 	return a.dispatchCalls(ic, spanID, requestID, calls, acc, yield, true)
+}
+
+// approvedFilesChanged refuses an accepted call whose files are not the ones its card showed. execTool
+// asks before the gateway claims the call's operation: two accepted cards of one turn can share that
+// claim, and the refusal of one would spend it for the other.
+func approvedFilesChanged(ctx context.Context, tool tools.Tool, args json.RawMessage) error {
+	binder, ok := tool.(tools.FileBinder)
+	if _, accepted := tools.ApprovedCallFor(ctx); !ok || !accepted {
+		return nil
+	}
+	files, err := binder.BindFiles(ctx, args)
+	if ctx.Err() != nil {
+		return tools.ErrRunStopped
+	}
+	return tools.CheckApprovedFiles(ctx, files.Binding, err)
 }
 
 // approvedHookRefusal answers an accepted call that a BeforeTool hook rewrote or refused (D22,

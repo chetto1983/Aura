@@ -16,6 +16,7 @@ const (
 	SiteLlmAgentRun   = "llm_agent_run"
 	SiteSwarmWave     = "swarm_wave"
 	SiteShellBGReaper = "shell_bg_reaper"
+	SiteMCPFileSend   = "mcp_file_send"
 	siteUnknown       = "unknown"
 )
 
@@ -24,6 +25,7 @@ var allowedSites = map[string]struct{}{
 	SiteLlmAgentRun:   {},
 	SiteSwarmWave:     {},
 	SiteShellBGReaper: {},
+	SiteMCPFileSend:   {},
 	siteUnknown:       {},
 }
 

@@ -31,6 +31,8 @@ export interface ActivityRow {
   /** What the card's length limit cut from details: characters and whole arguments. */
   readonly omittedChars?: number;
   readonly omittedArgs?: number;
+  /** The files its card showed, by the name and the size they had. */
+  readonly files?: readonly { readonly name: string; readonly size: number }[];
   /** What the person changed in the message before accepting it; details has the texts sent. */
   readonly edits?: readonly SentEdit[];
   /** An accepted call whose tool then returned an error. */

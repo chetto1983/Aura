@@ -80,7 +80,7 @@ type ResolvedApproval struct {
 }
 
 // CardQuestion is the canonical question of a gateway card: the tool name, the tier and the
-// arguments as the card shows them, writeOnly values masked (renderCardArgs). A card that shows none
+// arguments as the card shows them, writeOnly values masked (renderCardArgs), then the files it sends. A card that shows none
 // because its target stands for them has no arguments line; the target is the card's own.
 func CardQuestion(card approvaltext.Presentation) string {
 	var b strings.Builder
@@ -88,6 +88,9 @@ func CardQuestion(card approvaltext.Presentation) string {
 		card.Params["tool"], card.Params["risk"])
 	if args := card.Params["args"]; args != "" {
 		b.WriteString("\nargs: " + args)
+	}
+	for _, file := range approvaltext.Files(card) {
+		b.WriteString("\nfile: " + file.String())
 	}
 	for _, left := range []struct{ count, one, plural string }{
 		{card.Params["omitted"], "character", "characters"},

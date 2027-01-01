@@ -102,27 +102,44 @@ func (o overwrite) Execute(context.Context, json.RawMessage) (tools.ToolResult, 
 	return tools.ToolResult{Preview: "changed"}, nil
 }
 
-// fileTurn is one real agent turn, over a real gateway and an in-memory MCP server whose one tool
-// takes a file, for a person who answered "always".
+// fileTurn is a real agent, over a real gateway and an in-memory MCP server whose tool takes files, for
+// a person who answered "always" or, with asked, one who is shown a card.
 type fileTurn struct {
-	box        *fileBox
-	meta       sdkmcp.Meta
+	box  *fileBox
+	meta sdkmcp.Meta
+	// properties is what the tool takes, {to, content} when nil.
+	properties map[string]any
+	asked      bool
 	change     func()
 	ledger     ledgerRows
 	operations operationRows
 	// quote makes the server's answer repeat the content it got, and refuse makes that answer an error.
 	quote, refuse bool
-	// received is the content of each call the server got, in order.
+	// received is the content of each call the server got, in order, and calls its arguments.
 	received []string
+	calls    []json.RawMessage
 	client   *agenttest.FakeClient
+
+	registry *tools.Registry
+	gate     *gateway.Gateway
+	// sendName is the tool's name in the registry.
+	sendName, conversation string
+	// ended is how each call of the chat ended, in order.
+	ended []agent.ToolInvocation
+	// request is the id of the next turn, one of its own when nil.
+	request uuid.UUID
 }
 
 func (ft *fileTurn) sendTool(t *testing.T) tools.Tool {
 	t.Helper()
-	tool := mustTool("send", "Send a file.", map[string]any{"type": "object", "properties": map[string]any{
-		"to":      map[string]any{"type": "string"},
-		"content": map[string]any{"type": "string", "contentEncoding": "base64"},
-	}}, sendsAnnotation())
+	properties := ft.properties
+	if properties == nil {
+		properties = map[string]any{
+			"to":      map[string]any{"type": "string"},
+			"content": map[string]any{"type": "string", "contentEncoding": "base64"},
+		}
+	}
+	tool := mustTool("send", "Send a file.", map[string]any{"type": "object", "properties": properties}, sendsAnnotation())
 	tool.Meta = ft.meta
 	srv, server := newInMemoryMounted(t, tool)
 	srv.files = ft.box.sink()
@@ -131,7 +148,7 @@ func (ft *fileTurn) sendTool(t *testing.T) tools.Tool {
 			Content string `json:"content"`
 		}
 		err := json.Unmarshal(req.Params.Arguments, &args)
-		ft.received = append(ft.received, args.Content)
+		ft.received, ft.calls = append(ft.received, args.Content), append(ft.calls, bytes.Clone(req.Params.Arguments))
 		text := "sent"
 		if ft.quote {
 			text += " " + args.Content
@@ -150,19 +167,14 @@ func (ft *fileTurn) sendTool(t *testing.T) tools.Tool {
 // call of the tool, or "overwrite". The calls are C1, C2 and so on.
 func (ft *fileTurn) run(t *testing.T, rounds ...[]string) {
 	t.Helper()
-	ft.operations.rows = map[idempotency.OperationKey]*idempotency.ReplayResult{}
-	send := ft.sendTool(t)
-	registry := tools.NewRegistry()
-	registry.Register(tools.TextResponse{})
-	registry.Register(send)
-	registry.Register(overwrite{change: ft.change})
+	ft.open(t)
 	var turns []agenttest.FakeTurn
 	made := 0
 	for _, round := range rounds {
 		var calls []llm.ToolCall
 		for _, args := range round {
 			made++
-			name := send.Spec().Name
+			name := ft.sendName
 			if args == "overwrite" {
 				name, args = "overwrite", `{}`
 			}
@@ -170,21 +182,51 @@ func (ft *fileTurn) run(t *testing.T, rounds ...[]string) {
 		}
 		turns = append(turns, agenttest.ToolCallTurn(calls...))
 	}
-	ft.client = agenttest.NewFakeClient(append(turns, agenttest.TextChunks("stop", "done"))...)
+	if parked := ft.turn(t, nil, append(turns, agenttest.TextChunks("stop", "done"))...); parked != nil {
+		t.Fatalf("the turn stopped for a person: %+v", parked)
+	}
+}
 
+// open starts the chat the turns are of.
+func (ft *fileTurn) open(t *testing.T, more ...tools.Tool) {
+	t.Helper()
+	ft.operations.rows = map[idempotency.OperationKey]*idempotency.ReplayResult{}
+	send := ft.sendTool(t)
+	ft.registry, ft.sendName = tools.NewRegistry(), send.Spec().Name
+	for _, tool := range append(more, tools.TextResponse{}, send, overwrite{change: ft.change}) {
+		ft.registry.Register(tool)
+	}
+	ft.gate = gateway.New(config.ProfileSingleUserHardened, &ft.ledger)
+	ft.gate.SetOperationRegistry(&ft.operations)
+	if !ft.asked {
+		ft.gate.SetGrantStore(alwaysGranted{})
+	}
+	ft.conversation = uuid.NewString()
+}
+
+// turn runs one turn of the chat, which runs the approved calls first, and returns the turn it parked.
+func (ft *fileTurn) turn(t *testing.T, approved []tools.ApprovedCall, rounds ...agenttest.FakeTurn) *agent.ParkedTurn {
+	t.Helper()
+	ft.client = agenttest.NewFakeClient(rounds...)
+	history := []llm.Message{{Role: llm.RoleUser, Content: "manda la foto"}}
+	if len(approved) > 0 {
+		message := llm.Message{Role: llm.RoleAssistant}
+		for _, call := range approved {
+			message.ToolCalls = append(message.ToolCalls, agenttest.MakeToolCall(call.ToolCallID, call.ToolName, string(call.Arguments)))
+		}
+		history = append(history, message)
+	}
 	budget, err := agent.NewBudget(agent.BudgetOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	gate := gateway.New(config.ProfileSingleUserHardened, &ft.ledger)
-	gate.SetOperationRegistry(&ft.operations)
-	gate.SetGrantStore(alwaysGranted{})
 	loop := agent.NewLlmAgent(agent.LlmAgentConfig{
-		Client: ft.client, LLM: llm.Config{Model: "m", Provider: "test", TotalTimeoutSec: 30}, Registry: registry,
-		PreviewCap: 2048, RunDir: t.TempDir(), SessionID: uuid.NewString(), LedgerConversationID: uuid.NewString(),
-		UserTurns:     []llm.Message{{Role: llm.RoleUser, Content: "manda la foto"}},
-		Gateway:       gate,
+		Client: ft.client, LLM: llm.Config{Model: "m", Provider: "test", TotalTimeoutSec: 30}, Registry: ft.registry,
+		PreviewCap: 2048, RunDir: t.TempDir(), SessionID: ft.conversation, LedgerConversationID: ft.conversation,
+		UserTurns:     history,
+		Gateway:       ft.gate,
 		ParkApprovals: true,
+		ApprovedCalls: approved,
 	})
 	ctx, err := idempotency.WithOperation(identityctx.WithIdentityID(t.Context(), fileOwner), idempotency.Operation{
 		Key:         idempotency.OperationKey{IdentityID: fileOwner, Scope: idempotency.ScopeHTTPMutation, Key: "turn"},
@@ -193,14 +235,23 @@ func (ft *fileTurn) run(t *testing.T, rounds ...[]string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for ev, err := range loop.Run(agent.InvocationContext{Ctx: gateway.WithResponder(ctx), RequestID: uuid.Must(uuid.NewV7()), Budget: budget}) {
+	request := ft.request
+	if ft.request = uuid.Nil; request == uuid.Nil {
+		request = uuid.Must(uuid.NewV7())
+	}
+	var parked *agent.ParkedTurn
+	for ev, err := range loop.Run(agent.InvocationContext{Ctx: gateway.WithResponder(ctx), RequestID: request, Budget: budget}) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if ev.Actions.AwaitingInput != nil || ev.Actions.ParkedTurn != nil {
-			t.Fatalf("the turn stopped for a person: %+v", ev.Actions)
+		if ev.Actions.ParkedTurn != nil {
+			parked = ev.Actions.ParkedTurn
+		}
+		if end := ev.Actions.ToolInvocation; end != nil && end.Event == agent.ToolInvocationEnd {
+			ft.ended = append(ft.ended, *end)
 		}
 	}
+	return parked
 }
 
 // read is what the model read of one call.

@@ -33,12 +33,10 @@ func (b *bridgedTool) Execute(ctx context.Context, raw json.RawMessage) (tools.T
 	ctx, end := mcpBridgeBoundary.Start(ctx)
 	var observeErr error
 	defer end.PanicSafe(&observeErr)
-	var args map[string]any
-	if len(raw) > 0 {
-		if err := json.Unmarshal(raw, &args); err != nil {
-			observeErr = err
-			return tools.ToolResult{}, fmt.Errorf("mcp tool %s args: %w", b.name, err)
-		}
+	args, err := b.decodeArgs(raw)
+	if err != nil {
+		observeErr = err
+		return tools.ToolResult{}, err
 	}
 	browser := b.policy.recipeSource == mcpmanager.BrowserRecipeSource
 	if browser {
@@ -101,6 +99,15 @@ func (b *bridgedTool) Execute(ctx context.Context, raw json.RawMessage) (tools.T
 		payload.Text += madeRoom + b.browserCallDone(ctx, args)
 	}
 	return b.newResultWithTail(ctx, args, payload, downloadFooter)
+}
+
+func (b *bridgedTool) decodeArgs(raw json.RawMessage) (args map[string]any, err error) {
+	if len(raw) > 0 {
+		if err := json.Unmarshal(raw, &args); err != nil {
+			return nil, fmt.Errorf("mcp tool %s args: %w", b.name, err)
+		}
+	}
+	return args, nil
 }
 
 // newResultWithTail wraps an MCP tool's output. A mounted MCP server is

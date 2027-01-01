@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/chetto1983/aura/internal/activity"
+	"github.com/chetto1983/aura/internal/approvaltext"
 )
 
 // activity_api.go serves GET /api/activity: what the caller's Aura will do next and did on its
@@ -48,7 +49,22 @@ type activityRowWire struct {
 	OmittedArgs    int             `json:"omittedArgs,omitempty"`
 	Failed         bool            `json:"failed,omitempty"`
 	Edits          []messageEdit   `json:"edits,omitempty"`
+	Files          []sentFile      `json:"files,omitempty"`
 	Children       []string        `json:"children,omitempty"`
+}
+
+// sentFile is a file of a decided card: what it was called and how big, with no way to the file itself.
+type sentFile struct {
+	Name string `json:"name"`
+	Size int64  `json:"size"`
+}
+
+func sentFiles(files []approvaltext.CardFile) []sentFile {
+	var sent []sentFile
+	for _, f := range files {
+		sent = append(sent, sentFile{Name: SanitizeString(f.Name), Size: f.Size})
+	}
+	return sent
 }
 
 type activityDayWire struct {
@@ -103,7 +119,7 @@ func activityRowsWire(rows []activity.Row) []activityRowWire {
 			Brief: SanitizeString(row.Brief), ToolName: SanitizeString(row.ToolName),
 			Title: SanitizeString(row.Title), Recipients: SanitizeString(row.Recipients),
 			Details: SanitizeString(row.Details), OmittedChars: row.OmittedChars, OmittedArgs: row.OmittedArgs,
-			Failed: row.Failed, Edits: edits, Children: row.Children,
+			Failed: row.Failed, Edits: edits, Files: sentFiles(row.Files), Children: row.Children,
 		})
 	}
 	return out

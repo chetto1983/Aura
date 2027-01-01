@@ -153,6 +153,11 @@ export const approvalEn = {
       held: 'Approved · leaves once you answer the others',
       notSent: 'Not sent',
     },
+    files: {
+      label: 'File',
+      labelOf: 'File ({{place}})',
+      picture: 'Preview of {{name}}',
+    },
     edit: {
       open: 'Edit',
       save: 'Save',
@@ -333,6 +338,11 @@ export const approvalIt = {
       sent: 'Inviata',
       held: 'Approvata · parte quando rispondi anche alle altre',
       notSent: 'Non inviata',
+    },
+    files: {
+      label: 'File',
+      labelOf: 'File ({{place}})',
+      picture: 'Anteprima di {{name}}',
     },
     edit: {
       open: 'Modifica',

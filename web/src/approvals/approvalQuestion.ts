@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next';
 import { toolLabel } from '../chat/toolLabel';
 import { approvalEn } from '../i18n/resources.approval';
 import { argPairs, type ArgPair } from './approvalArgs';
+import { cardFiles } from './approvalFiles';
 import {
   parseScheduledConsent,
   SCHEDULED_CONSENT_KEY,
@@ -73,23 +74,27 @@ function pluginParams(params: Readonly<Record<string, string>>, t: TFunction) {
   };
 }
 
-/** The gateway card's question in three parts: the lines before its arguments, the arguments,
- * and the lines after them; null for any other card. The arguments are the call's values, one
+/** The gateway card's question in parts: the lines before its arguments, the arguments,
+ * the files it sends by name, and the lines after them; null for any other card, and for one whose files
+ * do not read. The arguments are the call's values, one
  * "name: value" per line, a value's later lines indented, writeOnly ones masked; omitted and
  * omitted_args count what the card's limit left out (internal/gateway/approve_args.go). They are
  * empty when the target stands for the only one. */
 function gatewayQuestionParts(
   approval: Approval,
   t: TFunction,
-): { head: string; args: string; tail: string } | null {
+): { head: string; args: string; files: readonly string[]; tail: string } | null {
   const presentation = approval.presentation;
   if (presentation?.key !== GATEWAY_KEY || !hasParams(presentation, 'tool', 'risk', 'args')) {
     return null;
   }
+  const files = cardFiles(presentation);
+  if (files === null) return null;
   const { args, omitted, omitted_args: omittedArgs, target } = presentation.params;
   return {
     head: t('approval.question.gateway', presentation.params),
     args: args === '(none)' ? t('approval.question.none') : (args ?? ''),
+    files: files.map(({ name }) => `${t('approval.files.label')}: ${name}`),
     tail: [
       omitted && t('approval.question.omitted', { count: Number(omitted) }),
       omittedArgs && t('approval.question.omittedArgs', { count: Number(omittedArgs) }),
@@ -258,7 +263,7 @@ export function approvalQuestion(approval: Approval, t: TFunction): string {
       const parts = gatewayQuestionParts(approval, t);
       if (!parts) return approval.question;
       const args = parts.args && `${t('approval.question.args')}: ${parts.args}`;
-      return [parts.head, args, parts.tail].filter(Boolean).join('\n');
+      return [parts.head, args, ...parts.files, parts.tail].filter(Boolean).join('\n');
     }
     case SHELL_KEY: {
       if (!hasParams(presentation, 'cwd', 'command', 'digest')) return approval.question;

@@ -114,6 +114,9 @@ func (a *LlmAgent) execTool(ctx context.Context, tool tools.Tool, mutating bool,
 	operationAcquired := false
 	consulted := spec.Name != askUserToolName
 	if consulted {
+		if err := approvedFilesChanged(ctx, tool, args); err != nil {
+			return tools.ToolResult{}, notExecuted(err)
+		}
 		key := gateway.ReservationKey{
 			ConversationID: a.ledgerConvID,
 			RequestID:      tools.RequestIDFromContext(ctx),

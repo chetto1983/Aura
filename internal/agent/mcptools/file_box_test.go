@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -24,8 +25,9 @@ type fileBox struct {
 	resolveErr, execErr error
 	// failing makes every command end badly after its output, as a read the disk cut short does.
 	failing bool
-	// execs counts the commands.
-	execs int
+	// execs counts the commands; before, when set, runs ahead of each, told which it is.
+	execs  int
+	before func(n int)
 }
 
 func newFileBox(t *testing.T) *fileBox {
@@ -58,6 +60,9 @@ func (b *fileBox) Resolve(_ context.Context, spec usersandbox.SandboxSpec) (user
 
 func (b *fileBox) Exec(ctx context.Context, _ usersandbox.BoxHandle, req usersandbox.ExecRequest) (usersandbox.ExecResult, error) {
 	b.execs++
+	if b.before != nil {
+		b.before(b.execs)
+	}
 	if b.execErr != nil {
 		return usersandbox.ExecResult{}, b.execErr
 	}
@@ -76,6 +81,13 @@ func (b *fileBox) Exec(ctx context.Context, _ usersandbox.BoxHandle, req usersan
 		code = 1
 	}
 	return usersandbox.ExecResult{Stdout: stdout.Bytes(), Stderr: stderr.Bytes(), ExitCode: code}, nil
+}
+
+// CopyFileInStream is how a tool's result writes its files in the box.
+func (b *fileBox) CopyFileInStream(_ context.Context, _ usersandbox.BoxHandle, boxPath string, _ int64, src io.Reader, _ int64) error {
+	path := strings.Replace(boxPath, "/workspace", b.root, 1)
+	data, err := io.ReadAll(src)
+	return errors.Join(err, os.MkdirAll(filepath.Dir(path), 0o700), os.WriteFile(path, data, 0o600))
 }
 
 func (b *fileBox) Suspend(context.Context, usersandbox.BoxHandle) error { return nil }

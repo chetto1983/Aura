@@ -191,9 +191,15 @@ const GB = MB * 1024;
 
 /** A compact human byte size via the i18n size keys (B / KB / MB / GB, 1 decimal).
  *  Moved verbatim from LocalArtifactDisplay so the panel + the chip share it. */
-export function formatSize(bytes: number, t: TFunction): string {
+export function formatSize(bytes: number, t: TFunction, language = 'en'): string {
+  const value = (size: number) =>
+    new Intl.NumberFormat(language, {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+      useGrouping: false,
+    }).format(size);
   if (bytes < KB) return t('display.artifact.sizeBytes', { count: bytes });
-  if (bytes < MB) return t('display.artifact.sizeKb', { value: (bytes / KB).toFixed(1) });
-  if (bytes < GB) return t('display.artifact.sizeMb', { value: (bytes / MB).toFixed(1) });
-  return t('display.artifact.sizeGb', { value: (bytes / GB).toFixed(1) });
+  if (bytes < MB) return t('display.artifact.sizeKb', { value: value(bytes / KB) });
+  if (bytes < GB) return t('display.artifact.sizeMb', { value: value(bytes / MB) });
+  return t('display.artifact.sizeGb', { value: value(bytes / GB) });
 }

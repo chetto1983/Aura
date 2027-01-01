@@ -129,7 +129,7 @@ func textUnits(s string, unit func(rune) int) int {
 // it shows every value the card holds. When it does not fit, its longest values are cut as the
 // card's own are (FitGatewayArgs), every name still shows, and a closing line says how much is
 // missing and that the card is approved in the cockpit. A card whose target stands for its only
-// argument has empty args, and no arguments line. A message that leaves is headed and named in words
+// argument has empty args, and no arguments line. The files follow the arguments. A message that leaves is headed and named in words
 // (messageArgs).
 func renderGatewayItalian(p Presentation) (string, bool) {
 	params := p.Params
@@ -140,15 +140,22 @@ func renderGatewayItalian(p Presentation) (string, bool) {
 		b.WriteString("\noggetto: " + target)
 	}
 	tail := b.String()
-	args := params["args"]
-	if p.Message {
+	args, files := params["args"], joinArgs(italianFiles(p), -1, utf8.RuneLen)
+	switch {
+	case p.Message:
 		head, args = messageHead(params["kind"], params["tool"]), messageArgs(args)
-	} else if args != "" {
+	case args != "":
 		head += "\nargomenti: "
+	case files != "":
+		head += "\n"
 	}
 	if args == noArgs {
 		args = "(nessuno)"
 	}
+	if args != "" && files != "" {
+		args += "\n"
+	}
+	args += files
 	room := telegramMessageCap - utf16Len(head) - utf16Len(tail)
 	if utf16Len(args) <= room {
 		return head + args + tail, true

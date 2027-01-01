@@ -248,7 +248,8 @@ func (s *Store) Running(ctx context.Context, ownerID string) ([]Record, error) {
 // Decided is a decided card as the Activity panel shows it: no raw arguments, no fingerprint.
 // Scope is set only on a card that was accepted. Details is the target and the arguments the card
 // showed, masked as it masked them, "" when its pause is gone or it was not a gateway card;
-// OmittedChars and OmittedArgs count what the card's limit cut from them. Edits is what the operator
+// OmittedChars and OmittedArgs count what the card's limit cut from them, and Files is what it showed of
+// the files the call sent. Edits is what the operator
 // changed before accepting. Failed is a done call whose tool returned an error.
 type Decided struct {
 	ID, ConversationID, ToolName, Brief, Scope, Title, Recipients, Details string
@@ -257,6 +258,7 @@ type Decided struct {
 	DecidedAt                                                              time.Time
 	Failed                                                                 bool
 	Edits                                                                  []approvaltext.FieldValue
+	Files                                                                  []approvaltext.CardFile
 }
 
 // DecidedBetween returns the owner's cards decided in [from, to), oldest decision first.
@@ -282,7 +284,7 @@ func (s *Store) DecidedBetween(ctx context.Context, ownerID string, from, to tim
 				Brief: row.Brief, Scope: row.ApprovalScope.String, Title: row.Title, Recipients: row.Recipients,
 				Details: card.Text, OmittedChars: card.OmittedChars, OmittedArgs: card.OmittedArgs,
 				Status: Status(row.Status), DecidedAt: row.DecidedAt.Time, Failed: row.Failed,
-				Edits: operatorEdits(row.MessageFields, row.OperatorEdits),
+				Edits: operatorEdits(row.MessageFields, row.OperatorEdits), Files: approvaltext.FilesFromContext(row.ResumeContext),
 			})
 		}
 		return nil

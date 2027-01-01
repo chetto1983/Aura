@@ -15,6 +15,7 @@ import (
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/chetto1983/aura/internal/agent/panicobs"
+	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/mcp"
 )
 
@@ -145,16 +146,18 @@ func takeFileSlot(ctx context.Context) (release func(), err error) {
 	}, nil
 }
 
-// send makes the call, with the content of the files args names in place of their paths.
+// send makes the call, with the content of the files args names in place of their paths. An accepted
+// call was checked before its operation was claimed (agent.execTool); these are the bytes that leave, so
+// the approval is checked on them again.
 func (b *bridgedTool) send(ctx context.Context, args map[string]any) (mcp.ToolPayload, error) {
 	files, release, err := b.callFiles(ctx, args)
-	if err != nil {
+	defer release()
+	if err := tools.CheckApprovedFiles(ctx, bindingOf(files), err); err != nil {
 		return mcp.ToolPayload{}, mcp.NotSent(err)
 	}
 	if len(files) == 0 {
 		return b.srv.CallTool(ctx, b.name, args)
 	}
-	defer release()
 	filled := fillFiles(args, files)
 	// A stdio server that stops reading blocks the SDK's write, which no context ends. A call given up
 	// that way may have gone out, so its error is the context's and says nothing else.
@@ -162,7 +165,7 @@ func (b *bridgedTool) send(ctx context.Context, args map[string]any) (mcp.ToolPa
 		defer func() {
 			// Here nobody further up would catch it, and the process would end.
 			if value := recover(); value != nil {
-				panicobs.Record("mcp_file_send")
+				panicobs.Record(panicobs.SiteMCPFileSend)
 				err = fmt.Errorf("panic: %v", value)
 			}
 		}()
@@ -216,7 +219,7 @@ func (b *bridgedTool) readFiles(ctx context.Context, files []callFile) error {
 			return fmt.Errorf("%s: %w", files[i].Place, err)
 		}
 		if total += len(part.Data); total > mcp.MaxFileBytes {
-			return fmt.Errorf("the files of this call are over %d MB together: send them in more than one call", mcp.MaxFileBytes>>20)
+			return tools.WrongFileError(fmt.Sprintf("the files of this call are over %d MB together: send them in more than one call", mcp.MaxFileBytes>>20))
 		}
 		files[i].Part = part
 	}

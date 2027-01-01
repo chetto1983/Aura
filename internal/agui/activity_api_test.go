@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/chetto1983/aura/internal/activity"
+	"github.com/chetto1983/aura/internal/approvaltext"
 	"github.com/chetto1983/aura/internal/cron"
 )
 
@@ -215,7 +216,8 @@ func TestActivityAPIApprovalFailedAndDetails(t *testing.T) {
 	s.SetActivityReader(&fakeActivityReader{snap: activity.Snapshot{
 		TimeZone: "UTC",
 		Days: []activity.Day{{Date: "2026-12-20", Approvals: []activity.Row{
-			{At: at, Kind: "approval", ID: "failed", Status: "done", Scope: "once", Failed: true, Details: details, OmittedChars: 120, OmittedArgs: 1},
+			{At: at, Kind: "approval", ID: "failed", Status: "done", Scope: "once", Failed: true, Details: details, OmittedChars: 120, OmittedArgs: 1,
+				Files: []approvaltext.CardFile{approvaltext.NewCardFile("attachments", "prova.png", []byte("abc"))}},
 			{At: at, Kind: "approval", ID: "ran", Status: "done", Scope: "once"},
 		}}},
 	}})
@@ -242,7 +244,11 @@ func TestActivityAPIApprovalFailedAndDetails(t *testing.T) {
 	if failed["omittedChars"] != float64(120) || failed["omittedArgs"] != float64(1) {
 		t.Errorf("the card's cut did not reach the wire as counts: %+v", failed)
 	}
-	for _, field := range []string{"details", "omittedChars", "omittedArgs"} {
+	// A decided card keeps what its files were called and how big, and nothing that leads to them.
+	if want := []any{map[string]any{"name": "prova.png", "size": float64(3)}}; !reflect.DeepEqual(failed["files"], want) {
+		t.Errorf("files = %+v, want %+v", failed["files"], want)
+	}
+	for _, field := range []string{"details", "omittedChars", "omittedArgs", "files"} {
 		if _, has := ran[field]; has {
 			t.Errorf("a row with no details carries %s: %+v", field, ran)
 		}

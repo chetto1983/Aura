@@ -43,7 +43,7 @@ export function InlineApprovalCard({ isStreaming, ...props }: InlineApprovalCard
         messages={approval.message !== undefined}
       >
         <div id={descriptionId}>
-          <ApprovalValues approval={approval} />
+          <ApprovalValues approval={approval} waiting={false} />
         </div>
         <ExpiredReceipt />
       </ApprovalFrame>

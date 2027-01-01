@@ -56,6 +56,7 @@ func (s *Server) registerApprovalRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/approvals", s.handleListApprovals)
 	mux.HandleFunc("POST /api/approvals/{token}/resolve", s.handleResolveApproval)
 	mux.HandleFunc(approvalMessageRoute, s.handleApprovalMessage)
+	mux.HandleFunc(approvalFileRoute, s.handleApprovalFile)
 	mux.HandleFunc("GET /api/approvals/grants", s.handleListApprovalGrants)
 	mux.HandleFunc("POST /api/approvals/grants/revoke", s.handleRevokeApprovalGrant)
 	s.registerApprovalPolicyRoutes(mux)

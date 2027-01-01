@@ -128,6 +128,7 @@ type ToolApprovalCalls interface {
 	Calls(ctx context.Context, ownerID, conversationID string) ([]toolapprovals.Call, error)
 	Titles(ctx context.Context, ownerID string, pauseTokens []string) (map[string]toolapprovals.Heading, error)
 	PendingMessage(ctx context.Context, ownerID, pauseToken string) ([]approvaltext.FieldValue, error)
+	Open(ctx context.Context, ownerID, conversationID string) ([]toolapprovals.Record, error)
 }
 
 // closedToolCalls returns the parked calls of this thread that ended without completing, each

@@ -48,7 +48,7 @@ export function OpenApproval({
             }}
           />
         ) : (
-          <ApprovalValues approval={waiting ? corrected : approval} />
+          <ApprovalValues approval={waiting ? corrected : approval} waiting={waiting} />
         )}
       </div>
       {waiting && edit.failed ? <CardAlert>{t('approval.edit.loadError')}</CardAlert> : null}

@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
-	"strconv"
 
 	"github.com/chetto1983/aura/internal/agent/tools"
 	"github.com/chetto1983/aura/internal/approvaltext"
@@ -191,19 +190,14 @@ func (g *Gateway) Review(ctx context.Context, spec tools.Spec, raw json.RawMessa
 		return Review{Tier: n.tier}, errInvalidCard
 	}
 	card := approvaltext.Presentation{Key: approvaltext.GatewayKey, Params: map[string]string{
-		"tool": n.spec.Name, "risk": string(n.tier), "args": args.Text,
+		"tool": n.spec.Name, "risk": string(n.tier),
 	}}
+	setCardArgs(card.Params, args)
 	if fields != nil {
 		card.Message = true
 		if n.spec.MessageKind != "" {
 			card.Params["kind"] = n.spec.MessageKind
 		}
-	}
-	if args.OmittedChars > 0 {
-		card.Params["omitted"] = strconv.Itoa(args.OmittedChars)
-	}
-	if args.OmittedArgs > 0 {
-		card.Params["omitted_args"] = strconv.Itoa(args.OmittedArgs)
 	}
 	if target != "" {
 		card.Params["target"] = target

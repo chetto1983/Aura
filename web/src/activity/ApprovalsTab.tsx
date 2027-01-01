@@ -8,6 +8,7 @@ import {
   useRevokeApprovalGrant,
   type ApprovalGrant,
 } from '../approvals/useApprovalGrants';
+import { formatSize } from '../chat/artifacts/artifactMeta';
 import type { ActivityRow, ActivitySnapshot } from './activityApi';
 import { DaySection, Entry, Section, SnapshotStatus } from './ActivityParts';
 import { PendingSection } from './PendingSection';
@@ -38,15 +39,19 @@ function sinceOf(at: string, language: string, timeZone: string | undefined): st
 }
 
 /**
- * What a decided card showed, its target and its arguments, then a line for each count its length
+ * What a decided card showed, its target, its arguments and its files, then a line for each count its length
  * limit cut, in the card's own words (approvalQuestion.ts); the brief when the card kept neither.
  */
-function detailsOf(row: ActivityRow, t: TFunction): string {
-  if (row.details === undefined || row.details === '') {
+function detailsOf(row: ActivityRow, t: TFunction, language: string): string {
+  const files = (row.files ?? []).map(
+    ({ name, size }) => `${t('approval.files.label')}: ${name}, ${formatSize(size, t, language)}`,
+  );
+  if ((row.details ?? '') === '' && files.length === 0) {
     return row.brief ?? '';
   }
   return [
     row.details,
+    ...files,
     row.omittedChars ? t('approval.question.omitted', { count: row.omittedChars }) : '',
     row.omittedArgs ? t('approval.question.omittedArgs', { count: row.omittedArgs }) : '',
   ]
@@ -72,7 +77,7 @@ function ApprovalEntry({
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const detailsId = useId();
-  const details = detailsOf(row, t);
+  const details = detailsOf(row, t, language);
   return (
     <Entry
       led={TONE_LED[rowTone(row)]}

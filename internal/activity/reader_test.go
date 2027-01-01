@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/chetto1983/aura/internal/approvaltext"
 	"github.com/chetto1983/aura/internal/cron"
 	"github.com/chetto1983/aura/internal/toolapprovals"
 )
@@ -185,7 +186,8 @@ func TestSnapshotCarriesAFailedCallAndItsDetails(t *testing.T) {
 	at := time.Date(2026, 12, 20, 9, 0, 0, 0, loc)
 	details := "to: me@example.com\nbody: ciao\n  a presto"
 	approvals := &fakeApprovals{decided: []toolapprovals.Decided{
-		{ID: "failed", Status: toolapprovals.StatusDone, Scope: "once", Failed: true, Details: details, OmittedChars: 120, OmittedArgs: 1, DecidedAt: at},
+		{ID: "failed", Status: toolapprovals.StatusDone, Scope: "once", Failed: true, Details: details, OmittedChars: 120, OmittedArgs: 1, DecidedAt: at,
+			Files: []approvaltext.CardFile{{Name: "prova.png", Size: 3}}},
 		{ID: "ran", Status: toolapprovals.StatusDone, Scope: "once", DecidedAt: at.Add(time.Minute)},
 	}}
 	r := readerAt(&fakeScheduler{}, loc, now)
@@ -197,9 +199,9 @@ func TestSnapshotCarriesAFailedCallAndItsDetails(t *testing.T) {
 	failed := map[string]bool{}
 	for _, row := range snap.Days[0].Approvals {
 		failed[row.ID] = row.Failed
-		if row.ID == "failed" && (row.Details != details || row.OmittedChars != 120 || row.OmittedArgs != 1) {
-			t.Errorf("details = %q, cut %d chars and %d args; want the card's arguments as stored, cut 120 and 1",
-				row.Details, row.OmittedChars, row.OmittedArgs)
+		if row.ID == "failed" && (row.Details != details || row.OmittedChars != 120 || row.OmittedArgs != 1 || len(row.Files) != 1) {
+			t.Errorf("details = %q, cut %d chars and %d args, files %v; want the card's arguments as stored, cut 120 and 1, and its file",
+				row.Details, row.OmittedChars, row.OmittedArgs, row.Files)
 		}
 	}
 	if want := map[string]bool{"failed": true, "ran": false}; !reflect.DeepEqual(failed, want) {

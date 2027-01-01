@@ -147,6 +147,17 @@ func (a *LlmAgent) withholdForApproval(ctx context.Context, call llm.ToolCall, i
 			}
 		}
 	case review.Needed && !own.Needed:
+		if binder, ok := tool.(tools.FileBinder); ok {
+			// Read only now: a call nobody is asked about reads its files when it runs.
+			files, err := binder.BindFiles(reviewCtx, raw)
+			if err == nil {
+				review, err = review.WithFiles(spec, raw, files)
+			}
+			if err != nil {
+				return a.refuseUnreviewed(call, err)
+			}
+			approval.Binding, question = files.Binding, review.Question
+		}
 		approval.Source, approval.ExecuteArgs, approval.Presentation = approvalSourceGateway, raw, review.Presentation
 		approval.MessageFields = review.MessageFields
 		if carder, ok := tool.(tools.GatewayCardReviewer); ok {

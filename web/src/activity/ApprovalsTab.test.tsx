@@ -86,6 +86,34 @@ describe('ApprovalsTab', () => {
     expect(screen.queryByText(APPROVAL.brief ?? '')).toBeNull();
   });
 
+  it('keeps the name and the size of the files a card showed', async () => {
+    const files = [
+      { name: 'prova.png', size: 3_250_000 },
+      { name: 'nota.pdf', size: 2048 },
+    ];
+    serve(
+      snapshot(
+        {},
+        {
+          approvals: [
+            { ...APPROVAL, details: 'to: anna@x.test', files },
+            { ...APPROVAL, id: 'ap-2', files: files.slice(1), at: '2026-12-20T08:00:00Z' },
+          ],
+        },
+      ),
+    );
+    renderPanel();
+    await openApprovals();
+    const shown = (await screen.findAllByRole('button', { name: 'Dettagli' })).map((toggle) => {
+      fireEvent.click(toggle);
+      return document.getElementById(toggle.getAttribute('aria-controls') ?? '')?.textContent;
+    });
+    expect(shown).toEqual([
+      'to: anna@x.test\nFile: prova.png, 3,1 MB\nFile: nota.pdf, 2,0 KB',
+      'File: nota.pdf, 2,0 KB',
+    ]);
+  });
+
   it('says what the card limit cut in the cockpit language', async () => {
     const cut = { ...APPROVAL, details: 'body: ciao…', omittedChars: 120, omittedArgs: 1 };
     serve(snapshot({}, { approvals: [cut] }));

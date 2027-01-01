@@ -24,11 +24,11 @@ const (
 // Why ReadFile refuses a path, each with what to do. None repeats the path: a model that wrote the
 // content in its place would read it back, and the log would keep it.
 var (
-	errNotAWorkspacePath = errors.New("it must be the path of a file in /workspace, never the content: save the file there and give its path")
-	errNoSuchFile        = errors.New("there is no file at this path: check it, or save the file there first")
-	errNotARegularFile   = errors.New("this is not a regular file: give the path of one file, and pack a folder into an archive first")
-	errOutsideWorkspace  = errors.New("this path leads outside /workspace: copy the file into /workspace and give the path of the copy")
-	errUnreadableFile    = errors.New("the file could not be read: copy it in /workspace and give the path of the copy")
+	errNotAWorkspacePath error = WrongFileError("it must be the path of a file in /workspace, never the content: save the file there and give its path")
+	errNoSuchFile        error = WrongFileError("there is no file at this path: check it, or save the file there first")
+	errNotARegularFile   error = WrongFileError("this is not a regular file: give the path of one file, and pack a folder into an archive first")
+	errOutsideWorkspace  error = WrongFileError("this path leads outside /workspace: copy the file into /workspace and give the path of the copy")
+	errUnreadableFile          = errors.New("the file could not be read: copy it in /workspace and give the path of the copy")
 )
 
 // ReadFile reads the file at path, in /workspace of the caller's box, for a tool that takes its
@@ -58,7 +58,7 @@ func (s *MCPFileSink) ReadFile(ctx context.Context, path string) (mcp.FilePart, 
 		return mcp.FilePart{}, errUnreadableFile
 	}
 	if len(res.Stdout) > mcp.MaxFileBytes {
-		return mcp.FilePart{}, fmt.Errorf("the file is over %d MB, the most one file may be: send a smaller one", mcp.MaxFileBytes>>20)
+		return mcp.FilePart{}, WrongFileError(fmt.Sprintf("the file is over %d MB, the most one file may be: send a smaller one", mcp.MaxFileBytes>>20))
 	}
 	return mcp.FilePart{Name: pathpkg.Base(boxPath), Data: res.Stdout}, nil
 }
