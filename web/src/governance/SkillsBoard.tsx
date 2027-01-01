@@ -1,6 +1,7 @@
 import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { useCapabilities } from '../admin/useAdmin';
 import { BoardLayout } from './BoardLayout';
 import { BoardStateView, boardStatus } from './governanceView';
 import { SkillDeleteDialog } from './SkillDeleteDialog';
@@ -46,6 +47,7 @@ const SkillEditor = lazy(() => import('./SkillEditor').then((m) => ({ default: m
 
 export function SkillsBoard() {
   const { t } = useTranslation();
+  const { isAdmin } = useCapabilities();
   const queryClient = useQueryClient();
   const [filter, setFilter] = useState<SkillsFilter>('all');
   const [query, setQuery] = useState('');
@@ -213,6 +215,7 @@ export function SkillsBoard() {
         }}
         counts={counts}
         auditOpen={auditOpen}
+        showAudit={isAdmin}
         onToggleAudit={(el) => {
           restoreFocusRef.current = el;
           closeOverlays();

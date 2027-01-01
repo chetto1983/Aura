@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useCapabilities } from '../admin/useAdmin';
 import { APPROVALS_PANEL_ATTRIBUTE } from '../chat/useApprovalFocus';
 import type { SchedulerTask } from '../governance/schedulerApi';
 import { runWords } from '../governance/scheduleWords';
@@ -156,15 +155,13 @@ function RunsTab({
 
 function BoardLink({ onOpenBoard }: { readonly onOpenBoard: () => void }) {
   const { t } = useTranslation();
-  // Strumenti is an admin surface: a member who followed the link would be sent back to the chat.
-  const { isAdmin } = useCapabilities();
-  return isAdmin ? (
+  return (
     <footer className="shrink-0 border-t border-border px-4 py-2">
       <Button type="button" variant="ghost" onClick={onOpenBoard} className="px-0 text-[13px]">
         {t('activity.openBoard')}
       </Button>
     </footer>
-  ) : null;
+  );
 }
 
 export function ActivityPanel({

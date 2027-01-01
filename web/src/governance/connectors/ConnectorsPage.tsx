@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useCapabilities } from '../../admin/useAdmin';
 import { LinkRow, SettingsCard } from '../../settings/SettingsRows';
 import { rowId } from '../../shell/area/areaPages';
 import { usePhoneShell } from '../../shell/breakpoints';
@@ -11,7 +12,8 @@ import { ADD_CONNECTOR, useConnectorProbe, useConnectors } from './useConnectors
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
-// The connectors: those in use and those to add, each a row with its drawing, name and state.
+// The connectors: those in use and, for the administrator, those to add, each a row with its drawing,
+// name and state. The set is the installation's; the account on each is the person's own.
 
 interface ConnectorsPageProps {
   /** The connector whose page was just left is no longer there. */
@@ -22,9 +24,10 @@ interface ConnectorsPageProps {
 
 export function ConnectorsPage({ gone = false, onOpen }: ConnectorsPageProps) {
   const { t, i18n } = useTranslation();
+  const { isAdmin } = useCapabilities();
   const [query, setQuery] = useState('');
   const connectors = useConnectors();
-  const rows = connectors.data ?? [];
+  const rows = (connectors.data ?? []).filter((row) => isAdmin || !isOff(row));
   const status = boardStatus({
     isLoading: connectors.isLoading,
     isError: connectors.isError,
@@ -64,17 +67,19 @@ export function ConnectorsPage({ gone = false, onOpen }: ConnectorsPageProps) {
           aria-label={t('governance.mcp.search')}
           className="min-w-0 flex-[1_1_12rem] text-base"
         />
-        <Button
-          id={rowId('governance', `mcp/${ADD_CONNECTOR}`)}
-          type="button"
-          className="min-h-[44px]"
-          onClick={() => {
-            onOpen(ADD_CONNECTOR);
-          }}
-        >
-          <Plus data-icon="inline-start" aria-hidden="true" focusable="false" />
-          {t('governance.mcp.add')}
-        </Button>
+        {isAdmin ? (
+          <Button
+            id={rowId('governance', `mcp/${ADD_CONNECTOR}`)}
+            type="button"
+            className="min-h-[44px]"
+            onClick={() => {
+              onOpen(ADD_CONNECTOR);
+            }}
+          >
+            <Plus data-icon="inline-start" aria-hidden="true" focusable="false" />
+            {t('governance.mcp.add')}
+          </Button>
+        ) : null}
       </div>
 
       <BoardStateView

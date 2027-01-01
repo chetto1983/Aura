@@ -432,12 +432,12 @@ describe('AppShell — Back returns to the page before', () => {
     },
   );
 
-  it('opens no admin page for a member, from the history or from storage', async () => {
+  it('opens Tools for a member, from the history', async () => {
     me.isAdmin = false;
-    sessionStorage.setItem('aura.shell.surface', 'governance');
     cockpit({ pathname: '/', state: { surface: 'governance' } });
-    expect((await screen.findByTestId('chat')).textContent).toBeTruthy();
-    expect(page()).toBe('chat');
-    expect(me.governance).not.toHaveBeenCalled();
+    await vi.waitFor(() => {
+      expect(me.governance).toHaveBeenCalled();
+    });
+    expect(page()).toBe('governance');
   });
 });

@@ -186,7 +186,8 @@ func newServeHandler(aguiHandler http.Handler, auth agui.AuthDeps, authulaProvid
 	mux.Handle("GET /api/governance/sign-in/image", agui.RequireCapability(aguiHandler, auth, governanceReadCapability))
 	mux.Handle(governanceMCPAuthFlowRoute, agui.RequireCapability(aguiHandler, auth, governanceReadCapability))
 	mux.Handle(governanceSkillsRoute, agui.RequireCapability(aguiHandler, auth, governanceReadCapability))
-	mux.Handle(governanceSkillsAuditRoute, agui.RequireCapability(aguiHandler, auth, governanceReadCapability))
+	// The ledger names every identity's skills: an admin's, as the activity log is.
+	mux.Handle(governanceSkillsAuditRoute, agui.RequireCapability(aguiHandler, auth, identity.CapIdentityCreate))
 	mux.Handle(governanceSkillsBodyRoute, agui.RequireCapability(aguiHandler, auth, governanceReadCapability))
 	mux.Handle(governanceSchedulerRoute, agui.RequireCapability(aguiHandler, auth, governanceReadCapability))
 	mux.Handle(governanceSchedRunsRoute, agui.RequireCapability(aguiHandler, auth, governanceReadCapability))
@@ -220,11 +221,10 @@ func newServeHandler(aguiHandler http.Handler, auth agui.AuthDeps, authulaProvid
 	mux.Handle(governanceSkillCreateRoute, agui.RequireCapability(aguiHandler, auth, governanceWriteCapability))
 	mux.Handle(governanceSkillUpdateRoute, agui.RequireCapability(aguiHandler, auth, governanceWriteCapability))
 	mux.Handle(governanceSkillDeleteRoute, agui.RequireCapability(aguiHandler, auth, governanceWriteCapability))
-	// Install activates third-party instructions and catalog reaches the external
-	// ecosystem (prd.md §3, 2026-10-10): an admin's, even though the fetch itself now
-	// runs in the installing identity's sandbox box (issue #419).
-	mux.Handle(governanceSkillInstallRoute, agui.RequireCapability(aguiHandler, auth, identity.CapIdentityCreate))
-	mux.Handle(governanceSkillCatalogRoute, agui.RequireCapability(aguiHandler, auth, identity.CapIdentityCreate))
+	// Everyone installs, for themselves: the fetch runs in the person's own sandbox box (issue
+	// #419) and the skill lands in their own root (prd.md §3, 2027-01-01).
+	mux.Handle(governanceSkillInstallRoute, agui.RequireCapability(aguiHandler, auth, governanceWriteCapability))
+	mux.Handle(governanceSkillCatalogRoute, agui.RequireCapability(aguiHandler, auth, governanceWriteCapability))
 	mux.Handle(governanceSkillValidateRoute, agui.RequireCapability(aguiHandler, auth, governanceWriteCapability))
 
 	mountGovernanceSchedulerWriteRoutes(mux, aguiHandler, auth)

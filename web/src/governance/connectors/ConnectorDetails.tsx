@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type Ref } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { useCapabilities } from '../../admin/useAdmin';
 import { McpEnvEditForm } from '../McpEnvEditForm';
 import { McpRemoteAuthForm } from '../McpRemoteAuthForm';
 import { headerNameOf } from '../remoteHeaders';
@@ -61,6 +62,7 @@ export function ConnectorDetails({
   onRemoved,
 }: ConnectorDetailsProps) {
   const { t } = useTranslation();
+  const { isAdmin } = useCapabilities();
   const none = t('governance.mcp.detail.none');
   const fields = [
     ['registered', server.name],
@@ -99,8 +101,9 @@ export function ConnectorDetails({
         ),
       )}
       <div ref={offerRef} className="empty:hidden" />
-      <Keys server={server} editing={editing} onEditing={onEditing} />
-      {server.removable ? (
+      {/* The keys and the connector are the installation's. */}
+      {isAdmin ? <Keys server={server} editing={editing} onEditing={onEditing} /> : null}
+      {isAdmin && server.removable ? (
         <Remove name={server.name} title={title} onRemoving={onRemoving} onRemoved={onRemoved} />
       ) : null}
     </TechnicalDetailsCard>

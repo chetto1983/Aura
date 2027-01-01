@@ -117,7 +117,7 @@ describe('AppShell — a member in Settings', { timeout: 15_000 }, () => {
 
     const list = await findList();
     expect(rows(list)).toEqual(ROWS);
-    expect(within(nav).queryByRole('button', { name: 'Tools' })).toBeNull();
+    expect(within(nav).getByRole('button', { name: 'Tools' })).toBeTruthy();
     fireEvent.click(within(list).getByRole('button', { name: 'Your profile' }));
     expect(await screen.findByRole('heading', { name: 'Your ChatGPT account' })).toBeTruthy();
     expect(paths).not.toContain('/api/settings');

@@ -68,13 +68,10 @@ const CHAT_SHELL_PANEL_IDS = ['chat-navigation', 'chat-workspace'];
 export function AppShell() {
   const { t } = useTranslation();
   const [searchParams] = useSearchParams();
-  // MUSR-01 (D-03): hide the admin-only surfaces (Strumenti) from the nav when the signed-in
-  // identity lacks identity.create. The filtering is cosmetic — the routes are gated
-  // server-side by RequireCapability — but keeps a non-admin session from ever landing on a
-  // control it cannot use. A non-admin asking for an admin-only page, from storage or from the
-  // history, is shown the chat. PasswordChangeGate has read the capabilities before this mounts.
-  const { isAdmin, identityId, modules } = useCapabilities();
-  const liveModes = visibleModes(MODES, isAdmin, modules);
+  // A page of a module that is off, asked for from storage or from the history, shows the chat.
+  // PasswordChangeGate has read the capabilities before this mounts.
+  const { identityId, modules } = useCapabilities();
+  const liveModes = visibleModes(MODES, modules);
   const main = useMainChatQuery();
   const mainId = main.chat?.ID;
   const {

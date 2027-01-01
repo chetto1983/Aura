@@ -147,21 +147,16 @@ func (memberCaps) HasCapability(_ context.Context, _, capability string) (bool, 
 	return capability == identity.CapGovernanceWrite, nil
 }
 
-// An install runs `npx skills add` in Aura's own process tree, where it could read the daemon's
-// environment through /proc (prd.md §3, 2026-10-10): a member who may author skills may not install
-// one, and the installer is never reached.
-func TestSkillInstallRefusesAMember(t *testing.T) {
+// A member installs for themselves, as they author (prd.md §3, 2027-01-01): the fetch runs in their
+// own box and the skill lands in their own root.
+func TestSkillInstallIsOpenToAMember(t *testing.T) {
 	w := &fakeSkillWriter{installName: "xlsx"}
 	tool := &SkillManageTool{Skills: &SkillTool{Loader: &fakeSkillLoader{}, Writer: w}, Caps: memberCaps{}}
 
-	if _, err := tool.Execute(installCtx(t), installArgs(t, "anthropics/skills@xlsx")); err == nil ||
-		!strings.Contains(err.Error(), identity.CapIdentityCreate) {
-		t.Fatalf("member install error = %v, want identity.create required", err)
+	if _, err := tool.Execute(installCtx(t), installArgs(t, "anthropics/skills@xlsx")); err != nil {
+		t.Fatalf("member install: %v", err)
 	}
-	if w.installCalls != 0 {
-		t.Fatalf("installer calls = %d, want 0", w.installCalls)
-	}
-	if _, err := tool.Execute(installCtx(t), json.RawMessage(`{"action":"create","name":"mine","description":"my skill","body":"# instructions"}`)); err != nil {
-		t.Fatalf("member create: %v, want their own authoring to stay open", err)
+	if w.installCalls != 1 {
+		t.Fatalf("installer calls = %d, want 1", w.installCalls)
 	}
 }

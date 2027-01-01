@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { useCapabilities } from '../../admin/useAdmin';
 import { McpAuthorizationPanel } from '../McpAuthorizationPanel';
 import { WhatsAppConnect } from '../WhatsAppConnect';
 import { BoardStateView, boardStatus } from '../governanceView';
@@ -94,6 +95,7 @@ function Connector({
   readonly onRemoved: () => void;
 }) {
   const { t, i18n } = useTranslation();
+  const { isAdmin } = useCapabilities();
   const queryClient = useQueryClient();
   const view = connectorView(server, i18n.language);
   const off = isOff(server);
@@ -153,7 +155,7 @@ function Connector({
             </p>
           </ItemContent>
         </Item>
-        <UseSwitch server={server} onProblem={setSwitchProblem} />
+        {isAdmin ? <UseSwitch server={server} onProblem={setSwitchProblem} /> : null}
       </SettingsCard>
 
       {whatsapp ? <WhatsAppConnect /> : null}
@@ -169,13 +171,15 @@ function Connector({
       {keyRefused ? (
         <SettingsCard>
           <TextRow>{t('governance.mcp.key.refused')}</TextRow>
-          <PressRow
-            label={t('governance.mcp.key.change')}
-            onPress={() => {
-              if (details.current !== null) details.current.open = true;
-              setEditing(true);
-            }}
-          />
+          {isAdmin ? (
+            <PressRow
+              label={t('governance.mcp.key.change')}
+              onPress={() => {
+                if (details.current !== null) details.current.open = true;
+                setEditing(true);
+              }}
+            />
+          ) : null}
         </SettingsCard>
       ) : null}
 

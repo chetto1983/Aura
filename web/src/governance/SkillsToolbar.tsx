@@ -26,6 +26,8 @@ export interface SkillsToolbarProps {
   readonly counts: Readonly<Record<SkillsFilter, number>>;
   /** True while the audit ledger is showing (the Audit toggle is pressed). */
   readonly auditOpen: boolean;
+  /** The ledger names every identity's skills: the administrator's. */
+  readonly showAudit: boolean;
   readonly onToggleAudit: (origin: HTMLElement | null) => void;
   readonly onInstall: (origin: HTMLElement | null) => void;
   /** Open the editor on a blank skill. */
@@ -39,6 +41,7 @@ export function SkillsToolbar({
   onFilterChange,
   counts,
   auditOpen,
+  showAudit,
   onToggleAudit,
   onInstall,
   onNew,
@@ -92,22 +95,24 @@ export function SkillsToolbar({
       </div>
 
       <div className="ml-auto flex gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          aria-pressed={auditOpen}
-          aria-label={auditLabel}
-          title={auditLabel}
-          onClick={(e) => {
-            onToggleAudit(e.currentTarget);
-          }}
-          className="px-3"
-        >
-          <ScrollText data-icon="inline-start" aria-hidden="true" focusable="false" />
-          <span data-action-label className="hidden sm:inline">
-            {auditLabel}
-          </span>
-        </Button>
+        {showAudit ? (
+          <Button
+            type="button"
+            variant="outline"
+            aria-pressed={auditOpen}
+            aria-label={auditLabel}
+            title={auditLabel}
+            onClick={(e) => {
+              onToggleAudit(e.currentTarget);
+            }}
+            className="px-3"
+          >
+            <ScrollText data-icon="inline-start" aria-hidden="true" focusable="false" />
+            <span data-action-label className="hidden sm:inline">
+              {auditLabel}
+            </span>
+          </Button>
+        ) : null}
         <Button
           type="button"
           variant="outline"

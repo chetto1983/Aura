@@ -8,6 +8,7 @@ import {
 import { RefreshCw, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
+import { useCapabilities } from '../admin/useAdmin';
 import { HttpError } from '../api/json';
 import { BoardStateView, boardStatus } from './governanceView';
 import { PluginInstallPanel } from './PluginInstallPanel';
@@ -27,6 +28,9 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 
+// A package brings connectors and skills to the whole installation, so only the administrator
+// installs, updates or removes one; everyone else reads the list.
+//
 // PluginsBoard — install a plugin and see what each installed one brought. It is one column,
 // not the master + detail of the other boards: a row holds everything a plugin has, so there
 // is no detail to open, and the install field stays in view as the spec asks.
@@ -57,6 +61,7 @@ interface Outcome {
 export function PluginsBoard({ onOpenServer }: PluginsBoardProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const { isAdmin } = useCapabilities();
   const headingId = useId();
   const [pendingRemove, setPendingRemove] = useState<string | undefined>(undefined);
 
@@ -99,7 +104,12 @@ export function PluginsBoard({ onOpenServer }: PluginsBoardProps) {
   return (
     <div className="h-full min-h-0 overflow-y-auto">
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-8 px-4 py-6 sm:px-6">
-        <PluginInstallPanel installedNames={rows.map((r) => r.name)} onOpenServer={onOpenServer} />
+        {isAdmin ? (
+          <PluginInstallPanel
+            installedNames={rows.map((r) => r.name)}
+            onOpenServer={onOpenServer}
+          />
+        ) : null}
 
         <section aria-labelledby={headingId} className="flex flex-col gap-3">
           <h3 id={headingId} className="font-display text-[20px] font-semibold text-text">
@@ -138,6 +148,7 @@ export function PluginsBoard({ onOpenServer }: PluginsBoardProps) {
                 <PluginRow
                   key={plugin.name}
                   plugin={plugin}
+                  managed={isAdmin}
                   busy={busy}
                   onUpgrade={() => {
                     remove.reset();
@@ -254,11 +265,14 @@ function removeOutcome(
 
 function PluginRow({
   plugin,
+  managed,
   busy,
   onUpgrade,
   onRemove,
 }: {
   readonly plugin: PluginRecord;
+  /** Whether this person may update and remove it. */
+  readonly managed: boolean;
   readonly busy: boolean;
   readonly onUpgrade: () => void;
   readonly onRemove: () => void;
@@ -294,28 +308,30 @@ function PluginRow({
             {t('governance.plugins.connectors', { names: names(plugin.connectors) })}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={busy}
-            aria-label={t('governance.plugins.upgradeAria', { name: plugin.name })}
-            onClick={onUpgrade}
-          >
-            <RefreshCw data-icon="inline-start" aria-hidden="true" focusable="false" />
-            {t('governance.plugins.upgrade')}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={busy}
-            aria-label={t('governance.plugins.removeAria', { name: plugin.name })}
-            onClick={onRemove}
-          >
-            <Trash2 data-icon="inline-start" aria-hidden="true" focusable="false" />
-            {t('governance.plugins.remove.confirm')}
-          </Button>
-        </div>
+        {managed ? (
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              aria-label={t('governance.plugins.upgradeAria', { name: plugin.name })}
+              onClick={onUpgrade}
+            >
+              <RefreshCw data-icon="inline-start" aria-hidden="true" focusable="false" />
+              {t('governance.plugins.upgrade')}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              aria-label={t('governance.plugins.removeAria', { name: plugin.name })}
+              onClick={onRemove}
+            >
+              <Trash2 data-icon="inline-start" aria-hidden="true" focusable="false" />
+              {t('governance.plugins.remove.confirm')}
+            </Button>
+          </div>
+        ) : null}
       </Card>
     </li>
   );

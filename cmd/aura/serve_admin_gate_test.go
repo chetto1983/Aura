@@ -26,14 +26,14 @@ func (a adminIdentities) HasCapability(_ context.Context, id, capability string)
 }
 
 // deploymentControlRoutes change what every identity runs on, or another identity's
-// grants and budget, or activate third-party instructions (the skill install and catalog,
-// prd.md §3, 2026-10-10). Every identity holds governance.write (D-01), so a member reaching
-// them administers the deployment; identity.create is the gate.
+// grants and budget, or show every identity's activity. Every identity holds governance.write (D-01), so a member reaching them
+// administers the deployment; identity.create is the gate.
 var deploymentControlRoutes = []struct{ method, path string }{
 	{http.MethodGet, "/api/admin/identities"},
 	{http.MethodPost, "/api/admin/identities/00000000-0000-0000-0000-0000000000b2/capabilities"},
 	{http.MethodDelete, "/api/admin/identities/00000000-0000-0000-0000-0000000000b2/capabilities/agent.run"},
 	{http.MethodGet, "/api/admin/audit"},
+	{http.MethodGet, "/api/governance/skills/audit"},
 	{http.MethodGet, "/api/admin/identities/00000000-0000-0000-0000-0000000000b2/credit"},
 	{http.MethodPost, "/api/admin/identities/00000000-0000-0000-0000-0000000000b2/credit"},
 	{http.MethodGet, "/api/admin/spend/overview"},
@@ -48,8 +48,6 @@ var deploymentControlRoutes = []struct{ method, path string }{
 	{http.MethodPost, "/api/governance/mcp/slack/enable"},
 	{http.MethodPost, "/api/governance/mcp/slack/disable"},
 	{http.MethodDelete, "/api/governance/mcp/slack"},
-	{http.MethodPost, "/api/governance/skills/install"},
-	{http.MethodGet, "/api/governance/skills/catalog"},
 }
 
 func TestDeploymentControlRoutesRequireAnAdmin(t *testing.T) {
@@ -86,8 +84,8 @@ func TestDeploymentControlRoutesRequireAnAdmin(t *testing.T) {
 	}
 }
 
-// The member keeps what is theirs: their own authorization on a shared server.
-func TestMemberStillAuthorizesTheirOwnMCPAccount(t *testing.T) {
+// The member keeps what is theirs: every route Strumenti calls for them reaches its handler.
+func TestMemberReachesTheirOwnTools(t *testing.T) {
 	const localID = "00000000-0000-0000-0000-000000000001"
 	var hits []string
 	aguiHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -98,14 +96,31 @@ func TestMemberStillAuthorizesTheirOwnMCPAccount(t *testing.T) {
 	if err != nil {
 		t.Fatalf("newServeHandler: %v", err)
 	}
-	for _, method := range []string{http.MethodPost, http.MethodDelete} {
+	const taskID = "00000000-0000-0000-0000-0000000000c3"
+	for _, route := range []struct{ method, path string }{
+		{http.MethodGet, "/api/governance/mcp"},
+		{http.MethodGet, "/api/governance/mcp/slack/probe"},
+		{http.MethodPost, "/api/governance/mcp/slack/authorization"},
+		{http.MethodDelete, "/api/governance/mcp/slack/authorization"},
+		{http.MethodGet, "/api/connect/whatsapp/status"},
+		{http.MethodGet, "/api/connect/whatsapp/qr.png"},
+		{http.MethodPost, "/api/connect/whatsapp/logout"},
+		{http.MethodGet, "/api/governance/skills"},
+		{http.MethodPost, "/api/governance/skills"},
+		{http.MethodPost, "/api/governance/skills/install"},
+		{http.MethodGet, "/api/governance/skills/catalog"},
+		{http.MethodGet, "/api/governance/plugins"},
+		{http.MethodGet, "/api/governance/scheduler"},
+		{http.MethodGet, "/api/governance/scheduler/" + taskID + "/runs"},
+		{http.MethodPost, "/api/governance/scheduler/" + taskID + "/pause"},
+	} {
 		hits = nil
-		req := httptest.NewRequest(method, "/api/governance/mcp/slack/authorization", nil)
+		req := httptest.NewRequest(route.method, route.path, nil)
 		addAuthulaSession(req)
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, req)
 		if len(hits) != 1 {
-			t.Errorf("member %s authorization = %d with hits %v, want it to reach the handler", method, rec.Code, hits)
+			t.Errorf("member %s %s = %d with hits %v, want it to reach the handler", route.method, route.path, rec.Code, hits)
 		}
 	}
 }

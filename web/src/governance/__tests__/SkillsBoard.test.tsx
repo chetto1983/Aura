@@ -14,6 +14,11 @@ import type { AuditRow, SkillRow } from '../skillsApi';
 // is accepted — a destructive verb that fires on the first click is exactly the bug this
 // design exists to prevent.
 
+const caller = vi.hoisted(() => ({ isAdmin: true }));
+vi.mock('../../admin/useAdmin', () => ({
+  useCapabilities: () => ({ isAdmin: caller.isAdmin, answered: true }),
+}));
+
 const fetchSkills = vi.fn();
 const fetchSkillsAudit = vi.fn();
 const fetchSkillBody = vi.fn();
@@ -558,5 +563,22 @@ describe('SkillsBoard (GOV-02)', () => {
         .getAttribute('data-slot'),
     ).toBe('badge');
     expect(row?.className).not.toContain('shadow-[');
+  });
+});
+
+describe('SkillsBoard for a member', () => {
+  beforeEach(() => {
+    caller.isAdmin = false;
+  });
+  afterEach(() => {
+    caller.isAdmin = true;
+  });
+
+  it('offers the install and a new skill, and not everyone’s ledger', async () => {
+    stageFixtures();
+    renderBoard();
+    expect(await screen.findByRole('button', { name: 'Install skill' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'New skill' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Audit' })).toBeNull();
   });
 });

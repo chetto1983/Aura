@@ -65,7 +65,7 @@ function useVisible(area: Area<string>): readonly AreaPage<string>[] {
 }
 
 function Cockpit({ of }: { readonly of: Case }) {
-  const modes = visibleModes(MODES, caller.isAdmin);
+  const modes = visibleModes(MODES);
   const { surface, setSurface: goTo, showAddress } = useRoutedSurface(modes);
   const setSurface = useAreaChoice(surface, goTo);
   const openFromOutside = useOpenAreaPage(goTo);
@@ -308,12 +308,13 @@ describe('a member', () => {
     vi.unstubAllGlobals();
   });
 
-  it('with a Tools entry sees the chat, with no arrow, and cannot open a page of it', async () => {
-    await cockpit(TOOLS_CASE, [{ surface: 'governance', page: 'mcp' }]);
-    expect(shown()).toBe('chat/list');
-    expect(title()).toBe('Chat');
-    expect(arrow()).toBeNull();
-    await tap('outside');
-    expect(shown()).toBe('chat/list');
+  it('opens a page of Tools', async () => {
+    await cockpit(TOOLS_CASE, [{ surface: 'governance', page: 'mcp/whatsapp' }]);
+    expect(shown()).toBe('governance/mcp/whatsapp');
+  });
+
+  it('reads an entry for the activity log as the list', async () => {
+    await cockpit(TOOLS_CASE, [{ surface: 'governance', page: 'audit' }]);
+    expect(shown()).toBe('governance/list');
   });
 });

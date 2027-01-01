@@ -13,8 +13,9 @@ import { TOOLS_PAGES } from '../toolsPages';
 // Strumenti: the list of its five pages and one board per page. The boards are stubbed, their data
 // hooks have their own tests.
 
+const caller = vi.hoisted(() => ({ isAdmin: true }));
 vi.mock('../../admin/useAdmin', () => ({
-  useCapabilities: () => ({ isAdmin: true, answered: true }),
+  useCapabilities: () => ({ isAdmin: caller.isAdmin, answered: true }),
 }));
 vi.mock('../connectors/ConnectorsPage', () => ({
   ConnectorsPage: () => <div data-testid="board">mcp</div>,
@@ -149,6 +150,29 @@ describe('Strumenti on a desktop', () => {
     expect(await board()).toBe('mcp mail');
     expect(row('Connectors').getAttribute('aria-current')).toBe('page');
     fireEvent.click(row('Connectors'));
+    expect(await board()).toBe('mcp');
+  });
+});
+
+describe('Strumenti for a member', () => {
+  beforeEach(() => {
+    caller.isAdmin = false;
+    servePhone(true);
+  });
+  afterEach(() => {
+    caller.isAdmin = true;
+  });
+
+  it('has every page but the activity log', () => {
+    draw();
+    const names = within(theList())
+      .getAllByRole('button')
+      .map((button) => button.textContent);
+    expect(names).toEqual(NAMES.slice(0, 4));
+  });
+
+  it('reads the page that adds a connector as the connectors’ list', async () => {
+    draw({ surface: 'governance', page: 'mcp/+' });
     expect(await board()).toBe('mcp');
   });
 });

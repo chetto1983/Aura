@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useCapabilities } from '../admin/useAdmin';
 import { AreaList } from '../shell/area/AreaList';
 import type { AreaPage } from '../shell/area/areaPages';
 import { AreaWorkspace } from '../shell/area/AreaWorkspace';
@@ -24,7 +25,7 @@ const SchedulerBoard = lazy(() =>
   import('./SchedulerBoard').then((m) => ({ default: m.SchedulerBoard })),
 );
 // The per-identity activity feed lives here, not in Settings: it is a log to read, not a
-// control to set, and it shares the roster + governance.write gate with the other boards.
+// control to set. It is the administrator's.
 const AdminAuditView = lazy(() =>
   import('../audit/AdminAuditView').then((m) => ({ default: m.AdminAuditView })),
 );
@@ -102,9 +103,12 @@ function ToolsPageBody({
   readonly onOpenServer: (name: string) => void;
   readonly onLeave: (gone?: boolean) => void;
 }) {
+  const { isAdmin } = useCapabilities();
   switch (page) {
     case 'mcp':
-      if (item === undefined) return <ConnectorsPage gone={gone} onOpen={onOpenServer} />;
+      // The connectors are the installation's: adding one is the administrator's.
+      if (item === undefined || (item === ADD_CONNECTOR && !isAdmin))
+        return <ConnectorsPage gone={gone} onOpen={onOpenServer} />;
       if (item === ADD_CONNECTOR) return <AddConnectorPage onClose={onLeave} />;
       return <ConnectorPage name={item} onLeave={onLeave} />;
     case 'skills':

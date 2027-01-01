@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '../../i18n/i18n';
 import { UpdateCenterContext, type UpdateCenter } from '../../update/updateCenterContext';
 import { MoreSheet } from '../MoreSheet';
-import { MODES, visibleModes } from '../modes';
+import { MODES } from '../modes';
 
 const calls: string[] = [];
 
@@ -12,13 +12,13 @@ afterEach(() => {
   calls.length = 0;
 });
 
-function mount({ admin = true, update = undefined as UpdateCenter | undefined } = {}) {
+function mount({ update = undefined as UpdateCenter | undefined } = {}) {
   const sheet = (
     <MoreSheet
       open
       onClose={() => calls.push('close')}
       active="chat"
-      modes={visibleModes(MODES, admin)}
+      modes={MODES}
       onSelect={(mode) => calls.push(mode)}
       logoutPending={false}
       onLogout={() => calls.push('logout')}
@@ -45,12 +45,6 @@ describe('MoreSheet', () => {
       'https://github.com/chetto1983/Aura/discussions',
     );
     expect(sheet.getByRole('button', { name: 'Sign out' })).toBeTruthy();
-  });
-
-  it('shows a member no Tools', () => {
-    const sheet = within(mount({ admin: false }));
-    expect(sheet.queryByRole('button', { name: 'Tools' })).toBeNull();
-    expect(sheet.getByRole('button', { name: 'Settings' })).toBeTruthy();
   });
 
   it.each([

@@ -10,6 +10,11 @@ import type { PluginRecord, PluginRemoveReport, PluginUpgradeReport } from '../p
 // and keeps the plugin's data unless the operator ticks the box. The install panel has its own
 // suite.
 
+const caller = vi.hoisted(() => ({ isAdmin: true }));
+vi.mock('../../admin/useAdmin', () => ({
+  useCapabilities: () => ({ isAdmin: caller.isAdmin, answered: true }),
+}));
+
 const fetchPlugins = vi.fn();
 const removePlugin = vi.fn();
 const upgradePlugin = vi.fn();
@@ -330,5 +335,22 @@ describe('PluginsBoard', () => {
 
     expect(await screen.findByText('No plugins installed')).toBeTruthy();
     expect(screen.getByTestId('install-panel')).toBeTruthy();
+  });
+});
+
+describe('PluginsBoard for a member', () => {
+  beforeEach(() => {
+    caller.isAdmin = false;
+  });
+  afterEach(() => {
+    caller.isAdmin = true;
+  });
+
+  it('lists the packages with nothing to change', async () => {
+    fetchPlugins.mockResolvedValue(RECORDS);
+    renderBoard();
+    expect(await screen.findByText('half-done')).toBeTruthy();
+    expect(screen.queryByTestId('install-panel')).toBeNull();
+    expect(screen.queryAllByRole('button')).toEqual([]);
   });
 });

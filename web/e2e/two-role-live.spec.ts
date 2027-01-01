@@ -59,8 +59,7 @@ test.describe('live two-role capabilities', () => {
       const memberPage = await signInAs(browser, baseURL, email, password);
       await skipFirstRunSetup(memberPage);
 
-      // governance.write — the cockpit hides Strumenti from a non-admin
-      // (web/src/shell/modes.ts), but the grant is real: the member writes a skill into its own
+      // governance.write — the member writes a skill into its own
       // root through the same route the board posts to, and the board then lists it.
       const skill = `e2e-member-skill-${String(Date.now())}`;
       const written = await sameOriginFetch(memberPage, '/api/governance/skills', {

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import '../../i18n/i18n';
 import { UpdateCenterContext, type UpdateCenter } from '../../update/updateCenterContext';
-import { MODES, visibleModes, type SurfaceIntent } from '../modes';
+import { MODES, type SurfaceIntent } from '../modes';
 import { PhoneDrawer } from '../PhoneDrawer';
 import { usePhoneDrawer } from '../phoneDrawerContext';
 
@@ -70,11 +70,6 @@ describe('PhoneDrawer', () => {
     mount();
     expect(names()).toEqual(['Chat', 'Mail', 'Board', 'Documents', 'CRM', 'Studio', 'Graph']);
     expect(pages()?.className).toContain('grid-cols-2');
-  });
-
-  it('shows a member the same seven', () => {
-    mount({ modes: visibleModes(MODES, false) });
-    expect(names()).toHaveLength(7);
   });
 
   it('marks the page it is on and goes to the one tapped', () => {

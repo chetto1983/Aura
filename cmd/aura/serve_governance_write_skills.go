@@ -27,9 +27,8 @@ import (
 // step of its own to perform. The security keep is intrinsic and invisible: the loader-level
 // injection blocklist + the five write-boundary validations run on every body. The fetch runs
 // `npx skills add` inside the installing identity's sandbox box (issue #419), not the daemon;
-// the install and catalog routes still take identity.create (prd.md §3, 2026-10-10) because an
-// install activates third-party instructions — supply-chain input stays an admin's call. A
-// member keeps authoring skills in their own root.
+// the install and catalog routes take governance.write, as authoring does (prd.md §3, 2027-01-01):
+// what a member installs runs in their box and lands in their own root, never in the house library.
 //
 // SKW-03 restore-collision guard: the restore handler maps the provider's ErrSkillActiveExists
 // sentinel to 409 — the provider stat'd active/{name} and returned the sentinel BEFORE

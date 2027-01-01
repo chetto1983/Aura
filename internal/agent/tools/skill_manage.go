@@ -55,8 +55,7 @@ func (t *SkillManageTool) Spec() Spec {
 		Summary: "Administer the deployment-wide skills library.",
 		Description: "Write half of the skills library: author (create/update/delete), install from the open ecosystem, " +
 			"and manage runnable snippets (save_snippet/archive/restore). " +
-			"Requires the authenticated identity to hold `governance.write`; install also requires an admin (`identity.create`), " +
-			"because it activates third-party instructions fetched from the open ecosystem. " +
+			"Requires the authenticated identity to hold `governance.write`. " +
 			"Use `skill` to list, read or apply an existing skill — this tool is for changing the library. " +
 			"Every write takes effect immediately: what you create, update, install or save is usable on this same turn.",
 		Parameters: json.RawMessage(skillManageParamsSchema),
@@ -88,13 +87,6 @@ func (t *SkillManageTool) Execute(ctx context.Context, raw json.RawMessage) (Too
 	}
 	if head.Action == "" {
 		return ToolResult{}, fmt.Errorf("skill_manage: action is required")
-	}
-	// install activates third-party instructions: an admin's, as on the cockpit route
-	// (prd.md §3, 2026-10-10), even though the fetch runs in the identity's box (#419).
-	if head.Action == "install" {
-		if err := t.authorize(ctx, identity.CapIdentityCreate); err != nil {
-			return ToolResult{}, err
-		}
 	}
 	return t.actionRouter().Dispatch(ctx, head.Action, raw)
 }

@@ -105,12 +105,11 @@ describe('ActivityPanel on a phone', () => {
     expect(head?.className.split(' ')).toContain('touch-none');
   });
 
-  it('offers a member no board link', async () => {
+  it('offers a member the board link', async () => {
     mocks.isAdmin = false;
     serve(snapshot());
     open();
-    await screen.findByRole('heading', { name: 'Prossime' });
-    expect(screen.queryByRole('button', { name: 'Vedi tutte le attività' })).toBeNull();
+    expect(await screen.findByRole('button', { name: 'Vedi tutte le attività' })).toBeTruthy();
   });
 });
 
@@ -162,14 +161,6 @@ describe('ActivityPanel', () => {
     const onOpenBoard = renderPanel();
     fireEvent.click(await screen.findByRole('button', { name: 'Vedi tutte le attività' }));
     expect(onOpenBoard).toHaveBeenCalledOnce();
-  });
-
-  it('offers no link to the board to someone who cannot open it', async () => {
-    mocks.isAdmin = false;
-    serve(snapshot());
-    renderPanel();
-    await screen.findByRole('heading', { name: 'Prossime' });
-    expect(screen.queryByRole('button', { name: 'Vedi tutte le attività' })).toBeNull();
   });
 
   it('says so when the activity cannot be read', async () => {
