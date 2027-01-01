@@ -207,7 +207,8 @@ Free for whoever ends first: mcp-elicitation-question-card, context-breakdown, O
 ## Owed by closed plans
 
 - **Files to tools** (2027-01-01, [run](verification/2027-01-01-files-to-tools.md)). Left: the answers to Gofer's pull requests #339 (size of a
-  request) and #340 (the mark). To be done if the week of use shows them: a file near 25 MB in the real container; a card that waits behind
+  request) and #340 (the mark). To be done if the week of use shows them: a word on why a second card comes when the file changed; a file near 25 MB
+  in the real container; a card that waits behind
   another person's slow send, up to three minutes (`BindFiles` would take a place of its own).
 - **The operator's word on `/clear` in Telegram** (2026-12-31): it does not stop jobs, by decision, but it deletes the question a waiting job needs, so that job stays
   open for good and a later "fermalo" in that chat must ask which one. Proposed: `/clear` closes the jobs that wait for an answer and leaves those that run.

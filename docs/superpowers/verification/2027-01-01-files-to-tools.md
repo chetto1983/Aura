@@ -29,6 +29,9 @@ Second build, `aura:lab-7eb9d6962`, 19:45-19:48:
 - The keyboard stays closed after "Invia".
 - Four mails read back, eight attachments, all with the digest of what their card showed.
 
+Last build, `aura:lab-416ad0f12`, 19:55-20:00: a received PDF sent on under another name, which the card shows, beside the picture; sent. The same again with the PDF
+changed by one byte while the card waited: nothing left and the new card said 796 B. Declined, and Aura then said in words what had happened.
+
 **No bytes at rest,** looked for after each build: a dump of Aura's schema (23 MB), the logs of Aura and Gofer and the run directory hold none of four pieces of
 the picture, two in base64 and two in hexadecimal. The dump names its path, as designed.
 
@@ -37,12 +40,14 @@ the picture, two in base64 and two in hexadecimal. The dump names its path, as d
 ## Cards
 
 Approved by the agent, all `[aura-misura]`, operator to themselves: "foto", "pdf", "foto 2" (refused by Aura, the file had changed), "tutti e due", "dal telefono"
-(on the phone), "terzo giro" twice (on the phone; the first refused, the file had changed), "da Telegram". Declined: Aura's question after "foto 2".
+(on the phone), "terzo giro" twice (on the phone; the first refused, the file had changed), "da Telegram", "ultimo", "ultimissimo" (refused by Aura, the file had changed). Declined: Aura's question
+after "foto 2", the second card of "ultimissimo".
 
 ## Not proven
 
 - A server other than Gofer. GOWA is asked to take the same mark (pull request #1162 there), not tried with it.
 - A file near 25 MB through the real container, two people sending large files at once, and pictures of 25 MB served during a send.
 - An attachment sent on from a card that waited more than a day: the sweep is now at 72 hours, by tests only.
-- After a refused file Aura raised the new card without a word on why. Her instructions now ask for the sentence first; not seen live again.
+- **After a refused file the new card comes without a word on why,** in both tries, although the refusal asks the model for a sentence first. Nothing wrong leaves, and the card shows
+  the file as it is. Left as it is: a file that changes while its card waits is rare.
 - Apple devices.
