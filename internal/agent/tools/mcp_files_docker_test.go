@@ -53,9 +53,10 @@ func TestMCPFileSink_AFileLivesForItsTurnInARealBox(t *testing.T) {
 }
 
 // A process that died mid-turn never ran its turn's removal, so its directory stays in the
-// volume: the next call's write, of any turn, sweeps it once it is a day old. The sweep runs
-// before the write, so the writing call's own directory is seeded as old as the orphan: only
-// the sweep's exclusion of it keeps what the call already holds.
+// volume: the next call's write, of any turn, sweeps it once it is older than any card that may
+// still send its files on, which waits two days. The sweep runs before the write, so the
+// writing call's own directory is seeded as old as the orphan: only the sweep's exclusion of
+// it keeps what the call already holds.
 func TestMCPFileSink_SweepsACallDirectoryAnUncleanExitLeftBehind(t *testing.T) {
 	testenv.Dockerd(t)
 	router := newDockerRouter(t, nil)
@@ -69,22 +70,20 @@ func TestMCPFileSink_SweepsACallDirectoryAnUncleanExitLeftBehind(t *testing.T) {
 
 	const (
 		orphan  = "/workspace/mcp-files/req-old-orphan"
-		sibling = "/workspace/mcp-files/req-young-sibling"
+		sibling = "/workspace/mcp-files/req-waiting-sibling"
 		callDir = "/workspace/mcp-files/req-dk-sweep-call-dk-sweep"
 	)
 	for _, seed := range []struct{ dir, file, content, age string }{
-		{orphan, "left.pdf", "orphan", "2 days ago"},
-		{sibling, "live.pdf", "sibling", ""},
-		{callDir, "prior.pdf", "prior", "2 days ago"},
+		{orphan, "left.pdf", "orphan", "4 days ago"},
+		{sibling, "live.pdf", "sibling", "2 days ago"},
+		{callDir, "prior.pdf", "prior", "4 days ago"},
 	} {
 		t.Cleanup(func() {
 			_, _ = router.Exec(context.Background(), handle, usersandbox.ExecRequest{Command: "rm -rf -- " + ShellQuoteArg(seed.dir)})
 		})
 		// touch goes last: writing into the directory would give it a fresh mtime.
 		command := "mkdir -p " + ShellQuoteArg(seed.dir+"/aura-pim") + " && printf %s " + ShellQuoteArg(seed.content) + " > " + ShellQuoteArg(seed.dir+"/aura-pim/"+seed.file)
-		if seed.age != "" {
-			command += " && touch -d " + ShellQuoteArg(seed.age) + " " + ShellQuoteArg(seed.dir)
-		}
+		command += " && touch -d " + ShellQuoteArg(seed.age) + " " + ShellQuoteArg(seed.dir)
 		if res, err := router.Exec(ctx, handle, usersandbox.ExecRequest{Command: command}); err != nil || res.ExitCode != 0 {
 			t.Fatalf("seeding %s: exit %d, stderr %q (err %v)", seed.dir, res.ExitCode, res.Stderr, err)
 		}
@@ -98,13 +97,13 @@ func TestMCPFileSink_SweepsACallDirectoryAnUncleanExitLeftBehind(t *testing.T) {
 	}
 
 	if left := boxRead(ctx, t, router, handle, orphan+"/aura-pim/left.pdf"); left != "" {
-		t.Errorf("the two-day-old orphan still holds %q after a materialize, want it swept", left)
+		t.Errorf("the four-day-old orphan still holds %q after a materialize, want it swept", left)
 	}
 	if got := boxRead(ctx, t, router, handle, sibling+"/aura-pim/live.pdf"); got != "sibling" {
-		t.Errorf("the fresh sibling directory holds %q, want %q: a sweep that ignores age removes it", got, "sibling")
+		t.Errorf("the two-day-old sibling holds %q, want %q: a card that sends its file on may still wait", got, "sibling")
 	}
 	if got := boxRead(ctx, t, router, handle, callDir+"/aura-pim/prior.pdf"); got != "prior" {
-		t.Errorf("the call's own two-day-old directory holds %q, want %q: the sweep must exclude it", got, "prior")
+		t.Errorf("the call's own four-day-old directory holds %q, want %q: the sweep must exclude it", got, "prior")
 	}
 	if got := boxRead(ctx, t, router, handle, out[0].Path); got != "%PDF-1.7 sweep" {
 		t.Errorf("the box holds %q at %s, want the file's bytes", got, out[0].Path)
