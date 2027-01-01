@@ -18,7 +18,8 @@ const (
 	// MaxFileBytes caps one file: Gmail's attachment limit, and far below the aura
 	// container's 768 MiB even after base64 inflation on the wire.
 	MaxFileBytes = 25 << 20
-	// MaxCallFileBytes caps the files of one tool call together.
+	// MaxCallFileBytes caps the files one tool call's result carries together. Those a call sends
+	// are held to MaxFileBytes in all (mcptools.fileSlot).
 	MaxCallFileBytes = 50 << 20
 	// OctetStream is the MIME type that says nothing about a file.
 	OctetStream = "application/octet-stream"

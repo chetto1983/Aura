@@ -111,28 +111,63 @@ type callFile struct {
 	Part  mcp.FilePart
 	// steps is Place as the keys and indexes that lead to it.
 	steps []any
+	// start is how the content begins in base64, which hideContent looks for once Part has gone.
+	start string
+}
+
+// fileSlot lets one call with files run at a time in the whole process: a file of 25 MB is held several
+// times over while it is sent, and the container has 768 MB for everybody.
+var fileSlot = make(chan struct{}, 1)
+
+// send makes the call, with the content of the files args names in place of their paths.
+func (b *bridgedTool) send(ctx context.Context, args map[string]any) (mcp.ToolPayload, error) {
+	files, release, err := b.callFiles(ctx, args)
+	if err != nil {
+		return mcp.ToolPayload{}, mcp.NotSent(err)
+	}
+	defer release()
+	payload, err := b.srv.CallTool(ctx, b.name, fillFiles(args, files))
+	payload.Text = hideContent(payload.Text, files)
+	return payload, hideErrorContent(err, files)
 }
 
 // callFiles reads the files args names out of the caller's box, in the order of the arguments' names
-// and lists, without running the call. Any of them that cannot be read refuses them all.
-func (b *bridgedTool) callFiles(ctx context.Context, args map[string]any) ([]callFile, error) {
-	files, err := namedFiles(nil, b.files.Load(), args, nil)
+// and lists, without running the call. Any of them that cannot be read refuses them all. It first waits
+// for fileSlot, which the caller gives back with release once it is done with the files.
+func (b *bridgedTool) callFiles(ctx context.Context, args map[string]any) (files []callFile, release func(), err error) {
+	files, err = namedFiles(nil, b.files.Load(), args, nil)
 	if err != nil || len(files) == 0 {
-		return nil, err
+		return nil, func() {}, err
 	}
 	if b.srv.files == nil {
-		return nil, errors.New(noFileSink + ", so a tool that takes a file cannot run here")
+		return nil, nil, errors.New(noFileSink + ", so a tool that takes a file cannot run here")
 	}
+	select {
+	case fileSlot <- struct{}{}:
+	case <-ctx.Done():
+		return nil, nil, fmt.Errorf("another call with files was still being sent, so this one was not: try again shortly (%w)", ctx.Err())
+	}
+	release = func() { <-fileSlot }
+	if err := b.readFiles(ctx, files); err != nil {
+		release()
+		return nil, nil, err
+	}
+	return files, release, nil
+}
+
+func (b *bridgedTool) readFiles(ctx context.Context, files []callFile) error {
 	total := 0
 	for i := range files {
-		if files[i].Part, err = b.srv.files.ReadFile(ctx, files[i].Path); err != nil {
-			return nil, fmt.Errorf("%s: %w", files[i].Place, err)
+		part, err := b.srv.files.ReadFile(ctx, files[i].Path)
+		if err != nil {
+			return fmt.Errorf("%s: %w", files[i].Place, err)
 		}
-		if total += len(files[i].Part.Data); total > mcp.MaxCallFileBytes {
-			return nil, fmt.Errorf("the files of this call are over %d MB together: send them in more than one call", mcp.MaxCallFileBytes>>20)
+		if total += len(part.Data); total > mcp.MaxFileBytes {
+			return fmt.Errorf("the files of this call are over %d MB together: send them in more than one call", mcp.MaxFileBytes>>20)
 		}
+		files[i].Part = part
 	}
-	return files, nil
+	return nil
 }
 
 // namedFiles appends the file each place of value names. null names none. A value of another shape than
@@ -187,19 +222,22 @@ func placeName(steps []any) string {
 }
 
 // fillFiles is args with each file's content, in base64, where its path stood. It is a copy for the
-// call alone: args goes on to the transcript and the ledger, which keep the path.
+// call alone: args goes on to the transcript and the ledger, which keep the path. Each file's own bytes
+// are let go as soon as they are encoded.
 func fillFiles(args map[string]any, files []callFile) map[string]any {
 	if len(files) == 0 {
 		return args
 	}
 	filled := copyContainers(args).(map[string]any)
-	for _, file := range files {
+	for i := range files {
+		file := &files[i]
 		var at any = filled
 		last := len(file.steps) - 1
 		for _, step := range file.steps[:last] {
 			at = child(at, step)
 		}
-		content := base64.StdEncoding.EncodeToString(file.Part.Data)
+		content := encodeFile(file.Part.Data)
+		file.start, file.Part.Data = content[:min(len(content), contentStartBytes)], nil
 		switch step := file.steps[last].(type) {
 		case int:
 			at.([]any)[step] = content
@@ -208,6 +246,16 @@ func fillFiles(args map[string]any, files []callFile) map[string]any {
 		}
 	}
 	return filled
+}
+
+// encodeFile writes the base64 straight into the string it returns; EncodeToString holds it twice.
+func encodeFile(data []byte) string {
+	var out strings.Builder
+	out.Grow(base64.StdEncoding.EncodedLen(len(data)))
+	encoder := base64.NewEncoder(base64.StdEncoding, &out)
+	_, _ = encoder.Write(data) // a strings.Builder never fails
+	_ = encoder.Close()
+	return out.String()
 }
 
 func child(at, step any) any {
@@ -236,19 +284,21 @@ func copyContainers(value any) any {
 	}
 }
 
+// contentStartBytes is how much of a file's base64 tells it from any other text.
+const contentStartBytes = 64
+
 const base64Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/="
 
 // hideContent names each file where text repeats its content: a server may quote the argument it
 // refuses. The start of the content finds it, since a quote can be cut short.
 func hideContent(text string, files []callFile) string {
 	for _, file := range files {
-		start := base64.StdEncoding.EncodeToString(file.Part.Data[:min(len(file.Part.Data), 48)])
-		if len(start) < 16 {
+		if len(file.start) < 16 {
 			continue // so short a text could be a word of the server's own
 		}
 		var out strings.Builder
 		for {
-			before, after, found := strings.Cut(text, start)
+			before, after, found := strings.Cut(text, file.start)
 			out.WriteString(before)
 			if !found {
 				break

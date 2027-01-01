@@ -71,11 +71,6 @@ func (b *bridgedTool) Execute(ctx context.Context, raw json.RawMessage) (tools.T
 	}
 	defer cancel()
 
-	files, err := b.callFiles(callCtx, args)
-	if err != nil {
-		observeErr = err
-		return tools.ToolResult{}, mcp.NotSent(err)
-	}
 	var madeRoom string
 	if browser {
 		room, err := b.makeBrowserRoom(callCtx, args)
@@ -86,8 +81,7 @@ func (b *bridgedTool) Execute(ctx context.Context, raw json.RawMessage) (tools.T
 		madeRoom = room
 	}
 	callCtx, refused := mcp.WatchRefusals(callCtx)
-	payload, err := b.srv.CallTool(callCtx, b.name, fillFiles(args, files))
-	payload.Text, err = hideContent(payload.Text, files), hideErrorContent(err, files)
+	payload, err := b.send(callCtx, args)
 	var downloadFooter string
 	if browser {
 		downloadFooter = b.downloadFooter(callCtx)

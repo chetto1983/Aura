@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -176,6 +177,53 @@ func TestALaterAnswerClearsTheRefusal(t *testing.T) {
 	}
 	if r, ok := refused(); ok {
 		t.Fatalf("refusal = %+v after a 500 answered the retry", r)
+	}
+}
+
+// A 413 is an answer to a request the server did not take. Only when nothing of the call went before it
+// does it say that the call did nothing: after an answer, or a request lost on its way, it cannot tell.
+func TestARequestTooLargeIsNotSentOnlyWhenItIsTheFirst(t *testing.T) {
+	const lost = 0
+	base := errors.New(`sending "tools/call": Request Entity Too Large`)
+	for name, c := range map[string]struct {
+		before []int
+		unread bool
+	}{
+		"the first request":               {nil, true},
+		"after the sign-in it asked for":  {[]int{http.StatusUnauthorized}, true},
+		"the same one sent again":         {[]int{http.StatusRequestEntityTooLarge}, true},
+		"after an answer":                 {[]int{http.StatusOK}, false},
+		"after an answer and a sign-in":   {[]int{http.StatusAccepted, http.StatusUnauthorized}, false},
+		"after a fault of the server":     {[]int{http.StatusBadGateway}, false},
+		"after a request lost on its way": {[]int{lost}, false},
+	} {
+		answers := append(slices.Clone(c.before), http.StatusRequestEntityTooLarge)
+		ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			status := answers[0]
+			answers = answers[1:]
+			if status == lost {
+				panic(http.ErrAbortHandler)
+			}
+			w.WriteHeader(status)
+		}))
+		client := withRefusalWatch(ts.Client())
+		ctx, refused := WatchRefusals(context.Background())
+		for range len(answers) {
+			req, _ := http.NewRequestWithContext(ctx, http.MethodPost, ts.URL, strings.NewReader("x"))
+			if resp, err := client.Do(req); err == nil {
+				_ = resp.Body.Close()
+			}
+		}
+		ts.Close()
+		r, ok := refused()
+		if !ok || r.Status != http.StatusRequestEntityTooLarge || r.Unread != c.unread {
+			t.Errorf("%s: refusal %+v, %v; want a 413 with unread %v", name, r, ok, c.unread)
+			continue
+		}
+		err := RefusalError("mail", base, r)
+		if errors.Is(err, ErrNotSent) != c.unread || !errors.Is(err, base) || strings.Contains(err.Error(), "credential") {
+			t.Errorf("%s: %v (not sent %v)", name, err, errors.Is(err, ErrNotSent))
+		}
 	}
 }
 

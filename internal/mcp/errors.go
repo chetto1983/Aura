@@ -18,7 +18,8 @@ var ErrTransport = errors.New("mcp transport error")
 // ErrNotSent marks a tool call that failed before it was first sent: the server never had it, so it
 // did nothing. A dial refused inside the SDK's own call is not marked. When a server asks a form
 // half way, the call is sent again with the answer, and a refusal there reads exactly like one at
-// the start (go-sdk v1.9.1 mcp/mrtr.go, measured 2026-12-24).
+// the start (go-sdk v1.9.1 mcp/mrtr.go, measured 2026-12-24), except a 413, which the transport counts
+// from the call's first request (refusal.go).
 var ErrNotSent = errors.New("mcp call not sent")
 
 type notSentError struct{ err error }

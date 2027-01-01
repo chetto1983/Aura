@@ -27,21 +27,29 @@ const refusalPeekBytes = 4096
 // refusalTextRunes bounds the server's text quoted back to the model.
 const refusalTextRunes = 300
 
-// Refusal is the last 401/403 a watched call met, with the server's own text when it gave one.
+// A 413 is kept for another reason: the server did not take the request, so a call that had sent nothing
+// before it did nothing at all, which the SDK's bare "Request Entity Too Large" does not tell.
+
+// Refusal is the last 401, 403 or 413 a watched call met, with the server's own text when it gave one.
 type Refusal struct {
 	Status int
 	Text   string
+	// Unread marks a 413 with nothing of the call taken before it.
+	Unread bool
 }
 
 type refusalSlot struct {
 	mu      sync.Mutex
 	refusal Refusal
 	seen    bool
+	// taken is set once a request of the call may have been acted on: answered with anything but a
+	// refusal, or lost on its way.
+	taken bool
 }
 
 type refusalKey struct{}
 
-// WatchRefusals returns a context whose remote requests record any 401/403 they meet, and a
+// WatchRefusals returns a context whose remote requests record any 401, 403 or 413 they meet, and a
 // function reporting the last one. It is safe to call while the transport writes.
 func WatchRefusals(ctx context.Context) (context.Context, func() (Refusal, bool)) {
 	slot := &refusalSlot{}
@@ -60,13 +68,18 @@ func WithoutRefusalWatch(ctx context.Context) context.Context {
 	return context.WithValue(ctx, refusalKey{}, (*refusalSlot)(nil))
 }
 
-// RefusalError says what the server answered and where its credential is set, wrapping err. An
+// RefusalError says what the server answered, wrapping err. For a request too large, that nothing was
+// sent, when that is known, and err itself when it is not: a server that asked a form half way is called
+// again with the answer. For any other, where its credential is set. An
 // identity that has not signed in to an OAuth server is not an operator's credential: its error
 // already names `aura mcp login`, and a static token set by the operator would replace every
 // identity's own sign-in.
 func RefusalError(server string, err error, r Refusal) error {
-	if errors.Is(err, ErrOAuthAuthorizationRequired) {
+	if errors.Is(err, ErrOAuthAuthorizationRequired) || r.Status == http.StatusRequestEntityTooLarge && !r.Unread {
 		return err
+	}
+	if r.Unread {
+		return NotSent(fmt.Errorf("nothing was sent: the server takes no request this large, so give it a smaller file or less text (%w)", err))
 	}
 	quoted := ""
 	if r.Text != "" {
@@ -82,12 +95,19 @@ type refusalRoundTripper struct{ base http.RoundTripper }
 func (rt *refusalRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
 	resp, err := rt.base.RoundTrip(req)
 	slot, _ := req.Context().Value(refusalKey{}).(*refusalSlot)
-	if err != nil || slot == nil {
+	if slot == nil {
+		return resp, err
+	}
+	if err != nil {
+		slot.mu.Lock()
+		slot.taken = true
+		slot.mu.Unlock()
 		return resp, err
 	}
 	// A later answer (the retry after authorization, a busy retry) is the call's last word.
 	refusal, seen := Refusal{}, false
-	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
+	switch resp.StatusCode {
+	case http.StatusUnauthorized, http.StatusForbidden, http.StatusRequestEntityTooLarge:
 		peek, _ := io.ReadAll(io.LimitReader(resp.Body, refusalPeekBytes))
 		resp.Body = struct {
 			io.Reader
@@ -96,6 +116,8 @@ func (rt *refusalRoundTripper) RoundTrip(req *http.Request) (*http.Response, err
 		refusal, seen = Refusal{Status: resp.StatusCode, Text: refusalText(peek)}, true
 	}
 	slot.mu.Lock()
+	slot.taken = slot.taken || !seen
+	refusal.Unread = refusal.Status == http.StatusRequestEntityTooLarge && !slot.taken
 	slot.refusal, slot.seen = refusal, seen
 	slot.mu.Unlock()
 	return resp, nil

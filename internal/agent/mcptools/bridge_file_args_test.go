@@ -257,7 +257,7 @@ func TestCallRefusesWhatIsNoFile(t *testing.T) {
 		"a missing file":              {attach("/workspace/gone.txt"), "no file at this path"},
 		"a file under a file":         {attach("/workspace/a.txt/b"), "no file at this path"},
 		"one byte over the file cap":  {attach(over), "over 25 MB"},
-		"one byte over the call cap":  {attach(full, full, one), "over 50 MB together"},
+		"one byte over the call cap":  {attach(full, one), "over 25 MB together"},
 		"the second of two":           {attach("/workspace/a.txt", "/workspace/gone.txt"), "attachments[1].content_base64"},
 	} {
 		_, err := fs.call(t, c.args)
@@ -276,11 +276,22 @@ func TestCallRefusesWhatIsNoFile(t *testing.T) {
 		t.Fatalf("the server was called %d times, want never", len(fs.got))
 	}
 
-	// The caps themselves are not over the caps. The call is not run: the SDK's own in-memory
-	// transport takes no line of 67 MB.
-	files, err := fs.tool.(*bridgedTool).callFiles(t.Context(), attach(full, full))
-	if err != nil || len(files) != 2 || len(files[0].Part.Data)+len(files[1].Part.Data) != mcp.MaxCallFileBytes {
-		t.Fatalf("two files of 25 MB: %d read, %v; want both whole", len(files), err)
+	// The caps themselves are not over the caps. The calls are not run: the SDK's own in-memory
+	// transport takes no line of 33 MB.
+	half := fs.box.write(t, "half.bin", make([]byte, mcp.MaxFileBytes/2))
+	for _, paths := range [][]string{{full}, {half, half}} {
+		files, release, err := fs.tool.(*bridgedTool).callFiles(t.Context(), attach(paths...))
+		if err != nil {
+			t.Fatalf("%v, 25 MB in all: %v", paths, err)
+		}
+		release()
+		total := 0
+		for _, file := range files {
+			total += len(file.Part.Data)
+		}
+		if len(files) != len(paths) || total != mcp.MaxFileBytes {
+			t.Errorf("%v: %d files of %d bytes in all, want them whole", paths, len(files), total)
+		}
 	}
 }
 
@@ -343,8 +354,7 @@ func TestARefreshedToolFollowsItsMarker(t *testing.T) {
 func TestTheServersWordsNeverCarryTheFile(t *testing.T) {
 	photo := randomBytes(t, 4096)
 	encoded := base64.StdEncoding.EncodeToString(photo)
-	word, _ := base64.StdEncoding.DecodeString("sent")
-	if said := "it was sent to Anna"; hideContent(said, []callFile{{Path: "/workspace/x", Part: mcp.FilePart{Data: word}}, {Path: "/workspace/empty"}}) != said {
+	if said := "it was sent to Anna"; hideContent(said, []callFile{{Path: "/workspace/x", start: "sent"}, {Path: "/workspace/empty"}}) != said {
 		t.Error("a file of three bytes changed the server's own words")
 	}
 	text := func(isError bool) func(json.RawMessage) *sdkmcp.CallToolResult {
