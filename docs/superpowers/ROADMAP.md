@@ -177,6 +177,10 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
     comes before the week of real use, which needs a version that stands still.
 15. **A decent UI for `create-aura-appliance`** (operator, same day): the next work after browser-view and the first trial of the
     Chrome extension (12).
+16. **WhatsApp with several numbers, on GOWA** (operator, 2027-01-01, for a user who needs two): tried the same day on the lab VM
+    ([trial](verification/2027-01-01-gowa-trial.md)). Two plans, each live before the next: [a file handed to a tool](specs/2027-01-01-files-to-tools-design.md),
+    for every server, then [WhatsApp on GOWA](specs/2027-01-01-whatsapp-gowa-design.md). Both specs wait for the operator's approval; what others can use
+    goes upstream.
 
 Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the order the same day.
 
