@@ -231,6 +231,9 @@ func TestReleaseIsNeverNil(t *testing.T) {
 		release()
 	}
 	try("a missing file", t.Context(), attach("/workspace/gone"))
+	if len(fileSlot) != 0 {
+		t.Fatal("a call refused while its files were read kept the slot")
+	}
 
 	_, release, err := holder.tool.(*bridgedTool).callFiles(t.Context(), attach(holder.box.write(t, "b.txt", []byte("b"))))
 	if err != nil {

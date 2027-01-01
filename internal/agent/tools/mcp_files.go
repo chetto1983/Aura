@@ -40,10 +40,10 @@ const (
 	// maxMCPExtensionBytes is the longest suffix still kept as an extension when a
 	// long name is cut; anything longer is part of the name.
 	maxMCPExtensionBytes = 16
-	// staleMCPCallDirAge is far above the length of any turn or background call; a call
-	// directory's mtime is set when its server subdirectory is created, and its age
-	// counts from there.
-	staleMCPCallDirAge = 24 * time.Hour
+	// staleMCPCallDirAge is above the life of a card that sends one of these files on: two
+	// days of waiting (AURA_ASKUSER_PAUSE_TTL_SEC) and then the run. A call directory's
+	// mtime is set when its server subdirectory is created, and its age counts from there.
+	staleMCPCallDirAge = 72 * time.Hour
 )
 
 // mcpFileExtensions gives a nameless or extensionless file an extension from its

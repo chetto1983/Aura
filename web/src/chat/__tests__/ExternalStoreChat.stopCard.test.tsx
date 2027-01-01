@@ -22,7 +22,7 @@ import {
 } from './stopChatHarness';
 
 // What the page says of a message once Stop was pressed on it, and once the run that sends it is
-// cut: "Inviata" is only for one that nobody held.
+// cut. It is never called sent: whether it left is for the answer that follows to say.
 
 const here = (token: string, subject: string, over: Partial<Approval> = {}): Approval => ({
   ...mail(token, subject),
@@ -142,11 +142,11 @@ describe('a message that Stop has held', () => {
     await press('button', 'Invia');
     const cards = within(screen.getByTestId('thread-approvals'));
     await waitFor(() => {
-      expect(region()).toBe('Inviata');
+      expect(region()).toBe('Approvata');
     });
     fireEvent.click(await stopButton());
     expect(await cards.findByText('Annullata')).toBeInTheDocument();
-    expect(screen.getByTestId('thread-approvals').textContent).not.toContain('Inviata');
+    expect(screen.getByTestId('thread-approvals').textContent).not.toContain('Approvata');
     list.settle(undefined);
     await settle();
     expect(posted).not.toContain('/agent/run');
@@ -207,7 +207,7 @@ describe('a message approved while another card waited', () => {
     await waitFor(() => {
       expect(reading('Annullata')).toHaveLength(2);
     });
-    expect(cards().queryByText('Inviata')).toBeNull();
+    expect(cards().queryByText('Approvata')).toBeNull();
     list.settle(undefined);
     await settle();
     expect(posted).not.toContain('/agent/run');
@@ -218,15 +218,15 @@ describe('a message approved while another card waited', () => {
     last.settle(undefined);
     await waitFor(() => {
       expect(posted).toContain('/agent/run');
-      expect(reading('Inviata')).toHaveLength(2);
+      expect(reading('Approvata')).toHaveLength(2);
     });
     fireEvent.click(await stopButton());
     await screen.findByText(STOPPED);
     expect(reading('Approvata')).toHaveLength(2);
-    expect(cards().queryByText(/^(Inviata|Annullata)$/)).toBeNull();
+    expect(cards().queryByText('Annullata')).toBeNull();
   });
 
-  it('stays sent when a later message is stopped', async () => {
+  it('stays approved when a later message is stopped', async () => {
     const third = here('m-3', 'Fattura');
     const { last, later, posted } = await both(
       { rows: [offer, second, third, worker] },
@@ -238,13 +238,13 @@ describe('a message approved while another card waited', () => {
       expect(posted).toContain('/agent/run');
     });
     await settle();
-    expect(reading('Inviata')).toHaveLength(2);
+    expect(reading('Approvata')).toHaveLength(2);
     await press('button', 'Invia');
     fireEvent.click(await stopButton());
     later.settle(undefined);
     await screen.findByText(STOPPED);
     expect(reading('Annullata')).toHaveLength(1);
-    expect(reading('Inviata')).toHaveLength(2);
+    expect(reading('Approvata')).toHaveLength(2);
   });
 });
 

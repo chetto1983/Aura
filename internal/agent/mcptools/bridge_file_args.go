@@ -192,7 +192,7 @@ func (b *bridgedTool) callFiles(ctx context.Context, args map[string]any) ([]cal
 		return nil, nothing, fmt.Errorf("a call takes %d files at most: send them in more than one call, or pack them into an archive", maxCallFiles)
 	}
 	if b.srv.files == nil {
-		return nil, nothing, errors.New(noFileSink + ", so a tool that takes a file cannot run here")
+		return nil, nothing, errNoFileSink
 	}
 	release, err := takeFileSlot(ctx)
 	if err != nil {

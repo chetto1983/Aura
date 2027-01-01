@@ -52,7 +52,7 @@ describe('the files of an approval', () => {
     expect(picture.getAttribute('src')).toBe('/api/approvals/t%201/files/0');
     expect(items().map((item) => item.textContent)).toEqual(['prova.png 3,1 MB']);
     const terms = Array.from(screen.getByTestId('approval-args').querySelectorAll('dt'));
-    expect(terms.map((term) => term.textContent)).toEqual(['A', 'Oggetto', 'Testo', 'File']);
+    expect(terms.map((term) => term.textContent)).toEqual(['A', 'Oggetto', 'Testo', 'Allegati']);
     const send = screen.getByRole('button', { name: 'Invia' });
     expect(picture.compareDocumentPosition(send) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -84,7 +84,7 @@ describe('the files of an approval', () => {
       '/api/approvals/t%201/files/0',
       '/api/approvals/t%201/files/2',
     ]);
-    // Smaller, so that two still leave the answers on a phone's screen.
+    // Smaller: two leave the answers on a phone's screen (e2e/approval-files.spec.ts).
     expect(pictures[0]?.parentElement?.className).toMatch(/\bh-24\b/);
   });
 
@@ -107,16 +107,19 @@ describe('the files of an approval', () => {
       approval: withFiles([{ ...PHOTO, arg: 'front' }, { ...PHOTO, arg: 'front' }, PDF]),
     });
     const terms = Array.from(screen.getByTestId('approval-args').querySelectorAll('dt'));
-    expect(terms.slice(-2).map((term) => term.textContent)).toEqual([
-      'File (front)',
-      'File (Allegati)',
-    ]);
+    expect(terms.slice(-2).map((term) => term.textContent)).toEqual(['File (front)', 'Allegati']);
     expect(
       screen
         .getAllByRole('img', { name: /Anteprima/ })
         .at(1)
         ?.getAttribute('src'),
     ).toBe('/api/approvals/t%201/files/1');
+  });
+
+  it('calls them a file when their argument has no word, and only then', () => {
+    renderCard({ approval: withFiles([{ ...PHOTO, arg: 'photo' }]) });
+    const terms = Array.from(screen.getByTestId('approval-args').querySelectorAll('dt'));
+    expect(terms.at(-1)?.textContent).toBe('File');
   });
 
   it('shows the files of a call with no other value, and in English', async () => {

@@ -29,15 +29,16 @@ type member struct {
 }
 
 // renderCardArgs is the arguments as the operator reads them on the card, the question and
-// Telegram alike (spec 2026-12-16): every value, in the call's order, a writeOnly one masked
-// before anything is cut (approvaltext.FitGatewayArgs). A name is the model's text, cut to one
-// line by cardName; a value keeps its line breaks. Arguments that are JSON but not an object
-// show as one value: the agent refuses to park them with its own reason (unparkableReason).
+// Telegram alike (spec 2026-12-16): every value, in the call's order, or in a mail's for a message
+// (approvaltext.InMailOrder), a writeOnly one masked before anything is cut
+// (approvaltext.FitGatewayArgs). A name is the model's text, cut to one line by cardName; a value
+// keeps its line breaks. Arguments that are JSON but not an object show as one value: the agent
+// refuses to park them with its own reason (unparkableReason).
 // Arguments that are not JSON have nothing the card can show. named says the card names the call's
 // target, which then stands for its id (withoutNamedID); when that was the only argument the text is
 // empty, not "(none)", since the call has one. An id its server has the call name in words is left out
 // too (withoutNamedBy).
-func renderCardArgs(spec tools.Spec, raw json.RawMessage, named bool) (approvaltext.FittedArgs, error) {
+func renderCardArgs(spec tools.Spec, raw json.RawMessage, named, message bool) (approvaltext.FittedArgs, error) {
 	raw = bytes.TrimSpace(raw)
 	if len(raw) == 0 || bytes.Equal(raw, []byte("null")) {
 		return approvaltext.FittedArgs{Text: noCardArgs}, nil
@@ -68,6 +69,9 @@ func renderCardArgs(spec tools.Spec, raw json.RawMessage, named bool) (approvalt
 			return approvaltext.FittedArgs{}, err
 		}
 		args = append(args, approvaltext.GatewayArg{Name: cardName(m.key), Value: approvaltext.VisibleText(value)})
+	}
+	if message {
+		approvaltext.InMailOrder(args)
 	}
 	return fitCardArgs(args), nil
 }

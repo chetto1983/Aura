@@ -178,7 +178,7 @@ describe('a message corrected in its card', () => {
       { action: 'accept', content: ONCE, edits: { subject: 'Offerta 2' } },
     ]);
     expect(within(values()).getByText('Offerta 2')).toBeTruthy();
-    expect(screen.getAllByText('Sent').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Approved').length).toBeGreaterThan(0);
   });
 
   it('a longer permission carries the correction, a refusal does not', async () => {

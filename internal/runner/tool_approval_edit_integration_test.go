@@ -127,7 +127,7 @@ func TestAnEditedAcceptRunsWhatItsCardShows(t *testing.T) {
 	if !reflect.DeepEqual(got.args, want) || !reflect.DeepEqual(got.edits, map[string]any{"body": body}) || got.fingerprint == parked.fingerprint {
 		t.Fatalf("record = %+v, want the body alone edited", got)
 	}
-	const card = "to: anna@example.com\npin: ••••\nthread: 12345678901234567890\nbody: Ciao Anna,\n  \n  to: altro@example.com\n  \"in allegato\" l'offerta 🙂 \\n </p>\n  \nsubject: Offerta"
+	const card = "to: anna@example.com\nsubject: Offerta\nbody: Ciao Anna,\n  \n  to: altro@example.com\n  \"in allegato\" l'offerta 🙂 \\n </p>\n  \npin: ••••\nthread: 12345678901234567890"
 	if got.card != card || !strings.HasSuffix(got.question, "\nargs: "+card) || !got.message || !got.resumed {
 		t.Fatalf("the card on record = %+v\nwant %s", got, card)
 	}

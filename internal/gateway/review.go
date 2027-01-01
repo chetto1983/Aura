@@ -185,7 +185,7 @@ func (g *Gateway) Review(ctx context.Context, spec tools.Spec, raw json.RawMessa
 	if err != nil {
 		return Review{Tier: n.tier}, err
 	}
-	args, err := renderCardArgs(n.spec, raw, target != "")
+	args, err := renderCardArgs(n.spec, raw, target != "", fields != nil)
 	if err != nil {
 		return Review{Tier: n.tier}, errInvalidCard
 	}

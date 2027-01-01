@@ -129,8 +129,8 @@ func textUnits(s string, unit func(rune) int) int {
 // it shows every value the card holds. When it does not fit, its longest values are cut as the
 // card's own are (FitGatewayArgs), every name still shows, and a closing line says how much is
 // missing and that the card is approved in the cockpit. A card whose target stands for its only
-// argument has empty args, and no arguments line. The files follow the arguments. A message that leaves is headed and named in words
-// (messageArgs).
+// argument has empty args, and no arguments line. The files follow the arguments. A message that
+// leaves is headed and named in words (messageArgs).
 func renderGatewayItalian(p Presentation) (string, bool) {
 	params := p.Params
 	head := fmt.Sprintf("Approva %s (rischio=%s)?\nQuesta azione mutante resta BLOCCATA finché non accetti.", params["tool"], params["risk"])

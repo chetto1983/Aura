@@ -97,7 +97,7 @@ func TestMCPFileSinkSweepsTheCallDirectoriesAnUncleanExitLeftBehind(t *testing.T
 
 	(&MCPFileSink{Router: routerWith(be)}).Materialize(ctx, "aura-pim", []mcp.FilePart{{Name: "a.txt", Data: []byte("x")}})
 
-	want := "find '/workspace/mcp-files' -mindepth 1 -maxdepth 1 -type d -mmin +1440 ! -path '/workspace/mcp-files/req-1-call-1' -exec rm -rf -- {} + 2>/dev/null; " +
+	want := "find '/workspace/mcp-files' -mindepth 1 -maxdepth 1 -type d -mmin +4320 ! -path '/workspace/mcp-files/req-1-call-1' -exec rm -rf -- {} + 2>/dev/null; " +
 		"ls -1A -- '/workspace/mcp-files/req-1-call-1/aura-pim' 2>/dev/null"
 	if len(be.execs) == 0 || be.execs[0].Command != want {
 		t.Fatalf("the listing exec = %v\nwant [%q]", be.execs, want)

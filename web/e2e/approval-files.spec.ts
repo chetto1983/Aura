@@ -38,7 +38,7 @@ async function open(page: Page, files: readonly unknown[], theme: 'dark' | 'ligh
   });
   await page.route('**/api/approvals', (route) => route.fulfill({ json: [mail(files)] }));
   await page.route('**/api/approvals/f1/files/*', (route) =>
-    route.request().url().endsWith('/0')
+    files.length < 3 || route.request().url().endsWith('/0')
       ? route.fulfill({ contentType: 'image/svg+xml', body: TALL })
       : route.fulfill({ status: 404, body: 'file not found' }),
   );
@@ -48,6 +48,10 @@ async function open(page: Page, files: readonly unknown[], theme: 'dark' | 'ligh
 for (const theme of ['dark', 'light'] as const) {
   for (const [name, files] of [
     ['one', [file('cantiere.png', 'image/png', 3_250_000)]],
+    [
+      'two',
+      [file('cantiere.png', 'image/png', 3_250_000), file('tetto.png', 'image/png', 3_250_000)],
+    ],
     [
       'several',
       [
@@ -75,11 +79,11 @@ for (const theme of ['dark', 'light'] as const) {
       expect(box?.height).toBeLessThanOrEqual(160);
       await expect(card.getByRole('listitem')).toHaveCount(files.length);
       await expect(card.getByText('cantiere.png 3,1 MB')).toBeVisible();
-      if (files.length > 1) {
+      if (name === 'several') {
         await expect(card.getByRole('img', { name: 'Anteprima di persa.jpg' })).toHaveCount(0);
         await expect(card.getByText('persa.jpg 820,3 KB')).toBeVisible();
       }
-      if (name === 'one') {
+      if (name !== 'several') {
         await expect(send).toBeInViewport({ ratio: 1 });
       }
       const wider = await page.evaluate(

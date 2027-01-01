@@ -40,8 +40,8 @@ export function cardFiles({ params }: ApprovalPresentation): readonly CardFile[]
   }
 }
 
-/** The files by argument, which is named only when there are several: which file goes where is part of
- *  what is approved. */
+/** The files by argument, under the word for it and "File" when there is none. Which file goes where is
+ *  part of what is approved, so among several arguments one with no word is named beside it. */
 export function fileGroups(files: readonly CardFile[], t: TFunction): readonly FileGroup[] {
   const groups: { arg: string; files: { file: CardFile; n: number }[] }[] = [];
   files.forEach((file, n) => {
@@ -50,12 +50,14 @@ export function fileGroups(files: readonly CardFile[], t: TFunction): readonly F
     else groups.push({ arg: file.arg, files: [{ file, n }] });
   });
   return groups.map(({ arg, files: listed }) => {
-    const place = Object.hasOwn(approvalEn.approval.message.fields, arg)
-      ? t(`approval.message.fields.${arg}`)
-      : arg;
+    if (Object.hasOwn(approvalEn.approval.message.fields, arg)) {
+      return { label: t(`approval.message.fields.${arg}`), files: listed };
+    }
     return {
       label:
-        groups.length === 1 ? t('approval.files.label') : t('approval.files.labelOf', { place }),
+        groups.length === 1
+          ? t('approval.files.label')
+          : t('approval.files.labelOf', { place: arg }),
       files: listed,
     };
   });

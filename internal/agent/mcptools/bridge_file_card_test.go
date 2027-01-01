@@ -115,7 +115,7 @@ func TestAParkedCallShowsItsFiles(t *testing.T) {
 	if card.Binding == "" || string(card.ExecuteArgs) != mailArgs(t, "Foto", photo, page) {
 		t.Errorf("binding %q, arguments %s; want the files tied and the call as the model wrote it", card.Binding, card.ExecuteArgs)
 	}
-	const shown = "attachments: 1. filename: allegato 1\n  2. filename: allegato 2\nsubject: Foto\nto: me@example.com"
+	const shown = "to: me@example.com\nsubject: Foto\nattachments: 1. filename: allegato 1\n  2. filename: allegato 2"
 	if args := card.Presentation.Params["args"]; args != shown {
 		t.Errorf("the card's values are\n%s\nwant\n%s", args, shown)
 	}
@@ -372,5 +372,11 @@ func TestReadCallFileReadsOne(t *testing.T) {
 	_, err := binder.ReadCallFile(t.Context(), raw, 0)
 	if _, wrong := errors.AsType[tools.WrongFileError](err); wrong || err == nil {
 		t.Errorf("a box that does not answer: %v, want a fault of the box", err)
+	}
+	// A card of before a restart, whose server is then mounted on a host with no workspace.
+	sender.(*bridgedTool).srv.files = nil
+	_, err = binder.ReadCallFile(t.Context(), raw, 0)
+	if _, wrong := errors.AsType[tools.WrongFileError](err); wrong || err == nil || !strings.Contains(err.Error(), noFileSink) {
+		t.Errorf("no workspace: %v, want a fault of the host", err)
 	}
 }

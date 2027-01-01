@@ -80,8 +80,9 @@ type ResolvedApproval struct {
 }
 
 // CardQuestion is the canonical question of a gateway card: the tool name, the tier and the
-// arguments as the card shows them, writeOnly values masked (renderCardArgs), then the files it sends. A card that shows none
-// because its target stands for them has no arguments line; the target is the card's own.
+// arguments as the card shows them, writeOnly values masked (renderCardArgs), then the files it
+// sends. A card that shows none because its target stands for them has no arguments line; the
+// target is the card's own.
 func CardQuestion(card approvaltext.Presentation) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Approve %s (risk=%s)?\nThis mutating action is WITHHELD until you accept.",

@@ -106,13 +106,14 @@ func TestTelegramNamesTheFiles(t *testing.T) {
 		card Presentation
 		want string
 	}{
-		"one":                  {cardWith(t, kind, photo), head + "File: prova.png, 3,1 MB"},
-		"two":                  {cardWith(t, kind, photo, page), head + "File: prova.png, 3,1 MB\n  nota.txt, 4 B"},
-		"in two places":        {cardWith(t, kind, front, back, photo), head + "File (front): a.png, 2,0 KB\nFile (cover:x): b.png, 0 B\nFile (Allegati): prova.png, 3,1 MB"},
-		"with nothing else":    {cardWith(t, map[string]string{"kind": "new", "args": ""}, photo), "Messaggio da inviare (mail)\nFile: prova.png, 3,1 MB"},
-		"before what was cut":  {cardWith(t, map[string]string{"kind": "new", "omitted": "3"}, photo), head + "File: prova.png, 3,1 MB\n… 3 caratteri oltre il limite della scheda."},
-		"of a call of no mail": {notAMessage(cardWith(t, nil, photo)), "Approva mail__send_message (rischio=destructive)?\nQuesta azione mutante resta BLOCCATA finché non accetti.\nargomenti: to: a@example.com\nFile: prova.png, 3,1 MB"},
-		"and alone in it":      {notAMessage(cardWith(t, map[string]string{"args": ""}, photo)), "Approva mail__send_message (rischio=destructive)?\nQuesta azione mutante resta BLOCCATA finché non accetti.\nFile: prova.png, 3,1 MB"},
+		"one":                  {cardWith(t, kind, photo), head + "Allegati: prova.png, 3,1 MB"},
+		"in no known place":    {cardWith(t, kind, front), head + "File: a.png, 2,0 KB"},
+		"two":                  {cardWith(t, kind, photo, page), head + "Allegati: prova.png, 3,1 MB\n  nota.txt, 4 B"},
+		"in two places":        {cardWith(t, kind, front, back, photo), head + "File (front): a.png, 2,0 KB\nFile (cover:x): b.png, 0 B\nAllegati: prova.png, 3,1 MB"},
+		"with nothing else":    {cardWith(t, map[string]string{"kind": "new", "args": ""}, photo), "Messaggio da inviare (mail)\nAllegati: prova.png, 3,1 MB"},
+		"before what was cut":  {cardWith(t, map[string]string{"kind": "new", "omitted": "3"}, photo), head + "Allegati: prova.png, 3,1 MB\n… 3 caratteri oltre il limite della scheda."},
+		"of a call of no mail": {notAMessage(cardWith(t, nil, photo)), "Approva mail__send_message (rischio=destructive)?\nQuesta azione mutante resta BLOCCATA finché non accetti.\nargomenti: to: a@example.com\nAllegati: prova.png, 3,1 MB"},
+		"and alone in it":      {notAMessage(cardWith(t, map[string]string{"args": ""}, photo)), "Approva mail__send_message (rischio=destructive)?\nQuesta azione mutante resta BLOCCATA finché non accetti.\nAllegati: prova.png, 3,1 MB"},
 	} {
 		if got, whole := RenderItalian(c.card, "fallback"); got != c.want || !whole {
 			t.Errorf("%s: whole %v\n%s\nwant\n%s", name, whole, got, c.want)
@@ -163,6 +164,18 @@ func TestFilesFromContextReadsTheStoredCard(t *testing.T) {
 	for _, other := range []string{"", "{}", `{"type":"x","approval_presentation":{"key":"approval.gateway.mutation"}}`} {
 		if files := FilesFromContext(json.RawMessage(other)); files != nil {
 			t.Errorf("%s: %+v, want none", other, files)
+		}
+	}
+}
+
+// The page rounds a half up (Intl.NumberFormat), and the two must not say two sizes.
+func TestASizeRoundsAsThePageDoes(t *testing.T) {
+	t.Parallel()
+	for size, want := range map[int64]string{
+		0: "0 B", 1023: "1023 B", 1024: "1.0 KB", 1280: "1.3 KB", 1<<20 - 1: "1024.0 KB", 1 << 20: "1.0 MB", 1310720: "1.3 MB", 25 << 20: "25.0 MB",
+	} {
+		if got := sizeInWords(size); got != want {
+			t.Errorf("%d bytes read %q, want %q", size, got, want)
 		}
 	}
 }

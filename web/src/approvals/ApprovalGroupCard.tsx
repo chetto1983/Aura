@@ -304,7 +304,7 @@ function LineToggle({
   const { t } = useTranslation();
   const { icon: Icon, tone, label: word } = STATES[state];
   const label =
-    approval.message !== undefined && (outcome === 'answered' || outcome === 'declined')
+    approval.message !== undefined && outcome === 'declined'
       ? outcomeWords(approval, outcome)
       : word;
   const waitsForOthers = approval.message !== undefined && outcome === 'held';

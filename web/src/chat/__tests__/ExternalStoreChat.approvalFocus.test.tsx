@@ -6,6 +6,8 @@ import '../../i18n/i18n';
 import type { Approval } from '../../approvals/useApprovals';
 import { ExternalStoreChat } from '../ExternalStoreChat';
 import { CARD_FOCUS_ATTRIBUTE } from '../useApprovalFocus';
+import { TOUCH_QUERY } from '../../shell/mediaQueries';
+import { switchableMatchMedia } from '../../test/mediaQuery';
 import { historyResponse } from './approvalChatHarness';
 
 const h = vi.hoisted(() => ({
@@ -209,6 +211,25 @@ describe('ExternalStoreChat approval focus ownership', () => {
 
     expect(document.activeElement).toBe(screen.getByTestId('focus-composer'));
     expect(frames.callbacks.size).toBe(0);
+  });
+
+  // On a phone the keyboard would open over the answer that is coming.
+  it('leaves the composer alone on a screen used with a finger, and still goes to the next card', () => {
+    vi.stubGlobal('matchMedia', switchableMatchMedia(true, TOUCH_QUERY).matchMedia);
+    h.isPending = false;
+    const frames = installFrameQueue();
+    renderFocusChat('a');
+    requestFocus(undefined);
+    while (frames.callbacks.size > 0) frames.runNext();
+    expect(document.activeElement).toBe(document.body);
+
+    const card = document.createElement('button');
+    card.dataset.approvalToken = 'next';
+    document.body.append(card);
+    requestFocus(row('next'));
+    frames.runNext();
+    expect(document.activeElement).toBe(card);
+    card.remove();
   });
 
   it('never recursively schedules frames while the composer remains disabled', () => {

@@ -123,21 +123,25 @@ func validFiles(p Presentation) bool {
 // String is the file in a line of text: "prova.png, 3.1 MB".
 func (f CardFile) String() string { return f.Name + ", " + sizeInWords(f.Size) }
 
-// sizeInWords counts as the cockpit does (web/src/chat/artifacts/artifactMeta.ts, formatSize).
+// sizeInWords counts and rounds as the cockpit does (web/src/chat/artifacts/artifactMeta.ts, formatSize).
 func sizeInWords(size int64) string {
 	const kb, mb = 1 << 10, 1 << 20
+	tenths := func(unit int64) string {
+		n := (size*10 + unit/2) / unit
+		return fmt.Sprintf("%d.%d", n/10, n%10)
+	}
 	switch {
 	case size < kb:
 		return strconv.FormatInt(size, 10) + " B"
 	case size < mb:
-		return fmt.Sprintf("%.1f KB", float64(size)/kb)
+		return tenths(kb) + " KB"
 	}
-	return fmt.Sprintf("%.1f MB", float64(size)/mb)
+	return tenths(mb) + " MB"
 }
 
-// italianFiles are the card's files as arguments of its Italian text, a file to a line. When they stand
-// in several arguments of the call each has its own, named, since which file goes where is part of what
-// is approved.
+// italianFiles are the card's files as arguments of its Italian text, a file to a line, under the word
+// for the argument they stand in and "File" when there is none. Which file goes where is part of what is
+// approved, so among several arguments one with no word is named beside it.
 func italianFiles(p Presentation) []GatewayArg {
 	var args []GatewayArg
 	last := ""
@@ -151,15 +155,15 @@ func italianFiles(p Presentation) []GatewayArg {
 		args = append(args, GatewayArg{Name: f.Arg, Value: line})
 	}
 	for i, a := range args {
-		args[i].Name = "File"
-		if len(args) == 1 {
-			break
-		}
 		word, known := messageFields[a.Name]
-		if !known {
-			word = strings.ReplaceAll(a.Name, ": ", ":") // a name ends at its first ": " (parseGatewayArgs)
+		switch {
+		case known:
+		case len(args) == 1:
+			word = "File"
+		default:
+			word = "File (" + strings.ReplaceAll(a.Name, ": ", ":") + ")" // a name ends at its first ": " (parseGatewayArgs)
 		}
-		args[i].Name += " (" + word + ")"
+		args[i].Name = word
 	}
 	return args
 }

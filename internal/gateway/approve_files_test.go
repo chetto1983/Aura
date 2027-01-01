@@ -26,12 +26,16 @@ func TestTheCardLosesThePathsAlone(t *testing.T) {
 		"a key that looks nested": {`{"a.c":"hidden?","a":{"c":"/w/a"},"[0]":"<&>"}`, [][]any{{"a", "c"}}, `{"a.c":"hidden?","[0]":"<&>"}`},
 		"no file":                 {`{"a":1}`, nil, `{"a":1}`},
 	} {
-		got, kept, err := withoutPlaces(json.RawMessage(c.raw), c.places)
+		var places []filePlace
+		for _, steps := range c.places {
+			places = append(places, filePlace{steps: steps})
+		}
+		got, kept, err := withoutFiles(json.RawMessage(c.raw), places, nil)
 		if err != nil || kept != (c.want != "") || kept && string(got) != c.want {
 			t.Errorf("%s: %s, kept %v, %v; want %s", name, got, kept, err, c.want)
 		}
 	}
-	if _, _, err := withoutPlaces(json.RawMessage(`{"a":`), [][]any{{"a"}}); err == nil {
+	if _, _, err := withoutFiles(json.RawMessage(`{"a":`), []filePlace{{steps: []any{"a"}}}, nil); err == nil {
 		t.Error("arguments that are not JSON were read")
 	}
 }
@@ -70,5 +74,90 @@ func TestReviewWithFilesShowsThemAndNoPath(t *testing.T) {
 	plain := reviewCard(t, mailSpec(schema), `{"to":"a"}`)
 	if same, err := plain.WithFiles(mailSpec(schema), json.RawMessage(`{"to":"a"}`), tools.CallFiles{}); err != nil || same.Question != plain.Question {
 		t.Errorf("a call with no file: %+v, %v", same, err)
+	}
+}
+
+// messageSpec is a mail whose server declares what of it may be corrected.
+func messageSpec() tools.Spec {
+	return tools.Spec{
+		Name: "mail__send_message", Mutating: true, Destructive: true, Parameters: json.RawMessage(`{"type":"object"}`),
+		DeclaresMessage: true, RecipientFields: []string{"to", "cc"}, MessageFields: []string{"subject", "body", "caption"},
+	}
+}
+
+// A file's line says its name, so a text beside the file that repeats it, or that says its kind, is not
+// said again. Another name is what the recipient reads, and a message's own text is never left out.
+func TestTheCardSaysEachFileOnce(t *testing.T) {
+	t.Parallel()
+	photo := approvaltext.NewCardFile("attachments", "prova.png", []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"))
+	page := approvaltext.NewCardFile("attachments", "nota.txt", []byte("ciao"))
+	one, two := []approvaltext.CardFile{photo}, []approvaltext.CardFile{photo, page}
+	first, both := [][]any{{"attachments", 0, "c"}}, [][]any{{"attachments", 0, "c"}, {"attachments", 1, "c"}}
+	for name, c := range map[string]struct {
+		attachments string
+		files       []approvaltext.CardFile
+		places      [][]any
+		want        string
+	}{
+		"its name and its kind":      {`[{"filename":"prova.png","content_type":"image/png","c":"/w/prova.png"}]`, one, first, ""},
+		"another name":               {`[{"filename":"cantiere.png","content_type":"image/png","c":"/w/prova.png"}]`, one, first, "\nattachments: filename: cantiere.png"},
+		"another kind":               {`[{"filename":"prova.png","content_type":"text/html","c":"/w/prova.png"}]`, one, first, "\nattachments: content_type: text/html"},
+		"the name of the other file": {`[{"filename":"nota.txt","c":"/w/prova.png"},{"filename":"nota.txt","c":"/w/nota.txt"}]`, two, both, "\nattachments: filename: nota.txt"},
+		"two names under one key":    {`[{"filename":"contratto.pdf","filename":"prova.png","c":"/w/prova.png"}]`, one, first, "\nattachments: filename: contratto.pdf"},
+		"no text":                    {`[{"filename":["prova.png"],"c":"/w/prova.png"}]`, one, first, "\nattachments: filename: [\"prova.png\"]"},
+		"in an object of its own":    {`[{"about":{"filename":"prova.png"},"c":"/w/prova.png"}]`, one, first, "\nattachments: about: {\"filename\":\"prova.png\"}"},
+		"in a list with the file":    {`["/w/prova.png","prova.png"]`, one, [][]any{{"attachments", 0}}, "\nattachments: prova.png"},
+	} {
+		raw := `{"to":"a@example.net","attachments":` + c.attachments + `}`
+		r, err := reviewCard(t, messageSpec(), raw).WithFiles(messageSpec(), json.RawMessage(raw), tools.CallFiles{Files: c.files, Places: c.places})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := r.Presentation.Params["args"]; got != "to: a@example.net"+c.want {
+			t.Errorf("%s: the values are %q, want %q after the recipient", name, got, c.want)
+		}
+	}
+
+	raw := `{"to":"a@example.net","filename":"prova.png","photo":"/w/prova.png","caption":"prova.png"}`
+	r, err := reviewCard(t, messageSpec(), raw).WithFiles(messageSpec(), json.RawMessage(raw), tools.CallFiles{Files: one, Places: [][]any{{"photo"}}})
+	if got := r.Presentation.Params["args"]; err != nil || got != "to: a@example.net\ncaption: prova.png" {
+		t.Errorf("the values are %q (%v), want the caption that leaves and not the name", got, err)
+	}
+	if _, shown := approvaltext.WithGatewayArgs(r.Presentation, map[string]string{"caption": "prova.png"}, map[string]string{"caption": "Il cantiere"}); !shown {
+		t.Error("the caption cannot be corrected on its card")
+	}
+}
+
+// A message reads as a mail does, whatever order the model wrote it in, and its fields still pair with
+// their values; the card of any other call keeps the call's order.
+func TestTheCardOfAMessageReadsInTheOrderOfAMail(t *testing.T) {
+	t.Parallel()
+	const raw = `{"z":"1","photo":"/w/prova.png","body":"Ciao,\necco","from":"b@example.net","Subject":"?","bcc":"d@example.net","subject":"Foto","a":"2","cc":"c@example.net","to":"a@example.net"}`
+	files := tools.CallFiles{Files: []approvaltext.CardFile{approvaltext.NewCardFile("photo", "prova.png", nil)}, Places: [][]any{{"photo"}}}
+	const ordered = `from: b@example.net
+to: a@example.net
+cc: c@example.net
+bcc: d@example.net
+subject: Foto
+body: Ciao,
+  ecco
+z: 1
+`
+	plain := reviewCard(t, messageSpec(), raw)
+	if got := plain.Presentation.Params["args"]; got != ordered+"photo: /w/prova.png\nSubject: ?\na: 2" {
+		t.Errorf("before its files are read the card is\n%s", got)
+	}
+	r, err := plain.WithFiles(messageSpec(), json.RawMessage(raw), files)
+	if got := r.Presentation.Params["args"]; err != nil || got != ordered+"Subject: ?\na: 2" {
+		t.Errorf("the card is (%v)\n%s", err, got)
+	}
+	edited, ok := approvaltext.WithGatewayArgs(r.Presentation, map[string]string{"body": "Ciao,\necco"}, map[string]string{"body": "Buongiorno"})
+	if got := edited.Params["args"]; !ok || !strings.Contains(got, "subject: Foto\nbody: Buongiorno\nz: 1") {
+		t.Errorf("corrected, the card is\n%s", got)
+	}
+	other := messageSpec()
+	other.DeclaresMessage = false
+	if got := reviewCard(t, other, raw).Presentation.Params["args"]; !strings.HasPrefix(got, "z: 1\nphoto: /w/prova.png\nbody: ") {
+		t.Errorf("a call that is no message is\n%s\nwant its own order", got)
 	}
 }

@@ -131,7 +131,7 @@ describe('an approval answered in the panel beside a chat', () => {
       expect(stops).toEqual([STOP]);
       expect(panel().queryByRole('button', { name: /Offerta/ })).toBeNull();
     });
-    expect(screen.queryAllByText('Sent')).toEqual([]);
+    expect(chat().queryAllByText('Approved')).toEqual([]);
     expect(runs).toHaveLength(0);
   });
 

@@ -11,7 +11,7 @@ import {
 } from './approvalCardHarness';
 import { ThreadCards } from './ThreadCards';
 
-// A message that leaves is sent or not sent (spec 2026-12-22 "edit before sending"); every other
+// A message that leaves is approved or not sent (spec 2026-12-22 "edit before sending"); every other
 // approval keeps its words, in the same card too.
 
 function gated(token: string, tool: string, over: Partial<Approval> = {}): Approval {
@@ -83,22 +83,25 @@ describe('an approval that is a message', () => {
   }
 
   it.each([
-    ['en', 'Send', "Don't send", 'Sent', 'Not sent'],
-    ['it', 'Invia', 'Non inviare', 'Inviata', 'Non inviata'],
-  ])('alone, in %s: its answers and how it ended', async (language, send, decline, sent, not) => {
-    await i18n.changeLanguage(language);
-    const { unmount } = renderCard({ approval: mail('m1', 'Offerta') });
-    fireEvent.click(button(send));
-    expect((await screen.findAllByText(sent)).length).toBeGreaterThan(0);
-    unmount();
-    renderCard({ approval: mail('m2', 'Offerta') });
-    fireEvent.click(button(decline));
-    expect((await screen.findAllByText(not)).length).toBeGreaterThan(0);
-    expect(calls.map((call) => call.body)).toEqual([
-      { action: 'accept', content: 'gateway_scope:once:mail__send_message' },
-      { action: 'decline' },
-    ]);
-  });
+    ['en', 'Send', "Don't send", 'Approved', 'Not sent'],
+    ['it', 'Invia', 'Non inviare', 'Approvata', 'Non inviata'],
+  ])(
+    'alone, in %s: its answers and how it ended',
+    async (language, send, decline, approved, not) => {
+      await i18n.changeLanguage(language);
+      const { unmount } = renderCard({ approval: mail('m1', 'Offerta') });
+      fireEvent.click(button(send));
+      expect((await screen.findAllByText(approved)).length).toBeGreaterThan(0);
+      unmount();
+      renderCard({ approval: mail('m2', 'Offerta') });
+      fireEvent.click(button(decline));
+      expect((await screen.findAllByText(not)).length).toBeGreaterThan(0);
+      expect(calls.map((call) => call.body)).toEqual([
+        { action: 'accept', content: 'gateway_scope:once:mail__send_message' },
+        { action: 'decline' },
+      ]);
+    },
+  );
 
   it('the longer durations say whom they reach, and one of them sends too', async () => {
     renderCard({ approval: mail('m1', 'Offerta') });
@@ -108,7 +111,7 @@ describe('an approval that is a message', () => {
       'Always send, tasks included, to anyone',
     ]);
     fireEvent.click(screen.getByRole('menuitem', { name: /in this chat/ }));
-    expect((await screen.findAllByText('Sent')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Approved')).length).toBeGreaterThan(0);
   });
 
   it('closed lines to one person are told apart by their subject, an open one shows its values', async () => {
@@ -140,7 +143,7 @@ describe('an approval that is a message', () => {
     await press("Don't send");
     // The last one stays open, on the values that were not sent.
     expect(items()[2]?.textContent).toMatch(/^Message to sendanna@x\.testNot sent.*for m2$/);
-    expect(items()[0]?.textContent).toBe('Message to sendanna@x.testOfferta quadriSent');
+    expect(items()[0]?.textContent).toBe('Message to sendanna@x.testOfferta quadriApproved');
     expect(calls.map(({ url, body }) => `${body.action} ${url.split('/').at(-2) ?? ''}`)).toEqual([
       'accept m1',
       'decline deletion',
@@ -158,7 +161,7 @@ describe('an approval that is a message', () => {
       await press(i18n.t('approval.message.send'));
       expect(screen.getByRole('form').textContent).toContain(held());
       expect(spoken()).toBe(held());
-      expect(screen.queryByText(i18n.t('approval.message.sent'))).toBeNull();
+      expect(screen.queryByText(i18n.t('approval.group.approved'))).toBeNull();
     },
   );
 
@@ -180,11 +183,11 @@ describe('an approval that is a message', () => {
       await press('Send');
       vi.stubGlobal('fetch', stubResolve(calls, false, verdict));
       await press('Send');
-      const sent = i18n.t('approval.message.sent');
+      const approved = i18n.t('approval.group.approved');
       expect(items()[0]?.textContent).toContain(held());
-      expect(items()[0]?.textContent).not.toContain(sent);
-      expect(items()[1]?.textContent).toContain(sent);
-      expect(spoken()).toBe(sent);
+      expect(items()[1]?.textContent).toContain(approved);
+      expect(items()[1]?.textContent).not.toContain(held());
+      expect(spoken()).toBe(approved);
     },
   );
 

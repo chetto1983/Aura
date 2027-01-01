@@ -205,7 +205,7 @@ describe('PendingRow', () => {
         continue: true,
       },
     ]);
-    expect(panel().getByRole('status')).toHaveTextContent('Inviata');
+    expect(panel().getByRole('status')).toHaveTextContent('Approvata');
     const next = await row(/^Delete an event/);
     expect(next).toHaveFocus();
     expect(next).toHaveAttribute('aria-expanded', 'false');
@@ -319,7 +319,7 @@ describe('PendingRow', () => {
       await reply.held;
     });
     await waitFor(() => {
-      expect(panel().getByRole('status')).toHaveTextContent('Inviata');
+      expect(panel().getByRole('status')).toHaveTextContent('Approvata');
     });
     (document.activeElement as HTMLElement).blur();
     server.waiting = [event];

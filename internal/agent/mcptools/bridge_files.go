@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -25,6 +26,9 @@ const filesNote = "Delete each file (rm) once you are done with it. Whatever is 
 // noFileSink is every file's reason on a mount with no sink: a host with no
 // workspace, such as the pool-free CLI paths.
 const noFileSink = "this host has no workspace for MCP files"
+
+// errNoFileSink refuses a call that names files on such a mount.
+var errNoFileSink = errors.New(noFileSink + ", so a tool that takes a file cannot run here")
 
 // filesFooter materializes parts and renders what became of them as the JSON block the
 // model reads after the result's text. Only paths, sizes and hashes appear: the bytes

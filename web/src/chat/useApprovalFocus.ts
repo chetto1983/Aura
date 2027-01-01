@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useRef } from 'react';
 import type { Approval } from '../approvals/useApprovals';
+import { TOUCH_QUERY } from '../shell/mediaQueries';
 
 /** Marks what takes the focus in a card, when it is not the card itself. */
 export const CARD_FOCUS_ATTRIBUTE = 'data-card-focus';
@@ -72,7 +73,8 @@ export function useApprovalFocus(
       const target = currentInput.current;
       if (target === null || target.disabled) return;
       pendingComposer.current = undefined;
-      if (!inApprovalsPanel()) target.focus();
+      // A screen used with a finger opens its keyboard over the answer that is coming.
+      if (!inApprovalsPanel() && !window.matchMedia(TOUCH_QUERY).matches) target.focus();
     });
   }, []);
 

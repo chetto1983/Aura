@@ -83,8 +83,8 @@ export const approvalEn = {
       always: 'Always approve {{subject}}, tasks included',
       more: 'Other durations',
     },
-    // A message that leaves is sent or not sent. "Sent" is the answer that lets the turn go on, not
-    // proof of delivery; before it, an approved message is held.
+    // A message that leaves is approved or not sent: whether it left is known only after the run. Before
+    // the answer that lets the turn go on, an approved message is held.
     message: {
       title: 'Message to send',
       // By the kind its server declares; one not here has the title above.
@@ -149,7 +149,6 @@ export const approvalEn = {
       always: 'Always send, tasks included, to anyone',
       send: 'Send',
       decline: "Don't send",
-      sent: 'Sent',
       held: 'Approved · leaves once you answer the others',
       notSent: 'Not sent',
     },
@@ -335,7 +334,6 @@ export const approvalIt = {
       always: 'Invia sempre, anche nei task, a chiunque',
       send: 'Invia',
       decline: 'Non inviare',
-      sent: 'Inviata',
       held: 'Approvata · parte quando rispondi anche alle altre',
       notSent: 'Non inviata',
     },

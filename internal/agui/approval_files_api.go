@@ -29,17 +29,19 @@ const approvalFileRoute = "GET /api/approvals/{token}/files/{n}"
 // drawnTypes are the pictures a card draws. None can hold a script: an SVG can, and is not one.
 var drawnTypes = []string{"image/png", "image/jpeg", "image/webp", "image/gif"}
 
-const (
-	// maxPictureBytes and maxPicturePixels are the heaviest picture a card draws, 160 pixels high on a
-	// phone; past them it shows the file's name and size.
-	maxPictureBytes  = 10 << 20
-	maxPicturePixels = 64_000_000
-	pictureTimeout   = 30 * time.Second
-)
+// maxPicturePixels is the largest picture a card draws, 160 pixels high on a phone; past it the card
+// shows the file's name and size. Its weight is what a call can send (mcp.MaxFileBytes).
+const maxPicturePixels = 64_000_000
 
-// pictureReads bounds the pictures in memory at once. It is not the slot of the calls that send files:
-// a slow send would leave every card without its pictures.
-var pictureReads = make(chan struct{}, 2)
+// pictureReadTimeout bounds a picture's wait for its place and its read from the box.
+const pictureReadTimeout = 30 * time.Second
+
+// pictureWriteTimeout bounds its way to the page: a phone that stopped reading gives the place back.
+var pictureWriteTimeout = time.Minute
+
+// picturePlaces bounds the pictures in memory at once, from the read until the last byte has left. It is
+// not the slot of the calls that send files: a slow send would leave every card without its pictures.
+var picturePlaces = make(chan struct{}, 2)
 
 // handleApprovalFile answers a picture of a card that waits for the caller. Which file it is comes from
 // the record of the call, never from the card, and it is served only while it is the one the card showed:
@@ -61,7 +63,7 @@ func (s *Server) handleApprovalFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	shown := approvaltext.FilesFromContext(pending.ResumeContext)
-	if n < 0 || n >= len(shown) || !slices.Contains(drawnTypes, shown[n].MIME) || shown[n].Size > maxPictureBytes {
+	if n < 0 || n >= len(shown) || !slices.Contains(drawnTypes, shown[n].MIME) {
 		http.Error(w, "file not found", http.StatusNotFound)
 		return
 	}
@@ -74,21 +76,39 @@ func (s *Server) handleApprovalFile(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "file not found", http.StatusNotFound)
 		return
 	}
-	data, err := readPicture(scopedCtx(r.Context()), binder, args, n)
+	servePicture(w, r, pending.ConversationID, shown[n], func(ctx context.Context) ([]byte, error) {
+		return binder.ReadCallFile(ctx, args, n)
+	})
+}
+
+// servePicture answers the picture read gives, if it is still the one the card showed.
+func servePicture(w http.ResponseWriter, r *http.Request, conversationID string, shown approvaltext.CardFile, read func(context.Context) ([]byte, error)) {
+	ctx, cancel := context.WithTimeout(scopedCtx(r.Context()), pictureReadTimeout)
+	defer cancel()
+	select {
+	case picturePlaces <- struct{}{}:
+		defer func() { <-picturePlaces }()
+	case <-ctx.Done():
+		http.Error(w, "the file could not be read", http.StatusServiceUnavailable)
+		return
+	}
+	data, err := read(ctx)
 	_, wrong := errors.AsType[tools.WrongFileError](err)
 	switch {
-	case wrong, err == nil && approvaltext.FileDigest(data) != shown[n].SHA256:
+	case wrong, err == nil && approvaltext.FileDigest(data) != shown.SHA256:
 		http.Error(w, "the file changed", http.StatusConflict)
 	case err != nil:
-		warnSnapshotRead("agui: read a card's picture", pending.ConversationID, err)
+		warnSnapshotRead("agui: read a card's picture", conversationID, err)
 		http.Error(w, "the file could not be read", http.StatusServiceUnavailable)
 	case !drawable(data):
 		http.Error(w, "file not found", http.StatusNotFound)
 	default:
-		w.Header().Set("Content-Type", shown[n].MIME)
+		w.Header().Set("Content-Type", shown.MIME)
 		w.Header().Set("Content-Length", strconv.Itoa(len(data)))
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
+		// The server takes it off once the answer has ended.
+		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(pictureWriteTimeout))
 		_, _ = w.Write(data)
 	}
 }
@@ -114,18 +134,6 @@ func (s *Server) parkedFiles(ctx context.Context, pending askuser.Pending) (tool
 		}
 	}
 	return nil, nil, nil
-}
-
-func readPicture(ctx context.Context, binder tools.FileBinder, args json.RawMessage, n int) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(ctx, pictureTimeout)
-	defer cancel()
-	select {
-	case pictureReads <- struct{}{}:
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	}
-	defer func() { <-pictureReads }()
-	return binder.ReadCallFile(ctx, args, n)
 }
 
 // drawable is whether data reads as a picture, and one a phone can hold: a few bytes can say they are

@@ -68,12 +68,12 @@ func TestTheApprovedFilesAreKeptAcrossARestart(t *testing.T) {
 			if _, err := answers.SubmitAnswer(ownerCtx(), token, accept); err != nil {
 				t.Fatal(err)
 			}
-			rec, card := conv.recordOf("M"), approvaltext.Presentation{}
+			rec := conv.recordOf("M")
 			var context []byte
 			asOwner(t, conv.pool, localIdentityID, func(tx pgx.Tx) error {
 				return tx.QueryRow(ownerCtx(), `SELECT resume_context FROM aura.paused_states WHERE token = $1`, token).Scan(&context)
 			})
-			card, _ = approvaltext.FromContext(context)
+			card, _ := approvaltext.FromContext(context)
 			if files := approvaltext.Files(card); rec.Binding == "" || len(files) != 1 || card.Params["args"] != "to: anna@example.com\nsubject: Mare" {
 				t.Fatalf("binding %q, card %v; want the text corrected around the file", rec.Binding, card.Params)
 			}

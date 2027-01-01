@@ -6,17 +6,20 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"hash/crc32"
 	"image"
 	"image/color"
 	"image/gif"
 	"image/jpeg"
 	"image/png"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -24,6 +27,7 @@ import (
 	"github.com/chetto1983/aura/internal/approvaltext"
 	"github.com/chetto1983/aura/internal/askuser"
 	"github.com/chetto1983/aura/internal/identityctx"
+	"github.com/chetto1983/aura/internal/mcp"
 	"github.com/chetto1983/aura/internal/toolapprovals"
 )
 
@@ -162,7 +166,6 @@ func TestApprovalFileRefusals(t *testing.T) {
 		"a PDF":                        {shown: []byte("%PDF-1.7"), want: 404, unread: true},
 		"an SVG named .png":            {shown: []byte(`<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>`), want: 404, unread: true},
 		"a page named .png":            {shown: []byte("<!DOCTYPE html><script>alert(1)</script>"), want: 404, unread: true},
-		"too heavy to draw":            {shown: append(bytes.Clone(picture), make([]byte, maxPictureBytes)...), want: 404, unread: true},
 		"a page after a PNG's start":   {shown: []byte("\x89PNG\r\n\x1a\n<html><script>alert(1)</script>"), want: 404},
 		"an enormous picture":          {shown: enormousPNG(t), want: 404},
 		"changed":                      {shown: picture, now: append(bytes.Clone(picture), 0), want: 409},
@@ -211,8 +214,8 @@ func TestApprovalFileWaitsItsTurn(t *testing.T) {
 	picture := encoded(t, func(b *bytes.Buffer, m image.Image) error { return png.Encode(b, m) })
 	tool := &binderTool{name: "mail__send_message", now: [][]byte{picture}}
 	s, _, token := filesServer(t, tool, picture)
-	for range cap(pictureReads) {
-		pictureReads <- struct{}{}
+	for range cap(picturePlaces) {
+		picturePlaces <- struct{}{}
 	}
 	ctx, leave := context.WithCancel(t.Context())
 	leave()
@@ -221,10 +224,54 @@ func TestApprovalFileWaitsItsTurn(t *testing.T) {
 	if tool.reads != 0 || rec.Code != http.StatusServiceUnavailable {
 		t.Errorf("%d reads, %d; want none while the others are read", tool.reads, rec.Code)
 	}
-	for range cap(pictureReads) {
-		<-pictureReads
+	for range cap(picturePlaces) {
+		<-picturePlaces
 	}
-	if rec := getFile(s, token, "0"); rec.Code != http.StatusOK || len(pictureReads) != 0 {
-		t.Errorf("%d with %d places taken, want it served and its place given back", rec.Code, len(pictureReads))
+	if rec := getFile(s, token, "0"); rec.Code != http.StatusOK || len(picturePlaces) != 0 {
+		t.Errorf("%d with %d places taken, want it served and its place given back", rec.Code, len(picturePlaces))
+	}
+}
+
+func heavyPicture(t *testing.T) []byte {
+	t.Helper()
+	picture := encoded(t, func(b *bytes.Buffer, m image.Image) error { return png.Encode(b, m) })
+	return append(picture, make([]byte, mcp.MaxFileBytes-len(picture))...)
+}
+
+// Whatever a call can send, its card can draw: the photo of a phone is over ten megabytes.
+func TestApprovalFileServesTheHeaviestPicture(t *testing.T) {
+	heavy := heavyPicture(t)
+	s, _, token := filesServer(t, &binderTool{name: "mail__send_message", now: [][]byte{heavy}}, heavy)
+	if rec := getFile(s, token, "0"); rec.Code != http.StatusOK || rec.Body.Len() != len(heavy) {
+		t.Errorf("%d, %d bytes; want all %d", rec.Code, rec.Body.Len(), len(heavy))
+	}
+}
+
+// A picture keeps its place until it has left, and a phone that stopped reading does not keep it for good.
+func TestAPhoneThatStopsReadingGivesThePlaceBack(t *testing.T) {
+	heavy := heavyPicture(t)
+	s, _, token := filesServer(t, &binderTool{name: "mail__send_message", now: [][]byte{heavy}}, heavy)
+	before := pictureWriteTimeout
+	pictureWriteTimeout = 200 * time.Millisecond
+	t.Cleanup(func() { pictureWriteTimeout = before })
+	srv := httptest.NewServer(s.Mux())
+	t.Cleanup(srv.Close)
+
+	conn, err := net.Dial("tcp", srv.Listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+	asked := time.Now()
+	if _, err := fmt.Fprintf(conn, "GET /api/approvals/%s/files/0 HTTP/1.1\r\nHost: aura\r\n\r\n", token); err != nil {
+		t.Fatal(err)
+	}
+	// A first byte read: the picture is on its way.
+	if _, err := conn.Read(make([]byte, 1)); err != nil || len(picturePlaces) != 1 {
+		t.Fatalf("%v, with %d places taken; want the picture to keep its own while it is written", err, len(picturePlaces))
+	}
+	waitFor(t, "the place to come back", func() bool { return len(picturePlaces) == 0 })
+	if held := time.Since(asked); held < pictureWriteTimeout {
+		t.Errorf("the place came back after %v, with the picture still to leave", held)
 	}
 }

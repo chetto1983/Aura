@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next';
 import { toolLabel } from '../chat/toolLabel';
 import { approvalEn } from '../i18n/resources.approval';
 import { argPairs, type ArgPair } from './approvalArgs';
-import { cardFiles } from './approvalFiles';
+import { cardFiles, fileGroups } from './approvalFiles';
 import {
   parseScheduledConsent,
   SCHEDULED_CONSENT_KEY,
@@ -74,12 +74,11 @@ function pluginParams(params: Readonly<Record<string, string>>, t: TFunction) {
   };
 }
 
-/** The gateway card's question in parts: the lines before its arguments, the arguments,
- * the files it sends by name, and the lines after them; null for any other card, and for one whose files
- * do not read. The arguments are the call's values, one
- * "name: value" per line, a value's later lines indented, writeOnly ones masked; omitted and
- * omitted_args count what the card's limit left out (internal/gateway/approve_args.go). They are
- * empty when the target stands for the only one. */
+/** The gateway card's question in parts: the lines before its arguments, the arguments, the files it
+ * sends by name, and the lines after them; null for any other card, and for one whose files do not
+ * read. The arguments are the call's values, one "name: value" per line, a value's later lines
+ * indented, writeOnly ones masked; omitted and omitted_args count what the card's limit left out
+ * (internal/gateway/approve_args.go). They are empty when the target stands for the only one. */
 function gatewayQuestionParts(
   approval: Approval,
   t: TFunction,
@@ -94,7 +93,9 @@ function gatewayQuestionParts(
   return {
     head: t('approval.question.gateway', presentation.params),
     args: args === '(none)' ? t('approval.question.none') : (args ?? ''),
-    files: files.map(({ name }) => `${t('approval.files.label')}: ${name}`),
+    files: fileGroups(files, t).flatMap(({ label, files: listed }) =>
+      listed.map(({ file }) => `${label}: ${file.name}`),
+    ),
     tail: [
       omitted && t('approval.question.omitted', { count: Number(omitted) }),
       omittedArgs && t('approval.question.omittedArgs', { count: Number(omittedArgs) }),

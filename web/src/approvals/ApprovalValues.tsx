@@ -22,9 +22,9 @@ interface ApprovalValuesProps {
 /**
  * What an approval asks to approve. A tool's call shows every value whole, beside its name or,
  * with line breaks, under it, and the thread scrolls: a box of their own hid lines and the
- * recipient behind a second scrollbar. The files it sends follow them. A call whose target stands for its only value is its tail.
- * An agent_job's consent reads as its own card; any other approval, and a card whose params do not
- * parse, is its text.
+ * recipient behind a second scrollbar. The files it sends follow them. A call whose target stands for
+ * its only value is its tail. An agent_job's consent reads as its own card; any other approval, and a
+ * card whose params do not parse, is its text.
  */
 export function ApprovalValues({ approval, field, waiting = true }: ApprovalValuesProps) {
   const { t, i18n } = useTranslation();

@@ -51,14 +51,15 @@ const WORDS: Readonly<Record<AnswerOutcome, string>> = {
 };
 
 const MESSAGE_WORDS: Readonly<Record<AnswerOutcome, string>> = {
-  answered: 'approval.message.sent',
+  answered: 'approval.group.approved',
   held: 'approval.message.held',
   stopping: 'approval.group.approved',
   declined: 'approval.message.notSent',
   cancelled: 'approval.card.cancelled',
 };
 
-/** The words for how a request was answered: a message was sent or not, any other keeps its own. */
+/** The words for how a request was answered. A message that was approved is not called sent: it leaves
+ *  after this, or is refused, and the answer that follows says which. */
 export function outcomeWords(approval: Pick<Approval, 'message'>, outcome: AnswerOutcome): string {
   return (approval.message === undefined ? WORDS : MESSAGE_WORDS)[outcome];
 }

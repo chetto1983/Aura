@@ -47,6 +47,9 @@ func (b *bridgedTool) ReadCallFile(ctx context.Context, raw json.RawMessage, n i
 	if n < 0 || n >= len(files) {
 		return nil, tools.WrongFileError("the call names no such file")
 	}
+	if b.srv.files == nil {
+		return nil, errNoFileSink
+	}
 	if err := b.readFiles(ctx, files[n:n+1]); err != nil {
 		return nil, err
 	}

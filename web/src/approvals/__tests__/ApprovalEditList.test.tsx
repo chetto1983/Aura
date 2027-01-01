@@ -176,7 +176,7 @@ describe('a card whose message was answered elsewhere', () => {
     await press('Send');
     await answer(lists.length - 1);
     expect(screen.queryByTestId('approval-args')).toBeNull();
-    expect(spoken().textContent).toBe('Sent');
+    expect(spoken().textContent).toBe('Approved');
   });
 
   it('makes room when a run starts in the thread', async () => {

@@ -1,6 +1,7 @@
 package approvaltext
 
 import (
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -51,6 +52,21 @@ var messageFields = map[string]string{
 	"no_reminder":         "Senza avviso",
 	"repeat":              "Si ripete",
 	"through":             "Spedito da",
+}
+
+// mailOrder is how a mail is read, by the names of its arguments.
+var mailOrder = []string{"from", "to", "recipient", "recipients", "cc", "bcc", "subject", "body", "html_body", "message", "text"}
+
+// InMailOrder sorts the arguments of a message as a mail is read: who it is from and to, its subject and
+// its text, then everything else in the order the call has it.
+func InMailOrder(args []GatewayArg) {
+	rank := func(a GatewayArg) int {
+		if at := slices.Index(mailOrder, a.Name); at >= 0 {
+			return at
+		}
+		return len(mailOrder)
+	}
+	slices.SortStableFunc(args, func(a, b GatewayArg) int { return rank(a) - rank(b) })
 }
 
 // messageValues says in words the values of the arguments that hold one of a few: any other argument
