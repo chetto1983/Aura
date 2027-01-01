@@ -2,7 +2,8 @@
 
 Asked by the operator on 2027-01-01 for a user who needs more than one number. They chose GOWA after the
 [trial](../verification/2027-01-01-gowa-trial.md), and to send upstream whatever others can use too: "così non veniamo matti nei
-riallineamenti". **Status: written, waiting for the operator's approval.** Nothing here is built.
+riallineamenti". **Status: approved by the operator on 2027-01-01**, no plan yet. Nothing
+here is built.
 
 ## What a person gets
 
@@ -85,14 +86,15 @@ sidecar leaves the compose file in the same change; its volume is deleted one re
 
 ## What we ask upstream
 
-Each is useful without Aura. An issue first where the public behaviour changes, as their rules want; the operator reads and posts the texts.
+Each is useful without Aura. An issue first where the public behaviour changes, as their rules want; the operator reads the texts first. 1, 3 and 4 were
+posted on 2027-01-01 with their yes.
 
 | | What | Why | If they say no |
 |---|---|---|---|
-| 1 | Search the messages of all chats (issue, then a change) | At least one call for each chat to find one word | The gateway searches the person's own store, read only |
+| 1 | Search the messages of all chats (issue [#1159](https://github.com/aldinokemal/go-whatsapp-web-multidevice/issues/1159), then a change) | At least one call for each chat to find one word | The gateway searches the person's own store, read only |
 | 2 | `contentEncoding: "base64"` on `content_base64` (a one-line change) | The client can tell which argument is a file | The gateway adds it to the list |
-| 3 | Downloading a file counts as a read (a comment on their #1090) | It lives in the same tool as edit and revoke, so it asks | Aura asks before downloading |
-| 4 | The size of a tool request, 4 MB, as a setting (issue) | A photo over 3 MB cannot be sent | The gateway sends big files through GOWA's file route, which takes 50 MB |
+| 3 | Downloading a file counts as a read (a [comment](https://github.com/aldinokemal/go-whatsapp-web-multidevice/issues/1090#issuecomment-8279264445) on their #1090) | It lives in the same tool as edit and revoke, so it asks | Aura asks before downloading |
+| 4 | The size of a tool request, 4 MB, as a setting (issue [#1160](https://github.com/aldinokemal/go-whatsapp-web-multidevice/issues/1160)) | A photo over 3 MB cannot be sent | The gateway sends big files through GOWA's file route, which takes 50 MB |
 
 Sign-in, people and the names of numbers stay in the gateway: they are Aura's.
 

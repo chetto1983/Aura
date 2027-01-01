@@ -1,11 +1,12 @@
 # Aura hands a file to a tool
 
-Operator, 2027-01-01, on a card that showed a picture as a wall of letters: "bacone". **Status: written, waiting for the operator's
-approval.** Nothing here is built.
+Operator, 2027-01-01, on a card that showed a picture as a wall of letters: "bacone". **Status: approved by the operator on
+2027-01-01**, [planned](../plans/2027-01-01-files-to-tools.md).
 
 ## What a person gets
 
-- "Manda questa foto a Marco su WhatsApp" works with a real photo or a real PDF, not only with a tiny one.
+- "Manda questa foto a Marco per mail" works with a real photo or a real PDF, not only with a tiny one. WhatsApp follows with
+  [its own design](2027-01-01-whatsapp-gowa-design.md).
 - The card shows the file: a small picture when it is an image, its name and its size. Never its bytes.
 - What was approved is what leaves: if the file changes in the meantime, nothing is sent and Aura says so.
 
@@ -15,12 +16,14 @@ approval.** Nothing here is built.
 - A tool's argument has no such way. A server that takes a file's bytes takes them as base64 text, so the model has to write them. Measured on
   2027-01-01 ([trial](../verification/2027-01-01-gowa-trial.md)): a picture of 1.3 KB filled the card, and a photo of 3 MB would be about
   4 million letters for the model to copy without a mistake.
+- **Mail has the same fault today.** Gofer's `send_message`, `save_draft`, `reply_to_message` and `forward_message` take `attachments`, each with its
+  `content_base64`. Found in the code on 2027-01-01, while planning: nobody had sent one yet on the lab VM.
 
 ## Approaches
 
 | | How | For | Against |
 |---|---|---|---|
-| **A. The argument says it holds base64** (chosen) | JSON Schema already has a word for it, `contentEncoding: "base64"`. Aura shows the model a path in its place and fills in the bytes when the call runs | Any server can say it today, and a server that says nothing keeps working as now | Servers that leave it out need a small change: for GOWA, one line sent upstream |
+| **A. The argument says it holds base64** (chosen) | JSON Schema already has a word for it, `contentEncoding: "base64"`. Aura shows the model a path in its place and fills in the bytes when the call runs | Any server can say it today, and a server that says nothing keeps working as now | Servers that leave it out need a small change: for GOWA and for Gofer, a line each, sent upstream |
 | B. A key of our own in `_meta` | `file_fields: ["content_base64"]`, like `recipient_fields` | Same mechanics | Only servers written for Aura would have it, when the standard word exists |
 | C. A shared folder or a link | The server reads the file from a volume, or downloads it from Aura | No base64 on the wire | A volume opens the box to a server; a link needs an address every server can reach, and GOWA refuses private ones |
 
@@ -39,7 +42,7 @@ since a name does not say what leaves.
 
 ## Design
 
-- **What the model sees.** In a tool's schema, a text property with `contentEncoding: "base64"` is presented as "the path of a file in
+- **What the model sees.** In a tool's schema, a text property with `contentEncoding: "base64"`, also inside the items of a list, is presented as "the path of a file in
   /workspace". Only the description and the marker change; the name stays.
 - **What is accepted.** A path inside the caller's own box, to a regular file. Anything else, bytes included, is refused before the
   card with a sentence that says what to do: save the file, then give its path.
@@ -59,12 +62,11 @@ asked. What is missing is the tie between the card and the bytes, so that is the
 
 ## What it does not do
 
-- It does not change Gofer's attachments, which have their own way.
 - It does not raise a server's own limit: GOWA takes 4 MB for a whole request, so about 3 MB of file
   ([design](2027-01-01-whatsapp-gowa-design.md), what we ask upstream).
 
 ## Done when
 
-On the lab VM, in the operator's Chrome and with a test server that marks its argument: a photo of 3 MB and a PDF leave with the
+On the lab VM, in the operator's Chrome with mails to self: a photo of 3 MB and a PDF leave with the
 right SHA-256, the card shows them, a file changed after the card is refused, a path outside the box is refused, and no table or log of Aura
 holds the bytes.

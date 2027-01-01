@@ -52,6 +52,7 @@ No plan is open: the CRM in Go closed on 2026-12-30. The CMMS comes after the we
 | Plan | What is left |
 |---|---|
 | [settings-redesign-2b](plans/2026-12-24-settings-redesign-2b.md) | Not started, three tasks: Persone and Telegram, Accesso remoto, signing out with unsaved text. After the week of use |
+| [files-to-tools](plans/2027-01-01-files-to-tools.md) | Not started, three tasks: a file given to a tool by its path, the card that shows it, the changes upstream |
 | [daily-briefing](plans/2026-10-30-daily-briefing.md) (item 5) | Five working days against the no-model baseline. One run from chat passed on 2026-12-14 |
 | [documents-3-the-rest](plans/2026-12-30-documents-3-the-rest.md) | Cut by the operator on 2026-12-30. Task 1, why a file cannot be read, is done with the page. The other five (a second try soon after a service fails, electronic invoices, photographed papers, a link for one paper, the fields set from the chat) wait for the end of the week of use, and each is done only if somebody missed it |
 | [work-board](plans/2026-10-09-work-board.md) (item 3) | A run on a phone; a week of real use |
@@ -178,9 +179,8 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
 15. **A decent UI for `create-aura-appliance`** (operator, same day): the next work after browser-view and the first trial of the
     Chrome extension (12).
 16. **WhatsApp with several numbers, on GOWA** (operator, 2027-01-01, for a user who needs two): tried the same day on the lab VM
-    ([trial](verification/2027-01-01-gowa-trial.md)). Two plans, each live before the next: [a file handed to a tool](specs/2027-01-01-files-to-tools-design.md),
-    for every server, then [WhatsApp on GOWA](specs/2027-01-01-whatsapp-gowa-design.md). Both specs wait for the operator's approval; what others can use
-    goes upstream.
+    ([trial](verification/2027-01-01-gowa-trial.md)), design approved the same day ([spec](specs/2027-01-01-whatsapp-gowa-design.md)). It comes after
+    files-to-tools (Daily use). Three texts posted upstream that day: look for the answers before the plan.
 
 Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the order the same day.
 
