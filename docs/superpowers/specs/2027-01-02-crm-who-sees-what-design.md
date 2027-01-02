@@ -1,0 +1,182 @@
+# Who sees what in the CRM
+
+Asked by the operator on 2027-01-02, with the needs of a person who sells for a living: "nn vedo i cavoli del mio collega che gestisce altri
+clienti". **Status: a draft.** Four questions at the end wait for an answer. Nothing here is built.
+
+## What was asked
+
+1. Of a colleague's client one sees the company's common data (address, VAT number, contact details) and its people with their contacts. One does not
+   see administrative data, figures and turnover, the pipeline, or the visits and what was said in them.
+2. The owner, the manager above, and the administration see everything.
+3. Several people may follow one client, each in a role: reference salesperson, technician, manager, specialist of a sector.
+4. When somebody leaves, the manager or the owner has a page to hand their clients to others.
+
+## What a person gets
+
+A client of mine opens as today. A colleague's client opens like this:
+
+```
+Rossi Impianti S.r.l.
+Via Roma 1, Torino · P. IVA 01234567890 · 011 0000000
+Lo segue  Laura (commerciale) · Paolo (tecnico)
+
+Persone
+  Mario Rossi     Acquisti      mario@example.com    ›
+
+Trattative, note e attività sono di chi segue il cliente.
+```
+
+- **Pipeline, Panoramica, search, export and Aura's answers** hold only what that person may see. "Quanto vale la pipeline?" gives each person their own sum.
+- **The name of who follows a client is visible to all**, so that one knows whom to ask, and nobody starts selling to a colleague's client unaware.
+- **A manager** sees what the people below them see, at any depth. Nobody is marked "manager": it is whoever has people below.
+
+## Terms
+
+| Kind | What it holds | Who sees it |
+|---|---|---|
+| Common | Companies and people, with their common fields; who follows a client | Everybody in the CRM |
+| Reserved | Opportunities, notes, tasks, their files; the history of any record; the reserved fields of companies and people | Whoever follows the client, those above them, and those who see everything |
+
+## What exists today (read at `4de63bff`)
+
+- **Two roles,** and a member reads and writes every record. `X-Aura-Identity-Role` comes with each call; `admin` is Aura's administrator.
+- **One condition guards nearly every read of a record:** `statement.live(alias, table, workspaceID)` (`internal/crm/select.go`). Nineteen calls: lists, one record, its
+  relations and their counts, filters through a relation, search, totals, the summary, imports, updates, deletes. It knows the workspace, not the person.
+- **What does not pass through it:** the values of custom fields, read by record id (`RecordValues`, and the joins of sort, filter and search); the links of a task or a
+  note (`linksOf`); the history's own query over `activity_log`. Files are opened by a signed link of 30 minutes, made when a text holding them is read.
+- **A company has one responsible,** `account_owner_id`. Opportunities, notes and tasks have a creator; tasks have assignees.
+- **A company has no address, VAT number or phone.** A new installation starts with ICP, domains and LinkedIn. They can be added by hand as fields.
+- **There are no visits and no invoices.** A visit is written as a note, and the only figure is an opportunity's amount.
+- **A person who leaves Aura** is not mentioned to the CRM: nothing in the removal (`internal/agui/deprovision*.go`) names it, and their clients keep their name.
+
+## Approaches
+
+| | How | For | Against |
+|---|---|---|---|
+| **A. One CRM, the rule in `live`** (recommended) | `live` takes the caller instead of the workspace, and adds the rule for the reserved tables | One place. A call that forgets the caller does not compile | The reads listed above that do not pass through it need their own change, and a test that looks for what leaks |
+| B. One CRM, row-level security in Postgres | Policies on the tables, the person set in each transaction | Holds even for a query written badly | Each read needs a transaction with the person set, and the service must stop connecting as the tables' owner. It hides rows: the reserved fields of a visible company would be a second mechanism all the same |
+| C. One CRM for each person | A workspace each; the tables already have the column | The least work | Fails point 1: a colleague's company would not be seen at all. A client followed by two people exists twice, and handing one over means moving its history |
+
+B can be added under A later; A does not stand in its way.
+
+## Design
+
+### People
+
+Kept in the CRM's database, on the person's place in the workspace:
+
+- **What they see:** `tutto` (the owner, the administration), `i propri clienti`, or `niente`. A new person starts from `i propri clienti`, which for somebody who follows nobody
+  is the common data.
+- **Who is above them:** one person or nobody. A loop is refused when it is saved, and it names the two people.
+
+This is not Aura's administrator. Who looks after the computers does not read the figures by that alone, and the owner need not be an administrator. Changing fields and stages
+stays with Aura's administrator. Since what a person sees is read from the CRM's own database, a failed lookup of Aura's role costs administrator powers and never shows more.
+
+### Who follows a client
+
+`account_owner_id` stays the reference salesperson, and the others are rows of a new table: company, person, role (`tecnico`, `specialista`, `manager`), and for a
+specialist the sector in words. One person has one role for each client. Whoever creates a
+company becomes its salesperson unless another is named: the cockpit does so today, and the service will, so that an import or the agent does too.
+
+### The rule
+
+A reserved record is visible to a person who sees everything, or when one of these is true of them or of somebody below them:
+
+1. they follow its company: the opportunity's own, or one linked to the note or task directly, through a person or through an opportunity;
+2. it is a task assigned to them;
+3. it has no company at all, and they created it.
+
+Having written a note is not enough once the client is somebody else's: otherwise who hands a client over goes on reading it. A note linked to two clients is read by
+those who follow either one, and the form says so.
+
+The people below are read once for each call, in the query that signs the person in. So a change holds from the next call, for the agent too.
+
+### Reserved fields
+
+A field of a company or a person is `comune` or `riservato`, a switch in the field's settings. **A new field is born reserved.** For whoever may not read it, a reserved field is
+absent from the record, the schema, filters, sorting, search, the export and the history, and naming it gets the same answer as a field that does not exist. Otherwise a filter
+"fatturato over 100.000" would tell what the page hides.
+
+Common from the start: name, address, VAT number, phone, domains, LinkedIn; a person's email, phone, job title, LinkedIn.
+
+### Writing
+
+Who sees a reserved record may change it. Common data is changed by who follows the client or sees everything; anybody may create a company or a person. A write refused says who follows
+the client. An import that meets a colleague's client changes nothing on it and names it in the result.
+
+### Turning it on
+
+The rule is off after the update, and the CRM works as it does today. If it were on, everybody would lose what has no salesperson. The page "Chi vede cosa"
+shows, before it is turned on: the people, what they see and who is above them; how many clients have nobody; which fields will be common. Whoever turns it on becomes
+`tutto`, so that somebody always is, and the last such person cannot be lowered.
+
+### Handing clients over
+
+The page "Clienti e persone", for who sees everything and for a manager over the people below:
+
+```
+Da   Laura (non è più in Aura)          42 clienti · 7 attività aperte
+A    [ Paolo ▾ ]                        [x] Commerciale  [x] Attività aperte
+
+[x] Rossi Impianti S.r.l.     Torino    Commerciale
+[x] Bianchi S.p.A.            Cuneo     Commerciale
+[ ] Verdi S.n.c.              Asti      Specialista
+                                         Assegna 2 clienti a Paolo
+```
+
+- Clients with nobody are in the same list. Different clients can go to different people, one batch at a time.
+- It changes who follows and the open tasks, never who wrote a note. Each change is a line in the client's history. All of a batch is saved, or none.
+- Aura says who has left when the page asks. Nothing blocks a removal: until the clients are handed over, those above still see them.
+
+## Threat before defence
+
+- **What:** a client's figures, deals and visits. **From whom:** a colleague with their own account in the same CRM, through the cockpit or by asking Aura. **What contains it today:** nothing.
+- **Not defended:** who has the host or the database; what a person already read, exported or had Aura remember before the client passed to another.
+- **Within 30 minutes** a file's link already given still opens, for who holds it. Accepted.
+- **The test that matters** puts a word found nowhere else in every reserved place, then calls every tool and route as a colleague and looks for it, in counts and refusals too. It
+  lists the tools from the server itself, so a new one is tested without anybody remembering.
+
+## Relaticle, LibreChat, Hermes, others
+
+- **Relaticle** (`041c8447`): a fixed list of capabilities for each role, checked in the policies and again in each tool. It decides what one may do, never which records: every role reads all. Its
+  Viewer is not taken: nobody asked for it. It is AGPL: behaviour only, no code.
+- **LibreChat** (`1587bdc`, `packages/data-schemas/src/schema/aclEntry.ts`): one entry for each person or group and resource, with the permission as bits and who granted it. Right for
+  things shared one at a time. Here access follows from who follows the client, and an entry for each note would be thousands to keep right.
+- **Hermes** (`ee81ba3a`, `gateway/`): lists of administrators and of allowed commands for a chat. Nothing on records.
+- **EspoCRM** ([roles](https://docs.espocrm.com/administration/roles-management/)): all / team / own / no for each kind of record, and read or edit for each field. Taken: the field's own switch.
+- **Salesforce** ([account team member](https://developer.salesforce.com/docs/atlas.en-us.api.meta/api/sforce_api_objects_accountteammember.htm)): a team on each client, each
+  member with a level on its opportunities, and a hierarchy of people. This is the shape asked for. Taken: both, without the levels.
+- **Twenty** ([permissions](https://docs.twenty.com/user-guide/permissions-access/capabilities/permissions)): rules on rows only in its paid plan.
+- No program replaces this: the CRM is ours and holds customers' data. Read from web search summaries and documentation, none of the three was tried.
+- **Muse** was not looked at: it needs the operator's Chrome. Owed before the pages are drawn.
+
+## Delivery
+
+Three plans, each seen on the lab VM and pushed before the next:
+
+1. **Who follows a client.** Address, VAT number and phone on the company, added where no such field exists, one VAT number on one company; the people who follow it; what each person sees and
+   who is above them. Nothing is hidden yet, and it is useful by itself.
+2. **Who sees what.** The rule, the reserved fields, the test of the unique word, the page that turns it on.
+3. **Handing clients over.**
+
+## Acceptance
+
+On the lab VM, with four accounts (owner, manager, two salespeople) and a client of each salesperson:
+
+- One salesperson asks Aura, in words, for the other's deals, last visit and figures, and gets the common data and the name of who follows the client. The same in the cockpit, in search and in the export.
+- The manager reads both; the sums of the two salespeople make the manager's.
+- The technician added to a client reads it at the next message, and no longer does once removed.
+- A salesperson is removed from Aura; the manager hands over their clients; the new one reads the old notes.
+- With the rule off, every answer is the same as before the update.
+
+## Not here
+
+Visits as a kind of record of their own, invoices and turnover, teams that cross the hierarchy, a client shared for a few days, the CMMS.
+
+## To be decided
+
+1. **Does a manager see everything, or only the people below?** Recommended: only those below. Who must see everything is given `tutto`.
+2. **Does a technician or a specialist see the client's figures?** Recommended: the specialist everything of that client; the technician visits, notes and tasks, not the deals.
+   The rule then also looks at the role, for opportunities and for the notes and tasks linked to one.
+3. **May anybody correct a common datum of a colleague's client,** a changed phone number for instance? Recommended: no, only who follows it.
+4. **Does everybody see who follows a client?** Recommended: yes.
