@@ -1,7 +1,7 @@
 name: Publish images
 
-# Builds Aura's own images under one tag and then points a channel at them. Called by release.yml
-# and by publish-aura-edge.yml, which also runs the rehearsal of a release.
+# Builds Aura's own images under one tag; move-images.yml then points a channel at them. Called by
+# release.yml and by publish-aura-edge.yml, which also runs the rehearsal of a release.
 #
 # Every image built from this repo must be published here. Without a published tag a fresh
 # appliance install tries to `docker build` it and dies on the missing build context (measured
@@ -15,7 +15,7 @@ on:
         type: string
         required: true
       channel:
-        description: The tag moved to them once all eight exist (release, edge or rehearsal)
+        description: The channel they are for (release, edge or rehearsal)
         type: string
         required: true
       version:
@@ -226,33 +226,3 @@ jobs:
           labels: ${{ env.LABELS }}
           cache-from: type=registry,ref=${{ env.REGISTRY }}/aura-arcadedb-mcp:buildcache
           cache-to: ${{ inputs.channel == 'edge' && format('type=registry,ref={0}/aura-arcadedb-mcp:buildcache,mode=max,ignore-error=true', env.REGISTRY) || '' }}
-
-  move:
-    name: Move the channel to them
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    # One move of a channel at a time: two releases at once would leave eight images of two
-    # versions. The script decides whether `release` may move at all, so it decides in its turn.
-    concurrency:
-      group: move-images-${{ inputs.channel }}
-      cancel-in-progress: false
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
-
-      - name: Log in to GHCR
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Move the channel once all eight images exist, aura last
-        env:
-          TAG: ${{ inputs.tag }}
-          CHANNEL: ${{ inputs.channel }}
-        run: bash scripts/move_images.sh "$TAG" "$CHANNEL" "$GITHUB_SHA"

@@ -1,0 +1,52 @@
+name: Move images
+
+# Points a channel (release, edge or rehearsal) at the eight images published under one tag. The
+# only way a channel moves: release.yml and publish-aura-edge.yml both call it.
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: The tag the eight images were published under
+        type: string
+        required: true
+      channel:
+        description: The tag to move to them (release, edge or rehearsal)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io/${{ github.repository_owner }}
+
+jobs:
+  move:
+    name: Move the channel
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # One move of a channel at a time: two releases at once would leave eight images of two
+    # versions. The script decides whether `release` may move at all, so it decides in its turn.
+    concurrency:
+      group: move-images-${{ inputs.channel }}
+      cancel-in-progress: false
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Move the channel once all eight images exist, aura last
+        env:
+          TAG: ${{ inputs.tag }}
+          CHANNEL: ${{ inputs.channel }}
+        run: bash scripts/move_images.sh "$TAG" "$CHANNEL" "$GITHUB_SHA"

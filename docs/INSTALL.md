@@ -20,13 +20,14 @@ proxy that allows the box lifecycle verbs.
 
 ## Releases and channels
 
-`ghcr.io/chetto1983/aura:<tag>`, Aura's other seven images under the same tag and the
-binary archives are published by the `Release` workflow on a `v*` tag, and only after the exact-SHA *Production Readiness*
-check passed for that commit ([release-readiness.md](release-readiness.md)). Check the
+`ghcr.io/chetto1983/aura:<tag>`, the binary archives and, from v1.3.0, Aura's other seven
+images under the same tag are published by the `Release` workflow on a `v*` tag, and only
+after the exact-SHA *Production Readiness* check passed for that commit
+([release-readiness.md](release-readiness.md)). Check the
 [Releases page](https://github.com/chetto1983/Aura/releases) for the current tag
 (`v1.2.0` is the latest) and use it as `vX.Y.Z` below. Independently of releases,
-every master push publishes the moving `ghcr.io/chetto1983/aura:edge` image (plus an
-immutable `master-<sha>` tag), the continuous-delivery channel a default install tracks.
+every master push publishes the moving `ghcr.io/chetto1983/aura:edge` image (plus a
+`master-<sha>` tag), the continuous-delivery channel a default install tracks.
 
 ## Linux or macOS
 

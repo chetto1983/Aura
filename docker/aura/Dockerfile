@@ -102,7 +102,10 @@ COPY --from=webbuild /internal/webui/dist ./internal/webui/dist
 # (measured 2026-08-13, 45-08-PLAN.md Task 1 step 6). Unset VCS_REF leaves
 # `commit: unknown` exactly as before this change — additive, not a behaviour change.
 ARG VCS_REF=""
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w -X main.commit=${VCS_REF}" -o /out/aura ./cmd/aura
+# The release's tag, without its v as in the archives' stamp; "dev" in any other build.
+ARG RELEASE_TAG=""
+RUN version="${RELEASE_TAG#v}"; \
+    CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w -X main.version=${version:-dev} -X main.commit=${VCS_REF}" -o /out/aura ./cmd/aura
 
 # The same digest as docker/aura-sandbox/Dockerfile's base; Dependabot moves both weekly.
 FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c

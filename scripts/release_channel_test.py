@@ -47,6 +47,7 @@ class MayMoveTest(unittest.TestCase):
 
 class ExitStatusTest(unittest.TestCase):
     def run_main(self, tag: str, tags: str | None) -> int:
+        self.printed = io.StringIO()
         with tempfile.TemporaryDirectory() as directory:
             path = pathlib.Path(directory) / "tags"
             if tags is not None:
@@ -54,7 +55,7 @@ class ExitStatusTest(unittest.TestCase):
             argv = ["release_channel.py", "--tag", tag, "--tags-from", str(path)]
             with (
                 mock.patch("sys.argv", argv),
-                contextlib.redirect_stdout(io.StringIO()),
+                contextlib.redirect_stdout(self.printed),
                 contextlib.redirect_stderr(io.StringIO()),
             ):
                 return release_channel.main()
@@ -65,6 +66,15 @@ class ExitStatusTest(unittest.TestCase):
         self.assertEqual(self.run_main("v1.3.0", ""), 1)
         self.assertEqual(self.run_main("v1.3", "v1.3\n"), 1)
         self.assertEqual(self.run_main("v1.3.0", None), 1)
+
+    def test_a_held_back_version_warns_and_names_the_higher_one(self) -> None:
+        self.run_main("v1.3.1", "v1.3.1\nv1.10.0\nv1.9.0\nv2.0.0-rc1\n")
+        self.assertRegex(self.printed.getvalue(), r"\A::warning::v1\.3\.1 is below v1\.10\.0")
+
+    def test_a_prerelease_and_the_highest_do_not_warn(self) -> None:
+        for tag in ("v1.4.0-rc1", "v1.3.0"):
+            self.run_main(tag, "v1.3.0\nv1.4.0-rc1\n")
+            self.assertNotIn("::warning::", self.printed.getvalue())
 
 
 if __name__ == "__main__":

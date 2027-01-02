@@ -74,7 +74,7 @@ dockers_v2:
       # Set by release.yml from scripts/apt_week.sh: the cache would otherwise keep the apt
       # layers of whichever release built them.
       APT_WEEK: "{{ .Env.APT_WEEK }}"
-      # Picks the version's news out of docs/releases.
+      # Stamps `aura version` and picks the version's news out of docs/releases.
       RELEASE_TAG: "{{ .Tag }}"
     flags:
       # `buildcache` is the amd64 cache publish-aura-edge.yml writes on every master push;
@@ -130,3 +130,8 @@ release:
     name: Aura
   draft: false
   prerelease: auto
+  # Set by release.yml from scripts/release_is_latest.sh.
+  make_latest: "{{ .Env.MAKE_LATEST }}"
+  # Without it a second run of a tag fails for good on the first archive it finds there
+  # (internal/client/github.go in v2.17.1), and `release` never moves.
+  replace_existing_artifacts: true

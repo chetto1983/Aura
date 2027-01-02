@@ -14,7 +14,6 @@ set -euo pipefail
 
 IMAGES=(aura-caddy aura-cloudflared aura-ingest aura-crm aura-sandbox aura-egress aura-arcadedb-mcp aura)
 
-repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 tag="${1:?the tag of the run}" channel="${2:?the channel}" commit="${3:?the commit}"
 case "$channel" in
   release | edge | rehearsal) ;;
@@ -47,11 +46,8 @@ done
 ((faults == 0)) || exit 1
 
 if [[ "$channel" == release ]]; then
-  tags="$(mktemp)"
-  trap 'rm -f "$tags"' EXIT
-  git -C "$repo_root" ls-remote --tags --refs origin | sed 's|^.*refs/tags/||' >"$tags"
   status=0
-  python3 "$repo_root/scripts/release_channel.py" --tag "$tag" --tags-from "$tags" || status=$?
+  bash "$(dirname "${BASH_SOURCE[0]}")/release_is_latest.sh" "$tag" || status=$?
   case "$status" in
     0) ;;
     3) exit 0 ;;

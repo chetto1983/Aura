@@ -42,7 +42,7 @@ STUB
 cat >"$fixture/bin/git" <<'STUB'
 #!/usr/bin/env bash
 echo "git $*" >>"$CALLS"
-[[ "$*" == '-C '*' ls-remote --tags --refs origin' ]] || { echo "unexpected git $*" >&2; exit 64; }
+[[ "$*" == 'ls-remote --tags --refs origin' ]] || { echo "unexpected git $*" >&2; exit 64; }
 [[ -z "${REMOTE_DOWN:-}" ]] || exit 128
 for tag in $REMOTE_TAGS; do printf '%s\trefs/tags/%s\n' "$COMMIT" "$tag"; done
 STUB
@@ -93,10 +93,11 @@ move v1.3.0 release "$commit" || fail "a re-run after a failed move did not fini
 [[ "$(moved | wc -l)" == 8 ]] || fail "the re-run moved $(moved | wc -l) images"
 echo "ok: a move that fails half way leaves aura alone, and a re-run ends it"
 
-for case in "v1.3.0-rc1 v1.3.0-rc1" "v1.3.1 v1.3.1 v1.4.0" "v1.9.0 v1.9.0 v1.10.0"; do
+for case in "v1.3.0-rc1 v1.3.0-rc1" "v1.3.1 v1.4.0" "v1.9.0 v1.10.0"; do
   read -r tag tags <<<"$case"
   REMOTE_TAGS="$tag $tags" move "$tag" release "$commit" || fail "$tag turned the release red: $(cat "$fixture/out")"
   [[ -z "$(moved)" ]] || fail "$tag moved release while the tags are $tags"
+  [[ "$tag" == "$tags" ]] || grep -q "^::warning::$tag is below $tags" "$fixture/out" || fail "$tag was held back in silence"
 done
 REMOTE_TAGS="" refused "the tag is gone" v1.3.0 release "$commit"
 REMOTE_DOWN=1 refused "the tags cannot be read" v1.3.0 release "$commit"

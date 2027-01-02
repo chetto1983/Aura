@@ -1,7 +1,7 @@
 name: Publish Aura edge image
 
 # Every master push ships the appliance's images to ghcr.io as the moving `edge` tag plus a
-# per-commit `master-<sha>` tag (publish-images.yml builds and moves them). The Monday rebuild
+# per-commit `master-<sha>` tag. The Monday rebuild
 # re-pushes that tag with a new digest when HEAD has not moved, so it names a commit, not an
 # image; nothing pins it. The semver release channel (release.yml) stays the gated path —
 # readiness check on the exact SHA, multi-arch, SBOMs — while edge is primarily amd64-only and
@@ -50,10 +50,31 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  publish:
+  guard:
+    name: Only master publishes edge
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Refuse edge from another branch
+        env:
+          REHEARSE: ${{ inputs.rehearse }}
+        run: |
+          [[ -n "$REHEARSE" || "$GITHUB_REF" == refs/heads/master ]] ||
+            { echo "::error::every host follows edge, and $GITHUB_REF is not master: give a version to rehearse"; exit 1; }
+
+  images:
     name: ${{ inputs.rehearse && 'Rehearse a release' || 'Publish edge' }}
+    needs: guard
     uses: ./.github/workflows/publish-images.yml
     with:
       tag: ${{ inputs.rehearse && 'rehearsal' || 'master' }}-${{ github.sha }}
       channel: ${{ inputs.rehearse && 'rehearsal' || 'edge' }}
       version: ${{ inputs.rehearse }}
+
+  move:
+    name: ${{ inputs.rehearse && 'Rehearse the move' || 'Move edge' }}
+    needs: images
+    uses: ./.github/workflows/move-images.yml
+    with:
+      tag: ${{ inputs.rehearse && 'rehearsal' || 'master' }}-${{ github.sha }}
+      channel: ${{ inputs.rehearse && 'rehearsal' || 'edge' }}

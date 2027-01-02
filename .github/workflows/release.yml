@@ -1,11 +1,11 @@
 name: Release
 
-# Fires on a pushed semver tag (e.g. v0.1.0). goreleaser builds cross-platform
-# binaries + checksums, builds the multi-arch (amd64+arm64) appliance image with
-# a layer cache kept in ghcr.io, publishes it to ghcr.io, and cuts a GitHub
-# Release. Then publish-images.yml builds Aura's other seven images under the same tag and, for
-# the highest version, moves `release` to all eight. After a failure, "Re-run failed jobs" ends
-# the release. Free on this public repo (unlimited Actions minutes).
+# Fires on a pushed semver tag (e.g. v0.1.0). After the gates, publish-images.yml builds seven of
+# Aura's images under that tag. goreleaser builds cross-platform binaries + checksums, builds the
+# multi-arch (amd64+arm64) appliance image with a layer cache kept in ghcr.io, publishes it to
+# ghcr.io, and cuts a GitHub Release, which is therefore never public before the other images
+# exist. Then, for the highest version, `release` moves to all eight. A run that fails is ended by
+# running it again. Free on this public repo (unlimited Actions minutes).
 
 on:
   push:
@@ -15,17 +15,14 @@ on:
 permissions: {}
 
 jobs:
-  goreleaser:
+  gates:
     runs-on: ubuntu-latest
     permissions:
-      contents: write   # create the release + upload assets
-      packages: write   # push the multi-arch image to ghcr.io
+      contents: read
       checks: read      # require the exact-candidate production-readiness check
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0   # goreleaser resolves the version from the tags
 
       - name: Require exact-candidate production readiness
         env:
@@ -37,6 +34,33 @@ jobs:
 
       - name: Require the version's news in Italian and in English
         run: python3 scripts/release_news.py "$GITHUB_REF_NAME"
+
+      - name: Require the version's section in CHANGELOG.md
+        run: python3 scripts/release_notes.py "$GITHUB_REF_NAME" > /dev/null
+
+  images:
+    name: Publish the other images
+    needs: gates
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/publish-images.yml
+    with:
+      tag: ${{ github.ref_name }}
+      channel: release
+      version: ${{ github.ref_name }}
+
+  goreleaser:
+    needs: images
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # create the release + upload assets
+      packages: write   # push the multi-arch image to ghcr.io
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0   # goreleaser resolves the version from the tags
 
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
@@ -68,8 +92,20 @@ jobs:
       # and the schema as the label dev.aura.schema.
       - name: Week for the apt refresh and database schema
         run: |
-          echo "APT_WEEK=$(bash scripts/apt_week.sh)" >> "$GITHUB_ENV"
-          echo "AURA_SCHEMA=$(bash scripts/schema_version.sh)" >> "$GITHUB_ENV"
+          week="$(bash scripts/apt_week.sh)"
+          schema="$(bash scripts/schema_version.sh)"
+          printf 'APT_WEEK=%s\nAURA_SCHEMA=%s\n' "$week" "$schema" >> "$GITHUB_ENV"
+
+      # .goreleaser.yaml passes it to GitHub: a late patch of an older line is not "Latest".
+      - name: Whether this is the highest version
+        run: |
+          status=0
+          bash scripts/release_is_latest.sh "$GITHUB_REF_NAME" || status=$?
+          case "$status" in
+            0) echo "MAKE_LATEST=true" >> "$GITHUB_ENV" ;;
+            3) echo "MAKE_LATEST=false" >> "$GITHUB_ENV" ;;
+            *) exit 1 ;;
+          esac
 
       - name: Run goreleaser
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7
@@ -84,14 +120,13 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  images:
-    name: Publish the other images and move the channel
+  move:
+    name: Move release to this version
     needs: goreleaser
     permissions:
       contents: read
       packages: write
-    uses: ./.github/workflows/publish-images.yml
+    uses: ./.github/workflows/move-images.yml
     with:
       tag: ${{ github.ref_name }}
       channel: release
-      version: ${{ github.ref_name }}

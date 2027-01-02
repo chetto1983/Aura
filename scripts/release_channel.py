@@ -23,14 +23,17 @@ def parse(tag: str) -> tuple[tuple[int, int, int], bool]:
     return (int(match[1]), int(match[2]), int(match[3])), match[4] is not None
 
 
+def highest(tags: list[str]) -> str | None:
+    """The highest version that is not a pre-release."""
+    stable = [tag for tag in tags if VERSION_TAG.fullmatch(tag) and not parse(tag)[1]]
+    return max(stable, key=parse, default=None)
+
+
 def may_move(tag: str, tags: list[str]) -> bool:
-    version, prerelease = parse(tag)
+    parse(tag)
     if tag not in tags:
         raise ValueError(f"{tag} is not among the {len(tags)} tags read")
-    if prerelease:
-        return False
-    others = [parse(other) for other in tags if VERSION_TAG.fullmatch(other)]
-    return version == max(numbers for numbers, pre in others if not pre)
+    return tag == highest(tags)
 
 
 def main() -> int:
@@ -39,15 +42,20 @@ def main() -> int:
     parser.add_argument("--tags-from", type=pathlib.Path, required=True, help="a file with one tag per line")
     args = parser.parse_args()
     try:
-        allowed = may_move(args.tag, args.tags_from.read_text(encoding="utf-8").splitlines())
+        tags = args.tags_from.read_text(encoding="utf-8").splitlines()
+        allowed = may_move(args.tag, tags)
     except (OSError, ValueError) as exc:
         print(f"release-channel: FAIL: {exc}", file=sys.stderr)
         return 1
-    if not allowed:
-        print(f"release-channel: {args.tag} is a pre-release or not the highest version: `release` stays")
-        return MAY_NOT_MOVE
-    print(f"release-channel: {args.tag} is the highest version: `release` may move")
-    return 0
+    if allowed:
+        print(f"release-channel: {args.tag} is the highest version")
+        return 0
+    if parse(args.tag)[1]:
+        print(f"release-channel: {args.tag} is a pre-release: `release` stays")
+    else:
+        # Shown on the run's page: the higher tag may have failed its own release.
+        print(f"::warning::{args.tag} is below {highest(tags)}: `release` and GitHub's Latest stay without it")
+    return MAY_NOT_MOVE
 
 
 if __name__ == "__main__":
