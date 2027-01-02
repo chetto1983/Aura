@@ -34,6 +34,15 @@ Trattative, note e attività sono di chi segue il cliente.
 - **The name of who follows a client is visible to all**, so that one knows whom to ask, and nobody starts selling to a colleague's client unaware.
 - **A manager** sees what the people below them see, at any depth. Nobody is marked "manager": it is whoever has people below.
 
+## For every kind of business
+
+The operator, the same day: "pensa ad un CRM che si possa adattare a tutti". One seller's needs started this design; they are one way of working among others.
+
+- **It works with nothing set.** One person, or a small team with no secrets, sees no chart, no roles and no question: the rule is off.
+- **What differs from one business to another is data, not code:** fields, stages, the roles one follows a client in, who is above whom, how much is hidden. No trade is named in the code.
+- **A client may be a person.** Who sells to private people has no companies. Wherever this design says "client", it is a company, or a person with no company.
+- **Few choices, not a panel of switches.** How much is hidden is one choice of three, below. A fourth has to be asked for by a second business.
+
 ## Terms
 
 | Kind | What it holds | Who sees it |
@@ -109,7 +118,7 @@ author. Since what a person sees is read from the CRM's own database, a failed l
 
 ### Who follows a client
 
-`account_owner_id` stays the reference salesperson, and the others are rows of a new table: company, person, role. One person has one role for each client. The roles are a list the
+`account_owner_id` stays the reference salesperson of a company, and everybody else is a row of a new table: client, person, role. A client that is a person has its reference salesperson there too, having no such column. One person has one role for each client. The roles are a list the
 administrator edits, and each says whether it **sees deals and amounts**. It starts with Tecnico (no), Specialista (yes, with the sector in words) and Manager (yes). A role in use is
 renamed, not deleted. Whoever creates a company becomes its salesperson unless another is named: the cockpit does so today, and the service will, so that an import or the agent does too.
 
@@ -117,9 +126,9 @@ renamed, not deleted. Whoever creates a company becomes its salesperson unless a
 
 A reserved record is visible to a person who sees everything, or when one of these is true of them or of somebody below them:
 
-1. they follow its company: the opportunity's own, or one linked to the note or task directly, through a person or through an opportunity;
+1. they follow its client: the opportunity's own, its contact when there is no company, or one linked to the note or task directly, through a person or through an opportunity;
 2. it is a task assigned to them;
-3. it has no company at all, and they created it.
+3. it has no client at all, and they created it.
 
 Who follows a client in a role that does not see deals gets its notes and tasks, but not its opportunities, nor the notes and tasks linked to one.
 
@@ -144,7 +153,18 @@ the client. An import that meets a colleague's client changes nothing on it and 
 
 ### Turning it on
 
-The rule is off after the update, and the CRM works as it does today. If it were on, everybody would lose what has no salesperson. "Riservatezza"
+"Riservatezza" is one choice of three:
+
+| | Who it is for | A colleague's client |
+|---|---|---|
+| **Tutti vedono tutto** (the start) | One person, a small team | Seen whole, as today |
+| **Dati comuni a tutti** | Who shares an address book and not the business | Its common data, its people, who follows it |
+| **Ognuno i suoi clienti** | Agents who compete, separate branches | Not seen at all: not in lists, search or counts |
+
+In the third, companies and people follow the rule too. A new client whose email, domain or VAT number a hidden one has is refused without its name: "È già nel CRM. Chiedi a chi lo amministra." That says it exists, and no more: two
+records of one client would be worse.
+
+The first holds after the update, and the CRM works as it does today. If another were on, everybody would lose what has no salesperson. "Riservatezza"
 shows, before it is turned on: who is still to be placed in the chart; how many clients have nobody; which fields will be common. Whoever turns it on becomes
 `tutto`, so that somebody always is, and the last such person cannot be lowered.
 
@@ -194,7 +214,7 @@ Four plans, each seen on the lab VM and pushed before the next:
 
 1. **The page of administration.** The tab, Campi and Fasi moved into it; address, VAT number and phone on the company, added where no such field exists, one VAT number on one company.
 2. **Who is who.** The organisation chart, the roles, who follows each client. Nothing is hidden yet.
-3. **Who sees what.** The rule, the reserved fields, the test of the unique word, Riservatezza.
+3. **Who sees what.** The rule with its three choices, the reserved fields, the test of the unique word, Riservatezza.
 4. **Handing clients over.**
 
 ## Acceptance
@@ -205,7 +225,9 @@ On the lab VM, with four accounts (owner, manager, two salespeople) and a client
 - The manager reads both; the sums of the two salespeople make the manager's.
 - The technician added to a client reads it at the next message, and no longer does once removed.
 - A salesperson is removed from Aura; the manager hands over their clients; the new one reads the old notes.
-- With the rule off, every answer is the same as before the update.
+- With "Tutti vedono tutto", every answer is the same as before the update.
+- With "Ognuno i suoi clienti", the unique word of a colleague's client is found nowhere, its name included.
+- A business that sells to private people, with no company at all, goes through the same steps.
 
 ## Not here
 

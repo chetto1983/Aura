@@ -38,12 +38,23 @@ customer's own machine. Permissions are [designed](2027-01-02-crm-who-sees-what-
 | **Use without a network** | No | Low: none of the pages read promises it | Large |
 | **Commissions, leads from a web form, campaigns** | No | Low until asked | Medium each |
 
+## For every kind of business
+
+The order below started from one seller. The operator, the same day: "pensa ad un CRM che si possa adattare a tutti". What that changes:
+
+- **Activities with a type of one's own, not "visits".** The administrator keeps the list: visit, call, inspection, appointment, lesson. Each has a date, an outcome and what was said. Who makes no visits never reads the word.
+- **More than one pipeline.** Aura has one set of stages for every deal. Who sells new machines and renews contracts needs two. It goes with "how a deal ended".
+- **Clients who are private people,** with no company: today they can be written, but the pages and the totals by company were drawn for firms.
+- **A starting set by kind of business,** fields, stages, roles and types of activity, chosen once and then changed at will: sales to firms, sales to private people, a professional's studio, assistance. Only after two or three
+  real businesses have been heard: a set guessed at a desk is worth little.
+- **Modules stay apart.** Machines and assistance are for who has them, and turned on by who has them, like the CRM itself.
+
 ## The order
 
 1. Who sees what (planned). Everything below shows figures or visits, so it comes first.
 2. **Nothing lost, nothing kept by force:** bring back, merge, erase for good.
-3. **Visits,** with the client's page as one timeline: visits, notes, tasks, then meetings and mail.
-4. **How it ended, and the forecast** along the organisation chart.
+3. **Activities with types of one's own,** visits among them, with the client's page as one timeline: activities, notes, tasks, then meetings and mail.
+4. **How it ended, more than one pipeline, and the forecast** along the organisation chart.
 5. The machines at the customer's, if who buys Aura looks after them.
 
 **Left to the ERP** (operator, 2027-01-02: "lo lascerei a parte al massimo si fa poi un MCP per collegarci ai gestionali"): turnover, open invoices and quotes, which the first who asked has in SAP. An MCP
@@ -51,9 +62,14 @@ server to it, one day, is mounted like any other, and Aura gets no code for SAP.
 
 **Not proposed:** orders and invoices, which are the ERP's; commissions; campaigns; use without a network.
 
-## To be asked of who sells
+## To be asked, of two or three different businesses
 
-Answered: the ERP is SAP, and it stays apart. Still open:
+One that sells to firms, one that sells to private people, one that gives a service:
 
-1. Do they sell machines they then look after?
-2. What is written after a visit, and who reads it?
+1. Who are your clients, firms or people, and who in the team may see whose?
+2. What do you write after you have met or called one, and who reads it?
+3. Through which steps does a sale go, and is there more than one kind of sale?
+4. What happens after the sale: assistance, renewals, nothing?
+5. Which other program must not be written twice?
+
+The first who was asked uses SAP, and it stays apart.

@@ -124,14 +124,15 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
    real use and each with its own spec:
    1. who sees what ([spec](specs/2027-01-02-crm-who-sees-what-design.md), plan in Modules);
    2. a deleted record brought back, duplicates merged, a person erased for good (what the law asks is to be checked with who knows it);
-   3. visits, and one timeline on the client's page, with meetings and mail after them;
-   4. how a deal ended, and the forecast along the organisation chart;
+   3. activities with types of one's own, visits among them, and one timeline on the client's page, with meetings and mail after them;
+   4. how a deal ended, more than one pipeline, and the forecast along the organisation chart;
    5. the machines at the customer's, if who buys Aura looks after them.
 
    Turnover, invoices and quotes stay in the ERP, SAP for the first who asked, and out of the CRM (operator, 2027-01-02). At most, later, an MCP server to the ERP, mounted
    like any other, with no code for it in Aura.
 
-   Two questions of the study wait for who sells: whether they look after machines, and what is written after a visit and who reads it. Not chosen: the inbox that fills the CRM, figures of one's own, automations.
+   The CRM has to suit every kind of business (operator, 2027-01-02): what differs is data, never code, and it works with nothing set. Before 3, the study's questions go to two or three
+   different businesses. Not chosen: the inbox that fills the CRM, figures of one's own, automations.
 10. **Open Artifacts, a study** (`openartifactsai/open-artifacts`, Apache-2.0): pages, slides, documents,
     sheets and design canvases that people edit and comment and an agent answers over MCP. Tried in a
     container on 2026-12-24 ([what was seen](specs/2026-12-24-change-a-page-design.md)). To measure on the lab
