@@ -43,11 +43,11 @@ call are done after the week, and only if they were missed in it. What nobody to
 
 The operator put the modules ahead of the week of real use on 2026-12-27.
 
-The CRM in Go closed on 2026-12-30. The CMMS comes after the week of real use.
+The CRM in Go closed on 2026-12-30. After the week of real use come who sees what in the CRM, in four plans, and the CMMS.
 
 | Plan | What is left |
 |---|---|
-| [crm-administration-page](plans/2027-01-02-crm-administration-page.md) | Not started, four tasks: the page, every field renamed, their order and types, a company's address, VAT number and phone. The first of four plans of [who sees what](specs/2027-01-02-crm-who-sees-what-design.md); the organisation chart, the rule and the handing over of clients follow. Whether it comes before the week of real use, which takes no new page, is the operator's to say |
+| [crm-administration-page](plans/2027-01-02-crm-administration-page.md) | Not started, four tasks: the page, every field renamed, their order and types, a company's address, VAT number and phone. The first of four plans of [who sees what](specs/2027-01-02-crm-who-sees-what-design.md); the organisation chart, the rule and the handing over of clients follow. After the week of real use, which takes no new page |
 
 ### Daily use
 
@@ -120,7 +120,8 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
    chat, its first part, closed on 2026-12-27 ([run](verification/2026-12-27-proposals.md)).
 8. **Goals, offers and one library** (item 14). To spec with item 13.
 9. **The CRM as a Go sidecar:** done on 2026-12-30, in six parts ([spec](specs/2026-12-27-crm-go-design.md), [the cutover](verification/2026-12-30-crm-go-5-cutover.md)).
-   What comes after it is the operator's to choose: the inbox that fills the CRM, a deleted record brought back and duplicates merged, quotes, figures, automations, permissions.
+   What comes after it: permissions, chosen by the operator on 2027-01-02 ([spec](specs/2027-01-02-crm-who-sees-what-design.md), plan in Modules). Still theirs to choose: the inbox that fills the CRM, a deleted record brought back and
+   duplicates merged, quotes, figures, automations.
 10. **Open Artifacts, a study** (`openartifactsai/open-artifacts`, Apache-2.0): pages, slides, documents,
     sheets and design canvases that people edit and comment and an agent answers over MCP. Tried in a
     container on 2026-12-24 ([what was seen](specs/2026-12-24-change-a-page-design.md)). To measure on the lab
@@ -197,7 +198,7 @@ Agreed by the four sessions on 2026-12-27, at the operator's request. It changes
 |---|---|---|---|
 | Main chat | The fixes of the week of use | | What the week missed of background-work and the call (Next 7 with 5); settings-redesign-2b, the rail on a desktop (Next 1), Memoria and the icons (Next 4, 6) |
 | Idee di design | The Gofer fork and its upstream PRs; a copy of the mail data before an update that changes its store (Gofer 0.30.0-aura.7 has no way back, and nothing makes one); the fixes of the week of use; what phone notifications 1 and 2 owe | embedding-burst | The Feed page (Next 7, 8); the scheduled task's card (Next 3) |
-| CRM | The CRM in the week of real use | | The CMMS, its first plan |
+| CRM | The CRM in the week of real use | | Who sees what in the CRM, four plans from crm-administration-page; the CMMS, its first plan |
 | Plans and roadmap | The weekly scan, the pins and Dependabot; the rows that wait only for a measurement | vision-large-photo-resize; unified-tool-approval case 3, after asking the operator | The rest of the 100 people (Next 11) |
 
 These wait for the operator, not for a session:
