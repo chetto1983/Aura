@@ -168,8 +168,9 @@ test.describe('document fields survive what the cockpit does to a file, live', (
       expect(doc.source_key, 'move: the new key').toContain('/archivio/');
 
       await upload(page, `${folder}archivio/`, renamed, `${text} Aggiunta una nota a margine.`);
-      await indexedAs(page, renamed, '', doc.indexed_at);
-      await survives(renamed, 'new bytes');
+      // By its key too: the ingest may still write a row, with no record, for the key the file left.
+      await indexedAs(page, renamed, '/archivio/', doc.indexed_at);
+      await survives(renamed, 'new bytes', '/archivio/');
     } finally {
       mcp.close();
       await sameOriginFetch(page, '/api/filemanager/files', {
