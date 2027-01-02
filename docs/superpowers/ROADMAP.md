@@ -23,7 +23,7 @@ One permanent chat per person, the first of the three plans of its
 outside the chat, its result once with its files, and stopping or correcting it by saying so, are done and checked live ([run](verification/2026-12-30-background-work.md)).
 
 **Where it stands on 2027-01-02.** The next work is [releases-only](plans/2027-01-01-releases-only.md) (Next 14): five tasks, none started, and the last release is
-still v1.2.0 of 2026-10-25. Then the week of real use, which needs a version that stands still. Nothing else with a new page comes before it.
+still v1.2.0 of 2026-10-25. After v1.3.0 come, in this order (operator, 2027-01-02), WhatsApp with several numbers (Next 16), a test that opens every page as an ordinary member (Next 17), and the week of real use, which needs a version that stands still. Nothing else with a new page comes before it.
 
 Done since 2026-12-31:
 
@@ -203,10 +203,24 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
     comes before the week of real use, which needs a version that stands still. **It is the next work.**
 15. **A decent UI for `create-aura-appliance`** (operator, same day): put after browser-view and the first trial of the
     Chrome extension (12), both done. No spec yet; the releases (14) go first.
+    **When: during the week of real use** (operator, 2027-01-02). It stands outside Aura, so what is being tried does not change. The operator, the same day: today's terminal questions are a technician's (SSH port, private key, install folder, systemd) and the
+    end is "Aura si sta avviando", with no address. They asked to look at an industrial product. Read the same day, documentation only, no screen seen: **Ignition 8.3** (the SCADA server)
+    splits in two: a short installer with "Typical" recommended, then "commissioning" in the browser, a few one-time questions with their defaults shown, a busy port moved by itself on a
+    clean host, and a quick start with a working sample. **Coolify:** one command, no question, the link at the end, a second server over SSH validated with errors tied to their cause; to avoid, the
+    first visitor becomes the administrator. **Home Assistant** and **umbrelOS:** one address to open, plain step titles, it resumes where it stopped; to avoid, 20 minutes of "Preparing" with no
+    progress. Not read: Synology's Web Assistant. Direction to draw: one command that opens a page (where, checks with the figures found and needed, progress, "Apri Aura"), the technical answers under
+    "Opzioni avanzate", a short terminal version for a server with no screen.
 16. **WhatsApp with several numbers, on GOWA** (operator, 2027-01-01, for a user who needs two): tried the same day on the lab VM
-    ([trial](verification/2027-01-01-gowa-trial.md)), design approved the same day ([spec](specs/2027-01-01-whatsapp-gowa-design.md)), with its store in Aura's Postgres and a search of our own. It comes after
-    the releases (14). Its part about files closed the same day ([run](verification/2027-01-01-files-to-tools.md)). Upstream:
+    ([trial](verification/2027-01-01-gowa-trial.md)), design approved the same day ([spec](specs/2027-01-01-whatsapp-gowa-design.md)), with its store in Aura's Postgres and a search of our own. It comes right after
+    v1.3.0 and before the week of use (operator, 2027-01-02), since a user is waiting for the second number, and reaches people with the release after it. Its part about files closed the same day ([run](verification/2027-01-01-files-to-tools.md)). Upstream:
     issues #1159 and #1160, a comment on #1090 and pull request #1162. Look for the answers before the plan.
+
+17. **Every page as an ordinary member** (operator, 2027-01-02: "mettila in lista prima della settimana di uso"). On 2027-01-01 a person who is
+    not an administrator had no Strumenti, so they could not link WhatsApp; no test and no live check had seen it, because both look
+    at the administrator. Today `TestDeploymentControlRoutesRequireAnAdmin` proves only what a member is refused. Missing is the other
+    half: a mocked web test that opens every page of the cockpit as an administrator and as a member, and compares
+    the doors each one finds with a written list of what each should have. A new page not in the list fails it. No new role and no new page: a
+    third role waits for a customer who asks for it. After the releases (14), before the week of real use. Small.
 
 Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the order the same day.
 

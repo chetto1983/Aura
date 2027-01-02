@@ -86,8 +86,19 @@ func newRemoteMCP(t *testing.T, admits func(*http.Request) bool) *remoteMCP {
 	t.Cleanup(func() {
 		remote.CloseClientConnections()
 		remote.Close()
+		endSessions(srv)
 	})
 	return remote
+}
+
+// endSessions ends what a client that left without a word leaves standing: the SDK's server keeps such
+// a session for good, where a real one lets it expire.
+func endSessions(servers ...*sdkmcp.Server) {
+	for _, srv := range servers {
+		for session := range srv.Sessions() {
+			_ = session.Close()
+		}
+	}
 }
 
 func anyone(*http.Request) bool { return true }

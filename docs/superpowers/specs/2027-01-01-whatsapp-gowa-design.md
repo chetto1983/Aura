@@ -8,7 +8,10 @@ here is built. The same evening they asked about writing the whole of it on Post
 
 ## What a person gets
 
-In Strumenti, WhatsApp:
+In Impostazioni, a page "WhatsApp" under "Posta", for everybody (operator, 2027-01-02: "sposterei la parte di collegamento da MCP a impostazioni"). A number belongs to a person, as their
+mail accounts do, and who links one does not look for it among the tools. On 2027-01-01 a member could not link theirs because it stood in Strumenti, closed to them. In Strumenti
+the WhatsApp connector keeps what is a tool's: on or off for the whole installation, and what Aura may do with it; its page has one row, "I tuoi numeri", that opens this one. Where the
+connector is off, the page is not in the list. Before it is built, Muse is looked at again for where it links a person's accounts.
 
 ```
 WhatsApp
@@ -98,9 +101,20 @@ choice: whoever reads the server's disk reads one database, as for the rest of A
 
 ### Moving over
 
-Linked numbers cannot move between the two programs. After the update the WhatsApp page says "Ricollega il tuo numero: WhatsApp in Aura è
-nuovo", and whoever had a number linked gets one notice. Reminders on WhatsApp go to Aura's own notices until then. The history comes from the phone at linking. The old
-sidecar leaves the compose file in the same change; its volume is deleted one release later.
+**Linked numbers move by themselves, as Gofer's accounts did** (operator, 2027-01-02: "io farei la migrazione come in gofer"). Until that day this section said they could not; nobody
+had checked. Read on 2027-01-02, not yet tried: both programs keep a link in the same library's tables (`whatsmeow_*`, `go.mau.fi/whatsmeow/store/sqlstore`), today's sidecar at `a05cc9d`
+in SQLite and GOWA at `64f7de6` in Postgres, and the two versions of that store, schema included, differ only in `clientpayload.go`.
+
+- **What is copied,** for each person, once: the link with its keys and contacts, and the chats and messages kept so far, calls included if GOWA has a place for them. A link is a device row (`devices`)
+  with the person it belongs to. Nobody takes their phone in hand, and the history is not asked again.
+- **Order:** the old sidecar stops first and does not start again, then the copy, then GOWA starts. The same link must never be online from two programs: WhatsApp closes one, and the
+  keys move forward with each message, so an old copy used later breaks the chats. So there is no way back to the old sidecar without linking again.
+- **All or nothing for each number:** counted on both sides before GOWA starts. A number that does not pass, or that WhatsApp refuses afterwards, falls back to "Ricollega il tuo numero", with one
+  notice to its owner, and reminders on WhatsApp go to Aura's own notices until then. The others are not touched.
+- **The plan's first task proves it** on a real number of the operator's on the lab VM: the phone still shows one linked device, a message arrives and one leaves, in a chat and in a group, a picture received
+  before the move opens, and the counts agree. If it fails, the fallback above is the way for everybody.
+
+The old sidecar leaves the compose file in the same change; its volume is deleted one release later.
 
 ## What we ask upstream
 

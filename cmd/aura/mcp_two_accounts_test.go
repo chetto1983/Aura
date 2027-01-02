@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -58,6 +60,7 @@ func newAccountsMCP(t *testing.T) *accountsMCP {
 	t.Cleanup(func() {
 		remote.CloseClientConnections()
 		remote.Close()
+		endSessions(slices.Collect(maps.Values(accounts))...)
 	})
 	return remote
 }
