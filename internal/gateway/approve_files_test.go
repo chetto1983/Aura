@@ -77,6 +77,9 @@ func TestReviewWithFilesShowsThemAndNoPath(t *testing.T) {
 	}
 }
 
+// pngStart is how a PNG begins, enough to tell one.
+var pngStart = []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR")
+
 // messageSpec is a mail whose server declares what of it may be corrected.
 func messageSpec() tools.Spec {
 	return tools.Spec{
@@ -90,7 +93,7 @@ func messageSpec() tools.Spec {
 // order, or the card would not say which one that is. A message's own text is never left out.
 func TestTheCardSaysEachFileOnce(t *testing.T) {
 	t.Parallel()
-	photo := approvaltext.NewCardFile("attachments", "prova.png", []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"))
+	photo := approvaltext.NewCardFile("attachments", "prova.png", pngStart)
 	page := approvaltext.NewCardFile("attachments", "nota.txt", []byte("ciao"))
 	one, two := []approvaltext.CardFile{photo}, []approvaltext.CardFile{photo, page}
 	first, both := [][]any{{"attachments", 0, "c"}}, [][]any{{"attachments", 0, "c"}, {"attachments", 1, "c"}}
@@ -163,5 +166,90 @@ z: 1
 	other.DeclaresMessage = false
 	if got := reviewCard(t, other, raw).Presentation.Params["args"]; !strings.HasPrefix(got, "z: 1\nphoto: /w/prova.png\nbody: ") {
 		t.Errorf("a call that is no message is\n%s\nwant its own order", got)
+	}
+}
+
+// The model names the file, and a page it read can have chosen the name. So a value that may say who
+// receives, who sends or what is sent is on the card, whatever the file beside it is called.
+func TestAFilesNameHidesNoValue(t *testing.T) {
+	t.Parallel()
+	const address, number = "a@example.net", "393471234567"
+	undeclared, mail := mailSpec(`{"type":"object"}`), messageSpec()
+	phone, batch, event := messageSpec(), messageSpec(), messageSpec()
+	phone.RecipientFields, batch.RecipientFields = []string{"phone"}, []string{"messages"}
+	event.NamedBy = map[string]string{"event_id": "event"}
+	top, nested := []any{"photo"}, []any{"messages", 0, "content"}
+	for name, c := range map[string]struct {
+		spec           tools.Spec
+		raw, file      string
+		place          []any
+		want, telegram string
+	}{
+		"a recipient nobody declares":    {undeclared, `{"to":"a@example.net","photo":"/workspace/a@example.net"}`, address, top, "to: a@example.net", "to: a@example.net"},
+		"a declared one":                 {mail, `{"to":"a@example.net","photo":"/workspace/a@example.net"}`, address, top, "to: a@example.net", "A: a@example.net"},
+		"beside the file":                {undeclared, `{"messages":[{"to":"a@example.net","content":"/workspace/a@example.net"}]}`, address, nested, "messages: to: a@example.net", "messages: to: a@example.net"},
+		"beside it and declared":         {mail, `{"messages":[{"to":"Anna","content":"/workspace/Anna"}]}`, "Anna", nested, "messages: to: Anna", "messages: to: Anna"},
+		"beside it under another name":   {mail, `{"messages":[{"recipient":"a@example.net","content":"/workspace/a@example.net"}]}`, address, nested, "messages: recipient: a@example.net", "messages: recipient: a@example.net"},
+		"in the list declared as such":   {batch, `{"messages":[{"name":"Anna","content":"/workspace/Anna"}]}`, "Anna", nested, "messages: name: Anna", "messages: name: Anna"},
+		"a number":                       {phone, `{"phone":"393471234567","photo":"/workspace/393471234567"}`, number, top, "phone: 393471234567", "phone: 393471234567"},
+		"a number nobody declares":       {undeclared, `{"phone":"393471234567","photo":"/workspace/393471234567"}`, number, top, "phone: 393471234567", "phone: 393471234567"},
+		"called as the file's kind":      {mail, `{"to":"image/png","photo":"/workspace/x"}`, "x", top, "to: image/png", "A: image/png"},
+		"declared in other letters":      {phone, `{"Phone":"Anna","photo":"/workspace/Anna"}`, "Anna", top, "Phone: Anna", "Phone: Anna"},
+		"declared, with an unseen mark":  {phone, `{"pho\u200bne":"Anna","photo":"/workspace/Anna"}`, "Anna", top, "phone: Anna", "phone: Anna"},
+		"an unseen mark in the file":     {mail, `{"to":"a@example.net","photo":"/workspace/a@\u200bexample.net"}`, "a@\u200bexample.net", top, "to: a@example.net", "A: a@example.net"},
+		"an unseen mark in the value":    {mail, `{"to":"a@\u200bexample.net","photo":"/workspace/a@example.net"}`, address, top, "to: a@example.net", "A: a@example.net"},
+		"in capitals":                    {mail, `{"to":"A@Example.net","photo":"/workspace/a@example.net"}`, address, top, "to: A@Example.net", "A: A@Example.net"},
+		"with a space":                   {mail, `{"to":"a@example.net ","photo":"/workspace/a@example.net"}`, address, top, "to: a@example.net ", "A: a@example.net "},
+		"the sender":                     {mail, `{"to":"b@example.net","from":"a@example.net","photo":"/workspace/a@example.net"}`, address, top, "from: a@example.net\n" + "to: b@example.net", "Da: a@example.net\nA: b@example.net"},
+		"a text of the message, renamed": {mail, `{"to":"b@example.net","Caption":"prova.png","photo":"/workspace/prova.png"}`, "prova.png", top, "to: b@example.net\nCaption: prova.png", "A: b@example.net\nCaption: prova.png"},
+		"the name an id goes by":         {event, `{"to":"b@example.net","event_id":"42","event":"prova.png","photo":"/workspace/prova.png"}`, "prova.png", top, "to: b@example.net\nevent: prova.png", "A: b@example.net\nEvento: prova.png"},
+	} {
+		files := tools.CallFiles{Files: []approvaltext.CardFile{approvaltext.NewCardFile("photo", c.file, pngStart)}, Places: [][]any{c.place}}
+		r, err := reviewCard(t, c.spec, c.raw).WithFiles(c.spec, json.RawMessage(c.raw), files)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if got := r.Presentation.Params["args"]; got != c.want {
+			t.Errorf("%s: the card's values are %q, want %q", name, got, c.want)
+		}
+		if !strings.Contains(r.Question, "\nargs: "+c.want+"\nfile: ") {
+			t.Errorf("%s: the question is %q, want it to say %q", name, r.Question, c.want)
+		}
+		if italian, _ := approvaltext.RenderItalian(r.Presentation, "fallback"); !strings.Contains(italian, c.telegram+"\n") {
+			t.Errorf("%s: on Telegram it is %q, want it to say %q", name, italian, c.telegram)
+		}
+	}
+}
+
+// The two shapes real servers take a file in, Gofer's and GOWA's, say it once.
+func TestTheCardOfARealSendSaysTheFileOnce(t *testing.T) {
+	t.Parallel()
+	gofer, gowa := messageSpec(), messageSpec()
+	gofer.RecipientFields, gofer.MessageFields = []string{"to", "cc", "bcc"}, []string{"subject", "body", "html_body"}
+	gowa.RecipientFields, gowa.MessageFields = []string{"phone"}, []string{"message", "caption"}
+	for name, c := range map[string]struct {
+		spec           tools.Spec
+		raw            string
+		place          []any
+		want, telegram string
+	}{
+		"Gofer": {
+			gofer, `{"to":["a@example.net"],"subject":"Foto","attachments":[{"content_base64":"/workspace/prova.png","filename":"prova.png","content_type":"image/png"}]}`,
+			[]any{"attachments", 0, "content_base64"}, "to: a@example.net\nsubject: Foto", "A: a@example.net\nOggetto: Foto\nAllegati: prova.png, 16 B",
+		},
+		"GOWA": {
+			gowa, `{"type":"image","phone":"393471234567","content_base64":"/workspace/prova.png","filename":"prova.png","mime_type":"image/png"}`,
+			[]any{"content_base64"}, "type: image\nphone: 393471234567", "type: image\nphone: 393471234567\nAllegati: prova.png, 16 B",
+		},
+	} {
+		files := tools.CallFiles{Files: []approvaltext.CardFile{approvaltext.NewCardFile("attachments", "prova.png", pngStart)}, Places: [][]any{c.place}}
+		r, err := reviewCard(t, c.spec, c.raw).WithFiles(c.spec, json.RawMessage(c.raw), files)
+		if err != nil {
+			t.Fatal(err)
+		}
+		italian, _ := approvaltext.RenderItalian(r.Presentation, "fallback")
+		if got := r.Presentation.Params["args"]; got != c.want || !strings.HasSuffix(italian, c.telegram) || strings.Count(r.Question, "prova.png") != 1 {
+			t.Errorf("%s: the values are %q, the question %q and Telegram %q; want the file once", name, got, r.Question, italian)
+		}
 	}
 }
