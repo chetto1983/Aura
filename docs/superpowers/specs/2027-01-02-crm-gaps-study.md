@@ -1,6 +1,6 @@
 # What Aura's CRM lacks beside the CRMs of industry
 
-Asked by the operator on 2027-01-02: "studia cosa manca ancora sul CRM rispetto a CRM industriali". **A study, not a design:** nothing here is approved or planned. Aura was read in its code at
+Asked by the operator on 2027-01-02: "studia cosa manca ancora sul CRM rispetto a CRM industriali". **A study, not a design.** The operator approved the order below the same day; it is in the roadmap (Next, 9), and each part needs its own spec. Aura was read in its code at
 `0889faf8`. The others were read in their own pages the same day, and none was tried.
 
 ## What was read
@@ -38,7 +38,7 @@ customer's own machine. Permissions are [designed](2027-01-02-crm-who-sees-what-
 | **Use without a network** | No | Low: none of the pages read promises it | Large |
 | **Commissions, leads from a web form, campaigns** | No | Low until asked | Medium each |
 
-## The order proposed
+## The order
 
 1. Who sees what (planned). Everything below shows figures or visits, so it comes first.
 2. **Nothing lost, nothing kept by force:** bring back, merge, erase for good.

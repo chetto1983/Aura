@@ -120,8 +120,16 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
    chat, its first part, closed on 2026-12-27 ([run](verification/2026-12-27-proposals.md)).
 8. **Goals, offers and one library** (item 14). To spec with item 13.
 9. **The CRM as a Go sidecar:** done on 2026-12-30, in six parts ([spec](specs/2026-12-27-crm-go-design.md), [the cutover](verification/2026-12-30-crm-go-5-cutover.md)).
-   What comes after it: permissions, chosen by the operator on 2027-01-02 ([spec](specs/2027-01-02-crm-who-sees-what-design.md), plan in Modules). Still theirs to choose: the inbox that fills the CRM, a deleted record brought back and
-   duplicates merged, quotes, figures, automations.
+   What comes after it, in the order the operator approved on 2027-01-02 ([study](specs/2027-01-02-crm-gaps-study.md) of the CRMs of industry), all after the week of
+   real use and each with its own spec:
+   1. who sees what ([spec](specs/2027-01-02-crm-who-sees-what-design.md), plan in Modules);
+   2. a deleted record brought back, duplicates merged, a person erased for good (what the law asks is to be checked with who knows it);
+   3. visits, and one timeline on the client's page, with meetings and mail after them;
+   4. how a deal ended, and the forecast along the organisation chart;
+   5. the customer's turnover from their ERP, read only, from a file first;
+   6. quotes, or the machines at the customer's: one of the two, by who buys Aura.
+
+   Four questions of the study wait for who sells: which ERP, where quotes are made, whether they look after machines, what is written after a visit. Not chosen: the inbox that fills the CRM, figures of one's own, automations.
 10. **Open Artifacts, a study** (`openartifactsai/open-artifacts`, Apache-2.0): pages, slides, documents,
     sheets and design canvases that people edit and comment and an agent answers over MCP. Tried in a
     container on 2026-12-24 ([what was seen](specs/2026-12-24-change-a-page-design.md)). To measure on the lab
