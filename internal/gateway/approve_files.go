@@ -92,7 +92,7 @@ func withoutFiles(raw json.RawMessage, places []filePlace, keep []string) (left 
 			under = pathsAlone(under)
 		}
 		left, kept, err := withoutFiles(value, under, keep)
-		if _, member := step.(string); member && kept && len(under) > 0 {
+		if _, member := step.(string); member && kept && slices.ContainsFunc(under, func(p filePlace) bool { return len(p.said) > 0 }) {
 			left, kept, err = withoutFiles(value, pathsAlone(under), keep)
 		}
 		if err != nil || !kept {

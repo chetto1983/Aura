@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
@@ -251,5 +252,22 @@ func TestTheCardOfARealSendSaysTheFileOnce(t *testing.T) {
 		if got := r.Presentation.Params["args"]; got != c.want || !strings.HasSuffix(italian, c.telegram) || strings.Count(r.Question, "prova.png") != 1 {
 			t.Errorf("%s: the values are %q, the question %q and Telegram %q; want the file once", name, got, r.Question, italian)
 		}
+	}
+}
+
+// A file may stand 16 levels down (the bridge's maxFilePlaceDepth). Two levels more must not cost the
+// walk four times as much.
+func TestTheCardWalksADeepCallOnce(t *testing.T) {
+	walk := func(depth int) float64 {
+		raw := json.RawMessage(strings.Repeat(`{"a":`, depth) + `{"c":"/w/a","filename":"another"}` + strings.Repeat("}", depth))
+		place := filePlace{steps: append(slices.Repeat([]any{"a"}, depth), "c"), said: []string{"prova.png"}}
+		return testing.AllocsPerRun(1, func() {
+			if left, kept, err := withoutFiles(raw, []filePlace{place}, nil); err != nil || !kept || !strings.Contains(string(left), `{"filename":"another"}`) {
+				t.Fatalf("%d levels: %s, kept %v, %v", depth, left, kept, err)
+			}
+		})
+	}
+	if twelve, fourteen := walk(12), walk(14); fourteen > 2*twelve {
+		t.Errorf("12 levels take %.0f allocations and 14 take %.0f", twelve, fourteen)
 	}
 }
