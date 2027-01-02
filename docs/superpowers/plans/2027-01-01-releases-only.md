@@ -43,7 +43,7 @@
 ## File structure
 
 - New: `.github/workflows/publish-images.yml` (called), `scripts/release_channel.py` (may this tag move `release`?) with its test, `deploy/aura-channel.sh` (the move and the guard, sourced by `aura-image-home.sh`), `docs/releases/`.
-- Changed: `release.yml`, `.goreleaser.yaml`, `publish-aura-edge.yml`, `publish-arcadedb-mcp.yml`, `ci.yml` (cache), `security-scan.yml`, `docker/aura/Dockerfile`, `deploy/aura-image-home.sh`, `deploy/aura-update-consent.sh`, `scripts/install.sh`, `scripts/install_env.sh`, `packages/create-aura`, `internal/hostupdate/status.go`, `internal/agui/system_update_api.go`, `web/src/update/*`.
+- Changed: `release.yml`, `.goreleaser.yaml`, `publish-aura-edge.yml`, `publish-arcadedb-mcp.yml`, `ci.yml` (cache), `security-scan.yml`, `docker/aura/Dockerfile`, `deploy/aura-image-home.sh`, `deploy/aura-update-consent.sh`, `scripts/install.sh`, `scripts/install_env.sh`, `packages/create-aura`, `internal/hostupdate/status.go`, `internal/agui/system_update_api.go`, `web/src/update/*`, `web/src/health/*`, `web/src/shell/RuntimeStatusChip.tsx`.
 
 ---
 
@@ -70,6 +70,11 @@
 **Interfaces, produces:** status keys `running_version`, `available_version` (`^(v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?)?$`), files `update/news.it.md` and `update/news.en.md` (at most 4 KB, written by the updater from the offered image); `GET /api/system/update` gains `running_version`, `available_version`, `news` in the person's language.
 
 - [ ] **Step 1: Failing tests.** Go: both versions read, a malformed one refused, a status from an older updater read as before, news over 4 KB cut at a line, an unreadable file is no news. Web: title "È pronta la versione 1.4" / "Version 1.4 is ready", the news under it as text, the commit only under "Dettagli tecnici"; without a version the dialog is today's.
+- [ ] **Step 1b: The status window says it too** (operator, 2027-01-02, on a screenshot that read "Build dev", "Indirizzo bind 0.0.0.0:9080": "anche qui andrà cambiato").
+  `RuntimeHealthPanel` shows three things, in this order: how Aura is, one line for liveness and readiness together ("Funziona", "Funziona in parte" with its reasons as
+  today, "Non risponde"); "Versione 1.4"; when it was last checked. Title "Stato di Aura" / "Aura's status", and the chip says the same words. Commit, address and build date go under "Dettagli
+  tecnici", closed. An image with no version says "Versione di prova" / "Test build", never `dev`. The reasons lose their jargon too ("sandbox", "scheduler", "schema del database",
+  "build"). Tests: each of the three states, a version, no version, the details closed at first; the accessible name of the chip.
 - [ ] **Step 2: Implement, run, commit** "Say which version is ready and what is new in it". A last part `.0` is not shown.
 - [ ] **Step 3: Live,** lab VM with the rehearsal images: the dialog in the operator's Chrome and on the phone, in Italian and in English. Would it be sold like this?
 
