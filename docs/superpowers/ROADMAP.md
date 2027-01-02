@@ -126,10 +126,12 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
    2. a deleted record brought back, duplicates merged, a person erased for good (what the law asks is to be checked with who knows it);
    3. visits, and one timeline on the client's page, with meetings and mail after them;
    4. how a deal ended, and the forecast along the organisation chart;
-   5. the customer's turnover from their ERP, read only, from a file first;
-   6. quotes, or the machines at the customer's: one of the two, by who buys Aura.
+   5. the machines at the customer's, if who buys Aura looks after them.
 
-   Four questions of the study wait for who sells: which ERP, where quotes are made, whether they look after machines, what is written after a visit. Not chosen: the inbox that fills the CRM, figures of one's own, automations.
+   Turnover, invoices and quotes stay in the ERP, SAP for the first who asked, and out of the CRM (operator, 2027-01-02). At most, later, an MCP server to the ERP, mounted
+   like any other, with no code for it in Aura.
+
+   Two questions of the study wait for who sells: whether they look after machines, and what is written after a visit and who reads it. Not chosen: the inbox that fills the CRM, figures of one's own, automations.
 10. **Open Artifacts, a study** (`openartifactsai/open-artifacts`, Apache-2.0): pages, slides, documents,
     sheets and design canvases that people edit and comment and an agent answers over MCP. Tried in a
     container on 2026-12-24 ([what was seen](specs/2026-12-24-change-a-page-design.md)). To measure on the lab

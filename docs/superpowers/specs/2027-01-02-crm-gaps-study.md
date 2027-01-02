@@ -44,14 +44,16 @@ customer's own machine. Permissions are [designed](2027-01-02-crm-who-sees-what-
 2. **Nothing lost, nothing kept by force:** bring back, merge, erase for good.
 3. **Visits,** with the client's page as one timeline: visits, notes, tasks, then meetings and mail.
 4. **How it ended, and the forecast** along the organisation chart.
-5. **Turnover from the ERP,** read only, from a file it exports each night, before any live link.
-6. Quotes, or the machines at the customer's: one of the two, by who buys Aura. Not both.
+5. The machines at the customer's, if who buys Aura looks after them.
+
+**Left to the ERP** (operator, 2027-01-02: "lo lascerei a parte al massimo si fa poi un MCP per collegarci ai gestionali"): turnover, open invoices and quotes, which the first who asked has in SAP. An MCP
+server to it, one day, is mounted like any other, and Aura gets no code for SAP. What to mind then: the figures would reach each person by what SAP lets them see, not by the CRM's chart.
 
 **Not proposed:** orders and invoices, which are the ERP's; commissions; campaigns; use without a network.
 
 ## To be asked of who sells
 
-1. Which ERP do they use, and can it export turnover and open invoices by client?
-2. Where are quotes made today?
-3. Do they sell machines they then look after?
-4. What is written after a visit, and who reads it?
+Answered: the ERP is SAP, and it stays apart. Still open:
+
+1. Do they sell machines they then look after?
+2. What is written after a visit, and who reads it?
