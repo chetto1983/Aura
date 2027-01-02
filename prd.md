@@ -5101,18 +5101,13 @@ the box stands over the keyboard and the page scrolls to the part it is about.
 *Not proven:* an iPhone, a real loss of signal. Writing directly in the page is out: the page is built from a source in
 the agent's box, and the next build would drop it.
 
-**2027-01-02: a file's name no longer hides who receives a call.** Measured on the code with
-`TestAFilesNameHidesNoValue` (`internal/gateway`), on the card, its question and Telegram's text: a file called as the
-recipient took the recipient off all three, and the model chooses the name.
-- **A repetition is left out only where the server declares its recipients** (`_meta.recipient_fields`). Of any other
-  tool every value stays, and the file is said twice.
-- **What a server declares as read by a person always stays**, in any spelling and at any depth: its recipients, its
-  message's texts, the names its ids go by.
-- **A name with an @ is never a repetition**, since it can be a sender's address, or one its server did not declare.
-
-*Not proven:* the live card. *Still possible:* in a tool that declares its recipients, an argument it does not declare,
-with no @ in it, goes when the file has its very name: the name of a WhatsApp number that sends. It stays once
-its server declares `sender_fields` and Aura reads them, which nothing does yet.
+**2027-01-02: a file's name no longer hides another value of the card.** The model chooses the name: a file called as
+the recipient took the recipient off the card, its question and Telegram. A text that repeats a file's name or type is
+now left out only inside an item of a list that holds that one file, as in Gofer's `attachments`, and only when the
+tool's server declares its recipients, does not declare that text as one a person reads, and the name has no @. Measured
+by `TestAFilesNameHidesNoValue` on calls written by hand in the shape of Gofer's and GOWA's, not on their own tools.
+*Not proven:* the live card. *Still possible:* in such an item, a text without an @ that its server does not declare;
+Gofer has none. A tool that takes its file outside a list, as GOWA does, can say the file's name twice.
 
 **2027-01-01: the card shows the file that leaves, and only that file leaves.** Measured on the lab VM, in the
 cockpit, on the phone and on Telegram (`docs/superpowers/verification/2027-01-01-files-to-tools.md`):
@@ -5122,7 +5117,7 @@ cockpit, on the phone and on Telegram (`docs/superpowers/verification/2027-01-01
   changed while the card waited, and the accepted call sent nothing, ended `not_run` and left its operation free.
   The check is made before the operation is claimed, and again on the bytes that leave.
 - **A mail reads Da, A, Oggetto, Testo, then the rest and the files,** whatever order the model wrote. A value that
-  only repeats a file's name or type is left out; another name for the recipient stays.
+  only repeats a file's name or type is left out (less often since 2027-01-02); another name for the recipient stays.
 - **The picture goes to the owner of the pending approval only** (`GET /api/approvals/{token}/files/{n}`): PNG, JPEG,
   WebP or GIF by content, `no-store`.
 
