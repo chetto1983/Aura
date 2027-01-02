@@ -1,7 +1,7 @@
 # Aura's local voice: Libra TTS on the CPU behind the OpenAI /v1/audio/speech endpoint
 # (services/tts). The model is in the image, so the service starts with no internet.
 
-FROM python:3.13-slim-bookworm@sha256:e7eb637a371cde6969075753238611dfda78dc9eeea4b5790708ebf4f1addee7 AS model
+FROM python:3.15-slim-bookworm@sha256:d774b04182cb28e408cc2857045ca7de23fcd4e813e901ea7c7038c0f43c8017 AS model
 WORKDIR /model
 COPY docker/aura-tts/model.sha256 docker/aura-tts/requirements-compress.txt docker/aura-tts/compress.py /build/
 RUN pip install --no-cache-dir -r /build/requirements-compress.txt
@@ -33,7 +33,7 @@ RUN for part in talker predictor; do \
       python /build/compress.py onnx/$part.onnx /build/$part.onnx && mv /build/$part.onnx onnx/$part.onnx || exit 1; \
     done
 
-FROM python:3.13-slim-bookworm@sha256:e7eb637a371cde6969075753238611dfda78dc9eeea4b5790708ebf4f1addee7
+FROM python:3.15-slim-bookworm@sha256:d774b04182cb28e408cc2857045ca7de23fcd4e813e901ea7c7038c0f43c8017
 # A changed ARG re-runs every RUN after it; the builders pass scripts/apt_week.sh, so the base's
 # packages are upgraded once a week (docker/aura-ingest/Dockerfile says why).
 ARG APT_WEEK=""
