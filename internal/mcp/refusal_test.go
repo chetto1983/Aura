@@ -200,10 +200,14 @@ func TestARequestTooLargeIsNotSentOnlyWhenItIsTheFirst(t *testing.T) {
 		"after a request lost on its way":  {[]int{lost}, false, nil},
 		"before a request lost on its way": {nil, false, []int{lost}},
 	} {
-		answers := slices.Concat(c.before, []int{http.StatusRequestEntityTooLarge}, c.after)
+		statuses := slices.Concat(c.before, []int{http.StatusRequestEntityTooLarge}, c.after)
+		// A lost request ends its connection, so the next one is served by another goroutine.
+		answers := make(chan int, len(statuses))
+		for _, status := range statuses {
+			answers <- status
+		}
 		ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			status := answers[0]
-			answers = answers[1:]
+			status := <-answers
 			if status == lost {
 				panic(http.ErrAbortHandler)
 			}
@@ -211,7 +215,7 @@ func TestARequestTooLargeIsNotSentOnlyWhenItIsTheFirst(t *testing.T) {
 		}))
 		client := withRefusalWatch(ts.Client())
 		ctx, refused := WatchRefusals(context.Background())
-		for range len(answers) {
+		for range statuses {
 			req, _ := http.NewRequestWithContext(ctx, http.MethodPost, ts.URL, strings.NewReader("x"))
 			if resp, err := client.Do(req); err == nil {
 				_ = resp.Body.Close()
