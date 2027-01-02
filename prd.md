@@ -221,8 +221,8 @@ link no number. Now a member has the connectors, the skills, the packages and th
 
 Proven by route tests on the real parent mux with a principal holding `identity.UserSet()`, and by
 component tests. This does not establish a member pairing a phone or installing a skill on the lab
-VM, which is owed. A connector of one person's own does not exist: it needs an owner on the
-registry and on the mounted tools.
+VM, which is owed. A connector of one person's own does not exist, by decision (operator,
+2027-01-02): the administrator adds the servers, each person signs in with their own account (§13).
 
 **Signing out ends the session (2026-10-02).** Authula runs a plugin's capability hook
 only on the routes Aura lists in its route mappings, and `/sign-out` was not listed, so

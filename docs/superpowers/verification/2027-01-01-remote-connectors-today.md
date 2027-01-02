@@ -1,6 +1,6 @@
 # How remote connectors work today
 
-Measured on 2027-01-01 on `442acc01`, for the [personal connectors spec](../specs/2027-01-01-personal-connectors-design.md).
+Measured on 2027-01-01 on `442acc01`, for a spec of personal connectors, dropped on 2027-01-02.
 Method: `aura serve` on the strict profile in a cloud container, disposable database, the model's replies written by hand
 (`aura-model-in-the-loop`). The servers are real and public. The cockpit's routes were called, not its pages.
 

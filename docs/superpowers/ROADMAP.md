@@ -182,10 +182,6 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
     ([trial](verification/2027-01-01-gowa-trial.md)), design approved the same day ([spec](specs/2027-01-01-whatsapp-gowa-design.md)), with its store in Aura's Postgres and a search of our own. It comes after
     the releases (14). Its part about files closed the same day ([run](verification/2027-01-01-files-to-tools.md)). Upstream:
     issues #1159 and #1160, a comment on #1090 and pull request #1162. Look for the answers before the plan.
-17. **A connector of one person's own** (operator, 2027-01-01): a member adds an MCP server that only they see
-    ([spec](specs/2027-01-01-personal-connectors-design.md), a draft the operator has to approve). One server with each person's own account
-    already works ([run](verification/2027-01-01-two-accounts-one-server.md)). Owed first, on the lab VM: a member scans the WhatsApp code and installs a
-    skill (the rest was [seen on a real stack](verification/2027-01-01-tools-for-members.md)).
 
 Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the order the same day.
 
@@ -210,6 +206,9 @@ Free for whoever ends first: mcp-elicitation-question-card, context-breakdown, O
 
 ## Owed by closed plans
 
+- **Tools open to members, and one remote server with each person's own account** (2027-01-01,
+  [members](verification/2027-01-01-tools-for-members.md), [accounts](verification/2027-01-01-two-accounts-one-server.md)). Left, on the lab VM: a member
+  scans the WhatsApp code and installs a skill; two people link two accounts of one real provider.
 - **Files to tools** (2027-01-01, [run](verification/2027-01-01-files-to-tools.md)). Left: the answers to Gofer's pull requests #339 (size of a
   request) and #340 (the mark). To be done if the week of use shows them: a word on why a second card comes when the file changed; a file near 25 MB
   in the real container; a card that waits behind
@@ -511,6 +510,8 @@ Every numbered item of the [inventory](specs/2026-10-09-consolidation-best-of-de
 
 ## Parked
 
+- **A connector of one person's own:** not built (operator, 2027-01-02). The administrator adds the MCP servers and each person signs in with
+  their own account. The draft spec is in git: `git show 442acc01:docs/superpowers/specs/2027-01-01-personal-connectors-design.md`.
 - **Gofer's data in the nightly copy, and Gofer on Postgres:** neither (operator, 2027-01-01). Its mail stays with Gmail and Outlook; a broken disk costs linking
   the accounts again and the rules, labels and scheduled sends that live only in Gofer. It knows SQLite alone, about 72,000 lines of store.
 - [CMMS module](specs/2026-12-07-cmms-module-design.md).
