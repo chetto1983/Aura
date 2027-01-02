@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Refuse a release tag whose news are not written for the person who presses "Aggiorna".
 
-docs/releases/<tag>.it.md and <tag>.en.md, at most 12 lines each (docs/releases/README.md). The aura
-image carries them, and the cockpit shows them as plain text when it offers the version.
+docs/releases/<tag>.it.md and <tag>.en.md, at most 12 lines and 4096 bytes each
+(docs/releases/README.md). The aura image carries them, and the cockpit shows them as plain text
+when it offers the version.
 """
 from __future__ import annotations
 
@@ -14,6 +15,8 @@ import sys
 import release_channel
 
 MAX_LINES = 12
+# The updater cuts longer news on the host, when the release is already public.
+MAX_BYTES = 4096
 HTML = re.compile(r"<[/!A-Za-z]")
 
 
@@ -23,8 +26,11 @@ def check(directory: pathlib.Path, tag: str) -> None:
         path = directory / f"{tag}.{lang}.md"
         if not path.is_file():
             raise ValueError(f"{path} is missing")
-        text = path.read_text(encoding="utf-8").strip()
-        if not text:
+        raw = path.read_bytes()
+        if len(raw) > MAX_BYTES:
+            raise ValueError(f"{path} has {len(raw)} bytes, at most {MAX_BYTES}")
+        text = raw.decode("utf-8")
+        if not text.strip():
             raise ValueError(f"{path} is empty")
         lines = len(text.splitlines())
         if lines > MAX_LINES:

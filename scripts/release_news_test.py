@@ -25,6 +25,15 @@ class ReleaseNewsTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, r"v1\.3\.0\.en\.md has 13 lines"):
             self.check("v1.3.0", it=TWELVE, en=TWELVE + "- One more.\n")
 
+    def test_blank_lines_count(self) -> None:
+        with self.assertRaisesRegex(ValueError, r"v1\.3\.0\.it\.md has 13 lines"):
+            self.check("v1.3.0", it="\n" * 12 + "- One.\n", en=TWELVE)
+
+    def test_over_4096_bytes_fail(self) -> None:
+        self.check("v1.3.0", it="a" * 4096, en=TWELVE)
+        with self.assertRaisesRegex(ValueError, r"v1\.3\.0\.it\.md has 4097 bytes"):
+            self.check("v1.3.0", it="a" * 4095 + "\u00e8", en=TWELVE)
+
     def test_one_language_alone_fails(self) -> None:
         with self.assertRaisesRegex(ValueError, r"v1\.3\.0\.en\.md is missing"):
             self.check("v1.3.0", it=TWELVE)
