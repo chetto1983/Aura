@@ -22,9 +22,17 @@ One permanent chat per person, the first of the three plans of its
 [spec](specs/2026-12-27-main-chat-and-call-design.md), closed on 2026-12-30 ([run](verification/2026-12-27-main-chat.md)). Tasks 1, 2 and 3 of [background-work](plans/2026-12-30-background-work.md), the job
 outside the chat, its result once with its files, and stopping or correcting it by saying so, are done and checked live ([run](verification/2026-12-30-background-work.md)).
 
-**The week of real use is next.** Before it, by the operator's word of 2026-12-31: updates from releases only (Next 14), because the week needs a
-version that stands still. The live browser on a phone, brought forward the same day, closed that night ([run](verification/2026-12-31-browser-view.md)), and
-so did the first trial of an extension for the person's own Chrome (Next 12).
+**Where it stands on 2027-01-02.** The next work is [releases-only](plans/2027-01-01-releases-only.md) (Next 14): five tasks, none started, and the last release is
+still v1.2.0 of 2026-10-25. Then the week of real use, which needs a version that stands still. Nothing else with a new page comes before it.
+
+Done since 2026-12-31:
+
+- the live browser on a phone ([run](verification/2026-12-31-browser-view.md)), and the first trial of an extension for the person's own Chrome (Next 12);
+- files given to a tool and shown on its card ([run](verification/2027-01-01-files-to-tools.md)), and the trial of GOWA for several WhatsApp numbers (Next 16);
+- Strumenti open to every member, the activity log left to the administrator ([run](verification/2027-01-01-tools-for-members.md)), and one remote server on which each
+  person signs in with their own account ([run](verification/2027-01-01-two-accounts-one-server.md));
+- the CRM's next parts designed and ordered, and the first of them planned (Next 9);
+- `master` green again: CI passed whole on `0fc75ddd`, with the stale baselines and three unsteady tests mended (what is left of it is in "Owed by closed plans").
 
 The operator agreed the order on 2026-12-27: Strumenti and the proposals, both closed that day, then one main chat
 (closed on 2026-12-30), its background work and its call (Next, 7), then a week of real use. On 2026-12-30 they brought
@@ -132,7 +140,8 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
    like any other, with no code for it in Aura.
 
    The CRM has to suit every kind of business (operator, 2027-01-02): what differs is data, never code, and it works with nothing set. Before 3, the study's questions go to two or three
-   different businesses. Not chosen: the inbox that fills the CRM, figures of one's own, automations.
+   different businesses. The first has a document to read, in Italian, written on 2027-01-02: the kinds of business, the three choices of who sees what, what the other CRMs do,
+   and five questions. The operator sends it. The answers correct the spec before its second plan, the organisation chart. Not chosen: the inbox that fills the CRM, figures of one's own, automations.
 10. **Open Artifacts, a study** (`openartifactsai/open-artifacts`, Apache-2.0): pages, slides, documents,
     sheets and design canvases that people edit and comment and an agent answers over MCP. Tried in a
     container on 2026-12-24 ([what was seen](specs/2026-12-24-change-a-page-design.md)). To measure on the lab
@@ -189,11 +198,11 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
     Muse, asked the same day and read on browserleaks.com by its own browser: the whole Chromium 159 on a Linux machine in
     the cloud (6 cores, five PDF plugins, `webdriver` false), its sign-ins kept between tasks.
 14. **Updates only from releases** (operator, 2026-12-31: "poi facciamo la pubblicazione di Aura e gli aggiornamenti saranno solo
-    più di release, non più edge"). After browser-view is published, an installation is offered a release, never the `edge`
+    più di release, non più edge"). An installation is offered a release, never the `edge`
     images of each push. [Spec](specs/2026-12-31-releases-only-design.md) approved on 2027-01-01, plan in Daily use. It
-    comes before the week of real use, which needs a version that stands still.
-15. **A decent UI for `create-aura-appliance`** (operator, same day): the next work after browser-view and the first trial of the
-    Chrome extension (12).
+    comes before the week of real use, which needs a version that stands still. **It is the next work.**
+15. **A decent UI for `create-aura-appliance`** (operator, same day): put after browser-view and the first trial of the
+    Chrome extension (12), both done. No spec yet; the releases (14) go first.
 16. **WhatsApp with several numbers, on GOWA** (operator, 2027-01-01, for a user who needs two): tried the same day on the lab VM
     ([trial](verification/2027-01-01-gowa-trial.md)), design approved the same day ([spec](specs/2027-01-01-whatsapp-gowa-design.md)), with its store in Aura's Postgres and a search of our own. It comes after
     the releases (14). Its part about files closed the same day ([run](verification/2027-01-01-files-to-tools.md)). Upstream:
@@ -216,12 +225,16 @@ These wait for the operator, not for a session:
 
 - **Half an hour with them:** cloudflare-tunnel and remote-access-wizard (a code by mail, their phone), browser-takeover (them in the live view), work-board on a phone.
 - **Days of use:** daily-briefing (five working days), work-board (a week). The week of real use can serve both.
+- **A document to send:** the CRM explained to the first who asked, with its five questions (Next 9).
 - **Money or an account:** image-video-generation, turn-recall-2-core, sign-in-browser S5.
 
 Free for whoever ends first: mcp-elicitation-question-card, context-breakdown, Open Artifacts (Next 10).
 
 ## Owed by closed plans
 
+- **CI on `master`** (2027-01-02, green on `0fc75ddd`). Two tests passed without their cause being proven. `TestBrowserViewKeepsTheMomentumOfABatch`, in the sandbox's
+  docker tier, failed on `931e818e` and was not changed: a slow runner is the suspect, and a second failure is to be studied. `documents-survival-live` now looks for a
+  moved document by its new key: that the row under the old key always goes by itself was not checked.
 - **Tools open to members, and one remote server with each person's own account** (2027-01-01,
   [members](verification/2027-01-01-tools-for-members.md), [accounts](verification/2027-01-01-two-accounts-one-server.md)). Left, on the lab VM: a member
   scans the WhatsApp code and installs a skill; two people link two accounts of one real provider.
@@ -377,10 +390,6 @@ Free for whoever ends first: mcp-elicitation-question-card, context-breakdown, O
   - Aura's own cap of 16 live chat runs answered 503 under the 40-person load: it belongs to
     limits sized from the host.
 
-- **4get and the answer's sources.** CI on `053f70456` was red on Web E2E alone. The fix, `d4c96eb35`,
-  was pushed in `66f8e03dc`, and its specs pass on `a01b2e77c`. The live specs CI skipped after it must
-  still run green once. A real update removing a running SearXNG is
-  [proven](verification/2026-12-22-4get-web-search.md) (2026-12-23).
 - **Phone notifications, part 1.** Not run: an iPhone, where a tap probably still asks to sign in (the
   sign-in page asking for a live session first would fix it, and `/shared/` opened from a mail too), and
   days of use. The sound was not listened to.
