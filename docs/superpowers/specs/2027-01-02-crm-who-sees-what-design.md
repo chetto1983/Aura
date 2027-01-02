@@ -1,7 +1,8 @@
 # Who sees what in the CRM
 
 Asked by the operator on 2027-01-02, with the needs of a person who sells for a living: "nn vedo i cavoli del mio collega che gestisce altri
-clienti". **Status: a draft.** Four questions at the end wait for an answer. Nothing here is built.
+clienti". The same day, on the first draft: an organisation chart, every field editable by the administrator, and a page of administration inside the CRM.
+**Status: a draft**, with two questions at the end. Nothing here is built.
 
 ## What was asked
 
@@ -10,6 +11,8 @@ clienti". **Status: a draft.** Four questions at the end wait for an answer. Not
 2. The owner, the manager above, and the administration see everything.
 3. Several people may follow one client, each in a role: reference salesperson, technician, manager, specialist of a sector.
 4. When somebody leaves, the manager or the owner has a page to hand their clients to others.
+5. An organisation chart says who is above whom.
+6. The administrator edits every field, in a page of the CRM made for its administration.
 
 ## What a person gets
 
@@ -61,22 +64,54 @@ B can be added under A later; A does not stand in its way.
 
 ## Design
 
-### People
+### The page "Amministrazione"
 
-Kept in the CRM's database, on the person's place in the workspace:
+A tab of the CRM, at the end of the row, for Aura's administrator. A manager finds there "Passaggio clienti" alone. Each topic is a page of its own, as in Impostazioni and Strumenti:
 
-- **What they see:** `tutto` (the owner, the administration), `i propri clienti`, or `niente`. A new person starts from `i propri clienti`, which for somebody who follows nobody
-  is the common data.
-- **Who is above them:** one person or nobody. A loop is refused when it is saved, and it names the two people.
+| Page | What is done there |
+|---|---|
+| Organigramma | Who is above whom, and what each person sees |
+| Campi | Every field of companies, people and opportunities: name, order, hidden or shown, `comune` or `riservato`, a new one |
+| Fasi | The stages of the pipeline |
+| Ruoli sul cliente | The roles one may follow a client in |
+| Passaggio clienti | The clients of who leaves, and those of nobody |
+| Riservatezza | The switch, with what is still to be settled before it |
 
-This is not Aura's administrator. Who looks after the computers does not read the figures by that alone, and the owner need not be an administrator. Changing fields and stages
-stays with Aura's administrator. Since what a person sees is read from the CRM's own database, a failed lookup of Aura's role costs administrator powers and never shows more.
+The fields and the stages are settled today in two dialogs over the lists (`web/src/crm/settings/`). They move here and their buttons go: one place for each thing. The CRM's own
+fields (email, domains, amount, stage, closing date and the like) today can be neither renamed, hidden nor deleted. Since they are found by their code, renaming them becomes possible
+if the first plan's check confirms that nothing reads the name. Hiding or deleting them stays refused, and the page says why.
+
+### The organisation chart
+
+```
+Organigramma
+  Elena       Titolare           Vede tutto              ›
+    Giulia    Amministrazione    Vede tutto              ›
+    Marco     Responsabile       I suoi e di chi ha sotto  ›
+      Laura   Commerciale        I propri clienti        ›
+      Paolo   Tecnico            I propri clienti        ›
+  Da collocare
+    Sara                         Solo i dati comuni      ›
+```
+
+- **A person's page** has the job title, which is only words, who is above them, and what they see: `tutto`, `i propri clienti` (with those of the people below, if any), or
+  `niente`. "Da collocare" holds who has nobody above and does not see everything.
+- **It is a tree of rows, not boxes and lines:** it is read on a phone and with a keyboard. Somebody is moved by choosing who is above them. Of the chart
+  components found (dabeng/react-orgchart, react-org-chart-editor, awesome-react-org-chart, nextjs-orgchart, all MIT), none says it works on a phone or with a keyboard, and the tree
+  needs none. A drawing to print can come later.
+- **Moving somebody moves who sees their clients,** and the page says so before saving: "Marco vedrà i 42 clienti di Laura. Anna non li vedrà più."
+- A loop is refused, and it names the two people.
+- Only people with an account in Aura are in it, those who left included until their clients are handed over.
+
+It is kept in the CRM's database, on the person's place in the workspace. Who administers Aura is not therefore `tutto`, and the owner need not be an administrator. An
+administrator can give it to themselves, though, so this keeps the figures from being read by chance, not from an administrator who wants them; each change leaves a line with its
+author. Since what a person sees is read from the CRM's own database, a failed lookup of Aura's role costs administrator powers and never shows more.
 
 ### Who follows a client
 
-`account_owner_id` stays the reference salesperson, and the others are rows of a new table: company, person, role (`tecnico`, `specialista`, `manager`), and for a
-specialist the sector in words. One person has one role for each client. Whoever creates a
-company becomes its salesperson unless another is named: the cockpit does so today, and the service will, so that an import or the agent does too.
+`account_owner_id` stays the reference salesperson, and the others are rows of a new table: company, person, role. One person has one role for each client. The roles are a list the
+administrator edits, and each says whether it **sees deals and amounts**. It starts with Tecnico (no), Specialista (yes, with the sector in words) and Manager (yes). A role in use is
+renamed, not deleted. Whoever creates a company becomes its salesperson unless another is named: the cockpit does so today, and the service will, so that an import or the agent does too.
 
 ### The rule
 
@@ -86,18 +121,21 @@ A reserved record is visible to a person who sees everything, or when one of the
 2. it is a task assigned to them;
 3. it has no company at all, and they created it.
 
+Who follows a client in a role that does not see deals gets its notes and tasks, but not its opportunities, nor the notes and tasks linked to one.
+
 Having written a note is not enough once the client is somebody else's: otherwise who hands a client over goes on reading it. A note linked to two clients is read by
 those who follow either one, and the form says so.
 
-The people below are read once for each call, in the query that signs the person in. So a change holds from the next call, for the agent too.
+The people below are read from the chart once for each call, as the person is signed in. So a change holds from the next call, for the agent too.
 
 ### Reserved fields
 
-A field of a company or a person is `comune` or `riservato`, a switch in the field's settings. **A new field is born reserved.** For whoever may not read it, a reserved field is
+A field of a company or a person is `comune` or `riservato`, a switch in Campi. **A new field is born reserved.** For whoever may not read it, a reserved field is
 absent from the record, the schema, filters, sorting, search, the export and the history, and naming it gets the same answer as a field that does not exist. Otherwise a filter
 "fatturato over 100.000" would tell what the page hides.
 
 Common from the start: name, address, VAT number, phone, domains, LinkedIn; a person's email, phone, job title, LinkedIn.
+The administrator may turn any of them, but for the name.
 
 ### Writing
 
@@ -106,13 +144,13 @@ the client. An import that meets a colleague's client changes nothing on it and 
 
 ### Turning it on
 
-The rule is off after the update, and the CRM works as it does today. If it were on, everybody would lose what has no salesperson. The page "Chi vede cosa"
-shows, before it is turned on: the people, what they see and who is above them; how many clients have nobody; which fields will be common. Whoever turns it on becomes
+The rule is off after the update, and the CRM works as it does today. If it were on, everybody would lose what has no salesperson. "Riservatezza"
+shows, before it is turned on: who is still to be placed in the chart; how many clients have nobody; which fields will be common. Whoever turns it on becomes
 `tutto`, so that somebody always is, and the last such person cannot be lowered.
 
 ### Handing clients over
 
-The page "Clienti e persone", for who sees everything and for a manager over the people below:
+"Passaggio clienti" is for who sees everything, and for a manager over the people below:
 
 ```
 Da   Laura (non è più in Aura)          42 clienti · 7 attività aperte
@@ -152,12 +190,12 @@ A    [ Paolo ▾ ]                        [x] Commerciale  [x] Attività aperte
 
 ## Delivery
 
-Three plans, each seen on the lab VM and pushed before the next:
+Four plans, each seen on the lab VM and pushed before the next:
 
-1. **Who follows a client.** Address, VAT number and phone on the company, added where no such field exists, one VAT number on one company; the people who follow it; what each person sees and
-   who is above them. Nothing is hidden yet, and it is useful by itself.
-2. **Who sees what.** The rule, the reserved fields, the test of the unique word, the page that turns it on.
-3. **Handing clients over.**
+1. **The page of administration.** The tab, Campi and Fasi moved into it; address, VAT number and phone on the company, added where no such field exists, one VAT number on one company.
+2. **Who is who.** The organisation chart, the roles, who follows each client. Nothing is hidden yet.
+3. **Who sees what.** The rule, the reserved fields, the test of the unique word, Riservatezza.
+4. **Handing clients over.**
 
 ## Acceptance
 
@@ -173,10 +211,12 @@ On the lab VM, with four accounts (owner, manager, two salespeople) and a client
 
 Visits as a kind of record of their own, invoices and turnover, teams that cross the hierarchy, a client shared for a few days, the CMMS.
 
+## Taken as settled
+
+Proposed to the operator on 2027-01-02 and not objected to; they fall with this draft's approval. A manager sees the people below in the chart, and only them. Everybody sees who follows a client.
+
 ## To be decided
 
-1. **Does a manager see everything, or only the people below?** Recommended: only those below. Who must see everything is given `tutto`.
-2. **Does a technician or a specialist see the client's figures?** Recommended: the specialist everything of that client; the technician visits, notes and tasks, not the deals.
-   The rule then also looks at the role, for opportunities and for the notes and tasks linked to one.
-3. **May anybody correct a common datum of a colleague's client,** a changed phone number for instance? Recommended: no, only who follows it.
-4. **Does everybody see who follows a client?** Recommended: yes.
+1. **May anybody correct a common datum of a colleague's client,** a changed phone number for instance? Recommended: no, only who follows it or sees everything.
+2. **Does the technician read every note of the client,** those about prices included? Recommended: yes, but for those linked to a deal, and the form of a note says so. The CRM cannot tell
+   what a text talks about.

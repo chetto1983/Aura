@@ -500,7 +500,8 @@ Every numbered item of the [inventory](specs/2026-10-09-consolidation-best-of-de
 ## Drafts waiting for the operator
 
 - [Who sees what in the CRM](specs/2027-01-02-crm-who-sees-what-design.md) (operator, 2027-01-02): a colleague's client shows its common data alone, a
-  manager sees the people below, and clients are handed over when somebody leaves. Four questions are open. Three plans when they are answered.
+  manager sees the people below in an organisation chart, and clients are handed over when somebody leaves, all from a page of administration in the CRM.
+  Two questions are open. Four plans when it is approved.
 - [MCP result trust](specs/2026-10-31-mcp-result-trust-design.md): proposed, decided after its step 0.
 - [Mobile client](specs/2026-11-02-mobile-client-design.md): the way in is still to be ruled on. Phone
   notifications may cover part of the need.
