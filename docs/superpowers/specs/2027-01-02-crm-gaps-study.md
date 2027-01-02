@@ -1,0 +1,57 @@
+# What Aura's CRM lacks beside the CRMs of industry
+
+Asked by the operator on 2027-01-02: "studia cosa manca ancora sul CRM rispetto a CRM industriali". **A study, not a design:** nothing here is approved or planned. Aura was read in its code at
+`0889faf8`. The others were read in their own pages the same day, and none was tried.
+
+## What was read
+
+| Product | Page | What it says of itself |
+|---|---|---|
+| TeamSystem Enterprise CRM | [overview](https://www.teamsystem.com/enterprise-crm), [functions](https://www.teamsystem.com/aziende/enterprise/funzionalita/crm-ts-enterprise/) | Quote to order to invoice, the calendar of visits, documents from the ERP, selling from a phone, tickets with SLA, service contracts, guided processes |
+| Dynamics 365 Sales | [overview](https://learn.microsoft.com/en-us/dynamics365/sales/overview), [forecasts](https://learn.microsoft.com/en-us/dynamics365/sales/project-accurate-revenue-sales-forecasting) | Forecasts summed along the hierarchy, quotas for each person, one timeline with the mail, sequences, service cases |
+| Odoo 19 | [CRM](https://www.odoo.com/documentation/19.0/applications/sales/crm.html), [Sales](https://www.odoo.com/documentation/19.0/applications/sales/sales.html) | Quotes, orders, price lists, invoices, forecasts, lost deals, merging duplicates, leads from a web form, commissions |
+| Salesforce for manufacturing | [features](https://www.salesforce.com/products/manufacturing-cloud/features/) | Agreements on volumes, demand forecasts, the machines at the customer's, warranty claims, data from the ERP |
+
+Much of the Odoo row is titles of its index, and Salesforce's is a marketing page. SuperOffice refused the read, and Microsoft's page on quotes was not found. A thing a page does not say may still be in the product.
+
+## What Aura has already
+
+Companies, people, deals in a pipeline of one's own stages, tasks, notes with files; fields of one's own; search, filters, export, bulk changes; import of people and companies from CSV and the address
+book; the history of every record; duplicates of an email or a domain refused. And what the others sell apart or do not have: everything can be asked and written in words, in the chat, by voice and on Telegram, on the
+customer's own machine. Permissions are [designed](2027-01-02-crm-who-sees-what-design.md).
+
+## What is missing
+
+| | Today in Aura | Weight | Work |
+|---|---|---|---|
+| **Visits** and what was said in them | A note, like any other. No plan, no outcome, no "clients nobody has seen for 60 days" | High: asked for by name | Medium |
+| **The customer's turnover** and open invoices | Nothing, and no link to any ERP | High: asked for by name | Small from a file, large live; it depends on the ERP |
+| **How a deal ended** | "Chiusa vinta" and "Chiusa persa" are two stages like the others: no reason, and no count of how many are won | High | Small |
+| **Forecast and targets** | Amount and closing date, no probability, no target for a person | Medium: after the previous one and the chart | Small to medium |
+| **A deleted record brought back, duplicates merged** | A delete only hides the record, and nothing shows it again. To merge, the agent moves the links and deletes by hand | High: work can be lost | Small |
+| **A person erased for good** | There is no way: the row stays, only hidden | High: a person may ask for it by law (GDPR, article 17). To be checked with who knows the law | Small |
+| **Mail and meetings on the client's page** | The agent reads the mail and writes the CRM, but a client's page shows neither | High: it is what keeps a CRM filled in | Medium; who sees whose mail is to be ruled first |
+| **Quotes, products, price lists, orders** | Nothing | High only where the ERP does not do them | Large |
+| **Assistance and the machines at the customer's** | Nothing. The [CMMS](2026-12-07-cmms-module-design.md) looks at one's own machines, and has customers among its non-goals | High for who sells machines | Large |
+| **Rules that act by themselves** | Aura's scheduled tasks, set by asking. No "when a deal reaches this stage, then" | Medium | Medium |
+| **Reports of one's own** | One page of totals, and what one asks Aura | Medium | Medium |
+| **Use without a network** | No | Low: none of the pages read promises it | Large |
+| **Commissions, leads from a web form, campaigns** | No | Low until asked | Medium each |
+
+## The order proposed
+
+1. Who sees what (planned). Everything below shows figures or visits, so it comes first.
+2. **Nothing lost, nothing kept by force:** bring back, merge, erase for good.
+3. **Visits,** with the client's page as one timeline: visits, notes, tasks, then meetings and mail.
+4. **How it ended, and the forecast** along the organisation chart.
+5. **Turnover from the ERP,** read only, from a file it exports each night, before any live link.
+6. Quotes, or the machines at the customer's: one of the two, by who buys Aura. Not both.
+
+**Not proposed:** orders and invoices, which are the ERP's; commissions; campaigns; use without a network.
+
+## To be asked of who sells
+
+1. Which ERP do they use, and can it export turnover and open invoices by client?
+2. Where are quotes made today?
+3. Do they sell machines they then look after?
+4. What is written after a visit, and who reads it?
