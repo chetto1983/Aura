@@ -76,7 +76,10 @@ describe('sign-in image gate', () => {
     );
     // The server's words are the caller's to keep for the technical details.
     expect(screen.queryByText('download failed')).toBeNull();
-    expect(problem).toHaveBeenLastCalledWith('download failed');
+    // An effect says it, which may run just after the alert is drawn.
+    await waitFor(() => {
+      expect(problem).toHaveBeenLastCalledWith('download failed');
+    });
     fireEvent.click(screen.getByRole('button', { name: /Use your own browser/ }));
     expect(paste).toHaveBeenCalledTimes(1);
   });
