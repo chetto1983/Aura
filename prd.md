@@ -5106,7 +5106,8 @@ the recipient took the recipient off the card, its question and Telegram. A text
 now left out only inside an item of a list that holds that one file, as in Gofer's `attachments`, and only when the
 tool's server declares its recipients, does not declare that text as one a person reads, and the name has no @. Measured
 by `TestAFilesNameHidesNoValue` on calls written by hand in the shape of Gofer's and GOWA's, not on their own tools.
-*Not proven:* the live card. *Still possible:* in such an item, a text without an @ that its server does not declare;
+Seen live the same day with Gofer
+(`docs/superpowers/verification/2027-01-02-card-keeps-the-recipient.md`). *Not proven:* GOWA's own card. *Still possible:* in such an item, a text without an @ that its server does not declare;
 Gofer has none. A tool that takes its file outside a list, as GOWA does, can say the file's name twice.
 
 **2027-01-01: the card shows the file that leaves, and only that file leaves.** Measured on the lab VM, in the
