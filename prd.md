@@ -5111,8 +5111,8 @@ recipient took the recipient off all three, and the model chooses the name.
 - **A name with an @ is never a repetition**, since it can be a sender's address, or one its server did not declare.
 
 *Not proven:* the live card. *Still possible:* in a tool that declares its recipients, an argument it does not declare,
-with no @ in it, goes when the file has its very name: the name of a WhatsApp number that sends, until its server
-declares `sender_fields`.
+with no @ in it, goes when the file has its very name: the name of a WhatsApp number that sends. It stays once
+its server declares `sender_fields` and Aura reads them, which nothing does yet.
 
 **2027-01-01: the card shows the file that leaves, and only that file leaves.** Measured on the lab VM, in the
 cockpit, on the phone and on Telegram (`docs/superpowers/verification/2027-01-01-files-to-tools.md`):
