@@ -8,7 +8,10 @@ here is built. The same evening they asked about writing the whole of it on Post
 
 ## What a person gets
 
-In Strumenti, WhatsApp:
+In Impostazioni, a page "WhatsApp" under "Posta", for everybody (operator, 2027-01-02: "sposterei la parte di collegamento da MCP a impostazioni"). A number belongs to a person, as their
+mail accounts do, and who links one does not look for it among the tools. On 2027-01-01 a member could not link theirs because it stood in Strumenti, closed to them. In Strumenti
+the WhatsApp connector keeps what is a tool's: on or off for the whole installation, and what Aura may do with it; its page has one row, "I tuoi numeri", that opens this one. Where the
+connector is off, the page is not in the list. Before it is built, Muse is looked at again for where it links a person's accounts.
 
 ```
 WhatsApp
