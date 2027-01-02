@@ -3,7 +3,6 @@ package gateway
 import (
 	"bytes"
 	"encoding/json"
-	"maps"
 	"slices"
 	"strings"
 
@@ -20,17 +19,20 @@ type filePlace struct {
 
 // WithFiles is r for a call that sends files: its card shows each by its name, kind and size, and the
 // path that stood for it in the arguments of raw is not shown, nor a text beside it that says the same,
-// where that is all its argument holds. Any other value is, and so is every argument the tool's server
-// declares as what a person reads.
+// where the file is in a list and that is all the list holds. Any other value is, and so is every argument
+// the tool's server declares as what a person reads.
 func (r Review) WithFiles(spec tools.Spec, raw json.RawMessage, files tools.CallFiles) (Review, error) {
 	if len(files.Files) == 0 {
 		return r, nil
 	}
 	places := make([]filePlace, len(files.Files))
 	for i, file := range files.Files {
-		places[i] = filePlace{steps: files.Places[i], said: lineSays(spec, file)}
+		places[i] = filePlace{steps: files.Places[i], said: lineSays(spec, file, files.Places[i])}
 	}
-	keep := slices.AppendSeq(slices.Concat(spec.RecipientFields, spec.MessageFields), maps.Values(spec.NamedBy))
+	keep := slices.Concat(spec.RecipientFields, spec.MessageFields)
+	for id, name := range spec.NamedBy {
+		keep = append(keep, id, name) // renderCardArgs leaves the id out where its name is there to read
+	}
 	shown, _, err := withoutFiles(raw, places, keep)
 	if err != nil {
 		return r, err
@@ -54,12 +56,17 @@ func (r Review) WithFiles(spec tools.Spec, raw json.RawMessage, files tools.Call
 }
 
 // lineSays is what a file's line on the card says that a text beside the file may leave out. The model
-// names the file, and a page it read can have chosen the name of whoever receives the call. Only a
-// server that declares its recipients tells that another argument is not one, and even there a name
-// with an @ can be an address: the sender's, or one the server forgot.
-func lineSays(spec tools.Spec, file approvaltext.CardFile) []string {
+// names the file, and a page it read can have chosen a name that is another value of the call. An item of
+// a list tells of its own file; anywhere else the texts beside the file are the whole call's, such as how
+// often it is sent. Only a server that declares its recipients tells that a text in the item is not one,
+// and even there a name with an @ can be an address the server forgot.
+func lineSays(spec tools.Spec, file approvaltext.CardFile, steps []any) []string {
+	listed := false
+	if len(steps) > 1 {
+		_, listed = steps[len(steps)-2].(int)
+	}
 	switch {
-	case len(spec.RecipientFields) == 0:
+	case !listed || len(spec.RecipientFields) == 0:
 		return nil
 	case strings.Contains(file.Name, "@"):
 		return []string{file.MIME}
@@ -146,10 +153,10 @@ func pathsAlone(places []filePlace) []filePlace {
 	return alone
 }
 
-// saidAgain is whether a member says what the line of a file beside it, in the same object, already does.
+// saidAgain is whether a member says what the line of the file beside it, in the same object, already
+// does. With more files in the object it may be the name of another one.
 func saidAgain(value json.RawMessage, places []filePlace) bool {
 	var text string
-	return value[0] == '"' && json.Unmarshal(value, &text) == nil && slices.ContainsFunc(places, func(p filePlace) bool {
-		return len(p.steps) == 1 && slices.Contains(p.said, text)
-	})
+	return len(places) == 1 && len(places[0].steps) == 1 && value[0] == '"' &&
+		json.Unmarshal(value, &text) == nil && slices.Contains(places[0].said, text)
 }

@@ -104,16 +104,18 @@ func TestTheCardSaysEachFileOnce(t *testing.T) {
 		places      [][]any
 		want        string
 	}{
-		"its name and its kind":      {`[{"filename":"prova.png","content_type":"image/png","c":"/w/prova.png"}]`, one, first, ""},
-		"another name":               {`[{"filename":"cantiere.png","content_type":"image/png","c":"/w/prova.png"}]`, one, first, "\nattachments: filename: cantiere.png\n  content_type: image/png"},
-		"another kind":               {`[{"filename":"prova.png","content_type":"text/html","c":"/w/prova.png"}]`, one, first, "\nattachments: filename: prova.png\n  content_type: text/html"},
-		"the name of the other file": {`[{"filename":"nota.txt","c":"/w/prova.png"},{"filename":"nota.txt","c":"/w/nota.txt"}]`, two, both, "\nattachments: 1. filename: nota.txt\n  2. filename: nota.txt"},
-		"the first of two renamed":   {`[{"filename":"Offerta.png","c":"/w/prova.png"},{"filename":"nota.txt","c":"/w/nota.txt"}]`, two, both, "\nattachments: 1. filename: Offerta.png\n  2. filename: nota.txt"},
-		"both repeated":              {`[{"filename":"prova.png","c":"/w/prova.png"},{"filename":"nota.txt","c":"/w/nota.txt"}]`, two, both, ""},
-		"two names under one key":    {`[{"filename":"contratto.pdf","filename":"prova.png","c":"/w/prova.png"}]`, one, first, "\nattachments: filename: contratto.pdf\n  filename: prova.png"},
-		"no text":                    {`[{"filename":["prova.png"],"c":"/w/prova.png"}]`, one, first, "\nattachments: filename: [\"prova.png\"]"},
-		"in an object of its own":    {`[{"about":{"filename":"prova.png"},"c":"/w/prova.png"}]`, one, first, "\nattachments: about: {\"filename\":\"prova.png\"}"},
-		"in a list with the file":    {`["/w/prova.png","prova.png"]`, one, [][]any{{"attachments", 0}}, "\nattachments: prova.png"},
+		"its name and its kind":        {`[{"filename":"prova.png","content_type":"image/png","c":"/w/prova.png"}]`, one, first, ""},
+		"another name":                 {`[{"filename":"cantiere.png","content_type":"image/png","c":"/w/prova.png"}]`, one, first, "\nattachments: filename: cantiere.png\n  content_type: image/png"},
+		"another kind":                 {`[{"filename":"prova.png","content_type":"text/html","c":"/w/prova.png"}]`, one, first, "\nattachments: filename: prova.png\n  content_type: text/html"},
+		"the name of the other file":   {`[{"filename":"nota.txt","c":"/w/prova.png"},{"filename":"nota.txt","c":"/w/nota.txt"}]`, two, both, "\nattachments: 1. filename: nota.txt\n  2. filename: nota.txt"},
+		"the first of two renamed":     {`[{"filename":"Offerta.png","c":"/w/prova.png"},{"filename":"nota.txt","c":"/w/nota.txt"}]`, two, both, "\nattachments: 1. filename: Offerta.png\n  2. filename: nota.txt"},
+		"both repeated":                {`[{"filename":"prova.png","c":"/w/prova.png"},{"filename":"nota.txt","c":"/w/nota.txt"}]`, two, both, ""},
+		"two names under one key":      {`[{"filename":"contratto.pdf","filename":"prova.png","c":"/w/prova.png"}]`, one, first, "\nattachments: filename: contratto.pdf\n  filename: prova.png"},
+		"no text":                      {`[{"filename":["prova.png"],"c":"/w/prova.png"}]`, one, first, "\nattachments: filename: [\"prova.png\"]"},
+		"in an object of its own":      {`[{"about":{"filename":"prova.png"},"c":"/w/prova.png"}]`, one, first, "\nattachments: about: {\"filename\":\"prova.png\"}"},
+		"in a list with the file":      {`["/w/prova.png","prova.png"]`, one, [][]any{{"attachments", 0}}, "\nattachments: prova.png"},
+		"the second under the first's": {`[{"c":"/w/prova.png","d":"/w/nota.txt","d_name":"prova.png"}]`, two, [][]any{{"attachments", 0, "c"}, {"attachments", 0, "d"}}, "\nattachments: d_name: prova.png"},
+		"two files, names exchanged":   {`[{"c":"/w/prova.png","c_name":"nota.txt","d":"/w/nota.txt","d_name":"prova.png"}]`, two, [][]any{{"attachments", 0, "c"}, {"attachments", 0, "d"}}, "\nattachments: c_name: nota.txt\n  d_name: prova.png"},
 	} {
 		raw := `{"to":"a@example.net","attachments":` + c.attachments + `}`
 		r, err := reviewCard(t, messageSpec(), raw).WithFiles(messageSpec(), json.RawMessage(raw), tools.CallFiles{Files: c.files, Places: c.places})
@@ -127,8 +129,8 @@ func TestTheCardSaysEachFileOnce(t *testing.T) {
 
 	raw := `{"to":"a@example.net","filename":"prova.png","photo":"/w/prova.png","caption":"prova.png"}`
 	r, err := reviewCard(t, messageSpec(), raw).WithFiles(messageSpec(), json.RawMessage(raw), tools.CallFiles{Files: one, Places: [][]any{{"photo"}}})
-	if got := r.Presentation.Params["args"]; err != nil || got != "to: a@example.net\ncaption: prova.png" {
-		t.Errorf("the values are %q (%v), want the caption that leaves and not the name", got, err)
+	if got := r.Presentation.Params["args"]; err != nil || got != "to: a@example.net\nfilename: prova.png\ncaption: prova.png" {
+		t.Errorf("the values are %q (%v), want the name of a file in no list, and the caption", got, err)
 	}
 	if _, shown := approvaltext.WithGatewayArgs(r.Presentation, map[string]string{"caption": "prova.png"}, map[string]string{"caption": "Il cantiere"}); !shown {
 		t.Error("the caption cannot be corrected on its card")
@@ -179,6 +181,8 @@ func TestAFilesNameHidesNoValue(t *testing.T) {
 	phone, batch, event := messageSpec(), messageSpec(), messageSpec()
 	phone.RecipientFields, batch.RecipientFields = []string{"phone"}, []string{"messages"}
 	event.NamedBy = map[string]string{"event_id": "event"}
+	const gowa = `{"type":"image","phone":"39347","device_id":"Lavoro","scheduled_at":"2027-01-03T09:00:00Z","recurrence":"daily","photo":"/workspace/x"}`
+	const gowaShown = "type: image\nphone: 39347\ndevice_id: Lavoro\nscheduled_at: 2027-01-03T09:00:00Z\nrecurrence: daily"
 	top, nested := []any{"photo"}, []any{"messages", 0, "content"}
 	for name, c := range map[string]struct {
 		spec           tools.Spec
@@ -204,6 +208,18 @@ func TestAFilesNameHidesNoValue(t *testing.T) {
 		"the sender":                     {mail, `{"to":"b@example.net","from":"a@example.net","photo":"/workspace/a@example.net"}`, address, top, "from: a@example.net\n" + "to: b@example.net", "Da: a@example.net\nA: b@example.net"},
 		"a text of the message, renamed": {mail, `{"to":"b@example.net","Caption":"prova.png","photo":"/workspace/prova.png"}`, "prova.png", top, "to: b@example.net\nCaption: prova.png", "A: b@example.net\nCaption: prova.png"},
 		"the name an id goes by":         {event, `{"to":"b@example.net","event_id":"42","event":"prova.png","photo":"/workspace/prova.png"}`, "prova.png", top, "to: b@example.net\nevent: prova.png", "A: b@example.net\nEvento: prova.png"},
+		"how often it is sent":           {phone, gowa, "daily", top, gowaShown, gowaShown},
+		"when it is sent":                {phone, gowa, "2027-01-03T09:00:00Z", top, gowaShown, gowaShown},
+		"what it is sent as":             {phone, gowa, "image", top, gowaShown, gowaShown},
+		"the number it is sent from":     {phone, gowa, "Lavoro", top, gowaShown, gowaShown},
+		"in a plain object":              {phone, `{"phone":"39347","media":{"recurrence":"daily","content":"/workspace/daily"}}`, "daily", []any{"media", "content"}, "phone: 39347\nmedia: {\"recurrence\":\"daily\"}", "phone: 39347\nmedia: {\"recurrence\":\"daily\"}"},
+		"in a list nobody declares":      {undeclared, `{"messages":[{"to":"Anna","content":"/workspace/Anna"}]}`, "Anna", nested, "messages: to: Anna", "messages: to: Anna"},
+		"in a list, in other letters":    {mail, `{"messages":[{"T\u200bo":"Anna","content":"/workspace/Anna"}]}`, "Anna", nested, "messages: To: Anna", "messages: To: Anna"},
+		"in a list, called as the kind":  {mail, `{"messages":[{"to":"image/png","content":"/workspace/x"}]}`, "x", nested, "messages: to: image/png", "messages: to: image/png"},
+		"a text of a message in a list":  {mail, `{"messages":[{"caption":"prova.png","content":"/workspace/prova.png"}]}`, "prova.png", nested, "messages: caption: prova.png", "messages: caption: prova.png"},
+		"a name for an id in a list":     {event, `{"messages":[{"event_id":"42","event":"prova.png","content":"/workspace/prova.png"}]}`, "prova.png", nested, "messages: event: prova.png", "messages: event: prova.png"},
+		"an id with no name in a list":   {event, `{"messages":[{"event_id":"42","content":"/workspace/42"}]}`, "42", nested, "messages: event_id: 42", "messages: event_id: 42"},
+		"a name with no id in a list":    {event, `{"messages":[{"event":"prova.png","content":"/workspace/prova.png"}]}`, "prova.png", nested, "messages: event: prova.png", "messages: event: prova.png"},
 	} {
 		files := tools.CallFiles{Files: []approvaltext.CardFile{approvaltext.NewCardFile("photo", c.file, pngStart)}, Places: [][]any{c.place}}
 		r, err := reviewCard(t, c.spec, c.raw).WithFiles(c.spec, json.RawMessage(c.raw), files)
@@ -222,8 +238,9 @@ func TestAFilesNameHidesNoValue(t *testing.T) {
 	}
 }
 
-// The two shapes real servers take a file in, Gofer's and GOWA's, say it once.
-func TestTheCardOfARealSendSaysTheFileOnce(t *testing.T) {
+// Gofer takes its files in a list and the card says each once. GOWA takes one beside all its other
+// arguments, where the card leaves nothing out but the path.
+func TestTheCardOfARealSend(t *testing.T) {
 	t.Parallel()
 	gofer, gowa := messageSpec(), messageSpec()
 	gofer.RecipientFields, gofer.MessageFields = []string{"to", "cc", "bcc"}, []string{"subject", "body", "html_body"}
@@ -233,14 +250,16 @@ func TestTheCardOfARealSendSaysTheFileOnce(t *testing.T) {
 		raw            string
 		place          []any
 		want, telegram string
+		said           int
 	}{
 		"Gofer": {
 			gofer, `{"to":["a@example.net"],"subject":"Foto","attachments":[{"content_base64":"/workspace/prova.png","filename":"prova.png","content_type":"image/png"}]}`,
-			[]any{"attachments", 0, "content_base64"}, "to: a@example.net\nsubject: Foto", "A: a@example.net\nOggetto: Foto\nAllegati: prova.png, 16 B",
+			[]any{"attachments", 0, "content_base64"}, "to: a@example.net\nsubject: Foto", "A: a@example.net\nOggetto: Foto\nAllegati: prova.png, 16 B", 1,
 		},
 		"GOWA": {
 			gowa, `{"type":"image","phone":"393471234567","content_base64":"/workspace/prova.png","filename":"prova.png","mime_type":"image/png"}`,
-			[]any{"content_base64"}, "type: image\nphone: 393471234567", "type: image\nphone: 393471234567\nAllegati: prova.png, 16 B",
+			[]any{"content_base64"}, "type: image\nphone: 393471234567\nfilename: prova.png\nmime_type: image/png",
+			"type: image\nphone: 393471234567\nfilename: prova.png\nmime_type: image/png\nAllegati: prova.png, 16 B", 2,
 		},
 	} {
 		files := tools.CallFiles{Files: []approvaltext.CardFile{approvaltext.NewCardFile("attachments", "prova.png", pngStart)}, Places: [][]any{c.place}}
@@ -249,8 +268,8 @@ func TestTheCardOfARealSendSaysTheFileOnce(t *testing.T) {
 			t.Fatal(err)
 		}
 		italian, _ := approvaltext.RenderItalian(r.Presentation, "fallback")
-		if got := r.Presentation.Params["args"]; got != c.want || !strings.HasSuffix(italian, c.telegram) || strings.Count(r.Question, "prova.png") != 1 {
-			t.Errorf("%s: the values are %q, the question %q and Telegram %q; want the file once", name, got, r.Question, italian)
+		if got := r.Presentation.Params["args"]; got != c.want || !strings.HasSuffix(italian, c.telegram) || strings.Count(r.Question, "prova.png") != c.said {
+			t.Errorf("%s: the values are %q, the question %q and Telegram %q; want %q and the file", name, got, r.Question, italian, c.want)
 		}
 	}
 }
