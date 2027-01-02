@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -179,10 +180,9 @@ func TestAFileIsShownOnItsCardAndOnlyItLeaves(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			for _, d := range decided {
-				if d.ConversationID == h.convID && (len(d.Files) != 2 || d.Files[0].Name != "prova.png" || strings.Contains(d.Details+d.Brief, "/workspace")) {
-					t.Fatalf("the history = %+v; want the files and no path", d)
-				}
+			decided = slices.DeleteFunc(decided, func(d toolapprovals.Decided) bool { return d.ConversationID != h.convID })
+			if len(decided) != 1 || len(decided[0].Files) != 2 || decided[0].Files[0].Name != "prova.png" || strings.Contains(decided[0].Details+decided[0].Brief, "/workspace") {
+				t.Fatalf("the history = %+v; want this card with the files and no path", decided)
 			}
 			var bytesKept int
 			if err := h.pool.QueryRow(ownerCtx(), `SELECT count(*) FROM aura.tool_invocations WHERE conversation_id = $1 AND position($2 in to_jsonb(tool_invocations)::text) > 0`,
