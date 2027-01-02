@@ -5101,7 +5101,7 @@ the box stands over the keyboard and the page scrolls to the part it is about.
 *Not proven:* an iPhone, a real loss of signal. Writing directly in the page is out: the page is built from a source in
 the agent's box, and the next build would drop it.
 
-**2027-01-02: a file's name never hides a value of the card.** Measured on the code with
+**2027-01-02: a file's name no longer hides who receives a call.** Measured on the code with
 `TestAFilesNameHidesNoValue` (`internal/gateway`), on the card, its question and Telegram's text: a file called as the
 recipient took the recipient off all three, and the model chooses the name.
 - **A repetition is left out only where the server declares its recipients** (`_meta.recipient_fields`). Of any other
