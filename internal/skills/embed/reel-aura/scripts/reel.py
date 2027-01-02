@@ -21,8 +21,8 @@ HERE = pathlib.Path(__file__).parent
 WIDTH, HEIGHT, FPS = 1080, 1920, 30
 TICKS = 254_016_000_000  # FilmCraft's ticks in a second
 PAGES = 3
-VOICE_HOME = pathlib.Path("/workspace/.toolchain/reel-voice")
-VOICE_PACKAGES = ["kokoro-onnx==0.7.0", "soundfile==0.14.0"]
+VOICE_HOME = pathlib.Path("/workspace/.toolchain/supertonic")
+VOICE_PACKAGES = ["supertonic==1.3.1", "soundfile==0.14.0"]
 
 # The page's own clock is stopped and set by hand, so a slow machine drops no frame.
 SEEK = """async (t) => {
@@ -46,7 +46,7 @@ def seconds_of(path: pathlib.Path) -> float:
         return sound.getnframes() / sound.getframerate()
 
 
-def speak(scenes: list[dict], voice: str, work: pathlib.Path) -> None:
+def speak(scenes: list[dict], voice: str, language: str, work: pathlib.Path) -> None:
     """Gives each scene with "say" its "voice" file."""
     lines = {str(i): s["say"] for i, s in enumerate(scenes) if s.get("say")}
     if not lines:
@@ -57,7 +57,7 @@ def speak(scenes: list[dict], voice: str, work: pathlib.Path) -> None:
         subprocess.run([python, "-m", "pip", "install", "-q", *VOICE_PACKAGES], check=True)
         (VOICE_HOME / "ready").touch()
     (work / "lines.json").write_text(json.dumps(lines))
-    subprocess.run([python, HERE / "voice.py", work, work / "lines.json", voice], check=True)
+    subprocess.run([python, HERE / "voice.py", work, work / "lines.json", voice, language], check=True)
     for index in lines:
         scenes[int(index)]["voice"] = str(work / f"voice-{index}.wav")
 
@@ -235,7 +235,7 @@ def main() -> None:
                 fail(f"{path}: no such file")
     work = pathlib.Path(tempfile.mkdtemp(prefix=".reel-", dir=board_file.parent))
     try:
-        speak(scenes, board.get("speaker", "if_sara"), work)
+        speak(scenes, board.get("speaker", "F1"), board.get("language", "it"), work)
         total = time_scenes(scenes)
         asyncio.run(draw(scenes, work))
         looks = assemble(board, scenes, total, work)

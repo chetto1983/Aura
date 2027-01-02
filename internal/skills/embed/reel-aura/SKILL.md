@@ -82,7 +82,8 @@ In scene 1 give the title a negative `animation-delay` (`-.5s`), so that it is t
 ```json
 {
   "out": "/workspace/artifacts/reel.mp4",
-  "speaker": "if_sara",
+  "speaker": "F1",
+  "language": "it",
   "music": "auto",
   "scenes": [
     {"html": "1.html", "say": "Lunedì, ore otto. E la posta è già un disastro.", "seconds": 3.2},
@@ -95,8 +96,8 @@ In scene 1 give the title a negative `animation-delay` (`-.5s`), so that it is t
 - A scene lasts `seconds`, or longer if its voice needs it. `html` over a `clip` is drawn on top of it:
   leave that page's background transparent. A clip fills the frame, whatever its shape.
 - `sound: true` keeps the clip's own sound; otherwise it is silent.
-- `speaker`: `if_sara` and `im_nicola` are Italian; `af_heart`, `am_michael` American, `bf_emma` British.
-  For a voice recorded by the person give the scene `"voice": "file.wav"` in place of `say`. No voice at all is
+- `speaker`: `F1` to `F5` are women, `M1` to `M5` men, and each speaks every `language` (`it`, `en`, `de`, `fr`, `es`...).
+  The licence of this voice asks that people are told it is artificial: say so in the caption. For a voice recorded by the person give the scene `"voice": "file.wav"` in place of `say`. No voice at all is
   fine too.
 - `music`: `"auto"` is a light track of our own, free of rights; a file of the person's; or `null`. Never take a
   song from the web: the platform mutes the reel. A song of the platform's own is added there, when posting.
