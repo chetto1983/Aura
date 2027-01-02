@@ -23,7 +23,7 @@ One permanent chat per person, the first of the three plans of its
 outside the chat, its result once with its files, and stopping or correcting it by saying so, are done and checked live ([run](verification/2026-12-30-background-work.md)).
 
 **Where it stands on 2027-01-02.** The next work is [releases-only](plans/2027-01-01-releases-only.md) (Next 14): five tasks, none started, and the last release is
-still v1.2.0 of 2026-10-25. Then the week of real use, which needs a version that stands still. Nothing else with a new page comes before it.
+still v1.2.0 of 2026-10-25. Then a test that opens every page as an ordinary member (Next 17), and the week of real use, which needs a version that stands still. Nothing else with a new page comes before it.
 
 Done since 2026-12-31:
 
@@ -207,6 +207,13 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
     ([trial](verification/2027-01-01-gowa-trial.md)), design approved the same day ([spec](specs/2027-01-01-whatsapp-gowa-design.md)), with its store in Aura's Postgres and a search of our own. It comes after
     the releases (14). Its part about files closed the same day ([run](verification/2027-01-01-files-to-tools.md)). Upstream:
     issues #1159 and #1160, a comment on #1090 and pull request #1162. Look for the answers before the plan.
+
+17. **Every page as an ordinary member** (operator, 2027-01-02: "mettila in lista prima della settimana di uso"). On 2027-01-01 a person who is
+    not an administrator had no Strumenti, so they could not link WhatsApp; no test and no live check had seen it, because both look
+    at the administrator. Today `TestDeploymentControlRoutesRequireAnAdmin` proves only what a member is refused. Missing is the other
+    half: a mocked web test that opens every page of the cockpit as an administrator and as a member, and compares
+    the doors each one finds with a written list of what each should have. A new page not in the list fails it. No new role and no new page: a
+    third role waits for a customer who asks for it. After the releases (14), before the week of real use. Small.
 
 Items 3, 6 and 7 come from the Muse study of 2026-12-23. The operator set the order the same day.
 
