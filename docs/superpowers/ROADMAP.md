@@ -43,7 +43,11 @@ call are done after the week, and only if they were missed in it. What nobody to
 
 The operator put the modules ahead of the week of real use on 2026-12-27.
 
-No plan is open: the CRM in Go closed on 2026-12-30. The CMMS comes after the week of real use.
+The CRM in Go closed on 2026-12-30. The CMMS comes after the week of real use.
+
+| Plan | What is left |
+|---|---|
+| [crm-administration-page](plans/2027-01-02-crm-administration-page.md) | Not started, four tasks: the page, every field renamed, their order and types, a company's address, VAT number and phone. The first of four plans of [who sees what](specs/2027-01-02-crm-who-sees-what-design.md); the organisation chart, the rule and the handing over of clients follow. Whether it comes before the week of real use, which takes no new page, is the operator's to say |
 
 ### Daily use
 
@@ -499,9 +503,6 @@ Every numbered item of the [inventory](specs/2026-10-09-consolidation-best-of-de
 
 ## Drafts waiting for the operator
 
-- [Who sees what in the CRM](specs/2027-01-02-crm-who-sees-what-design.md) (operator, 2027-01-02): a colleague's client shows its common data alone, a
-  manager sees the people below in an organisation chart, and clients are handed over when somebody leaves, all from a page of administration in the CRM.
-  Two questions are open. Four plans when it is approved.
 - [MCP result trust](specs/2026-10-31-mcp-result-trust-design.md): proposed, decided after its step 0.
 - [Mobile client](specs/2026-11-02-mobile-client-design.md): the way in is still to be ruled on. Phone
   notifications may cover part of the need.

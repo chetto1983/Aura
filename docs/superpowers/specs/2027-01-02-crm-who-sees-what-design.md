@@ -2,7 +2,8 @@
 
 Asked by the operator on 2027-01-02, with the needs of a person who sells for a living: "nn vedo i cavoli del mio collega che gestisce altri
 clienti". The same day, on the first draft: an organisation chart, every field editable by the administrator, and a page of administration inside the CRM.
-**Status: a draft**, with two questions at the end. Nothing here is built.
+**Status: approved by the operator on 2027-01-02.** The first plan is
+[the page of administration](../plans/2027-01-02-crm-administration-page.md). Nothing here is built.
 
 ## What was asked
 
@@ -96,9 +97,8 @@ Organigramma
 
 - **A person's page** has the job title, which is only words, who is above them, and what they see: `tutto`, `i propri clienti` (with those of the people below, if any), or
   `niente`. "Da collocare" holds who has nobody above and does not see everything.
-- **It is a tree of rows, not boxes and lines:** it is read on a phone and with a keyboard. Somebody is moved by choosing who is above them. Of the chart
-  components found (dabeng/react-orgchart, react-org-chart-editor, awesome-react-org-chart, nextjs-orgchart, all MIT), none says it works on a phone or with a keyboard, and the tree
-  needs none. A drawing to print can come later.
+- **On a desktop it is drawn as a chart,** and a person is moved by dragging them under another. **On a phone it is the tree of rows above,** and there, as with a keyboard, somebody is
+  moved from their page, by choosing who is above them. Dragging only proposes: nothing is saved before the sentence below is confirmed.
 - **Moving somebody moves who sees their clients,** and the page says so before saving: "Marco vedrà i 42 clienti di Laura. Anna non li vedrà più."
 - A loop is refused, and it names the two people.
 - Only people with an account in Aura are in it, those who left included until their clients are handed over.
@@ -211,12 +211,25 @@ On the lab VM, with four accounts (owner, manager, two salespeople) and a client
 
 Visits as a kind of record of their own, invoices and turnover, teams that cross the hierarchy, a client shared for a few days, the CMMS.
 
-## Taken as settled
+## The chart's library
 
-Proposed to the operator on 2027-01-02 and not objected to; they fall with this draft's approval. A manager sees the people below in the chart, and only them. Everybody sees who follows a client.
+Searched on 2027-01-02, on the npm registry and the web, and read in the packages themselves.
 
-## To be decided
+| | Last version | For | Against |
+|---|---|---|---|
+| **`@dabeng/react-orgchart`** (taken) | 9.0.0, 2026-12-15, MIT, React 19 | Draws the chart, drags with mouse and finger, cards of our own, names for a screen reader, PNG and PDF | Wider than a phone; what is under it is not said to a screen reader as a tree |
+| `d3-org-chart` | 3.1.1, 2023-09-18, MIT | The best known | Three years still; nothing for a screen reader; D3 draws outside React |
+| `react-organizational-chart` | 2.2.1, 2023-04-13, MIT | Small | Draws only, nothing moves |
+| `@xyflow/react` with `@dagrejs/dagre` | 13.1.0 and 3.1.5, 2026-12, MIT | Very alive | A canvas for any graph: layout, moving under another and loops would be ours |
+| `react-arborist`, `@headless-tree/react` | 5.3.4, 2026-12-28; 1.8.1, 2026-11-24, MIT | Trees of rows, complete with a keyboard | Not a chart. The phone's rows need no library: nothing is dragged there |
+| `@jack-pairce/react-org-chart-editor` | 0.9.6, 2025-11-22, MIT | Made for this | Five versions, nothing for a screen reader |
 
-1. **May anybody correct a common datum of a colleague's client,** a changed phone number for instance? Recommended: no, only who follows it or sees everything.
-2. **Does the technician read every note of the client,** those about prices included? Recommended: yes, but for those linked to a deal, and the form of a note says so. The CRM cannot tell
-   what a text talks about.
+**Tried:** `@dabeng/react-orgchart` in Chromium with eight people. Dragging one under another manager works with the mouse at 1200 px and by touch at 844 px. At 390 px the chart is about 820 px wide and half of it is out of sight: hence the rows. The Tab key
+reaches the cards and their arrows. It weighs 27 KB compressed; the 250 KB that make PNG and PDF are separate files. **To mind in the second plan:** by touch a drag starts at once, without a press, so a finger that means to scroll may pick a person up; its look has to take Aura's colours. Not tried: a screen reader,
+a hundred people, a real phone.
+
+## Decided by the operator on 2027-01-02
+
+1. A manager sees the people below in the chart, and only them. Everybody sees who follows a client.
+2. A common datum of a client is corrected by who follows it or sees everything, and by nobody else.
+3. The technician reads every note of the client but those linked to a deal, and the form of a note says so. The CRM cannot tell what a text talks about.
