@@ -5101,6 +5101,19 @@ the box stands over the keyboard and the page scrolls to the part it is about.
 *Not proven:* an iPhone, a real loss of signal. Writing directly in the page is out: the page is built from a source in
 the agent's box, and the next build would drop it.
 
+**2027-01-02: a file's name never hides a value of the card.** Measured on the code with
+`TestAFilesNameHidesNoValue` (`internal/gateway`), on the card, its question and Telegram's text: a file called as the
+recipient took the recipient off all three, and the model chooses the name.
+- **A repetition is left out only where the server declares its recipients** (`_meta.recipient_fields`). Of any other
+  tool every value stays, and the file is said twice.
+- **What a server declares as read by a person always stays**, in any spelling and at any depth: its recipients, its
+  message's texts, the names its ids go by.
+- **A name with an @ is never a repetition**, since it can be a sender's address, or one its server did not declare.
+
+*Not proven:* the live card. *Still possible:* in a tool that declares its recipients, an argument it does not declare,
+with no @ in it, goes when the file has its very name: the name of a WhatsApp number that sends, until its server
+declares `sender_fields`.
+
 **2027-01-01: the card shows the file that leaves, and only that file leaves.** Measured on the lab VM, in the
 cockpit, on the phone and on Telegram (`docs/superpowers/verification/2027-01-01-files-to-tools.md`):
 - **The picture, the name and the size.** Any other kind of file is its name, kind and size. The path, the digest
