@@ -92,6 +92,7 @@ updates:
     directories:
       - "/docker/aura-ingest"
       - "/docker/aura-sandbox"
+      - "/docker/aura-tts"
     schedule:
       interval: weekly
       day: monday
@@ -174,6 +175,7 @@ updates:
       - "/docker/caddy"
       - "/docker/cloudflared"
       - "/docker/aura-crm"
+      - "/docker/aura-tts"
     schedule:
       interval: weekly
       day: monday

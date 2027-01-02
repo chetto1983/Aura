@@ -18,6 +18,8 @@
 !docker/
 !docker/aura/
 !docker/aura/**
+!docker/aura-tts/
+!docker/aura-tts/**
 !docker/arcadedb-mcp/
 !docker/arcadedb-mcp/**
 !docker/aura-crm/
@@ -29,6 +31,9 @@
 !docker/craft-web/
 !docker/craft-web/**
 !services/
+!services/tts/
+!services/tts/**
+services/tts/tests/
 !services/ingest/
 !services/ingest/**
 # The appliance payload the aura image carries (docker/aura/Dockerfile, payload stage). Its

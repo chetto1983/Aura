@@ -58,6 +58,11 @@ func STTConfigFrom(cfg *config.Config, servicesKey KeyFunc) STTConfig {
 	}
 }
 
+// speechTimeoutSec is the least a spoken answer may take. The longest text the cockpit sends, 4096
+// characters, took Libra's voice 219 s on 4 cores (2027-01-02), past the 120 s every other sidecar
+// call keeps to.
+const speechTimeoutSec = 600
+
 // TTSConfigFrom projects Aura's canonical runtime settings onto the shared client, in the
 // container format the caller delivers. The cloud leg is OpenRouter itself with servicesKey,
 // as STTConfigFrom's is.
@@ -70,6 +75,6 @@ func TTSConfigFrom(cfg *config.Config, format string, servicesKey KeyFunc) TTSCo
 		CloudVoice:        cfg.TTSCloudVoice,
 		OpenRouterBaseURL: llm.DefaultBaseURL,
 		OpenRouterKey:     servicesKey,
-		TimeoutSec:        cfg.MultimodalTimeoutSec,
+		TimeoutSec:        max(cfg.MultimodalTimeoutSec, speechTimeoutSec),
 	}
 }

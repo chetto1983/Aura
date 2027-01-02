@@ -1,0 +1,6 @@
+# Libra's package is not on PyPI: its source at one commit.
+libra-tts[onnx] @ https://github.com/ekambrar100/Libra-TTS/archive/b5db690a9158d5e83e5f61b359682842f382c0d5.zip
+numpy==2.6.0
+onnxruntime==1.32.0
+py3langid==0.4.0
+soundfile==0.14.0

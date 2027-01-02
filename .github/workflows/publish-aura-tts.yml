@@ -1,0 +1,72 @@
+name: Publish Aura's voice
+
+# aura-tts holds 870 MB of model, which changes only when docker/aura-tts or services/tts do. It is
+# built here once for each hash of its inputs, and compose.yaml pins it by digest, so an update of
+# Aura does not download the voice again.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - "docker/aura-tts/**"
+      - "services/tts/**"
+      - "scripts/aura_tts_*.sh"
+      - ".github/workflows/publish-aura-tts.yml"
+  pull_request:
+    paths:
+      - "docker/aura-tts/**"
+      - "services/tts/**"
+      - "scripts/aura_tts_*.sh"
+      - ".github/workflows/publish-aura-tts.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-aura-tts-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Build, listen, push
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/aura-tts
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Hash the inputs
+        id: inputs
+        run: |
+          echo "tag=$(bash scripts/aura_tts_inputs.sh)" >> "$GITHUB_OUTPUT"
+          echo "week=$(bash scripts/apt_week.sh)" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        run: |
+          docker build -f docker/aura-tts/Dockerfile --build-arg APT_WEEK="${{ steps.inputs.outputs.week }}" \
+            --label org.opencontainers.image.source="${{ github.server_url }}/${{ github.repository }}" \
+            --label org.opencontainers.image.revision="${{ github.sha }}" \
+            -t "$IMAGE:${{ steps.inputs.outputs.tag }}" .
+
+      - name: Test it and hear it speak
+        run: bash scripts/aura_tts_smoke.sh "$IMAGE:${{ steps.inputs.outputs.tag }}"
+
+      - name: Push
+        if: github.ref == 'refs/heads/master'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+          REF: ${{ env.IMAGE }}:${{ steps.inputs.outputs.tag }}
+        run: |
+          printf '%s' "$GITHUB_TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
+          docker push "$REF"
+          digest="$(docker buildx imagetools inspect "$REF" --format '{{.Manifest.Digest}}')"
+          echo "Pin in compose.yaml: \`$REF@$digest\`" | tee -a "$GITHUB_STEP_SUMMARY"

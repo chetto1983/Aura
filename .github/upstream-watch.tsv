@@ -97,3 +97,4 @@ vegeta	tsenart/vegeta	release	-	v12.13.0	.github/workflows/ci.yml	-
 osv-scanner	google/osv-scanner	release	-	v2.8.1	.github/workflows/security-scan.yml	-
 trivy	aquasecurity/trivy	release	-	v0.77.0	.github/workflows/security-scan.yml	-
 golang	golang/go	golang	-	1.27.5	go.mod,.gitlab-ci.yml	-
+libra-tts	ekambrar100/Libra-TTS	commit	main	b5db690a9158d5e83e5f61b359682842f382c0d5	docker/aura-tts/requirements.txt	-
