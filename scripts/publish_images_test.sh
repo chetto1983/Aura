@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 #
 # Drives scripts/publish_images.sh against a stubbed docker and git. The images it builds must
-# be the ones the GitHub workflows build, nothing may be pushed when a build or an image
+# be the ones the GitHub workflow builds, nothing may be pushed when a build or an image
 # contract fails, and no moving tag may move before every per-commit tag is in the registry --
-# with aura:edge last, as publish-aura-edge.yml does since 2026-09-27.
+# with aura:edge last, as scripts/move_images.sh does on GitHub.
 
 set -euo pipefail
 
@@ -19,17 +19,14 @@ fail() {
 source "$repo_root/scripts/publish_images.sh"
 declare -F main >/dev/null || fail "main undefined after sourcing the publisher"
 
-# The workflows are the reference while GitHub runs them: same Dockerfiles, same edge order.
-edge_workflow="$repo_root/.github/workflows/publish-aura-edge.yml"
-workflow_files="$(sed -n 's/^ *file: *//p' "$edge_workflow" | sort -u | tr '\n' ' ')"
+# The workflow is the reference while GitHub runs it: same Dockerfiles, same order of the moves.
+workflow_files="$(sed -n 's/^ *file: *//p' "$repo_root/.github/workflows/publish-images.yml" | sort -u | tr '\n' ' ')"
 script_files="$(for e in "${EDGE_IMAGES[@]}"; do echo "${e#*:}"; done | sort -u | tr '\n' ' ')"
-[[ "$workflow_files" == "$script_files" ]] || fail "edge Dockerfiles differ: workflow [$workflow_files] script [$script_files]"
-workflow_order="$(sed -n 's/^ *for image in \(.*\); do$/\1/p' "$edge_workflow")"
+[[ "$workflow_files" == "$script_files" ]] || fail "Dockerfiles differ: workflow [$workflow_files] script [$script_files]"
+workflow_order="$(sed -n 's/^IMAGES=(\(.*\))$/\1/p' "$repo_root/scripts/move_images.sh")"
 script_order="$(for e in "${EDGE_IMAGES[@]}"; do printf '%s ' "${e%%:*}"; done)"
-[[ "$workflow_order " == "$script_order" ]] || fail "edge tag order differs: workflow [$workflow_order] script [$script_order]"
-[[ "$(sed -n 's/^ *file: *//p' "$repo_root/.github/workflows/publish-arcadedb-mcp.yml")" == "${ARCADEDB_MCP#*:}" ]] ||
-  fail "arcadedb-mcp Dockerfile differs from its workflow"
-echo "ok: the publisher builds what the GitHub workflows build, in the edge workflow's order"
+[[ "$workflow_order " == "$script_order" ]] || fail "the order of the moves differs: workflow [$workflow_order] script [$script_order]"
+echo "ok: the publisher builds what the GitHub workflow builds, and moves it in the same order"
 
 calls="$fixture/calls.log"
 src="$fixture/src"

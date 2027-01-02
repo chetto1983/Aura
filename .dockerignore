@@ -38,6 +38,8 @@
 !scripts/garage_bootstrap.sh
 !scripts/fetch_embedding_model.sh
 !scripts/observability_sidecar_check.sh
+# The news of each release, for the same image.
+!docs/releases/**
 !compose.yaml
 !compose.cpu.yaml
 !compose.vulkan.yaml

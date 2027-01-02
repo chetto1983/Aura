@@ -7,7 +7,7 @@
 # Every image compose.yaml names, in every profile, and every image its CPU and Vulkan overlays
 # swap in (compose.cpu.yaml and compose.vulkan.yaml beside it): the lab VM, CI and the mini PC
 # run those, not the CUDA default. Aura's own builds appear at the `:edge` tags that
-# publish-aura-edge.yml and publish-arcadedb-mcp.yml move. The two box images, which the daemon
+# publish-aura-edge.yml moves. The two box images, which the daemon
 # starts, are added whether or not compose lists them. An image left on a local default stops the list
 # rather than leaving the scan. Two images of one repository, such as llama.cpp's server and
 # server-cuda, are named by repository and variant, so each keeps its own code-scanning category.

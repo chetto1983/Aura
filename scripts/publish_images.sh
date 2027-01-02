@@ -4,10 +4,10 @@
 # publisher while GitHub ran no workflow (docs/superpowers/specs/2026-10-13-gitlab-image-bridge-design.md);
 # since 2026-10-21 GitHub Actions publishes ghcr again, and this script serves the GitLab copy
 # that bridged hosts still read: run it with AURA_PUBLISH_REGISTRY=registry.gitlab.com/chetto1983/aura
-# until none is left (PRD §17, "Return to ghcr"). It builds
-# what .github/workflows/publish-aura-edge.yml and publish-arcadedb-mcp.yml build, the same way,
-# plus the WhatsApp fork; nothing is pushed until every build and image contract passed, and the
-# moving tags move only once every per-commit tag is in the registry, aura:edge last.
+# until none is left (PRD §17, "Return to ghcr"). It builds what
+# .github/workflows/publish-images.yml builds, from the same Dockerfiles, plus the WhatsApp fork;
+# nothing is pushed until every build and image contract passed, and the moving tags move only
+# once every per-commit tag is in the registry, aura:edge last.
 #
 #   scripts/publish_images.sh [<aura commit>]        (default HEAD)
 #
@@ -24,7 +24,7 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/.." && pwd)"
 AURA_SOURCE=https://gitlab.com/Chetto1983/aura
 
-# name:dockerfile, in the order publish-aura-edge.yml moves the edge tags: aura last.
+# name:dockerfile, in the order scripts/move_images.sh moves the edge tags: aura last.
 EDGE_IMAGES=(
   aura-caddy:docker/caddy/Dockerfile
   aura-cloudflared:docker/cloudflared/Dockerfile
@@ -32,9 +32,9 @@ EDGE_IMAGES=(
   aura-crm:docker/aura-crm/Dockerfile
   aura-sandbox:docker/aura-sandbox/Dockerfile
   aura-egress:docker/aura-egress/Dockerfile
+  aura-arcadedb-mcp:docker/arcadedb-mcp/Dockerfile
   aura:docker/aura/Dockerfile
 )
-ARCADEDB_MCP=aura-arcadedb-mcp:docker/arcadedb-mcp/Dockerfile
 # Each fork builds its root Dockerfile and also moves `latest`. No appliance follows that tag:
 # compose pins the fork by version and digest.
 FORK_NAMES=(whatsapp-mcp)
@@ -108,16 +108,12 @@ main() {
     name="${entry%%:*}" file="${entry#*:}" tag="${registry}/${name}:master-${sha}"
     case "${name}" in
       aura) args=(--build-arg "VCS_REF=${sha}" --build-arg "APT_WEEK=${week}") ;;
-      aura-caddy | aura-ingest | aura-crm | aura-sandbox | aura-egress) args=(--build-arg "APT_WEEK=${week}") ;;
+      aura-caddy | aura-ingest | aura-crm | aura-sandbox | aura-egress | aura-arcadedb-mcp) args=(--build-arg "APT_WEEK=${week}") ;;
       *) args=() ;;
     esac
     build_image "${tag}" "${work}/aura" "${file}" "${sha}" "${AURA_SOURCE}" "${args[@]}" || return 1
     pushes+=("${tag}")
   done
-  name="${ARCADEDB_MCP%%:*}" file="${ARCADEDB_MCP#*:}" tag="${registry}/${name}:${sha}"
-  build_image "${tag}" "${work}/aura" "${file}" "${sha}" "${AURA_SOURCE}" --build-arg "APT_WEEK=${week}" || return 1
-  pushes+=("${tag}")
-  moves+=("${registry}/${name}:edge ${tag}")
 
   for name in "${FORK_NAMES[@]}"; do
     git clone --quiet "$(fork_git "${name}")" "${work}/${name}" || return 1
@@ -138,7 +134,7 @@ main() {
     push_retrying "${tag}" || return 1
     echo "published ${tag}"
   done
-  # The edge set moves last and together, aura:edge the very last, as publish-aura-edge.yml does.
+  # The edge set moves last and together, aura:edge the very last, as move_images.sh does.
   for entry in "${EDGE_IMAGES[@]}"; do
     name="${entry%%:*}"
     moves+=("${registry}/${name}:edge ${registry}/${name}:master-${sha}")

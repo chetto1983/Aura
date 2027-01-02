@@ -58,6 +58,16 @@ RUN --mount=type=bind,target=/src \
     while read -r _ rel; do install -D -m 0644 "/src/$rel" "/payload/$rel"; done < /src/scripts/payload_manifest.txt; \
     install -m 0644 /src/scripts/payload_manifest.txt /payload/payload_manifest.txt; \
     cd /payload && sha256sum --check --quiet --strict payload_manifest.txt
+# What a release says it brings, shown when an installation is offered it. An edge build has no
+# tag, and a rehearsal may have no news yet; release.yml refuses a tag without them.
+ARG RELEASE_TAG=""
+RUN --mount=type=bind,target=/src \
+    set -eu; \
+    mkdir /release; \
+    for lang in it en; do \
+        news="/src/docs/releases/$RELEASE_TAG.$lang.md"; \
+        if [ -f "$news" ]; then install -m 0644 "$news" "/release/$lang.md"; fi; \
+    done
 
 FROM golang:1.27.5-alpine AS build
 
@@ -176,6 +186,7 @@ RUN apt-get update \
 ENV AURA_IN_CONTAINER=1
 
 COPY --from=payload /payload /usr/share/aura/payload
+COPY --from=payload /release /usr/share/aura/release
 COPY --from=craft-official /apps /usr/share/aura/apps
 # The two Craft apps compiled from Rust come prebuilt: docker/aura-craft-web, published by
 # publish-craft-web.yml under the hash of its inputs. TestCraftWebImagePinMatchesItsInputs fails

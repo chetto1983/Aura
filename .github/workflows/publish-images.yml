@@ -1,0 +1,258 @@
+name: Publish images
+
+# Builds Aura's own images under one tag and then points a channel at them. Called by release.yml
+# and by publish-aura-edge.yml, which also runs the rehearsal of a release.
+#
+# Every image built from this repo must be published here. Without a published tag a fresh
+# appliance install tries to `docker build` it and dies on the missing build context (measured
+# 2026-08-31: `lstat /opt/aura/docker: no such file or directory` killed the first clean-host
+# E2E). Appliances pull, they never build.
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: The tag every image is published under
+        type: string
+        required: true
+      channel:
+        description: The tag moved to them once all eight exist (release, edge or rehearsal)
+        type: string
+        required: true
+      version:
+        description: The version the images carry (vX.Y.Z); empty on edge
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io/${{ github.repository_owner }}
+  # The version is set even when it is empty: Caddy's base image carries its own, v2.11.9, which
+  # would pass for Aura's.
+  LABELS: |
+    org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+    org.opencontainers.image.revision=${{ github.sha }}
+    org.opencontainers.image.version=${{ inputs.version }}
+
+jobs:
+  build:
+    name: Build and push
+    runs-on: ubuntu-latest
+    # Until 2026-10-21 the aura image compiled five Craft apps from Rust, and with a cold gha
+    # cache they ran past 30 minutes: pdfcraft 717 s, wordcraft 508 s, and the job was cut off in
+    # the third. They now come prebuilt (publish-craft-web.yml); the cap keeps the margin until a
+    # cold build of the rest is measured.
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      # Every image below with OS packages re-runs its package layer when the week changes
+      # (docker/aura/Dockerfile).
+      - name: Version, week for the apt refresh and database schema
+        id: stamp
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          [[ -z "$VERSION" || "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] ||
+            { echo "not a version (vX.Y.Z): $VERSION" >&2; exit 1; }
+          week="$(bash scripts/apt_week.sh)"
+          schema="$(bash scripts/schema_version.sh)"
+          printf 'week=%s\nschema=%s\n' "$week" "$schema" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Each image keeps its layer cache in its own package, under the `buildcache` tag. In the
+      # Actions cache the layers took about 7 of the repository's 10 GB, and Stryker's
+      # incremental report was evicted to make room (2026-12-27). Only edge writes it: a release
+      # or a rehearsal from another branch reads it and leaves it as the next push expects it.
+      #
+      # A release's aura comes from GoReleaser, for amd64 and arm64 (.goreleaser.yaml).
+      - name: Build and push aura
+        if: inputs.channel != 'release'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: docker/aura/Dockerfile
+          platforms: linux/amd64
+          push: true
+          # Same stamp compose.yaml passes locally: `aura version` inside the
+          # image must name this commit, so the appliance's image-update timer
+          # logs checkable provenance instead of trusting the moving tag.
+          build-args: |
+            VCS_REF=${{ github.sha }}
+            APT_WEEK=${{ steps.stamp.outputs.week }}
+            RELEASE_TAG=${{ inputs.version }}
+          tags: ${{ env.REGISTRY }}/aura:${{ inputs.tag }}
+          labels: |
+            ${{ env.LABELS }}
+            dev.aura.schema=${{ steps.stamp.outputs.schema }}
+          cache-from: type=registry,ref=${{ env.REGISTRY }}/aura:buildcache
+          cache-to: ${{ inputs.channel == 'edge' && format('type=registry,ref={0}/aura:buildcache,mode=max,ignore-error=true', env.REGISTRY) || '' }}
+
+      - name: Build and push caddy
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: docker/caddy/Dockerfile
+          platforms: linux/amd64
+          push: true
+          build-args: |
+            APT_WEEK=${{ steps.stamp.outputs.week }}
+          tags: ${{ env.REGISTRY }}/aura-caddy:${{ inputs.tag }}
+          labels: ${{ env.LABELS }}
+          cache-from: type=registry,ref=${{ env.REGISTRY }}/aura-caddy:buildcache
+          cache-to: ${{ inputs.channel == 'edge' && format('type=registry,ref={0}/aura-caddy:buildcache,mode=max,ignore-error=true', env.REGISTRY) || '' }}
+
+      - name: Build cloudflared supervisor for container contract
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: docker/cloudflared/Dockerfile
+          platforms: linux/amd64
+          load: true
+          tags: aura-cloudflared:contract
+          cache-from: type=registry,ref=${{ env.REGISTRY }}/aura-cloudflared:buildcache
+
+      - name: Verify idle cloudflared image boundary
+        env:
+          AURA_CLOUDFLARED_TEST_IMAGE: aura-cloudflared:contract
+        run: bash scripts/cloudflared_image_contract_test.sh
+
+      - name: Build and push cloudflared supervisor
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: docker/cloudflared/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ env.REGISTRY }}/aura-cloudflared:${{ inputs.tag }}
+          labels: ${{ env.LABELS }}
+          cache-from: type=registry,ref=${{ env.REGISTRY }}/aura-cloudflared:buildcache
+          cache-to: ${{ inputs.channel == 'edge' && format('type=registry,ref={0}/aura-cloudflared:buildcache,mode=max,ignore-error=true', env.REGISTRY) || '' }}
+
+      - name: Build and push ingest
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: docker/aura-ingest/Dockerfile
+          platforms: linux/amd64
+          push: true
+          build-args: |
+            APT_WEEK=${{ steps.stamp.outputs.week }}
+          tags: ${{ env.REGISTRY }}/aura-ingest:${{ inputs.tag }}
+          labels: ${{ env.LABELS }}
+          cache-from: type=registry,ref=${{ env.REGISTRY }}/aura-ingest:buildcache
+          cache-to: ${{ inputs.channel == 'edge' && format('type=registry,ref={0}/aura-ingest:buildcache,mode=max,ignore-error=true', env.REGISTRY) || '' }}
+
+      # The team CRM (cmd/aura-crm). APT_WEEK refreshes its Alpine packages.
+      - name: Build and push the team CRM
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: docker/aura-crm/Dockerfile
+          platforms: linux/amd64
+          push: true
+          build-args: |
+            APT_WEEK=${{ steps.stamp.outputs.week }}
+          tags: ${{ env.REGISTRY }}/aura-crm:${{ inputs.tag }}
+          labels: ${{ env.LABELS }}
+          cache-from: type=registry,ref=${{ env.REGISTRY }}/aura-crm:buildcache
+          cache-to: ${{ inputs.channel == 'edge' && format('type=registry,ref={0}/aura-crm:buildcache,mode=max,ignore-error=true', env.REGISTRY) || '' }}
+
+      # aura-sandbox is NOT a compose service, and aura-egress was not one until
+      # 2026-12-27 — the daemon creates them per identity through usersandbox —
+      # which is exactly why they were missed: nothing in compose, the Makefile or install.sh ever
+      # named them, so the only build of aura-sandbox in the whole repo lived in
+      # scripts/production_load_chaos.py and aura-egress's in one ci.yml job.
+      # The effect on a fresh appliance is total: ensureImage cannot find the
+      # image, Resolve fails, SandboxRouter.Route denies, and EVERY box-capable
+      # tool (shell_exec, read_file, write_file, patch, search_files, send_file,
+      # document_open) denies with it, while the sandbox readiness probe holds
+      # the daemon unhealthy forever. Measured 2026-08-31 on a clean host:
+      # `box image "aura-sandbox:latest" unavailable: No such image`.
+      - name: Build and push the per-identity box image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: docker/aura-sandbox/Dockerfile
+          platforms: linux/amd64
+          push: true
+          build-args: |
+            APT_WEEK=${{ steps.stamp.outputs.week }}
+          tags: ${{ env.REGISTRY }}/aura-sandbox:${{ inputs.tag }}
+          labels: ${{ env.LABELS }}
+          cache-from: type=registry,ref=${{ env.REGISTRY }}/aura-sandbox:buildcache
+          cache-to: ${{ inputs.channel == 'edge' && format('type=registry,ref={0}/aura-sandbox:buildcache,mode=max,ignore-error=true', env.REGISTRY) || '' }}
+
+      # The egress sidecar rides beside every box (SBX-04). Its image default is
+      # deliberately NON-empty in config, so the tenancy floor is on by default
+      # and box creation is fail-closed without it: publishing the box image
+      # without this one would still leave every tool denied.
+      - name: Build and push the box egress sidecar image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: docker/aura-egress/Dockerfile
+          platforms: linux/amd64
+          push: true
+          build-args: |
+            APT_WEEK=${{ steps.stamp.outputs.week }}
+          tags: ${{ env.REGISTRY }}/aura-egress:${{ inputs.tag }}
+          labels: ${{ env.LABELS }}
+          cache-from: type=registry,ref=${{ env.REGISTRY }}/aura-egress:buildcache
+          cache-to: ${{ inputs.channel == 'edge' && format('type=registry,ref={0}/aura-egress:buildcache,mode=max,ignore-error=true', env.REGISTRY) || '' }}
+
+      - name: Build and push the memory's MCP server
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: docker/arcadedb-mcp/Dockerfile
+          platforms: linux/amd64
+          push: true
+          build-args: |
+            APT_WEEK=${{ steps.stamp.outputs.week }}
+          tags: ${{ env.REGISTRY }}/aura-arcadedb-mcp:${{ inputs.tag }}
+          labels: ${{ env.LABELS }}
+          cache-from: type=registry,ref=${{ env.REGISTRY }}/aura-arcadedb-mcp:buildcache
+          cache-to: ${{ inputs.channel == 'edge' && format('type=registry,ref={0}/aura-arcadedb-mcp:buildcache,mode=max,ignore-error=true', env.REGISTRY) || '' }}
+
+  move:
+    name: Move the channel to them
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # One move of a channel at a time: two releases at once would leave eight images of two
+    # versions. The script decides whether `release` may move at all, so it decides in its turn.
+    concurrency:
+      group: move-images-${{ inputs.channel }}
+      cancel-in-progress: false
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Move the channel once all eight images exist, aura last
+        env:
+          TAG: ${{ inputs.tag }}
+          CHANNEL: ${{ inputs.channel }}
+        run: bash scripts/move_images.sh "$TAG" "$CHANNEL" "$GITHUB_SHA"

@@ -67,13 +67,15 @@ dockers_v2:
     platforms:
       - linux/amd64
       - linux/arm64
-    # Same stamp publish-aura-edge.yml passes: `aura version` inside the image names
+    # Same stamp publish-images.yml passes: `aura version` inside the image names
     # its commit instead of "unknown".
     build_args:
       VCS_REF: "{{ .FullCommit }}"
       # Set by release.yml from scripts/apt_week.sh: the cache would otherwise keep the apt
       # layers of whichever release built them.
       APT_WEEK: "{{ .Env.APT_WEEK }}"
+      # Picks the version's news out of docs/releases.
+      RELEASE_TAG: "{{ .Tag }}"
     flags:
       # `buildcache` is the amd64 cache publish-aura-edge.yml writes on every master push;
       # `buildcache-release` holds both platforms for the next release or a re-run. The Actions
@@ -82,7 +84,7 @@ dockers_v2:
       - "--cache-from=type=registry,ref=ghcr.io/chetto1983/aura:buildcache-release"
       - "--cache-to=type=registry,ref=ghcr.io/chetto1983/aura:buildcache-release,mode=max,ignore-error=true"
     # The context is a temporary directory holding only these paths, while
-    # publish-aura-edge.yml builds the same Dockerfile from the whole checkout, so a
+    # publish-images.yml builds the same Dockerfile from the whole checkout, so a
     # missing one fails only the tagged release: docker/aura on v1.0.2-rc1 (2026-08-30),
     # the payload stage's scripts/payload_manifest.txt and its files on v1.1.0
     # (2026-10-08). TestReleaseImageContextHoldsEverythingTheDockerfileReads checks the
@@ -101,13 +103,17 @@ dockers_v2:
       - compose.cpu.yaml
       - compose.vulkan.yaml
       - deploy
+      - docs/releases
       - observability
       - scripts
     labels:
       org.opencontainers.image.title: Aura
       org.opencontainers.image.source: https://github.com/chetto1983/Aura
       org.opencontainers.image.revision: "{{ .FullCommit }}"
-      org.opencontainers.image.version: "{{ .Version }}"
+      # With its `v`, as in the tag: the updater and the cockpit read it.
+      org.opencontainers.image.version: "{{ .Tag }}"
+      # Set by release.yml from scripts/schema_version.sh.
+      dev.aura.schema: "{{ .Env.AURA_SCHEMA }}"
 
 snapshot:
   version_template: "{{ incpatch .Version }}-next"

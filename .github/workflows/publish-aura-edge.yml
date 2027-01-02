@@ -1,19 +1,27 @@
 name: Publish Aura edge image
 
-# Every master push ships the appliance image to ghcr.io as the moving `edge`
-# tag plus a per-commit `master-<sha>` tag, mirroring publish-arcadedb-mcp's
-# per-push channel. The Monday rebuild re-pushes that tag with a new digest when HEAD has not
-# moved, so it names a commit, not an image; nothing pins it. The semver release channel (release.yml) stays the gated
-# path — readiness check on the exact SHA, multi-arch, SBOMs — while edge is
-# primarily amd64-only and deliberately NOT readiness-gated: it is the "latest changes"
-# convenience channel for the appliance host, not a release.
-# The small cloudflared supervisor publishes both amd64 and arm64.
+# Every master push ships the appliance's images to ghcr.io as the moving `edge` tag plus a
+# per-commit `master-<sha>` tag (publish-images.yml builds and moves them). The Monday rebuild
+# re-pushes that tag with a new digest when HEAD has not moved, so it names a commit, not an
+# image; nothing pins it. The semver release channel (release.yml) stays the gated path —
+# readiness check on the exact SHA, multi-arch, SBOMs — while edge is primarily amd64-only and
+# deliberately NOT readiness-gated: it is the "latest changes" convenience channel for the
+# appliance host, not a release. The small cloudflared supervisor publishes both amd64 and arm64.
+#
+# Started by hand with `rehearse`, it rehearses a release instead: the same images and the same
+# move, towards the tag `rehearsal`, with `edge` and `release` left alone. The rehearsal starts
+# here because GitHub dispatches only a workflow that is on the default branch.
 
 # The image carries no prose, so a prose-only push ships nothing: republishing it would only make
 # the appliance's updater restart aura for an identical binary. Filter as in ci.yml. The Monday
 # run below ships regardless: its point is the new week's packages, not a new binary.
 on:
   workflow_dispatch:
+    inputs:
+      rehearse:
+        description: The version to rehearse, such as v1.3.0. Empty publishes edge.
+        type: string
+        default: ""
   # Monday 02:07 UTC, ahead of security-scan.yml's 04:41: the scan reads `:edge`, and a push-only
   # rebuild leaves it a week of Debian fixes behind (docs/superpowers/specs/2026-12-09-weekly-scan-354-design.md).
   schedule:
@@ -30,219 +38,22 @@ permissions:
   contents: read
   packages: write
 
-# Only the latest image matters on this channel (unlike the MCP publisher, which keeps every
-# build), but an in-flight build finishes: GitHub keeps one run pending per group and a newer
-# push replaces it, so a burst of pushes skips the middle ones without starving the channel.
+# Only the latest image matters on this channel, but an in-flight build finishes: GitHub keeps
+# one run pending per group and a newer push replaces it, so a burst of pushes skips the middle
+# ones without starving the channel. A rehearsal waits in a group of its own, or it would replace
+# a pending edge.
 # Measured 2026-12-16: with cancel-in-progress, peers and Dependabot pushed four times while a
 # change waited to reach the lab VM, and each push cancelled the build before it; a finished
 # build takes 6 to 10 minutes.
 concurrency:
-  group: publish-aura-edge-${{ github.ref }}
+  group: publish-aura-edge-${{ inputs.rehearse && 'rehearsal-' || '' }}${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   publish:
-    name: Build and push edge
-    runs-on: ubuntu-latest
-    # Until 2026-10-21 the aura image compiled five Craft apps from Rust, and with a cold gha
-    # cache they ran past 30 minutes: pdfcraft 717 s, wordcraft 508 s, and the job was cut off in
-    # the third. They now come prebuilt (publish-craft-web.yml); the cap keeps the margin until a
-    # cold build of the rest is measured.
-    timeout-minutes: 90
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
-
-      # Every image below with OS packages re-runs its package layer when it changes
-      # (docker/aura/Dockerfile).
-      - name: Week for the apt refresh
-        id: apt
-        run: echo "week=$(bash scripts/apt_week.sh)" >> "$GITHUB_OUTPUT"
-
-      - name: Log in to GHCR
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      # Each image keeps its layer cache in its own package, under the `buildcache` tag. In the
-      # Actions cache the layers took about 7 of the repository's 10 GB, and Stryker's
-      # incremental report was evicted to make room (2026-12-27).
-      - name: Build and push
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
-        with:
-          context: .
-          file: docker/aura/Dockerfile
-          platforms: linux/amd64
-          push: true
-          # Same stamp compose.yaml passes locally: `aura version` inside the
-          # image must name this commit, so the appliance's image-update timer
-          # logs checkable provenance instead of trusting the moving tag.
-          build-args: |
-            VCS_REF=${{ github.sha }}
-            APT_WEEK=${{ steps.apt.outputs.week }}
-          tags: |
-            ghcr.io/${{ github.repository_owner }}/aura:master-${{ github.sha }}
-          labels: |
-            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.revision=${{ github.sha }}
-          cache-from: type=registry,ref=ghcr.io/${{ github.repository_owner }}/aura:buildcache
-          cache-to: type=registry,ref=ghcr.io/${{ github.repository_owner }}/aura:buildcache,mode=max,ignore-error=true
-
-      # Every image built from this repo must be published here. Without a
-      # published tag a fresh appliance install tries to `docker build` it and
-      # dies on the missing build context (measured 2026-08-31: `lstat
-      # /opt/aura/docker: no such file or directory` killed the first clean-host
-      # E2E). Appliances pull — they never build — so the edge channel carries
-      # aura, caddy, cloudflared, ingest, and the two box images below.
-      - name: Build and push caddy
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
-        with:
-          context: .
-          file: docker/caddy/Dockerfile
-          platforms: linux/amd64
-          push: true
-          build-args: |
-            APT_WEEK=${{ steps.apt.outputs.week }}
-          tags: |
-            ghcr.io/${{ github.repository_owner }}/aura-caddy:master-${{ github.sha }}
-          labels: |
-            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.revision=${{ github.sha }}
-          cache-from: type=registry,ref=ghcr.io/${{ github.repository_owner }}/aura-caddy:buildcache
-          cache-to: type=registry,ref=ghcr.io/${{ github.repository_owner }}/aura-caddy:buildcache,mode=max,ignore-error=true
-
-      - name: Build cloudflared supervisor for container contract
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
-        with:
-          context: .
-          file: docker/cloudflared/Dockerfile
-          platforms: linux/amd64
-          load: true
-          tags: aura-cloudflared:contract
-          cache-from: type=registry,ref=ghcr.io/${{ github.repository_owner }}/aura-cloudflared:buildcache
-
-      - name: Verify idle cloudflared image boundary
-        env:
-          AURA_CLOUDFLARED_TEST_IMAGE: aura-cloudflared:contract
-        run: bash scripts/cloudflared_image_contract_test.sh
-
-      - name: Build and push cloudflared supervisor
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
-        with:
-          context: .
-          file: docker/cloudflared/Dockerfile
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: |
-            ghcr.io/${{ github.repository_owner }}/aura-cloudflared:master-${{ github.sha }}
-          labels: |
-            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.revision=${{ github.sha }}
-          cache-from: type=registry,ref=ghcr.io/${{ github.repository_owner }}/aura-cloudflared:buildcache
-          cache-to: type=registry,ref=ghcr.io/${{ github.repository_owner }}/aura-cloudflared:buildcache,mode=max,ignore-error=true
-
-      - name: Build and push ingest
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
-        with:
-          context: .
-          file: docker/aura-ingest/Dockerfile
-          platforms: linux/amd64
-          push: true
-          build-args: |
-            APT_WEEK=${{ steps.apt.outputs.week }}
-          tags: |
-            ghcr.io/${{ github.repository_owner }}/aura-ingest:master-${{ github.sha }}
-          labels: |
-            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.revision=${{ github.sha }}
-          cache-from: type=registry,ref=ghcr.io/${{ github.repository_owner }}/aura-ingest:buildcache
-          cache-to: type=registry,ref=ghcr.io/${{ github.repository_owner }}/aura-ingest:buildcache,mode=max,ignore-error=true
-
-      # The team CRM (cmd/aura-crm). APT_WEEK refreshes its Alpine packages.
-      - name: Build and push the team CRM
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
-        with:
-          context: .
-          file: docker/aura-crm/Dockerfile
-          platforms: linux/amd64
-          push: true
-          build-args: |
-            APT_WEEK=${{ steps.apt.outputs.week }}
-          tags: |
-            ghcr.io/${{ github.repository_owner }}/aura-crm:master-${{ github.sha }}
-          labels: |
-            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.revision=${{ github.sha }}
-          cache-from: type=registry,ref=ghcr.io/${{ github.repository_owner }}/aura-crm:buildcache
-          cache-to: type=registry,ref=ghcr.io/${{ github.repository_owner }}/aura-crm:buildcache,mode=max,ignore-error=true
-
-      # aura-sandbox is NOT a compose service, and aura-egress was not one until
-      # 2026-12-27 — the daemon creates them per identity through usersandbox —
-      # which is exactly why they were missed: nothing in compose, the Makefile or install.sh ever
-      # named them, so the only build of aura-sandbox in the whole repo lived in
-      # scripts/production_load_chaos.py and aura-egress's in one ci.yml job.
-      # The effect on a fresh appliance is total: ensureImage cannot find the
-      # image, Resolve fails, SandboxRouter.Route denies, and EVERY box-capable
-      # tool (shell_exec, read_file, write_file, patch, search_files, send_file,
-      # document_open) denies with it, while the sandbox readiness probe holds
-      # the daemon unhealthy forever. Measured 2026-08-31 on a clean host:
-      # `box image "aura-sandbox:latest" unavailable: No such image`.
-      - name: Build and push the per-identity box image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
-        with:
-          context: .
-          file: docker/aura-sandbox/Dockerfile
-          platforms: linux/amd64
-          push: true
-          build-args: |
-            APT_WEEK=${{ steps.apt.outputs.week }}
-          tags: |
-            ghcr.io/${{ github.repository_owner }}/aura-sandbox:master-${{ github.sha }}
-          labels: |
-            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.revision=${{ github.sha }}
-          cache-from: type=registry,ref=ghcr.io/${{ github.repository_owner }}/aura-sandbox:buildcache
-          cache-to: type=registry,ref=ghcr.io/${{ github.repository_owner }}/aura-sandbox:buildcache,mode=max,ignore-error=true
-
-      # The egress sidecar rides beside every box (SBX-04). Its image default is
-      # deliberately NON-empty in config, so the tenancy floor is on by default
-      # and box creation is fail-closed without it: publishing the box image
-      # without this one would still leave every tool denied.
-      - name: Build and push the box egress sidecar image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
-        with:
-          context: .
-          file: docker/aura-egress/Dockerfile
-          platforms: linux/amd64
-          push: true
-          build-args: |
-            APT_WEEK=${{ steps.apt.outputs.week }}
-          tags: |
-            ghcr.io/${{ github.repository_owner }}/aura-egress:master-${{ github.sha }}
-          labels: |
-            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.revision=${{ github.sha }}
-          cache-from: type=registry,ref=ghcr.io/${{ github.repository_owner }}/aura-egress:buildcache
-          cache-to: type=registry,ref=ghcr.io/${{ github.repository_owner }}/aura-egress:buildcache,mode=max,ignore-error=true
-
-      # The edge tags move only here, together and aura last, once every image of this commit is
-      # in the registry. They used to move image by image as each build finished, aura first, so
-      # a run cancelled (by the next push, before concurrency let in-flight runs finish) or failing half way left aura:edge
-      # ahead of the images it needs. Measured 2026-09-27 on the lab VM: the run for 148707f was
-      # cancelled after its first build, the updater applied that aura, and the boxes still ran a
-      # sandbox image without agent-browser, so the browser recipe died at its handshake.
-      # --prefer-index=false keeps each edge tag a copy of its per-commit tag, digest for digest.
-      - name: Move the edge tags to this commit
-        env:
-          REGISTRY: ghcr.io/${{ github.repository_owner }}
-          SHA: ${{ github.sha }}
-        run: |
-          for image in aura-caddy aura-cloudflared aura-ingest aura-crm aura-sandbox aura-egress aura; do
-            docker buildx imagetools create --prefer-index=false \
-              --tag "${REGISTRY}/${image}:edge" "${REGISTRY}/${image}:master-${SHA}"
-          done
+    name: ${{ inputs.rehearse && 'Rehearse a release' || 'Publish edge' }}
+    uses: ./.github/workflows/publish-images.yml
+    with:
+      tag: ${{ inputs.rehearse && 'rehearsal' || 'master' }}-${{ github.sha }}
+      channel: ${{ inputs.rehearse && 'rehearsal' || 'edge' }}
+      version: ${{ inputs.rehearse }}

@@ -1,9 +1,13 @@
 package main
 
 import (
+	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -64,6 +68,9 @@ func TestDistributionSurfaceArtifactsMatchReleaseContract(t *testing.T) {
 		"extra_files:",
 		`VCS_REF: "{{ .FullCommit }}"`,
 		`APT_WEEK: "{{ .Env.APT_WEEK }}"`,
+		`RELEASE_TAG: "{{ .Tag }}"`,
+		`org.opencontainers.image.version: "{{ .Tag }}"`,
+		`dev.aura.schema: "{{ .Env.AURA_SCHEMA }}"`,
 		"go.mod",
 		"go.sum",
 		"cmd",
@@ -142,7 +149,7 @@ func payloadPaths(t *testing.T, root string) []string {
 
 // The release image is built from a temporary context holding only `extra_files`
 // (goreleaser.com/customization/package/dockers_v2: "the context does not contain the source
-// files"), while publish-aura-edge.yml builds the same Dockerfile from the whole checkout.
+// files"), while publish-images.yml builds the same Dockerfile from the whole checkout.
 // A path missing from the list therefore passes every master push and fails only the tagged
 // release: v1.1.0's first cut (2026-10-08, run 37765883644) died after 11 minutes on
 // "cannot open /src/scripts/payload_manifest.txt".
@@ -192,9 +199,178 @@ func TestReleaseImageContextHoldsEverythingTheDockerfileReads(t *testing.T) {
 	}
 	needed = append(needed, manifest)
 	needed = append(needed, payloadPaths(t, root)...)
+	// The same stage copies the release's news.
+	const news = "docs/releases"
+	if !strings.Contains(dockerfile, "/src/"+news+"/") {
+		t.Fatalf("%s no longer reads %s; update this contract", image.Dockerfile, news)
+	}
+	needed = append(needed, news)
+	if !strings.Contains(readProjectFile(t, root, ".dockerignore"), "\n!"+news+"/**\n") {
+		t.Errorf(".dockerignore keeps %s out of the build", news)
+	}
 	for _, rel := range needed {
 		if !inContext(rel) {
 			t.Errorf("release image context lacks %s: add it (or its directory) to extra_files", rel)
+		}
+	}
+}
+
+type workflowStep struct {
+	Name string            `yaml:"name"`
+	If   string            `yaml:"if"`
+	Run  string            `yaml:"run"`
+	Uses string            `yaml:"uses"`
+	With map[string]string `yaml:"with"`
+}
+
+type workflowJob struct {
+	Needs       string            `yaml:"needs"`
+	Uses        string            `yaml:"uses"`
+	With        map[string]string `yaml:"with"`
+	Permissions map[string]string `yaml:"permissions"`
+	Concurrency map[string]string `yaml:"concurrency"`
+	Steps       []workflowStep    `yaml:"steps"`
+}
+
+func (j workflowJob) stepRunning(command string) int {
+	return slices.IndexFunc(j.Steps, func(s workflowStep) bool { return strings.Contains(s.Run, command) })
+}
+
+func workflowJobs(t *testing.T, root, name string) map[string]workflowJob {
+	t.Helper()
+	var workflow struct {
+		Jobs map[string]workflowJob `yaml:"jobs"`
+	}
+	if err := yaml.Unmarshal([]byte(readProjectFile(t, root, ".github/workflows/"+name)), &workflow); err != nil {
+		t.Fatalf("parse %s: %v", name, err)
+	}
+	return workflow.Jobs
+}
+
+// Aura's own images and what each is built from. An installation needs all eight under one tag.
+var auraImages = map[string]string{
+	"aura":              "docker/aura/Dockerfile",
+	"aura-arcadedb-mcp": "docker/arcadedb-mcp/Dockerfile",
+	"aura-caddy":        "docker/caddy/Dockerfile",
+	"aura-cloudflared":  "docker/cloudflared/Dockerfile",
+	"aura-crm":          "docker/aura-crm/Dockerfile",
+	"aura-egress":       "docker/aura-egress/Dockerfile",
+	"aura-ingest":       "docker/aura-ingest/Dockerfile",
+	"aura-sandbox":      "docker/aura-sandbox/Dockerfile",
+}
+
+func TestPublishedImagesAreTheWholeOfAura(t *testing.T) {
+	jobs := workflowJobs(t, repoRootForTest(t), "publish-images.yml")
+	built := map[string]string{}
+	for _, step := range jobs["build"].Steps {
+		if step.With["push"] != "true" {
+			continue
+		}
+		name := strings.TrimSuffix(strings.TrimPrefix(step.With["tags"], "${{ env.REGISTRY }}/"), ":${{ inputs.tag }}")
+		built[name] = step.With["file"]
+		// GoReleaser builds a release's aura, for two architectures.
+		wantIf := ""
+		if name == "aura" {
+			wantIf = "inputs.channel != 'release'"
+		}
+		if step.If != wantIf {
+			t.Errorf("%s is built if %q, want %q", name, step.If, wantIf)
+		}
+		// A base image's own version (Caddy's is v2.11.9) would pass for Aura's, so every image sets it.
+		if !strings.HasPrefix(step.With["labels"], "${{ env.LABELS }}") {
+			t.Errorf("%s does not carry the shared labels: %q", name, step.With["labels"])
+		}
+		cache := "${{ inputs.channel == 'edge' && format('type=registry,ref={0}/" + name +
+			":buildcache,mode=max,ignore-error=true', env.REGISTRY) || '' }}"
+		if step.With["cache-to"] != cache {
+			t.Errorf("%s must write the shared cache on edge only: %q", name, step.With["cache-to"])
+		}
+	}
+	if !maps.Equal(built, auraImages) {
+		t.Errorf("publish-images.yml builds %v, want %v", built, auraImages)
+	}
+
+	// The eight move together, after the build, by the one script release, rehearsal and edge share
+	// (scripts/move_images_test.sh holds it to the order and to all eight existing first).
+	move := jobs["move"]
+	if move.Needs != "build" || move.stepRunning("bash scripts/move_images.sh") < 0 {
+		t.Errorf("the move must follow the build and run scripts/move_images.sh: %+v", move)
+	}
+	if move.Concurrency["group"] != "move-images-${{ inputs.channel }}" || move.Concurrency["cancel-in-progress"] != "false" {
+		t.Errorf("two moves of one channel could interleave: %v", move.Concurrency)
+	}
+}
+
+func TestReleaseRunsTheGatesThenBuildsThenMoves(t *testing.T) {
+	jobs := workflowJobs(t, repoRootForTest(t), "release.yml")
+	release := jobs["goreleaser"]
+	build := slices.IndexFunc(release.Steps, func(s workflowStep) bool {
+		return strings.HasPrefix(s.Uses, "goreleaser/goreleaser-action@")
+	})
+	for _, before := range []string{
+		"scripts/release_check_run_gate.py",
+		`scripts/release_news.py "$GITHUB_REF_NAME"`,
+		`scripts/release_notes.py "$GITHUB_REF_NAME"`,
+		"AURA_SCHEMA=$(bash scripts/schema_version.sh)",
+	} {
+		if at := release.stepRunning(before); at < 0 || at > build {
+			t.Errorf("release.yml runs %q at step %d, want before GoReleaser at %d", before, at, build)
+		}
+	}
+	images := jobs["images"]
+	if images.Needs != "goreleaser" || images.Uses != "./.github/workflows/publish-images.yml" {
+		t.Errorf("the other seven images must follow GoReleaser: %+v", images)
+	}
+	want := map[string]string{
+		"tag": "${{ github.ref_name }}", "version": "${{ github.ref_name }}", "channel": "release",
+	}
+	if !maps.Equal(images.With, want) {
+		t.Errorf("release.yml publishes with %v, want %v", images.With, want)
+	}
+	if want := map[string]string{"contents": "read", "packages": "write"}; !maps.Equal(images.Permissions, want) {
+		t.Errorf("the images job may %v, want %v", images.Permissions, want)
+	}
+}
+
+// A tag name and a dispatch input are text somebody typed: pasted into a script, they would run.
+func TestPublishingWorkflowsPasteNoExpressionIntoShell(t *testing.T) {
+	root := repoRootForTest(t)
+	for _, name := range []string{"release.yml", "publish-images.yml", "publish-aura-edge.yml"} {
+		for job, spec := range workflowJobs(t, root, name) {
+			for _, step := range spec.Steps {
+				if strings.Contains(step.Run, "${{") {
+					t.Errorf("%s: %s, step %q pastes an expression into its script", name, job, step.Name)
+				}
+			}
+		}
+	}
+}
+
+func TestSchemaLabelIsTheLastMigration(t *testing.T) {
+	root := repoRootForTest(t)
+	entries, err := os.ReadDir(filepath.Join(root, "internal", "db", "migrations"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	last := 0
+	for _, entry := range entries {
+		number, _, _ := strings.Cut(entry.Name(), "_")
+		if n, err := strconv.Atoi(number); err == nil {
+			last = max(last, n)
+		}
+	}
+	out, err := exec.Command("bash", filepath.Join(root, "scripts", "schema_version.sh")).Output()
+	if err != nil {
+		t.Fatalf("scripts/schema_version.sh: %v", err)
+	}
+	// No leading zero: the updater compares it in bash, where 0208 is not a decimal number.
+	if got := strings.TrimSpace(string(out)); got != strconv.Itoa(last) {
+		t.Errorf("schema_version.sh printed %q, the last migration is %d", got, last)
+	}
+	for _, step := range workflowJobs(t, root, "publish-images.yml")["build"].Steps {
+		if step.With["file"] == auraImages["aura"] &&
+			!strings.Contains(step.With["labels"], "dev.aura.schema=${{ steps.stamp.outputs.schema }}") {
+			t.Errorf("publish-images.yml builds aura without its schema: %q", step.With["labels"])
 		}
 	}
 }
