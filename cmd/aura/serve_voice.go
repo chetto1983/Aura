@@ -49,6 +49,18 @@ func wireVoiceProviders(server *agui.Server, cfg *config.Config, servicesKey mul
 	}
 }
 
+// wireVoiceTool gives voice_generate the voice the cockpit reads aloud with. Without one it keeps
+// none, and says so when it is called.
+func wireVoiceTool(chat *chatEnv) {
+	tool := chat.toolHandles.VoiceGenerate
+	if tool == nil {
+		return
+	}
+	if tts := buildWebTTSClient(chat.cfg, chat.credentials.ServicesKey); tts != nil {
+		tool.Voice = tts
+	}
+}
+
 // buildWebTTSClient builds the DEDICATED mp3 web TTS client (D-02): Format="mp3" (the
 // web override — distinct from Telegram's opus client, which multimodalConfig leaves at
 // cfg.TTSFormat). Local↔cloud SELECTABLE: the aura-tts Kokoro sidecar is the default, and

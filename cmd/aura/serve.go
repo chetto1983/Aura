@@ -308,6 +308,7 @@ func bootServe(ctx context.Context, channelOverride func(name string) (enabled, 
 	}
 	media := newMediaDeps(chat)
 	wireMediaTools(chat, media)
+	wireVoiceTool(chat)
 	backgroundCompletions := newServeCompletionDispatcher(ctx, chat)
 	mediaWatcher := newMediaWatcher(ctx, media, backgroundCompletions.NotifyMedia)
 	wireVideoTool(chat, media, mediaWatcher)

@@ -13,7 +13,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import wave
 
 from playwright.async_api import async_playwright
 
@@ -21,8 +20,6 @@ HERE = pathlib.Path(__file__).parent
 WIDTH, HEIGHT, FPS = 1080, 1920, 30
 TICKS = 254_016_000_000  # FilmCraft's ticks in a second
 PAGES = 3
-VOICE_HOME = pathlib.Path("/workspace/.toolchain/supertonic")
-VOICE_PACKAGES = ["supertonic==1.3.1", "soundfile==0.14.0"]
 
 # The page's own clock is stopped and set by hand, so a slow machine drops no frame.
 SEEK = """async (t) => {
@@ -41,32 +38,14 @@ def fail(message: str) -> None:
     raise SystemExit(f"reel: {message}")
 
 
-def seconds_of(path: pathlib.Path) -> float:
-    with wave.open(str(path)) as sound:
-        return sound.getnframes() / sound.getframerate()
-
-
-def speak(scenes: list[dict], voice: str, language: str, work: pathlib.Path) -> None:
-    """Gives each scene with "say" its "voice" file."""
-    lines = {str(i): s["say"] for i, s in enumerate(scenes) if s.get("say")}
-    if not lines:
-        return
-    python = VOICE_HOME / "bin" / "python"
-    if not (VOICE_HOME / "ready").exists():
-        subprocess.run([sys.executable, "-m", "venv", "--clear", VOICE_HOME], check=True)
-        subprocess.run([python, "-m", "pip", "install", "-q", *VOICE_PACKAGES], check=True)
-        (VOICE_HOME / "ready").touch()
-    (work / "lines.json").write_text(json.dumps(lines))
-    subprocess.run([python, HERE / "voice.py", work, work / "lines.json", voice, language], check=True)
-    for index in lines:
-        scenes[int(index)]["voice"] = str(work / f"voice-{index}.wav")
-
-
-def time_scenes(scenes: list[dict]) -> float:
+def time_scenes(film: "FilmCraft", scenes: list[dict]) -> float:
     """Sets when each scene starts and how long it lasts: never less than its voice."""
     at = 0.0
     for scene in scenes:
-        spoken = seconds_of(pathlib.Path(scene["voice"])) + 0.6 if scene.get("voice") else 0
+        spoken = 0.0
+        if scene.get("voice"):
+            scene["voice_item"] = film.load(scene["voice"])
+            spoken = film.seconds(scene["voice_item"]) + 0.6
         scene["frames"] = round(max(float(scene.get("seconds", 0)), spoken) * FPS)
         if scene["frames"] < FPS // 2:
             fail('a scene without a voice needs "seconds"')
@@ -146,10 +125,14 @@ class FilmCraft:
             fail(f"{path}: {found['errors']}")
         return found["items"][0]
 
+    def seconds(self, item: int) -> float:
+        row = next(row for row in self.run("project.items")["rows"] if row["item"] == item)
+        hours, minutes, seconds, frames = map(int, row["cells"]["Media Duration"].replace(";", ":").split(":"))
+        return hours * 3600 + minutes * 60 + seconds + frames / FPS
 
-def assemble(board: dict, scenes: list[dict], total: float, work: pathlib.Path) -> list[pathlib.Path]:
-    film = FilmCraft()
-    film.run("prefs.set", key="media.indeterminateTimebase", value=str(FPS))
+
+def assemble(film: FilmCraft, board: dict, total: float, work: pathlib.Path) -> list[pathlib.Path]:
+    scenes = board["scenes"]
     film.run("file.newSequence", name="Reel", width=WIDTH, height=HEIGHT, fps=FPS, video=2, audio=4)
     talk, filled = [], []
     for index, scene in enumerate(scenes):
@@ -167,7 +150,7 @@ def assemble(board: dict, scenes: list[dict], total: float, work: pathlib.Path) 
             item = film.run("file.importImageSequence", path=str(first))["items"][0]
             film.run("timeline.place", item=item, track="V2" if scene.get("clip") else "V1", seconds=at)
         if scene.get("voice"):
-            talk += film.run("timeline.place", item=film.load(scene["voice"]), track="A2", seconds=at + 0.25)["clips"]
+            talk += film.run("timeline.place", item=scene["voice_item"], track="A2", seconds=at + 0.25)["clips"]
     if filled:
         film.run("edit.deselectAll")
         film.run("clip.fillFrame", clips=filled)
@@ -227,6 +210,8 @@ def main() -> None:
     os.chdir(board_file.parent)
     scenes = board.get("scenes") or fail('the storyboard has no "scenes"')
     for scene in scenes:
+        if scene.get("say"):
+            fail('"say" is for voice_generate: put the file it wrote in "voice"')
         named = [scene[key] for key in ("html", "clip", "voice") if scene.get(key)]
         if not scene.get("html") and not scene.get("clip"):
             fail('a scene needs "html", "clip" or both')
@@ -235,10 +220,12 @@ def main() -> None:
                 fail(f"{path}: no such file")
     work = pathlib.Path(tempfile.mkdtemp(prefix=".reel-", dir=board_file.parent))
     try:
-        speak(scenes, board.get("speaker", "F1"), board.get("language", "it"), work)
-        total = time_scenes(scenes)
+        film = FilmCraft()
+        # How fast FilmCraft plays pictures, and how it counts a sound's frames.
+        film.run("prefs.set", key="media.indeterminateTimebase", value=str(FPS))
+        total = time_scenes(film, scenes)
         asyncio.run(draw(scenes, work))
-        looks = assemble(board, scenes, total, work)
+        looks = assemble(film, board, total, work)
         out = pathlib.Path(board["out"]).resolve()
         sheet = board_file.with_name("sheet.png")
         asyncio.run(contact_sheet(looks, sheet))

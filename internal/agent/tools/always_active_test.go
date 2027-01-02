@@ -116,7 +116,7 @@ func TestOnlyTheWorkingSetIsAlwaysActive(t *testing.T) {
 		&SearchFiles{}, &ReadFile{}, &WriteFile{}, &ReadToolOutput{}, &SendFile{},
 		&ShellExec{}, &ShellPoll{}, &ShellKill{},
 		&SkillTool{}, &SkillManageTool{}, &SwarmSpawn{}, &SwarmControl{}, &SwarmStatus{}, &TaskTool{},
-		&TextResponse{}, &TodoTool{}, &ToolPoll{}, &ToolSearch{}, &VideoGenerate{}, &WebFetch{}, &WebSearch{},
+		&TextResponse{}, &TodoTool{}, &ToolPoll{}, &ToolSearch{}, &VideoGenerate{}, &VoiceGenerate{}, &WebFetch{}, &WebSearch{},
 	}
 
 	var got []string

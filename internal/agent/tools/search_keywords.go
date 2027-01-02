@@ -41,6 +41,7 @@ var retrievalKeywords = map[string][]string{
 		"immagine", "foto", "disegna", "disegno", "illustrazione", "locandina",
 	},
 	"video_generate": {"video", "clip", "animation", "animate", "filmato", "anima", "animazione"},
+	"voice_generate": {"voice", "speech", "voiceover", "narration", "audio", "mp3", "voce", "parlato", "doppiaggio", "narrazione"},
 	"shell_poll":     {"output", "finished", "done", "running", "build", "log", "finito", "terminato", "completato"}, //nolint:misspell // Italian "terminato" (finished), not "termination".
 	"shell_kill":     {"stop", "kill", "abort", "terminate", "interrompi", "ferma", "blocca"},
 

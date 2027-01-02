@@ -32,6 +32,7 @@ const EXPECTED = [
   'swarm_status',
   'image_generate',
   'video_generate',
+  'voice_generate',
   'current_time',
   'ask_user',
 ];

@@ -259,7 +259,7 @@ func buildBaseRegistryWithHandles(
 	sf := &tools.SendFile{Router: sandboxRouter}
 	handles.SendFile = sf
 	reg.Register(sf)
-	handles.mediaToolHandles = registerMediaTools(reg)
+	handles.mediaToolHandles = registerMediaTools(reg, sandboxRouter)
 	// document_index / document_describe were DELETED (2026-08-07): with the ingest bucket as the
 	// source of truth, "indexing" a workspace file is not an agent action any more — putting the
 	// file in the bucket is, and that is a pipeline concern, not a tool call. document_open is

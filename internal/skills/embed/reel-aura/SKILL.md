@@ -6,8 +6,9 @@ description: "Make a finished vertical video (9:16) from an idea: a reel, a shor
 # A reel, from the idea to the file
 
 One script does the work: `/skills/reel-aura/scripts/reel.py STORYBOARD.json`. You write the storyboard
-and one small animated HTML page for each scene; it speaks the lines, draws every frame, adds music,
-lowers it under the voice and exports an MP4 of 1080×1920. It costs nothing: no clip is generated.
+and one small animated HTML page for each scene; it draws every frame, adds the voice and music,
+lowers the music under the voice and exports an MP4 of 1080×1920. No clip is generated, so it
+costs nothing, or a few cents when Aura speaks with a cloud voice.
 
 **Deliver a video, not a plan.** When the subject is clear, choose the rest yourself, make the whole
 reel, send it, and say in one line what can be changed. Ask first, once, only when you do not know
@@ -36,7 +37,7 @@ what is being advertised or what the person's own brand looks like and nothing t
 - One short spoken sentence for each scene, at most 12 words, as people talk.
 - A title has at most 6 words and is not a copy of the spoken sentence. The words inside a drawn
   card or phone do not count. The reel must be understood with the sound off.
-- Write numbers and abbreviations in "say" as they are spoken: "ore otto", "due milioni".
+- Write numbers and abbreviations of the spoken sentences as they are said: "ore otto", "due milioni".
 
 ## 3. Draw the scenes
 
@@ -77,17 +78,18 @@ span{display:inline-block;animation:up .4s cubic-bezier(.2,1.4,.4,1) both}
 
 In scene 1 give the title a negative `animation-delay` (`-.5s`), so that it is there at once.
 
-## 4. Build it
+## 4. Record the voice and build it
+
+Load `voice_generate` and give it every spoken sentence at once, with the reel's folder: it writes `voice-1.mp3`,
+`voice-2.mp3` and so on, in Aura's own voice. Then write the storyboard:
 
 ```json
 {
   "out": "/workspace/artifacts/reel.mp4",
-  "speaker": "F1",
-  "language": "it",
   "music": "auto",
   "scenes": [
-    {"html": "1.html", "say": "Lunedì, ore otto. E la posta è già un disastro.", "seconds": 3.2},
-    {"clip": "officina.mov", "from": 4, "html": "2.html", "say": "Da noi si lavora così.", "seconds": 4},
+    {"html": "1.html", "voice": "voice-1.mp3", "seconds": 3.2},
+    {"clip": "officina.mov", "from": 4, "html": "2.html", "voice": "voice-2.mp3", "seconds": 4},
     {"clip": "intervista.mp4", "from": 12, "sound": true, "seconds": 5}
   ]
 }
@@ -96,14 +98,12 @@ In scene 1 give the title a negative `animation-delay` (`-.5s`), so that it is t
 - A scene lasts `seconds`, or longer if its voice needs it. `html` over a `clip` is drawn on top of it:
   leave that page's background transparent. A clip fills the frame, whatever its shape.
 - `sound: true` keeps the clip's own sound; otherwise it is silent.
-- `speaker`: `F1` to `F5` are women, `M1` to `M5` men, and each speaks every `language` (`it`, `en`, `de`, `fr`, `es`...).
-  The licence of this voice asks that people are told it is artificial: say so in the caption. For a voice recorded by the person give the scene `"voice": "file.wav"` in place of `say`. No voice at all is
-  fine too.
+- `voice`: the file `voice_generate` wrote for that scene, or a recording of the person's in any format. Their own
+  voice is the most believable one: offer it. No voice at all is fine too.
 - `music`: `"auto"` is a light track of our own, free of rights; a file of the person's; or `null`. Never take a
   song from the web: the platform mutes the reel. A song of the platform's own is added there, when posting.
 
-Run it in the background (`shell_exec` hands it over by itself): about three times the reel's length, and some minutes more the
-first time, while the voice is downloaded.
+Run it in the background (`shell_exec` hands it over by itself): about three times the reel's length.
 
 ## 5. Look, then send
 

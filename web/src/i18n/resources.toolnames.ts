@@ -30,6 +30,7 @@ export const toolNamesEn = {
   swarm_status: 'Agents status',
   image_generate: 'Image creation',
   video_generate: 'Video creation',
+  voice_generate: 'Voice recording',
   current_time: 'Date and time',
   ask_user: 'Question for you',
 };
@@ -63,6 +64,7 @@ export const toolNamesIt: typeof toolNamesEn = {
   swarm_status: 'Stato degli agenti',
   image_generate: "Creazione di un'immagine",
   video_generate: 'Creazione di un video',
+  voice_generate: 'Registrazione della voce',
   current_time: 'Data e ora',
   ask_user: 'Domanda per te',
 };

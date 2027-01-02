@@ -81,6 +81,7 @@ const SUBJECTS: Readonly<Record<string, (args: Record<string, unknown>) => strin
   // What it asks for is the names of tools.
   tool_search: () => undefined,
   video_generate: (args) => str(args.prompt),
+  voice_generate: () => undefined,
   web_fetch: (args) => site(args.url),
 };
 
