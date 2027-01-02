@@ -203,6 +203,13 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
     comes before the week of real use, which needs a version that stands still. **It is the next work.**
 15. **A decent UI for `create-aura-appliance`** (operator, same day): put after browser-view and the first trial of the
     Chrome extension (12), both done. No spec yet; the releases (14) go first.
+    The operator again on 2027-01-02, after the order above: today's terminal questions are a technician's (SSH port, private key, install folder, systemd) and the
+    end is "Aura si sta avviando", with no address. They asked to look at an industrial product. Read the same day, documentation only, no screen seen: **Ignition 8.3** (the SCADA server)
+    splits in two: a short installer with "Typical" recommended, then "commissioning" in the browser, a few one-time questions with their defaults shown, a busy port moved by itself on a
+    clean host, and a quick start with a working sample. **Coolify:** one command, no question, the link at the end, a second server over SSH validated with errors tied to their cause; to avoid, the
+    first visitor becomes the administrator. **Home Assistant** and **umbrelOS:** one address to open, plain step titles, it resumes where it stopped; to avoid, 20 minutes of "Preparing" with no
+    progress. Not read: Synology's Web Assistant. Direction to draw: one command that opens a page (where, checks with the figures found and needed, progress, "Apri Aura"), the technical answers under
+    "Opzioni avanzate", a short terminal version for a server with no screen.
 16. **WhatsApp with several numbers, on GOWA** (operator, 2027-01-01, for a user who needs two): tried the same day on the lab VM
     ([trial](verification/2027-01-01-gowa-trial.md)), design approved the same day ([spec](specs/2027-01-01-whatsapp-gowa-design.md)), with its store in Aura's Postgres and a search of our own. It comes right after
     v1.3.0 and before the week of use (operator, 2027-01-02), since a user is waiting for the second number, and reaches people with the release after it. Its part about files closed the same day ([run](verification/2027-01-01-files-to-tools.md)). Upstream:
