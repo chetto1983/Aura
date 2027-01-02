@@ -203,7 +203,7 @@ Designs that are approved or asked for, with no plan yet. The operator sets the 
     comes before the week of real use, which needs a version that stands still. **It is the next work.**
 15. **A decent UI for `create-aura-appliance`** (operator, same day): put after browser-view and the first trial of the
     Chrome extension (12), both done. No spec yet; the releases (14) go first.
-    The operator again on 2027-01-02, after the order above: today's terminal questions are a technician's (SSH port, private key, install folder, systemd) and the
+    **When: during the week of real use** (operator, 2027-01-02). It stands outside Aura, so what is being tried does not change. The operator, the same day: today's terminal questions are a technician's (SSH port, private key, install folder, systemd) and the
     end is "Aura si sta avviando", with no address. They asked to look at an industrial product. Read the same day, documentation only, no screen seen: **Ignition 8.3** (the SCADA server)
     splits in two: a short installer with "Typical" recommended, then "commissioning" in the browser, a few one-time questions with their defaults shown, a busy port moved by itself on a
     clean host, and a quick start with a working sample. **Coolify:** one command, no question, the link at the end, a second server over SSH validated with errors tied to their cause; to avoid, the
